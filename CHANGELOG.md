@@ -149,6 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Transitive copies of `glob`, `cross-spawn` and `minimatch` are pinned to the patched releases (`glob` 14.0.7, `cross-spawn` 7.1.2, `minimatch` 11.0.10), closing the six open Dependabot alerts. Spreadsheet import still reads a workbook. ([#459](https://github.com/AnkushGitRepo/marketmitra/issues/459))
 - The public status endpoint and the `/status` and `/system` pages no longer show the raw error text of a failing component (MongoDB, the data service or the rate limiter), which could include a cluster hostname or address; they now say "Not responding", and the real error is kept in the server log. ([#312](https://github.com/AnkushGitRepo/marketmitra/issues/312))
 
 ## [0.6.0] - 2026-11-17
