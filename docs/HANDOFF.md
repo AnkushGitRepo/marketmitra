@@ -5,7 +5,7 @@
 > fell into. Rules and workflow live in [`AGENTS.md`](../AGENTS.md); this file is the *state*.
 > **Keep "Where we are" current** — update it at the end of every session (see AGENTS.md).
 
-> **Where the project stands:** see "Where we are" below. The latest Claude Code session ended 2026-11-27 (the execution and review layer, below).
+> **Where the project stands:** see "Where we are" below. The latest session ended 2026-12-06 (Dependabot overrides for `glob`, `cross-spawn` and `minimatch`, issue #459, not yet merged when this note was written). Dependabot PRs #456 and #457 are squash-merged on `main` (`fa82499`). Nothing from that day is deployed.
 
 ## If you remember only eight things
 
