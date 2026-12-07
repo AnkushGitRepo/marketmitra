@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -504,6 +505,43 @@ class MfFactsheetORM(Base):
     launch_date: Mapped[date | None] = mapped_column(Date)
     as_of: Mapped[date | None] = mapped_column(Date)
     source: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class StockSipMetricsORM(Base):
+    """Precomputed whole-share historical Stock SIP metrics per NSE symbol
+    (issue #462, ADR 0088). Populated nightly after market close by
+    `scripts/refresh_stock_sips.py` assuming a ₹5,000/month split-adjusted baseline.
+    """
+
+    __tablename__ = "stock_sip_metrics"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    company_name: Mapped[str | None] = mapped_column(String(200))
+    sector: Mapped[str | None] = mapped_column(String(100), index=True)
+    market_cap: Mapped[float | None] = mapped_column(Numeric(16, 2), index=True)
+    market_cap_tier: Mapped[str | None] = mapped_column(String(16), index=True)
+    current_price: Mapped[float | None] = mapped_column(Numeric(14, 2), index=True)
+    avg_daily_volume: Mapped[int | None] = mapped_column(BigInteger, index=True)
+
+    sip_xirr_1y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+    sip_xirr_3y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+    sip_xirr_5y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+    sip_xirr_10y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+
+    total_invested_5y: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    corpus_1y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+    corpus_3y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+    corpus_5y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+    corpus_10y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+
+    max_sip_drawdown_5y: Mapped[float | None] = mapped_column(Numeric(8, 2))
+    nifty50_sip_alpha_5y: Mapped[float | None] = mapped_column(Numeric(10, 2))
+    rolling_3y_consistency_pct: Mapped[float | None] = mapped_column(Numeric(6, 2))
+    min_single_share_sip: Mapped[float | None] = mapped_column(Numeric(14, 2))
+
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

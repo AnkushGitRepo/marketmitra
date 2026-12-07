@@ -223,6 +223,11 @@ Run after 4k, signed in with your own AI key.
 - [ ] Simulate `₹2,000/mo` on `TCS` (share price > ₹2,000): verify Month 1 buys `0` shares and rolls cash into Month 2 (`Shares accumulated` matches whole shares + non-zero `Uninvested cash`).
 - [ ] Toggle `Weekly`, `+10%/yr` step-up, `vs Nifty 50 SIP`, and `Stock price (right axis)`: verify stepped `Cumulative invested` line, right-hand price axis scale, hover readout, and `₹` masking toggle.
 
+## 4t. Stock SIP precomputed table (#462, ADR 0088)
+
+- [ ] **Order matters:** run Neon Postgres migration `b7e4d91a2c03` (`alembic upgrade head` against Neon) **before** deploying `services/fundamentals-api` to Cloud Run so `GET /screener/sip` never queries a missing table.
+- [ ] Trigger `.github/workflows/refresh-stock-sips.yml` manually via `workflow_dispatch` (first with `limit=25`, then full run) and verify `GET /screener/sip?min_market_cap=1000&min_avg_volume=50000&limit=5` on Cloud Run returns populated rows and an accurate `X-Total-Count` header.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

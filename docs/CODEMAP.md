@@ -139,7 +139,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | `app/ingestion/` | Data sourcing in three tiers (ADR 0011): `tier1_nse_bse`, `tier2_yfinance`, `tier3_*` scrapers, plus `orchestrator`, `quotes`, `news`, `indices`, `mf_amfi` + `mf_mfapi` (mutual fund master/NAV, ADR 0067), `embeddings`, `pdf_*`, `xbrl_parser`, `filing_discovery`, `company_master`, `rate_limit`. |
 | `app/db/`, `migrations/versions/` | SQLAlchemy models/session; Alembic migrations. |
 | `app/schemas.py`, `config.py`, `security.py`, `rate_limit.py` | Pydantic schemas, settings, auth tokens, per-IP limiting. |
-| `scripts/` | `refresh_ipos.py`, `refresh_screener_universe.py`, `refresh_funds.py` (mutual funds). |
+| `scripts/` | `refresh_ipos.py`, `refresh_screener_universe.py`, `refresh_funds.py` (mutual funds), `refresh_stock_sips.py` (Stock SIP precomputation). |
 | `deploy-cloud-run.sh`, `Dockerfile` | Deploy (see HANDOFF for the `CLOUDSDK_PYTHON` note). |
 | `tests/` | pytest. |
 
@@ -148,7 +148,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 `ci.yml` (lint, typecheck, test, build, python) · `codeql.yml` · `dependency-review.yml` · `release.yml` ·
 `post-deploy-smoke.yml` · `wiki-sync.yml` · scheduled jobs that call the app/data service:
 `evaluate-alerts`, `agents-tick`, `agents-reflect`, `analyst-dispatch`, `stock-analysts`, `index-corpus`,
-`refresh-ipos`, `refresh-funds`, `refresh-screener`, `refresh-screener-quotes`.
+`refresh-ipos`, `refresh-funds`, `refresh-screener`, `refresh-screener-quotes`, `refresh-stock-sips`.
 
 ## Docs
 
@@ -169,7 +169,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | First-run onboarding | `onboarding`, `onboarding/demo` (outside `(app)/`) | `onboarding` | `lib/onboarding` (`profiles`, `gate`, `state`, `holdingInput`, `holdingsSummary`, `demoPortfolio`) | `components/onboarding` |
 | Portfolio + import | `(app)/portfolio` | `holdings`, `portfolio-import/*` | `lib/holdings.ts`, `lib/portfolio*` | `components/portfolio` |
 | Stock page / brief | `(app)/stock/[ticker]` | `stock/[ticker]`, `stock/[ticker]/sip-history`, `insights/stock-brief` | `lib/stock` (`sip.ts`, `sipChart.ts`, `sipHistory.ts`), `lib/ai/stockBrief.ts`, `lib/chart/aiOverlay.ts`, `lib/chart/overlayRuns*.ts`, `lib/chart/timeframes.ts`, `lib/dashboard/yahooCandles.ts` | `components/stock` (`StockChartPanel`, `StockSipSimulator`), `pro-chart` |
-| Screener | `(app)/screener` | `screener/*`, cron `refresh-screener-quotes` | `lib/screener` | `components/screener` |
+| Screener | `(app)/screener` | `screener/*`; data service `screener/sip`, cron `refresh-screener-quotes`, `refresh-stock-sips` | `lib/screener` | `components/screener` |
 | Mutual funds | `(app)/funds`, `(app)/funds/[code]` | `funds/*`; data service `funds`; job `refresh-funds` | `lib/funds` | `components/funds` |
 | IPO tracker | `(app)/ipos` | data service `ipos` | `lib/dashboard/ipo*` | `components/ipos` |
 | News + sentiment | `(app)/news` | `news`, `insights/news` | `lib/news` | `components/news` |
