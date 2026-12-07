@@ -28,21 +28,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: services/fundamentals-api/requirements.txt
 
-      - name: Install fundamentals-api dependencies
+      - name: Install job dependencies
         working-directory: services/fundamentals-api
-        run: pip install -r requirements.txt
+        run: pip install --quiet httpx "yfinance>=0.2.44" pandas
 
       - name: Compute and ingest Stock SIP metrics
         working-directory: services/fundamentals-api
         env:
-          FUNDAMENTALS_API_URL: ${{ secrets.FUNDAMENTALS_API_URL }}
+          FUNDAMENTALS_API_URL: ${{ vars.FUNDAMENTALS_API_URL }}
           SCREENER_INGEST_TOKEN: ${{ secrets.SCREENER_INGEST_TOKEN }}
+          LIMIT: ${{ github.event.inputs.limit }}
         run: |
-          if [ -n "${{ github.event.inputs.limit }}" ]; then
-            PYTHONPATH=. python scripts/refresh_stock_sips.py --board all --limit "${{ github.event.inputs.limit }}"
+          if [ -z "$FUNDAMENTALS_API_URL" ] || [ -z "$SCREENER_INGEST_TOKEN" ]; then
+            echo "::error::FUNDAMENTALS_API_URL var and SCREENER_INGEST_TOKEN secret are required."
+            exit 1
+          fi
+          if [ -n "$LIMIT" ]; then
+            PYTHONPATH=. python scripts/refresh_stock_sips.py --board all --limit "$LIMIT"
           else
             PYTHONPATH=. python scripts/refresh_stock_sips.py --board all
           fi
