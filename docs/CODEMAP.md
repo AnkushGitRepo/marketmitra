@@ -165,11 +165,11 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 | Feature | Page | API | Logic | UI |
 | --- | --- | --- | --- | --- |
-| Dashboard home | `(app)/dashboard` | `markets/overview`, `news` | `lib/dashboard`, `lib/markets` | `components/dashboard-charts`, `appshell` |
+| Dashboard home | `(app)/dashboard` | `markets/overview`, `news`, `screener/sip` | `lib/dashboard` (`stockSip.ts`), `lib/markets` | `components/dashboard-charts` (`HistoricalStockSipCard`), `appshell` |
 | First-run onboarding | `onboarding`, `onboarding/demo` (outside `(app)/`) | `onboarding` | `lib/onboarding` (`profiles`, `gate`, `state`, `holdingInput`, `holdingsSummary`, `demoPortfolio`) | `components/onboarding` |
 | Portfolio + import | `(app)/portfolio` | `holdings`, `portfolio-import/*` | `lib/holdings.ts`, `lib/portfolio*` | `components/portfolio` |
 | Stock page / brief | `(app)/stock/[ticker]` | `stock/[ticker]`, `stock/[ticker]/sip-history`, `insights/stock-brief` | `lib/stock` (`sip.ts`, `sipChart.ts`, `sipHistory.ts`), `lib/ai/stockBrief.ts`, `lib/chart/aiOverlay.ts`, `lib/chart/overlayRuns*.ts`, `lib/chart/timeframes.ts`, `lib/dashboard/yahooCandles.ts` | `components/stock` (`StockChartPanel`, `StockSipSimulator`), `pro-chart` |
-| Screener | `(app)/screener` | `screener/*`; data service `screener/sip`, cron `refresh-screener-quotes`, `refresh-stock-sips` | `lib/screener` | `components/screener` |
+| Screener | `(app)/screener` | `screener/*` (`screener/sip`); data service `screener/sip`, cron `refresh-screener-quotes`, `refresh-stock-sips` | `lib/screener` (`sipSchema.ts`) | `components/screener` (`ScreenerModeTabs`, `ScreenerTabsShell`, `ScreenerSipView`) |
 | Mutual funds | `(app)/funds`, `(app)/funds/[code]` | `funds/*`; data service `funds`; job `refresh-funds` | `lib/funds` | `components/funds` |
 | IPO tracker | `(app)/ipos` | data service `ipos` | `lib/dashboard/ipo*` | `components/ipos` |
 | News + sentiment | `(app)/news` | `news`, `insights/news` | `lib/news` | `components/news` |
