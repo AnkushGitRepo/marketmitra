@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Stock pages (`/stock/[ticker]`) now have a `SIP simulator` toggle inside the chart header: simulate monthly or weekly NSE Stock SIPs (`1Y`, `3Y`, `5Y`, `10Y`) with optional annual step-ups (`0%`, `10%`, `15%`) using whole integer shares and cash rollover across instalments, split-adjusted closing prices, exact XIRR, max corpus drawdown, Nifty 50 SIP comparison, and an optional right-axis price overlay. (#461)
 
-- Precomputed Stock SIP analytics table (`stock_sip_metrics`), `GET /screener/sip` / `POST /screener/sip/ingest` endpoints on the fundamentals API, and a Mon–Fri post-close refresh workflow (`refresh-stock-sips.yml`) calculating whole-share `₹5,000/month` SIP XIRRs, 5-year drawdown, Nifty 50 SIP alpha, 3-year rolling consistency, and trailing 30-day volume across NSE stocks. (#462)
+- Precomputed Stock SIP analytics table (`stock_sip_metrics`), `GET /screener/sip` / `POST /screener/sip/ingest` endpoints on the fundamentals API, and a Mon–Fri post-close refresh workflow (`refresh-stock-sips.yml`) calculating whole-share `₹5,000/month` SIP XIRRs, 5-year drawdown, Nifty 50 SIP alpha, 3-year rolling consistency, and trailing 30-day volume across NSE stocks (`market_cap >= ₹1,00,000 Cr` mega-caps preserved without MF ratio bounds). (#462, #467)
 
 - Added a `SIP Returns` tab to `/screener` (`/screener?tab=sip`), backed by `GET /api/screener/sip`, with tenure (`1Y`/`3Y`/`5Y`/`10Y`), Sector, Market cap tier, Max share price, and institutional size/liquidity filters (`MCap ≥ ₹1,000 Cr`, `Avg Vol ≥ 50k/day`), plus a compact `Historical Stock SIP Returns` leaderboard bento card on `/dashboard`. (#463)
 
