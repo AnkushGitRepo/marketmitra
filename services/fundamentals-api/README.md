@@ -154,6 +154,18 @@ re-run to continue). A plain `refresh_funds.py` afterwards is the daily update. 
 Tests: `tests/test_mf_*.py`, `tests/test_funds.py` run offline. `tests/test_mf_db.py` runs the real SQL and is skipped unless
 `MF_TEST_DATABASE_URL` points at a throwaway, migrated Postgres (it truncates the `mf_*` tables; never a shared database).
 
+## Stock SIP analytics (`/screener/sip`)
+
+`app/services/stock_sip_metrics.py` + `app/services/stock_sip_service.py` + `app/api/routes/screener.py` (#462, ADR 0088).
+Precomputes a whole-share `₹5,000/month` Stock SIP backtest across `1Y`, `3Y`, `5Y`, and `10Y` tenures (plus `5Y` corpus/drawdown/Nifty 50 alpha, `rolling_3y_consistency_pct`, trailing 30-day `avg_daily_volume`, and `min_single_share_sip`) into Postgres (`stock_sip_metrics`).
+
+- `GET /screener/sip` — filtered, paginated SIP leaderboard (`X-Total-Count` header). Filters: `sector`, `market_cap_tier` (`Large|Mid|Small`), `min_market_cap`, `min_avg_volume`, `max_price`, `search`, `board` (`mainboard|sme|all`), `sort_by`, `order`, `limit`, `offset`.
+- `POST /screener/sip/ingest` — bearer `SCREENER_INGEST_TOKEN` (503 if unset) batch upsert by `symbol`.
+  Populated by `scripts/refresh_stock_sips.py` (uses `yfinance` with `auto_adjust=False` so `Close` is split/bonus-adjusted without dividend deflation, with `-SM.NS`/`-ST.NS` SME fallbacks) and `.github/workflows/refresh-stock-sips.yml` (Mon–Fri 16:45 IST).
+
+**Fill it locally:** `alembic upgrade head`, populate the screener universe first, then run:
+`FUNDAMENTALS_API_URL=http://localhost:8420 SCREENER_INGEST_TOKEN=<same> .venv/bin/python scripts/refresh_stock_sips.py --limit 25`.
+
 ## Live quote (`GET /quote?symbols=A,B,C`)
 
 `app/ingestion/quotes.py` + `app/api/routes/quote.py`. Called both directly

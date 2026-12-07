@@ -182,6 +182,13 @@ and are not shown.
 - **Cost:** the API is a paid subscription, which the project rules out (ADR 0011, 0016).
 - **ToS notes:** reviewed 2026-11-27. The page says "© India Bullion and Jewellers Association Ltd. All Rights Reserved", that use beyond fair use needs the owner's permission, that rates are "for general information purposes only", and that anyone using them for valuation or financial products should use the official API. Reading the page would be copying a copyrighted benchmark without a licence, so it is not used. If the maintainer obtains written permission or a free licence, revisit.
 
+### Yahoo Finance: Stock SIP historical close series (#461, #462, ADR 0088)
+- **Type:** public API via `yahoo-finance2` (Next.js `/api/stock/[ticker]/sip-history`) and `yfinance` (`services/fundamentals-api/scripts/refresh_stock_sips.py`)
+- **Used for:** interactive whole-share Stock SIP simulator on `/stock/[ticker]` and nightly precomputation of `stock_sip_metrics` (mainboard `.NS` plus SME `-SM.NS` / `-ST.NS` fallbacks, benchmarked against `^NSEI`)
+- **Endpoint(s):** 10+ year daily `chart()` / `yf.download(..., auto_adjust=False)` reading split- and bonus-adjusted `Close` excluding dividend deflation, plus daily `Volume` for trailing 30-day liquidity filtering
+- **Auth:** none. **Rate limits:** unofficial; cached 12 h in-process on the Next.js simulator route and fetched in paced batches in the Mon–Fri 16:45 IST workflow. **Cost:** free
+- **ToS notes:** unofficial endpoint, same standing as existing quote/price-history usage (ADR 0024). Historical simulations are captioned as split-adjusted price-return approximations excluding dividends, brokerage, STT, and taxes.
+
 <!--
 Template for a new entry:
 
