@@ -396,11 +396,20 @@ def compute_stock_sip_metrics(
     # keep helper referenced for type checking and API consistency with mf_metrics.
     _ = nav_on_or_before
 
+    clean_mcap = (
+        round(float(market_cap), 2)
+        if market_cap is not None
+        and not isinstance(market_cap, bool)
+        and math.isfinite(market_cap)
+        and market_cap > 0
+        else None
+    )
+
     return {
         "symbol": symbol.strip().upper(),
         "company_name": company_name.strip() if company_name else None,
         "sector": sector.strip() if sector else None,
-        "market_cap": _sane(round(float(market_cap), 2)) if market_cap and market_cap > 0 else None,
+        "market_cap": clean_mcap,
         "market_cap_tier": market_cap_tier(market_cap),
         "current_price": latest_price,
         "avg_daily_volume": avg_daily_volume(volume_series or []),

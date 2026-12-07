@@ -203,3 +203,18 @@ class TestComputeStockSipMetrics:
         assert row["nifty50_sip_alpha_5y"] == pytest.approx(6.0, abs=1.2)
         assert row["rolling_3y_consistency_pct"] == pytest.approx(100.0)
         assert row["min_single_share_sip"] == pytest.approx(max(500.0, round(stock[-1][1], 2)))
+
+    def test_preserves_megacap_market_cap_above_one_lakh_crore(self) -> None:
+        end = date(2026, 11, 17)
+        stock = _daily_series(400, daily_rate=0.0002, start_price=2600.0, end=end)
+        row = compute_stock_sip_metrics(
+            symbol="RELIANCE",
+            company_name="Reliance Industries Limited",
+            sector="Energy",
+            market_cap=1_850_432.55,
+            current_price=1350.0,
+            price_series=stock,
+            as_of=end,
+        )
+        assert row["market_cap"] == pytest.approx(1_850_432.55)
+        assert row["market_cap_tier"] == "Large"
