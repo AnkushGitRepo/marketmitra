@@ -127,6 +127,13 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `GET /api/screener/export`
 - **Purpose:** download the screen as CSV. Same filter/sort params as `/api/screener`; `limit`/`offset` are ignored and **every** matching row is exported (cap 5,000). UTF-8 with BOM, CRLF, units in the headers; text cells beginning `= + - @` are apostrophe-prefixed to defuse spreadsheet formula injection. `400` on an invalid filter.
 
+### `GET /api/screener/sip`
+- **Purpose:** query precomputed whole-share historical Stock SIP metrics (`stock_sip_metrics`, [ADR 0088](./decisions/0088-stock-sip-simulator-and-metrics.md)) for `/screener?tab=sip` and the `/dashboard` Historical Stock SIP Returns card.
+- **Auth:** public, read-only.
+- **Request:** `tenure` (`1Y|3Y|5Y|10Y`, default `5Y`), `sector`, `market_cap_tier` (`Large|Mid|Small`), `min_market_cap` (default `1000` INR Cr; `0` opts out), `min_avg_volume` (default `50000` shares/day; `0` opts out), `max_price`, `search` (or `q`), `board` (`mainboard|sme|all`), `sort_by`, `order` (`asc|desc`), `limit` (`1..500`, default `50`), `offset`.
+- **Response:** `{ success: true, data: { rows, total, appliedFilters, note }, error: null }`, plus `X-Total-Count` and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`.
+- **Errors:** `400` on an invalid query parameter.
+
 ### `GET /api/stock/{ticker}`  _(ADR 0024)_
 - **Purpose:** Screener.in-style "everything about this ticker" in one call — company profile, a live quote, ratios, shareholding pattern, peer comparison, document links, and financial statements. Replaces having to stitch together `GET /api/search` (name/symbol only) plus several separate fundamentals-api calls.
 - **Auth:** public — no session required (same as `GET /api/search`/`GET /api/news`).

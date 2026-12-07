@@ -290,6 +290,9 @@ deferred). UI: `/screener` — paired min/max range inputs + a sector dropdown
 (defaulting to ROE ≥ 15% / Debt-Equity ≤ 1 on first load), a sortable results table linking
 each row to the existing stock detail page, an empty state with reset. `run_screener` is a data
 tool, not a navigation tool — returns up to 20 matching rows inline, flags truncation.
+Since #462/#463 ([ADR 0088](./decisions/0088-stock-sip-simulator-and-metrics.md)), `/screener?tab=sip`
+also exposes a `SIP Returns` tab querying precomputed `stock_sip_metrics` (`GET /api/screener/sip`), paired
+with a compact `Historical Stock SIP Returns` bento card on `/dashboard`.
 
 ## AI Insights + Mitra chat (`/settings`, insight cards, chat)
 

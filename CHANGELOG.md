@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Precomputed Stock SIP analytics table (`stock_sip_metrics`), `GET /screener/sip` / `POST /screener/sip/ingest` endpoints on the fundamentals API, and a Mon–Fri post-close refresh workflow (`refresh-stock-sips.yml`) calculating whole-share `₹5,000/month` SIP XIRRs, 5-year drawdown, Nifty 50 SIP alpha, 3-year rolling consistency, and trailing 30-day volume across NSE stocks. (#462)
 
+- Added a `SIP Returns` tab to `/screener` (`/screener?tab=sip`), backed by `GET /api/screener/sip`, with tenure (`1Y`/`3Y`/`5Y`/`10Y`), Sector, Market cap tier, Max share price, and institutional size/liquidity filters (`MCap ≥ ₹1,000 Cr`, `Avg Vol ≥ 50k/day`), plus a compact `Historical Stock SIP Returns` leaderboard bento card on `/dashboard`. (#463)
+
 - Log physical gold (24K or 22K), silver and platinum by weight on a new Metals page (Portfolio, then Metals). Each entry is valued at an estimated Indian price, shows a gain when you give a buy price, and can be edited or removed. Your metals also appear as a "Precious metals" slice in the Portfolio allocation chart; the headline value and return still cover stocks only. (#454)
 
 - Mitra can now answer questions about Indian gold, silver and platinum prices, including what a weight you give it is worth (for example 50 g of 24K gold). It always says the prices are estimates from international prices plus the import duty, not the official IBJA or MCX rate, and it does not tell you to buy or sell. (#452)

@@ -523,6 +523,210 @@
         }
       }
     },
+    "/api/screener/sip": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "Screen NSE equities by precomputed historical Stock SIP returns",
+        "description": "Query precomputed whole-share ₹5,000/month historical Stock SIP analytics (1Y, 3Y, 5Y, 10Y XIRR, 5Y corpus & max drawdown, Nifty 50 SIP alpha, 3Y rolling consistency, and trailing 30-day average volume) from the fundamentals service (`stock_sip_metrics`, ADR 0088). Enforces `min_market_cap=1000` (₹1,000 Cr) and `min_avg_volume=50000` by default to suppress illiquid penny-stock distortion; pass explicit `0` values to inspect all stocks. Total match count is returned in `data.total` and `X-Total-Count`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "tenure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1Y",
+                "3Y",
+                "5Y",
+                "10Y"
+              ],
+              "default": "5Y"
+            }
+          },
+          {
+            "name": "sector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "market_cap_tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Large",
+                "Mid",
+                "Small"
+              ]
+            }
+          },
+          {
+            "name": "min_market_cap",
+            "in": "query",
+            "required": false,
+            "description": "Minimum market cap in INR Cr (default 1000).",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "min_avg_volume",
+            "in": "query",
+            "required": false,
+            "description": "Minimum trailing 30-day average daily share volume (default 50000).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "description": "Exclude stocks priced above this INR share price so monthly SIP budgets buy >= 1 whole share.",
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "board",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainboard",
+                "sme",
+                "all"
+              ],
+              "default": "mainboard"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sip_xirr_1y",
+                "sip_xirr_3y",
+                "sip_xirr_5y",
+                "sip_xirr_10y",
+                "corpus_1y",
+                "corpus_3y",
+                "corpus_5y",
+                "corpus_10y",
+                "max_sip_drawdown_5y",
+                "nifty50_sip_alpha_5y",
+                "rolling_3y_consistency_pct",
+                "market_cap",
+                "current_price",
+                "avg_daily_volume"
+              ],
+              "default": "sip_xirr_5y"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Precomputed Stock SIP metrics rows, total match count, applied filters, and factual disclaimer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "appliedFilters": {
+                          "type": "object"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter parameter."
+          }
+        }
+      }
+    },
     "/api/holdings": {
       "get": {
         "tags": [

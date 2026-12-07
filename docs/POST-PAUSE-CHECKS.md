@@ -228,6 +228,11 @@ Run after 4k, signed in with your own AI key.
 - [ ] **Order matters:** run Neon Postgres migration `b7e4d91a2c03` (`alembic upgrade head` against Neon) **before** deploying `services/fundamentals-api` to Cloud Run so `GET /screener/sip` never queries a missing table.
 - [ ] Trigger `.github/workflows/refresh-stock-sips.yml` manually via `workflow_dispatch` (first with `limit=25`, then full run) and verify `GET /screener/sip?min_market_cap=1000&min_avg_volume=50000&limit=5` on Cloud Run returns populated rows and an accurate `X-Total-Count` header.
 
+## 4u. Stock SIP screener & dashboard card (#463, ADR 0088)
+
+- [ ] Visit `/screener?tab=sip`: verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`.
+- [ ] Visit `/dashboard`: verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
