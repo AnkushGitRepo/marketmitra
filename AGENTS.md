@@ -57,8 +57,13 @@ issue already exists, work from it — never create a duplicate. Trivial doc typ
 long-lived branch and is protected (PR required; checks `build`, `python` and the three CodeQL
 `Analyze` jobs must pass; no force-push). Never commit to `main` directly.
 
-**3. Commits** use Conventional Commits — `type: description` with `feat fix refactor docs test
-chore perf ci` — and reference the issue (`#N`) in the body. One logical change per commit.
+**3. Commits** use Conventional Commits — concise imperative subject `type: description` (`feat`,
+`fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`) — **one logical change per commit**
+(split distinct layers such as core logic/math, backend/migration, and UI/docs instead of lumping
+them into one commit). Every commit **must have a substantive multi-line body** wrapped at ~72
+characters explaining what changed structurally, the *why* / key trade-offs or defaults, any
+relevant ADR (`ADR NNNN`), and `#N` (`Closes #N` or `#N`) — never a bare `Ref #N` stub or lazy
+one-liner. Match the repository's commit quality (`git log --no-merges -n 10`).
 
 **4. Pull request** from `.github/PULL_REQUEST_TEMPLATE.md` (fill the headings and checklist for
 real): `Closes #N`, the same labels, milestone and assignee as the issue. Run the checks first:
