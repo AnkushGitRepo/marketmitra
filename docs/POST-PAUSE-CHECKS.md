@@ -225,13 +225,13 @@ Run after 4k, signed in with your own AI key.
 
 ## 4t. Stock SIP precomputed table (#462, ADR 0088)
 
-- [ ] **Order matters:** run Neon Postgres migration `b7e4d91a2c03` (`alembic upgrade head` against Neon) **before** deploying `services/fundamentals-api` to Cloud Run so `GET /screener/sip` never queries a missing table.
-- [ ] Trigger `.github/workflows/refresh-stock-sips.yml` manually via `workflow_dispatch` (first with `limit=25`, then full run) and verify `GET /screener/sip?min_market_cap=1000&min_avg_volume=50000&limit=5` on Cloud Run returns populated rows and an accurate `X-Total-Count` header.
+- [x] **Order matters:** Neon Postgres migrated to `b7e4d91a2c03` (`a8c3d1e5f740 → b7e4d91a2c03`) **before** deploying `services/fundamentals-api` revision `marketmitra-fundamentals-00009-d6h` (and routing traffic `--to-latest` on 2026-12-07).
+- [x] `.github/workflows/refresh-stock-sips.yml` dispatched manually (`47792611227` with `limit=25` in 21s; `47793240083` full run in 3m55s); `GET /screener/sip?min_market_cap=1000&min_avg_volume=50000` on Cloud Run returned `HTTP 200` with `X-Total-Count: 1307`.
 
 ## 4u. Stock SIP screener & dashboard card (#463, ADR 0088)
 
-- [ ] Visit `/screener?tab=sip`: verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`.
-- [ ] Visit `/dashboard`: verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile.
+- [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`.
+- [ ] Visit `/dashboard` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: 0 console errors): verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile.
 
 ## 6. Data service and hosting follow-ups (#169, #180)
 
