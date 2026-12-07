@@ -9555,6 +9555,40 @@
           }
         }
       }
+    },
+    "/api/stock/{ticker}/sip-history": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "10-year split-adjusted closes for Stock SIP simulation",
+        "description": "Public, read-only 10-year daily split-adjusted closing prices (excluding dividend adjustments) for an NSE ticker alongside Nifty 50 (^NSEI) closes for Stock SIP backtesting.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Envelope with { symbol, resolvedSymbol, points: [{ date, close }], benchmark: [{ date, close }] }."
+          },
+          "400": {
+            "description": "invalid_ticker."
+          },
+          "429": {
+            "description": "Rate limited."
+          },
+          "502": {
+            "description": "sip_history_unavailable."
+          }
+        }
+      }
     }
   }
 }

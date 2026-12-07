@@ -74,7 +74,7 @@ export function adjustForUnitChanges(series: readonly NavPoint[]): readonly NavP
 }
 
 /** `months` calendar months before `iso`, the day clamped to the end of a shorter month. */
-function monthsBefore(iso: string, months: number): string {
+export function monthsBefore(iso: string, months: number): string {
   const d = new Date(toMs(iso));
   const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, 1));
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
@@ -105,11 +105,11 @@ interface Flow {
   readonly amount: number;
 }
 
-function xirrPercent(flows: readonly Flow[]): number | null {
+export function xirrPercent(flows: readonly Flow[], maxRate = 10): number | null {
   const t0 = (flows[0] as Flow).ms;
   const npv = (rate: number): number => flows.reduce((sum, f) => sum + f.amount / (1 + rate) ** ((f.ms - t0) / DAY_MS / 365), 0);
   let lo = -0.99;
-  let hi = 10;
+  let hi = maxRate;
   if (npv(lo) * npv(hi) > 0) return null;
   for (let i = 0; i < 100; i++) {
     const mid = (lo + hi) / 2;

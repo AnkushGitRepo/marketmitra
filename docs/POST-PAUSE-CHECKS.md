@@ -217,6 +217,12 @@ Run after 4k, signed in with your own AI key.
 - [ ] The monthly workflow `check-gold-duty.yml` appears under Actions and can be run once (workflow_dispatch); close the issue it opens.
 - [ ] Yahoo returns the futures and `USDINR=X` from the hosted region (the endpoint is unofficial).
 
+## 4s. Stock SIP simulator (#461, ADR 0088)
+
+- [ ] On `/stock/TCS` (and a younger listing such as `/stock/ETERNAL`), toggle `[ Price chart | SIP simulator ]`: `GET /api/stock/{ticker}/sip-history` returns 200 with split-adjusted closes and `^NSEI` benchmark.
+- [ ] Simulate `₹2,000/mo` on `TCS` (share price > ₹2,000): verify Month 1 buys `0` shares and rolls cash into Month 2 (`Shares accumulated` matches whole shares + non-zero `Uninvested cash`).
+- [ ] Toggle `Weekly`, `+10%/yr` step-up, `vs Nifty 50 SIP`, and `Stock price (right axis)`: verify stepped `Cumulative invested` line, right-hand price axis scale, hover readout, and `₹` masking toggle.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
