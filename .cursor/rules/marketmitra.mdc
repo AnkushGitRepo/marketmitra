@@ -11,7 +11,7 @@ this file is only a summary so the essentials are always in context.
 
 - **Issue first** → branch `fix|feat|chore|docs/<issue#>-slug` → PR from `.github/PULL_REQUEST_TEMPLATE.md`
   with `Closes #N` → squash-merge when the required checks are green. Never commit to `main`.
-- Conventional commits (`feat: …`, `fix: …`) that reference the issue (`#N`).
+- Conventional commits (`feat: …`, `fix: …`) that reference the issue (`#N`) and end with the agent's `Co-authored-by:` trailer.
 - **Never** deploy to production, run production migrations, or touch secrets without the maintainer's go-ahead.
 - Next.js here is **v16 with breaking changes** — read `node_modules/next/dist/docs/` before writing Next code;
   middleware is `src/proxy.ts`.
