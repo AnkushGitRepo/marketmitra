@@ -31,6 +31,9 @@ import { listNoteSummaries } from '@/lib/mitra-chat/notesList';
 import { listNotes } from '@/lib/notes/userNotes';
 import { planWindow } from '@/lib/mitra-chat/window';
 import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
+import { buildExperienceContext } from '@/lib/mitra-harness/experience/context';
+import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector';
+import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
 import { buildTurnLedgerEntry, extractToolOutcomes, recordTurnLedger } from '@/lib/mitra-harness/ledger';
 import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
 import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
@@ -139,13 +142,17 @@ async function handleMessage(request: Request, ctx?: unknown) {
   // supported by words the user typed (their own text messages, never a file's content).
   const memoryOn = prefs.chat.memory && !advisorToolsOnly;
   const canWriteMemory = memoryOn && !hasAttachments;
-  const memoryContext = memoryOn ? await buildMemoryContext(userId) : '';
+  const adaptiveLearningOn = prefs.chat.adaptiveLearning && !advisorToolsOnly;
   const userTexts = all.filter((m) => m.role === 'user').slice(-5).map(textOf);
-  const context = await buildPortfolioContext(userId).catch(() => '');
   // The user's notes are read on every question, not only when the model decides to search (#400). The user's own recent messages are
   // searched for stock tickers, so a note about a stock they just named is surfaced.
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map(textOf).join('\n');
-  const notesContext = await buildNotesContext({ userId, query: userText, recentText: recentUserText });
+  const [memoryContext, context, notesContext, experienceContext] = await Promise.all([
+    memoryOn ? buildMemoryContext(userId) : Promise.resolve(''),
+    buildPortfolioContext(userId).catch(() => ''),
+    buildNotesContext({ userId, query: userText, recentText: recentUserText }),
+    adaptiveLearningOn ? buildExperienceContext(userId, userText) : Promise.resolve(''),
+  ]);
   const canAsk = !advisorToolsOnly;
   const canShowCards = prefs.chat.richReplies && !advisorToolsOnly;
 
@@ -190,6 +197,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
     portfolioContext: context,
     notesContext,
     memoryContext,
+    experienceContext,
     summary,
     advisorAddendum: advisor?.systemAddendum,
     withheldReasons: toolSurface.withheldReasons,
@@ -265,6 +273,29 @@ async function handleMessage(request: Request, ctx?: unknown) {
           // An exception here would cut the response off mid-stream, so log it (type and message only, never chat text).
           const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
           void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat save failed: ${detail.slice(0, 400)}` });
+        }
+
+        const stepsUsed = Math.max(stepsCompleted, 1);
+        const toolErrorCount = toolCalls.reduce((sum, t) => sum + t.failed, 0);
+        if (adaptiveLearningOn && !isAborted && finishReason !== 'error' && (retry || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
+          await reflectContrastiveTurn(
+            {
+              userId,
+              aiConfig,
+              adaptiveLearningEnabled: adaptiveLearningOn,
+              advisorToolsOnly,
+              hasAttachments,
+              evidence: retry ? 'retry_contrast' : 'tool_failure',
+              userQuestion: userText,
+              toolCalls,
+              stepsCount: stepsUsed,
+              maxSteps: MAX_TOOL_STEPS,
+              verification,
+              matchedPlaybooks: composed.matchedPlaybooks,
+              priorAttemptSummary: retry ? 'The user retried the previous attempt for this same message.' : null,
+            },
+            { store: liveExperienceStore }
+          );
         }
       },
       onError: (error) => {

@@ -11,6 +11,7 @@ import { listWishlists } from '@/lib/wishlists/userWishlists';
 import { listConversations, loadMessages } from '@/lib/mitra-chat/conversations';
 import { MAX_CONVERSATIONS_PER_USER } from '@/lib/mitra-chat/limits';
 import { liveMemoryStore } from '@/lib/mitra-chat/memory/store';
+import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
 import { getPreferences } from '@/lib/preferences/store';
 import { buildExportDocument, exportFilename } from '@/lib/settings/exportData';
 
@@ -22,10 +23,11 @@ export async function GET() {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   try {
-    const [holdings, notes, memories, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, preferences, convos] = await Promise.all([
+    const [holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, preferences, convos] = await Promise.all([
       listHoldings(userId),
       listNotes(userId),
       liveMemoryStore.list(userId),
+      liveExperienceStore.list(userId),
       listAlerts(userId),
       listWishlists(userId),
       listSnapshots(userId),
@@ -39,7 +41,7 @@ export async function GET() {
       convos.map(async (conversation) => ({ conversation, messages: await loadMessages(userId, conversation.id) }))
     );
     const now = new Date();
-    return new Response(JSON.stringify(buildExportDocument({ holdings, notes, memories, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, conversations, preferences }, now), null, 2), {
+    return new Response(JSON.stringify(buildExportDocument({ holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, conversations, preferences }, now), null, 2), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="${exportFilename(now)}"`,

@@ -26,6 +26,8 @@ export interface ExportParts {
   readonly notes: readonly unknown[];
   /** What Mitra remembers about the user (ADR 0083). */
   readonly memories: readonly unknown[];
+  /** Learned workflow/tool/format habits (ADR 0090). */
+  readonly experience: readonly unknown[];
   readonly alerts: readonly unknown[];
   readonly wishlists: readonly unknown[];
   /** Decision and trade journal snapshots (#412). */
@@ -50,6 +52,7 @@ export function buildExportDocument(parts: ExportParts, now: Date) {
     holdings: stripInternal(parts.holdings),
     notes: stripInternal(parts.notes),
     memories: stripInternal(parts.memories),
+    experience: stripInternal(parts.experience),
     alerts: stripInternal(parts.alerts),
     wishlists: stripInternal(parts.wishlists),
     tradeJournal: stripInternal(parts.tradeJournal),
