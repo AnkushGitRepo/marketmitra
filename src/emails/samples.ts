@@ -192,7 +192,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
             { title: 'Smaller update one', body: 'A short description. Sample text.' },
             { title: 'Smaller update two', body: 'Another short description. Sample text.' },
           ],
-          changelogUrl: 'https://github.com/AnkushGitRepo/marketmitra/commits/main',
+          changelogUrl: `${appUrl}/changelog`,
         },
         opts
       ),
