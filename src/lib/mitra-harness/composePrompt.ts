@@ -43,6 +43,7 @@ export interface ComposeMitraPromptInput {
   readonly portfolioContext?: string;
   readonly notesContext?: string;
   readonly memoryContext?: string;
+  readonly experienceContext?: string;
   readonly pageContextLine?: string;
   readonly summary?: string;
   readonly advisorAddendum?: string;
@@ -83,6 +84,9 @@ export function composeMitraPrompt(input: ComposeMitraPromptInput): ComposedMitr
 
   if (input.withheldReasons && input.withheldReasons.length > 0) {
     blocks.push(`--- CAPABILITY BOUNDARIES THIS TURN ---\n${input.withheldReasons.join(' ')}`);
+  }
+  if (input.experienceContext?.trim()) {
+    blocks.push(input.experienceContext.trim());
   }
   if (input.portfolioContext?.trim()) {
     blocks.push(`--- PORTFOLIO CONTEXT ---\n${input.portfolioContext.trim()}`);

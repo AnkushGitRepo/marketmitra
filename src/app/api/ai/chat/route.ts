@@ -25,6 +25,9 @@ import { syncRecentChat } from '@/lib/rag/userSync';
 import { logEvent } from '@/lib/system/eventLog';
 import { prepareAdvisorChat } from '@/lib/advisor/behaviour/chat';
 import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
+import { buildExperienceContext } from '@/lib/mitra-harness/experience/context';
+import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector';
+import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
 import { buildTurnLedgerEntry, recordTurnLedger } from '@/lib/mitra-harness/ledger';
 import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
 import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
@@ -124,7 +127,11 @@ async function handlePOST(request: Request) {
   const canSearchWeb = chatPrefs?.webSearch !== false && !advisorToolsOnly;
   // Memory (#402): the chat drawer has no attachments, so Mitra can both use and save memories unless the user switched it off.
   const memoryOn = chatPrefs?.memory !== false && !advisorToolsOnly;
-  const memoryContext = memoryOn ? await buildMemoryContext(userId) : '';
+  const adaptiveLearningOn = chatPrefs?.adaptiveLearning === true && !advisorToolsOnly;
+  const [memoryContext, experienceContext] = await Promise.all([
+    memoryOn ? buildMemoryContext(userId) : Promise.resolve(''),
+    adaptiveLearningOn ? buildExperienceContext(userId, lastUserMessage) : Promise.resolve(''),
+  ]);
   const userTexts = uiMessages.filter((m) => m.role === 'user').slice(-5).map(textFromParts);
 
   const toolSurface = resolveToolSurface({
@@ -157,6 +164,7 @@ async function handlePOST(request: Request) {
     portfolioContext: context,
     notesContext,
     memoryContext,
+    experienceContext,
     pageContextLine,
     advisorAddendum: advisor?.systemAddendum,
     withheldReasons: toolSurface.withheldReasons,
@@ -211,6 +219,28 @@ async function handlePOST(request: Request) {
         if (!text.trim() || !lastUserMessage) return;
         await appendTurn(userId, lastUserMessage, text);
         void syncRecentChat(userId, await recentUserQuestions(userId));
+
+        const stepsUsed = stepsCount ?? 1;
+        const toolErrorCount = outcomes.reduce((sum, t) => sum + t.failed, 0);
+        if (adaptiveLearningOn && finishReason !== 'error' && (toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
+          await reflectContrastiveTurn(
+            {
+              userId,
+              aiConfig,
+              adaptiveLearningEnabled: adaptiveLearningOn,
+              advisorToolsOnly,
+              hasAttachments: false,
+              evidence: 'tool_failure',
+              userQuestion: lastUserMessage,
+              toolCalls: outcomes,
+              stepsCount: stepsUsed,
+              maxSteps: MAX_TOOL_STEPS,
+              verification,
+              matchedPlaybooks: composed.matchedPlaybooks,
+            },
+            { store: liveExperienceStore }
+          );
+        }
       },
     });
     return result.toUIMessageStreamResponse({

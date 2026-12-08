@@ -6314,6 +6314,160 @@
         }
       }
     },
+    "/api/mitra/experience": {
+      "get": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "List learned workflow habits",
+        "description": "Returns the caller's learned workflow/tool/format heuristics (`mitraExperience`) and today's contrastive reflection count against the 5/day cap (ADR 0090).",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Learned rules and today's reflection usage."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Add a workflow habit",
+        "description": "Adds a user-written workflow, tool, or formatting habit (validated against privacy, trade-advice, and guardrail-override rules). At most 25 per user.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated an existing overlapping rule."
+          },
+          "201": {
+            "description": "Created rule."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "409": {
+            "description": "Rule cap reached (25)."
+          },
+          "422": {
+            "description": "Validation or safety rejection."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Reset all learned habits",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Count of deleted habits."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      }
+    },
+    "/api/mitra/experience/{id}": {
+      "patch": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Pause, resume, or edit a learned habit",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated rule."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Rule not found."
+          },
+          "422": {
+            "description": "Validation or safety rejection."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Delete one learned habit",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted id."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Rule not found."
+          }
+        }
+      }
+    },
     "/api/settings/email-alerts": {
       "get": {
         "tags": [

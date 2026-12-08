@@ -2,7 +2,7 @@
 
 > **Purpose:** Single living reference for how Mitra's agent harness works, why it is designed this way (grounded in `google-research/harness2`, arXiv:2610.14224), what tradeoffs and safety boundaries govern it, and a concrete log of what changed and was added over time.
 >
-> **Related decision:** [ADR 0089 — Mitra harness foundation](./decisions/0089-mitra-harness-architecture.md) · **Issue:** [#478](https://github.com/AnkushGitRepo/marketmitra/issues/478)
+> **Related decisions:** [ADR 0089 — Mitra harness foundation](./decisions/0089-mitra-harness-architecture.md) · [ADR 0090 — Online contrastive experience loop](./decisions/0090-mitra-online-experience-loop.md) · **Issues:** [#478](https://github.com/AnkushGitRepo/marketmitra/issues/478), [#480](https://github.com/AnkushGitRepo/marketmitra/issues/480)
 
 ---
 
@@ -60,16 +60,20 @@ flowchart TD
 
     Hinv --> Composer
     Ctx["User Context (Portfolio, Notes, Memories, Summary, Advisor)"] --> Composer
+    ExpCtx["Learned Workflow Rules (mitraExperience <= 8 active, if opted-in)"] --> Composer
     Composer --> Stream["Single-Pass streamChat (MAX_TOOL_STEPS = 9)"]
 
     Stream --> Verifier["Post-Turn Deterministic Verifier (verifyMitraTurn)"]
     Stream --> Ledger["mitraTurnLedger (PII-Free Metrics + Verification Summary, 90d TTL)"]
     Verifier --> Ledger
     Verifier -->|Guarded trade-action hit| SysLog["systemEvents Warning Log (mitra:verify)"]
+    Verifier -->|Tool error / step exhaustion| Reflect["Async Contrastive Reflector (Opt-in, <= 5/day BYO-Key, Attachment/Web Fenced)"]
 
     Stream --> UI["Mitra Chat UI (MessageView + ToolActivity)"]
     UI -->|Thumbs Up / Down + Tag| FeedbackAPI["POST /api/mitra/conversations/{id}/feedback"]
     FeedbackAPI --> FeedbackDB["mitraFeedback Collection + Ledger Link"]
+    FeedbackAPI -->|rating = down via after()| Reflect
+    Reflect -->|violatesRuleSafety + dedupe >= 0.75| ExpDB["mitraExperience Collection (<= 25 rules) + Settings ExperiencePanel"]
 ```
 
 ### Live Turn Sequence
@@ -152,6 +156,16 @@ sequenceDiagram
 
 ---
 
+### Online Contrastive Experience Loop (`#480`, [ADR 0090](./decisions/0090-mitra-online-experience-loop.md))
+
+- **What changed:** Built on top of Phase 1 telemetry and feedback so Mitra can distill reusable operational workflow, tool-use, and formatting rules from failure signals without mutating immutable `H_inv` safety boundaries or static `H0` code playbooks.
+- **How it works:**
+  - **Opt-in & BYO-key quota:** Controlled by `chat.adaptiveLearning` (default `false`, toggled in Settings > AI & Models -> `Adaptive workflow learning`). Each user is capped at `MAX_REFLECTIONS_PER_DAY = 5` UTC-daily calls tracked atomically in `mitraReflectionUsage` (`claimDailySlot`, 7-day TTL). Missing keys or unconfigured providers skip silently.
+  - **Contrastive triggers:** `reflectContrastiveTurn()` runs asynchronously only on three contrastive signals: `rating === 'down'` (`POST /api/mitra/conversations/[id]/feedback` via Next.js 16 `after()`), `'retry_contrast'` in `POST /api/mitra/conversations/[id]/messages`, or `'tool_failure'` (`toolErrorCount > 0` or `stepsUsed >= MAX_TOOL_STEPS`) in both `messages/route.ts` and `ai/chat/route.ts`.
+  - **Privacy & safety fences:** Automatic reflection is disabled when `hasAttachments` is true, inside `advisorToolsOnly` turns, or when `fetch_page` untrusted web content ran without a structural tool error (`!isStructuralToolError`). Every candidate rule passes `violatesRuleSafety()` (reusing `looksSensitive`, `scanForTradeActions`, and guardrail-override pattern checks), length bounds (`<= 80` trigger chars, `<= 240` rule chars), and `checkNewExperienceRule` deduplication (`overlap >= 0.75`) before writing up to `MAX_EXPERIENCE_RULES = 25` rows in `mitraExperience`.
+  - **Prompt injection & user control:** When `chat.adaptiveLearning` is enabled, `buildExperienceContext()` selects up to `PROMPT_EXPERIENCE_RULES = 8` active rules into `composeMitraPrompt()` (`experienceContext`, placed before `portfolioContext` and before trailing `H_inv` guardrails). Users manage rules via `ExperiencePanel` and `/api/mitra/experience` (`GET`/`POST`/`DELETE`) + `/api/mitra/experience/[id]` (`PATCH`/`DELETE`), and rules are included as `experience` in `GET /api/settings/export`.
+- **Tradeoff:** Leaving `adaptiveLearning` off by default avoids surprise BYO-key charges for casual users while keeping cost predictable (`<= 5` extra `generateInsightObject` calls/day) when enabled.
+
 ## 4. Phased Roadmap (Implemented vs. Planned)
 
 | Phase | Scope | Status | Key Files |
@@ -159,7 +173,7 @@ sequenceDiagram
 | **Phase 1 (Part A)** | Trajectory ledger (`mitraTurnLedger`), feedback API (`mitraFeedback`), workspace UI thumbs up/down + tags | **Implemented (`#478`)** | `src/lib/mitra-harness/ledger.ts`, `feedback.ts`, `src/app/api/mitra/conversations/[id]/feedback/route.ts`, `src/components/mitra-chat/MessageView.tsx` |
 | **Phase 1 (Part B)** | Modular `H0` playbooks (`selectPlaybooks`), `H_inv` prompt composer, declarative `toolSurface` | **Implemented (`#478`)** | `src/lib/mitra-harness/playbooks/`, `toolSurface.ts`, `composePrompt.ts` |
 | **Phase 1 (Part C)** | Deterministic post-turn verification (`verifyMitraTurn`) on both chat routes + ledger/UI warning integration | **Implemented (`#478`)** | `src/lib/mitra-harness/verify.ts`, `messages/route.ts`, `ai/chat/route.ts` |
-| **Phase 2 (Planned)** | Online contrastive experience loop (`mitraExperience`), async reflection on thumbs-down/retry, Settings `ExperiencePanel`, JSON export | **Not yet implemented** | Future issue (needs BYO-key default & cap confirmation) |
+| **Phase 2 (`#480`)** | Online contrastive experience loop (`mitraExperience`), async reflection on thumbs-down/retry/tool failure, Settings `ExperiencePanel`, JSON export | **Implemented (`#480`)** | `src/lib/mitra-harness/experience/`, `src/app/api/mitra/experience/`, `src/components/settings/ExperiencePanel.tsx`, `feedback/route.ts`, `messages/route.ts`, `ai/chat/route.ts` |
 | **Phase 3 (Planned)** | Offline `Harness²` eval suite (`evals/mitra-eval/`) + Python `Propose–Probe–Compose` adapter editing `playbooks/*.ts` via PRs | **Not yet implemented** | Future issue |
 | **Phase 4 (Planned)** | Upgrade `/agents/reflect` (`ADR 0021`) from short-term price-move essays to structured contrastive claim grading | **Not yet implemented** | Future issue |
 
@@ -172,3 +186,4 @@ sequenceDiagram
 | Date | Issue / ADR | What Changed | What Was Added | Verification Run |
 | --- | --- | --- | --- | --- |
 | 2026-12-08 | [#478](https://github.com/AnkushGitRepo/marketmitra/issues/478) · [ADR 0089](./decisions/0089-mitra-harness-architecture.md) | Split monolithic workspace/drawer prompt routing and inline tool gating into `composeMitraPrompt` + `resolveToolSurface`; added `generateMessageId` stability on workspace stream | `docs/mitra-harness.md`, `src/lib/mitra-harness/*` (`ledger`, `feedback`, `verify`, `toolSurface`, `composePrompt`, `playbooks/*`), `POST /api/mitra/conversations/[id]/feedback`, `MessageView` feedback & verification notice | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
+| 2026-12-08 | [#480](https://github.com/AnkushGitRepo/marketmitra/issues/480) · [ADR 0090](./decisions/0090-mitra-online-experience-loop.md) | Added `chat.adaptiveLearning` (`false` default), `experienceContext` slot in `composeMitraPrompt`, contrastive hooks on feedback/messages/chat routes, `experience` in `GET /api/settings/export` | `src/lib/mitra-harness/experience/*` (`rules`, `store`, `reflector`, `context`, `schema`), `/api/mitra/experience` + `[id]` + `openapi.json`, Settings `ExperiencePanel` + `AiPanel` toggle, `ADR 0090` | `npm run lint`, `npm run typecheck`, `npm test`, `npx next typegen` |

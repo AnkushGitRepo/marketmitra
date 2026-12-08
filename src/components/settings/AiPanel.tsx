@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AI_PROVIDER_IDS, PROVIDERS } from '@/lib/ai/providerCatalog';
 import { PROVIDER_LABELS } from '@/lib/ai/providers';
+import { ExperiencePanel } from './ExperiencePanel';
 import { MemoryPanel } from './MemoryPanel';
 import { ModelPicker } from './ModelPicker';
 import type { Preferences, PreferencesPatch } from '@/lib/preferences/schema';
@@ -232,6 +233,14 @@ export function AiPanel({ initialView, encConfigured, prefs, onPrefs, canUnrestr
             <Switch label="Mitra memory" checked={prefs.chat.memory} onChange={(v) => onPrefs({ chat: { memory: v } })} />
           </div>
           <MemoryPanel enabled={prefs.chat.memory} />
+          <div className={rowStyles.row}>
+            <div className={rowStyles.rowText}>
+              <p className={rowStyles.rowLabel}>Adaptive workflow learning</p>
+              <p className={rowStyles.rowHint}>Off by default. Lets Mitra learn reusable workflow, tool, and formatting habits from thumbs-down feedback, retries, or tool failures (capped at 5 reflection calls/day on your own key).</p>
+            </div>
+            <Switch label="Adaptive workflow learning" checked={prefs.chat.adaptiveLearning} onChange={(v) => onPrefs({ chat: { adaptiveLearning: v } })} />
+          </div>
+          <ExperiencePanel enabled={prefs.chat.adaptiveLearning} />
           <div className={rowStyles.row}>
             <div className={rowStyles.rowText}>
               <p className={rowStyles.rowLabel}>Web search</p>

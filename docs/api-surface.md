@@ -446,10 +446,10 @@ All routes: auth required, envelope `{ success, data, error }` except the stream
 ### Settings: preferences, export, bulk chat delete  _(ADR 0038, #37)_
 All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform_api` tool.
 
-- **`GET /api/settings/preferences`** — `{ chat: { platformAccess, sendOnEnter, showToolActivity, dictationLanguage, memory, webSearch, richReplies }, display: { hideValuesByDefault }, shortcuts: { enabled } }`, always complete (defaults fill anything unset).
+- **`GET /api/settings/preferences`** — `{ chat: { platformAccess, sendOnEnter, showToolActivity, dictationLanguage, memory, adaptiveLearning, webSearch, richReplies }, display: { hideValuesByDefault }, shortcuts: { enabled } }`, always complete (defaults fill anything unset; `adaptiveLearning` defaults to `false`).
 - **`PATCH /api/settings/preferences`** — send any subset; unknown groups/fields or wrong types → `422`. The `onboarding` group (`riskProfile`, `completed`, `dismissed`) is part of it.
 - **`POST /api/onboarding`** _(ADR 0075, #306)_ — body `{ riskProfile?: 'conservative'|'balanced'|'aggressive', status?: 'completed'|'dismissed' }` (at least one; extra keys → `422`). Saves it and answers `{ riskProfile, completed, dismissed, holdings, hasAiKey, analystsQueued }`; `analystsQueued` is 0 without a saved AI key or with automatic analysts off.
-- **`GET /api/settings/export`** — a JSON attachment of your holdings, notes, alerts, wishlists, Mitra conversations (attachments by reference) and preferences. Never includes API keys or notification secrets.
+- **`GET /api/settings/export`** — a JSON attachment of your holdings, notes, alerts, wishlists, Mitra conversations (attachments by reference), learned Mitra experience habits (`experience`), and preferences. Never includes API keys or notification secrets.
 - **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages and files → `{ removed }`.
 
 ### `POST /api/portfolio-import/extract`  _(ADR 0022)_
@@ -599,4 +599,13 @@ Using a token: `Authorization: Bearer <token>`. `read` allows GET/HEAD/OPTIONS, 
 - **`POST /api/mitra/memories`** `{ text, kind? }` - add a memory the user writes (4 to 300 characters; identity, bank and login details are refused with 422; 409 when 100 are stored).
 - **`DELETE /api/mitra/memories`** - forget everything.
 - **`PATCH /api/mitra/memories/{id}`** `{ text, kind? }` and **`DELETE /api/mitra/memories/{id}`** - edit or forget one.
+
+### Mitra adaptive experience (#480, ADR 0090)
+
+Blocked from Mitra's `call_platform_api` under `/api/mitra/*`. Auth required (`401` anonymously).
+
+- **`GET /api/mitra/experience`** — `{ items, reflectionsToday, dailyCap }` (`dailyCap = 5`) listing up to `25` learned workflow/tool/formatting habits for the caller plus today's UTC reflection call count.
+- **`POST /api/mitra/experience`** `{ scope?: "workflow"|"tool"|"format", trigger, rule }` — add or merge a manual rule (`422` when safety-screened/invalid, `409` at 25 rules; `201` new / `200` merged duplicate).
+- **`DELETE /api/mitra/experience`** — reset (`{ removed }`) all learned habits for the caller.
+- **`PATCH /api/mitra/experience/{id}`** `{ scope?, trigger?, rule?, status?: "active"|"paused" }` and **`DELETE /api/mitra/experience/{id}`** — pause, resume, edit, or delete one habit (`404` if missing/not owned, `422` if invalid/unsafe).
 

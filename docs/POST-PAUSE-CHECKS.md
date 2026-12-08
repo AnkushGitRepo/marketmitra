@@ -239,6 +239,13 @@ Run after 4k, signed in with your own AI key.
 - [ ] Inspect MongoDB `mitraTurnLedger` after a workspace `/mitra` turn and a floating-drawer turn: confirm `matchedPlaybooks`, `enabledToolGroups`, `stepsCount`, `toolCalls`, `latencyMs`, and `verification` are logged without any user prose or portfolio figures.
 - [ ] Delete the test conversation on `/mitra` and confirm its `mitraFeedback` rows are cleaned up cleanly.
 
+## 4w. Mitra online contrastive experience loop (#480, ADR 0090)
+
+- [ ] Confirm `Adaptive workflow learning` defaults to **off** in Settings > AI & Models for an untouched user and no `mitraReflectionUsage` / `mitraExperience` rows are created on thumbs-down while off.
+- [ ] Enable `Adaptive workflow learning`, send a `/mitra` query, mark `Needs work` with a note/tag, refresh Settings > AI & Models -> `ExperiencePanel`, and confirm at most one sanitized workflow/tool/format rule appears and the daily counter increments (`1 of 5`).
+- [ ] Test `Pause` / `Resume`, manual `Add` (verify trade advice or sensitive strings return `422`), `Delete`, and `Reset all`, plus verify `GET /api/settings/export` includes the `experience` array.
+- [ ] Send a turn with an attachment and rate it `Needs work`: confirm no experience rule is synthesized from the attachment turn (`hasAttachments` fence).
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

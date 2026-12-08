@@ -47,4 +47,25 @@ describe('composeMitraPrompt', () => {
     expect(out.system).not.toContain(GUARDRAIL);
     expect(out.matchedPlaybooks).toContain('screener@1.0.0');
   });
+
+  it('places experienceContext before trailing H_inv GUARDRAIL so learned rules cannot override compliance', () => {
+    const out = composeMitraPrompt({
+      surface: 'workspace',
+      promptMode: 'guarded',
+      userText: 'Check my portfolio',
+      recentUserText: 'Check my portfolio',
+      hasAttachments: false,
+      hasNotes: false,
+      canSearchWeb: false,
+      platformAccess: false,
+      canShowCards: false,
+      memoryOn: true,
+      canWriteMemory: true,
+      advisorToolsOnly: false,
+      experienceContext: '--- LEARNED WORKFLOW HABITS FOR THIS USER ---\n- [format] Prefer concise bullets.',
+    });
+    expect(out.system).toContain('Prefer concise bullets.');
+    expect(out.system.endsWith(GUARDRAIL)).toBe(true);
+    expect(out.system.indexOf('Prefer concise bullets.')).toBeLessThan(out.system.lastIndexOf(GUARDRAIL));
+  });
 });
