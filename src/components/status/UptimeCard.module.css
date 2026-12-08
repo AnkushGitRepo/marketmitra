@@ -69,7 +69,9 @@
 }
 
 .headerAction {
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
 }
 
 .sliderArea {
@@ -121,6 +123,10 @@
   gap: 2px;
 }
 
+.barTrackCompact {
+  gap: 1.5px;
+}
+
 .bar {
   min-width: 0;
   flex-basis: 0;
@@ -153,9 +159,16 @@
   margin-top: var(--space-2);
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   color: var(--color-text-subtle);
+}
+
+.axisHint {
+  color: var(--color-text-faint);
+  text-align: center;
 }
 
 .legendRow {
@@ -346,13 +359,72 @@
   color: var(--color-text-muted);
 }
 
+.dayBreakdown {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline-soft);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dayBreakdownRow {
+  display: grid;
+  gap: 5px;
+}
+
+.dayBreakdownHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.dayBreakdownService {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.dayBreakdownCounts {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.slotStrip {
+  display: flex;
+  gap: 1.5px;
+  height: 7px;
+  width: 100%;
+}
+
+.slotTick {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 1.5px;
+}
+
 @media (max-width: 640px) {
+  .headerAction {
+    width: 100%;
+  }
+
   .card {
     padding: var(--space-5) var(--space-4);
   }
 
   .barTrack {
     gap: 1.5px;
+  }
+
+  .barTrackCompact,
+  .slotStrip {
+    gap: 1px;
+  }
+
+  .axisHint {
+    display: none;
   }
 
   .drawer {

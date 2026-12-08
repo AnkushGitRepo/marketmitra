@@ -67,6 +67,7 @@ export function StatusPageClient({ initialStatus }: Props) {
   const [status, setStatus] = useState(initialStatus);
   const [refreshing, setRefreshing] = useState(false);
   const [historyTab, setHistoryTab] = useState<'components' | 'crons'>('components');
+  const [resolution, setResolution] = useState<'30d' | '24h'>('30d');
 
   const refresh = async () => {
     setRefreshing(true);
@@ -101,8 +102,14 @@ export function StatusPageClient({ initialStatus }: Props) {
     };
   }, [status]);
 
-  const historyServices =
-    historyTab === 'components' ? status.history.components : status.history.crons;
+  const recent24h = resolution === '24h' ? status.history.recent24h : undefined;
+  const historyServices = recent24h
+    ? historyTab === 'components'
+      ? recent24h.components
+      : recent24h.crons
+    : historyTab === 'components'
+      ? status.history.components
+      : status.history.crons;
 
   return (
     <>
@@ -181,41 +188,80 @@ export function StatusPageClient({ initialStatus }: Props) {
 
       <main className={styles.content}>
         <UptimeCard
-          key={historyTab}
+          key={`${historyTab}-${resolution}`}
           title={
-            historyTab === 'components'
-              ? 'Infrastructure uptime (30 days)'
-              : 'Scheduled job history (30 days)'
+            recent24h
+              ? historyTab === 'components'
+                ? 'Infrastructure (last 24 hours)'
+                : 'Scheduled jobs (last 24 hours)'
+              : historyTab === 'components'
+                ? 'Infrastructure uptime (30 days)'
+                : 'Scheduled job history (30 days)'
           }
           services={historyServices}
-          days={status.history.days}
+          mode={recent24h ? 'slots' : 'days'}
+          days={recent24h ? recent24h.slots : status.history.days}
           endDate={status.history.endDate}
+          endSlotMs={recent24h?.endSlotMs}
+          intervalLabel={
+            recent24h
+              ? '1 bar = 30 min · 48 real probes/24h'
+              : '1 bar = 1 UTC day · up to 48 checks/day'
+          }
           emptyNoun={historyTab === 'components' ? 'checks' : 'job runs'}
           itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
           headerAction={
-            <div className={styles.tabGroup} role="tablist" aria-label="History view">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={historyTab === 'components'}
-                className={`${styles.tabBtn} ${
-                  historyTab === 'components' ? styles.tabBtnActive : ''
-                }`}
-                onClick={() => setHistoryTab('components')}
-              >
-                Infrastructure
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={historyTab === 'crons'}
-                className={`${styles.tabBtn} ${
-                  historyTab === 'crons' ? styles.tabBtnActive : ''
-                }`}
-                onClick={() => setHistoryTab('crons')}
-              >
-                Scheduled jobs
-              </button>
+            <div className={styles.switchStack}>
+              <div className={styles.tabGroup} role="tablist" aria-label="History view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={historyTab === 'components'}
+                  className={`${styles.tabBtn} ${
+                    historyTab === 'components' ? styles.tabBtnActive : ''
+                  }`}
+                  onClick={() => setHistoryTab('components')}
+                >
+                  Infrastructure
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={historyTab === 'crons'}
+                  className={`${styles.tabBtn} ${
+                    historyTab === 'crons' ? styles.tabBtnActive : ''
+                  }`}
+                  onClick={() => setHistoryTab('crons')}
+                >
+                  Scheduled jobs
+                </button>
+              </div>
+              {status.history.recent24h && (
+                <div className={styles.tabGroup} role="tablist" aria-label="Timeframe resolution">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={resolution === '30d'}
+                    className={`${styles.tabBtn} ${
+                      resolution === '30d' ? styles.tabBtnActive : ''
+                    }`}
+                    onClick={() => setResolution('30d')}
+                  >
+                    30d daily
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={resolution === '24h'}
+                    className={`${styles.tabBtn} ${
+                      resolution === '24h' ? styles.tabBtnActive : ''
+                    }`}
+                    onClick={() => setResolution('24h')}
+                  >
+                    24h (30m)
+                  </button>
+                </div>
+              )}
             </div>
           }
         />

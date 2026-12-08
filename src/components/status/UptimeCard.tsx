@@ -22,6 +22,9 @@ import {
   DAY_MS,
   EASE,
   formatUtcDay,
+  formatUtcSlotWindow,
+  HALF_HOUR_MS,
+  HALF_HOUR_SLOTS_PER_DAY,
   statusOf,
   swell,
   UPTIME_HISTORY_DAYS,
@@ -35,13 +38,19 @@ export interface UptimeCardProps {
   readonly title?: string;
   readonly services: readonly UptimeService[];
   readonly days?: number;
+  /** `'days'` = 1 bar per UTC day (`endDate`); `'slots'` = 1 bar per 30-min UTC window (`endSlotMs`). */
+  readonly mode?: 'days' | 'slots';
   /** Last day shown as YYYY-MM-DD (UTC). */
   readonly endDate: string;
-  /** Optional header action (e.g. Infrastructure vs Scheduled jobs switcher). */
+  /** Rightmost 30-minute UTC bucket epoch ms when `mode === 'slots'`. */
+  readonly endSlotMs?: number;
+  /** Optional header action (e.g. Infrastructure vs Scheduled jobs + resolution switchers). */
   readonly headerAction?: ReactNode;
   readonly emptyNoun?: string;
   /** Singular/plural label for checked items in summary and empty-day copy. */
   readonly itemNoun?: readonly [string, string];
+  /** Centered axis label explaining bucket resolution (e.g. "1 bar = 1 UTC day · up to 48 checks"). */
+  readonly intervalLabel?: string;
 }
 
 const BAR_CLASS: Record<DayStatus, string> = {
@@ -121,10 +130,13 @@ export function UptimeCard({
   title = '30-day history',
   services,
   days = UPTIME_HISTORY_DAYS,
+  mode = 'days',
   endDate,
+  endSlotMs = 0,
   headerAction,
   emptyNoun = 'checks',
   itemNoun = ['service', 'services'],
+  intervalLabel,
 }: UptimeCardProps) {
   const safeDays = Number.isFinite(days) ? Math.max(1, Math.floor(days)) : 1;
   const [active, setActive] = useState<number | null>(null);
@@ -146,9 +158,14 @@ export function UptimeCard({
     return Number.isFinite(parsed) ? parsed : 0;
   }, [endDate]);
 
-  const dateOf = useCallback(
-    (day: number) => endMs - (safeDays - 1 - day) * DAY_MS,
-    [endMs, safeDays]
+  const labelForIndex = useCallback(
+    (idx: number) => {
+      if (mode === 'slots') {
+        return formatUtcSlotWindow(endSlotMs - (safeDays - 1 - idx) * HALF_HOUR_MS);
+      }
+      return `${formatUtcDay(endMs - (safeDays - 1 - idx) * DAY_MS)} (UTC)`;
+    },
+    [mode, endSlotMs, endMs, safeDays]
   );
 
   const uptimes = useMemo(
@@ -357,7 +374,22 @@ export function UptimeCard({
       ? 0
       : services.filter((s) => statusOf(s, shownDay) !== 'none').length;
 
-  let summary = 'Hover or tap a day bar to inspect recorded activity';
+  const shownCheckTotals =
+    shownDay === null
+      ? { total: 0, ok: 0 }
+      : services.reduce(
+          (acc, s) => {
+            const st = s.dayStats?.[shownDay];
+            if (!st) return acc;
+            return { total: acc.total + st.checksCount, ok: acc.ok + st.okCount };
+          },
+          { total: 0, ok: 0 }
+        );
+
+  let summary =
+    mode === 'slots'
+      ? 'Hover or tap a 30-minute bar to inspect recorded activity'
+      : 'Hover or tap a day bar (1 bar = 1 UTC day) to inspect recorded activity';
   if (shownDay !== null) {
     const first = shownIncidents[0];
     let what = 'No incidents recorded';
@@ -367,8 +399,10 @@ export function UptimeCard({
       }`;
     } else if (shownCheckedCount === 0) {
       what = `No ${emptyNoun} recorded`;
+    } else if (shownCheckTotals.total > 0) {
+      what = `${shownCheckTotals.ok}/${shownCheckTotals.total} ${emptyNoun} operational`;
     }
-    summary = `${formatUtcDay(dateOf(shownDay))} (UTC) · ${what}`;
+    summary = `${labelForIndex(shownDay)} · ${what}`;
   }
 
   const pinnedIncidents =
@@ -379,8 +413,18 @@ export function UptimeCard({
           return incident ? [{ service: s.name, incident }] : [];
         });
 
+  const pinnedDaySummaries =
+    pinned === null
+      ? []
+      : services.flatMap((s) => {
+          const stats = s.dayStats?.[pinned];
+          return stats ? [{ service: s.name, stats }] : [];
+        });
+
   const pinnedCheckedCount =
     pinned === null ? 0 : services.filter((s) => statusOf(s, pinned) !== 'none').length;
+
+  const scopeSuffix = mode === 'slots' ? 'in latest window' : 'today';
 
   return (
     <section className={styles.card} aria-label={title}>
@@ -391,12 +435,13 @@ export function UptimeCard({
             {openIssues.length > 0 ? (
               <span className={styles.issueIndicator}>
                 <AlertTriangleIcon />
-                {openIssues.length} {openIssues.length === 1 ? itemNoun[0] : itemNoun[1]} affected today
+                {openIssues.length} {openIssues.length === 1 ? itemNoun[0] : itemNoun[1]} affected{' '}
+                {scopeSuffix}
               </span>
             ) : (
               <span className={styles.okIndicator}>
                 <CheckCircleIcon />
-                No active issues today
+                No active issues {scopeSuffix}
               </span>
             )}
           </div>
@@ -409,7 +454,11 @@ export function UptimeCard({
       </div>
 
       <div
-        aria-label={`Daily status for the last ${safeDays} days. Use arrow keys to move between days and Enter to inspect one.`}
+        aria-label={
+          mode === 'slots'
+            ? `Half-hourly status for the last 24 hours (${safeDays} intervals). Use arrow keys to move between intervals and Enter to inspect one.`
+            : `Daily status for the last ${safeDays} days. Use arrow keys to move between days and Enter to inspect one.`
+        }
         aria-valuemax={safeDays}
         aria-valuemin={1}
         aria-valuenow={(shownDay ?? safeDays - 1) + 1}
@@ -438,7 +487,10 @@ export function UptimeCard({
                   {pct === null ? '—' : `${pct.toFixed(2)}%`}
                 </span>
               </div>
-              <div className={styles.barTrack} data-row>
+              <div
+                className={`${styles.barTrack} ${safeDays > 31 ? styles.barTrackCompact : ''}`}
+                data-row
+              >
                 {Array.from({ length: safeDays }, (_, day) => {
                   const status = statusOf(service, day);
                   const lit = day === shownDay;
@@ -456,8 +508,9 @@ export function UptimeCard({
         })}
 
         <div className={styles.axisRow}>
-          <span>{safeDays} days ago</span>
-          <span>Today (UTC)</span>
+          <span>{mode === 'slots' ? '24h ago' : `${safeDays} days ago`}</span>
+          {intervalLabel && <span className={styles.axisHint}>{intervalLabel}</span>}
+          <span>{mode === 'slots' ? 'Now (UTC)' : 'Today (UTC)'}</span>
         </div>
       </div>
 
@@ -485,7 +538,7 @@ export function UptimeCard({
           {pinned !== null && (
             <div className={styles.drawer}>
               <div className={styles.drawerHead}>
-                <p className={styles.drawerDate}>{formatUtcDay(dateOf(pinned))} (UTC)</p>
+                <p className={styles.drawerDate}>{labelForIndex(pinned)}</p>
                 <button
                   aria-label="Close day details"
                   className={styles.closeBtn}
@@ -507,7 +560,7 @@ export function UptimeCard({
                     ? `No incidents recorded across ${pinnedCheckedCount} checked ${
                         pinnedCheckedCount === 1 ? itemNoun[0] : itemNoun[1]
                       }.`
-                    : `No ${emptyNoun} were recorded on this day.`}
+                    : `No ${emptyNoun} were recorded for this window.`}
                 </p>
               ) : (
                 pinnedIncidents.map(({ service, incident }) => (
@@ -545,6 +598,38 @@ export function UptimeCard({
                     )}
                   </div>
                 ))
+              )}
+
+              {mode === 'days' && pinnedDaySummaries.length > 0 && (
+                <div className={styles.dayBreakdown}>
+                  {pinnedDaySummaries.map(({ service, stats }) => (
+                    <div className={styles.dayBreakdownRow} key={service}>
+                      <div className={styles.dayBreakdownHead}>
+                        <span className={styles.dayBreakdownService}>{service}</span>
+                        <span className={styles.dayBreakdownCounts}>
+                          {stats.okCount}/{stats.checksCount} {emptyNoun} ok
+                          {stats.slots ? ' · 00:00–23:30 UTC' : ''}
+                        </span>
+                      </div>
+                      {stats.slots && (
+                        <div
+                          className={styles.slotStrip}
+                          aria-label={`${service} half-hourly probe strip`}
+                        >
+                          {Array.from({ length: HALF_HOUR_SLOTS_PER_DAY }, (_, slotIdx) => {
+                            const slotSt: DayStatus = stats.slots?.[slotIdx] ?? 'none';
+                            return (
+                              <span
+                                key={slotIdx}
+                                className={`${styles.slotTick} ${styles[BAR_CLASS[slotSt]]}`}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}
