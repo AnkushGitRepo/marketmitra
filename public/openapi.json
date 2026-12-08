@@ -6595,6 +6595,63 @@
         }
       }
     },
+    "/api/changelog": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Parsed product changelog",
+        "description": "Parses CHANGELOG.md (Keep a Changelog 1.1.0) into structured Unreleased and versioned release sections with categories, inline tokens, issue/PR links, and compare URLs. Public.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0.6.0"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Added",
+                "Changed",
+                "Deprecated",
+                "Removed",
+                "Fixed",
+                "Security"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "screener"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success, data: { currentVersion, totalReleases, totalEntries, unreleasedCount, releases }, error: null }"
+          },
+          "400": {
+            "description": "Invalid query parameter or unknown changelog category."
+          },
+          "404": {
+            "description": "Requested version not found in CHANGELOG.md."
+          }
+        }
+      }
+    },
     "/api/wishlists": {
       "get": {
         "tags": [
