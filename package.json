@@ -42,6 +42,7 @@
     "release": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.mjs",
     "release:dry": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.mjs --dry-run",
     "deploy:prod": "bash scripts/deploy-prod.sh",
+    "eval:mitra:deterministic": "node evals/mitra-eval/run-cli.mjs",
     "agents:sync": "bash scripts/sync-agent-skills.sh"
   },
   "dependencies": {
