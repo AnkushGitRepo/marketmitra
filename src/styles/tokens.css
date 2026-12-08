@@ -36,6 +36,7 @@
   --color-mint-strong: #34c17c;
   --color-mint-text: #0f6b3f;
   --color-mint-bg: #d9f7e6;
+  --color-amber-strong: #e3a008;
   --color-amber-bg: #ffe0c2;
   --color-amber-text: #8a4b12;
   --color-amber-bg-soft: #ffe9b8;
@@ -43,6 +44,8 @@
   --color-violet-bg: #e7e4ff;
   --color-violet-text: #40389c;
   --color-danger: #f04438;
+  --color-danger-bg: #fde8e8;
+  --color-danger-text: #b42318;
   --color-danger-soft: #f0836b;
 
   /* Borders */
