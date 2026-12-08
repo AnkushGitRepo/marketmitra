@@ -15,8 +15,9 @@ let store: Doc[] = [];
 function matches(doc: Doc, filter: Record<string, unknown>): boolean {
   if (filter.level && doc.level !== filter.level) return false;
   if (filter.source && doc.source !== filter.source) return false;
-  const ts = filter.ts as { $lt: Date } | undefined;
-  if (ts && !(doc.ts < ts.$lt)) return false;
+  const ts = filter.ts as { $lt?: Date; $gte?: Date } | undefined;
+  if (ts?.$lt && !(doc.ts < ts.$lt)) return false;
+  if (ts?.$gte && !(doc.ts >= ts.$gte)) return false;
   return true;
 }
 
@@ -26,14 +27,21 @@ const fakeCol = {
     store.push(doc);
     return { insertedId: doc._id };
   }),
-  find: vi.fn((filter: Record<string, unknown> = {}) => ({
+  find: vi.fn((filter: Record<string, unknown> = {}, opts?: { projection?: Record<string, number> }) => ({
     sort: () => ({
       limit: (n: number) => ({
         toArray: async () =>
           [...store]
             .filter((d) => matches(d, filter))
             .sort((a, b) => b.ts.getTime() - a.ts.getTime())
-            .slice(0, n),
+            .slice(0, n)
+            .map((d) => {
+              if (opts?.projection?.message === 0) {
+                const { _id, ts, level, source, durationMs } = d;
+                return { _id, ts, level, source, durationMs } as Doc;
+              }
+              return d;
+            }),
       }),
     }),
   })),
@@ -41,7 +49,13 @@ const fakeCol = {
 
 vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => fakeCol }) }));
 
-const { logEvent, listEvents, latestEventPerSource, ensureEventLogIndexes } = await import('./eventLog');
+const {
+  logEvent,
+  listEvents,
+  latestEventPerSource,
+  listEventsForSourcesSince,
+  ensureEventLogIndexes,
+} = await import('./eventLog');
 
 beforeEach(() => {
   store = [];
@@ -112,5 +126,53 @@ describe('ensureEventLogIndexes', () => {
       { key: { source: 1, ts: -1 }, name: 'source_ts' },
       { key: { ts: 1 }, name: 'ttl', expireAfterSeconds: 30 * 86400 },
     ]);
+  });
+});
+
+describe('listEventsForSourcesSince', () => {
+  it('returns empty array without hitting DB when sources list is empty', async () => {
+    await expect(listEventsForSourcesSince([], new Date('2026-12-01T00:00:00Z'))).resolves.toEqual(
+      []
+    );
+    expect(fakeCol.find).not.toHaveBeenCalled();
+  });
+
+  it('queries per source with ts >= since and projects away message and meta (#312)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+    await logEvent({ level: 'error', source: 'cron:status-check', message: 'secret old error' });
+
+    vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
+    await logEvent({
+      level: 'error',
+      source: 'cron:status-check',
+      message: 'mongodb://user:pass@secret-host',
+      durationMs: 42,
+      meta: { secret: true },
+    });
+    await logEvent({
+      level: 'info',
+      source: 'cron:agents-reflect',
+      message: 'ok',
+      durationMs: 120,
+    });
+    vi.useRealTimers();
+
+    const rows = await listEventsForSourcesSince(
+      ['cron:status-check', 'cron:agents-reflect'],
+      new Date('2026-12-01T00:00:00Z')
+    );
+
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.source).sort()).toEqual([
+      'cron:agents-reflect',
+      'cron:status-check',
+    ]);
+    expect(JSON.stringify(rows)).not.toContain('secret-host');
+    expect(rows.every((r) => r.message === '' && r.meta === undefined)).toBe(true);
+    expect(fakeCol.find).toHaveBeenCalledWith(
+      { source: 'cron:status-check', ts: { $gte: new Date('2026-12-01T00:00:00Z') } },
+      { projection: { message: 0, meta: 0 } }
+    );
   });
 });
