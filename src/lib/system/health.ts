@@ -7,7 +7,17 @@ import { rateLimitEnabled, pingRedis } from '@/lib/rateLimit';
 import { isHosted } from '@/lib/deployment-mode';
 import { getVersionInfo, type VersionInfo } from '@/lib/version';
 import { tools } from '@/lib/mcp/tools';
-import { latestEventPerSource, type SystemEvent } from './eventLog';
+import { latestEventPerSource, listEventsForSourcesSince, type SystemEvent } from './eventLog';
+import {
+  aggregateComponentHistory,
+  aggregateCronHistory,
+  aggregateRecent24hHistory,
+  DAY_MS,
+  UPTIME_HISTORY_DAYS,
+  utcDayKey,
+  type UptimeHistory,
+} from './uptime';
+import { listComponentSnapshotsSince, recordComponentSnapshots } from './uptimeStore';
 
 export type ComponentStatus = 'operational' | 'degraded' | 'down' | 'not_configured';
 
@@ -19,10 +29,19 @@ export interface ComponentHealth {
   latencyMs?: number;
 }
 
+/** Safe public projection of a cron's latest `SystemEvent` — never exposes raw `message` or `meta` (#312). */
+export interface PublicCronRun {
+  id: string;
+  ts: Date;
+  level: SystemEvent['level'];
+  source: string;
+  durationMs?: number;
+}
+
 export interface CronStatus {
   id: string;
   label: string;
-  lastRun: SystemEvent | null;
+  lastRun: PublicCronRun | null;
 }
 
 export interface SystemStatus {
@@ -30,6 +49,8 @@ export interface SystemStatus {
   overall: ComponentStatus;
   components: ComponentHealth[];
   crons: CronStatus[];
+  /** Real 30-day history aggregated from daily check snapshots and `systemEvents`. */
+  history: UptimeHistory;
   /** The running product version and build commit. */
   version: VersionInfo;
 }
@@ -122,6 +143,7 @@ function checkAuth(): ComponentHealth {
 }
 
 const CRON_SOURCES: Array<{ id: string; label: string }> = [
+  { id: 'cron:status-check', label: 'Infrastructure probe' },
   { id: 'cron:evaluate-alerts', label: 'Alert evaluation' },
   { id: 'cron:index-corpus', label: 'Corpus indexing' },
   { id: 'cron:agents-reflect', label: 'Agent reflection' },
@@ -133,7 +155,19 @@ function worstOf(statuses: ComponentStatus[]): ComponentStatus {
   return 'operational';
 }
 
+function toPublicCronRun(ev: SystemEvent | null | undefined): PublicCronRun | null {
+  if (!ev) return null;
+  return {
+    id: ev.id,
+    ts: ev.ts,
+    level: ev.level,
+    source: ev.source,
+    ...(typeof ev.durationMs === 'number' ? { durationMs: ev.durationMs } : {}),
+  };
+}
+
 export async function getSystemStatus(): Promise<SystemStatus> {
+  const now = new Date();
   const [mongo, fundamentalsApi, rateLimiter, auth] = await Promise.all([
     checkMongo(),
     checkFundamentalsApi(),
@@ -143,23 +177,77 @@ export async function getSystemStatus(): Promise<SystemStatus> {
   const mcp = checkMcp();
 
   const components = [mongo, fundamentalsApi, mcp, rateLimiter, auth];
+  const endDate = utcDayKey(now);
+  const windowStart = new Date(Date.parse(`${endDate}T00:00:00Z`) - (UPTIME_HISTORY_DAYS - 1) * DAY_MS);
+  const sinceDay = utcDayKey(windowStart);
+  const cronIds = CRON_SOURCES.map((c) => c.id);
 
   let cronEvents: Record<string, SystemEvent | null> = {};
-  try {
-    cronEvents = await latestEventPerSource(CRON_SOURCES.map((c) => c.id));
-  } catch {
-    /* the crons table just shows "no data" — not fatal to the page */
+  let recentCronEvents: SystemEvent[] = [];
+  let snapshots: Awaited<ReturnType<typeof listComponentSnapshotsSince>> = [];
+  let todayAlreadyPersisted = false;
+
+  if (mongo.status === 'operational') {
+    const persisted = await recordComponentSnapshots(components, now);
+    const [latestRes, recentRes, snapsRes] = await Promise.allSettled([
+      latestEventPerSource(cronIds),
+      listEventsForSourcesSince(cronIds, windowStart),
+      listComponentSnapshotsSince(sinceDay),
+    ]);
+    if (latestRes.status === 'fulfilled') cronEvents = latestRes.value;
+    if (recentRes.status === 'fulfilled') recentCronEvents = recentRes.value;
+    if (snapsRes.status === 'fulfilled') {
+      snapshots = snapsRes.value;
+      todayAlreadyPersisted = persisted;
+    }
   }
+
   const crons: CronStatus[] = CRON_SOURCES.map((c) => ({
     id: c.id,
     label: c.label,
-    lastRun: cronEvents[c.id] ?? null,
+    lastRun: toPublicCronRun(cronEvents[c.id]),
   }));
+
+  const history: UptimeHistory = {
+    days: UPTIME_HISTORY_DAYS,
+    endDate,
+    components: aggregateComponentHistory({
+      componentDefs: components.map((c) => ({ id: c.id, label: c.label })),
+      snapshots,
+      liveComponents: components,
+      days: UPTIME_HISTORY_DAYS,
+      endDate,
+      now,
+      todayAlreadyPersisted,
+    }),
+    crons: aggregateCronHistory({
+      sources: CRON_SOURCES,
+      events: recentCronEvents,
+      days: UPTIME_HISTORY_DAYS,
+      endDate,
+    }),
+    recent24h: aggregateRecent24hHistory({
+      componentDefs: components.map((c) => ({ id: c.id, label: c.label })),
+      snapshots,
+      liveComponents: components,
+      cronSources: CRON_SOURCES,
+      cronEvents: recentCronEvents,
+      now,
+      todayAlreadyPersisted,
+    }),
+  };
 
   // Overall status only weighs the things a visitor actually depends on —
   // rate limiting and auth being "not_configured" (self-host, or hosted
   // pre-provisioning) is expected, not an incident.
   const overall = worstOf([mongo.status, fundamentalsApi.status, mcp.status]);
 
-  return { checkedAt: new Date().toISOString(), overall, components, crons, version: getVersionInfo() };
+  return {
+    checkedAt: now.toISOString(),
+    overall,
+    components,
+    crons,
+    history,
+    version: getVersionInfo(),
+  };
 }

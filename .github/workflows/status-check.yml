@@ -1,0 +1,47 @@
+# Real half-hourly (every 30 minutes) health check for MarketMitra.
+#
+# Why this exists: Vercel Hobby only permits one daily cron in `vercel.json`, so
+# leaving status recording purely on visitor loads would show "No data" on quiet
+# days or miss short outages between visits. This workflow hits the CRON_SECRET-
+# guarded endpoint every 30 minutes (48 real probes/day) so `systemUptimeDays`
+# and `systemEvents` accumulate genuine continuous uptime telemetry without fake data.
+#
+# Note: this will fail while the hosted Vercel project is paused until 2026-12-12.
+# Self-hosters can run their own cron or systemd timer hitting `POST /api/cron/status-check`
+# with `Authorization: Bearer <CRON_SECRET>`.
+#
+# ACTIVATION:
+#   1. Fires automatically on `schedule:` from `main`; `workflow_dispatch` works anywhere.
+#   2. Uses the repo secret `CRON_SECRET` (same value as on Vercel).
+#   Optionally override the target URL via repo variable `STATUS_CHECK_URL`.
+
+name: status-check
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: status-check
+  cancel-in-progress: false
+
+# Least privilege: calls an HTTP endpoint and never touches the repository.
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run 30-minute infrastructure probe
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TARGET_URL: ${{ vars.STATUS_CHECK_URL || 'https://marketmitra-v2.vercel.app/api/cron/status-check' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set — see this workflow's ACTIVATION notes."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 35 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${TARGET_URL}"

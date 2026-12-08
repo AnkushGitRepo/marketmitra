@@ -512,10 +512,15 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Errors:** `401` bad token, `503` `CRON_SECRET` unconfigured in production, `500` if the run throws.
 - **Note:** `vectorIndex: 'unavailable'` (non-Atlas MongoDB) is reported as a non-fatal error — writes still succeed; retrieval simply falls back until an Atlas cluster is used.
 
+### `GET|POST /api/cron/status-check`  _(system status probe — machine-to-machine)_
+- **Purpose:** Run real live probes against MarketMitra's dependencies (`getSystemStatus()`), updating today's UTC snapshot in `systemUptimeDays` and recording one `cron:status-check` event in `systemEvents`. Driven every 30 minutes by `.github/workflows/status-check.yml` (`48` real checks/day; no synthetic data).
+- **Auth:** `CRON_SECRET` bearer required in every environment (`503` if unset, `401` on invalid bearer).
+- **Response:** `data`: `{ checkedAt, overall, components[] }`.
+
 ### `GET /api/status`  _(system status/logs feature)_
-- **Purpose:** Live health snapshot for MongoDB Atlas, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration — checked in real time on each request (no persisted history for these), plus the most recent event-log entry for each of the 3 crons. Backs both the public `/status` page and the admin `/system` page.
-- **Auth:** public. `detail` on a failing component is a fixed generic phrase ("Not responding") or a bare HTTP status, never the underlying error text (#312); the real error goes to the server log.
-- **Response:** `data`: `{ checkedAt, overall: 'operational'|'degraded'|'down', components: [{ id, label, status, detail?, latencyMs? }], crons: [{ id, label, lastRun: SystemEvent|null }] }`. `overall` is the worst of MongoDB / fundamentals-api / MCP (the rate limiter and Clerk report `not_configured` in self-host without affecting `overall`).
+- **Purpose:** Live health snapshot for MongoDB Atlas, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration — checked in real time on each request, recorded into 30-day sanitized daily snapshots (`systemUptimeDays`), and returned alongside the sanitized latest event-log entry and 30-day `systemEvents` run history for each of the 4 crons (`status-check`, `evaluate-alerts`, `index-corpus`, `agents-reflect`). Backs both the public `/status` page and the admin `/system` page.
+- **Auth:** public. `detail` on a failing component and `history` incident notes use fixed generic phrases ("Not responding", HTTP status, or generic run failure), never underlying error text (#312); real errors go to the server log.
+- **Response:** `data`: `{ checkedAt, overall: 'operational'|'degraded'|'down', components: [{ id, label, status, detail?, latencyMs? }], crons: [{ id, label, lastRun: PublicCronRun|null }], history: { days, endDate, components: UptimeService[], crons: UptimeService[], recent24h: { slots: 48, endSlotMs, components: UptimeService[], crons: UptimeService[] } }, version }`, where `PublicCronRun` projects `{ id, ts, level, source, durationMs? }` and omits raw `message`/`meta` (`#312`), and each daily bucket aggregates up to `48` half-hourly UTC probe slots. `overall` is the worst of MongoDB / fundamentals-api / MCP (the rate limiter and Clerk report `not_configured` in self-host without affecting `overall`).
 
 ### `GET /api/system/logs`
 - **Purpose:** Paginated read of the `systemEvents` collection (30-day TTL) — currently populated by the 3 cron routes (`evaluate-alerts`, `index-corpus`, `agents-reflect`), each logging one `info`/`warn`/`error` entry per run with a duration and a small `meta` summary.

@@ -2412,6 +2412,31 @@
         }
       }
     },
+    "/api/cron/status-check": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Run real dependency health probes and record daily uptime",
+        "description": "Machine-to-machine. Bearer CRON_SECRET required in every environment (503 if unset, 401 on invalid bearer). Runs live probes via getSystemStatus() against MongoDB, fundamentals-api, MCP, Redis rate limit, and Clerk config, updating systemUptimeDays and logging cron:status-check. GET and POST both accepted. `.github/workflows/status-check.yml` calls it every 30 minutes.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ checkedAt, overall, components }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      }
+    },
     "/api/cron/evaluate-alerts": {
       "post": {
         "tags": [
@@ -3361,11 +3386,12 @@
         "tags": [
           "System"
         ],
-        "summary": "Live system health snapshot",
-        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time (no persisted history), plus the most recent event-log entry per cron job. Backs both the public /status page and the admin /system page.",
+        "security": [],
+        "summary": "Live system health snapshot and 30-day history",
+        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time, records sanitized daily check snapshots in systemUptimeDays (30-day TTL), and returns sanitized latest cron runs ({ id, ts, level, source, durationMs? }, without raw message/meta) plus 30-day component/cron history arrays. Backs the public /status page and admin /system page.",
         "responses": {
           "200": {
-            "description": "{ data: { checkedAt, overall, components[], crons[] } }"
+            "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, version } }"
           }
         }
       }

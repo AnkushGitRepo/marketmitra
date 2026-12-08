@@ -410,13 +410,16 @@ Rationale + scoping decisions: [ADR 0029](./decisions/0029-system-status-and-eve
   fundamentals-api / MCP only — the rate limiter and Clerk read `not_configured` in self-host
   without affecting it.
 - **Event log** (`src/lib/system/eventLog.ts`, `systemEvents` Mongo collection, 30-day TTL) —
-  one `info`/`warn`/`error` row per run, written only by the 3 cron routes
-  (`evaluate-alerts`, `index-corpus`, `agents-reflect`); not a blanket audit log.
-- **`GET /api/status`** (public) — the live snapshot, `{ checkedAt, overall, components[],
-  crons[] }`. **`GET /api/system/logs`** (session-gated) — paginated event-log reads with
+  one `info`/`warn`/`error` row per run, written by the 4 cron routes
+  (`status-check`, `evaluate-alerts`, `index-corpus`, `agents-reflect`); not a blanket audit log.
+- **Automated cadence & ledger** — `.github/workflows/status-check.yml` hits `POST /api/cron/status-check` every 30 minutes (48 real probes/day) so `systemUptimeDays` and `systemEvents` stay continuous even without browser visits; raw errors and `meta` stay server-side / admin-only (`PublicCronRun` projects `{ id, ts, level, source, durationMs? }`, `#312`).
+- **`GET /api/status`** (public) — live snapshot + 30-day history (`{ checkedAt, overall, components[],
+  crons[], history: { days, endDate, components[], crons[] }, version }`). **`GET /api/system/logs`** (session-gated) — paginated event-log reads with
   `level`/`source`/`limit`/`before` filters.
-- **`/status`** — public page (`Navbar`/`Footer`, `--color-*` palette), dot + badge per
-  component, cron run history, a client-side refresh button.
+- **`/status`** — public page (`Navbar`/`Footer`, `--color-*` palette), live telemetry hero + latency cards,
+  interactive CSS Modules `UptimeCard` (`Infrastructure` vs `Scheduled jobs`, `30d daily` 30-bar rollup where
+  each day weights up to 48 half-hourly probes vs `24h (30m)` 48-slot non-scrolling strip, magnified pointer/touch
+  bars, keyboard slider, sanitized day incident drawer with 48-tick UTC strip backed by `systemUptimeDays.slotRanks` and `systemEvents`), and latest cron runs (#490).
 - **`/changelog`** — public page (`Navbar`/`Footer`, `--color-*` palette) rendering `CHANGELOG.md` (`Unreleased` + tagged releases, search, category pills, anchor navigation, GitHub compare links), backed by `src/lib/release/changelogView.ts`, `loadChangelog.ts`, and `GET /api/changelog` (#488).
 - **`/system`** — admin page inside the dashboard shell (`--app-*` palette),
   component cards, a scheduled-jobs table, and a filterable/paginated event-log table.
