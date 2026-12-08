@@ -233,6 +233,12 @@ Run after 4k, signed in with your own AI key.
 - [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`.
 - [ ] Visit `/dashboard` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: 0 console errors): verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile.
 
+## 4v. Mitra harness foundation (#478, ADR 0089)
+
+- [ ] On `/mitra`, send a question, verify streaming works cleanly, click `Helpful` and `Needs work` with an issue tag (`Wrong data` / `Tool error`) + optional note, reload the conversation, and confirm the saved rating persists and `POST /api/mitra/conversations/{id}/feedback` returns 200 (and 401 anonymously).
+- [ ] Inspect MongoDB `mitraTurnLedger` after a workspace `/mitra` turn and a floating-drawer turn: confirm `matchedPlaybooks`, `enabledToolGroups`, `stepsCount`, `toolCalls`, `latencyMs`, and `verification` are logged without any user prose or portfolio figures.
+- [ ] Delete the test conversation on `/mitra` and confirm its `mitraFeedback` rows are cleaned up cleanly.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

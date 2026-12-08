@@ -5,7 +5,7 @@ import type { UIMessage } from 'ai';
 import { useSearchParams } from 'next/navigation';
 import { ChatThread } from './ChatThread';
 import { ConversationRail } from './ConversationRail';
-import { mitraApi, type ConversationDto } from './api';
+import { mitraApi, type ConversationDto, type MessageFeedbackDto } from './api';
 import type { Preferences } from '@/lib/preferences/schema';
 import { useConversations } from './useConversations';
 import { useChatContext } from './useChatContext';
@@ -15,7 +15,7 @@ import styles from './MitraChat.module.css';
 type View =
   | { readonly kind: 'new'; readonly nonce: number }
   | { readonly kind: 'loading'; readonly id: string }
-  | { readonly kind: 'ready'; readonly id: string; readonly messages: readonly UIMessage[] }
+  | { readonly kind: 'ready'; readonly id: string; readonly messages: readonly UIMessage[]; readonly feedback: readonly MessageFeedbackDto[] }
   | { readonly kind: 'missing' };
 
 /** Keeps `?c=<id>` in the address bar without a Next navigation (which would remount the live thread). */
@@ -47,9 +47,9 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
     const ticket = ++navTicket.current;
     return mitraApi
       .get(id)
-      .then(({ messages }) => {
+      .then(({ messages, feedback }) => {
         if (ticket !== navTicket.current) return;
-        setView({ kind: 'ready', id, messages });
+        setView({ kind: 'ready', id, messages, feedback: feedback ?? [] });
         syncUrl(id);
       })
       .catch(() => {
@@ -198,6 +198,7 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             key={view.id}
             initialConversationId={view.id}
             initialMessages={view.messages}
+            initialFeedback={view.feedback}
             onConversationCreated={handleCreated}
             onActivity={handleActivity}
             chatPrefs={chatPrefs}

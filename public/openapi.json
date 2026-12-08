@@ -8214,6 +8214,88 @@
         }
       }
     },
+    "/api/mitra/conversations/{id}/feedback": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "List message feedback for a Mitra conversation",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Envelope with saved message feedback entries."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Not found / not owned."
+          },
+          "429": {
+            "description": "Rate limited."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Rate an assistant message in a Mitra conversation",
+        "description": "Upserts explicit thumbs-up or thumbs-down feedback (`rating`: `up` | `down`), optional issue tags (`helpful`, `accurate_data`, `wrong_data`, `missed_notes`, `tool_error`, `too_verbose`, `off_topic`), and an optional short note (`<= 240` chars).",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Envelope with the stored feedback record."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Not found / not owned."
+          },
+          "422": {
+            "description": "Invalid feedback payload."
+          },
+          "429": {
+            "description": "Rate limited."
+          }
+        }
+      }
+    },
     "/api/settings/ai/models": {
       "post": {
         "tags": [

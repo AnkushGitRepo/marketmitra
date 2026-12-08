@@ -13,12 +13,14 @@ import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
 import type { Preferences } from '@/lib/preferences/schema';
-import { chatErrorMessage, mitraApi, type ConversationDto, type UploadedFile } from './api';
+import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
+import { chatErrorMessage, mitraApi, type ConversationDto, type MessageFeedbackDto, type UploadedFile } from './api';
 import styles from './Chat.module.css';
 
 interface ChatThreadProps {
   readonly initialConversationId: string | null;
   readonly initialMessages: readonly UIMessage[];
+  readonly initialFeedback?: readonly MessageFeedbackDto[];
   readonly onConversationCreated: (conversation: ConversationDto) => void;
   /** Called after each completed reply, with the conversation id, so the rail can refresh ordering and ask for a title. */
   readonly onActivity: (conversationId: string | null) => void;
@@ -29,7 +31,7 @@ interface ChatThreadProps {
   readonly initialDraft?: string;
 }
 
-export function ChatThread({ initialConversationId, initialMessages, onConversationCreated, onActivity, chatPrefs, contextState, initialDraft }: ChatThreadProps) {
+export function ChatThread({ initialConversationId, initialMessages, initialFeedback = [], onConversationCreated, onActivity, chatPrefs, contextState, initialDraft }: ChatThreadProps) {
   // The id can appear mid-thread (a new chat creates its conversation on first send/attach),
   // so it lives in a ref the transport reads at request time rather than in the URL.
   const [session] = useState<{ id: string | null; creating: Promise<string> | null }>(() => ({
@@ -130,6 +132,26 @@ export function ChatThread({ initialConversationId, initialMessages, onConversat
     [send]
   );
 
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, MessageFeedbackDto>>(() =>
+    Object.fromEntries(initialFeedback.map((f) => [f.messageId, f]))
+  );
+
+  const onFeedback = useCallback(
+    async (payload: {
+      messageId: string;
+      rating: FeedbackRating;
+      tags?: readonly FeedbackTag[];
+      note?: string;
+    }): Promise<MessageFeedbackDto | null> => {
+      const convId = session.id;
+      if (!convId) return null;
+      const saved = await mitraApi.sendFeedback(convId, payload);
+      setFeedbackMap((prev) => ({ ...prev, [saved.messageId]: saved }));
+      return saved;
+    },
+    [session]
+  );
+
   const failure = error ? chatErrorMessage(error) : null;
   const last = messages.at(-1);
 
@@ -185,6 +207,8 @@ export function ChatThread({ initialConversationId, initialMessages, onConversat
                 answeredQuestion={m.role === 'user' && i > 0 ? questionOfMessage(messages[i - 1].parts as { type: string; input?: unknown }[]) : null}
                 onAnswer={!busy && i === messages.length - 1 ? (text) => void sendMessage({ text }) : undefined}
                 onCardAction={onCardAction}
+                feedback={feedbackMap[m.id] ?? null}
+                onFeedback={onFeedback}
               />
             ))}
             {status === 'submitted' && last?.role === 'user' && <PendingReply />}

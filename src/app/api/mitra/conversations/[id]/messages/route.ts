@@ -4,8 +4,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { streamChat } from '@/lib/ai/generate';
-import { MITRA_WORKSPACE_SYSTEM, NOTES_PROMPT, MEMORY_PROMPT, RICH_REPLIES_PROMPT, WEB_SEARCH_PROMPT } from '@/lib/ai/prompts';
-import { promptForMode, selectPromptMode } from '@/lib/ai/promptMode';
+import { selectPromptMode } from '@/lib/ai/promptMode';
 import { canUsePrivilegedModes } from '@/lib/auth/privilegedModes';
 import { buildA2uiTools } from '@/lib/ai/a2uiTools';
 import { buildAskUserTools, buildChatTools } from '@/lib/ai/chatTools';
@@ -31,6 +30,11 @@ import { buildMemoryTools } from '@/lib/mitra-chat/memory/tools';
 import { listNoteSummaries } from '@/lib/mitra-chat/notesList';
 import { listNotes } from '@/lib/notes/userNotes';
 import { planWindow } from '@/lib/mitra-chat/window';
+import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
+import { buildTurnLedgerEntry, extractToolOutcomes, recordTurnLedger } from '@/lib/mitra-harness/ledger';
+import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
+import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
+import { verifyFromParts } from '@/lib/mitra-harness/verify';
 
 export const dynamic = 'force-dynamic';
 // A tool-calling turn plus an occasional summarisation can take several round-trips.
@@ -38,10 +42,6 @@ export const maxDuration = 120;
 
 const MAX_TOOL_STEPS = 9;
 const MAX_OUTPUT_TOKENS = 4096;
-
-// Tools that change the user's data. They are withheld on any turn where an attachment is in play,
-// so text hidden inside a document cannot talk the model into editing alerts (prompt injection).
-const WRITE_TOOLS = ['create_alert', 'update_alert_params', 'set_alert_status'] as const;
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -131,12 +131,13 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const hasAttachments = all.slice(keepFrom).some((m) => m.parts.some((p) => p.type === 'file'));
 
   const prefs = await getPreferences(userId);
+  const advisorToolsOnly = Boolean(advisor?.advisorToolsOnly);
   // Web search (#401): off when the user switched it off, in advisor-only mode (fixed tool set), and while a file is attached (a file's text must
   // not be able to steer the model into searching or opening addresses).
-  const canSearchWeb = prefs.chat.webSearch && !hasAttachments && !advisor?.advisorToolsOnly;
+  const canSearchWeb = prefs.chat.webSearch && !hasAttachments && !advisorToolsOnly;
   // Memory (#402): used unless switched off or in advisor-only mode; Mitra can only save or delete while no file is attached, and a memory must be
   // supported by words the user typed (their own text messages, never a file's content).
-  const memoryOn = prefs.chat.memory && !advisor?.advisorToolsOnly;
+  const memoryOn = prefs.chat.memory && !advisorToolsOnly;
   const canWriteMemory = memoryOn && !hasAttachments;
   const memoryContext = memoryOn ? await buildMemoryContext(userId) : '';
   const userTexts = all.filter((m) => m.role === 'user').slice(-5).map(textOf);
@@ -145,57 +146,117 @@ async function handleMessage(request: Request, ctx?: unknown) {
   // searched for stock tickers, so a note about a stock they just named is surfaced.
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map(textOf).join('\n');
   const notesContext = await buildNotesContext({ userId, query: userText, recentText: recentUserText });
-  const system = [
-    // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
-    promptForMode(MITRA_WORKSPACE_SYSTEM, selectPromptMode({ hosted: !canUsePrivilegedModes(userId), unrestricted: prefs.chat.unrestricted })),
-    prefs.chat.richReplies && !advisor?.advisorToolsOnly ? RICH_REPLIES_PROMPT : '',
-    prefs.chat.platformAccess ? `--- PLATFORM API (call_platform_api, read-only GET) ---\n${PLATFORM_CATALOG_TEXT}` : '',
-    `--- PORTFOLIO CONTEXT ---\n${context}`,
-    notesContext ? `${NOTES_PROMPT}\n\n${notesContext}` : '',
-    canSearchWeb ? WEB_SEARCH_PROMPT : '',
-    memoryOn ? `${MEMORY_PROMPT(canWriteMemory)}\n\n${memoryContext || '--- WHAT THE USER HAS TOLD YOU BEFORE ---\nNothing saved yet.'}` : '',
-    summary ? `--- EARLIER IN THIS CONVERSATION (summary) ---\n${summary}` : '',
-    advisor ? advisor.systemAddendum : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-  const baseTools = Object.fromEntries(
-    Object.entries(buildChatTools(userId)).filter(([name]) => !(hasAttachments && (WRITE_TOOLS as readonly string[]).includes(name)))
-  );
-  // Settings > Mitra chat can switch platform data access off; the tool is then not offered at all.
-  const platformTools = !prefs.chat.platformAccess ? {} : buildPlatformApiTools({ origin: new URL(request.url).origin, cookie: request.headers.get('cookie') });
-  const tools = advisor
-    ? advisor.advisorToolsOnly
-      ? advisor.tools
-      : { ...baseTools, ...platformTools, ...advisor.tools }
-    : { ...baseTools, ...platformTools };
-  // The question card is offered everywhere except the advisor-only mode, whose tool set is fixed on purpose.
-  const canAsk = !advisor?.advisorToolsOnly;
-  const canShowCards = prefs.chat.richReplies && !advisor?.advisorToolsOnly;
-  const allTools = {
-    ...tools,
-    ...(canAsk ? buildAskUserTools() : {}),
-    // Proposes a holding change for the user to confirm on a card; with files attached it is withheld, like the alert write tools.
-    ...(canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : {}),
-    ...(canSearchWeb ? buildChatWebTools({ userText }) : {}),
-    ...(canWriteMemory ? buildMemoryTools({ userId, userTexts }) : {}),
-    ...(canShowCards ? buildA2uiTools(() => getEnrichedHoldings(userId), async (filter) => listNoteSummaries(await listNotes(userId), filter)) : {}),
-  };
+  const canAsk = !advisorToolsOnly;
+  const canShowCards = prefs.chat.richReplies && !advisorToolsOnly;
+
+  const toolSurface = resolveToolSurface({
+    surface: 'workspace',
+    hasAttachments,
+    advisorToolsOnly,
+    platformAccess: prefs.chat.platformAccess,
+    canSearchWeb,
+    canWriteMemory,
+    canShowCards,
+    baseTools: buildChatTools(userId),
+    platformTools: prefs.chat.platformAccess
+      ? buildPlatformApiTools({ origin: new URL(request.url).origin, cookie: request.headers.get('cookie') })
+      : undefined,
+    askUserTools: canAsk ? buildAskUserTools() : undefined,
+    holdingProposalTools: canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : undefined,
+    webTools: canSearchWeb ? buildChatWebTools({ userText }) : undefined,
+    memoryTools: canWriteMemory ? buildMemoryTools({ userId, userTexts }) : undefined,
+    a2uiTools: canShowCards
+      ? buildA2uiTools(() => getEnrichedHoldings(userId), async (filter) => listNoteSummaries(await listNotes(userId), filter))
+      : undefined,
+    advisorTools: advisor?.tools,
+  });
+
+  // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
+  const promptMode = selectPromptMode({ hosted: !canUsePrivilegedModes(userId), unrestricted: prefs.chat.unrestricted });
+  const composed = composeMitraPrompt({
+    surface: 'workspace',
+    promptMode,
+    userText,
+    recentUserText,
+    hasAttachments,
+    hasNotes: notesContext.length > 0,
+    canSearchWeb,
+    platformAccess: prefs.chat.platformAccess,
+    canShowCards,
+    memoryOn,
+    canWriteMemory,
+    advisorToolsOnly,
+    platformCatalogText: PLATFORM_CATALOG_TEXT,
+    portfolioContext: context,
+    notesContext,
+    memoryContext,
+    summary,
+    advisorAddendum: advisor?.systemAddendum,
+    withheldReasons: toolSurface.withheldReasons,
+  });
+
   // With the tools, a card from an earlier turn reaches the model as its text summary, not as the full layout.
-  const modelMessages = await convertToModelMessages(prepared, { tools: allTools });
+  const modelMessages = await convertToModelMessages(prepared, { tools: toolSurface.tools });
+  const turnStartedAt = Date.now();
+  let stepsCompleted = 0;
 
   try {
-    const result = streamChat(aiConfig, system, modelMessages, {
-      tools: allTools,
+    const result = streamChat(aiConfig, composed.system, modelMessages, {
+      tools: toolSurface.tools,
       maxSteps: MAX_TOOL_STEPS,
       ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown] } : {}),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
+      onStepEnd: () => {
+        stepsCompleted += 1;
+      },
+      onFinish: ({ stepsCount }) => {
+        if (typeof stepsCount === 'number' && stepsCount > stepsCompleted) {
+          stepsCompleted = stepsCount;
+        }
+      },
     });
     // Run to completion (and persist) even if the client disconnects mid-stream.
     void result.consumeStream();
     return result.toUIMessageStreamResponse({
+      generateMessageId: generateId,
       originalMessages: all,
       onEnd: async ({ responseMessage, isAborted, finishReason }) => {
+        const toolCalls = extractToolOutcomes(responseMessage.parts);
+        const verification = verifyFromParts(responseMessage.parts, {
+          promptMode: composed.promptMode,
+          toolCalls,
+          stepsCount: Math.max(stepsCompleted, toolCalls.length > 0 ? 1 : 0),
+          maxSteps: MAX_TOOL_STEPS,
+          aborted: isAborted,
+        });
+        if (!verification.passed) {
+          const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
+          void logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` });
+        }
+        void recordTurnLedger(
+          buildTurnLedgerEntry({
+            userId,
+            surface: 'workspace',
+            conversationId: id,
+            messageId: responseMessage.id || null,
+            provider: aiConfig.provider,
+            model: aiConfig.model?.trim() || 'default',
+            promptMode: composed.promptMode,
+            hasAttachments,
+            matchedPlaybooks: composed.matchedPlaybooks,
+            enabledToolGroups: toolSurface.enabledGroups,
+            stepsCount: Math.max(stepsCompleted, 1),
+            maxSteps: MAX_TOOL_STEPS,
+            toolCalls,
+            retried: retry,
+            aborted: isAborted,
+            finishReason: finishReason ?? null,
+            latencyMs: Date.now() - turnStartedAt,
+            verification,
+          }),
+          liveTurnLedgerStore
+        );
+
         // Only a completed reply is stored: a partial one would make a client retry look like a new turn.
         try {
           if (isAborted || finishReason === 'error' || !hasReplyContent(responseMessage.parts)) return;
