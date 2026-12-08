@@ -32,7 +32,7 @@ cd services/fundamentals-api && .venv/bin/python -m pytest -q
 ## Commits
 
 - Keep one logical change per commit (split distinct layers such as pure logic, DB/API, and UI/docs).
-- Before committing or pushing, inspect `git log --no-merges -n 5` and verify every commit meets `AGENTS.md` rule 3: concise Conventional Commit subject plus a wrapped ~72-char body stating what changed, the *why* / key trade-offs or defaults, any ADR, and `#N` (never a bare `Ref #N` stub).
+- Before committing or pushing, inspect `git log --no-merges -n 5` and verify every commit meets `AGENTS.md` rule 3: concise Conventional Commit subject plus a wrapped ~72-char body stating what changed, the *why* / key trade-offs or defaults, any ADR, `#N` (never a bare `Ref #N` stub), and the agent's `Co-authored-by:` trailer.
 
 ## Pull request
 
