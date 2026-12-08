@@ -37,7 +37,7 @@
 | --- | --- |
 | `src/proxy.ts` | The Next 16 middleware: Clerk auth (hosted), PAT check, CSRF, rate limits. Its protected-route list must match `src/lib/routes.ts` (a test enforces it). |
 | `src/instrumentation.ts` | Server start-up hook. |
-| `src/app/` | Routes. `(app)/` = signed-in pages, `api/` = route handlers, plus public pages (`page.tsx` landing, `privacy`, `terms`, `status`, `sign-in`, `sign-up`). |
+| `src/app/` | Routes. `(app)/` = signed-in pages, `api/` = route handlers, plus public pages (`page.tsx` landing, `changelog`, `privacy`, `terms`, `status`, `sign-in`, `sign-up`). |
 | `src/components/` | React components, one folder per feature (see [Components](#srccomponents)). |
 | `src/lib/` | All non-UI logic, one folder per domain (see [Lib](#srclib)). Pure functions with the clock/network passed in. |
 | `src/emails/` | Email rendering: `emails.ts`, `render.ts`, `text.ts`, `tones.ts`, `samples.ts`, `testSend.ts`, and HTML `templates/` (alert, digest, welcome, verify-email, password-reset, promo, whats-new, mitra-summary). |
@@ -83,7 +83,7 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 | `screener`, `screener/export`, `screener/facets` | screener |
 | `settings/*` | ai (+ test), email-alerts, export, guardrails, notifications (+ test), preferences, tokens |
 | `onboarding` | first-run wizard state: risk profile, completed / dismissed (ADR 0075) |
-| `system/*`, `status`, `version`, `github/repo` | status, logs, email diagnostics, version |
+| `system/*`, `status`, `version`, `changelog`, `github/repo` | status, logs, email diagnostics, version, changelog |
 | `cron/*` | scheduled jobs: advisor-review, agents-reflect, analyst-dispatch, evaluate-alerts, index-corpus, refresh-screener-quotes, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
 
 ## `src/lib/`
@@ -108,7 +108,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `chat/`, `mitra-chat/`, `mitra-harness/`, `mitra/` | Chat history; Mitra workspace (conversations, attachments, file stores, summarise, windowing, starters); Mitra harness (PII-free trajectory ledger, message feedback, modular `H0` playbooks, declarative `toolSurface`, `composePrompt`, deterministic `verify`, opt-in online `experience/` loop); activity log. |
 | `dashboard/` | Client-side data layer: fundamentals/IPO/news/Yahoo clients, `quotes`, `stockAggregate`, `enrichedHoldings`, `heroMetrics`, formatting, search hook, mask/page contexts. |
 | `email/`, `notifications/`, `welcome/` | Email sending + diagnosis; notification channels, delivery, store; one-time welcome email. |
-| `github/`, `release/`, `version.ts` | Repo stats, release helpers, version. |
+| `github/`, `release/`, `version.ts` | Repo stats, release/changelog view helpers (`changelogView.ts`, `loadChangelog.ts`), version. |
 | `http/`, `net/` | Shared HTTP error mapping; `retry`. |
 | `markets/`, `news/`, `stock/`, `screener/` | Market overview/pulse + TTL cache; news feed/topics; stock-page helpers (ranges, key ratios, sensitivity, signals); screener columns, params, presets, CSV, bulk quotes, Mitra screener. |
 | `mcp/` | `server.ts` + `tools.ts`: read-only MCP tools wrapping `dashboard/*` clients (ADR 0019). |
@@ -125,7 +125,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 `advisor` · `alerts` · `analysts` · `appshell` (Sidebar, AppHeader, MobileTabBar, `navItems.ts`, notifications, AI widget) ·
-`auth` (Clerk wrappers, `clerkAppearance.ts`) · `common` (ConfirmDialog, KebabMenu, DataUnavailable, InfoPopover) ·
+`auth` (Clerk wrappers, `clerkAppearance.ts`) · `changelog` (`ChangelogView`) · `common` (ConfirmDialog, KebabMenu, DataUnavailable, InfoPopover) ·
 `dashboard-charts` (cards and chart widgets used on dashboard/stock pages) · `ipos` · `landing` (public site) ·
 `markets` · `mitra` (character) · `mitra-chat` · `news` · `portfolio` · `pro-chart` (lightweight-charts workspace) ·
 `screener` · `settings` · `stock` (deep dive, financials, peers, signal matrix) · `watchlists`.
@@ -183,4 +183,4 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | Public API + MCP | `(app)/api-docs` | `mcp`, every route | `lib/mcp`, `lib/api-docs`, `public/openapi.json` | `app/(app)/api-docs/*` |
 | Auth / hosted gate | `sign-in`, `sign-up` | — | `proxy.ts`, `lib/deployment-mode.ts`, `lib/currentUserId.ts`, `lib/security` | `components/auth` |
 | System status | `(app)/system`, `status` | `system/*`, `status` | `lib/system` | — |
-| Landing / legal | `page.tsx`, `privacy`, `terms` | — | — | `components/landing` |
+| Landing / legal / changelog | `page.tsx`, `changelog`, `privacy`, `terms` | `changelog` | `lib/release` (`changelogView`, `loadChangelog`) | `components/landing`, `components/changelog` |

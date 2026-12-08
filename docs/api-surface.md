@@ -609,3 +609,8 @@ Blocked from Mitra's `call_platform_api` under `/api/mitra/*`. Auth required (`4
 - **`DELETE /api/mitra/experience`** — reset (`{ removed }`) all learned habits for the caller.
 - **`PATCH /api/mitra/experience/{id}`** `{ scope?, trigger?, rule?, status?: "active"|"paused" }` and **`DELETE /api/mitra/experience/{id}`** — pause, resume, edit, or delete one habit (`404` if missing/not owned, `422` if invalid/unsafe).
 
+## Public changelog (#488, ADR 0061)
+
+- **`GET /api/changelog`** *(public, no auth)* — parses root `CHANGELOG.md` (Keep a Changelog 1.1.0) into `{ currentVersion, totalReleases, totalEntries, unreleasedCount, releases }` inside the standard `{ success, data, error }` envelope. Optional query params: `version` (e.g. `0.6.0`, `v0.6.0`, or `unreleased`; `404` if missing), `category` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`, case-insensitive; `400` if invalid), and `q` (case-insensitive substring match over descriptions, categories, versions, dates, and issue/PR refs). Backs the public `/changelog` page.
+
+

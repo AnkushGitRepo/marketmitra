@@ -61,6 +61,7 @@ un-blocked PDF host.
 | Route                        | Purpose                                                       | Auth (hosted)                         | Selfhost behavior                          |
 | ---------------------------- | ------------------------------------------------------------- | ------------------------------------- | ----------------------------------------- |
 | `/`                          | Landing page — full marketing content                        | public                                | public; pricing/FAQ sections not rendered |
+| `/changelog`                 | Public release ledger parsed from `CHANGELOG.md`              | public                                | public                                    |
 | `/sign-in/[[...sign-in]]`    | Clerk hosted sign-in, on-brand split layout                  | public                                | redirects to `/dashboard`                  |
 | `/sign-up/[[...sign-up]]`    | Clerk hosted sign-up, on-brand split layout                  | public                                | redirects to `/dashboard`                  |
 | `/dashboard`                 | Dashboard home — stats, portfolio chart, indices, movers, open IPOs | protected in `src/proxy.ts`    | open directly, no login                    |
@@ -416,6 +417,7 @@ Rationale + scoping decisions: [ADR 0029](./decisions/0029-system-status-and-eve
   `level`/`source`/`limit`/`before` filters.
 - **`/status`** — public page (`Navbar`/`Footer`, `--color-*` palette), dot + badge per
   component, cron run history, a client-side refresh button.
+- **`/changelog`** — public page (`Navbar`/`Footer`, `--color-*` palette) rendering `CHANGELOG.md` (`Unreleased` + tagged releases, search, category pills, anchor navigation, GitHub compare links), backed by `src/lib/release/changelogView.ts`, `loadChangelog.ts`, and `GET /api/changelog` (#488).
 - **`/system`** — admin page inside the dashboard shell (`--app-*` palette),
   component cards, a scheduled-jobs table, and a filterable/paginated event-log table.
 

@@ -246,6 +246,10 @@ Run after 4k, signed in with your own AI key.
 - [ ] Test `Pause` / `Resume`, manual `Add` (verify trade advice or sensitive strings return `422`), `Delete`, and `Reset all`, plus verify `GET /api/settings/export` includes the `experience` array.
 - [ ] Send a turn with an attachment and rate it `Needs work`: confirm no experience rule is synthesized from the attachment turn (`hasAttachments` fence).
 
+## 4x. Public changelog page (#488)
+
+- [ ] Visit `/changelog` signed out and signed in on hosted Vercel: confirm it loads without Clerk redirect, displays `Unreleased` plus published releases (`v0.6.0`–`v0.2.0`), search/category filters work, footer `Changelog` points to `/changelog`, and `GET /api/changelog` returns 200 with bundled `CHANGELOG.md` data.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
