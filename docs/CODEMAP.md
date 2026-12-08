@@ -84,7 +84,7 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 | `settings/*` | ai (+ test), email-alerts, export, guardrails, notifications (+ test), preferences, tokens |
 | `onboarding` | first-run wizard state: risk profile, completed / dismissed (ADR 0075) |
 | `system/*`, `status`, `version`, `changelog`, `github/repo` | status, logs, email diagnostics, version, changelog |
-| `cron/*` | scheduled jobs: advisor-review, agents-reflect, analyst-dispatch, evaluate-alerts, index-corpus, refresh-screener-quotes, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
+| `cron/*` | scheduled jobs: advisor-review, agents-reflect, analyst-dispatch, evaluate-alerts, index-corpus, refresh-screener-quotes, status-check, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
 
 ## `src/lib/`
 
@@ -118,7 +118,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `rag/` | Retrieval: `chunk`, `embed` (calls the data service `/embed`), `indexer`, `retrieve`, `userSync`, `pdfTextClient`. |
 | `scheduler/` | Local (self-host) schedules: `localSchedule`, `localAiSchedule`. |
 | `security/` | `cronAuth`, `csrf`, `outbound` (SSRF defence), `safeHref`, `secrets`. |
-| `system/` | `eventLog`, `health`. |
+| `system/` | `eventLog`, `health`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
 
 ## `src/components/`
 
@@ -128,7 +128,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 `auth` (Clerk wrappers, `clerkAppearance.ts`) · `changelog` (`ChangelogView`) · `common` (ConfirmDialog, KebabMenu, DataUnavailable, InfoPopover) ·
 `dashboard-charts` (cards and chart widgets used on dashboard/stock pages) · `ipos` · `landing` (public site) ·
 `markets` · `mitra` (character) · `mitra-chat` · `news` · `portfolio` · `pro-chart` (lightweight-charts workspace) ·
-`screener` · `settings` · `stock` (deep dive, financials, peers, signal matrix) · `watchlists`.
+`screener` · `settings` · `status` (`UptimeCard`) · `stock` (deep dive, financials, peers, signal matrix) · `watchlists`.
 
 ## `services/fundamentals-api/` (Python / FastAPI)
 
@@ -148,7 +148,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 `ci.yml` (lint, typecheck, test, build, python) · `codeql.yml` · `dependency-review.yml` · `release.yml` ·
 `post-deploy-smoke.yml` · `wiki-sync.yml` · scheduled jobs that call the app/data service:
-`evaluate-alerts`, `agents-tick`, `agents-reflect`, `analyst-dispatch`, `stock-analysts`, `index-corpus`,
+`evaluate-alerts`, `agents-tick`, `agents-reflect`, `analyst-dispatch`, `status-check`, `stock-analysts`, `index-corpus`,
 `refresh-ipos`, `refresh-funds`, `refresh-screener`, `refresh-screener-quotes`, `refresh-stock-sips`.
 
 ## Docs
@@ -182,5 +182,5 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | Settings / tokens / AI key | `(app)/settings` | `settings/*` | `lib/settings`, `lib/tokens`, `lib/preferences`, `lib/ai/userAiConfig.ts` | `components/settings` |
 | Public API + MCP | `(app)/api-docs` | `mcp`, every route | `lib/mcp`, `lib/api-docs`, `public/openapi.json` | `app/(app)/api-docs/*` |
 | Auth / hosted gate | `sign-in`, `sign-up` | — | `proxy.ts`, `lib/deployment-mode.ts`, `lib/currentUserId.ts`, `lib/security` | `components/auth` |
-| System status | `(app)/system`, `status` | `system/*`, `status` | `lib/system` | — |
+| System status | `(app)/system`, `status` | `system/*`, `status` | `lib/system` (`health`, `eventLog`, `uptime`, `uptimeStore`) | `components/status` (`UptimeCard`) |
 | Landing / legal / changelog | `page.tsx`, `changelog`, `privacy`, `terms` | `changelog` | `lib/release` (`changelogView`, `loadChangelog`) | `components/landing`, `components/changelog` |
