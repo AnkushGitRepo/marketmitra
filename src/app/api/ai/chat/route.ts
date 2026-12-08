@@ -11,8 +11,6 @@ import {
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { streamChat } from '@/lib/ai/generate';
-import { CHAT_SYSTEM_AGENTIC, MEMORY_PROMPT, NOTES_PROMPT, WEB_SEARCH_PROMPT } from '@/lib/ai/prompts';
-import { promptForMode } from '@/lib/ai/promptMode';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { buildChatTools } from '@/lib/ai/chatTools';
 import { formatPageContext } from '@/lib/ai/chatContext';
@@ -26,6 +24,11 @@ import { appendTurn, clearHistory, recentUserQuestions } from '@/lib/chat/chatHi
 import { syncRecentChat } from '@/lib/rag/userSync';
 import { logEvent } from '@/lib/system/eventLog';
 import { prepareAdvisorChat } from '@/lib/advisor/behaviour/chat';
+import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
+import { buildTurnLedgerEntry, recordTurnLedger } from '@/lib/mitra-harness/ledger';
+import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
+import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
+import { verifyMitraTurn } from '@/lib/mitra-harness/verify';
 import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
 
 export const dynamic = 'force-dynamic';
@@ -112,30 +115,99 @@ async function handlePOST(request: Request) {
 
   // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
   const promptMode = await resolvePromptMode(userId);
+  const advisorToolsOnly = Boolean(advisor?.advisorToolsOnly);
   // The user's notes are read on every question, not only when the model decides to search (#400); the page's stock counts as named.
   const recentUserText = [...uiMessages.filter((m) => m.role === 'user').slice(-3).map(textFromParts), parsed.data.pageContext?.ticker ?? ''].join('\n');
   const notesContext = await buildNotesContext({ userId, query: lastUserMessage, recentText: recentUserText });
   // Web search (#401), unless the user switched it off or the advisor-only mode (a fixed tool set) is on.
   const chatPrefs = (await getPreferences(userId).catch(() => null))?.chat;
-  const canSearchWeb = chatPrefs?.webSearch !== false && !advisor?.advisorToolsOnly;
+  const canSearchWeb = chatPrefs?.webSearch !== false && !advisorToolsOnly;
   // Memory (#402): the chat drawer has no attachments, so Mitra can both use and save memories unless the user switched it off.
-  const memoryOn = chatPrefs?.memory !== false && !advisor?.advisorToolsOnly;
+  const memoryOn = chatPrefs?.memory !== false && !advisorToolsOnly;
   const memoryContext = memoryOn ? await buildMemoryContext(userId) : '';
   const userTexts = uiMessages.filter((m) => m.role === 'user').slice(-5).map(textFromParts);
-  const system = `${promptForMode(CHAT_SYSTEM_AGENTIC, promptMode)}\n\n--- PORTFOLIO CONTEXT ---\n${context}${notesContext ? `\n\n${NOTES_PROMPT}\n\n${notesContext}` : ''}${canSearchWeb ? `\n\n${WEB_SEARCH_PROMPT}` : ''}${memoryOn ? `\n\n${MEMORY_PROMPT(true)}\n\n${memoryContext || '--- WHAT THE USER HAS TOLD YOU BEFORE ---\nNothing saved yet.'}` : ''}\n\n--- CURRENT PAGE ---\n${pageContextLine}${advisor ? `\n\n${advisor.systemAddendum}` : ''}`;
-  const webTools = { ...(canSearchWeb ? buildChatWebTools({ userText: lastUserMessage }) : {}), ...(memoryOn ? buildMemoryTools({ userId, userTexts }) : {}) };
-  const tools = advisor
-    ? advisor.advisorToolsOnly
-      ? advisor.tools
-      : { ...buildChatTools(userId), ...webTools, ...advisor.tools }
-    : { ...buildChatTools(userId), ...webTools };
+
+  const toolSurface = resolveToolSurface({
+    surface: 'drawer',
+    hasAttachments: false,
+    advisorToolsOnly,
+    platformAccess: false,
+    canSearchWeb,
+    canWriteMemory: memoryOn,
+    canShowCards: false,
+    baseTools: buildChatTools(userId),
+    webTools: canSearchWeb ? buildChatWebTools({ userText: lastUserMessage }) : undefined,
+    memoryTools: memoryOn ? buildMemoryTools({ userId, userTexts }) : undefined,
+    advisorTools: advisor?.tools,
+  });
+
+  const composed = composeMitraPrompt({
+    surface: 'drawer',
+    promptMode,
+    userText: lastUserMessage,
+    recentUserText,
+    hasAttachments: false,
+    hasNotes: notesContext.length > 0,
+    canSearchWeb,
+    platformAccess: false,
+    canShowCards: false,
+    memoryOn,
+    canWriteMemory: memoryOn,
+    advisorToolsOnly,
+    portfolioContext: context,
+    notesContext,
+    memoryContext,
+    pageContextLine,
+    advisorAddendum: advisor?.systemAddendum,
+    withheldReasons: toolSurface.withheldReasons,
+  });
+
   const modelMessages = await convertToModelMessages(uiMessages);
+  const turnStartedAt = Date.now();
 
   try {
-    const result = streamChat(aiConfig, system, modelMessages, {
-      tools,
+    const result = streamChat(aiConfig, composed.system, modelMessages, {
+      tools: toolSurface.tools,
       maxSteps: MAX_TOOL_STEPS,
-      onFinish: async ({ text }) => {
+      onFinish: async ({ text, stepsCount, finishReason, toolCalls }) => {
+        const outcomes = [...(toolCalls ?? [])];
+        const verification = verifyMitraTurn({
+          promptMode: composed.promptMode,
+          rawText: text,
+          toolCalls: outcomes,
+          stepsCount: stepsCount ?? 1,
+          maxSteps: MAX_TOOL_STEPS,
+          askUserCalled: false,
+          holdingProposalCalled: false,
+          aborted: false,
+        });
+        if (!verification.passed) {
+          const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
+          void logEvent({ level: 'warn', source: 'mitra:verify', message: `Drawer post-turn check flagged (${failedChecks})` });
+        }
+        void recordTurnLedger(
+          buildTurnLedgerEntry({
+            userId,
+            surface: 'drawer',
+            conversationId: null,
+            messageId: null,
+            provider: aiConfig.provider,
+            model: aiConfig.model?.trim() || 'default',
+            promptMode: composed.promptMode,
+            hasAttachments: false,
+            matchedPlaybooks: composed.matchedPlaybooks,
+            enabledToolGroups: toolSurface.enabledGroups,
+            stepsCount: stepsCount ?? 1,
+            maxSteps: MAX_TOOL_STEPS,
+            toolCalls: outcomes,
+            retried: false,
+            aborted: false,
+            finishReason: finishReason ?? null,
+            latencyMs: Date.now() - turnStartedAt,
+            verification,
+          }),
+          liveTurnLedgerStore
+        );
         if (!text.trim() || !lastUserMessage) return;
         await appendTurn(userId, lastUserMessage, text);
         void syncRecentChat(userId, await recentUserQuestions(userId));
