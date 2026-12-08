@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Mitra chat replies in `/mitra` now include inline thumbs-up / thumbs-down feedback controls with optional issue tags (`Wrong data`, `Missed notes`, `Tool error`, `Too long`, `Off topic`) and notes (`POST /api/mitra/conversations/{id}/feedback`), alongside non-intrusive verification notices when data lookups fail or hit the step limit; behind the scenes, turns run through modular task-routed playbooks (`src/lib/mitra-harness/`), deterministic post-turn compliance/citation verification, and a PII-free structural trajectory ledger. (#478)
+
 - Stock pages (`/stock/[ticker]`) now have a `SIP simulator` toggle inside the chart header: simulate monthly or weekly NSE Stock SIPs (`1Y`, `3Y`, `5Y`, `10Y`) with optional annual step-ups (`0%`, `10%`, `15%`) using whole integer shares and cash rollover across instalments, split-adjusted closing prices, exact XIRR, max corpus drawdown, Nifty 50 SIP comparison, and an optional right-axis price overlay. (#461)
 
 - Precomputed Stock SIP analytics table (`stock_sip_metrics`), `GET /screener/sip` / `POST /screener/sip/ingest` endpoints on the fundamentals API, and a Mon–Fri post-close refresh workflow (`refresh-stock-sips.yml`) calculating whole-share `₹5,000/month` SIP XIRRs, 5-year drawdown, Nifty 50 SIP alpha, 3-year rolling consistency, and trailing 30-day volume across NSE stocks (`market_cap >= ₹1,00,000 Cr` mega-caps preserved without MF ratio bounds). (#462, #467)
