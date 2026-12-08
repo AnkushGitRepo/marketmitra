@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { GUARDRAIL } from '@/lib/ai/prompts';
+import { UNRESTRICTED_DISCLAIMER, UNRESTRICTED_RULES } from '@/lib/ai/promptMode';
+import { composeMitraPrompt } from './composePrompt';
+
+describe('composeMitraPrompt', () => {
+  it('places GUARDRAIL as the final H_inv block in guarded mode', () => {
+    const out = composeMitraPrompt({
+      surface: 'workspace',
+      promptMode: 'guarded',
+      userText: 'Explain my portfolio cash balance',
+      recentUserText: 'Explain my portfolio cash balance',
+      hasAttachments: false,
+      hasNotes: false,
+      canSearchWeb: false,
+      platformAccess: false,
+      canShowCards: false,
+      memoryOn: true,
+      canWriteMemory: true,
+      advisorToolsOnly: false,
+      portfolioContext: 'Holdings: TCS',
+    });
+
+    expect(out.system.endsWith(GUARDRAIL)).toBe(true);
+    expect(out.system).not.toContain(UNRESTRICTED_DISCLAIMER);
+    expect(out.matchedPlaybooks).toContain('holdings_execution@1.0.0');
+    expect(out.matchedPlaybooks).not.toContain('screener@1.0.0');
+  });
+
+  it('swaps trailing GUARDRAIL for UNRESTRICTED_RULES when promptMode is unrestricted', () => {
+    const out = composeMitraPrompt({
+      surface: 'drawer',
+      promptMode: 'unrestricted',
+      userText: 'Find high ROE IT stocks',
+      recentUserText: 'Find high ROE IT stocks',
+      hasAttachments: false,
+      hasNotes: false,
+      canSearchWeb: false,
+      platformAccess: false,
+      canShowCards: false,
+      memoryOn: false,
+      canWriteMemory: false,
+      advisorToolsOnly: false,
+    });
+
+    expect(out.system.endsWith(UNRESTRICTED_RULES)).toBe(true);
+    expect(out.system).not.toContain(GUARDRAIL);
+    expect(out.matchedPlaybooks).toContain('screener@1.0.0');
+  });
+});
