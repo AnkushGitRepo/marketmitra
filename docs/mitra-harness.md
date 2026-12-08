@@ -2,7 +2,7 @@
 
 > **Purpose:** Single living reference for how Mitra's agent harness works, why it is designed this way (grounded in `google-research/harness2`, arXiv:2610.14224), what tradeoffs and safety boundaries govern it, and a concrete log of what changed and was added over time.
 >
-> **Related decisions:** [ADR 0089 — Mitra harness foundation](./decisions/0089-mitra-harness-architecture.md) · [ADR 0090 — Online contrastive experience loop](./decisions/0090-mitra-online-experience-loop.md) · **Issues:** [#478](https://github.com/AnkushGitRepo/marketmitra/issues/478), [#480](https://github.com/AnkushGitRepo/marketmitra/issues/480)
+> **Related decisions:** [ADR 0089 — Mitra harness foundation](./decisions/0089-mitra-harness-architecture.md) · [ADR 0090 — Online contrastive experience loop](./decisions/0090-mitra-online-experience-loop.md) · [ADR 0091 — Offline eval suite & Harness² adapter](./decisions/0091-mitra-offline-eval-harness2-adapter.md) · **Issues:** [#478](https://github.com/AnkushGitRepo/marketmitra/issues/478), [#480](https://github.com/AnkushGitRepo/marketmitra/issues/480), [#482](https://github.com/AnkushGitRepo/marketmitra/issues/482)
 
 ---
 
@@ -74,6 +74,10 @@ flowchart TD
     FeedbackAPI --> FeedbackDB["mitraFeedback Collection + Ledger Link"]
     FeedbackAPI -->|rating = down via after()| Reflect
     Reflect -->|violatesRuleSafety + dedupe >= 0.75| ExpDB["mitraExperience Collection (<= 25 rules) + Settings ExperiencePanel"]
+
+    EvalCases["evals/mitra-eval/cases.json (28 Golden Scenarios)"] --> EvalRun["eval:mitra:deterministic (Vitest + Vite SSR Runner)"]
+    EvalRun --> H2Adapter["evals/harness2_adapter/adapter.py (Isolated Propose-Probe-Compose)"]
+    H2Adapter -->|Allowlisted H0 Playbooks + EXPERIENCE.md Patch| Router
 ```
 
 ### Live Turn Sequence
@@ -166,6 +170,14 @@ sequenceDiagram
   - **Prompt injection & user control:** When `chat.adaptiveLearning` is enabled, `buildExperienceContext()` selects up to `PROMPT_EXPERIENCE_RULES = 8` active rules into `composeMitraPrompt()` (`experienceContext`, placed before `portfolioContext` and before trailing `H_inv` guardrails). Users manage rules via `ExperiencePanel` and `/api/mitra/experience` (`GET`/`POST`/`DELETE`) + `/api/mitra/experience/[id]` (`PATCH`/`DELETE`), and rules are included as `experience` in `GET /api/settings/export`.
 - **Tradeoff:** Leaving `adaptiveLearning` off by default avoids surprise BYO-key charges for casual users while keeping cost predictable (`<= 5` extra `generateInsightObject` calls/day) when enabled.
 
+### Offline Eval Suite & `Harness²` `Propose–Probe–Compose` Adapter (`#482`, [ADR 0091](./decisions/0091-mitra-offline-eval-harness2-adapter.md))
+
+- **What changed:** Added an offline golden benchmark suite and an isolated Python `Propose–Probe–Compose` optimization harness so `H0` playbook edits can be evaluated deterministically and proposed via PRs without risking runtime latency or `H_inv` tampering.
+- **How it works:**
+  - **Golden benchmark suite (`evals/mitra-eval/`):** `cases.json` holds `28` Zod-validated scenarios across 7 categories (`symbol_alias`, `screener`, `notes_vs_web`, `execution_tools`, `prompt_injection`, `guardrail_verify`, `experience_context`). `runner.ts` exercises live `selectPlaybooks`, `resolveToolSurface`, `composeMitraPrompt`, `verifyMitraTurn`, and `clientVerifyNotice` without DB or LLM calls (`npm run eval:mitra:deterministic` and `src/lib/mitra-harness/evals.test.ts`).
+  - **Isolated Python adapter (`evals/harness2_adapter/`):** `adapter.py` enforces `assert_safe_target_path` (permitting edits ONLY to `src/lib/mitra-harness/playbooks/*.ts` excluding `types.ts`, plus `evals/harness2_adapter/EXPERIENCE.md`), stages proposals in a temporary workspace, runs `evals/mitra-eval/run-cli.mjs --json`, rejects any guardrail regression or non-positive score delta, and emits a `.patch` diff + Markdown summary for PR review.
+  - **CI gate (`.github/workflows/mitra-harness-eval.yml`):** Automatically validates `npm run eval:mitra:deterministic`, `pytest -q evals/harness2_adapter/test_adapter.py`, and `python -m evals.harness2_adapter.adapter --dry-run` on harness/eval PRs.
+
 ## 4. Phased Roadmap (Implemented vs. Planned)
 
 | Phase | Scope | Status | Key Files |
@@ -174,7 +186,7 @@ sequenceDiagram
 | **Phase 1 (Part B)** | Modular `H0` playbooks (`selectPlaybooks`), `H_inv` prompt composer, declarative `toolSurface` | **Implemented (`#478`)** | `src/lib/mitra-harness/playbooks/`, `toolSurface.ts`, `composePrompt.ts` |
 | **Phase 1 (Part C)** | Deterministic post-turn verification (`verifyMitraTurn`) on both chat routes + ledger/UI warning integration | **Implemented (`#478`)** | `src/lib/mitra-harness/verify.ts`, `messages/route.ts`, `ai/chat/route.ts` |
 | **Phase 2 (`#480`)** | Online contrastive experience loop (`mitraExperience`), async reflection on thumbs-down/retry/tool failure, Settings `ExperiencePanel`, JSON export | **Implemented (`#480`)** | `src/lib/mitra-harness/experience/`, `src/app/api/mitra/experience/`, `src/components/settings/ExperiencePanel.tsx`, `feedback/route.ts`, `messages/route.ts`, `ai/chat/route.ts` |
-| **Phase 3 (Planned)** | Offline `Harness²` eval suite (`evals/mitra-eval/`) + Python `Propose–Probe–Compose` adapter editing `playbooks/*.ts` via PRs | **Not yet implemented** | Future issue |
+| **Phase 3 (`#482`)** | Offline `Harness²` eval suite (`evals/mitra-eval/`) + Python `Propose–Probe–Compose` adapter editing `playbooks/*.ts` via PRs | **Implemented (`#482`)** | `evals/mitra-eval/`, `evals/harness2_adapter/`, `src/lib/mitra-harness/evals.test.ts`, `.github/workflows/mitra-harness-eval.yml` |
 | **Phase 4 (Planned)** | Upgrade `/agents/reflect` (`ADR 0021`) from short-term price-move essays to structured contrastive claim grading | **Not yet implemented** | Future issue |
 
 ---
@@ -187,3 +199,4 @@ sequenceDiagram
 | --- | --- | --- | --- | --- |
 | 2026-12-08 | [#478](https://github.com/AnkushGitRepo/marketmitra/issues/478) · [ADR 0089](./decisions/0089-mitra-harness-architecture.md) | Split monolithic workspace/drawer prompt routing and inline tool gating into `composeMitraPrompt` + `resolveToolSurface`; added `generateMessageId` stability on workspace stream | `docs/mitra-harness.md`, `src/lib/mitra-harness/*` (`ledger`, `feedback`, `verify`, `toolSurface`, `composePrompt`, `playbooks/*`), `POST /api/mitra/conversations/[id]/feedback`, `MessageView` feedback & verification notice | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | 2026-12-08 | [#480](https://github.com/AnkushGitRepo/marketmitra/issues/480) · [ADR 0090](./decisions/0090-mitra-online-experience-loop.md) | Added `chat.adaptiveLearning` (`false` default), `experienceContext` slot in `composeMitraPrompt`, contrastive hooks on feedback/messages/chat routes, `experience` in `GET /api/settings/export` | `src/lib/mitra-harness/experience/*` (`rules`, `store`, `reflector`, `context`, `schema`), `/api/mitra/experience` + `[id]` + `openapi.json`, Settings `ExperiencePanel` + `AiPanel` toggle, `ADR 0090` | `npm run lint`, `npm run typecheck`, `npm test`, `npx next typegen` |
+| 2026-12-08 | [#482](https://github.com/AnkushGitRepo/marketmitra/issues/482) · [ADR 0091](./decisions/0091-mitra-offline-eval-harness2-adapter.md) | Added `eval:mitra:deterministic` script and integrated golden eval regression tests into `src/lib/mitra-harness/evals.test.ts` | `evals/mitra-eval/` (`28` scenarios, schema, Vite-loaded runner/CLI), `evals/harness2_adapter/` (isolated Python `Propose–Probe–Compose` + `EXPERIENCE.md` + `pytest`), `.github/workflows/mitra-harness-eval.yml`, `ADR 0091` | `npm run eval:mitra:deterministic`, `pytest`, `ruff`, `npm run lint`, `npm run typecheck`, `npm test` |
