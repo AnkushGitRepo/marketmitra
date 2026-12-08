@@ -13,7 +13,12 @@ import { MemoryChip } from './MemoryChip';
 import { FORGET_TOOL, REMEMBER_TOOL } from '@/lib/mitra-chat/memory/names';
 import { AttachmentView } from './AttachmentView';
 import { StageLine, ToolActivity } from './ToolActivity';
+import { FeedbackBar } from './FeedbackBar';
 import { isActivityPart, stageOf, stageText, toolName } from '@/lib/mitra-chat/toolActivity';
+import { clientVerifyNotice } from '@/lib/mitra-harness/verify';
+import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
+import type { MessageFeedbackDto } from './api';
+import feedbackStyles from './FeedbackBar.module.css';
 import styles from './Chat.module.css';
 
 // Loaded on demand: only a reply that carries a card pays for the A2UI renderer.
@@ -75,7 +80,30 @@ function PartView({ part, role, cursor, onAnswer, answeredQuestion, onCardAction
   return null;
 }
 
-export function MessageView({ message, streaming, showToolActivity = true, onAnswer, answeredQuestion, onCardAction }: { message: UIMessage; streaming: boolean; showToolActivity?: boolean; onAnswer?: (text: string) => void; answeredQuestion?: string | null; onCardAction?: (name: string, context: Record<string, unknown>) => void }) {
+export function MessageView({
+  message,
+  streaming,
+  showToolActivity = true,
+  onAnswer,
+  answeredQuestion,
+  onCardAction,
+  feedback,
+  onFeedback,
+}: {
+  message: UIMessage;
+  streaming: boolean;
+  showToolActivity?: boolean;
+  onAnswer?: (text: string) => void;
+  answeredQuestion?: string | null;
+  onCardAction?: (name: string, context: Record<string, unknown>) => void;
+  feedback?: MessageFeedbackDto | null;
+  onFeedback?: (payload: {
+    messageId: string;
+    rating: FeedbackRating;
+    tags?: readonly FeedbackTag[];
+    note?: string;
+  }) => Promise<MessageFeedbackDto | null>;
+}) {
   const isUser = message.role === 'user';
   const files = message.parts.filter((p) => p.type === 'file');
   const rest = message.parts.filter((p) => p.type !== 'file' && !(!isUser && isActivityPart(p.type, isCardToolPart)));
@@ -88,6 +116,8 @@ export function MessageView({ message, streaming, showToolActivity = true, onAns
     if (to) targets[toolName(p.type)] = to;
   }
   const showStage = !isUser && streaming && stageOf(message.parts, isCardToolPart) !== 'writing';
+  const verifyNotice = !isUser ? clientVerifyNotice(message.parts, streaming) : null;
+  const hasVisibleReply = !isUser && !streaming && rest.some((p) => (p.type === 'text' && p.text.trim().length > 0) || isCardToolPart(p.type));
 
   return (
     <article className={`${styles.message} ${isUser ? styles.messageUser : styles.messageAssistant}`} aria-label={isUser ? 'You' : 'Mitra'}>
@@ -108,6 +138,14 @@ export function MessageView({ message, streaming, showToolActivity = true, onAns
         {rest.map((p, i) => (
           <PartView key={i} part={p} role={message.role} cursor={streaming && i === lastTextIndex} onAnswer={onAnswer} answeredQuestion={answeredQuestion} onCardAction={onCardAction} />
         ))}
+        {verifyNotice && (
+          <p className={feedbackStyles.notice} role="status">
+            {verifyNotice}
+          </p>
+        )}
+        {hasVisibleReply && onFeedback && message.id && (
+          <FeedbackBar messageId={message.id} initial={feedback} onSubmit={onFeedback} />
+        )}
       </div>
     </article>
   );
