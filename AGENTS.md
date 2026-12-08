@@ -63,7 +63,11 @@ long-lived branch and is protected (PR required; checks `build`, `python` and th
 them into one commit). Every commit **must have a substantive multi-line body** wrapped at ~72
 characters explaining what changed structurally, the *why* / key trade-offs or defaults, any
 relevant ADR (`ADR NNNN`), and `#N` (`Closes #N` or `#N`) — never a bare `Ref #N` stub or lazy
-one-liner. Match the repository's commit quality (`git log --no-merges -n 10`).
+one-liner. Match the repository's commit quality (`git log --no-merges -n 10`). End every commit
+authored or edited by an AI coding agent with its `Co-authored-by:` trailer (e.g.,
+`Co-authored-by: Antigravity <noreply@google.com>`, `Co-authored-by: Cursor <cursoragent@cursor.com>`,
+`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, or
+`Co-authored-by: Codex <noreply@openai.com>` — using the tool's own trailer if it injects one).
 
 **4. Pull request** from `.github/PULL_REQUEST_TEMPLATE.md` (fill the headings and checklist for
 real): `Closes #N`, the same labels, milestone and assignee as the issue. Run the checks first:
