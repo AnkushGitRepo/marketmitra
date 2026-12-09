@@ -5,10 +5,11 @@ import { AccountSection, LocalAccountSection } from '@/app/(app)/settings/Accoun
 import { TokensSection } from '@/app/(app)/settings/TokensSection';
 import { AboutSection } from '@/app/(app)/settings/DataAndAboutSections';
 import { usePreferences } from '@/app/(app)/settings/usePreferenceSaver';
+import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
 import type { Preferences } from '@/lib/preferences/schema';
 import { SETTINGS_TABS, resolveTab, tabAfterKey, type SettingsTab } from '@/lib/settings/tabs';
-import type { AiSettingsView, NotificationChannelSettingsView } from '@/lib/userSettings';
+import type { NotificationChannelSettingsView } from '@/lib/userSettings';
 import { AiPanel } from './AiPanel';
 import { AlertsSummaryPanel } from './AlertsSummaryPanel';
 import { DataPanel } from './DataPanel';
@@ -20,7 +21,7 @@ interface SettingsTabsProps {
   readonly hosted: boolean;
   readonly isAdmin: boolean;
   readonly encConfigured: boolean;
-  readonly aiView: AiSettingsView | null;
+  readonly aiKeys: readonly UserAiKeyView[];
   readonly prefs: Preferences;
   readonly emailStatus: EmailAlertStatus | null;
   readonly guardrailsEnabled: boolean;
@@ -28,7 +29,7 @@ interface SettingsTabsProps {
 }
 
 /** One tab at a time. The tab is kept in the URL, and the old in-page anchors (`#notifications`, `#ai`, …) still land on the right one. */
-export function SettingsTabs({ initialTab, hosted, isAdmin, encConfigured, aiView, prefs: initialPrefs, emailStatus, guardrailsEnabled, channelsView }: SettingsTabsProps) {
+export function SettingsTabs({ initialTab, hosted, isAdmin, encConfigured, aiKeys, prefs: initialPrefs, emailStatus, guardrailsEnabled, channelsView }: SettingsTabsProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   // Preferences are shared by two tabs (Mitra permissions live under AI), so they are held here and survive switching.
   const { prefs, save, error, saved } = usePreferences(initialPrefs);
@@ -92,7 +93,7 @@ export function SettingsTabs({ initialTab, hosted, isAdmin, encConfigured, aiVie
             <AboutSection hosted={hosted} isAdmin={isAdmin} />
           </>
         )}
-        {tab === 'ai' && <AiPanel initialView={aiView} encConfigured={encConfigured} prefs={prefs} canUnrestricted={!hosted || isAdmin} onPrefs={(patch) => void save(patch)} />}
+        {tab === 'ai' && <AiPanel initialKeys={aiKeys} encConfigured={encConfigured} prefs={prefs} canUnrestricted={!hosted || isAdmin} onPrefs={(patch) => void save(patch)} />}
         {tab === 'preferences' && <PreferencesPanel prefs={prefs} onPrefs={(patch) => void save(patch)} error={error} saved={saved} />}
         {tab === 'alerts' && <AlertsSummaryPanel emailStatus={emailStatus} guardrailsEnabled={guardrailsEnabled} channels={channelsView} />}
         {tab === 'data' && <DataPanel />}
