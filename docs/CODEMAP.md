@@ -19,6 +19,7 @@
 | Path | What it is |
 | --- | --- |
 | `AGENTS.md` | The rulebook for every coding agent (wins over every other instruction file). `CLAUDE.md`, `GEMINI.md`, `CURSOR.md`, `.cursor/rules/` only point to it. |
+| `skills/` | Ten preloaded `agentskills.io` `SKILL.md` financial workflows (`/portfolio-health`, `/stock-sip`, `/ipo`, `/earnings`, `/compare`, `/tax-harvest`, `/drawdown`, `/bullion`, `/add-holding`, `/create-skill`, #495). |
 | `src/` | The Next.js 16 app (App Router, TypeScript, CSS Modules). |
 | `services/fundamentals-api/` | Standalone Python/FastAPI data service (ingestion + serving), Postgres via Alembic. Hosted on Cloud Run (ADR 0060). |
 | `public/` | Static assets, `openapi.json` (every API route must be listed — a test enforces it), `llms.txt`, `og-image.png`, `email/` images. |
@@ -105,7 +106,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `api-docs/` | Data behind the `/api-docs` page: categories, checks, MCP clients/tools. |
 | `auth/` | `accounts` (Clerk account helpers), `admin`, `clientSession`. |
 | `chart/` | Pro chart logic: `bars`, `drawings`, `indicators`, `fallback`. |
-| `chat/`, `mitra-chat/`, `mitra-harness/`, `mitra/` | Chat history; Mitra workspace (conversations, attachments, file stores, summarise, windowing, starters); Mitra harness (PII-free trajectory ledger, message feedback, modular `H0` playbooks, declarative `toolSurface`, `composePrompt`, deterministic `verify`, opt-in online `experience/` loop); activity log. |
+| `chat/`, `mitra-chat/`, `mitra-skills/`, `mitra-harness/`, `mitra/` | Chat history; Mitra workspace (conversations, attachments, file stores, summarise, windowing, starters); `mitra-skills` (`skillFormat`, `builtInSkills`, `skillStore`, `skillProposal`, `skillTools` for progressive `SKILL.md` loading and `[ Save Skill ]` confirmation cards, #495); Mitra harness (PII-free trajectory ledger, message feedback, modular `H0` playbooks, declarative `toolSurface`, `composePrompt`, deterministic `verify`, opt-in online `experience/` loop); activity log. |
 | `dashboard/` | Client-side data layer: fundamentals/IPO/news/Yahoo clients, `quotes`, `stockAggregate`, `enrichedHoldings`, `heroMetrics`, formatting, search hook, mask/page contexts. |
 | `email/`, `notifications/`, `welcome/` | Email sending + diagnosis; notification channels, delivery, store; one-time welcome email. |
 | `github/`, `release/`, `version.ts` | Repo stats, release/changelog view helpers (`changelogView.ts`, `loadChangelog.ts`), version. |

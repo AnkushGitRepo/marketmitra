@@ -44,6 +44,8 @@ export interface ComposeMitraPromptInput {
   readonly notesContext?: string;
   readonly memoryContext?: string;
   readonly experienceContext?: string;
+  readonly skillIndexContext?: string;
+  readonly activeSkillContext?: string;
   readonly pageContextLine?: string;
   readonly summary?: string;
   readonly advisorAddendum?: string;
@@ -87,6 +89,12 @@ export function composeMitraPrompt(input: ComposeMitraPromptInput): ComposedMitr
   }
   if (input.experienceContext?.trim()) {
     blocks.push(input.experienceContext.trim());
+  }
+  if (input.skillIndexContext?.trim()) {
+    blocks.push(input.skillIndexContext.trim());
+  }
+  if (input.activeSkillContext?.trim()) {
+    blocks.push(input.activeSkillContext.trim());
   }
   if (input.portfolioContext?.trim()) {
     blocks.push(`--- PORTFOLIO CONTEXT ---\n${input.portfolioContext.trim()}`);

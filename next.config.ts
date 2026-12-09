@@ -76,7 +76,7 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_COMMIT: buildCommit() },
   // The designed email templates and CHANGELOG.md are read from disk at runtime, so they must be
   // bundled into every serverless function that reads them.
-  outputFileTracingIncludes: { '/**': ['./src/emails/templates/**/*.html', './CHANGELOG.md'] },
+  outputFileTracingIncludes: { '/**': ['./src/emails/templates/**/*.html', './CHANGELOG.md', './skills/**/*.md'] },
   // Dev-only route indicator badge — not part of the brand, off entirely.
   devIndicators: false,
   // Don't advertise the framework.

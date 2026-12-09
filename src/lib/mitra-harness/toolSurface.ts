@@ -12,6 +12,7 @@ export type ToolGroupId =
   | 'platform_api'
   | 'ask_user'
   | 'holding_proposal'
+  | 'skills'
   | 'web_search'
   | 'memory_write'
   | 'a2ui_cards'
@@ -29,6 +30,7 @@ export interface ResolveToolSurfaceInput {
   readonly platformTools?: ToolSet;
   readonly askUserTools?: ToolSet;
   readonly holdingProposalTools?: ToolSet;
+  readonly skillTools?: ToolSet;
   readonly webTools?: ToolSet;
   readonly memoryTools?: ToolSet;
   readonly a2uiTools?: ToolSet;
@@ -95,6 +97,11 @@ export function resolveToolSurface(input: ResolveToolSurfaceInput): ResolvedTool
   if (input.surface === 'workspace' && !input.hasAttachments && hasEntries(input.holdingProposalTools)) {
     Object.assign(tools, input.holdingProposalTools);
     enabledGroups.push('holding_proposal');
+  }
+
+  if (input.surface === 'workspace' && hasEntries(input.skillTools)) {
+    Object.assign(tools, input.skillTools);
+    enabledGroups.push('skills');
   }
 
   if (input.canSearchWeb && !input.hasAttachments && hasEntries(input.webTools)) {

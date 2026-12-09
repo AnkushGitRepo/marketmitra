@@ -12,6 +12,8 @@ import { AskUserCard } from './AskUserCard';
 import { FollowUpChips } from './FollowUpChips';
 import { HoldingProposalCard } from './HoldingProposalCard';
 import { MemoryChip } from './MemoryChip';
+import { SkillProposalCard } from './SkillProposalCard';
+import { parseSkillProposalPart, SKILL_CREATE_TOOL, SKILL_UPDATE_TOOL } from '@/lib/mitra-skills/skillProposal';
 import { FORGET_TOOL, REMEMBER_TOOL } from '@/lib/mitra-chat/memory/names';
 import { AttachmentView } from './AttachmentView';
 import { StageLine, ToolActivity } from './ToolActivity';
@@ -68,6 +70,10 @@ function PartView({ part, role, cursor, onAnswer, answeredQuestion, onCardAction
   if (part.type === `tool-${HOLDING_PROPOSAL_TOOL}`) {
     const parsed = parseProposalPart(part as { input?: unknown; output?: unknown });
     return parsed ? <HoldingProposalCard proposal={parsed.proposal} output={parsed.output} onDecision={onAnswer} /> : null;
+  }
+  if (part.type === `tool-${SKILL_CREATE_TOOL}` || part.type === `tool-${SKILL_UPDATE_TOOL}`) {
+    const staged = parseSkillProposalPart(part as { type: string; output?: unknown });
+    return staged ? <SkillProposalCard output={staged} onDecision={onAnswer} /> : null;
   }
   if (part.type === `tool-${REMEMBER_TOOL}` || part.type === `tool-${FORGET_TOOL}`) {
     // A memory saved or removed in this reply: shown as a chip (with Undo for a save). A refused save shows nothing; the reply says why.

@@ -44,6 +44,14 @@ import { buildTurnLedgerEntry, extractToolOutcomes, recordTurnLedger } from '@/l
 import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
 import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
 import { verifyFromParts } from '@/lib/mitra-harness/verify';
+import {
+  buildSkillIndexPrompt,
+  extractLeadingSlashCommand,
+  formatActivatedSkillPrompt,
+} from '@/lib/mitra-skills/skillFormat';
+import { stopWhenSkillProposed } from '@/lib/mitra-skills/skillProposal';
+import { listMergedSkills } from '@/lib/mitra-skills/skillStore';
+import { buildSkillTools } from '@/lib/mitra-skills/skillTools';
 
 export const dynamic = 'force-dynamic';
 // A tool-calling turn plus an occasional summarisation can take several round-trips.
@@ -99,7 +107,9 @@ async function handleMessage(request: Request, ctx?: unknown) {
   if (!incoming.ok) return err(incoming.error, incoming.status);
 
   const userText = textOf(incoming.message);
-  const intent = classifyTaskIntent(userText, activeSlashCommand);
+  const slashTrigger = extractLeadingSlashCommand(userText);
+  const resolvedSlashCommand = slashTrigger?.command ?? activeSlashCommand;
+  const intent = classifyTaskIntent(userText, resolvedSlashCommand);
   const requiresFiles = incoming.kinds.some((k) => k !== 'text');
 
   // The caller's own keys (or self-host env key) — never the hosted operator's (ADR 0018 §2).
@@ -178,12 +188,19 @@ async function handleMessage(request: Request, ctx?: unknown) {
   // The user's notes are read on every question, not only when the model decides to search (#400). The user's own recent messages are
   // searched for stock tickers, so a note about a stock they just named is surfaced.
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map(textOf).join('\n');
-  const [memoryContext, context, notesContext, experienceContext] = await Promise.all([
+  const [memoryContext, context, notesContext, experienceContext, mergedSkills] = await Promise.all([
     memoryOn ? buildMemoryContext(userId) : Promise.resolve(''),
     buildPortfolioContext(userId).catch(() => ''),
     buildNotesContext({ userId, query: userText, recentText: recentUserText }),
     adaptiveLearningOn ? buildExperienceContext(userId, userText) : Promise.resolve(''),
+    !advisorToolsOnly ? listMergedSkills(userId).catch(() => []) : Promise.resolve([]),
   ]);
+  const skillIndexContext = !advisorToolsOnly ? buildSkillIndexPrompt(mergedSkills) : '';
+  const activatedSkill =
+    !advisorToolsOnly && resolvedSlashCommand
+      ? mergedSkills.find((s) => s.enabled && s.slashCommand?.toLowerCase() === resolvedSlashCommand.toLowerCase()) ?? null
+      : null;
+  const activeSkillContext = activatedSkill ? formatActivatedSkillPrompt(activatedSkill) : '';
   const canAsk = !advisorToolsOnly;
   const canShowCards = prefs.chat.richReplies && !advisorToolsOnly;
 
@@ -201,6 +218,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
       : undefined,
     askUserTools: canAsk ? buildAskUserTools() : undefined,
     holdingProposalTools: canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : undefined,
+    skillTools: !advisorToolsOnly ? buildSkillTools({ userId, allowWriteProposals: !hasAttachments }) : undefined,
     webTools: canSearchWeb ? buildChatWebTools({ userText }) : undefined,
     memoryTools: canWriteMemory ? buildMemoryTools({ userId, userTexts }) : undefined,
     a2uiTools: canShowCards
@@ -229,6 +247,8 @@ async function handleMessage(request: Request, ctx?: unknown) {
     notesContext,
     memoryContext,
     experienceContext,
+    skillIndexContext,
+    activeSkillContext,
     summary,
     advisorAddendum: advisor?.systemAddendum,
     withheldReasons: toolSurface.withheldReasons,
@@ -254,7 +274,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
         return streamChat(candidateToAiConfig(candidate), composed.system, modelMessages, {
           tools: toolSurface.tools,
           maxSteps: MAX_TOOL_STEPS,
-          ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown] } : {}),
+          ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown, stopWhenSkillProposed] } : {}),
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           onStepEnd: () => {
             stepsCompleted += 1;

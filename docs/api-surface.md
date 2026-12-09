@@ -626,6 +626,14 @@ Browser-session only (blocked for personal access tokens under `/api/settings/*`
 - `POST /api/settings/ai/keys/{id}/test` — runs a minimal live check for one stored credential, updates its health flags, and returns `{ provider, model, latencyMs, view }`.
 - `GET /api/mitra/models` — returns `{ hasKeys, groups }` across the signed-in user's enabled, non-invalid BYO API keys for the Mitra Chat `Auto` + manual model selector pill (#494).
 
+### Mitra skills (`SKILL.md` engine, #495)
+
+- `GET /api/mitra/skills` — returns all 10 built-in financial skills merged with the user's custom skills, overrides, enabled states, and version histories.
+- `POST /api/mitra/skills` — creates or imports a custom `SKILL.md` skill (`{ markdown }` or structured fields), enforcing schema and SEBI/security safety checks (`201`, `422` on safety/format rejection).
+- `PATCH /api/mitra/skills/{name}` — updates skill instructions/metadata (archiving the prior version in `versions[]`) or toggles `enabled`.
+- `DELETE /api/mitra/skills/{name}` — deletes a custom skill or resets a customized built-in skill back to default.
+- `POST /api/mitra/skills/{name}/rollback` — rolls back a skill to a previous version snapshot (`{ version? }`).
+
 ## Public changelog (#488, ADR 0061)
 
 - **`GET /api/changelog`** *(public, no auth)* — parses root `CHANGELOG.md` (Keep a Changelog 1.1.0) into `{ currentVersion, totalReleases, totalEntries, unreleasedCount, releases }` inside the standard `{ success, data, error }` envelope. Optional query params: `version` (e.g. `0.6.0`, `v0.6.0`, or `unreleased`; `404` if missing), `category` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`, case-insensitive; `400` if invalid), and `q` (case-insensitive substring match over descriptions, categories, versions, dates, and issue/PR refs). Backs the public `/changelog` page.
