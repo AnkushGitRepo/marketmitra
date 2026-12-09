@@ -1,7 +1,10 @@
-import type { AiProvider } from '@/lib/ai/providerCatalog';
+'use client';
+
+import { useState } from 'react';
+import { getPublicLogoDevToken, providerLogoUrl, type ProviderLogoKind } from '@/lib/ai/providerLogos';
 import styles from './ProviderLogo.module.css';
 
-export type ProviderLogoKind = AiProvider | 'auto';
+export type { ProviderLogoKind };
 
 interface ProviderLogoProps {
   readonly provider: ProviderLogoKind;
@@ -123,11 +126,15 @@ function renderMark(provider: ProviderLogoKind) {
   }
 }
 
-/** Crisp inline SVG provider logo for Settings, Model Picker, and Mitra Chat badges. */
+/** Crisp Logo.dev brand logo with automatic inline SVG fallback when unconfigured or offline. */
 export function ProviderLogo({ provider, size = 18, tone = 'brand', framed = false, className }: ProviderLogoProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const toneClass = tone === 'mono' ? styles.mono : styles[provider];
   const wrapperClass = framed ? styles.badge : styles.plain;
   const boxSize = framed ? size + 10 : size;
+
+  const remoteUrl = providerLogoUrl(provider, getPublicLogoDevToken(), size);
+  const showRemote = Boolean(remoteUrl) && failedUrl !== remoteUrl;
 
   return (
     <span
@@ -135,9 +142,23 @@ export function ProviderLogo({ provider, size = 18, tone = 'brand', framed = fal
       style={framed ? { width: boxSize, height: boxSize } : undefined}
       aria-hidden="true"
     >
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        {renderMark(provider)}
-      </svg>
+      {showRemote && remoteUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={remoteUrl}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          className={styles.img}
+          onError={() => setFailedUrl(remoteUrl)}
+        />
+      ) : (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          {renderMark(provider)}
+        </svg>
+      )}
     </span>
   );
 }
