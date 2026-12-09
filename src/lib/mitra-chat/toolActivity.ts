@@ -4,6 +4,12 @@
 import { ASK_USER_TOOL } from './askUser';
 import { HOLDING_PROPOSAL_TOOL } from './holdingProposal';
 import { FORGET_TOOL, REMEMBER_TOOL } from './memory/names';
+import {
+  LIST_SKILLS_TOOL,
+  LOAD_SKILL_TOOL,
+  SKILL_CREATE_TOOL,
+  SKILL_UPDATE_TOOL,
+} from '@/lib/mitra-skills/skillProposal';
 
 export type ActivityStage = 'thinking' | 'researching' | 'tool' | 'writing';
 
@@ -37,6 +43,8 @@ const TOOL_LABELS: Record<string, string> = {
   run_screener: 'Ran the screener',
   get_screener_options: 'Checked screener options',
   call_platform_api: 'Read your platform data',
+  [LOAD_SKILL_TOOL]: 'Loaded workflow skill',
+  [LIST_SKILLS_TOOL]: 'Listed saved skills',
 };
 
 /** Tools that read outside data, so the user sees "looking things up" rather than a generic "working". */
@@ -92,7 +100,15 @@ export function toolLabel(name: string): string {
 export function isActivityPart(type: string, isCard: (type: string) => boolean): boolean {
   if (!type.startsWith('tool-')) return false;
   const name = toolName(type);
-  return name !== ASK_USER_TOOL && name !== HOLDING_PROPOSAL_TOOL && name !== REMEMBER_TOOL && name !== FORGET_TOOL && !isCard(type);
+  return (
+    name !== ASK_USER_TOOL &&
+    name !== HOLDING_PROPOSAL_TOOL &&
+    name !== SKILL_CREATE_TOOL &&
+    name !== SKILL_UPDATE_TOOL &&
+    name !== REMEMBER_TOOL &&
+    name !== FORGET_TOOL &&
+    !isCard(type)
+  );
 }
 
 const finished = (state: string | undefined) => state === 'output-available' || state === 'output-error';
