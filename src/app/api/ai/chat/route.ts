@@ -9,8 +9,14 @@ import {
   type UIMessage,
 } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getUserAiConfig } from '@/lib/ai/userAiConfig';
-import { streamChat } from '@/lib/ai/generate';
+import {
+  candidateToAiConfig,
+  classifyTaskIntent,
+  createFailoverUIMessageStream,
+  resolveModelCandidates,
+  type RoutedCandidate,
+} from '@/lib/ai/modelRouter';
+import { streamChat, type StreamChatToolOutcome } from '@/lib/ai/generate';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { buildChatTools } from '@/lib/ai/chatTools';
 import { formatPageContext } from '@/lib/ai/chatContext';
@@ -97,23 +103,26 @@ async function handlePOST(request: Request) {
   if (!validated.success) return NextResponse.json({ error: 'Invalid request' }, { status: 422 });
   const uiMessages = validated.data;
 
-  // Mitra is a per-user surface — the caller's own key (or, in self-host,
+  const lastUserMessage = lastUserText(uiMessages);
+  const intent = classifyTaskIntent(lastUserMessage);
+
+  // Mitra is a per-user surface — the caller's own keys (or, in self-host,
   // the deployment env key). Never the hosted operator's key (ADR 0018 §2).
-  const aiConfig = await getUserAiConfig(userId);
-  if (!aiConfig) {
+  const candidates = await resolveModelCandidates(userId, { selection: 'auto', intent });
+  if (candidates.length === 0) {
     return NextResponse.json(
       { error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' },
       { status: 400 }
     );
   }
+  const primaryConfig = candidateToAiConfig(candidates[0]);
 
   const context = await buildPortfolioContext(userId);
   const pageContextLine = formatPageContext(parsed.data.pageContext ?? null);
-  const lastUserMessage = lastUserText(uiMessages);
 
   // Mitra Advisor (ADR 0035, 0070): null unless the flag is on and a
   // policy exists, in which case chat is exactly what it was before.
-  const advisor = await prepareAdvisorChat(userId, lastUserMessage, new Date(), aiConfig).catch(() => null);
+  const advisor = await prepareAdvisorChat(userId, lastUserMessage, new Date(), primaryConfig).catch(() => null);
   if (advisor?.blockedReply) return textReply(advisor.blockedReply);
 
   // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
@@ -172,22 +181,47 @@ async function handlePOST(request: Request) {
 
   const modelMessages = await convertToModelMessages(uiMessages);
   const turnStartedAt = Date.now();
+  let usedCandidate: RoutedCandidate = candidates[0];
+  let finalText = '';
+  let finalSteps = 1;
+  let finalFinishReason: string | undefined;
+  let finalToolCalls: readonly StreamChatToolOutcome[] = [];
 
   try {
-    const result = streamChat(aiConfig, composed.system, modelMessages, {
-      tools: toolSurface.tools,
-      maxSteps: MAX_TOOL_STEPS,
-      onFinish: async ({ text, stepsCount, finishReason, toolCalls }) => {
-        const outcomes = [...(toolCalls ?? [])];
+    const stream = createFailoverUIMessageStream({
+      userId,
+      candidates,
+      onCandidateUsed: (c) => {
+        usedCandidate = c;
+      },
+      errorText: 'The AI provider returned an error. Check your key and model in Settings, then try again.',
+      run: (candidate) => {
+        finalText = '';
+        finalSteps = 1;
+        finalFinishReason = undefined;
+        finalToolCalls = [];
+        return streamChat(candidateToAiConfig(candidate), composed.system, modelMessages, {
+          tools: toolSurface.tools,
+          maxSteps: MAX_TOOL_STEPS,
+          onFinish: ({ text, stepsCount, finishReason, toolCalls }) => {
+            finalText = text;
+            finalSteps = stepsCount ?? 1;
+            finalFinishReason = finishReason;
+            finalToolCalls = [...(toolCalls ?? [])];
+          },
+        });
+      },
+      onEnd: async ({ isAborted }) => {
+        const outcomes = [...finalToolCalls];
         const verification = verifyMitraTurn({
           promptMode: composed.promptMode,
-          rawText: text,
+          rawText: finalText,
           toolCalls: outcomes,
-          stepsCount: stepsCount ?? 1,
+          stepsCount: finalSteps,
           maxSteps: MAX_TOOL_STEPS,
           askUserCalled: false,
           holdingProposalCalled: false,
-          aborted: false,
+          aborted: isAborted,
         });
         if (!verification.passed) {
           const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
@@ -199,41 +233,40 @@ async function handlePOST(request: Request) {
             surface: 'drawer',
             conversationId: null,
             messageId: null,
-            provider: aiConfig.provider,
-            model: aiConfig.model?.trim() || 'default',
+            provider: usedCandidate.provider,
+            model: usedCandidate.model,
             promptMode: composed.promptMode,
             hasAttachments: false,
             matchedPlaybooks: composed.matchedPlaybooks,
             enabledToolGroups: toolSurface.enabledGroups,
-            stepsCount: stepsCount ?? 1,
+            stepsCount: finalSteps,
             maxSteps: MAX_TOOL_STEPS,
             toolCalls: outcomes,
             retried: false,
-            aborted: false,
-            finishReason: finishReason ?? null,
+            aborted: isAborted,
+            finishReason: finalFinishReason ?? null,
             latencyMs: Date.now() - turnStartedAt,
             verification,
           }),
           liveTurnLedgerStore
         );
-        if (!text.trim() || !lastUserMessage) return;
-        await appendTurn(userId, lastUserMessage, text);
+        if (!finalText.trim() || !lastUserMessage) return;
+        await appendTurn(userId, lastUserMessage, finalText);
         void syncRecentChat(userId, await recentUserQuestions(userId));
 
-        const stepsUsed = stepsCount ?? 1;
         const toolErrorCount = outcomes.reduce((sum, t) => sum + t.failed, 0);
-        if (adaptiveLearningOn && finishReason !== 'error' && (toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
+        if (adaptiveLearningOn && !isAborted && finalFinishReason !== 'error' && (toolErrorCount > 0 || finalSteps >= MAX_TOOL_STEPS)) {
           await reflectContrastiveTurn(
             {
               userId,
-              aiConfig,
+              aiConfig: candidateToAiConfig(usedCandidate),
               adaptiveLearningEnabled: adaptiveLearningOn,
               advisorToolsOnly,
               hasAttachments: false,
               evidence: 'tool_failure',
               userQuestion: lastUserMessage,
               toolCalls: outcomes,
-              stepsCount: stepsUsed,
+              stepsCount: finalSteps,
               maxSteps: MAX_TOOL_STEPS,
               verification,
               matchedPlaybooks: composed.matchedPlaybooks,
@@ -243,16 +276,7 @@ async function handlePOST(request: Request) {
         }
       },
     });
-    return result.toUIMessageStreamResponse({
-      // Without this the client only ever sees "An error occurred." and the
-      // cause (bad key, provider rejecting a tool schema, quota) is lost.
-      // Log it for the operator; show the user something actionable.
-      onError: (error) => {
-        const detail = error instanceof Error ? error.message : String(error);
-        void logEvent({ level: 'error', source: 'api:ai/chat', message: `Chat stream failed: ${detail.slice(0, 400)}` });
-        return 'The AI provider returned an error. Check your key and model in Settings, then try again.';
-      },
-    });
+    return createUIMessageStreamResponse({ stream });
   } catch {
     return NextResponse.json({ error: 'The AI request failed. Please try again.' }, { status: 502 });
   }
