@@ -3,9 +3,16 @@ import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { validateAiKey } from '@/lib/ai/generate';
+import {
+  addUserAiKey,
+  clearAllUserAiKeys,
+  listUserAiKeys,
+  updateUserAiKey,
+  type UserAiKeyView,
+} from '@/lib/ai/keyVault';
 import { AI_PROVIDER_IDS } from '@/lib/ai/providerCatalog';
 import { MAX_MODEL_ID_LENGTH, isValidModelId } from '@/lib/ai/providers';
-import { clearAiSettings, getAiSettingsView, setAiSettings } from '@/lib/userSettings';
+import { getAiSettingsView, type AiSettingsView } from '@/lib/userSettings';
 
 const putSchema = z.object({
   provider: z.enum(AI_PROVIDER_IDS),
@@ -13,10 +20,21 @@ const putSchema = z.object({
   model: z.string().trim().max(MAX_MODEL_ID_LENGTH).refine(isValidModelId, 'Model id contains invalid characters').optional(),
 });
 
+function toLegacyView(key: UserAiKeyView): AiSettingsView {
+  return {
+    provider: key.provider,
+    model: key.model,
+    keyHint: key.maskedKey.slice(-4),
+    updatedAt: new Date(key.updatedAt),
+  };
+}
+
 export async function GET() {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-  const view = await getAiSettingsView(userId).catch(() => null);
+  const keys = await listUserAiKeys(userId).catch(() => []);
+  const primary = keys.find((k) => k.isEnabled) ?? keys[0];
+  const view = primary ? toLegacyView(primary) : await getAiSettingsView(userId).catch(() => null);
   return NextResponse.json({ success: true, data: view, meta: { encConfigured: isEncKeyConfigured() } });
 }
 
@@ -42,14 +60,18 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: false, error: check.error }, { status: 400 });
   }
 
-  await setAiSettings(userId, { provider, apiKey, model });
-  const view = await getAiSettingsView(userId);
+  const existing = await listUserAiKeys(userId).catch(() => []);
+  const matching = existing.find((k) => k.provider === provider);
+  const saved = matching
+    ? await updateUserAiKey(userId, matching.id, { apiKey, model: model ?? null, isEnabled: true })
+    : await addUserAiKey(userId, { provider, apiKey, model: model ?? null });
+  const view = saved ? toLegacyView(saved) : null;
   return NextResponse.json({ success: true, data: view });
 }
 
 export async function DELETE() {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-  await clearAiSettings(userId);
+  await clearAllUserAiKeys(userId);
   return NextResponse.json({ success: true, data: null });
 }

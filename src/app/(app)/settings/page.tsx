@@ -3,9 +3,10 @@ import { isAdminUser } from '@/lib/auth/admin';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { isHosted } from '@/lib/deployment-mode';
 import { getEmailAlertStatus } from '@/lib/notifications/emailStatus';
+import { listUserAiKeys } from '@/lib/ai/keyVault';
 import { getPreferences } from '@/lib/preferences/store';
 import { resolveTab } from '@/lib/settings/tabs';
-import { getAiSettingsView, getAutoGuardrailsEnabled, getNotificationChannelSettingsView } from '@/lib/userSettings';
+import { getAutoGuardrailsEnabled, getNotificationChannelSettingsView } from '@/lib/userSettings';
 import { SettingsTabs } from '@/components/settings/SettingsTabs';
 import pageStyles from './page.module.css';
 
@@ -24,8 +25,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }
 
   const { tab } = await searchParams;
-  const [aiView, prefs, channelsView, guardrails, emailStatus] = await Promise.all([
-    getAiSettingsView(userId).catch(() => null),
+  const [aiKeys, prefs, channelsView, guardrails, emailStatus] = await Promise.all([
+    listUserAiKeys(userId).catch(() => []),
     getPreferences(userId),
     getNotificationChannelSettingsView(userId).catch(() => null),
     getAutoGuardrailsEnabled(userId).catch(() => true),
@@ -43,7 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         hosted={isHosted()}
         isAdmin={isAdminUser(userId)}
         encConfigured={isEncKeyConfigured()}
-        aiView={aiView}
+        aiKeys={aiKeys}
         prefs={prefs}
         emailStatus={emailStatus}
         guardrailsEnabled={guardrails}

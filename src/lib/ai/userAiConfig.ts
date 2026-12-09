@@ -1,7 +1,22 @@
 import { getAiSettings, type AiSettings } from '@/lib/userSettings';
+import { getPrimaryActiveKey, type UserAiKeySecret } from './keyVault';
 import { isAiProvider } from './providerCatalog';
 import { isHosted } from '@/lib/deployment-mode';
 import type { AiConfig } from './providers';
+
+async function retryColdStart<T>(load: () => Promise<T>): Promise<T> {
+  const delaysMs = [0, 150, 400];
+  let lastErr: unknown;
+  for (const delay of delaysMs) {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    try {
+      return await load();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
 
 /**
  * Load the user's stored key, tolerating a cold-start database blip.
@@ -20,23 +35,15 @@ import type { AiConfig } from './providers';
  * SSR pages then hit their error boundary — a "reload to try again" state),
  * rather than silently misreport the user's config.
  */
-async function loadStoredSettings(userId: string): Promise<AiSettings | null> {
-  const delaysMs = [0, 150, 400];
-  let lastErr: unknown;
-  for (const delay of delaysMs) {
-    if (delay) await new Promise((r) => setTimeout(r, delay));
-    try {
-      return await getAiSettings(userId);
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-  throw lastErr;
+async function loadStoredVaultOrLegacy(userId: string): Promise<(AiSettings | UserAiKeySecret) | null> {
+  const vaultKey = await retryColdStart(() => getPrimaryActiveKey(userId));
+  if (vaultKey) return vaultKey;
+  return retryColdStart(() => getAiSettings(userId));
 }
 
 /**
  * Resolve the AI config to use for a request (ADR 0018 §2):
- *   1. the user's stored, encrypted BYO key
+ *   1. the user's highest-priority active stored BYO key (`userAiKeys` vault, migrating legacy `userSettings`)
  *   2. deployment env — `AI_PROVIDER` + `AI_API_KEY` (+ optional `AI_MODEL`)
  *      — the self-host path, and the operator's key for shared IPO briefs
  *   3. null → the UI prompts "Add your AI key"
@@ -49,7 +56,7 @@ export async function getAiConfig(
   opts: { allowEnv?: boolean } = {}
 ): Promise<AiConfig | null> {
   if (userId) {
-    const stored = await loadStoredSettings(userId);
+    const stored = await loadStoredVaultOrLegacy(userId);
     if (stored) {
       return { provider: stored.provider, apiKey: stored.apiKey, model: stored.model };
     }
