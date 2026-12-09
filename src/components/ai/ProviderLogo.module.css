@@ -67,3 +67,9 @@
 .mono {
   color: currentColor;
 }
+
+.img {
+  display: block;
+  object-fit: contain;
+  border-radius: 4px;
+}

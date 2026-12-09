@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { listUserAiKeys } from '@/lib/ai/keyVault';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { listHoldings } from '@/lib/holdings';
 import { RISK_PROFILE_IDS } from '@/lib/onboarding/profiles';
 import { updatePreferences } from '@/lib/preferences/store';
 import { withRateLimit } from '@/lib/rateLimit';
-import { getAiSettingsView } from '@/lib/userSettings';
 
 // First-run wizard (ADR 0075): saves the risk profile and/or how the flow ended, and answers with an honest
 // summary for the launch toast. Holdings and the AI key are written by their own existing endpoints.
@@ -42,8 +42,8 @@ async function handlePOST(request: Request) {
   }
 
   // The summary is a nicety: a failed lookup shows zeros, it never fails the save that already happened.
-  const [holdings, ai] = await Promise.all([listHoldings(userId).catch(() => []), getAiSettingsView(userId).catch(() => null)]);
-  const hasAiKey = ai !== null;
+  const [holdings, keys] = await Promise.all([listHoldings(userId).catch(() => []), listUserAiKeys(userId).catch(() => [])]);
+  const hasAiKey = keys.some((k) => k.isEnabled);
   return NextResponse.json({
     success: true,
     data: {
