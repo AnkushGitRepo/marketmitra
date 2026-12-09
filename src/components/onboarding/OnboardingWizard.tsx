@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
+import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import { existingSetupSummary, riskChangeNotice } from '@/lib/onboarding/existing';
 import { DEFAULT_RISK_PROFILE, RISK_PROFILES, type RiskProfileId } from '@/lib/onboarding/profiles';
 import type { AiProvider } from '@/lib/userSettings';
@@ -17,6 +18,8 @@ import styles from './Onboarding.module.css';
 export interface OnboardingWizardProps {
   readonly initialRiskProfile: RiskProfileId | null;
   readonly initialHoldings: readonly HoldingRow[];
+  readonly initialKeys?: readonly UserAiKeyView[];
+  readonly encConfigured?: boolean;
   readonly savedProvider: AiProvider | null;
   readonly analystsActive: boolean;
   readonly hosted: boolean;
@@ -41,7 +44,15 @@ async function post(body: { riskProfile?: RiskProfileId; status?: 'completed' | 
   return json;
 }
 
-export function OnboardingWizard({ initialRiskProfile, initialHoldings, savedProvider, analystsActive, hosted }: OnboardingWizardProps) {
+export function OnboardingWizard({
+  initialRiskProfile,
+  initialHoldings,
+  initialKeys = [],
+  encConfigured = true,
+  savedProvider,
+  analystsActive,
+  hosted,
+}: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [risk, setRisk] = useState<RiskProfileId>(initialRiskProfile ?? DEFAULT_RISK_PROFILE);
@@ -50,7 +61,8 @@ export function OnboardingWizard({ initialRiskProfile, initialHoldings, savedPro
   // What was already saved when the page opened: shown as Active, and the basis for the returning-user notice.
   const [activeIds] = useState<ReadonlySet<string>>(() => new Set(initialHoldings.map((h) => h.id)));
   const [holdings, setHoldings] = useState<readonly HoldingRow[]>(initialHoldings);
-  const [provider, setProvider] = useState<AiProvider | null>(savedProvider);
+  const [keys, setKeys] = useState<readonly UserAiKeyView[]>(initialKeys);
+  const provider: AiProvider | null = (keys.find((k) => k.isEnabled) ?? keys[0])?.provider ?? (keys.length === 0 && initialKeys.length === 0 ? savedProvider : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -121,7 +133,7 @@ export function OnboardingWizard({ initialRiskProfile, initialHoldings, savedPro
         )}
         {step === 0 && <RiskStep value={risk} onChange={(id) => { setRisk(id); setConfirmingRisk(false); }} current={savedRisk} />}
         {step === 1 && <HoldingsStep holdings={holdings} onChanged={refreshHoldings} analystsActive={analystsActive} activeIds={activeIds} />}
-        {step === 2 && <AiStep savedProvider={provider} onSaved={setProvider} hosted={hosted} />}
+        {step === 2 && <AiStep initialKeys={keys} encConfigured={encConfigured} onKeysChange={setKeys} hosted={hosted} />}
 
         {confirmingRisk && savedRisk && (
           <p className={styles.notice} role="alertdialog" aria-label="Confirm risk profile change">

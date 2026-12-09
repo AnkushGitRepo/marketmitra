@@ -455,7 +455,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bar,
-  .choice {
+  .choice,
+  .providerPill {
     transition: none;
   }
 }
@@ -780,4 +781,203 @@
       transform: scale(1);
     }
   }
+}
+
+/* Step 3: Multi-key vault & visual provider pills */
+.aiForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.providerGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.providerPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-hairline-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.providerPill:hover {
+  border-color: var(--color-text-subtle);
+  color: var(--color-text);
+}
+
+.providerPill:focus-visible {
+  outline: 2px solid var(--color-mint-strong);
+  outline-offset: 2px;
+}
+
+.providerPillActive {
+  border-color: var(--color-surface-dark);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.vaultList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vaultRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.vaultIdentity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.vaultMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vaultTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.maskedChip {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  background: var(--color-surface-sunken);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.keyState_active {
+  background: var(--color-mint-bg);
+  color: var(--color-mint-text);
+}
+
+.keyState_cooldown {
+  background: var(--color-amber-bg-soft);
+  color: var(--color-amber-text-soft);
+}
+
+.keyState_invalid {
+  background: var(--app-loss-bg);
+  color: var(--app-loss);
+}
+
+.keyState_disabled {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dot_active {
+  background: var(--color-mint-strong);
+}
+
+.dot_cooldown {
+  background: var(--color-amber-text-soft);
+}
+
+.dot_invalid {
+  background: var(--app-loss);
+}
+
+.dot_disabled {
+  background: var(--color-text-subtle);
+}
+
+.vaultSub {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  word-break: break-word;
+}
+
+.testOkText {
+  color: var(--color-mint-text);
+  font-weight: 600;
+}
+
+.testFailText {
+  color: var(--app-loss);
+}
+
+.secondarySmall {
+  border: 1px solid var(--border-hairline-strong);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.secondarySmall:hover:not(:disabled) {
+  border-color: var(--color-text-subtle);
+}
+
+.secondarySmall:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.providerHint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.noteInline {
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

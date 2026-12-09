@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ProviderLogo } from '@/components/ai/ProviderLogo';
-import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
+import { formatKeyStatus, type UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import { AI_PROVIDER_IDS, PROVIDERS, type AiProvider } from '@/lib/ai/providerCatalog';
 import { PROVIDER_LABELS } from '@/lib/ai/providers';
 import { ModelPicker } from './ModelPicker';
@@ -32,16 +32,6 @@ function formatRelativeTime(iso: string | null): string | null {
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
   return `${Math.floor(hrs / 24)}d ago`;
-}
-
-function statusText(k: UserAiKeyView): string {
-  if (k.status === 'disabled') return 'Disabled';
-  if (k.status === 'invalid') return 'Invalid key';
-  if (k.status === 'cooldown' && k.cooldownUntil) {
-    const mins = Math.max(1, Math.ceil((Date.parse(k.cooldownUntil) - Date.now()) / 60_000));
-    return `Rate-limited · resets in ${mins}m`;
-  }
-  return 'Active';
 }
 
 export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardProps) {
@@ -266,7 +256,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                         <span className={styles.keyLabel}>{k.label}</span>
                         <span className={`${styles.statusPill} ${styles[`status_${k.status}`]}`}>
                           <span className={styles.dot} aria-hidden="true" />
-                          {statusText(k)}
+                          {formatKeyStatus(k)}
                         </span>
                       </div>
                       <p className={styles.keyMeta}>

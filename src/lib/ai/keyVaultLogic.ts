@@ -150,3 +150,14 @@ export function selectPrimaryKey(keys: readonly UserAiKeySecret[], now: Date = n
     .sort((a, b) => (a.cooldownUntil?.getTime() ?? 0) - (b.cooldownUntil?.getTime() ?? 0));
   return cooling[0] ?? enabled[0] ?? null;
 }
+
+/** Human-readable health pill label shared by Settings and Onboarding key lists. */
+export function formatKeyStatus(k: Pick<UserAiKeyView, 'status' | 'cooldownUntil'>, nowMs: number = Date.now()): string {
+  if (k.status === 'disabled') return 'Disabled';
+  if (k.status === 'invalid') return 'Invalid key';
+  if (k.status === 'cooldown' && k.cooldownUntil) {
+    const mins = Math.max(1, Math.ceil((Date.parse(k.cooldownUntil) - nowMs) / 60_000));
+    return `Rate-limited · resets in ${mins}m`;
+  }
+  return 'Active';
+}
