@@ -1,0 +1,288 @@
+import {
+  createUIMessageStream,
+  streamText,
+  type IdGenerator,
+  type UIMessage,
+  type UIMessageChunk,
+  type UIMessageStreamOnEndCallback,
+} from 'ai';
+import { isHosted } from '@/lib/deployment-mode';
+import { logEvent } from '@/lib/system/eventLog';
+import {
+  RATE_LIMIT_COOLDOWN_MS,
+  listUserAiKeySecrets,
+  listUserAiKeys,
+  markKeyCooldown,
+  markKeyHealthy,
+  markKeyInvalid,
+  recordKeyUsage,
+  type UserAiKeySecret,
+  type UserAiKeyView,
+} from './keyVault';
+import {
+  TASK_INTENT_LABELS,
+  buildAvailableModelGroups,
+  buildRouterCandidates,
+  classifyProviderFailure,
+  type AvailableProviderGroup,
+  type RoutedCandidate,
+  type RoutedTurnMetadata,
+  type TaskIntent,
+} from './modelRouterLogic';
+import { isAiProvider } from './providerCatalog';
+import { normalizeAiError } from './generate';
+import type { AiConfig } from './providers';
+import { PROVIDERS } from './providerCatalog';
+
+export * from './modelRouterLogic';
+
+async function loadSecretsWithEnvFallback(userId: string): Promise<UserAiKeySecret[]> {
+  const secrets = await listUserAiKeySecrets(userId).catch(() => []);
+  if (secrets.length > 0) return secrets;
+
+  if (!isHosted()) {
+    const provider = process.env.AI_PROVIDER;
+    const apiKey = process.env.AI_API_KEY;
+    if (isAiProvider(provider) && apiKey) {
+      return [
+        {
+          id: '',
+          provider,
+          label: `${PROVIDERS[provider].label} (env)`,
+          apiKey,
+          model: process.env.AI_MODEL?.trim() || null,
+          priority: 1,
+          isEnabled: true,
+          status: 'active',
+          cooldownUntil: null,
+          lastError: null,
+          requestCountToday: 0,
+          lastUsedAt: null,
+        },
+      ];
+    }
+  }
+  return [];
+}
+
+/** Resolves ordered `(key, model)` candidates for one chat turn. */
+export async function resolveModelCandidates(
+  userId: string,
+  opts: {
+    readonly selection?: string | null;
+    readonly intent: TaskIntent;
+    readonly requiresFiles?: boolean;
+  }
+): Promise<RoutedCandidate[]> {
+  const secrets = await loadSecretsWithEnvFallback(userId);
+  return buildRouterCandidates(secrets, {
+    selection: opts.selection,
+    intent: opts.intent,
+    requiresFiles: opts.requiresFiles,
+  });
+}
+
+/** Returns grouped available models for the Mitra Composer selector pill. */
+export async function getAvailableModelsForUser(userId: string): Promise<{
+  readonly hasKeys: boolean;
+  readonly groups: readonly AvailableProviderGroup[];
+}> {
+  const views = await listUserAiKeys(userId).catch(() => []);
+  if (views.length > 0) {
+    return { hasKeys: true, groups: buildAvailableModelGroups(views) };
+  }
+  if (!isHosted() && isAiProvider(process.env.AI_PROVIDER) && process.env.AI_API_KEY) {
+    const nowIso = new Date().toISOString();
+    const envView: UserAiKeyView = {
+      id: 'env',
+      provider: process.env.AI_PROVIDER,
+      label: `${PROVIDERS[process.env.AI_PROVIDER].label} (env)`,
+      maskedKey: '••••env',
+      model: process.env.AI_MODEL?.trim() || null,
+      priority: 1,
+      isEnabled: true,
+      status: 'active',
+      cooldownUntil: null,
+      lastError: null,
+      requestCountToday: 0,
+      lastUsedAt: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    return { hasKeys: true, groups: buildAvailableModelGroups([envView]) };
+  }
+  return { hasKeys: false, groups: [] };
+}
+
+export function candidateToAiConfig(candidate: RoutedCandidate): AiConfig {
+  return {
+    provider: candidate.provider,
+    apiKey: candidate.apiKey,
+    model: candidate.model,
+  };
+}
+
+export function buildRoutedMetadata(candidate: RoutedCandidate, failedOverFrom?: string): RoutedTurnMetadata {
+  return {
+    provider: candidate.provider,
+    model: candidate.model,
+    modelLabel: candidate.modelLabel,
+    intent: candidate.intent,
+    intentLabel: TASK_INTENT_LABELS[candidate.intent],
+    isAuto: candidate.isAuto,
+    keyLabel: candidate.keyLabel,
+    ...(failedOverFrom ? { failedOverFrom } : {}),
+  };
+}
+
+function isPrefixChunk(chunk: UIMessageChunk): boolean {
+  return chunk.type === 'start' || chunk.type === 'start-step';
+}
+
+export interface StreamWithFailoverOptions {
+  readonly userId: string;
+  readonly candidates: readonly RoutedCandidate[];
+  readonly originalMessages?: UIMessage[];
+  readonly generateId?: IdGenerator;
+  readonly run: (candidate: RoutedCandidate) => ReturnType<typeof streamText>;
+  readonly onCandidateUsed?: (candidate: RoutedCandidate) => void;
+  readonly onEnd?: UIMessageStreamOnEndCallback<UIMessage>;
+  readonly errorText?: string;
+}
+
+/**
+ * Executes `streamText` across ordered `(key, model)` candidates, transparently failing over
+ * before the first visible chunk if a key hits HTTP 429 rate-limit, 401/403 auth, or 404 model errors.
+ */
+export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): ReadableStream<UIMessageChunk> {
+  const { userId, candidates, originalMessages, generateId, run, onCandidateUsed, onEnd, errorText } = opts;
+
+  return createUIMessageStream<UIMessage>({
+    originalMessages,
+    generateId,
+    onEnd,
+    onError: (err) => {
+      const detail = err instanceof Error ? err.message : String(err);
+      void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat stream failed: ${detail.slice(0, 400)}` });
+      return errorText ?? 'The AI provider returned an error. Check your key and model in Settings, then try again.';
+    },
+    execute: async ({ writer }) => {
+      let lastErrorText = errorText ?? 'The AI provider returned an error. Check your key and model in Settings, then try again.';
+      let failedOverFrom: string | undefined;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i];
+        const hasMore = i < candidates.length - 1;
+        let capturedRawError: unknown = null;
+        let emittedVisible = false;
+        const bufferedPrefix: UIMessageChunk[] = [];
+        let shouldRetry = false;
+
+        try {
+          const result = run(candidate);
+          const uiStream = result.toUIMessageStream({
+            onError: (err) => {
+              capturedRawError = err;
+              return normalizeAiError(err);
+            },
+          });
+
+          const reader = uiStream.getReader();
+          try {
+            while (true) {
+              const { done, value: chunk } = await reader.read();
+              if (done) break;
+
+              if (chunk.type === 'error') {
+                const failureKind = classifyProviderFailure(capturedRawError ?? chunk.errorText);
+                if (
+                  !emittedVisible &&
+                  hasMore &&
+                  (failureKind === 'rate_limit' || failureKind === 'invalid_key' || failureKind === 'model_unavailable')
+                ) {
+                  shouldRetry = true;
+                  lastErrorText = chunk.errorText;
+                  if (candidate.keyId) {
+                    if (failureKind === 'rate_limit') {
+                      const until = new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS);
+                      void markKeyCooldown(userId, candidate.keyId, until, 'rate_limited').catch(() => undefined);
+                    } else if (failureKind === 'invalid_key') {
+                      void markKeyInvalid(userId, candidate.keyId, 'invalid_key').catch(() => undefined);
+                    }
+                  }
+                  void logEvent({
+                    level: 'warn',
+                    source: 'ai:failover',
+                    message: `Failing over from ${candidate.provider}/${candidate.model} (${failureKind})`,
+                  });
+                  failedOverFrom ??= candidate.modelLabel;
+                  break;
+                }
+
+                for (const p of bufferedPrefix) writer.write(p);
+                bufferedPrefix.length = 0;
+                writer.write(chunk);
+                return;
+              }
+
+              if (!emittedVisible && isPrefixChunk(chunk)) {
+                bufferedPrefix.push(chunk);
+                continue;
+              }
+
+              if (!emittedVisible) {
+                emittedVisible = true;
+                for (const p of bufferedPrefix) writer.write(p);
+                bufferedPrefix.length = 0;
+                writer.write({
+                  type: 'message-metadata',
+                  messageMetadata: { routed: buildRoutedMetadata(candidate, failedOverFrom) },
+                });
+                onCandidateUsed?.(candidate);
+                if (candidate.keyId) {
+                  void recordKeyUsage(userId, candidate.keyId).catch(() => undefined);
+                  void markKeyHealthy(userId, candidate.keyId).catch(() => undefined);
+                }
+              }
+
+              writer.write(chunk);
+            }
+          } finally {
+            reader.releaseLock();
+          }
+
+          if (!shouldRetry) {
+            if (bufferedPrefix.length > 0 && !emittedVisible) {
+              for (const p of bufferedPrefix) writer.write(p);
+            }
+            return;
+          }
+        } catch (err) {
+          const failureKind = classifyProviderFailure(err);
+          lastErrorText = normalizeAiError(err);
+          if (
+            !emittedVisible &&
+            hasMore &&
+            (failureKind === 'rate_limit' || failureKind === 'invalid_key' || failureKind === 'model_unavailable')
+          ) {
+            if (candidate.keyId) {
+              if (failureKind === 'rate_limit') {
+                void markKeyCooldown(userId, candidate.keyId, new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS), 'rate_limited').catch(
+                  () => undefined
+                );
+              } else if (failureKind === 'invalid_key') {
+                void markKeyInvalid(userId, candidate.keyId, 'invalid_key').catch(() => undefined);
+              }
+            }
+            failedOverFrom ??= candidate.modelLabel;
+            continue;
+          }
+          writer.write({ type: 'error', errorText: lastErrorText });
+          return;
+        }
+      }
+
+      writer.write({ type: 'error', errorText: lastErrorText });
+    },
+  });
+}

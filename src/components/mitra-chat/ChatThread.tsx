@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { Composer, type ComposerHandle } from './Composer';
 import { EmptyState } from './EmptyState';
 import type { ChatContextState } from './useChatContext';
+import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import type { StarterPrompt } from '@/lib/mitra-chat/starters';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
@@ -31,9 +32,17 @@ interface ChatThreadProps {
   readonly initialDraft?: string;
 }
 
+function readStoredModelSelection(): string {
+  try {
+    return window.sessionStorage.getItem('mm-mitra-model-selection') || 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
 export function ChatThread({ initialConversationId, initialMessages, initialFeedback = [], onConversationCreated, onActivity, chatPrefs, contextState, initialDraft }: ChatThreadProps) {
   // The id can appear mid-thread (a new chat creates its conversation on first send/attach),
-  // so it lives in a ref the transport reads at request time rather than in the URL.
+  // so it lives on the session state object read at request time rather than in the URL.
   const [session] = useState<{ id: string | null; creating: Promise<string> | null }>(() => ({
     id: initialConversationId,
     creating: null,
@@ -53,15 +62,45 @@ export function ChatThread({ initialConversationId, initialMessages, initialFeed
     }
   }, [onConversationCreated, session]);
 
+  const [modelGroups, setModelGroups] = useState<readonly AvailableProviderGroup[]>([]);
+  const [modelSelection, setModelSelection] = useState<string>('auto');
+
+  useEffect(() => {
+    const saved = readStoredModelSelection();
+    if (saved !== 'auto') {
+      void Promise.resolve().then(() => setModelSelection(saved));
+    }
+    mitraApi
+      .models()
+      .then((res) => setModelGroups(res.groups))
+      .catch(() => undefined);
+  }, []);
+
+  const updateModelSelection = useCallback((next: string) => {
+    setModelSelection(next);
+    try {
+      window.sessionStorage.setItem('mm-mitra-model-selection', next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
   const [transport] = useState(
     () =>
       new DefaultChatTransport({
         api: '/api/mitra/conversations/pending/messages',
         // Server-authoritative history: send only the newest message and the real conversation URL.
-        prepareSendMessagesRequest: ({ messages }) => ({
-          api: `/api/mitra/conversations/${session.id}/messages`,
-          body: { message: messages.at(-1) },
-        }),
+        prepareSendMessagesRequest: ({ messages, body }) => {
+          const extra = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+          return {
+            api: `/api/mitra/conversations/${session.id}/messages`,
+            body: {
+              ...extra,
+              message: messages.at(-1),
+              modelSelection: typeof extra.modelSelection === 'string' ? extra.modelSelection : readStoredModelSelection(),
+            },
+          };
+        },
       })
   );
 
@@ -111,12 +150,15 @@ export function ChatThread({ initialConversationId, initialMessages, initialFeed
       } catch {
         return;
       }
-      void sendMessage({
-        text,
-        files: files.map((f) => ({ type: 'file' as const, mediaType: f.mediaType, filename: f.filename, url: f.url })),
-      });
+      void sendMessage(
+        {
+          text,
+          files: files.map((f) => ({ type: 'file' as const, mediaType: f.mediaType, filename: f.filename, url: f.url })),
+        },
+        { body: { modelSelection } }
+      );
     },
-    [clearError, ensureConversation, sendMessage]
+    [clearError, ensureConversation, modelSelection, sendMessage]
   );
 
   const onStarter = useCallback(
@@ -231,7 +273,19 @@ export function ChatThread({ initialConversationId, initialMessages, initialFeed
         </div>
       )}
 
-      <Composer ref={composer} sendOnEnter={chatPrefs.sendOnEnter} dictationLanguage={chatPrefs.dictationLanguage} busy={busy} disabled={false} ensureConversation={ensureConversation} onSend={(t, f) => void send(t, f)} onStop={stop} />
+      <Composer
+        ref={composer}
+        sendOnEnter={chatPrefs.sendOnEnter}
+        dictationLanguage={chatPrefs.dictationLanguage}
+        busy={busy}
+        disabled={false}
+        modelSelection={modelSelection}
+        modelGroups={modelGroups}
+        onModelSelectionChange={updateModelSelection}
+        ensureConversation={ensureConversation}
+        onSend={(t, f) => void send(t, f)}
+        onStop={stop}
+      />
       <p className={styles.disclaimer}>Mitra synthesises data; it is not investment advice.</p>
     </section>
   );

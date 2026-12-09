@@ -624,6 +624,7 @@ Browser-session only (blocked for personal access tokens under `/api/settings/*`
 - `PATCH /api/settings/ai/keys/{id}` — updates `label`, `model`, `isEnabled`, `priority`, `clearCooldown`, or replaces `apiKey` (validated live before saving).
 - `DELETE /api/settings/ai/keys/{id}` — removes a single credential from the vault.
 - `POST /api/settings/ai/keys/{id}/test` — runs a minimal live check for one stored credential, updates its health flags, and returns `{ provider, model, latencyMs, view }`.
+- `GET /api/mitra/models` — returns `{ hasKeys, groups }` across the signed-in user's enabled, non-invalid BYO API keys for the Mitra Chat `Auto` + manual model selector pill (#494).
 
 ## Public changelog (#488, ADR 0061)
 

@@ -1,10 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from 'react';
+import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import { MAX_FILES_PER_MESSAGE, MAX_FILE_BYTES, MAX_MESSAGE_CHARS } from '@/lib/mitra-chat/limits';
 import { formatBytes } from '@/lib/mitra-chat/uiHelpers';
 import { mitraApi, type UploadedFile } from './api';
 import { MicHelpDialog } from './MicHelpDialog';
+import { ModelSelectorPill } from './ModelSelectorPill';
 import { useDictation } from './useDictation';
 import styles from './Composer.module.css';
 
@@ -31,13 +33,28 @@ interface ComposerProps {
   readonly dictationLanguage?: string;
   readonly busy: boolean;
   readonly disabled: boolean;
+  readonly modelSelection: string;
+  readonly modelGroups: readonly AvailableProviderGroup[];
+  readonly onModelSelectionChange: (selectionId: string) => void;
   /** Resolves the conversation id, creating the conversation on first use. */
   readonly ensureConversation: () => Promise<string>;
   readonly onSend: (text: string, files: readonly UploadedFile[]) => void;
   readonly onStop: () => void;
 }
 
-export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', busy, disabled, ensureConversation, onSend, onStop }: ComposerProps) {
+export function Composer({
+  ref,
+  sendOnEnter = true,
+  dictationLanguage = 'auto',
+  busy,
+  disabled,
+  modelSelection,
+  modelGroups,
+  onModelSelectionChange,
+  ensureConversation,
+  onSend,
+  onStop,
+}: ComposerProps) {
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -202,6 +219,12 @@ export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', 
           </svg>
           <span className={styles.attachLabel}>Attach</span>
         </button>
+        <ModelSelectorPill
+          value={modelSelection}
+          groups={modelGroups}
+          disabled={disabled || busy}
+          onChange={onModelSelectionChange}
+        />
         {dictation.supported && (
           <button
             type="button"

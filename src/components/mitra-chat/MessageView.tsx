@@ -1,7 +1,9 @@
 import dynamic from 'next/dynamic';
 import type { UIMessage } from 'ai';
 import { MarkdownLite } from '@/components/MarkdownLite';
+import { ProviderLogo } from '@/components/ai/ProviderLogo';
 import { MitraCharacter } from '@/components/mitra/MitraCharacter';
+import type { RoutedTurnMetadata } from '@/lib/ai/modelRouterLogic';
 import { ASK_USER_TOOL, parseAskUserInput, visibleAnswer } from '@/lib/mitra-chat/askUser';
 import { isCardToolPart, type CardToolOutput } from '@/lib/ai/a2uiToolTypes';
 import { HOLDING_PROPOSAL_TOOL, parseProposalPart } from '@/lib/mitra-chat/holdingProposal';
@@ -118,6 +120,7 @@ export function MessageView({
   const showStage = !isUser && streaming && stageOf(message.parts, isCardToolPart) !== 'writing';
   const verifyNotice = !isUser ? clientVerifyNotice(message.parts, streaming) : null;
   const hasVisibleReply = !isUser && !streaming && rest.some((p) => (p.type === 'text' && p.text.trim().length > 0) || isCardToolPart(p.type));
+  const routed = !isUser ? (message.metadata as { routed?: RoutedTurnMetadata } | undefined)?.routed : undefined;
 
   return (
     <article className={`${styles.message} ${isUser ? styles.messageUser : styles.messageAssistant}`} aria-label={isUser ? 'You' : 'Mitra'}>
@@ -127,6 +130,15 @@ export function MessageView({
         </span>
       )}
       <div className={styles.bubble}>
+        {routed && (
+          <div className={styles.routedHeader} title={routed.failedOverFrom ? `Failed over from ${routed.failedOverFrom}` : routed.keyLabel}>
+            <ProviderLogo provider={routed.provider} size={13} />
+            <span>
+              {routed.isAuto ? `Routed to ${routed.modelLabel} · ${routed.intentLabel}` : routed.modelLabel}
+              {routed.failedOverFrom ? ' · failover' : ''}
+            </span>
+          </div>
+        )}
         {files.length > 0 && (
           <div className={styles.attachments}>
             {files.map((p, i) => (

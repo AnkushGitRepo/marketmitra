@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId, type UIMessage } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
-import { getUserAiConfig } from '@/lib/ai/userAiConfig';
+import {
+  candidateToAiConfig,
+  classifyTaskIntent,
+  createFailoverUIMessageStream,
+  resolveModelCandidates,
+  type RoutedCandidate,
+} from '@/lib/ai/modelRouter';
 import { streamChat } from '@/lib/ai/generate';
 import { selectPromptMode } from '@/lib/ai/promptMode';
 import { canUsePrivilegedModes } from '@/lib/auth/privilegedModes';
@@ -75,22 +81,48 @@ async function handleMessage(request: Request, ctx?: unknown) {
   if (!userId) return err('Not authenticated', 401);
   const { id } = await (ctx as Ctx).params;
 
-  const body = (await request.json().catch(() => null)) as { message?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    message?: unknown;
+    modelSelection?: unknown;
+    activeSlashCommand?: unknown;
+  } | null;
   if (!body) return err('Invalid request', 422);
+
+  const modelSelection = typeof body.modelSelection === 'string' ? body.modelSelection.trim() : 'auto';
+  const activeSlashCommand = typeof body.activeSlashCommand === 'string' ? body.activeSlashCommand.trim() : undefined;
 
   const conversation = await getConversation(userId, id);
   if (!conversation) return err('Conversation not found', 404);
-
-  // The caller's own key (or the self-host env key) — never the operator's (ADR 0018 §2).
-  const aiConfig = await getUserAiConfig(userId);
-  if (!aiConfig) return err('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
 
   const store = getFileStore();
   const incoming = await sanitizeUserMessage(body.message, { userId, conversationId: id, store });
   if (!incoming.ok) return err(incoming.error, incoming.status);
 
-  const reason = unsupportedReason(aiConfig, incoming.kinds);
-  if (reason) return err('attachment_unsupported', 422, { hint: reason });
+  const userText = textOf(incoming.message);
+  const intent = classifyTaskIntent(userText, activeSlashCommand);
+  const requiresFiles = incoming.kinds.some((k) => k !== 'text');
+
+  // The caller's own keys (or self-host env key) — never the hosted operator's (ADR 0018 §2).
+  const candidates = await resolveModelCandidates(userId, {
+    selection: modelSelection,
+    intent,
+    requiresFiles,
+  });
+  if (candidates.length === 0) {
+    if (requiresFiles) {
+      const anyCandidates = await resolveModelCandidates(userId, {
+        selection: modelSelection,
+        intent,
+        requiresFiles: false,
+      });
+      if (anyCandidates.length > 0) {
+        const reason = unsupportedReason(candidateToAiConfig(anyCandidates[0]), incoming.kinds);
+        if (reason) return err('attachment_unsupported', 422, { hint: reason });
+      }
+    }
+    return err('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
+  }
+  const primaryConfig = candidateToAiConfig(candidates[0]);
 
   const history = await loadMessages(userId, id);
   // A client retry (after a provider error) resends the already-stored last user turn.
@@ -101,7 +133,6 @@ async function handleMessage(request: Request, ctx?: unknown) {
   await store.markAttached(userId, incoming.fileIds);
   const all = retry ? [...history] : [...history, incoming.message];
 
-  const userText = textOf(incoming.message);
   const advisor = await prepareAdvisorChat(userId, userText, new Date()).catch(() => null);
   if (advisor?.blockedReply) {
     await appendMessages(userId, id, [{ id: generateId(), role: 'assistant', parts: [{ type: 'text', text: advisor.blockedReply }] }]);
@@ -115,7 +146,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
   let keepFrom = plan.keepFrom;
   const { from, to } = plan.unsummarized;
   if (to > from) {
-    const folded = await summariseSlice(aiConfig, summary, all.slice(from, to));
+    const folded = await summariseSlice(primaryConfig, summary, all.slice(from, to));
     if (folded === null) {
       keepFrom = from;
     } else {
@@ -129,7 +160,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const prepared = await prepareModelMessages(all.slice(keepFrom), {
     store,
     userId,
-    canRead: (kind) => (retry ? kind === 'text' : supportsKind(aiConfig, kind)),
+    canRead: (kind) => (retry ? kind === 'text' : supportsKind(primaryConfig, kind)),
   });
   const hasAttachments = all.slice(keepFrom).some((m) => m.parts.some((p) => p.type === 'file'));
 
@@ -207,27 +238,34 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const modelMessages = await convertToModelMessages(prepared, { tools: toolSurface.tools });
   const turnStartedAt = Date.now();
   let stepsCompleted = 0;
+  let usedCandidate: RoutedCandidate = candidates[0];
 
   try {
-    const result = streamChat(aiConfig, composed.system, modelMessages, {
-      tools: toolSurface.tools,
-      maxSteps: MAX_TOOL_STEPS,
-      ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown] } : {}),
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-      onStepEnd: () => {
-        stepsCompleted += 1;
-      },
-      onFinish: ({ stepsCount }) => {
-        if (typeof stepsCount === 'number' && stepsCount > stepsCompleted) {
-          stepsCompleted = stepsCount;
-        }
-      },
-    });
-    // Run to completion (and persist) even if the client disconnects mid-stream.
-    void result.consumeStream();
-    return result.toUIMessageStreamResponse({
-      generateMessageId: generateId,
+    const stream = createFailoverUIMessageStream({
+      userId,
+      candidates,
       originalMessages: all,
+      generateId,
+      onCandidateUsed: (candidate) => {
+        usedCandidate = candidate;
+      },
+      run: (candidate) => {
+        stepsCompleted = 0;
+        return streamChat(candidateToAiConfig(candidate), composed.system, modelMessages, {
+          tools: toolSurface.tools,
+          maxSteps: MAX_TOOL_STEPS,
+          ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown] } : {}),
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          onStepEnd: () => {
+            stepsCompleted += 1;
+          },
+          onFinish: ({ stepsCount }) => {
+            if (typeof stepsCount === 'number' && stepsCount > stepsCompleted) {
+              stepsCompleted = stepsCount;
+            }
+          },
+        });
+      },
       onEnd: async ({ responseMessage, isAborted, finishReason }) => {
         const toolCalls = extractToolOutcomes(responseMessage.parts);
         const verification = verifyFromParts(responseMessage.parts, {
@@ -247,8 +285,8 @@ async function handleMessage(request: Request, ctx?: unknown) {
             surface: 'workspace',
             conversationId: id,
             messageId: responseMessage.id || null,
-            provider: aiConfig.provider,
-            model: aiConfig.model?.trim() || 'default',
+            provider: usedCandidate.provider,
+            model: usedCandidate.model,
             promptMode: composed.promptMode,
             hasAttachments,
             matchedPlaybooks: composed.matchedPlaybooks,
@@ -281,7 +319,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
           await reflectContrastiveTurn(
             {
               userId,
-              aiConfig,
+              aiConfig: candidateToAiConfig(usedCandidate),
               adaptiveLearningEnabled: adaptiveLearningOn,
               advisorToolsOnly,
               hasAttachments,
@@ -298,12 +336,8 @@ async function handleMessage(request: Request, ctx?: unknown) {
           );
         }
       },
-      onError: (error) => {
-        const detail = error instanceof Error ? error.message : String(error);
-        void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat stream failed: ${detail.slice(0, 400)}` });
-        return 'The AI provider returned an error. Check your key and model in Settings, then try again.';
-      },
     });
+    return createUIMessageStreamResponse({ stream });
   } catch {
     return err('The AI request failed. Please try again.', 502);
   }

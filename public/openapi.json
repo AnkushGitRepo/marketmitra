@@ -10412,6 +10412,28 @@
           }
         }
       }
+    },
+    "/api/mitra/models": {
+      "get": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "List available Mitra models across active keys",
+        "description": "Returns Auto routing availability and grouped models derived from the signed-in user's enabled, non-invalid BYO API keys.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Object with hasKeys and grouped provider models."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      }
     }
   }
 }
