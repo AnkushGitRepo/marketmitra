@@ -255,6 +255,13 @@ Run after 4k, signed in with your own AI key.
 - [ ] Visit `/status` signed out and signed in on hosted Vercel: confirm live component checks (`latencyMs`), `Infrastructure` vs `Scheduled jobs` paired with `30d daily` (30 daily bars) vs `24h (30m)` (48 half-hourly bars with zero horizontal scroll), 48-tick UTC strip in the day drawer, keyboard/pointer/touch bar magnification, and `GET /api/status` `history` (`recent24h` included) work cleanly with no raw error or `crons[].lastRun.message`/`meta` leakage (#312).
 - [ ] Verify `.github/workflows/status-check.yml` (`*/30 * * * *`) hits `POST /api/cron/status-check` with `CRON_SECRET` (`401` on bad token, `200` on valid token), updates `systemUptimeDays` (`slotRanks`), and surfaces `Infrastructure probe` under `Scheduled jobs` on `/status`.
 
+## 4z. Multi-key BYOK vault, Auto router, and `SKILL.md` system (#492–#496; ADR 0092)
+
+- [ ] On `Settings → AI & Models`, confirm existing keys migrated seamlessly into `AI Provider Key Vault`, add a second labeled key with `<ProviderLogo />`, test priority reordering, enable/disable toggle, and per-key `Test`.
+- [ ] On `/mitra`, verify `Auto` pill defaults cleanly, `Routed to <Model> · <Intent>` appears on assistant replies, and hitting `429` on key #1 fails over transparently to key #2 with `Rate-limited · resets in 15m` shown in Settings.
+- [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version.
+- [ ] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
