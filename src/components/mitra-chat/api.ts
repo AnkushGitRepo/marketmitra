@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai';
 import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import type { AttachmentKind } from '@/lib/mitra-chat/attachments';
 import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
+import type { MitraSkillView, SkillCategory } from '@/lib/mitra-skills/skillFormat';
 
 export interface MessageFeedbackDto {
   readonly id: string;
@@ -61,6 +62,34 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 
 export const mitraApi = {
   models: () => request<{ hasKeys: boolean; groups: AvailableProviderGroup[] }>('/api/mitra/models'),
+  skills: () => request<MitraSkillView[]>('/api/mitra/skills'),
+  createSkill: (payload: {
+    name: string;
+    description: string;
+    slashCommand?: string | null;
+    category?: SkillCategory;
+    markdownBody: string;
+  }) => request<MitraSkillView>('/api/mitra/skills', jsonInit('POST', payload)),
+  importSkillMarkdown: (markdown: string) =>
+    request<MitraSkillView>('/api/mitra/skills', jsonInit('POST', { markdown })),
+  updateSkill: (
+    name: string,
+    patch: {
+      description?: string;
+      slashCommand?: string | null;
+      category?: SkillCategory;
+      markdownBody?: string;
+      enabled?: boolean;
+      changeSummary?: string;
+    }
+  ) => request<MitraSkillView>(`/api/mitra/skills/${encodeURIComponent(name)}`, jsonInit('PATCH', patch)),
+  rollbackSkill: (name: string, version?: number) =>
+    request<MitraSkillView>(
+      `/api/mitra/skills/${encodeURIComponent(name)}/rollback`,
+      jsonInit('POST', version !== undefined ? { version } : {})
+    ),
+  deleteSkill: (name: string) =>
+    request<{ name: string }>(`/api/mitra/skills/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   list: (q?: string) => request<ConversationDto[]>(`/api/mitra/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   create: (title?: string) => request<ConversationDto>('/api/mitra/conversations', jsonInit('POST', title ? { title } : {})),
   get: (id: string) =>

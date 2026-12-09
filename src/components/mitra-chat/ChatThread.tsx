@@ -10,6 +10,7 @@ import { EmptyState } from './EmptyState';
 import type { ChatContextState } from './useChatContext';
 import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import type { StarterPrompt } from '@/lib/mitra-chat/starters';
+import type { SlashCommandItem } from '@/lib/mitra-skills/slashPalette';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
@@ -30,6 +31,11 @@ interface ChatThreadProps {
   readonly contextState: ChatContextState;
   /** Text to place in the composer on first render (not sent). */
   readonly initialDraft?: string;
+  readonly slashItems: readonly SlashCommandItem[];
+  readonly pinnedItems: readonly SlashCommandItem[];
+  readonly injectedCommand?: { readonly command: string; readonly nonce: number } | null;
+  readonly onOpenSkillsVault: () => void;
+  readonly onSkillsRefresh: () => void;
 }
 
 function readStoredModelSelection(): string {
@@ -40,7 +46,21 @@ function readStoredModelSelection(): string {
   }
 }
 
-export function ChatThread({ initialConversationId, initialMessages, initialFeedback = [], onConversationCreated, onActivity, chatPrefs, contextState, initialDraft }: ChatThreadProps) {
+export function ChatThread({
+  initialConversationId,
+  initialMessages,
+  initialFeedback = [],
+  onConversationCreated,
+  onActivity,
+  chatPrefs,
+  contextState,
+  initialDraft,
+  slashItems,
+  pinnedItems,
+  injectedCommand,
+  onOpenSkillsVault,
+  onSkillsRefresh,
+}: ChatThreadProps) {
   // The id can appear mid-thread (a new chat creates its conversation on first send/attach),
   // so it lives on the session state object read at request time rather than in the URL.
   const [session] = useState<{ id: string | null; creating: Promise<string> | null }>(() => ({
@@ -129,6 +149,12 @@ export function ChatThread({ initialConversationId, initialMessages, initialFeed
     composer.current?.setDraft(initialDraft);
     composer.current?.focus();
   }, [initialDraft]);
+
+  useEffect(() => {
+    if (!injectedCommand) return;
+    composer.current?.setDraft(`${injectedCommand.command} `);
+    composer.current?.focus();
+  }, [injectedCommand]);
   // Files can be dropped anywhere on the conversation. dragenter/leave fire for every child, so count depth.
   const [dropping, setDropping] = useState(false);
   const dragDepth = useRef(0);
@@ -247,7 +273,14 @@ export function ChatThread({ initialConversationId, initialMessages, initialFeed
                 showToolActivity={chatPrefs.showToolActivity}
                 streaming={busy && i === messages.length - 1 && m.role === 'assistant'}
                 answeredQuestion={m.role === 'user' && i > 0 ? questionOfMessage(messages[i - 1].parts as { type: string; input?: unknown }[]) : null}
-                onAnswer={!busy && i === messages.length - 1 ? (text) => void sendMessage({ text }) : undefined}
+                onAnswer={
+                  !busy && i === messages.length - 1
+                    ? (text) => {
+                        onSkillsRefresh();
+                        void sendMessage({ text }, { body: { modelSelection } });
+                      }
+                    : undefined
+                }
                 onCardAction={onCardAction}
                 feedback={feedbackMap[m.id] ?? null}
                 onFeedback={onFeedback}
@@ -282,6 +315,10 @@ export function ChatThread({ initialConversationId, initialMessages, initialFeed
         modelSelection={modelSelection}
         modelGroups={modelGroups}
         onModelSelectionChange={updateModelSelection}
+        slashItems={slashItems}
+        pinnedItems={pinnedItems}
+        showPinnedChips={messages.length === 0}
+        onOpenSkillsVault={onOpenSkillsVault}
         ensureConversation={ensureConversation}
         onSend={(t, f) => void send(t, f)}
         onStop={stop}
