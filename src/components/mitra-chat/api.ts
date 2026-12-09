@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import type { AttachmentKind } from '@/lib/mitra-chat/attachments';
 import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
 
@@ -59,6 +60,7 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 });
 
 export const mitraApi = {
+  models: () => request<{ hasKeys: boolean; groups: AvailableProviderGroup[] }>('/api/mitra/models'),
   list: (q?: string) => request<ConversationDto[]>(`/api/mitra/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   create: (title?: string) => request<ConversationDto>('/api/mitra/conversations', jsonInit('POST', title ? { title } : {})),
   get: (id: string) =>
