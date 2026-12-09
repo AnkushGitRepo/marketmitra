@@ -68,4 +68,27 @@ describe('composeMitraPrompt', () => {
     expect(out.system.endsWith(GUARDRAIL)).toBe(true);
     expect(out.system.indexOf('Prefer concise bullets.')).toBeLessThan(out.system.lastIndexOf(GUARDRAIL));
   });
+
+  it('places skillIndexContext and activeSkillContext before trailing H_inv GUARDRAIL', () => {
+    const out = composeMitraPrompt({
+      surface: 'workspace',
+      promptMode: 'guarded',
+      userText: '/ipo Tata Capital',
+      recentUserText: '/ipo Tata Capital',
+      hasAttachments: false,
+      hasNotes: false,
+      canSearchWeb: true,
+      platformAccess: true,
+      canShowCards: false,
+      memoryOn: true,
+      canWriteMemory: true,
+      advisorToolsOnly: false,
+      skillIndexContext: 'AVAILABLE SKILLS:\n- ipo-rhp-analyzer (/ipo): Evaluates IPOs.',
+      activeSkillContext: '--- ACTIVATED SKILL: ipo-rhp-analyzer (/ipo) ---\nCheck Fresh vs OFS.',
+    });
+    expect(out.system).toContain('ipo-rhp-analyzer (/ipo)');
+    expect(out.system).toContain('Check Fresh vs OFS.');
+    expect(out.system.endsWith(GUARDRAIL)).toBe(true);
+    expect(out.system.indexOf('Check Fresh vs OFS.')).toBeLessThan(out.system.lastIndexOf(GUARDRAIL));
+  });
 });
