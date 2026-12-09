@@ -257,7 +257,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4z. Multi-key BYOK vault, Auto router, and `SKILL.md` system (#492–#496; ADR 0092)
 
-- [ ] On `Settings → AI & Models`, confirm existing keys migrated seamlessly into `AI Provider Key Vault`, add a second labeled key with `<ProviderLogo />`, test priority reordering, enable/disable toggle, and per-key `Test`.
+- [ ] On `Settings → AI & Models`, `/mitra`, and `/onboarding` (Step 3), confirm `NEXT_PUBLIC_LOGO_DEV_KEY` (`pk_...`) renders real Logo.dev brand icons via `https://img.logo.dev` (permitted by CSP `img-src`), existing keys migrated seamlessly into `AI Provider Key Vault`, onboarding Step 3 shows saved keys + provider pills, and Settings supports a second labeled key, priority reordering, enable/disable toggle, and per-key `Test`. (#493, #502)
 - [ ] On `/mitra`, verify `Auto` pill defaults cleanly, `Routed to <Model> · <Intent>` appears on assistant replies, and hitting `429` on key #1 fails over transparently to key #2 with `Rate-limited · resets in 15m` shown in Settings.
 - [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version.
 - [ ] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`.
