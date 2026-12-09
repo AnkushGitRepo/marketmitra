@@ -614,6 +614,17 @@ Blocked from Mitra's `call_platform_api` under `/api/mitra/*`. Auth required (`4
 - **`DELETE /api/mitra/experience`** — reset (`{ removed }`) all learned habits for the caller.
 - **`PATCH /api/mitra/experience/{id}`** `{ scope?, trigger?, rule?, status?: "active"|"paused" }` and **`DELETE /api/mitra/experience/{id}`** — pause, resume, edit, or delete one habit (`404` if missing/not owned, `422` if invalid/unsafe).
 
+## Multi-key AI provider vault (#493)
+
+Browser-session only (blocked for personal access tokens under `/api/settings/*`). Keys are encrypted at rest with `SETTINGS_ENC_KEY` (AES-256-GCM) and never returned in responses or exports.
+
+- `GET /api/settings/ai/keys` — list all saved credentials (`id, provider, label, maskedKey, model, priority, isEnabled, status, cooldownUntil, lastError, requestCountToday, lastUsedAt`), ordered by priority, transparently migrating any legacy single key from `userSettings`.
+- `POST /api/settings/ai/keys` — `{ provider, label?, apiKey, model? }`; validates with a live call before storing (`201` with masked key view, `400` if rejected, `503` without `SETTINGS_ENC_KEY`).
+- `PATCH /api/settings/ai/keys` — `{ orderedIds: string[] }`; reorders key priorities `1..N`.
+- `PATCH /api/settings/ai/keys/{id}` — updates `label`, `model`, `isEnabled`, `priority`, `clearCooldown`, or replaces `apiKey` (validated live before saving).
+- `DELETE /api/settings/ai/keys/{id}` — removes a single credential from the vault.
+- `POST /api/settings/ai/keys/{id}/test` — runs a minimal live check for one stored credential, updates its health flags, and returns `{ provider, model, latencyMs, view }`.
+
 ## Public changelog (#488, ADR 0061)
 
 - **`GET /api/changelog`** *(public, no auth)* — parses root `CHANGELOG.md` (Keep a Changelog 1.1.0) into `{ currentVersion, totalReleases, totalEntries, unreleasedCount, releases }` inside the standard `{ success, data, error }` envelope. Optional query params: `version` (e.g. `0.6.0`, `v0.6.0`, or `unreleased`; `404` if missing), `category` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`, case-insensitive; `400` if invalid), and `q` (case-insensitive substring match over descriptions, categories, versions, dates, and issue/PR refs). Backs the public `/changelog` page.
