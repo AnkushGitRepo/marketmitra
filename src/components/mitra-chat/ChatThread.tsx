@@ -14,6 +14,7 @@ import type { SlashCommandItem } from '@/lib/mitra-skills/slashPalette';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
+import { stopSpeech } from './useSpeechSynthesis';
 import type { Preferences } from '@/lib/preferences/schema';
 import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
 import { chatErrorMessage, mitraApi, type ConversationDto, type MessageFeedbackDto, type UploadedFile } from './api';
@@ -124,11 +125,16 @@ export function ChatThread({
       })
   );
 
+  const lastRetryBodyRef = useRef<Record<string, unknown> | null>(null);
+
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     id: initialConversationId ?? 'new-chat',
     messages: [...initialMessages],
     transport,
-    onFinish: () => onActivity(session.id),
+    onFinish: () => {
+      lastRetryBodyRef.current = null;
+      onActivity(session.id);
+    },
   });
   const busy = status === 'submitted' || status === 'streaming';
   const router = useRouter();
@@ -167,8 +173,13 @@ export function ChatThread({
     if (stuck) bottom.current?.scrollIntoView({ block: 'end' });
   }, [messages, status, stuck]);
 
+  useEffect(() => {
+    return () => stopSpeech();
+  }, [initialConversationId]);
+
   const send = useCallback(
     async (text: string, files: readonly UploadedFile[]) => {
+      stopSpeech();
       clearError();
       setStuck(true);
       try {
@@ -176,6 +187,7 @@ export function ChatThread({
       } catch {
         return;
       }
+      lastRetryBodyRef.current = null;
       void sendMessage(
         {
           text,
@@ -185,6 +197,34 @@ export function ChatThread({
       );
     },
     [clearError, ensureConversation, modelSelection, sendMessage]
+  );
+
+  const handleEditLastMessage = useCallback(
+    async (target: UIMessage, newText: string) => {
+      if (busy) return;
+      stopSpeech();
+      clearError();
+      setStuck(true);
+      try {
+        await ensureConversation();
+      } catch {
+        return;
+      }
+      const existingFiles = target.parts.filter(
+        (p): p is Extract<UIMessage['parts'][number], { type: 'file' }> => p.type === 'file'
+      );
+      const body = { modelSelection, mode: 'edit', targetMessageId: target.id };
+      lastRetryBodyRef.current = body;
+      void sendMessage(
+        {
+          messageId: target.id,
+          ...(newText ? { text: newText } : {}),
+          files: existingFiles,
+        },
+        { body }
+      );
+    },
+    [busy, clearError, ensureConversation, modelSelection, sendMessage]
   );
 
   const onStarter = useCallback(
@@ -202,6 +242,27 @@ export function ChatThread({
 
   const [feedbackMap, setFeedbackMap] = useState<Record<string, MessageFeedbackDto>>(() =>
     Object.fromEntries(initialFeedback.map((f) => [f.messageId, f]))
+  );
+
+  const handleRedoLastReply = useCallback(
+    async (target: UIMessage) => {
+      if (busy || !session.id) return;
+      stopSpeech();
+      clearError();
+      setStuck(true);
+      lastRetryBodyRef.current = null;
+      setFeedbackMap((prev) => {
+        if (!(target.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[target.id];
+        return next;
+      });
+      void regenerate({
+        messageId: target.id,
+        body: { modelSelection, mode: 'redo', targetMessageId: target.id },
+      });
+    },
+    [busy, clearError, modelSelection, regenerate, session]
   );
 
   const onFeedback = useCallback(
@@ -222,6 +283,7 @@ export function ChatThread({
 
   const failure = error ? chatErrorMessage(error) : null;
   const last = messages.at(-1);
+  const lastUserIndex = messages.findLastIndex((m) => m.role === 'user');
 
   return (
     <section
@@ -272,6 +334,14 @@ export function ChatThread({
                 message={m}
                 showToolActivity={chatPrefs.showToolActivity}
                 streaming={busy && i === messages.length - 1 && m.role === 'assistant'}
+                canEdit={!busy && i === lastUserIndex}
+                sendOnEnter={chatPrefs.sendOnEnter}
+                onEdit={(newText) => void handleEditLastMessage(m, newText)}
+                onRedo={
+                  !busy && i === messages.length - 1 && m.role === 'assistant'
+                    ? () => void handleRedoLastReply(m)
+                    : undefined
+                }
                 answeredQuestion={m.role === 'user' && i > 0 ? questionOfMessage(messages[i - 1].parts as { type: string; input?: unknown }[]) : null}
                 onAnswer={
                   !busy && i === messages.length - 1
@@ -299,7 +369,11 @@ export function ChatThread({
             {failure.needsKey && <Link href="/settings">Open Settings</Link>}
           </span>
           {!failure.needsKey && (
-            <button type="button" className={styles.retry} onClick={() => void regenerate()}>
+            <button
+              type="button"
+              className={styles.retry}
+              onClick={() => void regenerate({ body: lastRetryBodyRef.current ?? { modelSelection } })}
+            >
               Retry
             </button>
           )}
