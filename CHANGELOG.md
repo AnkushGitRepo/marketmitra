@@ -135,6 +135,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Chart toolbar menus on a stock page (`Indicators`, `Setups`, `Candles`, the timeframe picker, and `Saved`) now open downward over the chart. `Indicators` and `Setups` scroll inside a 280px panel so they stay on the chart when the page has not been scrolled. (#505)
+
 - The "⋯" menu on each holding in the Portfolio table now actually appears; it was opening out of sight. (#438)
 
 - The portfolio value chart no longer depends on its draw-in animation to be visible, its low-value badge no longer sits on the date axis, and each holding row has one "⋯" menu (Edit position, Remove holding with a confirmation) instead of two text links. (#428)

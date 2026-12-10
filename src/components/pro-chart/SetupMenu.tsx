@@ -106,7 +106,7 @@ export function SetupMenu({ active, params, custom, onApply, onSave, onDelete }:
         <ChartTip label="Setups" hint="One-click indicator sets, or save your own" />
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
+        <div className={`${styles.menu} ${styles.menuCompact}`} role="menu">
           <div className={`${styles.runOptions} ${styles.runOptionsTop}`}>
             <label className={styles.runOption}>
               <span>Save what is on the chart now</span>
