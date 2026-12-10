@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryFileStore } from './memoryFileStore';
 import { cleanFilename, processUpload } from './upload';
-import { sanitizeUserMessage } from './messageInput';
+import { parseMessageTurnAction, sanitizeUserMessage } from './messageInput';
 import { MAX_FILE_BYTES, MAX_FILES_PER_MESSAGE, MAX_MESSAGE_CHARS, MAX_USER_STORAGE_BYTES } from './limits';
 import { fileUrl } from './prepareMessages';
 
@@ -89,5 +89,26 @@ describe('sanitizeUserMessage', () => {
     const many = Array.from({ length: MAX_FILES_PER_MESSAGE + 1 }, () => ({ type: 'file', url: fileUrl('0'.repeat(24)) }));
     expect((await sanitizeUserMessage(msg(many), ctx(store))).ok).toBe(false);
     expect((await sanitizeUserMessage(null, ctx(store))).ok).toBe(false);
+  });
+});
+
+describe('parseMessageTurnAction', () => {
+  it('defaults to send and accepts edit/redo with targetMessageId', () => {
+    expect(parseMessageTurnAction({})).toEqual({ ok: true, mode: 'send', targetMessageId: undefined });
+    expect(parseMessageTurnAction({ mode: 'edit', targetMessageId: 'u-1' })).toEqual({
+      ok: true,
+      mode: 'edit',
+      targetMessageId: 'u-1',
+    });
+    expect(parseMessageTurnAction({ mode: 'redo', targetMessageId: 'a-1' })).toEqual({
+      ok: true,
+      mode: 'redo',
+      targetMessageId: 'a-1',
+    });
+  });
+
+  it('rejects unknown modes or empty targetMessageId', () => {
+    expect(parseMessageTurnAction({ mode: 'delete' }).ok).toBe(false);
+    expect(parseMessageTurnAction({ mode: 'edit', targetMessageId: '   ' }).ok).toBe(false);
   });
 });

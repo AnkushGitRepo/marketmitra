@@ -5298,7 +5298,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Server-authoritative history: send only the new user message. Attachments are references (`/api/mitra/files/{id}`) returned by the upload endpoint and must belong to the caller and this conversation. Streams the AI SDK UI-message format (SSE), runs the investing-focused agentic loop (same read-only tool allow-list and guardrail as the widget), and persists both turns. Long conversations are windowed, with older turns folded into a stored summary. Rate limited (ai tier).",
+        "description": "Server-authoritative history: send only the new or edited user message (or the preceding user message when regenerating via `mode: 'redo'`). Attachments are references (`/api/mitra/files/{id}`) returned by the upload endpoint and must belong to the caller and this conversation. Streams the AI SDK UI-message format (SSE), runs the investing-focused agentic loop (same read-only tool allow-list and guardrail as the widget), and persists turns. Supports `mode: 'edit'` (edits the last user message and truncates any subsequent reply) and `mode: 'redo'` (truncates the latest assistant reply, injects an anti-repetition prompt context with higher sampling temperature, records an implicit negative feedback signal, and triggers contrastive reflection when adaptive learning is enabled). Long conversations are windowed, with older turns folded into a stored summary. Rate limited (ai tier).",
         "parameters": [
           {
             "name": "id",
@@ -5319,6 +5319,29 @@
                   "message"
                 ],
                 "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "send",
+                      "edit",
+                      "redo"
+                    ],
+                    "default": "send",
+                    "description": "Turn action: 'send' appends a new message (or retries a failed last user message), 'edit' replaces the last user message and truncates later turns, and 'redo' regenerates the latest assistant response without repeating it."
+                  },
+                  "targetMessageId": {
+                    "type": "string",
+                    "description": "Message id targeted by 'edit' (last user message) or 'redo' (latest assistant message)."
+                  },
+                  "modelSelection": {
+                    "type": "string",
+                    "default": "auto",
+                    "description": "Model router selection ('auto' or a specific provider/model id)."
+                  },
+                  "activeSlashCommand": {
+                    "type": "string",
+                    "description": "Optional leading slash skill command."
+                  },
                   "message": {
                     "type": "object",
                     "required": [
@@ -5381,7 +5404,7 @@
             "description": "Conversation not found."
           },
           "409": {
-            "description": "Conversation is full."
+            "description": "Conversation is full, or edit/redo targeted a non-latest message."
           },
           "422": {
             "description": "Invalid message, a missing/foreign attachment, or attachment_unsupported (e.g. audio on a Claude key)."

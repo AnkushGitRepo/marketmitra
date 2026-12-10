@@ -144,6 +144,8 @@ export interface StreamChatOptions {
   stopWhen?: readonly StopCondition<ToolSet>[];
   /** Overrides the default output cap (long-form surfaces such as the Mitra workspace). */
   maxOutputTokens?: number;
+  /** Overrides default sampling temperature (0.4); used on Redo turns to avoid repeating the prior answer. */
+  temperature?: number;
   /** Called once each generation step completes (useful for tracking step progress on aborts). */
   onStepEnd?: () => void;
   /** Called once the full assistant reply is known (after any tool
@@ -192,7 +194,7 @@ export function streamChat(
     model,
     system,
     messages,
-    temperature: 0.4,
+    temperature: opts.temperature ?? 0.4,
     maxOutputTokens: opts.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
     ...(hasTools
       ? {

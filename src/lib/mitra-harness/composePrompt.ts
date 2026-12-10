@@ -50,6 +50,8 @@ export interface ComposeMitraPromptInput {
   readonly summary?: string;
   readonly advisorAddendum?: string;
   readonly withheldReasons?: readonly string[];
+  readonly sessionFeedbackHint?: string;
+  readonly redoContext?: string;
 }
 
 export interface ComposedMitraPrompt {
@@ -113,6 +115,12 @@ export function composeMitraPrompt(input: ComposeMitraPromptInput): ComposedMitr
   }
   if (input.advisorAddendum?.trim()) {
     blocks.push(input.advisorAddendum.trim());
+  }
+  if (input.sessionFeedbackHint?.trim()) {
+    blocks.push(input.sessionFeedbackHint.trim());
+  }
+  if (input.redoContext?.trim()) {
+    blocks.push(input.redoContext.trim());
   }
 
   // H_inv compliance footer is always appended last so no context block or playbook can override it.

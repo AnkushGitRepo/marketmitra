@@ -266,6 +266,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/stock/TCS` (signed in), with the page at the top, open `Indicators`, `Setups`, `Candles`, the timeframe picker, and `Saved`. Each menu opens downward over the chart, not up over the stock header. `Indicators` and `Setups` scroll inside the chart area. The menus sit above the OHLC legend and under the app header.
 
+## 4ab. Mitra chat message actions (#504)
+
+- [ ] On `/mitra`, edit the last user message (Save & send keeps any attachment and replaces the following reply), copy a finished reply (no `<follow_ups>` text), click Redo on the latest reply (the new answer is not a repeat, and a thumbs-down is stored only if none existed), and use Listen / Stop on a finished reply. Reload and confirm the edited or redone thread persisted.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

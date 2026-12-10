@@ -1,3 +1,6 @@
+'use client';
+
+import { useState, type KeyboardEvent } from 'react';
 import dynamic from 'next/dynamic';
 import type { UIMessage } from 'ai';
 import { MarkdownLite } from '@/components/MarkdownLite';
@@ -8,6 +11,8 @@ import { ASK_USER_TOOL, parseAskUserInput, visibleAnswer } from '@/lib/mitra-cha
 import { isCardToolPart, type CardToolOutput } from '@/lib/ai/a2uiToolTypes';
 import { HOLDING_PROPOSAL_TOOL, parseProposalPart } from '@/lib/mitra-chat/holdingProposal';
 import { splitFollowUps } from '@/lib/mitra-chat/followUps';
+import { MAX_MESSAGE_CHARS } from '@/lib/mitra-chat/limits';
+import { editableUserText, extractCopyableResponse, extractSpeakableResponse } from '@/lib/mitra-chat/responseText';
 import { AskUserCard } from './AskUserCard';
 import { FollowUpChips } from './FollowUpChips';
 import { HoldingProposalCard } from './HoldingProposalCard';
@@ -18,6 +23,7 @@ import { FORGET_TOOL, REMEMBER_TOOL } from '@/lib/mitra-chat/memory/names';
 import { AttachmentView } from './AttachmentView';
 import { StageLine, ToolActivity } from './ToolActivity';
 import { FeedbackBar } from './FeedbackBar';
+import { useSpeechSynthesis } from './useSpeechSynthesis';
 import { isActivityPart, stageOf, stageText, toolName } from '@/lib/mitra-chat/toolActivity';
 import { clientVerifyNotice } from '@/lib/mitra-harness/verify';
 import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
@@ -92,6 +98,10 @@ export function MessageView({
   message,
   streaming,
   showToolActivity = true,
+  canEdit = false,
+  sendOnEnter = true,
+  onEdit,
+  onRedo,
   onAnswer,
   answeredQuestion,
   onCardAction,
@@ -101,6 +111,10 @@ export function MessageView({
   message: UIMessage;
   streaming: boolean;
   showToolActivity?: boolean;
+  canEdit?: boolean;
+  sendOnEnter?: boolean;
+  onEdit?: (newText: string) => void;
+  onRedo?: () => void;
   onAnswer?: (text: string) => void;
   answeredQuestion?: string | null;
   onCardAction?: (name: string, context: Record<string, unknown>) => void;
@@ -128,13 +142,122 @@ export function MessageView({
   const hasVisibleReply = !isUser && !streaming && rest.some((p) => (p.type === 'text' && p.text.trim().length > 0) || isCardToolPart(p.type));
   const routed = !isUser ? (message.metadata as { routed?: RoutedTurnMetadata } | undefined)?.routed : undefined;
 
+  const speech = useSpeechSynthesis();
+  const copyText = !isUser && !streaming ? extractCopyableResponse(message) : '';
+  const speakText = !isUser && !streaming ? extractSpeakableResponse(message) : '';
+  const showActionBar =
+    hasVisibleReply &&
+    Boolean(copyText || (speech.supported && speakText) || onRedo || (onFeedback && message.id));
+
+  const [editing, setEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState('');
+
+  const beginEdit = () => {
+    setEditDraft(editableUserText(message));
+    setEditing(true);
+  };
+
+  const canSaveEdit = editDraft.trim().length > 0 || files.length > 0;
+  const submitEdit = () => {
+    if (!canSaveEdit || !onEdit) return;
+    setEditing(false);
+    onEdit(editDraft.trim());
+  };
+
+  const onEditKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setEditing(false);
+      return;
+    }
+    const modifier = e.metaKey || e.ctrlKey;
+    const wantsSend = sendOnEnter ? !e.shiftKey : modifier;
+    if (e.key === 'Enter' && wantsSend && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      submitEdit();
+    }
+  };
+
+  if (isUser) {
+    return (
+      <article className={`${styles.message} ${styles.messageUser}`} aria-label="You">
+        <div className={styles.userCol}>
+          {editing ? (
+            <form
+              className={styles.editForm}
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitEdit();
+              }}
+            >
+              {files.length > 0 && (
+                <div className={styles.attachments}>
+                  {files.map((p, i) => (
+                    <PartView key={i} part={p} role={message.role} />
+                  ))}
+                </div>
+              )}
+              <textarea
+                className={styles.editTextarea}
+                value={editDraft}
+                onChange={(e) => setEditDraft(e.target.value)}
+                onKeyDown={onEditKeyDown}
+                maxLength={MAX_MESSAGE_CHARS}
+                rows={3}
+                aria-label="Edit your last message"
+                autoFocus
+              />
+              <div className={styles.editControls}>
+                <button type="button" className={styles.editCancel} onClick={() => setEditing(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className={styles.editSave} disabled={!canSaveEdit}>
+                  Save &amp; send
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className={styles.bubble}>
+                {files.length > 0 && (
+                  <div className={styles.attachments}>
+                    {files.map((p, i) => (
+                      <PartView key={i} part={p} role={message.role} />
+                    ))}
+                  </div>
+                )}
+                {rest.map((p, i) => (
+                  <PartView key={i} part={p} role={message.role} answeredQuestion={answeredQuestion} />
+                ))}
+              </div>
+              {canEdit && onEdit && (
+                <div className={styles.userActions}>
+                  <button
+                    type="button"
+                    className={styles.editBtn}
+                    onClick={beginEdit}
+                    aria-label="Edit last message"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z" />
+                    </svg>
+                    <span>Edit</span>
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </article>
+    );
+  }
+
   return (
-    <article className={`${styles.message} ${isUser ? styles.messageUser : styles.messageAssistant}`} aria-label={isUser ? 'You' : 'Mitra'}>
-      {!isUser && (
-        <span className={styles.avatar} aria-hidden="true">
-          <MitraCharacter phase={streaming ? 'thinking' : 'idle'} size={28} />
-        </span>
-      )}
+    <article className={`${styles.message} ${styles.messageAssistant}`} aria-label="Mitra">
+      <span className={styles.avatar} aria-hidden="true">
+        <MitraCharacter phase={streaming ? 'thinking' : 'idle'} size={28} />
+      </span>
       <div className={styles.bubble}>
         {routed && (
           <div className={styles.routedHeader} title={routed.failedOverFrom ? `Failed over from ${routed.failedOverFrom}` : routed.keyLabel}>
@@ -161,8 +284,18 @@ export function MessageView({
             {verifyNotice}
           </p>
         )}
-        {hasVisibleReply && onFeedback && message.id && (
-          <FeedbackBar messageId={message.id} initial={feedback} onSubmit={onFeedback} />
+        {showActionBar && (
+          <FeedbackBar
+            messageId={message.id}
+            copyText={copyText}
+            speakText={speakText}
+            speechSupported={speech.supported}
+            speaking={speech.speakingId === message.id}
+            onToggleSpeak={() => speech.toggle(message.id, speakText)}
+            onRedo={onRedo}
+            initial={feedback}
+            onSubmit={onFeedback}
+          />
         )}
       </div>
     </article>
