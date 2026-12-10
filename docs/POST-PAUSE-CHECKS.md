@@ -262,7 +262,11 @@ Run after 4k, signed in with your own AI key.
 - [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version.
 - [ ] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`.
 
-## 4aa. Mitra chat message actions (#504)
+## 4aa. Chart toolbar menus open downward (#505)
+
+- [ ] On `/stock/TCS` (signed in), with the page at the top, open `Indicators`, `Setups`, `Candles`, the timeframe picker, and `Saved`. Each menu opens downward over the chart, not up over the stock header. `Indicators` and `Setups` scroll inside the chart area. The menus sit above the OHLC legend and under the app header.
+
+## 4ab. Mitra chat message actions (#504)
 
 - [ ] On `/mitra`, edit the last user message (Save & send keeps any attachment and replaces the following reply), copy a finished reply (no `<follow_ups>` text), click Redo on the latest reply (the new answer is not a repeat, and a thumbs-down is stored only if none existed), and use Listen / Stop on a finished reply. Reload and confirm the edited or redone thread persisted.
 
