@@ -24,9 +24,9 @@ import { supportsKind, unsupportedReason } from '@/lib/mitra-chat/attachments';
 import { ASK_USER_TOOL, hasReplyContent } from '@/lib/mitra-chat/askUser';
 import { stopWhenCardShown } from '@/lib/mitra-chat/holdingProposal';
 import { buildHoldingProposalTools } from '@/lib/ai/holdingProposalTool';
-import { appendMessages, getConversation, loadMessages, saveSummary } from '@/lib/mitra-chat/conversations';
+import { appendMessages, getConversation, loadMessages, saveSummary, truncateFromMessage } from '@/lib/mitra-chat/conversations';
 import { getFileStore } from '@/lib/mitra-chat/gridFsFileStore';
-import { isRetryOfLast, sanitizeUserMessage } from '@/lib/mitra-chat/messageInput';
+import { isRetryOfLast, parseMessageTurnAction, sanitizeUserMessage } from '@/lib/mitra-chat/messageInput';
 import { prepareModelMessages } from '@/lib/mitra-chat/prepareMessages';
 import { summariseSlice } from '@/lib/mitra-chat/summarize';
 import { buildNotesContext } from '@/lib/mitra-chat/notesContext';
@@ -42,6 +42,13 @@ import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector
 import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
 import { buildTurnLedgerEntry, extractToolOutcomes, recordTurnLedger } from '@/lib/mitra-harness/ledger';
 import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
+import { liveFeedbackStore } from '@/lib/mitra-harness/feedbackStore';
+import {
+  REDO_TEMPERATURE,
+  buildRedoPromptContext,
+  buildSessionDislikeHint,
+  formatRedoReflectionSummary,
+} from '@/lib/mitra-harness/redo';
 import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
 import { verifyFromParts } from '@/lib/mitra-harness/verify';
 import {
@@ -93,8 +100,13 @@ async function handleMessage(request: Request, ctx?: unknown) {
     message?: unknown;
     modelSelection?: unknown;
     activeSlashCommand?: unknown;
+    mode?: unknown;
+    targetMessageId?: unknown;
   } | null;
   if (!body) return err('Invalid request', 422);
+
+  const action = parseMessageTurnAction({ mode: body.mode, targetMessageId: body.targetMessageId });
+  if (!action.ok) return err(action.error, 422);
 
   const modelSelection = typeof body.modelSelection === 'string' ? body.modelSelection.trim() : 'auto';
   const activeSlashCommand = typeof body.activeSlashCommand === 'string' ? body.activeSlashCommand.trim() : undefined;
@@ -135,13 +147,88 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const primaryConfig = candidateToAiConfig(candidates[0]);
 
   const history = await loadMessages(userId, id);
-  // A client retry (after a provider error) resends the already-stored last user turn.
-  const retry = isRetryOfLast(history, incoming.message);
-  if (!retry && !(await appendMessages(userId, id, [incoming.message]))) {
-    return err('This conversation is full. Start a new chat.', 409);
+  let all: UIMessage[];
+  let retry = false;
+  let isRedo = false;
+  let summarizedThrough = conversation.summarizedThrough;
+  let rejectedAssistantText = '';
+  let rejectedToolNames: string[] = [];
+  let rejectedReflectionSummary: string | null = null;
+
+  if (action.mode === 'edit') {
+    const editTargetId = action.targetMessageId ?? incoming.message.id;
+    if (editTargetId !== incoming.message.id) {
+      return err('Edited message id does not match target message.', 422);
+    }
+    const truncated = await truncateFromMessage(userId, id, editTargetId, {
+      expectedRole: 'user',
+      mustBeLastOfRole: true,
+    });
+    if (!truncated) {
+      return err('Only the last user message can be edited.', 409);
+    }
+    if (!(await appendMessages(userId, id, [incoming.message]))) {
+      return err('This conversation is full. Start a new chat.', 409);
+    }
+    await store.markAttached(userId, incoming.fileIds);
+    all = [...truncated.remaining, incoming.message];
+    summarizedThrough = Math.min(summarizedThrough, truncated.remaining.length);
+  } else if (action.mode === 'redo') {
+    const lastMsg = history.at(-1);
+    const prevUser = history.at(-2);
+    if (
+      history.length < 2 ||
+      lastMsg?.role !== 'assistant' ||
+      (action.targetMessageId && lastMsg.id !== action.targetMessageId) ||
+      prevUser?.role !== 'user' ||
+      prevUser.id !== incoming.message.id
+    ) {
+      return err('Only the latest assistant response can be regenerated.', 409);
+    }
+    rejectedAssistantText = textOf(lastMsg);
+    const priorToolOutcomes = extractToolOutcomes(lastMsg.parts);
+    rejectedToolNames = priorToolOutcomes.map((t) => t.name);
+    const priorVerification = verifyFromParts(lastMsg.parts, {
+      promptMode: 'guarded',
+      toolCalls: priorToolOutcomes,
+      stepsCount: Math.max(1, priorToolOutcomes.length),
+      maxSteps: MAX_TOOL_STEPS,
+      aborted: false,
+    });
+    rejectedReflectionSummary = formatRedoReflectionSummary({
+      previousReplyText: rejectedAssistantText,
+      toolCalls: priorToolOutcomes,
+      verificationIssues: priorVerification.issues.map((i) => i.detail),
+    });
+
+    const truncated = await truncateFromMessage(userId, id, lastMsg.id, {
+      expectedRole: 'assistant',
+      mustBeLastOfRole: true,
+    });
+    if (!truncated) {
+      return err('Only the latest assistant response can be regenerated.', 409);
+    }
+    // Implicitly record dissatisfaction when the user clicks Redo without overwriting explicit feedback.
+    void liveFeedbackStore
+      .upsertIfMissing?.(userId, id, {
+        messageId: lastMsg.id,
+        rating: 'down',
+        tags: [],
+        note: 'Regenerated via Redo',
+      })
+      .catch(() => false);
+    all = truncated.remaining;
+    summarizedThrough = Math.min(summarizedThrough, truncated.remaining.length);
+    isRedo = true;
+  } else {
+    // A client retry (after a provider error) resends the already-stored last user turn.
+    retry = isRetryOfLast(history, incoming.message);
+    if (!retry && !(await appendMessages(userId, id, [incoming.message]))) {
+      return err('This conversation is full. Start a new chat.', 409);
+    }
+    await store.markAttached(userId, incoming.fileIds);
+    all = retry ? [...history] : [...history, incoming.message];
   }
-  await store.markAttached(userId, incoming.fileIds);
-  const all = retry ? [...history] : [...history, incoming.message];
 
   const advisor = await prepareAdvisorChat(userId, userText, new Date()).catch(() => null);
   if (advisor?.blockedReply) {
@@ -151,7 +238,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
 
   // Context window: newest messages verbatim, older ones folded into a stored summary.
   // If summarising fails, keep the gap verbatim rather than silently forgetting it.
-  const plan = planWindow(all, conversation.summarizedThrough);
+  const plan = planWindow(all, summarizedThrough);
   let summary = conversation.summary;
   let keepFrom = plan.keepFrom;
   const { from, to } = plan.unsummarized;
@@ -188,13 +275,19 @@ async function handleMessage(request: Request, ctx?: unknown) {
   // The user's notes are read on every question, not only when the model decides to search (#400). The user's own recent messages are
   // searched for stock tickers, so a note about a stock they just named is surfaced.
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map(textOf).join('\n');
-  const [memoryContext, context, notesContext, experienceContext, mergedSkills] = await Promise.all([
+  const [memoryContext, context, notesContext, experienceContext, mergedSkills, feedbackList] = await Promise.all([
     memoryOn ? buildMemoryContext(userId) : Promise.resolve(''),
     buildPortfolioContext(userId).catch(() => ''),
     buildNotesContext({ userId, query: userText, recentText: recentUserText }),
     adaptiveLearningOn ? buildExperienceContext(userId, userText) : Promise.resolve(''),
     !advisorToolsOnly ? listMergedSkills(userId).catch(() => []) : Promise.resolve([]),
+    liveFeedbackStore.listByConversation(userId, id).catch(() => []),
   ]);
+  const dislikeCount = feedbackList.filter((f) => f.rating === 'down').length;
+  const redoContext = isRedo
+    ? buildRedoPromptContext({ previousReplyText: rejectedAssistantText, previousToolNames: rejectedToolNames })
+    : '';
+  const sessionFeedbackHint = !isRedo ? buildSessionDislikeHint(dislikeCount) : '';
   const skillIndexContext = !advisorToolsOnly ? buildSkillIndexPrompt(mergedSkills) : '';
   const activatedSkill =
     !advisorToolsOnly && resolvedSlashCommand
@@ -252,6 +345,8 @@ async function handleMessage(request: Request, ctx?: unknown) {
     summary,
     advisorAddendum: advisor?.systemAddendum,
     withheldReasons: toolSurface.withheldReasons,
+    sessionFeedbackHint,
+    redoContext,
   });
 
   // With the tools, a card from an earlier turn reaches the model as its text summary, not as the full layout.
@@ -276,6 +371,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
           maxSteps: MAX_TOOL_STEPS,
           ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown, stopWhenSkillProposed] } : {}),
           maxOutputTokens: MAX_OUTPUT_TOKENS,
+          ...(isRedo ? { temperature: REDO_TEMPERATURE } : {}),
           onStepEnd: () => {
             stepsCompleted += 1;
           },
@@ -314,7 +410,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
             stepsCount: Math.max(stepsCompleted, 1),
             maxSteps: MAX_TOOL_STEPS,
             toolCalls,
-            retried: retry,
+            retried: retry || isRedo,
             aborted: isAborted,
             finishReason: finishReason ?? null,
             latencyMs: Date.now() - turnStartedAt,
@@ -335,7 +431,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
 
         const stepsUsed = Math.max(stepsCompleted, 1);
         const toolErrorCount = toolCalls.reduce((sum, t) => sum + t.failed, 0);
-        if (adaptiveLearningOn && !isAborted && finishReason !== 'error' && (retry || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
+        if (adaptiveLearningOn && !isAborted && finishReason !== 'error' && (retry || isRedo || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
           await reflectContrastiveTurn(
             {
               userId,
@@ -343,14 +439,18 @@ async function handleMessage(request: Request, ctx?: unknown) {
               adaptiveLearningEnabled: adaptiveLearningOn,
               advisorToolsOnly,
               hasAttachments,
-              evidence: retry ? 'retry_contrast' : 'tool_failure',
+              evidence: retry || isRedo ? 'retry_contrast' : 'tool_failure',
               userQuestion: userText,
               toolCalls,
               stepsCount: stepsUsed,
               maxSteps: MAX_TOOL_STEPS,
               verification,
               matchedPlaybooks: composed.matchedPlaybooks,
-              priorAttemptSummary: retry ? 'The user retried the previous attempt for this same message.' : null,
+              priorAttemptSummary: isRedo
+                ? rejectedReflectionSummary
+                : retry
+                  ? 'The user retried the previous attempt for this same message.'
+                  : null,
             },
             { store: liveExperienceStore }
           );
