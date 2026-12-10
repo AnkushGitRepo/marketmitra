@@ -28,6 +28,7 @@ export type ParseFeedbackResult =
 
 export interface FeedbackStore {
   readonly upsert: (userId: string, conversationId: string, input: ValidatedFeedbackInput) => Promise<MessageFeedback>;
+  readonly upsertIfMissing?: (userId: string, conversationId: string, input: ValidatedFeedbackInput) => Promise<boolean>;
   readonly listByConversation: (userId: string, conversationId: string) => Promise<MessageFeedback[]>;
   readonly deleteByConversation: (userId: string, conversationId: string) => Promise<number>;
 }

@@ -91,4 +91,27 @@ describe('composeMitraPrompt', () => {
     expect(out.system.endsWith(GUARDRAIL)).toBe(true);
     expect(out.system.indexOf('Check Fresh vs OFS.')).toBeLessThan(out.system.lastIndexOf(GUARDRAIL));
   });
+
+  it('places redoContext and sessionFeedbackHint before trailing H_inv GUARDRAIL', () => {
+    const out = composeMitraPrompt({
+      surface: 'workspace',
+      promptMode: 'guarded',
+      userText: 'Explain TCS valuation',
+      recentUserText: 'Explain TCS valuation',
+      hasAttachments: false,
+      hasNotes: false,
+      canSearchWeb: true,
+      platformAccess: true,
+      canShowCards: false,
+      memoryOn: true,
+      canWriteMemory: true,
+      advisorToolsOnly: false,
+      sessionFeedbackHint: '--- SESSION FEEDBACK SIGNAL ---\nPrefer crisp tool-verified facts.',
+      redoContext: '--- REDO INSTRUCTION ---\nDo not repeat the rejected answer.',
+    });
+    expect(out.system).toContain('SESSION FEEDBACK SIGNAL');
+    expect(out.system).toContain('REDO INSTRUCTION');
+    expect(out.system.endsWith(GUARDRAIL)).toBe(true);
+    expect(out.system.indexOf('REDO INSTRUCTION')).toBeLessThan(out.system.lastIndexOf(GUARDRAIL));
+  });
 });

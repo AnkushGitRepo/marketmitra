@@ -71,6 +71,28 @@ export const liveFeedbackStore: FeedbackStore = {
     }
     return toFeedback(doc);
   },
+  async upsertIfMissing(userId: string, conversationId: string, input: ValidatedFeedbackInput) {
+    const col = await collection();
+    const now = new Date();
+    const res = await col.updateOne(
+      { userId, conversationId, messageId: input.messageId },
+      {
+        $setOnInsert: {
+          _id: new ObjectId(),
+          userId,
+          conversationId,
+          messageId: input.messageId,
+          rating: input.rating,
+          tags: [...input.tags],
+          note: input.note,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+      { upsert: true }
+    );
+    return res.upsertedCount > 0;
+  },
   async listByConversation(userId, conversationId) {
     const col = await collection();
     const docs = await col.find({ userId, conversationId }).sort({ updatedAt: -1 }).limit(500).toArray();
