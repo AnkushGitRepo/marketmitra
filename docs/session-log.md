@@ -86,3 +86,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Decisions:** Redo does not overwrite an explicit thumbs-up or thumbs-down. The rejected reply is sanitised with `untrusted()` before it enters the prompt. No new ADR; this extends the existing harness feedback and contrastive loop (ADR 0089, 0090).
 **Verified:** `npm run lint`, `npm run typecheck`, `npm test` (419 passed / 1 skipped file [`live.test.ts`]; 3,759 passed / 15 skipped), `npm run build`, and headless Chrome on an existing local thread at 1280×900 and 390×844: Edit opened the saved prompt and Cancel closed it, Copy / Listen / Redo were in the action bar, and horizontal overflow was 0px.
 **Not verified:** a live Redo model call (the maintainer's Gemini daily quota was already used, and Redo rewrites the stored reply), clipboard confirmation inside headless Chrome, actual spoken audio, and hosted production (`docs/POST-PAUSE-CHECKS.md` §4ab).
+
+## 2026-12-11 — Open-issue pass: portfolio chart gaps (#441), gold duty check (#458), PR #440
+
+**What changed:** The portfolio value chart now plots only days on which every holding has a close, and says which holding is missing or shortens the range (`src/lib/dashboard/portfolioSeries.ts`; PR #508, merged). Recorded the December gold duty check (PR #509). Merged `main` into the removal-reason branch (PR #440).
+**Decisions:** A holding with no prices is left out and named rather than blanking the chart. #509 and #440 are left for the maintainer: the duty rests on secondary sources, and #440 is a feature slice.
+**Verified:** lint, typecheck, 3,776 tests, build and CI on all three branches.
+**Not verified:** the gap note in a browser with real missing data; production (`docs/POST-PAUSE-CHECKS.md` §4ac); the duty on an official source (CBIC and PIB could not be fetched).
+**Local gotcha:** many files in `node_modules` are iCloud "dataless" (Desktop sync), so `cp -c -R node_modules` hung; `npm ci` in the build copy worked.
