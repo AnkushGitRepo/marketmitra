@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- You can now save a what-if rebalance scenario under a name on the Cash page, load it again later and delete it; it is included in your data export. (#421)
 - A new **P/E level** alert tells you when a stock's trailing P/E is at or below the number you choose, from the Alerts page, a stock page, or a conviction board entry. Stocks with no earnings never trigger it. (#421)
 - Screener results now have a "+ Board" button on each company, so you can add it to your conviction board without opening its page. (#421)
 - The Tax page can now save the gains you have already booked, separately for each financial year, so you no longer retype them; Mitra and your data export include them. (#421)

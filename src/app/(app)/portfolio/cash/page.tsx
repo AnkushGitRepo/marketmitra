@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { CashHub } from '@/components/portfolio/CashHub';
+import { listScenarios } from '@/lib/portfolio/scenarioStore';
 import { getEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
 import { listCash } from '@/lib/cash/store';
 import styles from '../page.module.css';
@@ -24,7 +25,11 @@ export default async function PortfolioCashPage() {
   }
 
   // Cash is optional context: if it cannot be read the page still shows the stocks and the sandbox.
-  const [holdings, cash] = await Promise.all([getEnrichedHoldings(userId), listCash(userId).catch(() => [])]);
+  const [holdings, cash, scenarios] = await Promise.all([
+    getEnrichedHoldings(userId),
+    listCash(userId).catch(() => []),
+    listScenarios(userId).catch(() => []),
+  ]);
 
   return (
     <div className={styles.pageRoot}>
@@ -34,7 +39,7 @@ export default async function PortfolioCashPage() {
           <h1 className={styles.h1}>Cash &amp; Liquid Funds</h1>
         </div>
       </div>
-      <CashHub holdings={holdings} cash={cash} />
+      <CashHub holdings={holdings} cash={cash} scenarios={scenarios} />
     </div>
   );
 }
