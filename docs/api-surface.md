@@ -234,6 +234,9 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 - **Response:** `data`: `{ today, financialYear, rules, lots, summary, harvest, note }`. A holding without a purchase date (or a price) has `term: null`; it is never guessed and is excluded from the totals (`summary.unknownLots`).
 - **Errors:** `401`, `422`.
 
+### `PUT /api/tax`
+- **Purpose:** Save the gains already booked in the current financial year (#421), body `{ bookedShort, bookedLong }` (a loss is negative). `GET /api/tax` uses the saved figures unless the query passes its own; each year is stored separately (`bookedGains` collection).
+
 ### `PUT /api/holdings/[id]/purchase-date`
 - **Purpose:** Set the date a holding was bought, or clear it with `null`. One date per holding, so a position bought in several tranches is treated as one lot.
 - **Request:** `{ purchaseDate: "YYYY-MM-DD" | null }`, a real date, not in the future.

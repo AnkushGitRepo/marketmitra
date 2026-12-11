@@ -282,6 +282,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] Signed in, on a stock that is not on the board, click "+ Add to board": it turns into "On your board" and the stock appears on Markets. Reload: the state persists.
 
+## 4af. Saved booked gains on the Tax page (#421)
+
+- [ ] On `/portfolio/tax`, type booked gains, press "Save for FY …", reload: the figures are still there and the cards use them. Clear them and save again to reset.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

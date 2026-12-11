@@ -25,7 +25,7 @@ export interface ExecutionDeps {
   readonly prices: (symbols: string[]) => Promise<Record<string, number | undefined>>;
   readonly journal: (userId: string, symbol?: string) => Promise<JournalSnapshot[]>;
   readonly cash: (userId: string) => Promise<CashEntry[]>;
-  readonly tax: (userId: string, booked: { short: number; long: number }) => Promise<TaxReport>;
+  readonly tax: (userId: string, booked: { short?: number; long?: number }) => Promise<TaxReport>;
 }
 
 const LIVE: ExecutionDeps = {
@@ -123,19 +123,20 @@ export function buildExecutionTools(userId: string | null, deps: ExecutionDeps =
     }),
     [TAX_TOOL]: tool({
       description:
-        "A tax view of the user's holdings (Indian listed equity): per holding short or long term, days until it passes 12 months, and unrealised gain; an estimate of tax on gains they have already booked this financial year; and positions at a loss with what a realised loss would save against those gains. term is null for a holding with no purchase date: say the date is missing, do not guess. It is an estimate for planning, not tax advice: say so, and never tell the user to sell. Read-only.",
+        "A tax view of the user's holdings (Indian listed equity): per holding short or long term, days until it passes 12 months, and unrealised gain; an estimate of tax on gains they have already booked this financial year; and positions at a loss with what a realised loss would save against those gains. Booked gains the user saved on the Tax page are used unless you pass a figure; `booked` shows what was used. term is null for a holding with no purchase date: say the date is missing, do not guess. It is an estimate for planning, not tax advice: say so, and never tell the user to sell. Read-only.",
       inputSchema: z.object({
         bookedShort: z.number().min(-MAX_BOOKED).max(MAX_BOOKED).optional().describe('Short-term gains already booked this financial year in rupees (a loss is negative). Use only a figure the user gave.'),
         bookedLong: z.number().min(-MAX_BOOKED).max(MAX_BOOKED).optional().describe('Long-term gains already booked this financial year.'),
       }),
       execute: async ({ bookedShort, bookedLong }) =>
         guarded(userId, async (id) => {
-          const r = await deps.tax(id, { short: bookedShort ?? 0, long: bookedLong ?? 0 });
+          const r = await deps.tax(id, { short: bookedShort, long: bookedLong });
           return {
             available: true,
             financialYear: r.financialYear,
             rules: r.rules,
             summary: r.summary,
+            booked: r.booked,
             holdings: r.lots.map((l) => ({ symbol: l.lot.symbol, purchaseDate: l.lot.purchaseDate, term: l.term, daysToLongTerm: l.daysToLongTerm, unrealisedGain: l.gain === null ? null : Math.round(l.gain) })),
             lossPositions: r.harvest.map((h) => ({ symbol: h.symbol, term: h.term, loss: Math.round(h.loss), estimatedTaxSaved: Math.round(h.taxSaved) })),
             note: r.note,

@@ -26,6 +26,7 @@
 .dateCell { display: inline-flex; gap: 8px; align-items: center; margin-right: 8px; }
 .save { font-family: var(--font-sans); font-size: 12.5px; font-weight: 600; padding: 5px 10px; border: none; border-radius: var(--radius-md, 8px); background: var(--app-teal-strong); color: #fff; cursor: pointer; }
 .save:disabled { opacity: 0.5; cursor: not-allowed; }
+.booked .save { align-self: end; justify-self: start; padding: 10px 14px; }
 .period { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
 .track { display: block; height: 6px; border-radius: 999px; background: var(--app-border-softer, rgba(0, 0, 0, 0.06)); overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--app-teal-strong); }

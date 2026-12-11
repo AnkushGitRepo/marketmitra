@@ -87,10 +87,10 @@ describe(CASH_TOOL, () => {
 });
 
 describe(TAX_TOOL, () => {
-  it('passes booked gains through, defaulting to zero, and rounds the rupees', async () => {
+  it('passes only the booked gains given, and rounds the rupees', async () => {
     const tax = vi.fn(async () => report);
     await run(TAX_TOOL, {}, deps({ tax }));
-    expect(tax).toHaveBeenLastCalledWith('u1', { short: 0, long: 0 });
+    expect(tax).toHaveBeenLastCalledWith('u1', { short: undefined, long: undefined });
     const r = await run(TAX_TOOL, { bookedShort: 10000, bookedLong: -5 }, deps({ tax }));
     expect(tax).toHaveBeenLastCalledWith('u1', { short: 10000, long: -5 });
     expect((r.holdings as Array<{ unrealisedGain: number; term: unknown }>)[0]).toMatchObject({ unrealisedGain: 121, term: null });

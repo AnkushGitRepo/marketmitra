@@ -32,7 +32,11 @@ function tagText(tag: LotTag): string | null {
 export function TaxHub({ report }: TaxHubProps) {
   const { masked } = useMask();
   const today = parseDate(report.today) as Date;
-  const [booked, setBooked] = useState({ short: '', long: '' });
+  const asText = (n: number) => (n === 0 ? '' : String(n));
+  const [booked, setBooked] = useState({ short: asText(report.booked.short), long: asText(report.booked.long) });
+  const [stored, setStored] = useState(report.booked);
+  const [saving, setSaving] = useState(false);
+  const [bookedError, setBookedError] = useState<string | null>(null);
   const [dates, setDates] = useState<Readonly<Record<string, string>>>({});
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +53,21 @@ export function TaxHub({ report }: TaxHubProps) {
   const undated = lots.filter((l) => l.term === null).length;
   const money = (n: number) => formatInr(n, 0, masked);
   const { rules, financialYear } = report;
+
+  const unsaved = bookedShort !== stored.short || bookedLong !== stored.long;
+  const saveGains = async () => {
+    setSaving(true);
+    setBookedError(null);
+    try {
+      const res = await fetch('/api/tax', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bookedShort, bookedLong }) });
+      if (res.ok) setStored({ short: bookedShort, long: bookedLong });
+      else setBookedError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Could not save your booked gains.');
+    } catch {
+      setBookedError('Could not reach the server. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const saveDate = async (holdingId: string) => {
     const value = (drafts[holdingId] ?? '').trim();
@@ -81,7 +100,9 @@ export function TaxHub({ report }: TaxHubProps) {
           <span>Long-term gains already booked this year (₹)</span>
           <input inputMode="decimal" value={booked.long} onChange={(e) => setBooked((b) => ({ ...b, long: e.target.value }))} placeholder="0" />
         </label>
+        {unsaved ? <button type="button" className={styles.save} disabled={saving} onClick={() => void saveGains()}>Save for {financialYear.label}</button> : null}
       </div>
+      {bookedError ? <p className={styles.error} role="alert">{bookedError}</p> : null}
 
       <div className={styles.kpis}>
         <section className={styles.card} aria-label="Long-term tax-free allowance">
