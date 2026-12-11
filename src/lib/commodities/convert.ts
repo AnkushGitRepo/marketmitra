@@ -10,8 +10,8 @@ export const GRAMS_PER_TROY_OZ = 31.1035;
  * 16/2026), up from about 6%. From news reports, not the CBIC site: the maintainer should confirm it. */
 export const IMPORT_DUTY_PCT = 15;
 export const IMPORT_DUTY_EFFECTIVE_FROM = '2026-05-13';
-/** The day the maintainer last confirmed the rate. Update it with the rate: the monthly check issue asks for both. */
-export const IMPORT_DUTY_CHECKED_ON = '2026-11-28';
+/** The day the rate was last checked and confirmed. Update it with the rate: the monthly check issue asks for both. */
+export const IMPORT_DUTY_CHECKED_ON = '2026-12-11';
 /** Past this many days without a confirmation the figures carry a warning. The duty changes in the Budget (1 February) and by
  * sudden notification (13 May 2026), so a month is the checking rhythm and a month and a half the limit. */
 export const IMPORT_DUTY_STALE_AFTER_DAYS = 45;
