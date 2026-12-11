@@ -6,6 +6,7 @@ import type {
   IpoWatchParams,
   PercentMoveParams,
   PortfolioPnlParams,
+  ValuationPeParams,
   PortfolioRulesParams,
   PriceThresholdParams,
   TrailingStopParams,
@@ -22,6 +23,7 @@ const ALERT_TYPE_LABELS: Record<Alert['type'], string> = {
   ipo_watch: 'IPO watch',
   ipo: 'IPO',
   portfolio_rules: 'Portfolio rules',
+  valuation_pe: 'P/E level',
 };
 
 const IPO_TRIGGER_TEXT: Record<IpoAlertParams['trigger'], string> = {
@@ -60,6 +62,10 @@ export function describeAlert(alert: Alert): string {
         return `${alert.symbol} within ${p.withinPct}% of its 52-week ${p.edge}`;
       }
       return `${alert.symbol} hits a 52-week ${p.edge}`;
+    }
+    case 'valuation_pe': {
+      const p = alert.params as ValuationPeParams;
+      return `${alert.symbol} P/E at or below ${p.maxPe}`;
     }
     case 'portfolio_pnl': {
       const p = alert.params as PortfolioPnlParams;

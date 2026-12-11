@@ -12,6 +12,7 @@ const ALERT_TYPE_TAGS: Record<string, string> = {
   trailing_stop: 'STOP-LOSS',
   cumulative_drawdown: 'DRAWDOWN',
   price_threshold: 'PRICE TARGET',
+  valuation_pe: 'VALUATION',
   percent_move: 'BIG MOVE',
   week52_breach: '52-WEEK',
   portfolio_pnl: 'PORTFOLIO',
