@@ -23,7 +23,7 @@ function tagText(tag: LotTag): string | null {
   switch (tag.kind) {
     case 'date_missing': return 'Add the buy date';
     case 'before_2018': return 'Bought before Feb 2018 · not estimated';
-    case 'behind_older': return 'Loss · older shares sell first';
+    case 'behind_older': return 'Loss · older shares sell first (one demat account)';
     case 'loss': return `Loss position · ${tag.term}-term`;
     case 'long_term_soon': return `Long term in ${tag.days} day${tag.days === 1 ? '' : 's'}`;
     case 'within_allowance': return 'Within the tax-free allowance';

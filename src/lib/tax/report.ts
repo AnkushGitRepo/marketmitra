@@ -37,7 +37,7 @@ export interface TaxReport {
 }
 
 export const TAX_NOTE =
-  'An estimate to help you plan, not tax advice. It ignores surcharge, cess, brokerage, STT and carried-forward losses. A holding is one lot unless you split it into purchases, the oldest shares are assumed to be sold first, and shares bought before 1 February 2018 are left out.';
+  'An estimate to help you plan, not tax advice. It ignores surcharge, cess, brokerage, STT and carried-forward losses. A holding is one lot unless you split it into purchases, the oldest shares are assumed to be sold first (as if all were in one demat account), and shares bought before 1 February 2018 are left out.';
 
 /** `given` overrides the saved booked gains for this one report; nothing is saved. */
 export async function buildTaxReport(userId: string, today: Date, given: Partial<BookedGains> = {}): Promise<TaxReport> {

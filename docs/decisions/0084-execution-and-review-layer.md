@@ -14,7 +14,7 @@ The app was strong at research and decision support but ended at the point of ac
 - **Cash is a small collection beside holdings** (`cashEntries`, at most 20). The what-if sandbox is pure arithmetic over the user's own numbers (`lib/portfolio/rebalance.ts`); nothing is saved or traded, and it is labelled as not a recommendation. *Amended 2026-12-11 (#421): the typed legs can be saved under a name when the user asks (`whatIfScenarios`); results are never stored and nothing is traded.*
 - **Tax rules are dated constants** (`lib/tax/india.ts`: short term 20%, long term 12.5% above Rs 1.25 lakh, long term after 12 months, as of the 23 July 2024 Budget) with the loss set-off rules. Output is an estimate, not tax advice, and says so. A holding without a purchase date is `term: null`, left out of totals and counted; it is never guessed.
 - **Purchase dates live in their own collection** (`holdingPurchaseDates`), one per holding, so the holding model stayed untouched. A position bought in tranches is therefore one lot.
-- **Realised gains are typed in, not stored**, because the app records no sales. Persisting them is a follow-up.
+- **Realised gains are typed in, not stored**, because the app records no sales. Persisting them is a follow-up. *Amended 2026-12-11: the typed figures are now saved per financial year (#511); sales are still not recorded.*
 - **Mitra reads all four** through read-only tools (`executionTools.ts`), with the user's own words fenced by `untrusted()`; none can write.
 
 ## Consequences

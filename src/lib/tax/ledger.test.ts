@@ -83,3 +83,17 @@ describe('lotTag', () => {
   });
   it('says the date is missing instead of guessing', () => expect(lotTag(lotTax(lot('M', null, 5), TODAY), card)).toEqual({ kind: 'date_missing' }));
 });
+
+describe('lots that cannot be harvested or estimated', () => {
+  const blocked = { ...st('A', -500), behindOlder: true };
+  const old = lotTax(lot('B', '2017-05-01', -900), TODAY);
+
+  it('leaves a loss behind older shares, and a pre-2018 lot, out of the pool', () => {
+    expect(harvestPool([blocked, old], 10_000, 0)).toEqual({ lots: 0, loss: 0, taxShield: 0 });
+  });
+  it('tags each with why', () => {
+    const allowance = allowanceCard([], 0);
+    expect(lotTag(blocked, allowance)).toEqual({ kind: 'behind_older' });
+    expect(lotTag(old, allowance)).toEqual({ kind: 'before_2018' });
+  });
+});

@@ -307,7 +307,7 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] Ask Mitra "what would my sector mix look like if I put ₹10,000 into TCS?": it answers with before and after figures that match the Cash page, and gives no advice.
 
-## 4al. Purchase lots (#414, PR on `feat/414-purchase-lots`)
+## 4al. Purchase lots (#414, PR #518)
 
 - [ ] On `/portfolio/tax`, open "Lots" on a holding, split it into two purchases that add up, save, and see two rows with their own term. A split that does not add up is refused with the two figures. "Go back to one lot" restores the single row.
 
