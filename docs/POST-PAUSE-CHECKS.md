@@ -315,6 +315,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] Reduce a test holding's quantity with a "Sold at" price, then remove it with another: both entries on the stock's journal tab show "Sold at" and the return from your average cost.
 
+## 4an. Funds on the conviction board (#421, ADR 0095)
+
+- [ ] On `/funds` and a fund page, press "+ Board" / "+ Add to board"; the fund appears on Markets with its NAV and date. Set a target NAV already met and run the alert cycle: one notification linking to the fund. Remove the entry: its alert goes.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
