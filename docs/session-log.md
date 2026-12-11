@@ -101,3 +101,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Decisions:** Maintainer chose optional lots (holdings unchanged, fallback to one lot when they stop matching) and flag-and-exclude for lots bought before 1 February 2018. Oldest shares are assumed sold first, so a loss behind them is not offered for harvesting.
 **Verified:** lint, typecheck, tests, build; the editor opened on the dev server.
 **Not verified:** nothing was saved (local data is the shared database); production (`docs/POST-PAUSE-CHECKS.md` §4al). The FIFO and 2018 rules rest on secondary sources.
+
+## 2026-12-11 — Recorded sale price (#421)
+
+**What changed:** Removing or reducing a holding can record the price sold at (API, remove dialog, edit row); the journal and Mitra measure the sale from it. Purchase lots merged earlier (PR #518).
+**Decisions:** Optional. A `DELETE` with a bad body is now refused instead of silently ignored. The price does not change the booked gains on the Tax page.
+**Verified:** lint, typecheck, tests, build.
+**Not verified:** no holding was changed (local data is the shared database); production (`docs/POST-PAUSE-CHECKS.md` §4am).

@@ -33,6 +33,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeReason, setRemoveReason] = useState('');
+  const [salePrice, setSalePrice] = useState('');
 
   const value = holding.ltp !== null ? holding.quantity * holding.ltp : null;
   const cost = holding.quantity * holding.avgPrice;
@@ -41,16 +42,21 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const range = yearRange(holding.ltp, holding.week52Low, holding.week52High);
   const alloc = value !== null && totalValue ? (value / totalValue) * 100 : 0;
 
+  // Blank or unusable means "not given": the price is optional.
+  const soldAt = Number(salePrice) > 0 ? { salePrice: Number(salePrice) } : {};
+  const selling = Number(quantity) > 0 && Number(quantity) < holding.quantity;
+
   const save = async () => {
     setBusy(true);
     try {
       await fetch(`/api/holdings/${holding.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quantity: Number(quantity), avgPrice: Number(avgPrice) }),
+        body: JSON.stringify({ quantity: Number(quantity), avgPrice: Number(avgPrice), ...(selling ? soldAt : {}) }),
       });
       router.refresh();
       setEditing(false);
+      setSalePrice('');
     } finally {
       setBusy(false);
     }
@@ -59,17 +65,19 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const remove = async () => {
     setBusy(true);
     try {
-      // The reason is optional; it is saved on the decision journal entry for this sale.
+      // Both are optional; they are saved on the decision journal entry for this sale.
       const reason = removeReason.trim();
+      const body = { ...(reason ? { reason } : {}), ...soldAt };
       await fetch(`/api/holdings/${holding.id}`, {
         method: 'DELETE',
-        ...(reason ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) } : {}),
+        ...(Object.keys(body).length > 0 ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
       });
       router.refresh();
     } finally {
       setBusy(false);
       setConfirmRemove(false);
       setRemoveReason('');
+      setSalePrice('');
     }
   };
 
@@ -118,6 +126,12 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
               type="number"
               className={styles.inlineInput}
             />
+            {selling ? (
+              <label className={styles.soldAt}>
+                Sold at ₹ (optional)
+                <input value={salePrice} onChange={(e) => setSalePrice(e.target.value)} type="number" min="0" step="any" className={styles.inlineInput} />
+              </label>
+            ) : null}
           </td>
           <td className={styles.td}>
             <input
@@ -189,8 +203,12 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
           confirmLabel="Remove holding"
           busy={busy}
           onConfirm={remove}
-          onCancel={() => { setConfirmRemove(false); setRemoveReason(''); }}
+          onCancel={() => { setConfirmRemove(false); setRemoveReason(''); setSalePrice(''); }}
         >
+          <label className={styles.reasonField}>
+            <span>Price you sold at, ₹ per share (optional)</span>
+            <input value={salePrice} onChange={(e) => setSalePrice(e.target.value)} type="number" min="0" step="any" />
+          </label>
           <label className={styles.reasonField}>
             <span>Why are you selling? (optional)</span>
             <textarea value={removeReason} rows={2} maxLength={MAX_REASON} onChange={(e) => setRemoveReason(e.target.value)} />

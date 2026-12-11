@@ -29,14 +29,14 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `PATCH /api/holdings/[id]`
 - **Purpose:** Update a holding's quantity/average price.
 - **Auth:** required; only the owning user's holding can be updated (matched by `userId` + `_id`).
-- **Request:** body `{ quantity: number > 0, avgPrice: number > 0 }`.
+- **Request:** body `{ quantity: number > 0, avgPrice: number > 0, reason?: string, salePrice?: number > 0 }`. `salePrice` is kept on the journal entry when the quantity goes down.
 - **Response:** `data`: the updated holding.
 - **Errors:** `401` unauthenticated, `404` if the holding doesn't exist or belongs to someone else, `422` on invalid input.
 
 ### `DELETE /api/holdings/[id]`
 - **Purpose:** Remove a holding.
 - **Auth:** required; scoped to the owning user, same as `PATCH`.
-- **Request:** none.
+- **Request:** optional body `{ reason?: string, salePrice?: number > 0 }`, saved on the journal's exit entry; a bad body answers `422` and removes nothing.
 - **Response:** `data: null` on success.
 - **Errors:** `401` unauthenticated, `404` if not found/not owned.
 

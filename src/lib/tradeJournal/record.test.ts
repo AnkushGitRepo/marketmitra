@@ -43,6 +43,14 @@ describe('recordHoldingEvent', () => {
     );
   });
 
+  it('records a sale price on an exit or a trim only', async () => {
+    const held = { quantity: 10, avgPrice: 3400 };
+    await recordHoldingEvent('u1', 'TCS', held, null, null, 3600);
+    await recordHoldingEvent('u1', 'TCS', held, { quantity: 4, avgPrice: 3400 }, null, 3600);
+    await recordHoldingEvent('u1', 'TCS', held, { quantity: 12, avgPrice: 3400 }, null, 3600);
+    expect(insertSnapshot.mock.calls.map((c) => (c[1] as { salePrice: number | null }).salePrice)).toEqual([3600, 3600, null]);
+  });
+
   it('leaves a field empty, rather than guessing, when a source is down', async () => {
     getQuotes.mockRejectedValue(new Error('down'));
     getRatios.mockResolvedValue(null);

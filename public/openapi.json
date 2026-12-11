@@ -867,6 +867,11 @@
                     "type": "string",
                     "maxLength": 280,
                     "description": "Optional one-line reason, saved to the decision journal."
+                  },
+                  "salePrice": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Price per share sold at; kept on the decision journal entry for an exit or a trim."
                   }
                 }
               },
@@ -921,6 +926,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "422": {
+            "description": "Invalid reason or sale price."
           }
         },
         "requestBody": {
@@ -934,6 +942,11 @@
                     "type": "string",
                     "maxLength": 280,
                     "description": "Optional reason for removing the position, saved to the decision journal."
+                  },
+                  "salePrice": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Price per share sold at; kept on the decision journal entry for an exit or a trim."
                   }
                 }
               }

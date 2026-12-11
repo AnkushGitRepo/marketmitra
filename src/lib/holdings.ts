@@ -79,7 +79,7 @@ export async function updateHolding(
   userId: string,
   id: string,
   input: { quantity: number; avgPrice: number },
-  options: { reason?: string | null } = {}
+  options: { reason?: string | null; salePrice?: number | null } = {}
 ): Promise<Holding | null> {
   if (!ObjectId.isValid(id)) return null;
   const col = await collection();
@@ -95,7 +95,8 @@ export async function updateHolding(
     holding.symbol,
     { quantity: previous.quantity, avgPrice: previous.avgPrice },
     { quantity: holding.quantity, avgPrice: holding.avgPrice },
-    options.reason
+    options.reason,
+    options.salePrice
   );
   return holding;
 }
@@ -103,7 +104,7 @@ export async function updateHolding(
 export async function deleteHolding(
   userId: string,
   id: string,
-  options: { reason?: string | null } = {}
+  options: { reason?: string | null; salePrice?: number | null } = {}
 ): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false;
   const col = await collection();
@@ -111,6 +112,6 @@ export async function deleteHolding(
   if (!removed) return false;
   // Purchase lots belong to the holding (#414). A failure leaves unused rows, which nothing reads.
   await saveLots(userId, id, []).catch((err) => console.error('[holdings] could not remove lots', err));
-  void recordHoldingEvent(userId, removed.symbol, { quantity: removed.quantity, avgPrice: removed.avgPrice }, null, options.reason);
+  void recordHoldingEvent(userId, removed.symbol, { quantity: removed.quantity, avgPrice: removed.avgPrice }, null, options.reason, options.salePrice);
   return true;
 }

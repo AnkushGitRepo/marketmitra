@@ -20,12 +20,14 @@ export async function recordHoldingEvent(
   symbol: string,
   before: HoldingState | null,
   after: HoldingState | null,
-  reason?: string | null
+  reason?: string | null,
+  salePrice?: number | null
 ): Promise<JournalSnapshot | null> {
   try {
     const sym = symbol.trim().toUpperCase();
     const [quotes, ratios, notes, alerts] = await Promise.allSettled([getQuotes([sym]), getRatios(sym), listNotes(userId), listAlerts(userId)]);
 
+    const event = classifyEvent(before, after);
     const quote = valueOr(quotes, []).find((q) => q.symbol.toUpperCase() === sym);
     const ratioList = valueOr(ratios, null) ?? [];
     // Each type once, even if several alerts of that type exist on the symbol.
@@ -41,10 +43,11 @@ export async function recordHoldingEvent(
       userId,
       {
         symbol: sym,
-        event: classifyEvent(before, after),
+        event,
         before,
         after,
         marketPrice: parseRatio(quote?.price),
+        salePrice: event === 'exit' || event === 'trim' ? (salePrice ?? null) : null,
         pe: ratioNamed(ratioList, ['Stock P/E', 'P/E']),
         roce: ratioNamed(ratioList, ['ROCE', 'Return on capital employed']),
         thesis: pickThesisNote(valueOr(notes, []), sym),

@@ -35,10 +35,13 @@ export interface Outcome {
 
 /**
  * What happened since an entry. A buy or add is measured from the price the user saw then to the price now (when still
- * held). An exit is measured from the user's average cost to the live price at the time they removed it, which is not
- * a recorded sale price. Anything else has no outcome.
+ * held). A sale (exit or trim) is measured from the average cost to the sale price the user recorded. An exit without
+ * one falls back to the live price at the time of removal, which is not a sale price. Anything else has no outcome.
  */
 export function outcomeFor(entry: JournalSnapshot, nowPrice: number | null): Outcome | null {
+  if ((entry.event === 'exit' || entry.event === 'trim') && entry.salePrice != null) {
+    return { label: 'Sale vs your average cost', pct: returnPct(entry.before?.avgPrice ?? null, entry.salePrice) };
+  }
   if (entry.event === 'exit') {
     return { label: 'Exit vs your average cost', pct: returnPct(entry.before?.avgPrice ?? null, entry.marketPrice) };
   }

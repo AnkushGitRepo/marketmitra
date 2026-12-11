@@ -20,6 +20,12 @@ describe('groupBySymbol', () => {
 });
 
 describe('outcomeFor', () => {
+  it('measures an exit or a trim from the recorded sale price when there is one', () => {
+    const sold = { before: { quantity: 2, avgPrice: 100 }, marketPrice: 150, salePrice: 120 };
+    expect(outcomeFor(snap({ event: 'exit', after: null, ...sold }), null)).toEqual({ label: 'Sale vs your average cost', pct: 20 });
+    expect(outcomeFor(snap({ event: 'trim', after: { quantity: 1, avgPrice: 100 }, ...sold }), null)?.pct).toBe(20);
+    expect(outcomeFor(snap({ event: 'trim', after: { quantity: 1, avgPrice: 100 }, before: sold.before }), null)).toBeNull();
+  });
   it('measures a buy from the price then to now', () => expect(outcomeFor(snap({ marketPrice: 200 }), 100)?.pct).toBe(-50));
   it('has no number when a price is missing', () => {
     expect(outcomeFor(snap({ marketPrice: null }), 100)?.pct).toBeNull();
