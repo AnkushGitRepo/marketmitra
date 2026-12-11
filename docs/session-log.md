@@ -94,3 +94,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Decisions:** Mitra runs only the changes the user describes and does not suggest one.
 **Verified:** lint, typecheck, tests, build.
 **Not verified:** no live Mitra call; production (`docs/POST-PAUSE-CHECKS.md` §4ak).
+
+## 2026-12-11 — Purchase lots for tax (#414)
+
+**What changed:** Optional lots per holding (`holdingLots`, `PUT /api/holdings/{id}/lots`), one Tax page row per lot, a lot editor, and Mitra's tax view per lot. The what-if API and tool merged earlier (PR #517).
+**Decisions:** Maintainer chose optional lots (holdings unchanged, fallback to one lot when they stop matching) and flag-and-exclude for lots bought before 1 February 2018. Oldest shares are assumed sold first, so a loss behind them is not offered for harvesting.
+**Verified:** lint, typecheck, tests, build; the editor opened on the dev server.
+**Not verified:** nothing was saved (local data is the shared database); production (`docs/POST-PAUSE-CHECKS.md` §4al). The FIFO and 2018 rules rest on secondary sources.

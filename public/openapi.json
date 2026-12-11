@@ -8631,7 +8631,7 @@
           "Portfolio"
         ],
         "summary": "Tax view of the holdings",
-        "description": "Per holding: short or long term, days until long term and the unrealised gain, plus an estimate of tax and the loss positions that could offset gains booked this financial year. An estimate to plan with, not tax advice; each holding is treated as one lot bought on the date the user gave, and a holding without a date is reported with term null rather than guessed.",
+        "description": "Per purchase lot: short or long term, days until long term and the unrealised gain, plus an estimate of tax and the loss positions that could offset gains booked this financial year. An estimate to plan with, not tax advice; a holding is one lot unless the user split it, oldest shares are assumed sold first, and lots bought before 1 February 2018 are excluded, and a holding without a date is reported with term null rather than guessed.",
         "security": [
           {
             "cookieAuth": []
@@ -8737,6 +8737,9 @@
                                   "null"
                                 ],
                                 "description": "YYYY-MM-DD, null when the user has not said."
+                              },
+                              "lotId": {
+                                "type": "string"
                               }
                             }
                           },
@@ -8769,6 +8772,15 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "excluded": {
+                            "type": "string",
+                            "enum": [
+                              "before_2018"
+                            ]
+                          },
+                          "behindOlder": {
+                            "type": "boolean"
                           }
                         }
                       }
@@ -8790,6 +8802,9 @@
                         },
                         "extraIfSoldToday": {
                           "type": "number"
+                        },
+                        "excludedLots": {
+                          "type": "integer"
                         }
                       }
                     },
@@ -8829,6 +8844,55 @@
                         },
                         "long": {
                           "type": "number"
+                        }
+                      }
+                    },
+                    "holdings": {
+                      "type": "array",
+                      "description": "Per holding: its saved lots and whether they are in use (none, ok, quantity_mismatch, cost_mismatch).",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "holdingId": {
+                            "type": "string"
+                          },
+                          "symbol": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "number"
+                          },
+                          "avgPrice": {
+                            "type": "number"
+                          },
+                          "lots": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "quantity",
+                                "price",
+                                "purchaseDate"
+                              ],
+                              "properties": {
+                                "quantity": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "price": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "purchaseDate": {
+                                  "type": "string",
+                                  "description": "YYYY-MM-DD, not in the future."
+                                }
+                              }
+                            }
+                          },
+                          "status": {
+                            "type": "string"
+                          }
                         }
                       }
                     }
@@ -10952,6 +11016,88 @@
           },
           "422": {
             "description": "Missing or invalid legs."
+          }
+        }
+      }
+    },
+    "/api/holdings/{id}/lots": {
+      "put": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "Set purchase lots",
+        "description": "Replaces the lots of a holding, used by the tax view. They must add up to its quantity and average price (within 1%). An empty list goes back to one lot.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "lots"
+                ],
+                "properties": {
+                  "lots": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "quantity",
+                        "price",
+                        "purchaseDate"
+                      ],
+                      "properties": {
+                        "quantity": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "price": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "purchaseDate": {
+                          "type": "string",
+                          "description": "YYYY-MM-DD, not in the future."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Holding not found."
+          },
+          "422": {
+            "description": "Invalid lots, or they do not add up to the holding."
           }
         }
       }

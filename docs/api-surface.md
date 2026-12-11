@@ -241,6 +241,9 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `GET` / `PUT /api/what-if/scenarios`, `DELETE /api/what-if/scenarios/{id}`
 - **Purpose:** Saved what-if rebalance scenarios (#421): `{ name, legs }`, at most 10 per user, the same name replacing the earlier one. Only the typed legs are stored; the before and after figures are recomputed from current holdings. Nothing is traded.
 
+### `PUT /api/holdings/{id}/lots`
+- **Purpose:** Purchase lots of one holding for the tax view (#414), body `{ lots: [{ quantity, price, purchaseDate }] }`. They must add up to the holding's quantity and average price (within 1%); `[]` goes back to one lot. `GET /api/tax` returns one row per lot, oldest first, with `behindOlder` (a loss that cannot be sold alone) and `excluded: before_2018`.
+
 ### `PUT /api/tax`
 - **Purpose:** Save the gains already booked in the current financial year (#421), body `{ bookedShort, bookedLong }` (a loss is negative). `GET /api/tax` uses the saved figures unless the query passes its own; each year is stored separately (`bookedGains` collection).
 

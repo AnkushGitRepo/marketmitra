@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { formatInr } from '@/lib/dashboard/format';
 import { useMask } from '@/lib/dashboard/MaskContext';
-import { LTCG_RATE, STCG_RATE, lotTax, parseDate } from '@/lib/tax/india';
+import { LTCG_RATE, STCG_RATE, lotTax, markSellOrder, parseDate } from '@/lib/tax/india';
 import { LONG_TERM_SOON_DAYS, allowanceCard, harvestPool, longTermSoon, lotTag, unrealisedSplit, yearProgressPct, type LotTag } from '@/lib/tax/ledger';
 import { shortDate } from '@/lib/tax/format';
 import type { TaxReport } from '@/lib/tax/report';
+import { LotEditor } from './LotEditor';
 import styles from './TaxHub.module.css';
 
 interface TaxHubProps {
@@ -21,6 +22,8 @@ const num = (text: string): number => {
 function tagText(tag: LotTag): string | null {
   switch (tag.kind) {
     case 'date_missing': return 'Add the buy date';
+    case 'before_2018': return 'Bought before Feb 2018 · not estimated';
+    case 'behind_older': return 'Loss · older shares sell first (one demat account)';
     case 'loss': return `Loss position · ${tag.term}-term`;
     case 'long_term_soon': return `Long term in ${tag.days} day${tag.days === 1 ? '' : 's'}`;
     case 'within_allowance': return 'Within the tax-free allowance';
@@ -43,7 +46,15 @@ export function TaxHub({ report }: TaxHubProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // A date the user just saved shows at once; the next load brings it from the server.
-  const lots = report.lots.map((l) => lotTax({ ...l.lot, purchaseDate: dates[l.lot.holdingId] ?? l.lot.purchaseDate }, today));
+  // The saved date belongs to an unsplit holding; split lots carry their own.
+  const isSplit = (holdingId: string) => report.holdings.some((h) => h.holdingId === holdingId && h.status === 'ok');
+  const lots = markSellOrder(
+    report.lots.map((l) => lotTax(isSplit(l.lot.holdingId) ? l.lot : { ...l.lot, purchaseDate: dates[l.lot.holdingId] ?? l.lot.purchaseDate }, today))
+  );
+  const [editing, setEditing] = useState<string | null>(null);
+  const edited = report.holdings.find((h) => h.holdingId === editing);
+  const stale = report.holdings.filter((h) => h.status === 'quantity_mismatch' || h.status === 'cost_mismatch');
+  const grandfathered = lots.filter((l) => l.excluded).length;
   const bookedShort = num(booked.short);
   const bookedLong = num(booked.long);
   const allowance = allowanceCard(lots, bookedLong);
@@ -139,6 +150,9 @@ export function TaxHub({ report }: TaxHubProps) {
 
       {undated > 0 ? <p className={styles.note}>{undated} holding{undated === 1 ? ' has' : 's have'} no buy date or price, so {undated === 1 ? 'it is' : 'they are'} left out of the figures above. Add the date in the ledger.</p> : null}
 
+      {stale.length > 0 ? <p className={styles.note}>The saved lots for {stale.map((h) => h.symbol).join(', ')} no longer add up to the holding, so each is shown as one lot. Open Lots to correct them.</p> : null}
+      {grandfathered > 0 ? <p className={styles.note}>{grandfathered} lot{grandfathered === 1 ? ' was' : 's were'} bought before 1 February 2018. Their cost depends on the price on 31 January 2018, which is not held here, so no gain is estimated for them.</p> : null}
+
       <section className={styles.ledger} aria-label="Lot-wise tax ledger">
         <h2 className={styles.cardTitle}>Lot-wise ledger</h2>
         {lots.length === 0 ? (
@@ -154,18 +168,30 @@ export function TaxHub({ report }: TaxHubProps) {
               <tbody>
                 {lots.map((l) => {
                   const id = l.lot.holdingId;
+                  const key = l.lot.lotId ?? id;
+                  const split_ = isSplit(id);
+                  const siblings = lots.filter((x) => x.lot.holdingId === id);
+                  const position = siblings.indexOf(l) + 1;
                   const current = l.lot.purchaseDate ?? '';
                   const progress = yearProgressPct(l);
                   const text = tagText(lotTag(l, allowance));
                   return (
-                    <tr key={id}>
-                      <th scope="row">{l.lot.symbol}</th>
+                    <tr key={key}>
+                      <th scope="row">
+                        {l.lot.symbol}
+                        {split_ ? <span className={styles.lotLabel}>Lot {position} of {siblings.length} · {l.lot.quantity} shares</span> : null}
+                        {position === 1 ? <button type="button" className={`${styles.link} ${styles.lotsButton}`} onClick={() => setEditing(id)} aria-label={`Purchase lots for ${l.lot.symbol}`}>Lots</button> : null}
+                      </th>
                       <td>
+                        {split_ ? shortDate(current) : (
+                        <>
                         <span className={styles.dateCell}>
                           <input type="date" max={report.today} value={drafts[id] ?? current} onChange={(e) => setDrafts((d) => ({ ...d, [id]: e.target.value }))} aria-label={`Buy date for ${l.lot.symbol}`} />
                           {id in drafts && drafts[id] !== current ? <button type="button" className={styles.save} disabled={busyId === id} onClick={() => saveDate(id)}>Save</button> : null}
                         </span>
                         {current ? <span className={styles.small}>{shortDate(current)}</span> : null}
+                        </>
+                        )}
                       </td>
                       <td>
                         {progress === null ? '—' : (
@@ -186,6 +212,7 @@ export function TaxHub({ report }: TaxHubProps) {
           </div>
         )}
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
+        {edited ? <LotEditor key={edited.holdingId} holding={edited} today={report.today} boughtOn={dates[edited.holdingId] ?? report.lots.find((l) => l.lot.holdingId === edited.holdingId && edited.status !== 'ok')?.lot.purchaseDate ?? ''} onClose={() => setEditing(null)} /> : null}
       </section>
     </div>
   );

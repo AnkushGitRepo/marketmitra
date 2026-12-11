@@ -32,3 +32,9 @@
 .fill { display: block; height: 100%; background: var(--app-teal-strong); }
 .tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--app-border-soft); color: var(--app-ink); white-space: nowrap; }
 .error { margin: 0; font-size: 12.5px; color: var(--app-loss-text); }
+.editor { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--app-border-soft); }
+.lotRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lotRow input { width: 150px; min-width: 0; font-family: var(--font-sans); font-size: 14px; padding: 7px 10px; border: 1px solid var(--app-border); border-radius: var(--radius-md, 8px); background: var(--color-surface); color: var(--app-ink); }
+.link { border: none; background: none; padding: 2px 0; font-family: var(--font-sans); font-size: 12px; cursor: pointer; color: var(--app-teal-strong); }
+.lotLabel { display: block; font-size: 11.5px; font-weight: 400; }
+.lotsButton { display: block; }

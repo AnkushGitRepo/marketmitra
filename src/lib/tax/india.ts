@@ -8,11 +8,16 @@ export const LTCG_RATE = 0.125;
 export const LTCG_EXEMPTION = 125_000;
 /** Listed equity becomes long term after this many months. */
 export const LONG_TERM_MONTHS = 12;
+/** Shares bought before this day are grandfathered: their cost depends on the 31 January 2018 market price, which is
+ * not held here, so no gain is estimated for them. */
+export const GRANDFATHERED_BEFORE = '2018-02-01';
 
 export type Term = 'short' | 'long';
 
 export interface Lot {
   readonly holdingId: string;
+  /** Differs from holdingId when a holding is split into lots. */
+  readonly lotId?: string;
   readonly symbol: string;
   readonly quantity: number;
   readonly avgPrice: number;
@@ -29,6 +34,10 @@ export interface LotTax {
   /** Days until the lot has been held more than 12 months; 0 once it has; null when the date is missing. */
   readonly daysToLongTerm: number | null;
   readonly gain: number | null;
+  /** Why a dated lot has no estimate. */
+  readonly excluded?: 'before_2018';
+  /** A losing lot with an older, non-losing lot of the same holding: shares are sold oldest first, so it cannot be sold alone. */
+  readonly behindOlder?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -59,10 +68,25 @@ export function lotTax(lot: Lot, today: Date): LotTax {
   const bought = parseDate(lot.purchaseDate);
   const gain = lot.ltp === null ? null : lot.quantity * (lot.ltp - lot.avgPrice);
   if (!bought || bought.getTime() > today.getTime()) return { lot, term: null, heldDays: null, daysToLongTerm: null, gain };
+  if ((lot.purchaseDate as string) < GRANDFATHERED_BEFORE) {
+    return { lot, term: 'long', heldDays: dayDiff(bought, today), daysToLongTerm: 0, gain: null, excluded: 'before_2018' };
+  }
   // More than 12 months: long term starts the day after the 12-month anniversary.
   const firstLongDay = new Date(addMonths(bought, LONG_TERM_MONTHS).getTime() + DAY_MS);
   const daysToLongTerm = Math.max(0, dayDiff(today, firstLongDay));
   return { lot, term: daysToLongTerm === 0 ? 'long' : 'short', heldDays: dayDiff(bought, today), daysToLongTerm, gain };
+}
+
+/** Marks the losing lots that cannot be realised on their own. Expects each holding's lots oldest first. */
+export function markSellOrder(lots: readonly LotTax[]): LotTax[] {
+  const blocked = new Set<string>();
+  return lots.map((l) => {
+    const id = l.lot.holdingId;
+    const losing = l.gain !== null && l.gain < 0;
+    const behind = losing && blocked.has(id);
+    if (!losing) blocked.add(id);
+    return behind ? { ...l, behindOlder: true } : l;
+  });
 }
 
 /** Tax on a year's net gains, after the loss set-off rules: a short-term loss can offset either kind of gain, a long-term loss only long-term gains. */
@@ -83,6 +107,8 @@ export interface TaxSummary {
   readonly unrealisedLong: number;
   /** Lots left out because the date or price is missing. */
   readonly unknownLots: number;
+  /** Lots left out because they were bought before 1 February 2018. */
+  readonly excludedLots: number;
   /** Tax on the gains the user says they have already booked this year. */
   readonly taxOnBooked: number;
   /** Extra tax if every dated lot were also sold today. */
@@ -97,7 +123,8 @@ export function summarise(lots: readonly LotTax[], bookedShort: number, bookedLo
   return {
     unrealisedShort,
     unrealisedLong,
-    unknownLots: lots.filter((l) => l.term === null || l.gain === null).length,
+    unknownLots: lots.filter((l) => !l.excluded && (l.term === null || l.gain === null)).length,
+    excludedLots: lots.filter((l) => l.excluded).length,
     taxOnBooked,
     extraIfSoldToday: taxOn(bookedShort + unrealisedShort, bookedLong + unrealisedLong) - taxOnBooked,
   };
@@ -115,7 +142,7 @@ export interface HarvestCandidate {
 export function harvestCandidates(lots: readonly LotTax[], bookedShort: number, bookedLong: number): HarvestCandidate[] {
   const base = taxOn(bookedShort, bookedLong);
   return lots
-    .filter((l): l is LotTax & { term: Term; gain: number } => l.term !== null && l.gain !== null && l.gain < 0)
+    .filter((l): l is LotTax & { term: Term; gain: number } => l.term !== null && l.gain !== null && l.gain < 0 && !l.behindOlder)
     .map((l) => {
       const loss = -l.gain;
       const after = l.term === 'short' ? taxOn(bookedShort - loss, bookedLong) : taxOn(bookedShort, bookedLong - loss);
