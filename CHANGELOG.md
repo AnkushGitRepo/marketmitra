@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- When you remove or reduce a holding you can now record the price you sold at, and your decision journal measures that sale from it instead of the market price at the time. (#421)
 - The Tax page lets you split a holding into the purchases it was built from, so each gets its own buy date and short or long term status. A loss that sits behind older shares is no longer offered for harvesting, because the older shares are sold first. (#414)
 - You can now ask Mitra what your mix would look like after putting money into a stock or trimming a holding, and the same what-if is available through `POST /api/what-if/simulate`. (#413)
 - You can now save a what-if rebalance scenario under a name on the Cash page, load it again later and delete it; it is included in your data export. (#421)

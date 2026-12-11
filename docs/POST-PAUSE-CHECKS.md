@@ -311,6 +311,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/portfolio/tax`, open "Lots" on a holding, split it into two purchases that add up, save, and see two rows with their own term. A split that does not add up is refused with the two figures. "Go back to one lot" restores the single row.
 
+## 4am. Recorded sale price (#421)
+
+- [ ] Reduce a test holding's quantity with a "Sold at" price, then remove it with another: both entries on the stock's journal tab show "Sold at" and the return from your average cost.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
