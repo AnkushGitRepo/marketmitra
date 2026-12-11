@@ -5,6 +5,8 @@ import type { RangeFieldKey, ScreenerResultRow } from '@/lib/dashboard/screenerS
 import { SmeBadge } from '@/components/common/SmeBadge';
 import { RESULT_COLUMNS, SORTABLE_KEYS } from '@/lib/screener/columns';
 import { orderColumns } from '@/lib/screener/view';
+import { BoardToggle } from './BoardToggle';
+import type { Board } from './useBoard';
 import styles from './ResultsTable.module.css';
 
 export interface SortState {
@@ -19,10 +21,11 @@ interface ResultsTableProps {
   readonly highlighted: ReadonlySet<string>;
   readonly loading: boolean;
   readonly onSort: (key: RangeFieldKey) => void;
+  readonly board: Board;
 }
 
 /** Desktop results: sticky header and company column, right-aligned numbers, sort arrows. */
-export function ResultsTable({ rows, sort, highlighted, loading, onSort }: ResultsTableProps) {
+export function ResultsTable({ rows, sort, highlighted, loading, onSort, board }: ResultsTableProps) {
   const columns = orderColumns(RESULT_COLUMNS, highlighted);
 
   return (
@@ -72,7 +75,8 @@ export function ResultsTable({ rows, sort, highlighted, loading, onSort }: Resul
                     {' '}
                     <SmeBadge />
                   </>
-                )}
+                )}{' '}
+                <BoardToggle symbol={row.symbol} board={board} />
               </th>
               {columns.map((col) => (
                 <td

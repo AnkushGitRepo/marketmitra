@@ -1,0 +1,25 @@
+.add,
+.on {
+  display: inline-block;
+  padding: 2px 9px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.on {
+  border-color: transparent;
+  color: var(--app-teal-strong);
+}

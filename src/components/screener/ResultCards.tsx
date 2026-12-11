@@ -3,6 +3,8 @@ import { SmeBadge } from '@/components/common/SmeBadge';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import { columnByKey } from '@/lib/screener/columns';
 import type { RangeFieldKey } from '@/lib/dashboard/screenerSchema';
+import { BoardToggle } from './BoardToggle';
+import type { Board } from './useBoard';
 import styles from './ResultCards.module.css';
 
 interface ResultCardsProps {
@@ -11,10 +13,11 @@ interface ResultCardsProps {
   readonly metrics: readonly RangeFieldKey[];
   readonly highlighted: ReadonlySet<string>;
   readonly loading: boolean;
+  readonly board: Board;
 }
 
 /** Phone results: one compact card per company, with the screened values visible instead of a clipped table. */
-export function ResultCards({ rows, metrics, highlighted, loading }: ResultCardsProps) {
+export function ResultCards({ rows, metrics, highlighted, loading, board }: ResultCardsProps) {
   return (
     <ul className={`${styles.list} ${loading ? styles.loading : ''}`} aria-busy={loading}>
       {rows.map((row) => (
@@ -45,6 +48,11 @@ export function ResultCards({ rows, metrics, highlighted, loading }: ResultCards
               })}
             </dl>
           </Link>
+          {board.symbols && (
+            <div className={styles.actions}>
+              <BoardToggle symbol={row.symbol} board={board} />
+            </div>
+          )}
         </li>
       ))}
     </ul>
