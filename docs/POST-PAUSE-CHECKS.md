@@ -278,6 +278,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/portfolio`, open the remove dialog for a test holding: the "Why are you selling?" field is there, and a typed reason shows on that sale in the stock's journal.
 
+## 4ae. "Add to board" on the stock page (#421)
+
+- [ ] Signed in, on a stock that is not on the board, click "+ Add to board": it turns into "On your board" and the stock appears on Markets. Reload: the state persists.
+
 ## 4af. Saved booked gains on the Tax page (#421)
 
 - [ ] On `/portfolio/tax`, type booked gains, press "Save for FY …", reload: the figures are still there and the cards use them. Clear them and save again to reset.
