@@ -139,6 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Editing a conviction board entry no longer re-arms a price alert that has already fired unless you change the target price or direction. (#512)
 - The portfolio value chart on Dashboard and Portfolio no longer draws a falsely low line when some price history is missing: only days with a price for every holding are plotted, and a note names any holding left out or explains a later start. (#441)
 - Chart toolbar menus on a stock page (`Indicators`, `Setups`, `Candles`, the timeframe picker, and `Saved`) now open downward over the chart. `Indicators` and `Setups` scroll inside a 280px panel so they stay on the chart when the page has not been scrolled. (#505)
 

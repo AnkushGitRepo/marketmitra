@@ -286,6 +286,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/portfolio/tax`, type booked gains, press "Save for FY …", reload: the figures are still there and the cards use them. Clear them and save again to reset.
 
+## 4ag. Conviction edits keep a fired alert fired (#512)
+
+- [ ] On a conviction entry whose target alert has fired, change only the tag and save: the alert on `/alerts` stays fired. Change the target price and save: it becomes active again.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
