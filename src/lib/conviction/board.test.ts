@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, describeTarget, targetReached, type ConvictionEntry } from './board';
+import { buildBoard, describeTarget, describeValuation, targetReached, type ConvictionEntry } from './board';
 import { convictionInputSchema } from './schema';
 
 const entry = (over: Partial<ConvictionEntry>): ConvictionEntry => ({
-  id: 'x', symbol: 'AAA', tag: 'tracking', waitFor: null, targetPrice: null, targetDirection: 'at_or_below', noteId: null, ...over,
+  id: 'x', symbol: 'AAA', tag: 'tracking', waitFor: null, targetPrice: null, targetDirection: 'at_or_below', noteId: null, maxPe: null, ...over,
 });
 
 describe('targetReached', () => {
@@ -56,5 +56,15 @@ describe('convictionInputSchema', () => {
   it('allows waitFor only with the wait tag', () => {
     expect(convictionInputSchema.safeParse({ symbol: 'TCS', tag: 'high', waitFor: 'Q3 results' }).success).toBe(false);
     expect(convictionInputSchema.safeParse({ symbol: 'TCS', tag: 'wait', waitFor: 'Q3 results' }).success).toBe(true);
+  });
+});
+
+describe('describeValuation', () => {
+  it('compares the P/E with the level, and never treats a missing one as cheap', () => {
+    expect(describeValuation(18, null)).toBeNull();
+    expect(describeValuation(20, 20)).toBe('reached');
+    expect(describeValuation(25, 20)).toBe('waiting');
+    expect(describeValuation(null, 20)).toBe('no_pe');
+    expect(describeValuation(undefined, 20)).toBe('no_pe');
   });
 });

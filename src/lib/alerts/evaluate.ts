@@ -1,10 +1,11 @@
 // The alert-evaluation cycle (ADR 0014 §3). Pulled out of the cron route
 // handler so it can be invoked directly (tests, a manual admin trigger).
 
-import { getPrices, getQuotes, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
+import { getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
 import { getIpos, type Ipo } from '@/lib/dashboard/iposApi';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { formatInr } from '@/lib/dashboard/format';
+import { peFromRatios } from '@/lib/stock/pe';
 import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import {
@@ -16,6 +17,7 @@ import {
   evaluatePortfolioPnl,
   evaluatePriceThreshold,
   evaluateTrailingStop,
+  evaluateValuationPe,
   snapshotFromQuote,
 } from './evaluators';
 import {
@@ -39,6 +41,7 @@ import type {
   PortfolioRulesParams,
   PriceThresholdParams,
   TrailingStopParams,
+  ValuationPeParams,
   Week52BreachParams,
 } from './types';
 
@@ -115,6 +118,12 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     })
   );
 
+  // valuation_pe reads the company ratios (a quote has no P/E), once per distinct symbol.
+  const peSymbols = [...new Set(alerts.filter((a) => a.type === 'valuation_pe' && a.symbol).map((a) => a.symbol!.toUpperCase()))];
+  const peBySymbol = new Map(
+    await Promise.all(peSymbols.map(async (sym) => [sym, peFromRatios(await getRatios(sym))] as const))
+  );
+
   const summary: EvaluateSummary = {
     ...EMPTY,
     activeAlerts: alerts.length,
@@ -161,7 +170,10 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         continue;
       }
 
-      const result = evaluateOne(alert, quoteBySymbol, prices, holdingsByUser);
+      const result =
+        alert.type === 'valuation_pe'
+          ? evaluateValuationPe(alert.params as ValuationPeParams, peBySymbol.get(alert.symbol?.toUpperCase() ?? '') ?? null)
+          : evaluateOne(alert, quoteBySymbol, prices, holdingsByUser);
       if (result === null) summary.skippedNoData += 1;
 
       const { notify, patch } = decideAlertTransition(alert, result, now);
@@ -434,6 +446,17 @@ function buildPayload(alert: Alert, result: EvalResult): NotificationPayload {
         kind: 'alert',
         title: `${sym} down ${Math.abs(move).toFixed(1)}% over ${p.windowSessions} sessions`,
         body: `${sym} has fallen ${Math.abs(move).toFixed(2)}% over the last ${p.windowSessions} trading sessions — past your ${p.pct}% drawdown threshold. A single day's move can look tame while a slide like this adds up.`,
+        href,
+        meta,
+      };
+    }
+    case 'valuation_pe': {
+      const p = alert.params as ValuationPeParams;
+      const pe = result.observedValue.toFixed(1);
+      return {
+        kind: 'alert',
+        title: `${sym} P/E is ${pe}`,
+        body: `${sym} trades at a P/E of ${pe}, at or below ${p.maxPe} as you asked to be told. The P/E is on the last reported earnings.`,
         href,
         meta,
       };

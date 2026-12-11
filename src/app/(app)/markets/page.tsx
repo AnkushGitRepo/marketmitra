@@ -9,11 +9,12 @@ import { SectorPerformanceCard } from '@/components/markets/SectorPerformanceCar
 import { ConvictionBoard } from '@/components/markets/ConvictionBoard';
 import { WatchlistPanel } from '@/components/markets/WatchlistPanel';
 import { listEntries } from '@/lib/conviction/store';
+import { peFromRatios } from '@/lib/stock/pe';
 import { listNotes } from '@/lib/notes/userNotes';
 import { DataUnavailable } from '@/components/common/DataUnavailable';
 import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getIndices, getPrices } from '@/lib/dashboard/fundamentalsApi';
+import { getIndices, getPrices, getRatios } from '@/lib/dashboard/fundamentalsApi';
 import { getQuotes, type Quote } from '@/lib/dashboard/quotes';
 import { BRIEF_MAX_AGE_MS } from '@/lib/ai/briefAge';
 import { getCachedInsight } from '@/lib/insights';
@@ -100,6 +101,13 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
   ]);
   const quotes = Object.fromEntries(quoteList.map((q) => [q.symbol, q]));
   const convictionPrices = Object.fromEntries(quoteList.map((q) => [q.symbol, q.price]));
+  const convictionPes = Object.fromEntries(
+    await Promise.all(
+      convictionEntries
+        .filter((e) => e.maxPe !== null)
+        .map(async (e) => [e.symbol, peFromRatios(await getRatios(e.symbol)) ?? undefined] as const)
+    )
+  );
   const sparks = Object.fromEntries(
     sparkEntries.flatMap(([symbol, closes]) => (closes ? [[symbol, closes] as const] : []))
   );
@@ -158,6 +166,7 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
           <ConvictionBoard
             entries={convictionEntries}
             prices={convictionPrices}
+            pes={convictionPes}
             notes={userNotes.map((n) => ({ id: n.id, title: n.title }))}
             suggestions={allSymbols}
           />

@@ -52,6 +52,10 @@ export const ipoAlertParamsSchema = z.object({
   gmpThresholdAbs: z.number().optional(),
 });
 
+export const valuationPeParamsSchema = z.object({
+  maxPe: z.number().positive().max(1000),
+});
+
 const levelList = z.array(z.number().positive().max(10_000)).max(6);
 
 export const portfolioRulesParamsSchema = z.object({
@@ -85,6 +89,8 @@ export function paramsSchemaForType(type: AlertType) {
       return ipoAlertParamsSchema;
     case 'portfolio_rules':
       return portfolioRulesParamsSchema;
+    case 'valuation_pe':
+      return valuationPeParamsSchema;
   }
 }
 
@@ -143,6 +149,11 @@ export const createAlertSchema = z
       type: z.literal('ipo'),
       symbol: z.null().optional(),
       params: ipoAlertParamsSchema,
+    }),
+    z.object({
+      type: z.literal('valuation_pe'),
+      symbol: symbolSchema,
+      params: valuationPeParamsSchema,
     }),
     z.object({
       type: z.literal('portfolio_rules'),

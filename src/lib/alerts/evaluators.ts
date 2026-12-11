@@ -11,6 +11,7 @@ import type {
   PortfolioPnlParams,
   PriceThresholdParams,
   TrailingStopParams,
+  ValuationPeParams,
   Week52BreachParams,
 } from './types';
 
@@ -112,6 +113,12 @@ export function closeNSessionsAgo(
   if (raw === null) return null;
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** `pe` is null when there is no meaningful P/E; the caller must skip then. */
+export function evaluateValuationPe(params: ValuationPeParams, pe: number | null): EvalResult | null {
+  if (pe === null || !(pe > 0)) return null;
+  return { triggered: pe <= params.maxPe, observedValue: pe };
 }
 
 export function evaluatePortfolioPnl(

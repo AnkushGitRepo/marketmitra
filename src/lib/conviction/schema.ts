@@ -22,6 +22,8 @@ export const convictionInputSchema = z
     waitFor: z.string().trim().max(MAX_WAIT_FOR).nullable().optional(),
     targetPrice: z.number().positive().finite().nullable().optional(),
     targetDirection: z.enum(TARGET_DIRECTIONS).optional(),
+    /** Alert when the P/E is at or below this (ADR 0093). */
+    maxPe: z.number().positive().max(1000).nullable().optional(),
     noteId: z.string().trim().min(1).max(40).nullable().optional(),
   })
   .refine((v) => v.tag === 'wait' || !v.waitFor, {

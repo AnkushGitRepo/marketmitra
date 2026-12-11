@@ -1181,7 +1181,7 @@
           "Alerts"
         ],
         "summary": "Create an alert (or upsert the IPO watch)",
-        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch | portfolio_rules. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200.",
+        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch | portfolio_rules | valuation_pe. `valuation_pe` takes `{ maxPe }` and fires when the stock's trailing P/E (on the last reported earnings) is at or below it; a stock with no earnings never fires. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200.",
         "security": [
           {
             "cookieAuth": []
@@ -9974,6 +9974,12 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "maxPe": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -10051,6 +10057,15 @@
                       "null"
                     ],
                     "description": "A note from /api/notes holding the thesis."
+                  },
+                  "maxPe": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000,
+                    "description": "Alert when the trailing P/E is at or below this. null clears it."
                   }
                 }
               },
@@ -10107,6 +10122,12 @@
                     "noteId": {
                       "type": [
                         "string",
+                        "null"
+                      ]
+                    },
+                    "maxPe": {
+                      "type": [
+                        "number",
                         "null"
                       ]
                     }

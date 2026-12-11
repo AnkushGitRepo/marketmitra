@@ -32,6 +32,8 @@ export function alertGroup(alert: Pick<Alert, 'type' | 'params'>): AlertGroupKey
     case 'percent_move':
     case 'week52_breach':
       return 'moves';
+    case 'valuation_pe':
+      return 'target';
     case 'portfolio_pnl':
     case 'portfolio_rules':
       return 'portfolio';

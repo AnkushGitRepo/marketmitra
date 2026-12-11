@@ -101,3 +101,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Decisions:** The board is read before "Add to board" writes. A passed booked figure, zero included, overrides the saved one.
 **Verified:** lint, typecheck, tests, build and CI; both new buttons seen on the dev server.
 **Not verified:** neither button was pressed (local data is the shared database); production (`docs/POST-PAUSE-CHECKS.md` §4ae–§4ag).
+
+## 2026-12-11 — P/E level alerts (#421, ADR 0093)
+
+**What changed:** New `valuation_pe` alert type (Alerts page, stock pages) and a P/E level on conviction board entries. "+ Board" in Screener results merged earlier (PR #514).
+**Decisions:** P/E comes from the company ratios the stock page shows; missing or negative is skipped. Not offered to Mitra's alert tools.
+**Verified:** lint, typecheck, tests, build; the alert form seen on the dev server.
+**Not verified:** no alert was created or fired (local data is the shared database); the board row and editor were not seen with data; production (`docs/POST-PAUSE-CHECKS.md` §4ai). Tax constants remain unconfirmed on an official source.

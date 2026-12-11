@@ -9,7 +9,8 @@ export type AlertType =
   | 'cumulative_drawdown'
   | 'ipo_watch'
   | 'ipo'
-  | 'portfolio_rules';
+  | 'portfolio_rules'
+  | 'valuation_pe';
 
 /** Who/what created an alert — drives the "Mitra activity" audit trail and
  * lets the UI label auto-created guardrails differently from a user's own.
@@ -100,6 +101,12 @@ export interface PortfolioRulesParams {
   week52High: boolean;
 }
 
+/** Notify when a stock's trailing P/E is at or below a level (#421, ADR 0093). A missing or negative P/E (no
+ * earnings) is never "below". */
+export interface ValuationPeParams {
+  maxPe: number;
+}
+
 export type AlertParams =
   | ({ type: 'price_threshold' } & PriceThresholdParams)
   | ({ type: 'percent_move' } & PercentMoveParams)
@@ -109,7 +116,8 @@ export type AlertParams =
   | ({ type: 'cumulative_drawdown' } & CumulativeDrawdownParams)
   | ({ type: 'ipo_watch' } & IpoWatchParams)
   | ({ type: 'ipo' } & IpoAlertParams)
-  | ({ type: 'portfolio_rules' } & PortfolioRulesParams);
+  | ({ type: 'portfolio_rules' } & PortfolioRulesParams)
+  | ({ type: 'valuation_pe' } & ValuationPeParams);
 
 export interface Alert {
   id: string;

@@ -294,6 +294,11 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] Signed in on `/screener`, press "+ Board" on a company not on the board: it becomes "✓ On board" and appears on Markets. Check desktop table and phone cards.
 
+## 4ai. P/E level alerts (#421, ADR 0093)
+
+- [ ] Create a "P/E level" alert above a stock's current P/E and run (or wait for) the alert cycle: one notification naming both numbers, and the alert shows triggered.
+- [ ] On the conviction board set a P/E level: the row shows the current P/E, and `/alerts` has the matching alert. Clear the level: that alert goes.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

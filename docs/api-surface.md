@@ -156,6 +156,7 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
   - `price_threshold` — `{ type, symbol, params: { direction: "above"|"below", threshold: number>0 } }`
   - `percent_move` — `{ type, symbol, params: { direction: "up"|"down"|"either", pct: number (0,100] } }`
   - `week52_breach` — `{ type, symbol, params: { edge: "high"|"low", withinPct?: number [0,50] } }`
+  - `valuation_pe` — `{ type, symbol, params: { maxPe: number (0,1000] } }`: fires when the trailing P/E from the company ratios is at or below `maxPe`; a missing or negative P/E is skipped (#421, ADR 0093). Not offered to Mitra's alert tools.
   - `portfolio_pnl` — `{ type, symbol?: string|null, params: { metric: "total_value"|"unrealized_pnl"|"unrealized_pnl_pct", direction: "above"|"below", threshold: number } }` (`symbol` present = scoped to that one holding; absent = whole book)
   - `ipo_watch` — `{ type, params: { triggers: { opens: bool, lastDay: bool, allotmentListing: bool }, gmpThresholdPct?: number, ipoType: "all"|"mainboard" } }` (ADR 0017). **One per user** — POSTing this upserts the user's IPO-watch subscription (returns `200`, not `201`).
   - `portfolio_rules` — `{ type, params: { profitMilestonesPct: number[], costDrawdownPct: number[], maxPositionWeightPct: number|null, week52High: bool } }` (ADR 0085). **One per user**, upserted like `ipo_watch` (returns `200`). Empty list / null / false switches a rule off. Announces a rule once per crossing, as one grouped factual notification per cycle.
@@ -285,7 +286,7 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `GET /api/conviction`
 - **Purpose:** The conviction board: one entry per symbol (#411).
 - **Auth:** required; scoped to the owning user.
-- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId }]`.
+- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId, maxPe }]`. `maxPe` is a P/E level kept as its own `valuation_pe` alert (ADR 0093); `PUT` accepts it too, and `null` clears it.
 - **Errors:** `401` unauthenticated.
 
 ### `PUT /api/conviction`
