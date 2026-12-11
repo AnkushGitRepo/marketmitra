@@ -274,6 +274,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page.
 
+## 4ad. Optional reason when removing a holding (#421, PR #440)
+
+- [ ] On `/portfolio`, open the remove dialog for a test holding: the "Why are you selling?" field is there, and a typed reason shows on that sale in the stock's journal.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
