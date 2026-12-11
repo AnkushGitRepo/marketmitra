@@ -115,6 +115,7 @@ export function EntryItem({ entry, nowPrice }: { readonly entry: JournalSnapshot
       </p>
       <dl className={styles.facts}>
         <div><dt>Price then</dt><dd>{money(entry.marketPrice)}</dd></div>
+        {entry.salePrice != null ? <div><dt>Sold at</dt><dd>{money(entry.salePrice)}</dd></div> : null}
         <div><dt>P/E</dt><dd>{multiple(entry.pe, 'x')}</dd></div>
         <div><dt>ROCE</dt><dd>{multiple(entry.roce, '%')}</dd></div>
         <div><dt>Guardrails</dt><dd>{entry.guardrails.length > 0 ? entry.guardrails.map((g) => g.replace('_', ' ')).join(', ') : 'none'}</dd></div>

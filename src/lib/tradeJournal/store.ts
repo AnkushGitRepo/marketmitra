@@ -14,6 +14,7 @@ interface JournalDoc {
   before: HoldingState | null;
   after: HoldingState | null;
   marketPrice: number | null;
+  salePrice?: number | null;
   pe: number | null;
   roce: number | null;
   thesis: ThesisSnapshot | null;
@@ -33,6 +34,7 @@ function toSnapshot(doc: JournalDoc): JournalSnapshot {
     before: doc.before,
     after: doc.after,
     marketPrice: doc.marketPrice,
+    salePrice: doc.salePrice ?? null,
     pe: doc.pe,
     roce: doc.roce,
     thesis: doc.thesis,

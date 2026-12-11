@@ -23,6 +23,8 @@ export interface JournalSnapshot {
   readonly after: HoldingState | null;
   /** Live price when the change was saved; null when no quote was available. */
   readonly marketPrice: number | null;
+  /** What the user says they sold at, on an exit or a trim. Absent on entries saved before it could be recorded. */
+  readonly salePrice?: number | null;
   readonly pe: number | null;
   readonly roce: number | null;
   readonly thesis: ThesisSnapshot | null;

@@ -73,13 +73,14 @@ export function journalEntryView(e: JournalSnapshot): Output {
     before: e.before,
     after: e.after,
     marketPriceThen: e.marketPrice,
+    salePrice: e.salePrice ?? null,
     pe: e.pe,
     roce: e.roce,
     guardrails: e.guardrails,
     reason: e.reason ? `<untrusted>${untrusted(e.reason, 280)}</untrusted>` : null,
     thesisNote: e.thesis ? { noteId: e.thesis.noteId, title: untrusted(e.thesis.title, 120), excerpt: `<untrusted>${untrusted(e.thesis.body, THESIS_EXCERPT)}</untrusted>` } : null,
     reflection: e.postMortem ? `<untrusted>${untrusted(e.postMortem, 600)}</untrusted>` : null,
-    ...(e.event === 'exit' ? { priceNote: 'marketPriceThen is the live quote when the position was removed, not a recorded sale price.' } : {}),
+    ...(e.event === 'exit' && e.salePrice == null ? { priceNote: 'marketPriceThen is the live quote when the position was removed, not a recorded sale price.' } : {}),
   };
 }
 

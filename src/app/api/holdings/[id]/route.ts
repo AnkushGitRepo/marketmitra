@@ -9,6 +9,7 @@ const updateHoldingSchema = z.object({
   quantity: z.number().positive(),
   avgPrice: z.number().positive(),
   reason: z.string().trim().max(MAX_REASON).optional(),
+  salePrice: z.number().positive().finite().optional(),
 });
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,8 +25,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
   }
 
-  const { reason, ...input } = parsed.data;
-  const holding = await updateHolding(userId, id, input, { reason });
+  const { reason, salePrice, ...input } = parsed.data;
+  const holding = await updateHolding(userId, id, input, { reason, salePrice });
   if (!holding) {
     return NextResponse.json({ success: false, error: 'Holding not found' }, { status: 404 });
   }
@@ -33,7 +34,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   return NextResponse.json({ success: true, data: holding });
 }
 
-const deleteBodySchema = z.object({ reason: z.string().trim().max(MAX_REASON).optional() });
+const deleteBodySchema = z.object({
+  reason: z.string().trim().max(MAX_REASON).optional(),
+  salePrice: z.number().positive().finite().optional(),
+});
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getCurrentUserId();
@@ -42,9 +46,13 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   }
 
   const { id } = await params;
-  // The body is optional: a plain DELETE (no body) still works. A reason is what the user wrote when they sold.
-  const reason = deleteBodySchema.safeParse(await request.json().catch(() => ({})));
-  const deleted = await deleteHolding(userId, id, { reason: reason.success ? reason.data.reason : undefined });
+  // The body is optional: a plain DELETE (no body) still works. A reason and price are what the user gave when they
+  // sold. A bad one is refused rather than dropped, since the holding cannot be removed a second time to add it.
+  const body = deleteBodySchema.safeParse(await request.json().catch(() => ({})));
+  if (!body.success) {
+    return NextResponse.json({ success: false, error: body.error.message }, { status: 422 });
+  }
+  const deleted = await deleteHolding(userId, id, body.data);
   if (!deleted) {
     return NextResponse.json({ success: false, error: 'Holding not found' }, { status: 404 });
   }
