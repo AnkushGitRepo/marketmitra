@@ -15,9 +15,13 @@ const legSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('trim'), symbol: SYMBOL, shares: FIGURE }),
 ]);
 
+export const legsSchema = z.array(legSchema).min(1).max(MAX_LEGS);
+
+export const simulateInputSchema = z.object({ legs: legsSchema });
+
 export const scenarioInputSchema = z.object({
   name: z.string().trim().min(1).max(MAX_SCENARIO_NAME),
-  legs: z.array(legSchema).min(1).max(MAX_LEGS),
+  legs: legsSchema,
 });
 
 export type ScenarioInput = z.infer<typeof scenarioInputSchema>;

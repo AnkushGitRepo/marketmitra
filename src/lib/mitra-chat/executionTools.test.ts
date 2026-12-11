@@ -5,11 +5,12 @@ vi.mock('@/lib/conviction/store', () => ({ listEntries: vi.fn() }));
 vi.mock('@/lib/cash/store', () => ({ listCash: vi.fn() }));
 vi.mock('@/lib/tradeJournal/store', () => ({ listSnapshots: vi.fn() }));
 vi.mock('@/lib/tax/report', () => ({ buildTaxReport: vi.fn() }));
+vi.mock('@/lib/portfolio/runWhatIf', () => ({ runWhatIf: vi.fn() }));
 
 import type { ConvictionEntry } from '@/lib/conviction/board';
 import type { JournalSnapshot } from '@/lib/tradeJournal/types';
 import type { TaxReport } from '@/lib/tax/report';
-import { CASH_TOOL, CONVICTION_TOOL, JOURNAL_TOOL, TAX_TOOL, buildExecutionTools, journalEntryView, type ExecutionDeps } from './executionTools';
+import { CASH_TOOL, CONVICTION_TOOL, JOURNAL_TOOL, TAX_TOOL, WHATIF_TOOL, buildExecutionTools, journalEntryView, type ExecutionDeps } from './executionTools';
 
 const entry = (over: Partial<ConvictionEntry> = {}): ConvictionEntry => ({ id: 'e1', symbol: 'TCS', tag: 'high', waitFor: null, targetPrice: 3800, targetDirection: 'at_or_below', noteId: 'n1', maxPe: null, ...over });
 const snap = (over: Partial<JournalSnapshot> = {}): JournalSnapshot => ({
@@ -24,6 +25,7 @@ const deps = (over: Partial<ExecutionDeps> = {}): ExecutionDeps => ({
   journal: async () => [snap(), snap({ id: 'j2' }), snap({ id: 'j3' })],
   cash: async () => [{ id: 'c1', label: 'Liquid fund', amount: 50000 }, { id: 'c2', label: 'Savings', amount: 10000 }],
   tax: async () => report,
+  whatIf: async () => ({ before: { total: 1 }, after: { total: 1 }, warnings: [] }) as never,
   ...over,
 });
 const run = async (name: string, input: unknown = {}, d = deps(), userId: string | null = 'u1') => {
@@ -96,5 +98,20 @@ describe(TAX_TOOL, () => {
     expect((r.holdings as Array<{ unrealisedGain: number; term: unknown }>)[0]).toMatchObject({ unrealisedGain: 121, term: null });
     expect((r.lossPositions as Array<{ loss: number }>)[0].loss).toBe(500);
     expect(r.note).toBe('estimate');
+  });
+});
+
+describe('run_what_if', () => {
+  const legs = [{ kind: 'trim', symbol: 'TCS', shares: 1 }];
+  it('runs the legs for this user only and says nothing was done', async () => {
+    const whatIf = vi.fn(async () => ({ before: {}, after: {}, warnings: ['w'] }) as never);
+    const r = await run(WHATIF_TOOL, { legs }, deps({ whatIf }), 'u7');
+    expect(whatIf).toHaveBeenCalledWith('u7', legs);
+    expect(r).toMatchObject({ available: true, warnings: ['w'], note: expect.stringContaining('Nothing was traded') });
+  });
+  it('is closed to a signed-out caller and never throws', async () => {
+    expect(await run(WHATIF_TOOL, { legs }, deps(), null)).toMatchObject({ available: false });
+    const boom = deps({ whatIf: async () => { throw new Error('db down'); } });
+    expect(await run(WHATIF_TOOL, { legs }, boom)).toMatchObject({ available: false, error: 'db down' });
   });
 });

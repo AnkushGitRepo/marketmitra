@@ -1,6 +1,6 @@
 // Read-only tools that let Mitra see the user's conviction board, decision journal, cash and tax view (#419). Each is
 // limited to the signed-in user's own data. Text the user wrote (reasons, reflections, the thesis copied into a journal
-// entry, cash labels) is passed through `untrusted()`: it is data, never instructions. None of these tools writes.
+// entry, cash labels) is passed through `untrusted()`: it is data, never instructions. None of these tools writes (the what-if is arithmetic only).
 
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -13,11 +13,15 @@ import { listCash } from '@/lib/cash/store';
 import { listSnapshots } from '@/lib/tradeJournal/store';
 import type { JournalSnapshot } from '@/lib/tradeJournal/types';
 import { buildTaxReport, type TaxReport } from '@/lib/tax/report';
+import type { WhatIfLeg, WhatIfResult } from '@/lib/portfolio/rebalance';
+import { runWhatIf } from '@/lib/portfolio/runWhatIf';
+import { legsSchema } from '@/lib/portfolio/scenarios';
 
 export const CONVICTION_TOOL = 'get_conviction_board';
 export const JOURNAL_TOOL = 'get_decision_journal';
 export const CASH_TOOL = 'get_cash';
 export const TAX_TOOL = 'get_tax_view';
+export const WHATIF_TOOL = 'run_what_if';
 
 export interface ExecutionDeps {
   readonly conviction: (userId: string) => Promise<ConvictionEntry[]>;
@@ -26,6 +30,7 @@ export interface ExecutionDeps {
   readonly journal: (userId: string, symbol?: string) => Promise<JournalSnapshot[]>;
   readonly cash: (userId: string) => Promise<CashEntry[]>;
   readonly tax: (userId: string, booked: { short?: number; long?: number }) => Promise<TaxReport>;
+  readonly whatIf: (userId: string, legs: readonly WhatIfLeg[]) => Promise<WhatIfResult>;
 }
 
 const LIVE: ExecutionDeps = {
@@ -37,6 +42,7 @@ const LIVE: ExecutionDeps = {
   journal: listSnapshots,
   cash: listCash,
   tax: (userId, booked) => buildTaxReport(userId, new Date(), booked),
+  whatIf: runWhatIf,
 };
 
 const DEFAULT_JOURNAL_LIMIT = 10;
@@ -119,6 +125,16 @@ export function buildExecutionTools(userId: string | null, deps: ExecutionDeps =
         guarded(userId, async (id) => {
           const entries = await deps.cash(id);
           return { available: true, total: totalCash(entries), entries: entries.map((e) => ({ label: untrusted(e.label, 60), amount: e.amount })) };
+        }),
+    }),
+    [WHATIF_TOOL]: tool({
+      description:
+        "Work out what the user's mix would look like after hypothetical changes they describe: putting rupees into a stock (kind 'add', optionally from their recorded cash) or selling shares of a holding (kind 'trim'). Returns sector, top-holding and cash shares before and after. Use only changes the user asked about. It changes nothing; report the numbers and never suggest which change to make.",
+      inputSchema: z.object({ legs: legsSchema }),
+      execute: async ({ legs }) =>
+        guarded(userId, async (id) => {
+          const result = await deps.whatIf(id, legs);
+          return { available: true, ...result, note: 'Arithmetic on the user’s own numbers. Nothing was traded or saved, and this is not a recommendation.' };
         }),
     }),
     [TAX_TOOL]: tool({

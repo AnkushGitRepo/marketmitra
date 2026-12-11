@@ -303,6 +303,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/portfolio/cash`, fill in a what-if, name it and save; reload, load it by name (the same before and after figures for the same holdings), then delete it.
 
+## 4ak. What-if through Mitra (#413)
+
+- [ ] Ask Mitra "what would my sector mix look like if I put ₹10,000 into TCS?": it answers with before and after figures that match the Cash page, and gives no advice.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

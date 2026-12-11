@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- You can now ask Mitra what your mix would look like after putting money into a stock or trimming a holding, and the same what-if is available through `POST /api/what-if/simulate`. (#413)
 - You can now save a what-if rebalance scenario under a name on the Cash page, load it again later and delete it; it is included in your data export. (#421)
 - A new **P/E level** alert tells you when a stock's trailing P/E is at or below the number you choose, from the Alerts page, a stock page, or a conviction board entry. Stocks with no earnings never trigger it. (#421)
 - Screener results now have a "+ Board" button on each company, so you can add it to your conviction board without opening its page. (#421)
