@@ -23,6 +23,7 @@ vi.mock('@/lib/conviction/store', () => ({ listEntries: vi.fn(async () => []) })
 vi.mock('@/lib/cash/store', () => ({ listCash: vi.fn(async () => []) }));
 vi.mock('@/lib/tradeJournal/store', () => ({ listSnapshots: vi.fn(async () => []) }));
 vi.mock('@/lib/tax/report', () => ({ buildTaxReport: vi.fn() }));
+vi.mock('@/lib/portfolio/runWhatIf', () => ({ runWhatIf: vi.fn() }));
 
 const retrieve = vi.fn<() => Promise<RetrievedChunk[] | null>>();
 vi.mock('@/lib/rag/retrieve', () => ({ retrieve: () => retrieve() }));

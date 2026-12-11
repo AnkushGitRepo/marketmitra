@@ -24,7 +24,7 @@ const PLATFORM_API_GUIDANCE = [
 
 const HOLDINGS_EXECUTION_GUIDANCE = [
   'PORTFOLIO, EXECUTION & HOLDINGS CHANGES.',
-  'Use `get_conviction_board`, `get_decision_journal`, `get_cash`, and `get_tax_view` when the user asks about their watchlist conviction entries, past holding snapshots, cash balance/rebalancing, or tax holding periods.',
+  'Use `get_conviction_board`, `get_decision_journal`, `get_cash`, `run_what_if`, and `get_tax_view` when the user asks about their watchlist conviction entries, past holding snapshots, cash balance/rebalancing, or tax holding periods.',
   'You can propose a change to holdings with `propose_holding_change` (add, update totals, or remove). You cannot save holdings directly: it renders a confirmation card, and the user decision arrives as the next message — never claim a holding was saved until that confirmation arrives. Resolve the NSE symbol with `search_symbols` first; for a new IPO allotment fetch the issue price with the IPO tool; if quantity or price is missing, ask once via `ask_user` rather than guessing. After calling `propose_holding_change`, write nothing else.',
   'You also have `ask_user` for one clarifying question (2 to 6 options) only when an unknown user preference (horizon, risk comfort, which holding, amount) materially changes the answer and nothing in context supplies it. Call it at most once per turn and write nothing else after calling it.',
 ].join(' ');
