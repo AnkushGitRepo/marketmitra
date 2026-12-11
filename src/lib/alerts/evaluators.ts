@@ -6,6 +6,7 @@ import type {
   CumulativeDrawdownParams,
   EvalResult,
   MarketSnapshot,
+  NavThresholdParams,
   PercentMoveParams,
   PortfolioMetrics,
   PortfolioPnlParams,
@@ -119,6 +120,12 @@ export function closeNSessionsAgo(
 export function evaluateValuationPe(params: ValuationPeParams, pe: number | null): EvalResult | null {
   if (pe === null || !(pe > 0)) return null;
   return { triggered: pe <= params.maxPe, observedValue: pe };
+}
+
+/** `nav` is null when the data service has none; the caller must skip then. */
+export function evaluateNavThreshold(params: NavThresholdParams, nav: number | null): EvalResult | null {
+  if (nav === null || !(nav > 0)) return null;
+  return { triggered: crosses(nav, params.direction, params.threshold), observedValue: nav };
 }
 
 export function evaluatePortfolioPnl(

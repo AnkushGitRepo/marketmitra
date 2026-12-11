@@ -25,6 +25,7 @@ const DAY_MS = 86_400_000;
 export function alertGroup(alert: Pick<Alert, 'type' | 'params'>): AlertGroupKey {
   switch (alert.type) {
     case 'price_threshold':
+    case 'nav_threshold':
       return (alert.params as { direction?: string }).direction === 'below' ? 'stop' : 'target';
     case 'trailing_stop':
     case 'cumulative_drawdown':

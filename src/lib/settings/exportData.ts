@@ -43,6 +43,8 @@ export interface ExportParts {
   readonly scenarios: readonly unknown[];
   /** Purchase lots the user entered: holding id to lots (#414). */
   readonly purchaseLots: Readonly<Record<string, unknown>>;
+  /** Conviction board entries (#411). */
+  readonly conviction: readonly unknown[];
   readonly conversations: ReadonlyArray<{ readonly conversation: unknown; readonly messages: readonly unknown[] }>;
   readonly preferences: unknown;
 }
@@ -68,6 +70,7 @@ export function buildExportDocument(parts: ExportParts, now: Date) {
     bookedGains: stripInternal(parts.bookedGains),
     scenarios: stripInternal(parts.scenarios),
     purchaseLots: stripInternal(parts.purchaseLots),
+    conviction: stripInternal(parts.conviction),
     conversations: stripInternal(parts.conversations),
     preferences: stripInternal(parts.preferences),
   };

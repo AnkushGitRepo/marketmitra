@@ -1194,7 +1194,7 @@
           "Alerts"
         ],
         "summary": "Create an alert (or upsert the IPO watch)",
-        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch | portfolio_rules | valuation_pe. `valuation_pe` takes `{ maxPe }` and fires when the stock's trailing P/E (on the last reported earnings) is at or below it; a stock with no earnings never fires. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200.",
+        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch | portfolio_rules | valuation_pe | nav_threshold. `valuation_pe` takes `{ maxPe }` and fires when the stock's trailing P/E (on the last reported earnings) is at or below it; a stock with no earnings never fires. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200. `nav_threshold` takes `{ schemeCode, fundName, direction, threshold }` with no symbol, and is checked against the stored daily NAV during market hours.",
         "security": [
           {
             "cookieAuth": []
@@ -10057,6 +10057,19 @@
                           "number",
                           "null"
                         ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "stock",
+                          "fund"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -10095,7 +10108,8 @@
                 "properties": {
                   "symbol": {
                     "type": "string",
-                    "maxLength": 30
+                    "maxLength": 30,
+                    "description": "NSE symbol, or the AMFI scheme code when kind is fund. A fund takes a NAV target and no maxPe."
                   },
                   "tag": {
                     "type": "string",
@@ -10143,6 +10157,14 @@
                     "exclusiveMinimum": 0,
                     "maximum": 1000,
                     "description": "Alert when the trailing P/E is at or below this. null clears it."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "stock",
+                      "fund"
+                    ],
+                    "default": "stock"
                   }
                 }
               },
@@ -10207,6 +10229,19 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "stock",
+                        "fund"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   }
                 }
@@ -10221,6 +10256,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "404": {
+            "description": "No such fund."
           }
         }
       }
@@ -10247,6 +10285,19 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stock",
+                "fund"
+              ],
+              "default": "stock"
             }
           }
         ],

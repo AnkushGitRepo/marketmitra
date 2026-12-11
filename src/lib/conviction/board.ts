@@ -1,11 +1,16 @@
 // Pure board logic for the conviction board (#411): distance to target and ordering. Prices come in as arguments,
 // so nothing here touches the network or the clock.
 
-import type { ConvictionTag, TargetDirection } from './schema';
+import type { ConvictionTag, EntryKind, TargetDirection } from './schema';
 
 export interface ConvictionEntry {
   id: string;
+  /** Absent means a stock. */
+  kind?: EntryKind;
+  /** NSE symbol, or the scheme code for a fund. */
   symbol: string;
+  /** The fund's name; absent for a stock. */
+  name?: string | null;
   tag: ConvictionTag;
   waitFor: string | null;
   targetPrice: number | null;
@@ -27,6 +32,9 @@ export interface BoardRow extends ConvictionEntry {
 export const NEAR_PCT = 5;
 
 const TAG_RANK: Record<ConvictionTag, number> = { high: 0, wait: 1, tracking: 2 };
+
+/** The key an entry's price is looked up by, so a scheme code can never read a stock's price. */
+export const entryKey = (e: { kind?: EntryKind; symbol: string }): string => (e.kind === 'fund' ? `fund:${e.symbol}` : e.symbol);
 
 export function targetReached(price: number, target: number, direction: TargetDirection): boolean {
   return direction === 'at_or_below' ? price <= target : price >= target;
@@ -62,7 +70,7 @@ export function buildBoard(
 ): BoardRow[] {
   return entries
     .map((entry, index) => {
-      const price = prices[entry.symbol] ?? null;
+      const price = prices[entryKey(entry)] ?? null;
       return { index, row: { ...entry, price, ...describeTarget(price, entry.targetPrice, entry.targetDirection) } };
     })
     .sort(

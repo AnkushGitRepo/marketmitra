@@ -10,7 +10,8 @@ export type AlertType =
   | 'ipo_watch'
   | 'ipo'
   | 'portfolio_rules'
-  | 'valuation_pe';
+  | 'valuation_pe'
+  | 'nav_threshold';
 
 /** Who/what created an alert — drives the "Mitra activity" audit trail and
  * lets the UI label auto-created guardrails differently from a user's own.
@@ -107,6 +108,15 @@ export interface ValuationPeParams {
   maxPe: number;
 }
 
+/** Notify when a mutual fund's stored daily NAV crosses a level (#421, ADR 0095). The fund is named here, not in
+ * `symbol`, which stays null so it is never quoted or linked as a stock. */
+export interface NavThresholdParams {
+  schemeCode: number;
+  fundName: string;
+  direction: 'above' | 'below';
+  threshold: number;
+}
+
 export type AlertParams =
   | ({ type: 'price_threshold' } & PriceThresholdParams)
   | ({ type: 'percent_move' } & PercentMoveParams)
@@ -117,7 +127,8 @@ export type AlertParams =
   | ({ type: 'ipo_watch' } & IpoWatchParams)
   | ({ type: 'ipo' } & IpoAlertParams)
   | ({ type: 'portfolio_rules' } & PortfolioRulesParams)
-  | ({ type: 'valuation_pe' } & ValuationPeParams);
+  | ({ type: 'valuation_pe' } & ValuationPeParams)
+  | ({ type: 'nav_threshold' } & NavThresholdParams);
 
 export interface Alert {
   id: string;

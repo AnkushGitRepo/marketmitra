@@ -4,6 +4,7 @@ import { listAlerts } from '@/lib/alerts/store';
 import { listHoldings } from '@/lib/holdings';
 import { listNotes } from '@/lib/notes/userNotes';
 import { listPurchaseDates } from '@/lib/tax/dates';
+import { listEntries } from '@/lib/conviction/store';
 import { listLots } from '@/lib/tax/lotStore';
 import { listBooked } from '@/lib/tax/bookedStore';
 import { listScenarios } from '@/lib/portfolio/scenarioStore';
@@ -26,7 +27,7 @@ export async function GET() {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   try {
-    const [holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, purchaseLots, preferences, convos] = await Promise.all([
+    const [holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, purchaseLots, conviction, preferences, convos] = await Promise.all([
       listHoldings(userId),
       listNotes(userId),
       liveMemoryStore.list(userId),
@@ -40,6 +41,7 @@ export async function GET() {
       listBooked(userId),
       listScenarios(userId),
       listLots(userId),
+      listEntries(userId),
       getPreferences(userId),
       listConversations(userId, undefined, MAX_CONVERSATIONS_PER_USER),
     ]);
@@ -47,7 +49,7 @@ export async function GET() {
       convos.map(async (conversation) => ({ conversation, messages: await loadMessages(userId, conversation.id) }))
     );
     const now = new Date();
-    return new Response(JSON.stringify(buildExportDocument({ holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, purchaseLots, conversations, preferences }, now), null, 2), {
+    return new Response(JSON.stringify(buildExportDocument({ holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, purchaseLots, conviction, conversations, preferences }, now), null, 2), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="${exportFilename(now)}"`,

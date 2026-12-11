@@ -6,7 +6,8 @@ import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { untrusted } from '@/lib/ai/untrusted';
 import { getQuotes } from '@/lib/dashboard/fundamentalsApi';
-import { buildBoard, type ConvictionEntry } from '@/lib/conviction/board';
+import { buildBoard, entryKey, type ConvictionEntry } from '@/lib/conviction/board';
+import { getFund } from '@/lib/funds/api';
 import { listEntries } from '@/lib/conviction/store';
 import { totalCash, type CashEntry } from '@/lib/cash/schema';
 import { listCash } from '@/lib/cash/store';
@@ -27,6 +28,8 @@ export interface ExecutionDeps {
   readonly conviction: (userId: string) => Promise<ConvictionEntry[]>;
   /** symbol -> last price for the symbols asked for; missing symbols are simply absent. */
   readonly prices: (symbols: string[]) => Promise<Record<string, number | undefined>>;
+  /** scheme code -> stored NAV; missing funds are simply absent. */
+  readonly navs?: (codes: string[]) => Promise<Record<string, number | undefined>>;
   readonly journal: (userId: string, symbol?: string) => Promise<JournalSnapshot[]>;
   readonly cash: (userId: string) => Promise<CashEntry[]>;
   readonly tax: (userId: string, booked: { short?: number; long?: number }) => Promise<TaxReport>;
@@ -39,6 +42,8 @@ const LIVE: ExecutionDeps = {
     const quotes = await getQuotes(symbols);
     return Object.fromEntries(quotes.flatMap((q) => (q.price === null ? [] : [[q.symbol.toUpperCase(), Number(q.price)] as const])));
   },
+  navs: async (codes) =>
+    Object.fromEntries(await Promise.all(codes.map(async (c) => [c, (await getFund(Number(c)))?.nav ?? undefined] as const))),
   journal: listSnapshots,
   cash: listCash,
   tax: (userId, booked) => buildTaxReport(userId, new Date(), booked),
@@ -88,17 +93,21 @@ export function buildExecutionTools(userId: string | null, deps: ExecutionDeps =
   return {
     [CONVICTION_TOOL]: tool({
       description:
-        "The user's conviction board: stocks they are watching with a conviction tag (high, tracking, wait), an optional target entry price with its direction, an optional P/E level (maxPe) to be told about, how far the live price is from it, and the id of a linked thesis note (read it with get_note). Use it when they ask what is on their board, what they are waiting for, or which targets are close. Read-only. Describe the numbers; do not tell the user to buy.",
+        "The user's conviction board: stocks and mutual funds (kind 'fund': symbol is the scheme code and the price is the daily NAV) they are watching with a conviction tag (high, tracking, wait), an optional target entry price with its direction, an optional P/E level (maxPe) to be told about, how far the live price is from it, and the id of a linked thesis note (read it with get_note). Use it when they ask what is on their board, what they are waiting for, or which targets are close. Read-only. Describe the numbers; do not tell the user to buy.",
       inputSchema: z.object({}),
       execute: async () =>
         guarded(userId, async (id) => {
           const entries = await deps.conviction(id);
-          const prices = entries.length > 0 ? await deps.prices(entries.map((e) => e.symbol)).catch(() => ({})) : {};
+          const stocks = entries.filter((e) => e.kind !== 'fund').map((e) => e.symbol);
+          const codes = entries.filter((e) => e.kind === 'fund').map((e) => e.symbol);
+          const quoted = stocks.length > 0 ? await deps.prices(stocks).catch(() => ({})) : {};
+          const navs = codes.length > 0 && deps.navs ? await deps.navs(codes).catch(() => ({})) : {};
+          const prices = { ...quoted, ...Object.fromEntries(Object.entries(navs).map(([c, nav]) => [entryKey({ kind: 'fund', symbol: c }), nav])) };
           return {
             available: true,
             total: entries.length,
             rows: buildBoard(entries, prices).map((r) => ({
-              symbol: r.symbol, tag: r.tag, waitingFor: r.waitFor ? untrusted(r.waitFor, 60) : null, targetPrice: r.targetPrice, targetDirection: r.targetDirection, maxPe: r.maxPe,
+              symbol: r.symbol, kind: r.kind ?? 'stock', name: r.name ?? null, tag: r.tag, waitingFor: r.waitFor ? untrusted(r.waitFor, 60) : null, targetPrice: r.targetPrice, targetDirection: r.targetDirection, maxPe: r.maxPe,
               price: r.price, state: r.state, distancePct: r.distancePct === null ? null : Number(r.distancePct.toFixed(1)), thesisNoteId: r.noteId,
             })),
           };

@@ -6,12 +6,15 @@ import { getDb } from '@/lib/mongodb';
 import { createAlert, deleteAlert, updateAlert } from '@/lib/alerts/store';
 import type { AlertParams, AlertType } from '@/lib/alerts/types';
 import type { ConvictionEntry } from './board';
-import { MAX_ENTRIES_PER_USER, type ConvictionInput, type ConvictionTag, type TargetDirection } from './schema';
-import { targetAlertNote, targetAlertParams, valuationAlertNote } from './targetAlert';
+import { MAX_ENTRIES_PER_USER, type ConvictionInput, type ConvictionTag, type EntryKind, type TargetDirection } from './schema';
+import { targetAlertNote, targetAlertParams, valuationAlertNote, navAlertNote } from './targetAlert';
 
 interface EntryDoc {
   _id: ObjectId;
   userId: string;
+  /** Both absent on stock entries saved before funds could be added. */
+  kind?: EntryKind | null;
+  name?: string | null;
   symbol: string;
   tag: ConvictionTag;
   waitFor: string | null;
@@ -29,6 +32,8 @@ interface EntryDoc {
 function toEntry(doc: EntryDoc): ConvictionEntry {
   return {
     id: doc._id.toString(),
+    kind: doc.kind ?? 'stock',
+    name: doc.name ?? null,
     symbol: doc.symbol,
     tag: doc.tag,
     waitFor: doc.waitFor,
@@ -58,7 +63,7 @@ interface WantedAlert {
 }
 
 /** Keeps one alert in step with a level on the entry. Returns the alert id to store, or null when there is none. */
-async function syncAlert(userId: string, symbol: string, alertId: string | null, wanted: WantedAlert | null): Promise<string | null> {
+async function syncAlert(userId: string, symbol: string | null, alertId: string | null, wanted: WantedAlert | null): Promise<string | null> {
   if (!wanted) {
     if (alertId) await deleteAlert(userId, alertId);
     return null;
@@ -74,14 +79,26 @@ async function syncAlert(userId: string, symbol: string, alertId: string | null,
   return created.id;
 }
 
+/** Matches one entry. A stock also matches entries saved before `kind` existed. */
+function entryFilter(userId: string, symbol: string, kind: EntryKind) {
+  const stockKinds: (EntryKind | null)[] = [null, 'stock'];
+  return { userId, symbol, kind: kind === 'stock' ? { $in: stockKinds } : kind };
+}
+
 /** Creates the entry, or updates the fields that were sent. Returns null when the per-user cap is hit. */
-export async function upsertEntry(userId: string, input: ConvictionInput): Promise<ConvictionEntry | null> {
+/** `name` is the fund's name, looked up by the caller. */
+export async function upsertEntry(userId: string, input: ConvictionInput & { name?: string }): Promise<ConvictionEntry | null> {
   const col = await collection();
-  const existing = await col.findOne({ userId, symbol: input.symbol });
+  const kind = input.kind ?? 'stock';
+  const filter = entryFilter(userId, input.symbol, kind);
+  const existing = await col.findOne(filter);
   if (!existing && (await col.countDocuments({ userId })) >= MAX_ENTRIES_PER_USER) return null;
 
   const tag = input.tag ?? existing?.tag ?? 'tracking';
+  const name = input.name ?? existing?.name ?? null;
   const next = {
+    kind,
+    name,
     tag,
     waitFor: tag === 'wait' ? (input.waitFor !== undefined ? input.waitFor || null : (existing?.waitFor ?? null)) : null,
     targetPrice: input.targetPrice !== undefined ? input.targetPrice : (existing?.targetPrice ?? null),
@@ -90,19 +107,21 @@ export async function upsertEntry(userId: string, input: ConvictionInput): Promi
     maxPe: input.maxPe !== undefined ? input.maxPe : (existing?.maxPe ?? null),
   };
   const { symbol } = input;
-  const alertId = await syncAlert(
-    userId,
-    symbol,
-    existing?.alertId ?? null,
-    next.targetPrice === null
+  const changed = next.targetPrice !== existing?.targetPrice || next.targetDirection !== existing?.targetDirection;
+  const level = next.targetPrice === null ? null : targetAlertParams(next.targetPrice, next.targetDirection);
+  const target: WantedAlert | null =
+    level === null
       ? null
-      : {
-          type: 'price_threshold',
-          params: targetAlertParams(next.targetPrice, next.targetDirection),
-          note: targetAlertNote(symbol, next.targetDirection),
-          changed: next.targetPrice !== existing?.targetPrice || next.targetDirection !== existing?.targetDirection,
-        }
-  );
+      : kind === 'fund'
+        ? {
+            type: 'nav_threshold',
+            params: { schemeCode: Number(symbol), fundName: name ?? symbol, ...level },
+            note: navAlertNote(name ?? symbol, next.targetDirection),
+            changed,
+          }
+        : { type: 'price_threshold', params: level, note: targetAlertNote(symbol, next.targetDirection), changed };
+  const alertSymbol = kind === 'fund' ? null : symbol;
+  const alertId = await syncAlert(userId, alertSymbol, existing?.alertId ?? null, target);
   const valuationAlertId = await syncAlert(
     userId,
     symbol,
@@ -114,16 +133,16 @@ export async function upsertEntry(userId: string, input: ConvictionInput): Promi
 
   const now = new Date();
   const doc = await col.findOneAndUpdate(
-    { userId, symbol: input.symbol },
+    filter,
     { $set: { ...next, alertId, valuationAlertId, updatedAt: now }, $setOnInsert: { _id: new ObjectId(), createdAt: now } },
     { upsert: true, returnDocument: 'after' }
   );
   return doc ? toEntry(doc) : null;
 }
 
-export async function deleteEntry(userId: string, symbol: string): Promise<boolean> {
+export async function deleteEntry(userId: string, symbol: string, kind: EntryKind = 'stock'): Promise<boolean> {
   const col = await collection();
-  const doc = await col.findOneAndDelete({ userId, symbol: symbol.trim().toUpperCase() });
+  const doc = await col.findOneAndDelete(entryFilter(userId, symbol.trim().toUpperCase(), kind));
   if (!doc) return false;
   for (const id of [doc.alertId, doc.valuationAlertId]) if (id) await deleteAlert(userId, id);
   return true;

@@ -14,6 +14,10 @@ export function valuationAlertNote(symbol: string): string {
   return `${TARGET_ALERT_NOTE_PREFIX}: ${symbol} P/E at or below your level`;
 }
 
+export function navAlertNote(name: string, direction: TargetDirection): string {
+  return `${TARGET_ALERT_NOTE_PREFIX}: ${name} NAV ${direction === 'at_or_below' ? 'at or below' : 'at or above'} your level`.slice(0, 200);
+}
+
 export function targetAlertNote(symbol: string, direction: TargetDirection): string {
   return `${TARGET_ALERT_NOTE_PREFIX}: ${symbol} ${direction === 'at_or_below' ? 'at or below' : 'at or above'} your entry price`;
 }

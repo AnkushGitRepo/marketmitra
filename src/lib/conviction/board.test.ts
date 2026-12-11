@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, describeTarget, describeValuation, targetReached, type ConvictionEntry } from './board';
+import { buildBoard, describeTarget, describeValuation, entryKey, targetReached, type ConvictionEntry } from './board';
 import { convictionInputSchema } from './schema';
 
 const entry = (over: Partial<ConvictionEntry>): ConvictionEntry => ({
@@ -66,5 +66,13 @@ describe('describeValuation', () => {
     expect(describeValuation(25, 20)).toBe('waiting');
     expect(describeValuation(null, 20)).toBe('no_pe');
     expect(describeValuation(undefined, 20)).toBe('no_pe');
+  });
+});
+
+describe('entryKey', () => {
+  it('keeps a fund code apart from a stock symbol', () => {
+    expect(entryKey({ symbol: 'TCS' })).toBe('TCS');
+    expect(entryKey({ kind: 'fund', symbol: '120503' })).toBe('fund:120503');
+    expect(buildBoard([entry({ kind: 'fund', symbol: '5', targetPrice: 10 })], { 'fund:5': 9, '5': 100 })[0]).toMatchObject({ price: 9, state: 'reached' });
   });
 });
