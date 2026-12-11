@@ -290,6 +290,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On a conviction entry whose target alert has fired, change only the tag and save: the alert on `/alerts` stays fired. Change the target price and save: it becomes active again.
 
+## 4ah. "+ Board" in Screener results (#421)
+
+- [ ] Signed in on `/screener`, press "+ Board" on a company not on the board: it becomes "✓ On board" and appears on Markets. Check desktop table and phone cards.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

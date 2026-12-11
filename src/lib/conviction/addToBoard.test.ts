@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addToBoard, loadBoardStatus } from './addToBoard';
+import { addToBoard, loadBoardStatus, loadBoardSymbols } from './addToBoard';
 
 function respond(body: unknown, ok = true) {
   return { ok, json: async () => body } as Response;
@@ -21,6 +21,16 @@ describe('loadBoardStatus', () => {
     expect(await loadBoardStatus('TCS')).toBe('unavailable');
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     expect(await loadBoardStatus('TCS')).toBe('unavailable');
+  });
+});
+
+describe('loadBoardSymbols', () => {
+  it('returns every symbol on the board from one request, or null when it cannot be read', async () => {
+    fetchMock.mockResolvedValueOnce(respond({ data: [{ symbol: 'TCS' }, { symbol: 'INFY' }] }));
+    expect(await loadBoardSymbols()).toEqual(new Set(['TCS', 'INFY']));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(respond({}, false));
+    expect(await loadBoardSymbols()).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@
 import type { RangeFieldKey, ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import { ResultCards } from '@/components/screener/ResultCards';
 import { ResultsTable, type SortState } from '@/components/screener/ResultsTable';
+import { useBoard } from '@/components/screener/useBoard';
 import { Pagination } from './Pagination';
 import styles from './page.module.css';
 
@@ -39,6 +40,8 @@ export function ScreenerResults({
   onPageSizeChange,
   onClear,
 }: ScreenerResultsProps) {
+  const board = useBoard();
+
   if (total === 0 && !loading) {
     return (
       <div className={styles.emptyCard}>
@@ -65,8 +68,9 @@ export function ScreenerResults({
         </a>
       </div>
 
-      <ResultsTable rows={rows} sort={sort} highlighted={highlighted} loading={loading} onSort={onSort} />
-      <ResultCards rows={rows} metrics={cardMetrics} highlighted={highlighted} loading={loading} />
+      {board.error ? <p className={styles.emptyText} role="alert">{board.error}</p> : null}
+      <ResultsTable rows={rows} sort={sort} highlighted={highlighted} loading={loading} onSort={onSort} board={board} />
+      <ResultCards rows={rows} metrics={cardMetrics} highlighted={highlighted} loading={loading} board={board} />
 
       <Pagination
         page={page}
