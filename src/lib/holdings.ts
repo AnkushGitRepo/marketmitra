@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { saveLots } from '@/lib/tax/lotStore';
 import { recordHoldingEvent } from '@/lib/tradeJournal/record';
 
 export interface Holding {
@@ -108,6 +109,8 @@ export async function deleteHolding(
   const col = await collection();
   const removed = await col.findOneAndDelete({ _id: new ObjectId(id), userId });
   if (!removed) return false;
+  // Purchase lots belong to the holding (#414). A failure leaves unused rows, which nothing reads.
+  await saveLots(userId, id, []).catch((err) => console.error('[holdings] could not remove lots', err));
   void recordHoldingEvent(userId, removed.symbol, { quantity: removed.quantity, avgPrice: removed.avgPrice }, null, options.reason);
   return true;
 }

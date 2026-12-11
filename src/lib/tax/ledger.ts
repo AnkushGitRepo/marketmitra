@@ -51,7 +51,7 @@ export interface HarvestPool {
 }
 
 export function harvestPool(lots: readonly LotTax[], bookedShort: number, bookedLong: number): HarvestPool {
-  const losing = lots.filter((l): l is LotTax & { term: Term; gain: number } => l.term !== null && l.gain !== null && l.gain < 0);
+  const losing = lots.filter((l): l is LotTax & { term: Term; gain: number } => l.term !== null && l.gain !== null && l.gain < 0 && !l.behindOlder);
   const shortLoss = sum(losing.filter((l) => l.term === 'short').map((l) => -l.gain));
   const longLoss = sum(losing.filter((l) => l.term === 'long').map((l) => -l.gain));
   return {
@@ -80,6 +80,8 @@ export function yearProgressPct(lot: LotTax): number | null {
 
 export type LotTag =
   | { readonly kind: 'date_missing' }
+  | { readonly kind: 'before_2018' }
+  | { readonly kind: 'behind_older' }
   | { readonly kind: 'loss'; readonly term: Term }
   | { readonly kind: 'long_term_soon'; readonly days: number }
   | { readonly kind: 'within_allowance' }
@@ -87,7 +89,9 @@ export type LotTag =
 
 /** The one note that fits a lot best. A loss wins, then a lot about to turn long term, then a long-term gain inside the allowance. */
 export function lotTag(lot: LotTax, allowance: AllowanceCard): LotTag {
+  if (lot.excluded) return { kind: 'before_2018' };
   if (lot.term === null || lot.gain === null) return { kind: 'date_missing' };
+  if (lot.behindOlder) return { kind: 'behind_older' };
   if (lot.gain < 0) return { kind: 'loss', term: lot.term };
   if (lot.term === 'short' && lot.daysToLongTerm !== null && lot.daysToLongTerm <= LONG_TERM_SOON_DAYS) return { kind: 'long_term_soon', days: lot.daysToLongTerm };
   if (lot.term === 'long' && lot.gain > 0 && allowance.booked + allowance.unrealised <= allowance.allowance) return { kind: 'within_allowance' };
