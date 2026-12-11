@@ -286,7 +286,7 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `GET /api/conviction`
 - **Purpose:** The conviction board: one entry per symbol (#411).
 - **Auth:** required; scoped to the owning user.
-- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId }]`.
+- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId, maxPe }]`. `maxPe` is a P/E level kept as its own `valuation_pe` alert (ADR 0093); `PUT` accepts it too, and `null` clears it.
 - **Errors:** `401` unauthenticated.
 
 ### `PUT /api/conviction`
