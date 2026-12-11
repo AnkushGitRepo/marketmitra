@@ -16,6 +16,7 @@ import type { StockSignals } from '@/lib/stock/signals';
 import { RangeBar } from '@/components/stock/RangeBar';
 import { StockChartPanel } from '@/components/stock/StockChartPanel';
 import { WatchlistButton } from '@/components/stock/WatchlistButton';
+import { ConvictionButton } from '@/components/stock/ConvictionButton';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import { usePageContext } from '@/lib/dashboard/PageContext';
 import { formatInr } from '@/lib/dashboard/format';
@@ -178,6 +179,7 @@ export function StockPageClient({
         </div>
         <div className={styles.actions}>
           <WatchlistButton symbol={symbol} />
+          <ConvictionButton symbol={symbol} />
           <button type="button" className={styles.setAlertButton} onClick={() => {
               setAlertCreated(false);
               setAlertOpen(true);
