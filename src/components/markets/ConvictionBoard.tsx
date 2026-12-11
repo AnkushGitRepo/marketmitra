@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { buildBoard, describeValuation, type BoardRow, type ConvictionEntry, type TargetState, type ValuationState } from '@/lib/conviction/board';
+import { buildBoard, describeValuation, entryKey, type BoardRow, type ConvictionEntry, type TargetState, type ValuationState } from '@/lib/conviction/board';
 import { CONVICTION_TAGS, MAX_WAIT_FOR, type ConvictionTag, type TargetDirection } from '@/lib/conviction/schema';
 import { formatInr } from '@/lib/dashboard/format';
 import styles from './ConvictionBoard.module.css';
@@ -14,6 +14,8 @@ interface ConvictionBoardProps {
   readonly prices: Readonly<Record<string, number | undefined>>;
   /** symbol -> trailing P/E, for the entries with a P/E level. */
   readonly pes: Readonly<Record<string, number | undefined>>;
+  /** entry key -> the date of a fund's NAV. */
+  readonly navDates: Readonly<Record<string, string | null>>;
   /** The user's notes, offered as the linked thesis. */
   readonly notes: readonly { id: string; title: string }[];
   /** Symbols from the user's watchlists and holdings, offered when adding. */
@@ -61,7 +63,7 @@ function distanceText(row: BoardRow): string {
   return `${row.distancePct.toFixed(1)}% away`;
 }
 
-export function ConvictionBoard({ entries, prices, pes, notes, suggestions }: ConvictionBoardProps) {
+export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggestions }: ConvictionBoardProps) {
   const router = useRouter();
   const rows = buildBoard(entries, prices);
   const [symbol, setSymbol] = useState('');
@@ -91,7 +93,8 @@ export function ConvictionBoard({ entries, prices, pes, notes, suggestions }: Co
 
   const remove = (row: BoardRow) =>
     run(async () => {
-      const res = await fetch(`/api/conviction/${encodeURIComponent(row.symbol)}`, { method: 'DELETE' }).catch(() => null);
+      const query = row.kind === 'fund' ? '?kind=fund' : '';
+      const res = await fetch(`/api/conviction/${encodeURIComponent(row.symbol)}${query}`, { method: 'DELETE' }).catch(() => null);
       return res?.ok ? null : 'Could not remove this entry.';
     });
 
@@ -126,7 +129,9 @@ export function ConvictionBoard({ entries, prices, pes, notes, suggestions }: Co
           {rows.map((row) => (
             <li key={row.id} className={styles.item} data-state={row.state}>
               <div className={styles.line}>
-                <Link href={`/stock/${encodeURIComponent(row.symbol)}`} className={styles.symbol}>{row.symbol}</Link>
+                <Link href={row.kind === 'fund' ? `/funds/${row.symbol}` : `/stock/${encodeURIComponent(row.symbol)}`} className={styles.symbol}>
+                  {row.kind === 'fund' ? (row.name ?? row.symbol) : row.symbol}
+                </Link>
                 <span className={styles.tag} data-tag={row.tag}>
                   {TAG_LABEL[row.tag]}{row.tag === 'wait' && row.waitFor ? `: ${row.waitFor}` : ''}
                 </span>
@@ -134,18 +139,19 @@ export function ConvictionBoard({ entries, prices, pes, notes, suggestions }: Co
                 <span className={styles.target}>{targetText(row)}</span>
                 <span className={styles.state} data-state={row.state}>{STATE_LABEL[row.state]} · {distanceText(row)}</span>
                 <span className={styles.actions}>
-                  <button type="button" className={styles.link} onClick={() => setEditing(editing === row.symbol ? null : row.symbol)}>
-                    {editing === row.symbol ? 'Close' : 'Edit'}
+                  <button type="button" className={styles.link} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
+                    {editing === entryKey(row) ? 'Close' : 'Edit'}
                   </button>
                   <button type="button" className={styles.danger} disabled={busy} onClick={() => remove(row)}>Remove</button>
                 </span>
               </div>
+              {row.kind === 'fund' ? <p className={styles.note}>Mutual fund · {navDates[entryKey(row)] ? `NAV dated ${navDates[entryKey(row)]}` : 'NAV not available'}</p> : null}
               {row.maxPe !== null ? <p className={styles.note}>{valuationText(row, pes[row.symbol])}</p> : null}
               {row.noteId && noteTitle(row.noteId) ? (
                 <p className={styles.note}>Thesis: <Link href={`/notes?note=${encodeURIComponent(row.noteId)}`}>{noteTitle(row.noteId)}</Link></p>
               ) : null}
-              {editing === row.symbol ? (
-                <EntryEditor row={row} notes={notes} busy={busy} onSave={(body) => run(() => save({ symbol: row.symbol, ...body })).then((ok) => ok && setEditing(null))} />
+              {editing === entryKey(row) ? (
+                <EntryEditor row={row} notes={notes} busy={busy} onSave={(body) => run(() => save({ kind: row.kind ?? 'stock', symbol: row.symbol, ...body })).then((ok) => ok && setEditing(null))} />
               ) : null}
             </li>
           ))}
@@ -204,20 +210,22 @@ function EntryEditor({ row, notes, busy, onSave }: EntryEditorProps) {
         </label>
       ) : null}
       <label className={styles.field}>
-        <span>Target entry price (₹)</span>
+        <span>{row.kind === 'fund' ? 'Target NAV (₹)' : 'Target entry price (₹)'}</span>
         <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="No target" aria-invalid={invalid} />
       </label>
       <label className={styles.field}>
-        <span>Alert when price is</span>
+        <span>{row.kind === 'fund' ? 'Alert when NAV is' : 'Alert when price is'}</span>
         <select value={direction} onChange={(e) => setDirection(e.target.value as TargetDirection)}>
           <option value="at_or_below">At or below the target</option>
           <option value="at_or_above">At or above the target</option>
         </select>
       </label>
-      <label className={styles.field}>
-        <span>Alert when P/E is at or below</span>
-        <input inputMode="decimal" value={pe} onChange={(e) => setPe(e.target.value)} placeholder="No level" aria-invalid={invalidPe} />
-      </label>
+      {row.kind === 'fund' ? null : (
+        <label className={styles.field}>
+          <span>Alert when P/E is at or below</span>
+          <input inputMode="decimal" value={pe} onChange={(e) => setPe(e.target.value)} placeholder="No level" aria-invalid={invalidPe} />
+        </label>
+      )}
       <label className={styles.field}>
         <span>Thesis note</span>
         <select value={noteId} onChange={(e) => setNoteId(e.target.value)}>

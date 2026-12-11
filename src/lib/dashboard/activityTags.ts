@@ -13,6 +13,7 @@ const ALERT_TYPE_TAGS: Record<string, string> = {
   cumulative_drawdown: 'DRAWDOWN',
   price_threshold: 'PRICE TARGET',
   valuation_pe: 'VALUATION',
+  nav_threshold: 'FUND NAV',
   percent_move: 'BIG MOVE',
   week52_breach: '52-WEEK',
   portfolio_pnl: 'PORTFOLIO',

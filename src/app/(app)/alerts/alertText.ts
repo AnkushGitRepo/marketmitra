@@ -7,6 +7,7 @@ import type {
   PercentMoveParams,
   PortfolioPnlParams,
   ValuationPeParams,
+  NavThresholdParams,
   PortfolioRulesParams,
   PriceThresholdParams,
   TrailingStopParams,
@@ -24,6 +25,7 @@ const ALERT_TYPE_LABELS: Record<Alert['type'], string> = {
   ipo: 'IPO',
   portfolio_rules: 'Portfolio rules',
   valuation_pe: 'P/E level',
+  nav_threshold: 'Fund NAV',
 };
 
 const IPO_TRIGGER_TEXT: Record<IpoAlertParams['trigger'], string> = {
@@ -62,6 +64,10 @@ export function describeAlert(alert: Alert): string {
         return `${alert.symbol} within ${p.withinPct}% of its 52-week ${p.edge}`;
       }
       return `${alert.symbol} hits a 52-week ${p.edge}`;
+    }
+    case 'nav_threshold': {
+      const p = alert.params as NavThresholdParams;
+      return `${p.fundName} NAV ${p.direction} ₹${p.threshold.toLocaleString('en-IN')}`;
     }
     case 'valuation_pe': {
       const p = alert.params as ValuationPeParams;

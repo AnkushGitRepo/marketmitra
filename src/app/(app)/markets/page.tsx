@@ -9,6 +9,8 @@ import { SectorPerformanceCard } from '@/components/markets/SectorPerformanceCar
 import { ConvictionBoard } from '@/components/markets/ConvictionBoard';
 import { WatchlistPanel } from '@/components/markets/WatchlistPanel';
 import { listEntries } from '@/lib/conviction/store';
+import { entryKey } from '@/lib/conviction/board';
+import { getFund } from '@/lib/funds/api';
 import { peFromRatios } from '@/lib/stock/pe';
 import { listNotes } from '@/lib/notes/userNotes';
 import { DataUnavailable } from '@/components/common/DataUnavailable';
@@ -88,7 +90,7 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
     new Set([
       ...watchlists.flatMap((w) => w.symbols),
       ...holdings.map((h) => h.symbol),
-      ...convictionEntries.map((e) => e.symbol),
+      ...convictionEntries.filter((e) => e.kind !== 'fund').map((e) => e.symbol),
     ])
   );
   const [indices, overview, quoteList, sparkEntries, hasKey, cachedPulse] = await Promise.all([
@@ -100,7 +102,15 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
     userId ? getCachedInsight('market', 'market', userId).catch(() => null) : Promise.resolve(null),
   ]);
   const quotes = Object.fromEntries(quoteList.map((q) => [q.symbol, q]));
-  const convictionPrices = Object.fromEntries(quoteList.map((q) => [q.symbol, q.price]));
+  // Funds on the board are priced by their stored daily NAV, never by a stock quote.
+  const boardFunds = await Promise.all(
+    convictionEntries.filter((e) => e.kind === 'fund').map(async (e) => ({ key: entryKey(e), fund: await getFund(Number(e.symbol)) }))
+  );
+  const convictionPrices = {
+    ...Object.fromEntries(quoteList.map((q) => [q.symbol, q.price])),
+    ...Object.fromEntries(boardFunds.map(({ key, fund }) => [key, fund?.nav ?? undefined])),
+  };
+  const navDates = Object.fromEntries(boardFunds.map(({ key, fund }) => [key, fund?.nav_date ?? null]));
   const convictionPes = Object.fromEntries(
     await Promise.all(
       convictionEntries
@@ -167,6 +177,7 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
             entries={convictionEntries}
             prices={convictionPrices}
             pes={convictionPes}
+            navDates={navDates}
             notes={userNotes.map((n) => ({ id: n.id, title: n.title }))}
             suggestions={allSymbols}
           />
