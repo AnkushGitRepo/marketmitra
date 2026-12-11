@@ -1,25 +1,20 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { AI_PROVIDER_IDS, PROVIDERS } from '@/lib/ai/providerCatalog';
-import { PROVIDER_LABELS } from '@/lib/ai/providers';
+import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
+import { AiKeyVaultCard } from './AiKeyVaultCard';
+import { ExperiencePanel } from './ExperiencePanel';
 import { MemoryPanel } from './MemoryPanel';
-import { ModelPicker } from './ModelPicker';
 import type { Preferences, PreferencesPatch } from '@/lib/preferences/schema';
-import type { AiProvider, AiSettingsView } from '@/lib/userSettings';
 import rowStyles from '@/app/(app)/settings/Settings.module.css';
 import styles from './AiPanel.module.css';
 
-type Test = { readonly state: 'idle' | 'running' } | { readonly state: 'ok'; readonly latencyMs: number } | { readonly state: 'fail'; readonly text: string };
-
 interface AiPanelProps {
-  readonly initialView: AiSettingsView | null;
+  readonly initialKeys: readonly UserAiKeyView[];
   readonly encConfigured: boolean;
   readonly prefs: Preferences;
   readonly onPrefs: (patch: PreferencesPatch) => void;
-  /** Unrestricted Mitra (ADR 0054) exists only on a local / self-host instance. */
   /** Local install, or a hosted admin: the Unrestricted Mitra setting is offered (ADR 0070). */
   readonly canUnrestricted: boolean;
 }
@@ -28,184 +23,12 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (nex
   return <button type="button" role="switch" aria-checked={checked} aria-label={label} className={rowStyles.switch} onClick={() => onChange(!checked)} />;
 }
 
-export function AiPanel({ initialView, encConfigured, prefs, onPrefs, canUnrestricted }: AiPanelProps) {
-  const router = useRouter();
-  const [view, setView] = useState(initialView);
+export function AiPanel({ initialKeys, encConfigured, prefs, onPrefs, canUnrestricted }: AiPanelProps) {
   const [confirmingUnrestricted, setConfirmingUnrestricted] = useState(false);
-  const [changing, setChanging] = useState(initialView === null);
-  const [provider, setProvider] = useState<AiProvider>(initialView?.provider ?? 'gemini');
-  const [apiKey, setApiKey] = useState('');
-  const [model, setModel] = useState(initialView?.model ?? '');
-  const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [test, setTest] = useState<Test>({ state: 'idle' });
-  const [confirmRemove, setConfirmRemove] = useState(false);
-
-  const save = async () => {
-    setError(null);
-    if (apiKey.trim().length < 10) {
-      setError('Paste your provider API key.');
-      return;
-    }
-    setBusy('save');
-    try {
-      const res = await fetch('/api/settings/ai', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider, apiKey: apiKey.trim(), model: model.trim() || undefined }),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(body?.error ?? 'Could not save the key.');
-        return;
-      }
-      setView(body.data);
-      setApiKey('');
-      setChanging(false);
-      setTest({ state: 'idle' });
-      router.refresh();
-    } catch {
-      setError('Could not reach the server. Try again.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const remove = async () => {
-    setConfirmRemove(false);
-    setBusy('delete');
-    try {
-      const res = await fetch('/api/settings/ai', { method: 'DELETE' });
-      if (!res.ok) {
-        setError('Could not remove the key. Try again.');
-        return;
-      }
-      setView(null);
-      setChanging(true);
-      setApiKey('');
-      setModel('');
-      setTest({ state: 'idle' });
-      router.refresh();
-    } catch {
-      setError('Could not reach the server. Try again.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const runTest = async () => {
-    setTest({ state: 'running' });
-    try {
-      const res = await fetch('/api/settings/ai/test', { method: 'POST' });
-      const body = (await res.json().catch(() => null)) as { success?: boolean; error?: string; data?: { latencyMs?: number } } | null;
-      if (res.ok && body?.success && typeof body.data?.latencyMs === 'number') setTest({ state: 'ok', latencyMs: body.data.latencyMs });
-      else setTest({ state: 'fail', text: body?.error === 'no_ai_key' ? 'No key is stored yet.' : (body?.error ?? 'The test failed.') });
-    } catch {
-      setTest({ state: 'fail', text: 'Could not reach the server. Try again.' });
-    }
-  };
 
   return (
     <div className={styles.root}>
-      <section className={styles.card} aria-label="AI connection">
-        <div className={styles.status}>
-          <span className={`${styles.badge} ${view ? styles.badgeOn : styles.badgeOff}`}>{view ? '● Connected' : '○ Not connected'}</span>
-          {view ? (
-            <p className={styles.statusText}>
-              {PROVIDER_LABELS[view.provider]} · {view.model ? view.model : 'default model'} · key <code>••••{view.keyHint}</code>
-            </p>
-          ) : (
-            <p className={styles.statusText}>Add your own provider key to use Mitra, insights and briefs. MarketMitra charges nothing for AI.</p>
-          )}
-        </div>
-
-        <p className={styles.trust}>
-          <span aria-hidden="true">🔒</span> Your key is encrypted at rest (AES-256-GCM) and used only on the server. After you save it, only its last four characters are
-          ever shown again.
-        </p>
-
-        {!encConfigured && (
-          <p className={styles.warn}>
-            This deployment has no <code>SETTINGS_ENC_KEY</code>, so a key can&rsquo;t be stored here. Set <code>AI_PROVIDER</code> / <code>AI_API_KEY</code> as environment
-            variables instead.
-          </p>
-        )}
-
-        {view && (
-          <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={() => void runTest()} disabled={test.state === 'running'}>
-              {test.state === 'running' ? 'Testing…' : 'Test connection'}
-            </button>
-            <button type="button" className={styles.secondary} onClick={() => setChanging((c) => !c)}>
-              {changing ? 'Cancel change' : 'Change key'}
-            </button>
-            <button type="button" className={styles.danger} onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
-              {busy === 'delete' ? 'Removing…' : 'Remove key'}
-            </button>
-          </div>
-        )}
-
-        {test.state === 'ok' && (
-          <p className={styles.ok} role="status">
-            ✓ Connection successful · {test.latencyMs} ms
-          </p>
-        )}
-        {test.state === 'fail' && (
-          <p className={styles.bad} role="alert">
-            ✕ {test.text}
-          </p>
-        )}
-
-        {changing && (
-          <div className={styles.form}>
-            <label className={styles.field}>
-              <span className={styles.label}>Provider</span>
-              <select
-                className={styles.input}
-                value={provider}
-                onChange={(e) => {
-                  // A model ID from one provider is meaningless for another: reset rather than submit a mismatch.
-                  setProvider(e.target.value as AiProvider);
-                  setModel('');
-                }}
-              >
-                {AI_PROVIDER_IDS.map((p) => (
-                  <option key={p} value={p}>
-                    {PROVIDER_LABELS[p]}
-                  </option>
-                ))}
-              </select>
-              <span className={styles.hint}>{PROVIDERS[provider].keyHint}</span>
-            </label>
-
-            <label className={styles.field}>
-              <span className={styles.label}>API key</span>
-              <input className={styles.input} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={view ? 'Paste the new key' : 'Paste your key'} />
-            </label>
-
-            <div className={styles.field}>
-              <span className={styles.label}>Model</span>
-              <ModelPicker provider={provider} apiKey={apiKey} value={model} onChange={setModel} />
-            </div>
-
-            {error && (
-              <p className={styles.bad} role="alert">
-                {error}
-              </p>
-            )}
-            <div className={styles.actions}>
-              <button type="button" className={styles.primary} onClick={() => void save()} disabled={busy !== null || !encConfigured}>
-                {busy === 'save' ? 'Testing key…' : 'Test & save'}
-              </button>
-            </div>
-          </div>
-        )}
-        {!changing && error && (
-          <p className={styles.bad} role="alert">
-            {error}
-          </p>
-        )}
-      </section>
+      <AiKeyVaultCard initialKeys={initialKeys} encConfigured={encConfigured} />
 
       <section className={styles.card} aria-label="What Mitra can do">
         <h3 className={styles.cardTitle}>Mitra permissions</h3>
@@ -232,6 +55,14 @@ export function AiPanel({ initialView, encConfigured, prefs, onPrefs, canUnrestr
             <Switch label="Mitra memory" checked={prefs.chat.memory} onChange={(v) => onPrefs({ chat: { memory: v } })} />
           </div>
           <MemoryPanel enabled={prefs.chat.memory} />
+          <div className={rowStyles.row}>
+            <div className={rowStyles.rowText}>
+              <p className={rowStyles.rowLabel}>Adaptive workflow learning</p>
+              <p className={rowStyles.rowHint}>Off by default. Lets Mitra learn reusable workflow, tool, and formatting habits from thumbs-down feedback, retries, or tool failures (capped at 5 reflection calls/day on your own key).</p>
+            </div>
+            <Switch label="Adaptive workflow learning" checked={prefs.chat.adaptiveLearning} onChange={(v) => onPrefs({ chat: { adaptiveLearning: v } })} />
+          </div>
+          <ExperiencePanel enabled={prefs.chat.adaptiveLearning} />
           <div className={rowStyles.row}>
             <div className={rowStyles.rowText}>
               <p className={rowStyles.rowLabel}>Web search</p>
@@ -275,16 +106,6 @@ export function AiPanel({ initialView, encConfigured, prefs, onPrefs, canUnrestr
           onPrefs({ chat: { unrestricted: true } });
         }}
         onCancel={() => setConfirmingUnrestricted(false)}
-      />
-
-      <ConfirmDialog
-        open={confirmRemove}
-        title="Remove your AI key?"
-        message="Mitra, insights and AI briefs stop working until you add a key again. You can add one any time."
-        confirmLabel="Remove key"
-        busy={busy === 'delete'}
-        onConfirm={() => void remove()}
-        onCancel={() => setConfirmRemove(false)}
       />
     </div>
   );

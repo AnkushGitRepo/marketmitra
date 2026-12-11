@@ -12,6 +12,9 @@
 
 /* ---- top toolbar ---- */
 .topbar {
+  position: relative;
+  /* Above the chart canvas and OHLC legend (z-index 10); the app header is 40. */
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -79,7 +82,7 @@
 }
 .menu {
   position: absolute;
-  z-index: 20;
+  z-index: 40;
   top: calc(100% + 6px);
   left: 0;
   width: 300px;
@@ -91,6 +94,10 @@
   padding: 8px;
   max-height: min(70vh, 560px);
   overflow-y: auto;
+}
+/* Indicators and Setups: short enough to sit on the chart before the page is scrolled (#505). */
+.menuCompact {
+  max-height: 280px;
 }
 .menuGroup {
   margin: 8px 8px 4px;
@@ -183,7 +190,7 @@
 }
 .legend {
   position: absolute;
-  z-index: 3;
+  z-index: 10;
   top: 8px;
   left: 10px;
   display: flex;

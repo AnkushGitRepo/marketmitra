@@ -208,6 +208,72 @@ Run after 4k, signed in with your own AI key.
 - [ ] Mitra answers questions about the board, the journal, cash and the tax view in the hosted chat, in the Mitra page and the drawer, with no buy or sell wording.
 - [ ] "Export my data" includes `tradeJournal`, `cash` and `purchaseDates`.
 
+## 4r. Precious metals (#446, #448, #450, #452, #454; ADR 0086, 0087)
+
+- [ ] `GET /api/commodities` in production returns four metals with prices and the ETF list; compare gold 24K per 10 g with the IBJA page by eye (within about 1% is expected; a larger gap means the duty or premium changed).
+- [ ] Markets, "Bullion & ETFs": cards, GST toggle, ratio, ETF table render; the banner shows the duty and the date last confirmed.
+- [ ] Portfolio, Metals: add, edit and remove a test entry (then delete it); the allocation chart gets a Precious metals slice and loses it again.
+- [ ] Mitra answers "what is 50 g of 24K gold worth" with an estimate and its basis (needs an AI key).
+- [ ] The monthly workflow `check-gold-duty.yml` appears under Actions and can be run once (workflow_dispatch); close the issue it opens.
+- [ ] Yahoo returns the futures and `USDINR=X` from the hosted region (the endpoint is unofficial).
+
+## 4s. Stock SIP simulator (#461, ADR 0088)
+
+- [ ] On `/stock/TCS` (and a younger listing such as `/stock/ETERNAL`), toggle `[ Price chart | SIP simulator ]`: `GET /api/stock/{ticker}/sip-history` returns 200 with split-adjusted closes and `^NSEI` benchmark.
+- [ ] Simulate `₹2,000/mo` on `TCS` (share price > ₹2,000): verify Month 1 buys `0` shares and rolls cash into Month 2 (`Shares accumulated` matches whole shares + non-zero `Uninvested cash`).
+- [ ] Toggle `Weekly`, `+10%/yr` step-up, `vs Nifty 50 SIP`, and `Stock price (right axis)`: verify stepped `Cumulative invested` line, right-hand price axis scale, hover readout, and `₹` masking toggle.
+
+## 4t. Stock SIP precomputed table (#462, ADR 0088)
+
+- [x] **Order matters:** Neon Postgres migrated to `b7e4d91a2c03` (`a8c3d1e5f740 → b7e4d91a2c03`) **before** deploying `services/fundamentals-api` revision `marketmitra-fundamentals-00009-d6h` (and routing traffic `--to-latest` on 2026-12-07).
+- [x] `.github/workflows/refresh-stock-sips.yml` dispatched manually (`47792611227` with `limit=25` in 21s; `47793240083` full run in 3m55s); `GET /screener/sip?min_market_cap=1000&min_avg_volume=50000` on Cloud Run returned `HTTP 200` with `X-Total-Count: 1307`.
+
+## 4u. Stock SIP screener & dashboard card (#463, ADR 0088)
+
+- [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`.
+- [ ] Visit `/dashboard` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: 0 console errors): verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile.
+
+## 4v. Mitra harness foundation (#478, ADR 0089)
+
+- [ ] On `/mitra`, send a question, verify streaming works cleanly, click `Helpful` and `Needs work` with an issue tag (`Wrong data` / `Tool error`) + optional note, reload the conversation, and confirm the saved rating persists and `POST /api/mitra/conversations/{id}/feedback` returns 200 (and 401 anonymously).
+- [ ] Inspect MongoDB `mitraTurnLedger` after a workspace `/mitra` turn and a floating-drawer turn: confirm `matchedPlaybooks`, `enabledToolGroups`, `stepsCount`, `toolCalls`, `latencyMs`, and `verification` are logged without any user prose or portfolio figures.
+- [ ] Delete the test conversation on `/mitra` and confirm its `mitraFeedback` rows are cleaned up cleanly.
+
+## 4w. Mitra online contrastive experience loop (#480, ADR 0090)
+
+- [ ] Confirm `Adaptive workflow learning` defaults to **off** in Settings > AI & Models for an untouched user and no `mitraReflectionUsage` / `mitraExperience` rows are created on thumbs-down while off.
+- [ ] Enable `Adaptive workflow learning`, send a `/mitra` query, mark `Needs work` with a note/tag, refresh Settings > AI & Models -> `ExperiencePanel`, and confirm at most one sanitized workflow/tool/format rule appears and the daily counter increments (`1 of 5`).
+- [ ] Test `Pause` / `Resume`, manual `Add` (verify trade advice or sensitive strings return `422`), `Delete`, and `Reset all`, plus verify `GET /api/settings/export` includes the `experience` array.
+- [ ] Send a turn with an attachment and rate it `Needs work`: confirm no experience rule is synthesized from the attachment turn (`hasAttachments` fence).
+
+## 4x. Public changelog page (#488)
+
+- [ ] Visit `/changelog` signed out and signed in on hosted Vercel: confirm it loads without Clerk redirect, displays `Unreleased` plus published releases (`v0.6.0`–`v0.2.0`), search/category filters work, footer `Changelog` points to `/changelog`, and `GET /api/changelog` returns 200 with bundled `CHANGELOG.md` data.
+
+## 4y. Public status page UptimeCard & 30-min probe (#490)
+
+- [ ] Visit `/status` signed out and signed in on hosted Vercel: confirm live component checks (`latencyMs`), `Infrastructure` vs `Scheduled jobs` paired with `30d daily` (30 daily bars) vs `24h (30m)` (48 half-hourly bars with zero horizontal scroll), 48-tick UTC strip in the day drawer, keyboard/pointer/touch bar magnification, and `GET /api/status` `history` (`recent24h` included) work cleanly with no raw error or `crons[].lastRun.message`/`meta` leakage (#312).
+- [ ] Verify `.github/workflows/status-check.yml` (`*/30 * * * *`) hits `POST /api/cron/status-check` with `CRON_SECRET` (`401` on bad token, `200` on valid token), updates `systemUptimeDays` (`slotRanks`), and surfaces `Infrastructure probe` under `Scheduled jobs` on `/status`.
+
+## 4z. Multi-key BYOK vault, Auto router, and `SKILL.md` system (#492–#496; ADR 0092)
+
+- [ ] On `Settings → AI & Models`, `/mitra`, and `/onboarding` (Step 3), confirm `NEXT_PUBLIC_LOGO_DEV_KEY` (`pk_...`) renders real Logo.dev brand icons via `https://img.logo.dev` (permitted by CSP `img-src`), existing keys migrated seamlessly into `AI Provider Key Vault`, onboarding Step 3 shows saved keys + provider pills, and Settings supports a second labeled key, priority reordering, enable/disable toggle, and per-key `Test`. (#493, #502)
+- [ ] On `/mitra`, verify `Auto` pill defaults cleanly, `Routed to <Model> · <Intent>` appears on assistant replies, and hitting `429` on key #1 fails over transparently to key #2 with `Rate-limited · resets in 15m` shown in Settings.
+- [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version.
+- [ ] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`.
+
+## 4aa. Chart toolbar menus open downward (#505)
+
+- [ ] On `/stock/TCS` (signed in), with the page at the top, open `Indicators`, `Setups`, `Candles`, the timeframe picker, and `Saved`. Each menu opens downward over the chart, not up over the stock header. `Indicators` and `Setups` scroll inside the chart area. The menus sit above the OHLC legend and under the app header.
+
+## 4ab. Mitra chat message actions (#504)
+
+- [ ] On `/mitra`, edit the last user message (Save & send keeps any attachment and replaces the following reply), copy a finished reply (no `<follow_ups>` text), click Redo on the latest reply (the new answer is not a repeat, and a thumbs-down is stored only if none existed), and use Listen / Stop on a finished reply. Reload and confirm the edited or redone thread persisted.
+
+## 4ac. Portfolio value chart with missing prices (#441)
+
+- [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

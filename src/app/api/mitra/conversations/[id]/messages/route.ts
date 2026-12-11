@@ -2,10 +2,15 @@ import { NextResponse } from 'next/server';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId, type UIMessage } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
-import { getUserAiConfig } from '@/lib/ai/userAiConfig';
+import {
+  candidateToAiConfig,
+  classifyTaskIntent,
+  createFailoverUIMessageStream,
+  resolveModelCandidates,
+  type RoutedCandidate,
+} from '@/lib/ai/modelRouter';
 import { streamChat } from '@/lib/ai/generate';
-import { MITRA_WORKSPACE_SYSTEM, NOTES_PROMPT, MEMORY_PROMPT, RICH_REPLIES_PROMPT, WEB_SEARCH_PROMPT } from '@/lib/ai/prompts';
-import { promptForMode, selectPromptMode } from '@/lib/ai/promptMode';
+import { selectPromptMode } from '@/lib/ai/promptMode';
 import { canUsePrivilegedModes } from '@/lib/auth/privilegedModes';
 import { buildA2uiTools } from '@/lib/ai/a2uiTools';
 import { buildAskUserTools, buildChatTools } from '@/lib/ai/chatTools';
@@ -19,9 +24,9 @@ import { supportsKind, unsupportedReason } from '@/lib/mitra-chat/attachments';
 import { ASK_USER_TOOL, hasReplyContent } from '@/lib/mitra-chat/askUser';
 import { stopWhenCardShown } from '@/lib/mitra-chat/holdingProposal';
 import { buildHoldingProposalTools } from '@/lib/ai/holdingProposalTool';
-import { appendMessages, getConversation, loadMessages, saveSummary } from '@/lib/mitra-chat/conversations';
+import { appendMessages, getConversation, loadMessages, saveSummary, truncateFromMessage } from '@/lib/mitra-chat/conversations';
 import { getFileStore } from '@/lib/mitra-chat/gridFsFileStore';
-import { isRetryOfLast, sanitizeUserMessage } from '@/lib/mitra-chat/messageInput';
+import { isRetryOfLast, parseMessageTurnAction, sanitizeUserMessage } from '@/lib/mitra-chat/messageInput';
 import { prepareModelMessages } from '@/lib/mitra-chat/prepareMessages';
 import { summariseSlice } from '@/lib/mitra-chat/summarize';
 import { buildNotesContext } from '@/lib/mitra-chat/notesContext';
@@ -31,6 +36,29 @@ import { buildMemoryTools } from '@/lib/mitra-chat/memory/tools';
 import { listNoteSummaries } from '@/lib/mitra-chat/notesList';
 import { listNotes } from '@/lib/notes/userNotes';
 import { planWindow } from '@/lib/mitra-chat/window';
+import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
+import { buildExperienceContext } from '@/lib/mitra-harness/experience/context';
+import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector';
+import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
+import { buildTurnLedgerEntry, extractToolOutcomes, recordTurnLedger } from '@/lib/mitra-harness/ledger';
+import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
+import { liveFeedbackStore } from '@/lib/mitra-harness/feedbackStore';
+import {
+  REDO_TEMPERATURE,
+  buildRedoPromptContext,
+  buildSessionDislikeHint,
+  formatRedoReflectionSummary,
+} from '@/lib/mitra-harness/redo';
+import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
+import { verifyFromParts } from '@/lib/mitra-harness/verify';
+import {
+  buildSkillIndexPrompt,
+  extractLeadingSlashCommand,
+  formatActivatedSkillPrompt,
+} from '@/lib/mitra-skills/skillFormat';
+import { stopWhenSkillProposed } from '@/lib/mitra-skills/skillProposal';
+import { listMergedSkills } from '@/lib/mitra-skills/skillStore';
+import { buildSkillTools } from '@/lib/mitra-skills/skillTools';
 
 export const dynamic = 'force-dynamic';
 // A tool-calling turn plus an occasional summarisation can take several round-trips.
@@ -38,10 +66,6 @@ export const maxDuration = 120;
 
 const MAX_TOOL_STEPS = 9;
 const MAX_OUTPUT_TOKENS = 4096;
-
-// Tools that change the user's data. They are withheld on any turn where an attachment is in play,
-// so text hidden inside a document cannot talk the model into editing alerts (prompt injection).
-const WRITE_TOOLS = ['create_alert', 'update_alert_params', 'set_alert_status'] as const;
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -72,33 +96,140 @@ async function handleMessage(request: Request, ctx?: unknown) {
   if (!userId) return err('Not authenticated', 401);
   const { id } = await (ctx as Ctx).params;
 
-  const body = (await request.json().catch(() => null)) as { message?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    message?: unknown;
+    modelSelection?: unknown;
+    activeSlashCommand?: unknown;
+    mode?: unknown;
+    targetMessageId?: unknown;
+  } | null;
   if (!body) return err('Invalid request', 422);
+
+  const action = parseMessageTurnAction({ mode: body.mode, targetMessageId: body.targetMessageId });
+  if (!action.ok) return err(action.error, 422);
+
+  const modelSelection = typeof body.modelSelection === 'string' ? body.modelSelection.trim() : 'auto';
+  const activeSlashCommand = typeof body.activeSlashCommand === 'string' ? body.activeSlashCommand.trim() : undefined;
 
   const conversation = await getConversation(userId, id);
   if (!conversation) return err('Conversation not found', 404);
-
-  // The caller's own key (or the self-host env key) — never the operator's (ADR 0018 §2).
-  const aiConfig = await getUserAiConfig(userId);
-  if (!aiConfig) return err('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
 
   const store = getFileStore();
   const incoming = await sanitizeUserMessage(body.message, { userId, conversationId: id, store });
   if (!incoming.ok) return err(incoming.error, incoming.status);
 
-  const reason = unsupportedReason(aiConfig, incoming.kinds);
-  if (reason) return err('attachment_unsupported', 422, { hint: reason });
+  const userText = textOf(incoming.message);
+  const slashTrigger = extractLeadingSlashCommand(userText);
+  const resolvedSlashCommand = slashTrigger?.command ?? activeSlashCommand;
+  const intent = classifyTaskIntent(userText, resolvedSlashCommand);
+  const requiresFiles = incoming.kinds.some((k) => k !== 'text');
+
+  // The caller's own keys (or self-host env key) — never the hosted operator's (ADR 0018 §2).
+  const candidates = await resolveModelCandidates(userId, {
+    selection: modelSelection,
+    intent,
+    requiresFiles,
+  });
+  if (candidates.length === 0) {
+    if (requiresFiles) {
+      const anyCandidates = await resolveModelCandidates(userId, {
+        selection: modelSelection,
+        intent,
+        requiresFiles: false,
+      });
+      if (anyCandidates.length > 0) {
+        const reason = unsupportedReason(candidateToAiConfig(anyCandidates[0]), incoming.kinds);
+        if (reason) return err('attachment_unsupported', 422, { hint: reason });
+      }
+    }
+    return err('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
+  }
+  const primaryConfig = candidateToAiConfig(candidates[0]);
 
   const history = await loadMessages(userId, id);
-  // A client retry (after a provider error) resends the already-stored last user turn.
-  const retry = isRetryOfLast(history, incoming.message);
-  if (!retry && !(await appendMessages(userId, id, [incoming.message]))) {
-    return err('This conversation is full. Start a new chat.', 409);
-  }
-  await store.markAttached(userId, incoming.fileIds);
-  const all = retry ? [...history] : [...history, incoming.message];
+  let all: UIMessage[];
+  let retry = false;
+  let isRedo = false;
+  let summarizedThrough = conversation.summarizedThrough;
+  let rejectedAssistantText = '';
+  let rejectedToolNames: string[] = [];
+  let rejectedReflectionSummary: string | null = null;
 
-  const userText = textOf(incoming.message);
+  if (action.mode === 'edit') {
+    const editTargetId = action.targetMessageId ?? incoming.message.id;
+    if (editTargetId !== incoming.message.id) {
+      return err('Edited message id does not match target message.', 422);
+    }
+    const truncated = await truncateFromMessage(userId, id, editTargetId, {
+      expectedRole: 'user',
+      mustBeLastOfRole: true,
+    });
+    if (!truncated) {
+      return err('Only the last user message can be edited.', 409);
+    }
+    if (!(await appendMessages(userId, id, [incoming.message]))) {
+      return err('This conversation is full. Start a new chat.', 409);
+    }
+    await store.markAttached(userId, incoming.fileIds);
+    all = [...truncated.remaining, incoming.message];
+    summarizedThrough = Math.min(summarizedThrough, truncated.remaining.length);
+  } else if (action.mode === 'redo') {
+    const lastMsg = history.at(-1);
+    const prevUser = history.at(-2);
+    if (
+      history.length < 2 ||
+      lastMsg?.role !== 'assistant' ||
+      (action.targetMessageId && lastMsg.id !== action.targetMessageId) ||
+      prevUser?.role !== 'user' ||
+      prevUser.id !== incoming.message.id
+    ) {
+      return err('Only the latest assistant response can be regenerated.', 409);
+    }
+    rejectedAssistantText = textOf(lastMsg);
+    const priorToolOutcomes = extractToolOutcomes(lastMsg.parts);
+    rejectedToolNames = priorToolOutcomes.map((t) => t.name);
+    const priorVerification = verifyFromParts(lastMsg.parts, {
+      promptMode: 'guarded',
+      toolCalls: priorToolOutcomes,
+      stepsCount: Math.max(1, priorToolOutcomes.length),
+      maxSteps: MAX_TOOL_STEPS,
+      aborted: false,
+    });
+    rejectedReflectionSummary = formatRedoReflectionSummary({
+      previousReplyText: rejectedAssistantText,
+      toolCalls: priorToolOutcomes,
+      verificationIssues: priorVerification.issues.map((i) => i.detail),
+    });
+
+    const truncated = await truncateFromMessage(userId, id, lastMsg.id, {
+      expectedRole: 'assistant',
+      mustBeLastOfRole: true,
+    });
+    if (!truncated) {
+      return err('Only the latest assistant response can be regenerated.', 409);
+    }
+    // Implicitly record dissatisfaction when the user clicks Redo without overwriting explicit feedback.
+    void liveFeedbackStore
+      .upsertIfMissing?.(userId, id, {
+        messageId: lastMsg.id,
+        rating: 'down',
+        tags: [],
+        note: 'Regenerated via Redo',
+      })
+      .catch(() => false);
+    all = truncated.remaining;
+    summarizedThrough = Math.min(summarizedThrough, truncated.remaining.length);
+    isRedo = true;
+  } else {
+    // A client retry (after a provider error) resends the already-stored last user turn.
+    retry = isRetryOfLast(history, incoming.message);
+    if (!retry && !(await appendMessages(userId, id, [incoming.message]))) {
+      return err('This conversation is full. Start a new chat.', 409);
+    }
+    await store.markAttached(userId, incoming.fileIds);
+    all = retry ? [...history] : [...history, incoming.message];
+  }
+
   const advisor = await prepareAdvisorChat(userId, userText, new Date()).catch(() => null);
   if (advisor?.blockedReply) {
     await appendMessages(userId, id, [{ id: generateId(), role: 'assistant', parts: [{ type: 'text', text: advisor.blockedReply }] }]);
@@ -107,12 +238,12 @@ async function handleMessage(request: Request, ctx?: unknown) {
 
   // Context window: newest messages verbatim, older ones folded into a stored summary.
   // If summarising fails, keep the gap verbatim rather than silently forgetting it.
-  const plan = planWindow(all, conversation.summarizedThrough);
+  const plan = planWindow(all, summarizedThrough);
   let summary = conversation.summary;
   let keepFrom = plan.keepFrom;
   const { from, to } = plan.unsummarized;
   if (to > from) {
-    const folded = await summariseSlice(aiConfig, summary, all.slice(from, to));
+    const folded = await summariseSlice(primaryConfig, summary, all.slice(from, to));
     if (folded === null) {
       keepFrom = from;
     } else {
@@ -126,76 +257,168 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const prepared = await prepareModelMessages(all.slice(keepFrom), {
     store,
     userId,
-    canRead: (kind) => (retry ? kind === 'text' : supportsKind(aiConfig, kind)),
+    canRead: (kind) => (retry ? kind === 'text' : supportsKind(primaryConfig, kind)),
   });
   const hasAttachments = all.slice(keepFrom).some((m) => m.parts.some((p) => p.type === 'file'));
 
   const prefs = await getPreferences(userId);
+  const advisorToolsOnly = Boolean(advisor?.advisorToolsOnly);
   // Web search (#401): off when the user switched it off, in advisor-only mode (fixed tool set), and while a file is attached (a file's text must
   // not be able to steer the model into searching or opening addresses).
-  const canSearchWeb = prefs.chat.webSearch && !hasAttachments && !advisor?.advisorToolsOnly;
+  const canSearchWeb = prefs.chat.webSearch && !hasAttachments && !advisorToolsOnly;
   // Memory (#402): used unless switched off or in advisor-only mode; Mitra can only save or delete while no file is attached, and a memory must be
   // supported by words the user typed (their own text messages, never a file's content).
-  const memoryOn = prefs.chat.memory && !advisor?.advisorToolsOnly;
+  const memoryOn = prefs.chat.memory && !advisorToolsOnly;
   const canWriteMemory = memoryOn && !hasAttachments;
-  const memoryContext = memoryOn ? await buildMemoryContext(userId) : '';
+  const adaptiveLearningOn = prefs.chat.adaptiveLearning && !advisorToolsOnly;
   const userTexts = all.filter((m) => m.role === 'user').slice(-5).map(textOf);
-  const context = await buildPortfolioContext(userId).catch(() => '');
   // The user's notes are read on every question, not only when the model decides to search (#400). The user's own recent messages are
   // searched for stock tickers, so a note about a stock they just named is surfaced.
   const recentUserText = all.filter((m) => m.role === 'user').slice(-3).map(textOf).join('\n');
-  const notesContext = await buildNotesContext({ userId, query: userText, recentText: recentUserText });
-  const system = [
-    // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
-    promptForMode(MITRA_WORKSPACE_SYSTEM, selectPromptMode({ hosted: !canUsePrivilegedModes(userId), unrestricted: prefs.chat.unrestricted })),
-    prefs.chat.richReplies && !advisor?.advisorToolsOnly ? RICH_REPLIES_PROMPT : '',
-    prefs.chat.platformAccess ? `--- PLATFORM API (call_platform_api, read-only GET) ---\n${PLATFORM_CATALOG_TEXT}` : '',
-    `--- PORTFOLIO CONTEXT ---\n${context}`,
-    notesContext ? `${NOTES_PROMPT}\n\n${notesContext}` : '',
-    canSearchWeb ? WEB_SEARCH_PROMPT : '',
-    memoryOn ? `${MEMORY_PROMPT(canWriteMemory)}\n\n${memoryContext || '--- WHAT THE USER HAS TOLD YOU BEFORE ---\nNothing saved yet.'}` : '',
-    summary ? `--- EARLIER IN THIS CONVERSATION (summary) ---\n${summary}` : '',
-    advisor ? advisor.systemAddendum : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-  const baseTools = Object.fromEntries(
-    Object.entries(buildChatTools(userId)).filter(([name]) => !(hasAttachments && (WRITE_TOOLS as readonly string[]).includes(name)))
-  );
-  // Settings > Mitra chat can switch platform data access off; the tool is then not offered at all.
-  const platformTools = !prefs.chat.platformAccess ? {} : buildPlatformApiTools({ origin: new URL(request.url).origin, cookie: request.headers.get('cookie') });
-  const tools = advisor
-    ? advisor.advisorToolsOnly
-      ? advisor.tools
-      : { ...baseTools, ...platformTools, ...advisor.tools }
-    : { ...baseTools, ...platformTools };
-  // The question card is offered everywhere except the advisor-only mode, whose tool set is fixed on purpose.
-  const canAsk = !advisor?.advisorToolsOnly;
-  const canShowCards = prefs.chat.richReplies && !advisor?.advisorToolsOnly;
-  const allTools = {
-    ...tools,
-    ...(canAsk ? buildAskUserTools() : {}),
-    // Proposes a holding change for the user to confirm on a card; with files attached it is withheld, like the alert write tools.
-    ...(canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : {}),
-    ...(canSearchWeb ? buildChatWebTools({ userText }) : {}),
-    ...(canWriteMemory ? buildMemoryTools({ userId, userTexts }) : {}),
-    ...(canShowCards ? buildA2uiTools(() => getEnrichedHoldings(userId), async (filter) => listNoteSummaries(await listNotes(userId), filter)) : {}),
-  };
+  const [memoryContext, context, notesContext, experienceContext, mergedSkills, feedbackList] = await Promise.all([
+    memoryOn ? buildMemoryContext(userId) : Promise.resolve(''),
+    buildPortfolioContext(userId).catch(() => ''),
+    buildNotesContext({ userId, query: userText, recentText: recentUserText }),
+    adaptiveLearningOn ? buildExperienceContext(userId, userText) : Promise.resolve(''),
+    !advisorToolsOnly ? listMergedSkills(userId).catch(() => []) : Promise.resolve([]),
+    liveFeedbackStore.listByConversation(userId, id).catch(() => []),
+  ]);
+  const dislikeCount = feedbackList.filter((f) => f.rating === 'down').length;
+  const redoContext = isRedo
+    ? buildRedoPromptContext({ previousReplyText: rejectedAssistantText, previousToolNames: rejectedToolNames })
+    : '';
+  const sessionFeedbackHint = !isRedo ? buildSessionDislikeHint(dislikeCount) : '';
+  const skillIndexContext = !advisorToolsOnly ? buildSkillIndexPrompt(mergedSkills) : '';
+  const activatedSkill =
+    !advisorToolsOnly && resolvedSlashCommand
+      ? mergedSkills.find((s) => s.enabled && s.slashCommand?.toLowerCase() === resolvedSlashCommand.toLowerCase()) ?? null
+      : null;
+  const activeSkillContext = activatedSkill ? formatActivatedSkillPrompt(activatedSkill) : '';
+  const canAsk = !advisorToolsOnly;
+  const canShowCards = prefs.chat.richReplies && !advisorToolsOnly;
+
+  const toolSurface = resolveToolSurface({
+    surface: 'workspace',
+    hasAttachments,
+    advisorToolsOnly,
+    platformAccess: prefs.chat.platformAccess,
+    canSearchWeb,
+    canWriteMemory,
+    canShowCards,
+    baseTools: buildChatTools(userId),
+    platformTools: prefs.chat.platformAccess
+      ? buildPlatformApiTools({ origin: new URL(request.url).origin, cookie: request.headers.get('cookie') })
+      : undefined,
+    askUserTools: canAsk ? buildAskUserTools() : undefined,
+    holdingProposalTools: canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : undefined,
+    skillTools: !advisorToolsOnly ? buildSkillTools({ userId, allowWriteProposals: !hasAttachments }) : undefined,
+    webTools: canSearchWeb ? buildChatWebTools({ userText }) : undefined,
+    memoryTools: canWriteMemory ? buildMemoryTools({ userId, userTexts }) : undefined,
+    a2uiTools: canShowCards
+      ? buildA2uiTools(() => getEnrichedHoldings(userId), async (filter) => listNoteSummaries(await listNotes(userId), filter))
+      : undefined,
+    advisorTools: advisor?.tools,
+  });
+
+  // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
+  const promptMode = selectPromptMode({ hosted: !canUsePrivilegedModes(userId), unrestricted: prefs.chat.unrestricted });
+  const composed = composeMitraPrompt({
+    surface: 'workspace',
+    promptMode,
+    userText,
+    recentUserText,
+    hasAttachments,
+    hasNotes: notesContext.length > 0,
+    canSearchWeb,
+    platformAccess: prefs.chat.platformAccess,
+    canShowCards,
+    memoryOn,
+    canWriteMemory,
+    advisorToolsOnly,
+    platformCatalogText: PLATFORM_CATALOG_TEXT,
+    portfolioContext: context,
+    notesContext,
+    memoryContext,
+    experienceContext,
+    skillIndexContext,
+    activeSkillContext,
+    summary,
+    advisorAddendum: advisor?.systemAddendum,
+    withheldReasons: toolSurface.withheldReasons,
+    sessionFeedbackHint,
+    redoContext,
+  });
+
   // With the tools, a card from an earlier turn reaches the model as its text summary, not as the full layout.
-  const modelMessages = await convertToModelMessages(prepared, { tools: allTools });
+  const modelMessages = await convertToModelMessages(prepared, { tools: toolSurface.tools });
+  const turnStartedAt = Date.now();
+  let stepsCompleted = 0;
+  let usedCandidate: RoutedCandidate = candidates[0];
 
   try {
-    const result = streamChat(aiConfig, system, modelMessages, {
-      tools: allTools,
-      maxSteps: MAX_TOOL_STEPS,
-      ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown] } : {}),
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-    });
-    // Run to completion (and persist) even if the client disconnects mid-stream.
-    void result.consumeStream();
-    return result.toUIMessageStreamResponse({
+    const stream = createFailoverUIMessageStream({
+      userId,
+      candidates,
       originalMessages: all,
+      generateId,
+      onCandidateUsed: (candidate) => {
+        usedCandidate = candidate;
+      },
+      run: (candidate) => {
+        stepsCompleted = 0;
+        return streamChat(candidateToAiConfig(candidate), composed.system, modelMessages, {
+          tools: toolSurface.tools,
+          maxSteps: MAX_TOOL_STEPS,
+          ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown, stopWhenSkillProposed] } : {}),
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          ...(isRedo ? { temperature: REDO_TEMPERATURE } : {}),
+          onStepEnd: () => {
+            stepsCompleted += 1;
+          },
+          onFinish: ({ stepsCount }) => {
+            if (typeof stepsCount === 'number' && stepsCount > stepsCompleted) {
+              stepsCompleted = stepsCount;
+            }
+          },
+        });
+      },
       onEnd: async ({ responseMessage, isAborted, finishReason }) => {
+        const toolCalls = extractToolOutcomes(responseMessage.parts);
+        const verification = verifyFromParts(responseMessage.parts, {
+          promptMode: composed.promptMode,
+          toolCalls,
+          stepsCount: Math.max(stepsCompleted, toolCalls.length > 0 ? 1 : 0),
+          maxSteps: MAX_TOOL_STEPS,
+          aborted: isAborted,
+        });
+        if (!verification.passed) {
+          const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
+          void logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` });
+        }
+        void recordTurnLedger(
+          buildTurnLedgerEntry({
+            userId,
+            surface: 'workspace',
+            conversationId: id,
+            messageId: responseMessage.id || null,
+            provider: usedCandidate.provider,
+            model: usedCandidate.model,
+            promptMode: composed.promptMode,
+            hasAttachments,
+            matchedPlaybooks: composed.matchedPlaybooks,
+            enabledToolGroups: toolSurface.enabledGroups,
+            stepsCount: Math.max(stepsCompleted, 1),
+            maxSteps: MAX_TOOL_STEPS,
+            toolCalls,
+            retried: retry || isRedo,
+            aborted: isAborted,
+            finishReason: finishReason ?? null,
+            latencyMs: Date.now() - turnStartedAt,
+            verification,
+          }),
+          liveTurnLedgerStore
+        );
+
         // Only a completed reply is stored: a partial one would make a client retry look like a new turn.
         try {
           if (isAborted || finishReason === 'error' || !hasReplyContent(responseMessage.parts)) return;
@@ -205,13 +428,36 @@ async function handleMessage(request: Request, ctx?: unknown) {
           const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
           void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat save failed: ${detail.slice(0, 400)}` });
         }
-      },
-      onError: (error) => {
-        const detail = error instanceof Error ? error.message : String(error);
-        void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat stream failed: ${detail.slice(0, 400)}` });
-        return 'The AI provider returned an error. Check your key and model in Settings, then try again.';
+
+        const stepsUsed = Math.max(stepsCompleted, 1);
+        const toolErrorCount = toolCalls.reduce((sum, t) => sum + t.failed, 0);
+        if (adaptiveLearningOn && !isAborted && finishReason !== 'error' && (retry || isRedo || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
+          await reflectContrastiveTurn(
+            {
+              userId,
+              aiConfig: candidateToAiConfig(usedCandidate),
+              adaptiveLearningEnabled: adaptiveLearningOn,
+              advisorToolsOnly,
+              hasAttachments,
+              evidence: retry || isRedo ? 'retry_contrast' : 'tool_failure',
+              userQuestion: userText,
+              toolCalls,
+              stepsCount: stepsUsed,
+              maxSteps: MAX_TOOL_STEPS,
+              verification,
+              matchedPlaybooks: composed.matchedPlaybooks,
+              priorAttemptSummary: isRedo
+                ? rejectedReflectionSummary
+                : retry
+                  ? 'The user retried the previous attempt for this same message.'
+                  : null,
+            },
+            { store: liveExperienceStore }
+          );
+        }
       },
     });
+    return createUIMessageStreamResponse({ stream });
   } catch {
     return err('The AI request failed. Please try again.', 502);
   }

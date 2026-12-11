@@ -523,6 +523,210 @@
         }
       }
     },
+    "/api/screener/sip": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "Screen NSE equities by precomputed historical Stock SIP returns",
+        "description": "Query precomputed whole-share ₹5,000/month historical Stock SIP analytics (1Y, 3Y, 5Y, 10Y XIRR, 5Y corpus & max drawdown, Nifty 50 SIP alpha, 3Y rolling consistency, and trailing 30-day average volume) from the fundamentals service (`stock_sip_metrics`, ADR 0088). Enforces `min_market_cap=1000` (₹1,000 Cr) and `min_avg_volume=50000` by default to suppress illiquid penny-stock distortion; pass explicit `0` values to inspect all stocks. Total match count is returned in `data.total` and `X-Total-Count`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "tenure",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1Y",
+                "3Y",
+                "5Y",
+                "10Y"
+              ],
+              "default": "5Y"
+            }
+          },
+          {
+            "name": "sector",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "market_cap_tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Large",
+                "Mid",
+                "Small"
+              ]
+            }
+          },
+          {
+            "name": "min_market_cap",
+            "in": "query",
+            "required": false,
+            "description": "Minimum market cap in INR Cr (default 1000).",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "min_avg_volume",
+            "in": "query",
+            "required": false,
+            "description": "Minimum trailing 30-day average daily share volume (default 50000).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "required": false,
+            "description": "Exclude stocks priced above this INR share price so monthly SIP budgets buy >= 1 whole share.",
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "board",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainboard",
+                "sme",
+                "all"
+              ],
+              "default": "mainboard"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sip_xirr_1y",
+                "sip_xirr_3y",
+                "sip_xirr_5y",
+                "sip_xirr_10y",
+                "corpus_1y",
+                "corpus_3y",
+                "corpus_5y",
+                "corpus_10y",
+                "max_sip_drawdown_5y",
+                "nifty50_sip_alpha_5y",
+                "rolling_3y_consistency_pct",
+                "market_cap",
+                "current_price",
+                "avg_daily_volume"
+              ],
+              "default": "sip_xirr_5y"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Precomputed Stock SIP metrics rows, total match count, applied filters, and factual disclaimer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "appliedFilters": {
+                          "type": "object"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "error": {
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter parameter."
+          }
+        }
+      }
+    },
     "/api/holdings": {
       "get": {
         "tags": [
@@ -977,7 +1181,7 @@
           "Alerts"
         ],
         "summary": "Create an alert (or upsert the IPO watch)",
-        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch. `ipo_watch` is upserted (one per user) and returns 200.",
+        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch | portfolio_rules. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200.",
         "security": [
           {
             "cookieAuth": []
@@ -1007,11 +1211,11 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Created."
-          },
           "200": {
             "description": "IPO watch upserted."
+          },
+          "201": {
+            "description": "Created."
           },
           "401": {
             "description": "Not authenticated."
@@ -1600,17 +1804,17 @@
           "401": {
             "description": "Not authenticated."
           },
-          "422": {
-            "description": "Invalid subject."
-          },
           "404": {
             "description": "A symbol or name matches no listed company (the message names it)."
           },
-          "502": {
-            "description": "Generation failed."
+          "422": {
+            "description": "Invalid subject."
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "Generation failed."
           }
         }
       }
@@ -2204,6 +2408,31 @@
           },
           "429": {
             "description": "Rate limited."
+          }
+        }
+      }
+    },
+    "/api/cron/status-check": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Run real dependency health probes and record daily uptime",
+        "description": "Machine-to-machine. Bearer CRON_SECRET required in every environment (503 if unset, 401 on invalid bearer). Runs live probes via getSystemStatus() against MongoDB, fundamentals-api, MCP, Redis rate limit, and Clerk config, updating systemUptimeDays and logging cron:status-check. GET and POST both accepted. `.github/workflows/status-check.yml` calls it every 30 minutes.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ checkedAt, overall, components }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
           }
         }
       }
@@ -3157,11 +3386,12 @@
         "tags": [
           "System"
         ],
-        "summary": "Live system health snapshot",
-        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time (no persisted history), plus the most recent event-log entry per cron job. Backs both the public /status page and the admin /system page.",
+        "security": [],
+        "summary": "Live system health snapshot and 30-day history",
+        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time, records sanitized daily check snapshots in systemUptimeDays (30-day TTL), and returns sanitized latest cron runs ({ id, ts, level, source, durationMs? }, without raw message/meta) plus 30-day component/cron history arrays. Backs the public /status page and admin /system page.",
         "responses": {
           "200": {
-            "description": "{ data: { checkedAt, overall, components[], crons[] } }"
+            "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, version } }"
           }
         }
       }
@@ -4328,11 +4558,11 @@
           "401": {
             "description": "Not authenticated."
           },
-          "404": {
-            "description": "Advisor is not enabled."
-          },
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
+          },
+          "404": {
+            "description": "Advisor is not enabled."
           }
         }
       },
@@ -4354,11 +4584,11 @@
           "401": {
             "description": "Not authenticated."
           },
-          "404": {
-            "description": "Advisor is not enabled."
-          },
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
+          },
+          "404": {
+            "description": "Advisor is not enabled."
           },
           "422": {
             "description": "Invalid policy; `issues` lists each problem."
@@ -4385,11 +4615,11 @@
           "401": {
             "description": "Not authenticated."
           },
-          "404": {
-            "description": "Advisor is not enabled."
-          },
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
+          },
+          "404": {
+            "description": "Advisor is not enabled."
           },
           "409": {
             "description": "No policy saved yet."
@@ -5068,7 +5298,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Server-authoritative history: send only the new user message. Attachments are references (`/api/mitra/files/{id}`) returned by the upload endpoint and must belong to the caller and this conversation. Streams the AI SDK UI-message format (SSE), runs the investing-focused agentic loop (same read-only tool allow-list and guardrail as the widget), and persists both turns. Long conversations are windowed, with older turns folded into a stored summary. Rate limited (ai tier).",
+        "description": "Server-authoritative history: send only the new or edited user message (or the preceding user message when regenerating via `mode: 'redo'`). Attachments are references (`/api/mitra/files/{id}`) returned by the upload endpoint and must belong to the caller and this conversation. Streams the AI SDK UI-message format (SSE), runs the investing-focused agentic loop (same read-only tool allow-list and guardrail as the widget), and persists turns. Supports `mode: 'edit'` (edits the last user message and truncates any subsequent reply) and `mode: 'redo'` (truncates the latest assistant reply, injects an anti-repetition prompt context with higher sampling temperature, records an implicit negative feedback signal, and triggers contrastive reflection when adaptive learning is enabled). Long conversations are windowed, with older turns folded into a stored summary. Rate limited (ai tier).",
         "parameters": [
           {
             "name": "id",
@@ -5089,6 +5319,29 @@
                   "message"
                 ],
                 "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "send",
+                      "edit",
+                      "redo"
+                    ],
+                    "default": "send",
+                    "description": "Turn action: 'send' appends a new message (or retries a failed last user message), 'edit' replaces the last user message and truncates later turns, and 'redo' regenerates the latest assistant response without repeating it."
+                  },
+                  "targetMessageId": {
+                    "type": "string",
+                    "description": "Message id targeted by 'edit' (last user message) or 'redo' (latest assistant message)."
+                  },
+                  "modelSelection": {
+                    "type": "string",
+                    "default": "auto",
+                    "description": "Model router selection ('auto' or a specific provider/model id)."
+                  },
+                  "activeSlashCommand": {
+                    "type": "string",
+                    "description": "Optional leading slash skill command."
+                  },
                   "message": {
                     "type": "object",
                     "required": [
@@ -5151,7 +5404,7 @@
             "description": "Conversation not found."
           },
           "409": {
-            "description": "Conversation is full."
+            "description": "Conversation is full, or edit/redo targeted a non-latest message."
           },
           "422": {
             "description": "Invalid message, a missing/foreign attachment, or attachment_unsupported (e.g. audio on a Claude key)."
@@ -5598,6 +5851,21 @@
         "responses": {
           "200": {
             "description": "{ success, data: { breadth, sectors, asOf } }. Fields are null / empty when the data source is down."
+          }
+        }
+      }
+    },
+    "/api/commodities": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "Indian gold, silver and platinum prices and gold/silver ETFs",
+        "description": "Estimates of the Indian price for gold 24K (999) and 22K (916) per 10 g, silver 999 per kg and platinum 999 per gram: the international futures price (Yahoo Finance GC=F, SI=F, PL=F) converted at USD/INR with the Indian import duty (15% since 13 May 2026). Not the official IBJA or MCX rate; excludes GST, making charges and local premium. Includes the gold/silver ratio and the NSE gold and silver ETFs. Cached about five minutes. See ADR 0086.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "{ success, data: { metals[{ id, label, unit, priceInr, changePct, week52HighInr, week52LowInr, estimate, note }], goldSilverRatio, etfs[{ symbol, name, metal, price, changePct, week52High, week52Low }], assumptions{ usdInr, importDutyPct, dutyEffectiveFrom, dutyCheckedOn, dutyStale, gstPct }, asOf } }. A figure is null when its source is down."
           }
         }
       }
@@ -6095,6 +6363,160 @@
         }
       }
     },
+    "/api/mitra/experience": {
+      "get": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "List learned workflow habits",
+        "description": "Returns the caller's learned workflow/tool/format heuristics (`mitraExperience`) and today's contrastive reflection count against the 5/day cap (ADR 0090).",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Learned rules and today's reflection usage."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Add a workflow habit",
+        "description": "Adds a user-written workflow, tool, or formatting habit (validated against privacy, trade-advice, and guardrail-override rules). At most 25 per user.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated an existing overlapping rule."
+          },
+          "201": {
+            "description": "Created rule."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "409": {
+            "description": "Rule cap reached (25)."
+          },
+          "422": {
+            "description": "Validation or safety rejection."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Reset all learned habits",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Count of deleted habits."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      }
+    },
+    "/api/mitra/experience/{id}": {
+      "patch": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Pause, resume, or edit a learned habit",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated rule."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Rule not found."
+          },
+          "422": {
+            "description": "Validation or safety rejection."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Delete one learned habit",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted id."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Rule not found."
+          }
+        }
+      }
+    },
     "/api/settings/email-alerts": {
       "get": {
         "tags": [
@@ -6218,6 +6640,63 @@
         "responses": {
           "200": {
             "description": "{ success, data: { version, commit } }"
+          }
+        }
+      }
+    },
+    "/api/changelog": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Parsed product changelog",
+        "description": "Parses CHANGELOG.md (Keep a Changelog 1.1.0) into structured Unreleased and versioned release sections with categories, inline tokens, issue/PR links, and compare URLs. Public.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0.6.0"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Added",
+                "Changed",
+                "Deprecated",
+                "Removed",
+                "Fixed",
+                "Security"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "screener"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success, data: { currentVersion, totalReleases, totalEntries, unreleasedCount, releases }, error: null }"
+          },
+          "400": {
+            "description": "Invalid query parameter or unknown changelog category."
+          },
+          "404": {
+            "description": "Requested version not found in CHANGELOG.md."
           }
         }
       }
@@ -7995,6 +8474,88 @@
         }
       }
     },
+    "/api/mitra/conversations/{id}/feedback": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "List message feedback for a Mitra conversation",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Envelope with saved message feedback entries."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Not found / not owned."
+          },
+          "429": {
+            "description": "Rate limited."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Rate an assistant message in a Mitra conversation",
+        "description": "Upserts explicit thumbs-up or thumbs-down feedback (`rating`: `up` | `down`), optional issue tags (`helpful`, `accurate_data`, `wrong_data`, `missed_notes`, `tool_error`, `too_verbose`, `off_topic`), and an optional short note (`<= 240` chars).",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Envelope with the stored feedback record."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Not found / not owned."
+          },
+          "422": {
+            "description": "Invalid feedback payload."
+          },
+          "429": {
+            "description": "Rate limited."
+          }
+        }
+      }
+    },
     "/api/settings/ai/models": {
       "post": {
         "tags": [
@@ -8034,6 +8595,11 @@
                     "type": "string",
                     "maxLength": 500,
                     "description": "A key not saved yet. Without it the saved key for the same provider is used."
+                  },
+                  "keyId": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Optional stored vault key id to fetch live models for."
                   }
                 },
                 "required": [
@@ -8571,6 +9137,319 @@
           },
           "404": {
             "description": "No such entry."
+          }
+        }
+      }
+    },
+    "/api/bullion": {
+      "get": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "List physical metal holdings with estimated values",
+        "description": "The user's physical gold, silver and platinum, valued at the estimated Indian price from /api/commodities (international price in rupees plus India's import duty; not IBJA or MCX). `value` is null when no price is available. Gain appears only for entries with a buy price. See ADR 0086 and 0087.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ rows[{ entry, label, value, cost, gain, gainPct }], totalValue, unpriced, trackedCost, trackedGain, estimate: true, assumptions }."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "Add a physical metal holding",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metal": {
+                    "type": "string",
+                    "enum": [
+                      "gold",
+                      "silver",
+                      "platinum"
+                    ]
+                  },
+                  "purity": {
+                    "type": "string",
+                    "enum": [
+                      "24k",
+                      "22k"
+                    ],
+                    "description": "Gold only; defaults to 24k."
+                  },
+                  "grams": {
+                    "type": "number"
+                  },
+                  "buyPricePerGram": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 60
+                  }
+                },
+                "required": [
+                  "metal",
+                  "grams"
+                ]
+              },
+              "example": {
+                "metal": "gold",
+                "purity": "24k",
+                "grams": 50,
+                "buyPricePerGram": 9000
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "metal": {
+                      "type": "string",
+                      "enum": [
+                        "gold",
+                        "silver",
+                        "platinum"
+                      ]
+                    },
+                    "purity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "24k",
+                        "22k",
+                        null
+                      ],
+                      "description": "Gold only."
+                    },
+                    "grams": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000
+                    },
+                    "buyPricePerGram": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "What the user paid per gram; null when not given."
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "409": {
+            "description": "30 entries already."
+          },
+          "422": {
+            "description": "Invalid input (weight must be above zero; purity applies to gold only)."
+          }
+        }
+      }
+    },
+    "/api/bullion/{id}": {
+      "patch": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "Change a physical metal holding",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "grams": {
+                    "type": "number"
+                  },
+                  "buyPricePerGram": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "purity": {
+                    "type": "string",
+                    "enum": [
+                      "24k",
+                      "22k"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "metal": {
+                      "type": "string",
+                      "enum": [
+                        "gold",
+                        "silver",
+                        "platinum"
+                      ]
+                    },
+                    "purity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "24k",
+                        "22k",
+                        null
+                      ],
+                      "description": "Gold only."
+                    },
+                    "grams": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000000
+                    },
+                    "buyPricePerGram": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "What the user paid per gram; null when not given."
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Not found or not yours."
+          },
+          "422": {
+            "description": "Invalid input."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "Remove a physical metal holding",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Not found or not yours."
           }
         }
       }
@@ -9224,6 +10103,506 @@
           },
           "404": {
             "description": "No entry for that symbol."
+          }
+        }
+      }
+    },
+    "/api/stock/{ticker}/sip-history": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "10-year split-adjusted closes for Stock SIP simulation",
+        "description": "Public, read-only 10-year daily split-adjusted closing prices (excluding dividend adjustments) for an NSE ticker alongside Nifty 50 (^NSEI) closes for Stock SIP backtesting.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Envelope with { symbol, resolvedSymbol, points: [{ date, close }], benchmark: [{ date, close }] }."
+          },
+          "400": {
+            "description": "invalid_ticker."
+          },
+          "429": {
+            "description": "Rate limited."
+          },
+          "502": {
+            "description": "sip_history_unavailable."
+          }
+        }
+      }
+    },
+    "/api/settings/ai/keys": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "List stored AI provider keys",
+        "description": "Returns masked previews, status, priority, and daily request counts for all saved BYO keys. Never returns decrypted keys.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of stored key views plus meta.encConfigured."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Add an AI provider key to the vault",
+        "description": "Validates the key with a live test request before encrypting (AES-256-GCM) and storing it. Rate limited (ai tier).",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "provider",
+                  "apiKey"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "gemini",
+                      "anthropic",
+                      "openrouter",
+                      "openai",
+                      "groq",
+                      "mistral",
+                      "deepseek",
+                      "xai",
+                      "together",
+                      "cerebras",
+                      "sarvam"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "apiKey": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 400
+                  },
+                  "model": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created key view."
+          },
+          "400": {
+            "description": "Provider rejected the key or vault cap reached."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "Invalid input."
+          },
+          "429": {
+            "description": "Rate limited."
+          },
+          "503": {
+            "description": "SETTINGS_ENC_KEY not configured."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Reorder AI provider key priorities",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "orderedIds"
+                ],
+                "properties": {
+                  "orderedIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reordered list of key views."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "Invalid input."
+          }
+        }
+      }
+    },
+    "/api/settings/ai/keys/{id}": {
+      "patch": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Update a stored AI provider key",
+        "description": "Updates label, preferred model, enabled state, priority, cooldown reset, or replaces the API key (validated live before saving).",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
+                  },
+                  "isEnabled": {
+                    "type": "boolean"
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "apiKey": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 400
+                  },
+                  "clearCooldown": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated key view."
+          },
+          "400": {
+            "description": "Replacement key rejected by provider."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Key not found."
+          },
+          "422": {
+            "description": "Invalid input."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Remove a stored AI provider key",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Key not found."
+          }
+        }
+      }
+    },
+    "/api/settings/ai/keys/{id}/test": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Test a specific stored AI provider key",
+        "description": "Sends a minimal test call using the stored key and updates its health status and latency.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Test succeeded with latencyMs and refreshed key view."
+          },
+          "400": {
+            "description": "Provider rejected the key."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Key not found."
+          },
+          "429": {
+            "description": "Rate limited."
+          }
+        }
+      }
+    },
+    "/api/mitra/models": {
+      "get": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "List available Mitra models across active keys",
+        "description": "Returns Auto routing availability and grouped models derived from the signed-in user's enabled, non-invalid BYO API keys.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Object with hasKeys and grouped provider models."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      }
+    },
+    "/api/mitra/skills": {
+      "get": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "List built-in and user Mitra skills",
+        "description": "Returns all built-in skills under skills/*/SKILL.md merged with the signed-in user's custom skills, overrides, and version history.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of MitraSkillView items."
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Create or import a SKILL.md workflow",
+        "description": "Accepts either a raw agentskills.io SKILL.md string ({ markdown }) or structured fields, validates schema and SEBI/security safety rules, and stores it in MongoDB.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Saved MitraSkillView."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "Invalid SKILL.md or safety check failed."
+          }
+        }
+      }
+    },
+    "/api/mitra/skills/{name}": {
+      "patch": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Update or toggle a Mitra skill",
+        "description": "Updates instructions/metadata (archiving prior version for rollback) or toggles enabled state.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated MitraSkillView."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Skill not found."
+          },
+          "422": {
+            "description": "Invalid input or safety check failed."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Delete custom skill or reset built-in override",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "Skill not found."
+          }
+        }
+      }
+    },
+    "/api/mitra/skills/{name}/rollback": {
+      "post": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Roll back a Mitra skill to a prior version",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restored MitraSkillView."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "404": {
+            "description": "No prior version available."
           }
         }
       }

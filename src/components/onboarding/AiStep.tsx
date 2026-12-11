@@ -1,55 +1,156 @@
 'use client';
 
 import { useState } from 'react';
-import { AI_PROVIDER_IDS, PROVIDERS } from '@/lib/ai/providerCatalog';
-import { PROVIDER_LABELS, isValidModelId } from '@/lib/ai/providers';
+import { ProviderLogo } from '@/components/ai/ProviderLogo';
 import { ModelPicker } from '@/components/settings/ModelPicker';
-import type { AiProvider } from '@/lib/userSettings';
-import { ChevronDownIcon, KeyRoundIcon, LockIcon } from './icons';
+import { formatKeyStatus, type UserAiKeyView } from '@/lib/ai/keyVaultLogic';
+import { AI_PROVIDER_IDS, PROVIDERS, type AiProvider } from '@/lib/ai/providerCatalog';
+import { isValidModelId, PROVIDER_LABELS } from '@/lib/ai/providers';
+import { KeyRoundIcon, LockIcon, TrashIcon } from './icons';
 import styles from './Onboarding.module.css';
 
 type Status =
   | { readonly kind: 'idle' }
   | { readonly kind: 'running' }
-  | { readonly kind: 'ok'; readonly provider: AiProvider; readonly model: string | null; readonly latencyMs: number }
+  | { readonly kind: 'ok'; readonly provider: AiProvider; readonly label: string; readonly model: string | null; readonly latencyMs: number }
+  | { readonly kind: 'fail'; readonly text: string };
+
+type KeyTestState =
+  | { readonly kind: 'running' }
+  | { readonly kind: 'ok'; readonly latencyMs: number }
   | { readonly kind: 'fail'; readonly text: string };
 
 interface AiStepProps {
-  /** The provider of an already-saved key, or null when none is saved. */
-  readonly savedProvider: AiProvider | null;
-  readonly onSaved: (provider: AiProvider) => void;
+  readonly initialKeys: readonly UserAiKeyView[];
+  readonly encConfigured: boolean;
+  readonly onKeysChange: (keys: readonly UserAiKeyView[]) => void;
   readonly hosted: boolean;
 }
 
-/** Step 3. The test endpoint checks the stored key, so "Save and test" saves first, then tests, and the key never comes back to the browser. */
-export function AiStep({ savedProvider, onSaved, hosted }: AiStepProps) {
-  const [provider, setProvider] = useState<AiProvider>(savedProvider ?? 'gemini');
+/** Step 3. Adds named BYOK credentials to the user's multi-key vault (with Auto routing and Logo.dev provider badges). */
+export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiStepProps) {
+  const [keys, setKeys] = useState<readonly UserAiKeyView[]>(initialKeys);
+  const [adding, setAdding] = useState(initialKeys.length === 0);
+  const [provider, setProvider] = useState<AiProvider>(initialKeys[0]?.provider ?? 'gemini');
+  const [label, setLabel] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState('');
-  const [status, setStatus] = useState<Status>(savedProvider ? { kind: 'ok', provider: savedProvider, model: null, latencyMs: 0 } : { kind: 'idle' });
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [testMap, setTestMap] = useState<Record<string, KeyTestState>>({});
+  const [status, setStatus] = useState<Status>(() => {
+    const primary = initialKeys.find((k) => k.isEnabled) ?? initialKeys[0];
+    return primary ? { kind: 'ok', provider: primary.provider, label: primary.label, model: primary.model, latencyMs: 0 } : { kind: 'idle' };
+  });
+
+  const commitKeys = (next: readonly UserAiKeyView[]) => {
+    setKeys(next);
+    onKeysChange(next);
+  };
 
   const saveAndTest = async () => {
+    if (!encConfigured) {
+      return setStatus({ kind: 'fail', text: 'Key storage is disabled because SETTINGS_ENC_KEY is not configured on the server.' });
+    }
     if (apiKey.trim().length < 10) return setStatus({ kind: 'fail', text: 'Paste your provider API key first.' });
-    if (!isValidModelId(model.trim())) return setStatus({ kind: 'fail', text: 'That model ID has characters a model name cannot have. Use letters, digits and . _ : / - only.' });
+    if (!isValidModelId(model.trim())) {
+      return setStatus({ kind: 'fail', text: 'That model ID has characters a model name cannot have. Use letters, digits and . _ : / - only.' });
+    }
     setStatus({ kind: 'running' });
     try {
-      const put = await fetch('/api/settings/ai', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, apiKey: apiKey.trim(), model: model.trim() || undefined }) });
-      if (!put.ok) {
-        const body = (await put.json().catch(() => null)) as { error?: string } | null;
-        return setStatus({ kind: 'fail', text: body?.error ?? 'Could not save the key.' });
+      const res = await fetch('/api/settings/ai/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          label: label.trim() || undefined,
+          apiKey: apiKey.trim(),
+          model: model.trim() || undefined,
+        }),
+      });
+      const createdBody = (await res.json().catch(() => null)) as { success?: boolean; data?: UserAiKeyView; error?: string } | null;
+      if (!res.ok || !createdBody?.success || !createdBody.data) {
+        return setStatus({ kind: 'fail', text: createdBody?.error ?? 'Could not save the key.' });
       }
+      const saved = createdBody.data;
+      const updated = [...keys, saved];
+      commitKeys(updated);
+      setLabel('');
       setApiKey('');
-      onSaved(provider);
-      const res = await fetch('/api/settings/ai/test', { method: 'POST' });
-      const body = (await res.json().catch(() => null)) as { success?: boolean; error?: string; data?: { model?: string | null; latencyMs?: number } } | null;
-      if (res.ok && body?.success) setStatus({ kind: 'ok', provider, model: body.data?.model ?? null, latencyMs: body.data?.latencyMs ?? 0 });
-      else setStatus({ kind: 'fail', text: `The key was saved, but the test failed: ${body?.error ?? 'no answer from the provider'}. Check the key and try again.` });
+      setModel('');
+      setAdding(false);
+
+      setTestMap((m) => ({ ...m, [saved.id]: { kind: 'running' } }));
+      const testRes = await fetch(`/api/settings/ai/keys/${saved.id}/test`, { method: 'POST' });
+      const testBody = (await testRes.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+        data?: { latencyMs?: number; view?: UserAiKeyView | null };
+      } | null;
+
+      if (testBody?.data?.view) {
+        commitKeys(updated.map((k) => (k.id === saved.id ? testBody.data!.view! : k)));
+      }
+      if (testRes.ok && testBody?.success) {
+        const latencyMs = testBody.data?.latencyMs ?? 0;
+        setTestMap((m) => ({ ...m, [saved.id]: { kind: 'ok', latencyMs } }));
+        setStatus({ kind: 'ok', provider: saved.provider, label: saved.label, model: saved.model, latencyMs });
+      } else {
+        const reason = testBody?.error ?? 'no answer from the provider';
+        setTestMap((m) => ({ ...m, [saved.id]: { kind: 'fail', text: reason } }));
+        setStatus({ kind: 'fail', text: `Saved "${saved.label}", but the live test failed: ${reason}. Check the key and try again.` });
+      }
     } catch {
       setStatus({ kind: 'fail', text: 'Could not reach the server. Try again.' });
     }
   };
 
-  const link = { href: PROVIDERS[provider].keyUrl, text: `Get a ${PROVIDER_LABELS[provider]} key` };
+  const testExistingKey = async (k: UserAiKeyView) => {
+    setTestMap((m) => ({ ...m, [k.id]: { kind: 'running' } }));
+    try {
+      const res = await fetch(`/api/settings/ai/keys/${k.id}/test`, { method: 'POST' });
+      const body = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+        data?: { latencyMs?: number; view?: UserAiKeyView | null };
+      } | null;
+      if (body?.data?.view) {
+        commitKeys(keys.map((item) => (item.id === k.id ? body.data!.view! : item)));
+      }
+      if (res.ok && body?.success && typeof body.data?.latencyMs === 'number') {
+        setTestMap((m) => ({ ...m, [k.id]: { kind: 'ok', latencyMs: body.data!.latencyMs! } }));
+      } else {
+        setTestMap((m) => ({ ...m, [k.id]: { kind: 'fail', text: body?.error ?? 'Test failed.' } }));
+      }
+    } catch {
+      setTestMap((m) => ({ ...m, [k.id]: { kind: 'fail', text: 'Could not reach the server.' } }));
+    }
+  };
+
+  const removeKey = async (id: string) => {
+    setConfirmRemoveId(null);
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/settings/ai/keys/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        setStatus({ kind: 'fail', text: 'Could not remove the key. Try again.' });
+        return;
+      }
+      const remaining = keys.filter((k) => k.id !== id);
+      commitKeys(remaining);
+      if (remaining.length === 0) {
+        setAdding(true);
+        setStatus({ kind: 'idle' });
+      }
+    } catch {
+      setStatus({ kind: 'fail', text: 'Could not reach the server. Try again.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const activeInfo = PROVIDERS[provider];
+
   return (
     <>
       <p className={styles.eyebrow}>Step 3 of 3</p>
@@ -58,64 +159,184 @@ export function AiStep({ savedProvider, onSaved, hosted }: AiStepProps) {
       </span>
       <h1 className={styles.title}>Power your AI analysts</h1>
       <p className={styles.lead}>
-        MarketMitra has no AI quota of its own: analysts and briefs run on your own provider key, which is stored encrypted and never shown again.
-        {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your key.' : ''} Without a key, the portfolio risk cards, screener and alerts still work.
+        Connect one or more BYOK provider keys (e.g. a primary Gemini key plus a backup or Claude key). Mitra Chat&apos;s{' '}
+        <strong>Auto</strong> router picks the best model per task and automatically fails over on <code>429</code> rate limits.
+        {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''} Without a key, portfolio risk
+        cards, screener, and alerts still work.
       </p>
 
-      <form
-        className={styles.row}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void saveAndTest();
-        }}
-      >
-        <div className={styles.field}>
-          <select className={styles.select} aria-label="AI provider" value={provider} onChange={(e) => {
-              // A model id from one provider means nothing to another, so the choice resets with the provider.
-              setProvider(e.target.value as AiProvider);
-              setModel('');
-            }}>
-            {AI_PROVIDER_IDS.map((p) => (
-              <option key={p} value={p}>
-                {PROVIDER_LABELS[p]}
-              </option>
-            ))}
-          </select>
-          <span className={styles.selectChevron} aria-hidden="true">
-            <ChevronDownIcon size={16} />
-          </span>
+      {!encConfigured && (
+        <p className={styles.notice} role="status">
+          <strong>Key storage is not active yet.</strong> Set <code>SETTINGS_ENC_KEY</code> on the server to save encrypted keys here.
+        </p>
+      )}
+
+      {keys.length > 0 && (
+        <div className={styles.listWrap}>
+          <div className={styles.listHeader}>
+            <span>
+              <strong>{keys.length}</strong> saved {keys.length === 1 ? 'key' : 'keys'} in vault
+            </span>
+            {!adding && (
+              <button type="button" className={styles.secondarySmall} onClick={() => setAdding(true)} disabled={!encConfigured}>
+                + Add another key
+              </button>
+            )}
+          </div>
+          <ul className={styles.vaultList} aria-label="Saved AI provider keys">
+            {keys.map((k) => {
+              const test = testMap[k.id];
+              const isConfirming = confirmRemoveId === k.id;
+              return (
+                <li key={k.id} className={styles.vaultRow}>
+                  <div className={styles.vaultIdentity}>
+                    <ProviderLogo provider={k.provider} size={18} framed />
+                    <div className={styles.vaultMeta}>
+                      <div className={styles.vaultTitleRow}>
+                        <span className={styles.symbol}>{k.label}</span>
+                        <span className={styles.maskedChip}>{k.maskedKey}</span>
+                        <span className={`${styles.statusPill} ${styles[`keyState_${k.status}`]}`}>
+                          <span className={`${styles.statusDot} ${styles[`dot_${k.status}`]}`} aria-hidden="true" />
+                          {formatKeyStatus(k)}
+                        </span>
+                      </div>
+                      <span className={styles.vaultSub}>
+                        {PROVIDER_LABELS[k.provider]} · {k.model ?? `Auto (${PROVIDERS[k.provider].defaultModel})`}
+                        {test?.kind === 'ok' && <span className={styles.testOkText}> · ✓ {test.latencyMs} ms</span>}
+                        {test?.kind === 'fail' && <span className={styles.testFailText}> · {test.text}</span>}
+                      </span>
+                    </div>
+                  </div>
+                  <div className={styles.rowActions}>
+                    <button
+                      type="button"
+                      className={styles.secondarySmall}
+                      onClick={() => void testExistingKey(k)}
+                      disabled={test?.kind === 'running' || busyId === k.id}
+                    >
+                      {test?.kind === 'running' ? 'Testing…' : 'Test'}
+                    </button>
+                    {isConfirming ? (
+                      <span className={styles.confirm}>
+                        <button
+                          type="button"
+                          className={styles.dangerLink}
+                          onClick={() => void removeKey(k.id)}
+                          disabled={busyId === k.id}
+                        >
+                          Remove
+                        </button>
+                        <button type="button" className={styles.link} onClick={() => setConfirmRemoveId(null)}>
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label={`Remove ${k.label}`}
+                        onClick={() => setConfirmRemoveId(k.id)}
+                        disabled={busyId === k.id}
+                      >
+                        <TrashIcon size={16} />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <div className={`${styles.field} ${styles.fieldWide}`}>
-          <input
-            className={styles.input}
-            type="password"
-            autoComplete="off"
-            aria-label="API key"
-            placeholder={savedProvider ? 'A key is saved. Paste a new one to replace it' : 'Paste your API key'}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-          />
-        </div>
-        <button type="submit" className={styles.secondary} disabled={status.kind === 'running'}>
-          {status.kind === 'running' ? 'Testing…' : 'Save and test key'}
-        </button>
-      </form>
-      <div className={styles.row}>
-        <div className={`${styles.field} ${styles.fieldWide}`}>
-          <ModelPicker provider={provider} apiKey={apiKey} value={model} onChange={setModel} />
-        </div>
-      </div>
+      )}
+
+      {adding && (
+        <form
+          className={styles.aiForm}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveAndTest();
+          }}
+        >
+          <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider">
+            {AI_PROVIDER_IDS.map((p) => {
+              const selected = provider === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={`${styles.providerPill} ${selected ? styles.providerPillActive : ''}`}
+                  onClick={() => {
+                    // Model IDs differ per provider, so clear any typed model selection when switching providers.
+                    setProvider(p);
+                    setModel('');
+                  }}
+                >
+                  <ProviderLogo provider={p} size={16} />
+                  <span>{PROVIDER_LABELS[p]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className={styles.row}>
+            <div className={styles.field}>
+              <input
+                className={styles.input}
+                type="text"
+                autoComplete="off"
+                aria-label="Key label"
+                placeholder={`Label (e.g. ${PROVIDER_LABELS[provider]} Primary)`}
+                value={label}
+                maxLength={60}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </div>
+            <div className={`${styles.field} ${styles.fieldWide}`}>
+              <input
+                className={styles.input}
+                type="password"
+                autoComplete="off"
+                aria-label="API key"
+                placeholder={`Paste ${PROVIDER_LABELS[provider]} API key`}
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className={styles.row}>
+            <div className={`${styles.field} ${styles.fieldWide}`}>
+              <ModelPicker provider={provider} apiKey={apiKey} value={model} onChange={setModel} />
+            </div>
+            <button type="submit" className={styles.secondary} disabled={status.kind === 'running' || !encConfigured}>
+              {status.kind === 'running' ? 'Saving & testing…' : 'Save and test key'}
+            </button>
+            {keys.length > 0 && (
+              <button type="button" className={styles.link} onClick={() => setAdding(false)}>
+                Cancel
+              </button>
+            )}
+          </div>
+
+          <p className={styles.providerHint}>
+            {activeInfo.keyHint}{' '}
+            <a className={styles.noteInline} href={activeInfo.keyUrl} target="_blank" rel="noopener noreferrer">
+              Get a {PROVIDER_LABELS[provider]} key ↗
+            </a>
+          </p>
+        </form>
+      )}
+
       <p className={styles.secure}>
         <LockIcon size={14} /> Encrypted at rest (AES-256-GCM) and never sent back to your browser.
       </p>
-      <a className={styles.note} href={link.href} target="_blank" rel="noopener noreferrer">
-        {link.text} ↗
-      </a>
 
       <div aria-live="polite">
         {status.kind === 'ok' && (
           <span className={`${styles.status} ${styles.statusOk}`}>
-            ✓ Connected ({PROVIDER_LABELS[status.provider]}
+            ✓ Active in vault ({status.label} · {PROVIDER_LABELS[status.provider]}
             {status.model ? ` · ${status.model}` : ''}
             {status.latencyMs ? ` · ${status.latencyMs} ms` : ''})
           </span>

@@ -1,5 +1,6 @@
 import { generateText, hasToolCall, NoObjectGeneratedError, Output, stepCountIs, streamText, type ModelMessage, type StopCondition, type ToolSet } from 'ai';
 import type { z } from 'zod';
+import { isToolOutputFailure } from '@/lib/mitra-harness/ledger';
 import { recoverObject } from './jsonRecovery';
 import { resolveModel, type AiConfig } from './providers';
 
@@ -119,6 +120,19 @@ export async function generateInsightObject<S extends z.ZodTypeAny>(
   }
 }
 
+export interface StreamChatToolOutcome {
+  readonly name: string;
+  readonly count: number;
+  readonly failed: number;
+}
+
+export interface StreamChatFinish {
+  readonly text: string;
+  readonly stepsCount?: number;
+  readonly finishReason?: string;
+  readonly toolCalls?: readonly StreamChatToolOutcome[];
+}
+
 export interface StreamChatOptions {
   /** When set, the model runs a tool-calling loop with these tools
    *  (Phase 10 / ADR 0020). `maxSteps` bounds the loop. */
@@ -130,9 +144,32 @@ export interface StreamChatOptions {
   stopWhen?: readonly StopCondition<ToolSet>[];
   /** Overrides the default output cap (long-form surfaces such as the Mitra workspace). */
   maxOutputTokens?: number;
+  /** Overrides default sampling temperature (0.4); used on Redo turns to avoid repeating the prior answer. */
+  temperature?: number;
+  /** Called once each generation step completes (useful for tracking step progress on aborts). */
+  onStepEnd?: () => void;
   /** Called once the full assistant reply is known (after any tool
    *  steps) — used to persist the turn. Must not throw. */
-  onFinish?: (result: { text: string }) => void | Promise<void>;
+  onFinish?: (result: StreamChatFinish) => void | Promise<void>;
+}
+
+function summarizeStepTools(
+  steps: readonly { content: readonly { type: string; toolName?: string; output?: unknown }[] }[]
+): StreamChatToolOutcome[] {
+  const counts = new Map<string, { count: number; failed: number }>();
+  for (const step of steps) {
+    for (const part of step.content) {
+      if (typeof part.toolName !== 'string') continue;
+      if (part.type === 'tool-call') {
+        const prev = counts.get(part.toolName) ?? { count: 0, failed: 0 };
+        counts.set(part.toolName, { count: prev.count + 1, failed: prev.failed });
+      } else if (part.type === 'tool-error' || (part.type === 'tool-result' && isToolOutputFailure(part.output))) {
+        const prev = counts.get(part.toolName) ?? { count: 0, failed: 0 };
+        counts.set(part.toolName, { count: prev.count, failed: prev.failed + 1 });
+      }
+    }
+  }
+  return [...counts.entries()].map(([name, stats]) => ({ name, count: stats.count, failed: stats.failed }));
 }
 
 /**
@@ -157,7 +194,7 @@ export function streamChat(
     model,
     system,
     messages,
-    temperature: 0.4,
+    temperature: opts.temperature ?? 0.4,
     maxOutputTokens: opts.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
     ...(hasTools
       ? {
@@ -165,8 +202,17 @@ export function streamChat(
           stopWhen: [stepCountIs(opts.maxSteps ?? 5), ...(opts.stopAfterTool ? [hasToolCall(opts.stopAfterTool)] : []), ...(opts.stopWhen ?? [])],
         }
       : {}),
+    ...(opts.onStepEnd ? { onStepEnd: () => opts.onStepEnd?.() } : {}),
     ...(opts.onFinish
-      ? { onFinish: ({ text }: { text: string }) => opts.onFinish?.({ text }) }
+      ? {
+          onEnd: ({ text, steps, finishReason }) =>
+            opts.onFinish?.({
+              text,
+              stepsCount: steps.length,
+              finishReason,
+              toolCalls: summarizeStepTools(steps),
+            }),
+        }
       : {}),
   });
 }

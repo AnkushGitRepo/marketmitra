@@ -61,6 +61,7 @@ un-blocked PDF host.
 | Route                        | Purpose                                                       | Auth (hosted)                         | Selfhost behavior                          |
 | ---------------------------- | ------------------------------------------------------------- | ------------------------------------- | ----------------------------------------- |
 | `/`                          | Landing page — full marketing content                        | public                                | public; pricing/FAQ sections not rendered |
+| `/changelog`                 | Public release ledger parsed from `CHANGELOG.md`              | public                                | public                                    |
 | `/sign-in/[[...sign-in]]`    | Clerk hosted sign-in, on-brand split layout                  | public                                | redirects to `/dashboard`                  |
 | `/sign-up/[[...sign-up]]`    | Clerk hosted sign-up, on-brand split layout                  | public                                | redirects to `/dashboard`                  |
 | `/dashboard`                 | Dashboard home — stats, portfolio chart, indices, movers, open IPOs | protected in `src/proxy.ts`    | open directly, no login                    |
@@ -290,6 +291,9 @@ deferred). UI: `/screener` — paired min/max range inputs + a sector dropdown
 (defaulting to ROE ≥ 15% / Debt-Equity ≤ 1 on first load), a sortable results table linking
 each row to the existing stock detail page, an empty state with reset. `run_screener` is a data
 tool, not a navigation tool — returns up to 20 matching rows inline, flags truncation.
+Since #462/#463 ([ADR 0088](./decisions/0088-stock-sip-simulator-and-metrics.md)), `/screener?tab=sip`
+also exposes a `SIP Returns` tab querying precomputed `stock_sip_metrics` (`GET /api/screener/sip`), paired
+with a compact `Historical Stock SIP Returns` bento card on `/dashboard`.
 
 ## AI Insights + Mitra chat (`/settings`, insight cards, chat)
 
@@ -406,13 +410,17 @@ Rationale + scoping decisions: [ADR 0029](./decisions/0029-system-status-and-eve
   fundamentals-api / MCP only — the rate limiter and Clerk read `not_configured` in self-host
   without affecting it.
 - **Event log** (`src/lib/system/eventLog.ts`, `systemEvents` Mongo collection, 30-day TTL) —
-  one `info`/`warn`/`error` row per run, written only by the 3 cron routes
-  (`evaluate-alerts`, `index-corpus`, `agents-reflect`); not a blanket audit log.
-- **`GET /api/status`** (public) — the live snapshot, `{ checkedAt, overall, components[],
-  crons[] }`. **`GET /api/system/logs`** (session-gated) — paginated event-log reads with
+  one `info`/`warn`/`error` row per run, written by the 4 cron routes
+  (`status-check`, `evaluate-alerts`, `index-corpus`, `agents-reflect`); not a blanket audit log.
+- **Automated cadence & ledger** — `.github/workflows/status-check.yml` hits `POST /api/cron/status-check` every 30 minutes (48 real probes/day) so `systemUptimeDays` and `systemEvents` stay continuous even without browser visits; raw errors and `meta` stay server-side / admin-only (`PublicCronRun` projects `{ id, ts, level, source, durationMs? }`, `#312`).
+- **`GET /api/status`** (public) — live snapshot + 30-day history (`{ checkedAt, overall, components[],
+  crons[], history: { days, endDate, components[], crons[] }, version }`). **`GET /api/system/logs`** (session-gated) — paginated event-log reads with
   `level`/`source`/`limit`/`before` filters.
-- **`/status`** — public page (`Navbar`/`Footer`, `--color-*` palette), dot + badge per
-  component, cron run history, a client-side refresh button.
+- **`/status`** — public page (`Navbar`/`Footer`, `--color-*` palette), live telemetry hero + latency cards,
+  interactive CSS Modules `UptimeCard` (`Infrastructure` vs `Scheduled jobs`, `30d daily` 30-bar rollup where
+  each day weights up to 48 half-hourly probes vs `24h (30m)` 48-slot non-scrolling strip, magnified pointer/touch
+  bars, keyboard slider, sanitized day incident drawer with 48-tick UTC strip backed by `systemUptimeDays.slotRanks` and `systemEvents`), and latest cron runs (#490).
+- **`/changelog`** — public page (`Navbar`/`Footer`, `--color-*` palette) rendering `CHANGELOG.md` (`Unreleased` + tagged releases, search, category pills, anchor navigation, GitHub compare links), backed by `src/lib/release/changelogView.ts`, `loadChangelog.ts`, and `GET /api/changelog` (#488).
 - **`/system`** — admin page inside the dashboard shell (`--app-*` palette),
   component cards, a scheduled-jobs table, and a filterable/paginated event-log table.
 
@@ -482,4 +490,6 @@ Every holding gets a persistent analyst (`stockAnalysts`) with a dossier, a jour
 - **AI insights + Mitra chat (Phase 8)** — [archive/ai-insights.md](./archive/ai-insights.md)
 - **API surface: MCP server + rate limiting + explorer (Phase 9)** — [archive/api-surface.md](./archive/api-surface.md)
 
-- **Stock chart workspace** ([ADR 0031](./decisions/0031-stock-chart-workspace-lightweight-charts.md)) — `src/components/pro-chart/` (lightweight-charts engine, indicator panes, SVG drawing overlay) with pure logic in `src/lib/chart/`; used on `/stock/[ticker]`.
+- **Stock chart workspace** ([ADR 0031](./decisions/0031-stock-chart-workspace-lightweight-charts.md), [ADR 0088](./decisions/0088-stock-sip-simulator-and-metrics.md)) — `src/components/stock/StockChartPanel.tsx` toggles between `src/components/pro-chart/` (lightweight-charts engine, indicator panes, SVG drawing overlay) and `StockSipSimulator` (whole-share + cash-rollover ledger, stepped invested line, Nifty 50 SIP benchmark, right-axis split-adjusted share price via `GET /api/stock/[ticker]/sip-history`), with pure logic in `src/lib/chart/` and `src/lib/stock/sip*`; used on `/stock/[ticker]`.
+
+- **Mitra harness foundation & online experience loop** (#478 [ADR 0089](./decisions/0089-mitra-harness-architecture.md), #480 [ADR 0090](./decisions/0090-mitra-online-experience-loop.md), #482 [ADR 0091](./decisions/0091-mitra-offline-eval-harness2-adapter.md)) — Separates immutable compliance invariants (`H_inv`) from intent-routed `H0` playbooks (`src/lib/mitra-harness/playbooks/`, `composePrompt.ts`) and a declarative tool-surface registry (`toolSurface.ts`) across `/api/mitra/conversations/[id]/messages` and `/api/ai/chat`, runs deterministic zero-cost post-turn verification (`verify.ts`), logs PII-free turn metrics (`mitraTurnLedger`), and adds thumbs-up/down + tag feedback (`mitraFeedback`, `FeedbackBar`). When opted in (`chat.adaptiveLearning`), `reflectContrastiveTurn` distills at most 5/day BYO-key contrastive workflow/tool/format rules into `mitraExperience` (attachment- and web-fenced, `violatesRuleSafety`-checked, managed via Settings `ExperiencePanel` and `/api/mitra/experience`). Offline regression protection and `Harness²` `Propose–Probe–Compose` playbook optimization run via `evals/mitra-eval/` (`npm run eval:mitra:deterministic`), `evals/harness2_adapter/`, and `.github/workflows/mitra-harness-eval.yml`, strictly enforcing that only `playbooks/*.ts` and `EXPERIENCE.md` can ever be patched. Full reference, tradeoffs, and diagrams: [mitra-harness.md](./mitra-harness.md).

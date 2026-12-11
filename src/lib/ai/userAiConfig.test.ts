@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UserAiKeySecret } from './keyVault';
 import type { AiSettings } from '@/lib/userSettings';
 
+const getPrimaryActiveKey = vi.fn<(userId: string) => Promise<UserAiKeySecret | null>>();
 const getAiSettings = vi.fn<(userId: string) => Promise<AiSettings | null>>();
 const isHosted = vi.fn<() => boolean>();
 
+vi.mock('./keyVault', () => ({ getPrimaryActiveKey }));
 vi.mock('@/lib/userSettings', () => ({ getAiSettings }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted }));
 
@@ -16,7 +19,24 @@ const stored: AiSettings = {
   updatedAt: new Date(0),
 };
 
+const vaultSecret: UserAiKeySecret = {
+  id: 'k1',
+  provider: 'anthropic',
+  label: 'Claude Primary',
+  apiKey: 'vault-key',
+  model: 'claude-sonnet-5-5',
+  priority: 1,
+  isEnabled: true,
+  status: 'active',
+  cooldownUntil: null,
+  lastError: null,
+  requestCountToday: 0,
+  lastUsedAt: null,
+};
+
 beforeEach(() => {
+  getPrimaryActiveKey.mockReset();
+  getPrimaryActiveKey.mockResolvedValue(null);
   getAiSettings.mockReset();
   isHosted.mockReset();
   isHosted.mockReturnValue(true);
@@ -32,6 +52,17 @@ afterEach(() => {
 });
 
 describe('getAiConfig', () => {
+  it('prefers the active vault key when present', async () => {
+    getPrimaryActiveKey.mockResolvedValue(vaultSecret);
+    getAiSettings.mockResolvedValue(stored);
+    expect(await getAiConfig('u1')).toEqual({
+      provider: 'anthropic',
+      apiKey: 'vault-key',
+      model: 'claude-sonnet-5-5',
+    });
+    expect(getAiSettings).not.toHaveBeenCalled();
+  });
+
   it('returns the user stored key when present', async () => {
     getAiSettings.mockResolvedValue(stored);
     expect(await getAiConfig('u1')).toEqual({ provider: 'gemini', apiKey: 'user-key', model: null });

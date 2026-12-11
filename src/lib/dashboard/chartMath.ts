@@ -1,8 +1,23 @@
+/** Why a summed series (portfolio value) is not the whole story. */
+export interface SeriesGaps {
+  /** Holdings left out because no price came back for the range. */
+  missing: string[];
+  /** ISO date the series starts, when that is well after the range starts. */
+  since?: string;
+  /** The holdings whose short history caused the late start. */
+  limitedBy?: string[];
+  /** ISO date the series ends, when that is well before the latest price held. */
+  until?: string;
+  /** The holdings whose prices stopped early. */
+  stoppedBy?: string[];
+}
+
 export interface RangeSeries {
   v: number[];
   l: string[];
   /** ISO trade date of each point, when the series was built from dated prices. */
   d?: string[];
+  gaps?: SeriesGaps;
 }
 
 /** One OHLC bar. `date` is the first trade date the bar covers (ISO),

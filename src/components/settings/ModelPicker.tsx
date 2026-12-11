@@ -13,6 +13,8 @@ interface ModelPickerProps {
   readonly provider: AiProvider;
   /** A key typed but not saved yet; with it the list is fetched for that key. Without it the saved key is used. */
   readonly apiKey?: string;
+  /** Optional stored key id when editing an existing credential in the vault. */
+  readonly keyId?: string;
   /** The chosen model ID; empty means the provider's default. */
   readonly value: string;
   readonly onChange: (model: string) => void;
@@ -23,7 +25,7 @@ interface ModelPickerProps {
  * is known not to support tool calls, and a field for any model ID. It shows the curated list at once and swaps in the live list from the
  * provider when it arrives; if that fails the curated list stays, so the picker is never empty.
  */
-export function ModelPicker({ provider, apiKey = '', value, onChange }: ModelPickerProps) {
+export function ModelPicker({ provider, apiKey = '', keyId, value, onChange }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [custom, setCustom] = useState('');
@@ -33,7 +35,7 @@ export function ModelPicker({ provider, apiKey = '', value, onChange }: ModelPic
   const trigger = useRef<HTMLButtonElement>(null);
 
   const typedKey = apiKey.trim().length >= MIN_KEY_CHARS ? apiKey.trim() : '';
-  const requestKey = `${provider}|${typedKey}`;
+  const requestKey = `${provider}|${keyId ?? ''}|${typedKey}`;
 
   // Fetch the live list when the picker opens, and again if the provider or a typed key changes while it is open. The key goes to our
   // own server only; it never appears in the URL.
@@ -45,7 +47,7 @@ export function ModelPicker({ provider, apiKey = '', value, onChange }: ModelPic
         fetch('/api/settings/ai/models', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider, ...(typedKey ? { apiKey: typedKey } : {}) }),
+          body: JSON.stringify({ provider, ...(typedKey ? { apiKey: typedKey } : {}), ...(keyId ? { keyId } : {}) }),
           signal: controller.signal,
         })
           .then((res) => res.json())
@@ -60,7 +62,7 @@ export function ModelPicker({ provider, apiKey = '', value, onChange }: ModelPic
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, provider, typedKey, requestKey]);
+  }, [open, provider, typedKey, keyId, requestKey]);
 
   useEffect(() => {
     if (!open) return;

@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Removing a holding now offers an optional "Why are you selling?" note, saved on that sale in your decision journal. (#421)
+- Mitra Chat (`/mitra`) now lets you **edit your last message** inline (preserving attachments and regenerating from the edited prompt), **copy** responses without internal follow-up markup, **Redo** the latest reply (instructing Mitra not to repeat the rejected answer while recording negative/contrastive feedback signals), and **listen** to responses aloud via browser speech synthesis. (#504)
+- Upgraded **Onboarding Step 3** (`/onboarding`) to use the **Multi-Key BYOK Vault** (visual provider selector pills with labels, `ModelPicker`, live per-key tests, and saved key status cards synced with `/api/onboarding`), and upgraded `<ProviderLogo />` across Settings, Onboarding, and Mitra Chat to fetch authentic brand icons from **Logo.dev** (`NEXT_PUBLIC_LOGO_DEV_KEY` publishable token) with seamless inline SVG fallback when unconfigured or offline. (#502)
+- Added a keyboard-navigable **`/` slash-command palette** (`↑`, `↓`, `Enter`, `Esc`), customizable **pinned command chips** above the composer on empty chats, and a slide-over **Skill Vault Drawer** (`Skills` button or `/skills`) in `/mitra` to inspect, edit, toggle, pin, import/export `.md`, and roll back `SKILL.md` workflows. (#496)
+- Added an open-standard **`SKILL.md` workflow engine** (`agentskills.io` format) to Mitra Chat with 10 preloaded Indian-market financial skills under `skills/*/SKILL.md` (`/portfolio-health`, `/stock-sip`, `/ipo`, `/earnings`, `/compare`, `/tax-harvest`, `/drawdown`, `/bullion`, `/add-holding`, `/create-skill`), progressive prompt-index disclosure with `load_skill` / `list_skills`, conversational `create_skill` / `update_skill` staging `[ Save Skill ]` confirmation cards, safety validation, and versioned rollback via `/api/mitra/skills`. (#495)
+- Mitra Chat now defaults to an **Auto model router** (`ModelSelectorPill` beside Attach) that classifies each turn (`Quick Q&A`, `Research`, `Portfolio`, `Skill Builder`), picks the strongest capability-matched model across your active keys, displays a `Routed to <Model> · <Intent>` badge on assistant replies, and automatically marks `429`-rate-limited keys on cooldown while failing over to your backup keys across both `/mitra` and the floating chat drawer. (#494)
+- Upgraded `Settings → AI & Models` into a **Multi-Key Provider Vault** (`userAiKeys`, encrypted with `SETTINGS_ENC_KEY`) supporting multiple labeled credentials per provider across all 11 supported providers, inline SVG provider logos (`<ProviderLogo />`), live health badges (`Active`, `Rate-Limited`, `Invalid`, `Disabled`), daily UTC request counters, priority reordering, per-key live connection tests, and automatic migration of any existing single key. (#493)
+- Upgraded the public [Status](/status) page and `GET /api/status` with live component latency badges, an interactive CSS Modules `UptimeCard` switching between `30d daily` (`1 bar = 1 UTC day` aggregating up to 48 half-hourly probes) and `24h (30m)` (`48` half-hourly UTC slots with zero horizontal scroll), 48-tick UTC day-strip inspection in the drawer, keyboard/pointer/touch bar magnification, sanitized public incident/cron summaries, and a half-hourly `POST /api/cron/status-check` probe (`status-check.yml`, 48 real checks/day) so telemetry stays continuous without fabricated data. (#490)
+- A public [Changelog](/changelog) page and `GET /api/changelog` endpoint displaying release notes and unreleased updates in MarketMitra's design, replacing the external GitHub commits link in the footer. (#488)
+- Mitra chat now supports opt-in **Adaptive workflow learning** (`Settings → AI & Models`, off by default): when enabled on your BYO AI key, Mitra runs at most 5 async contrastive reflections per day after thumbs-down ratings, retries, or tool errors (skipping attachment turns and untrusted web-fetch prose unless a structural tool failure occurred) to store up to 25 safety-screened workflow, tool-use, and formatting habits (`/api/mitra/experience`, `ExperiencePanel` to inspect/pause/add/delete/reset rules, and `experience` included in `GET /api/settings/export`). (#480)
+- Mitra chat replies in `/mitra` now include inline thumbs-up / thumbs-down feedback controls with optional issue tags (`Wrong data`, `Missed notes`, `Tool error`, `Too long`, `Off topic`) and notes (`POST /api/mitra/conversations/{id}/feedback`), alongside non-intrusive verification notices when data lookups fail or hit the step limit; behind the scenes, turns run through modular task-routed playbooks (`src/lib/mitra-harness/`), deterministic post-turn compliance/citation verification, and a PII-free structural trajectory ledger. (#478)
+
+- Stock pages (`/stock/[ticker]`) now have a `SIP simulator` toggle inside the chart header: simulate monthly or weekly NSE Stock SIPs (`1Y`, `3Y`, `5Y`, `10Y`) with optional annual step-ups (`0%`, `10%`, `15%`) using whole integer shares and cash rollover across instalments, split-adjusted closing prices, exact XIRR, max corpus drawdown, Nifty 50 SIP comparison, and an optional right-axis price overlay. (#461)
+
+- Precomputed Stock SIP analytics table (`stock_sip_metrics`), `GET /screener/sip` / `POST /screener/sip/ingest` endpoints on the fundamentals API, and a Mon–Fri post-close refresh workflow (`refresh-stock-sips.yml`) calculating whole-share `₹5,000/month` SIP XIRRs, 5-year drawdown, Nifty 50 SIP alpha, 3-year rolling consistency, and trailing 30-day volume across NSE stocks (`market_cap >= ₹1,00,000 Cr` mega-caps preserved without MF ratio bounds). (#462, #467)
+
+- Added a `SIP Returns` tab to `/screener` (`/screener?tab=sip`), backed by `GET /api/screener/sip`, with tenure (`1Y`/`3Y`/`5Y`/`10Y`), Sector, Market cap tier, Max share price, and institutional size/liquidity filters (`MCap ≥ ₹1,000 Cr`, `Avg Vol ≥ 50k/day`), plus a compact `Historical Stock SIP Returns` leaderboard bento card on `/dashboard`. (#463)
+
+- Log physical gold (24K or 22K), silver and platinum by weight on a new Metals page (Portfolio, then Metals). Each entry is valued at an estimated Indian price, shows a gain when you give a buy price, and can be edited or removed. Your metals also appear as a "Precious metals" slice in the Portfolio allocation chart; the headline value and return still cover stocks only. (#454)
+
+- Mitra can now answer questions about Indian gold, silver and platinum prices, including what a weight you give it is worth (for example 50 g of 24K gold). It always says the prices are estimates from international prices plus the import duty, not the official IBJA or MCX rate, and it does not tell you to buy or sell. (#452)
+
+- Markets now has a "Bullion & ETFs" view with estimated Indian prices for gold (24K and 22K), silver and platinum, a gold-to-silver ratio, an include-3%-GST toggle, and a sortable table of NSE gold and silver ETFs. It says plainly that the prices are estimates and shows the import duty used and when it was last confirmed. (#450)
+
+- A public `GET /api/commodities` endpoint with estimated Indian prices for gold 24K and 22K (per 10 g), silver (per kg) and platinum (per gram), the gold/silver ratio and the NSE gold and silver ETFs. The prices are the international price converted to rupees with India's 15% import duty, so they track the Indian rate closely for gold but are not the official IBJA or MCX rate. (#448)
+
+- Holdings that have a purchase date now show their peak since you bought and how far the price is below it (for example "Peak ₹2,745 · 54.4% below"), in the table and in the holding panel. It is worked out from real daily closes after your purchase date; holdings without a date show nothing. (#443)
+
+- Portfolio rules on the Alerts page: set your own thresholds for a holding gaining +100% / +200% / +300% on your cost, falling 10% / 25% below your cost, one stock passing a share of your portfolio, or reaching its 52-week high. When one is crossed you get a plain statement of the numbers, grouped into one notification, with no buy or sell wording. (#442)
 
 - The Portfolio value chart now has a "vs Nifty 50" view that plots your portfolio and the Nifty 50 as percent change over the same range, with the difference in percentage points, and a "Range" view that shades a statistical range ahead from the portfolio's own past volatility. The range is not a forecast and says so. (#433)
 
@@ -109,6 +137,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The portfolio value chart on Dashboard and Portfolio no longer draws a falsely low line when some price history is missing: only days with a price for every holding are plotted, and a note names any holding left out or explains a later start. (#441)
+- Chart toolbar menus on a stock page (`Indicators`, `Setups`, `Candles`, the timeframe picker, and `Saved`) now open downward over the chart. `Indicators` and `Setups` scroll inside a 280px panel so they stay on the chart when the page has not been scrolled. (#505)
+
 - The "⋯" menu on each holding in the Portfolio table now actually appears; it was opening out of sight. (#438)
 
 - The portfolio value chart no longer depends on its draw-in animation to be visible, its low-value badge no longer sits on the date axis, and each holding row has one "⋯" menu (Edit position, Remove holding with a confirmation) instead of two text links. (#428)
@@ -136,6 +167,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The `unzipper` copy installed with `exceljs` is pinned to `0.12.5`, closing a Zip Slip bug that could write a file beside the extraction folder (CVE-2026-59972). Spreadsheet import still reads a workbook. ([#484](https://github.com/AnkushGitRepo/marketmitra/issues/484))
+- Transitive copies of `glob`, `cross-spawn` and `minimatch` are pinned to the patched releases (`glob` 14.0.7, `cross-spawn` 7.1.2, `minimatch` 11.0.10), closing the six open Dependabot alerts. Spreadsheet import still reads a workbook. ([#459](https://github.com/AnkushGitRepo/marketmitra/issues/459))
 - The public status endpoint and the `/status` and `/system` pages no longer show the raw error text of a failing component (MongoDB, the data service or the rate limiter), which could include a cluster hostname or address; they now say "Not responding", and the real error is kept in the server log. ([#312](https://github.com/AnkushGitRepo/marketmitra/issues/312))
 
 ## [0.6.0] - 2026-11-17

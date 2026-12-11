@@ -57,8 +57,17 @@ issue already exists, work from it — never create a duplicate. Trivial doc typ
 long-lived branch and is protected (PR required; checks `build`, `python` and the three CodeQL
 `Analyze` jobs must pass; no force-push). Never commit to `main` directly.
 
-**3. Commits** use Conventional Commits — `type: description` with `feat fix refactor docs test
-chore perf ci` — and reference the issue (`#N`) in the body. One logical change per commit.
+**3. Commits** use Conventional Commits — concise imperative subject `type: description` (`feat`,
+`fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`) — **one logical change per commit**
+(split distinct layers such as core logic/math, backend/migration, and UI/docs instead of lumping
+them into one commit). Every commit **must have a substantive multi-line body** wrapped at ~72
+characters explaining what changed structurally, the *why* / key trade-offs or defaults, any
+relevant ADR (`ADR NNNN`), and `#N` (`Closes #N` or `#N`) — never a bare `Ref #N` stub or lazy
+one-liner. Match the repository's commit quality (`git log --no-merges -n 10`). End every commit
+authored or edited by an AI coding agent with its `Co-authored-by:` trailer (e.g.,
+`Co-authored-by: Antigravity <noreply@google.com>`, `Co-authored-by: Cursor <cursoragent@cursor.com>`,
+`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, or
+`Co-authored-by: Codex <noreply@openai.com>` — using the tool's own trailer if it injects one).
 
 **4. Pull request** from `.github/PULL_REQUEST_TEMPLATE.md` (fill the headings and checklist for
 real): `Closes #N`, the same labels, milestone and assignee as the issue. Run the checks first:
@@ -131,7 +140,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0085) for a real decision. ADRs are never pruned.
+  ADR (next number: 0088) for a real decision. ADRs are never pruned.
 
 ## Commands
 
@@ -156,7 +165,7 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 - [`docs/HANDOFF.md`](./docs/HANDOFF.md) — **current state**, open work, environment, deploy, gotchas
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
 - `docs/design-system.md` — colors/type/spacing/component patterns
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0084 execution and review layer)
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0087 physical bullion holdings)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)
@@ -188,3 +197,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

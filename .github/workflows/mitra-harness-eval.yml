@@ -1,0 +1,48 @@
+name: Mitra Harness Evals
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/mitra-harness/**"
+      - "src/lib/ai/prompts.ts"
+      - "src/lib/ai/promptMode.ts"
+      - "evals/**"
+      - ".github/workflows/mitra-harness-eval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mitra-harness-eval-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deterministic-evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Run deterministic Mitra eval suite
+        run: npm run eval:mitra:deterministic
+
+      - name: Install pytest
+        run: pip install --quiet pytest
+
+      - name: Run Harness² adapter tests & dry-run
+        run: |
+          python -m pytest -q evals/harness2_adapter/test_adapter.py
+          python -m evals.harness2_adapter.adapter --dry-run

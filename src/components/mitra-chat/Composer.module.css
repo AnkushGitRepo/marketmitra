@@ -1,5 +1,44 @@
-.composer {
+.composerWrap {
+  position: relative;
   margin: 0 16px 6px;
+}
+
+.pinnedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pinnedChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-pill);
+  background: var(--app-cream);
+  color: var(--app-ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pinnedChip:hover:not(:disabled) {
+  border-color: var(--app-teal-bg-strong);
+  background: var(--app-teal-tint);
+}
+
+.pinnedCmd {
+  font-family: var(--font-mono);
+  color: var(--app-teal-strong);
+}
+
+.composer {
+  position: relative;
   padding: 10px 12px 8px;
   border: 1px solid var(--app-border);
   border-radius: var(--radius-lg);
@@ -186,6 +225,10 @@
 }
 
 @media (max-width: 640px) {
+  .composerWrap {
+    margin: 0 10px 6px;
+  }
+
   .hint {
     display: none;
   }
@@ -210,6 +253,7 @@
 
   .toolbar {
     justify-content: flex-start;
+    flex-wrap: wrap;
   }
 
   .sendBtn {

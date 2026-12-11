@@ -23,6 +23,8 @@ export const preferencesSchema = z.object({
     richReplies: z.boolean().default(false),
     /** Local / self-host only (ADR 0054): lets Mitra give valuation verdicts. Ignored on the hosted site. */
     unrestricted: z.boolean().default(false),
+    /** Opt-in online contrastive workflow learning (#480, ADR 0090): off by default; capped at 5 reflections/day on user's BYO key. */
+    adaptiveLearning: z.boolean().default(false),
   }),
   display: z.object({
     /** Start every session with portfolio values hidden (the ₹ toggle). */

@@ -3,6 +3,8 @@ import type { ScreenerBoard, ScreenerFilters } from '@/lib/dashboard/screenerSch
 import { QUOTE_ONLY_MIN_MARKET_CAP } from '@/lib/screener/defaults';
 import { parseScreenerParams, MAX_PAGE_SIZE } from '@/lib/screener/params';
 import { ScreenerInfo } from '@/components/screener/ScreenerInfo';
+import { ScreenerTabsShell } from '@/components/screener/ScreenerTabsShell';
+import { runStockSipPage } from '@/lib/dashboard/stockSip';
 import { ScreenerPageClient } from './ScreenerPageClient';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from './pageMath';
 import styles from './page.module.css';
@@ -65,14 +67,16 @@ export default async function ScreenerPage({
   const pageSize =
     limit && (PAGE_SIZES as readonly number[]).includes(limit) ? limit : DEFAULT_PAGE_SIZE;
   const pageIndex = Math.floor((offset ?? 0) / pageSize);
+  const initialMode = firstValue(params.tab) === 'sip' ? 'sip' : 'fundamentals';
 
-  const [{ rows, total }, facets] = await Promise.all([
+  const [{ rows, total }, facets, initialSipPage] = await Promise.all([
     runScreenerPage({
       ...filters,
       limit: Math.min(pageSize, MAX_PAGE_SIZE),
       offset: pageIndex * pageSize,
     }),
     getScreenerFacets(undefined, 'all'),
+    runStockSipPage(),
   ]);
   const pricesAsOf = formatDate(stats?.quotes_updated_at ?? null);
 
@@ -90,19 +94,28 @@ export default async function ScreenerPage({
           }
         />
       </div>
-      <ScreenerPageClient
-        // Remount when the URL state changes from outside (e.g. Mitra opening a
-        // new screen while this page is already showing), since the client
-        // component seeds its state from these props once.
-        key={JSON.stringify([filters, pageIndex, pageSize])}
-        initialResults={rows}
-        initialTotal={total}
-        initialFilters={filters}
-        initialPage={pageIndex}
-        initialPageSize={pageSize}
+      <ScreenerTabsShell
+        key={initialMode}
+        initialMode={initialMode}
+        initialSipPage={initialSipPage}
         facets={facets}
         boardCounts={statsAll?.by_board}
-        fundamentalsReady={(statsAll?.with_fundamentals ?? 0) >= MIN_FUNDAMENTALS_FOR_DEFAULT}
+        fundamentalsView={
+          <ScreenerPageClient
+            // Remount when the URL state changes from outside (e.g. Mitra opening a
+            // new screen while this page is already showing), since the client
+            // component seeds its state from these props once.
+            key={JSON.stringify([filters, pageIndex, pageSize])}
+            initialResults={rows}
+            initialTotal={total}
+            initialFilters={filters}
+            initialPage={pageIndex}
+            initialPageSize={pageSize}
+            facets={facets}
+            boardCounts={statsAll?.by_board}
+            fundamentalsReady={(statsAll?.with_fundamentals ?? 0) >= MIN_FUNDAMENTALS_FOR_DEFAULT}
+          />
+        }
       />
     </div>
   );

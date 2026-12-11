@@ -1,0 +1,96 @@
+import type { PricePeriod, PricePointOut } from './fundamentalsApi';
+import { downsample, formatPriceLabel } from './transforms';
+import type { RangeSeries, SeriesGaps } from './chartMath';
+
+export interface HeldPosition {
+  symbol: string;
+  quantity: number;
+}
+
+/** Losing more than this many days at either end of the range is worth telling
+ * the reader about; anything shorter is just holidays and ingestion lag. */
+const NOTABLE_GAP_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function closesByDate(rows: PricePointOut[] | null): ReadonlyMap<string, number> {
+  return new Map(
+    (rows ?? []).flatMap((p) => (p.close === null ? [] : [[p.trade_date, Number(p.close)] as const]))
+  );
+}
+
+function unique(symbols: string[]): string[] {
+  return [...new Set(symbols)];
+}
+
+type PricedHolding = { symbol: string; closes: ReadonlyMap<string, number> };
+
+const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / DAY_MS;
+
+/** Holdings with no price anywhere on one side of `date`. */
+function without(priced: PricedHolding[], onThatSide: (day: string) => boolean): string[] {
+  return unique(priced.filter((p) => ![...p.closes.keys()].some(onThatSide)).map((p) => p.symbol));
+}
+
+function findGaps(
+  priced: PricedHolding[],
+  missing: string[],
+  allDates: string[],
+  plotted: string[]
+): SeriesGaps | undefined {
+  const first = plotted[0];
+  const last = plotted[plotted.length - 1];
+  const startsLate = first !== undefined && daysBetween(allDates[0], first) > NOTABLE_GAP_DAYS;
+  const endsEarly = last !== undefined && daysBetween(last, allDates[allDates.length - 1]) > NOTABLE_GAP_DAYS;
+  const gaps: SeriesGaps = {
+    missing,
+    ...(startsLate ? { since: first, limitedBy: without(priced, (d) => d < first) } : {}),
+    ...(endsEarly ? { until: last, stoppedBy: without(priced, (d) => d > last) } : {}),
+  };
+  return missing.length > 0 || startsLate || endsEarly ? gaps : undefined;
+}
+
+/** Sums quantity × close per day, but only for days on which every holding
+ * that has any price history has a close: a partial sum would understate the
+ * portfolio and draw a dip that never happened (#441). A holding with no
+ * prices at all is left out and named in `gaps` rather than blanking the chart. */
+export function buildPortfolioSeries(
+  positions: HeldPosition[],
+  priceSets: (PricePointOut[] | null)[],
+  period: PricePeriod
+): RangeSeries {
+  const held = positions.map((p, i) => ({ ...p, closes: closesByDate(priceSets[i]) }));
+  const priced = held.filter((p) => p.closes.size > 0);
+  const missing = unique(held.filter((p) => p.closes.size === 0).map((p) => p.symbol));
+
+  const allDates = unique(priced.flatMap((p) => [...p.closes.keys()])).sort();
+  const complete = allDates.filter((d) => priced.every((p) => p.closes.has(d)));
+  const dates = downsample(complete);
+  const gaps = findGaps(priced, missing, allDates, complete);
+
+  return {
+    v: dates.map((d) => priced.reduce((sum, p) => sum + p.quantity * p.closes.get(d)!, 0)),
+    l: dates.map((d) => formatPriceLabel(d, period)),
+    d: dates,
+    ...(gaps ? { gaps } : {}),
+  };
+}
+
+const noteDate = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** A plain sentence or two for under the chart; null when the series is complete. */
+export function historyGapNote(gaps: SeriesGaps | undefined): string | null {
+  if (!gaps) return null;
+  const parts = [
+    gaps.missing.length > 0
+      ? `Chart leaves out ${gaps.missing.join(', ')}: no price history was returned for this range.`
+      : null,
+    gaps.since && gaps.limitedBy?.length
+      ? `Chart starts ${noteDate(gaps.since)}: there are no earlier prices for ${gaps.limitedBy.join(', ')}.`
+      : null,
+    gaps.until && gaps.stoppedBy?.length
+      ? `Chart ends ${noteDate(gaps.until)}: there are no later prices for ${gaps.stoppedBy.join(', ')}.`
+      : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(' ') : null;
+}

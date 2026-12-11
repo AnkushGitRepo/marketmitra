@@ -1,10 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from 'react';
+import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import { MAX_FILES_PER_MESSAGE, MAX_FILE_BYTES, MAX_MESSAGE_CHARS } from '@/lib/mitra-chat/limits';
 import { formatBytes } from '@/lib/mitra-chat/uiHelpers';
+import {
+  extractSlashQuery,
+  filterSlashCommands,
+  type SlashCommandItem,
+} from '@/lib/mitra-skills/slashPalette';
 import { mitraApi, type UploadedFile } from './api';
 import { MicHelpDialog } from './MicHelpDialog';
+import { ModelSelectorPill } from './ModelSelectorPill';
+import { SlashCommandPalette } from './SlashCommandPalette';
 import { useDictation } from './useDictation';
 import styles from './Composer.module.css';
 
@@ -31,16 +39,41 @@ interface ComposerProps {
   readonly dictationLanguage?: string;
   readonly busy: boolean;
   readonly disabled: boolean;
+  readonly modelSelection: string;
+  readonly modelGroups: readonly AvailableProviderGroup[];
+  readonly onModelSelectionChange: (selectionId: string) => void;
+  readonly slashItems: readonly SlashCommandItem[];
+  readonly pinnedItems: readonly SlashCommandItem[];
+  readonly showPinnedChips: boolean;
+  readonly onOpenSkillsVault: () => void;
   /** Resolves the conversation id, creating the conversation on first use. */
   readonly ensureConversation: () => Promise<string>;
   readonly onSend: (text: string, files: readonly UploadedFile[]) => void;
   readonly onStop: () => void;
 }
 
-export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', busy, disabled, ensureConversation, onSend, onStop }: ComposerProps) {
+export function Composer({
+  ref,
+  sendOnEnter = true,
+  dictationLanguage = 'auto',
+  busy,
+  disabled,
+  modelSelection,
+  modelGroups,
+  onModelSelectionChange,
+  slashItems,
+  pinnedItems,
+  showPinnedChips,
+  onOpenSkillsVault,
+  ensureConversation,
+  onSend,
+  onStop,
+}: ComposerProps) {
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [activeSlashIdx, setActiveSlashIdx] = useState(0);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -56,6 +89,15 @@ export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', 
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [draft]);
+
+  const slashQuery = extractSlashQuery(draft);
+  const filteredSlash = useMemo(
+    () => (slashQuery !== null ? filterSlashCommands(slashItems, slashQuery) : { skills: [], actions: [], flat: [] }),
+    [slashItems, slashQuery]
+  );
+  const paletteOpen = slashQuery !== null && !slashDismissed;
+  const clampedSlashIdx =
+    filteredSlash.flat.length > 0 ? Math.min(activeSlashIdx, filteredSlash.flat.length - 1) : 0;
 
   const update = (key: string, next: Pending) => setPending((all) => all.map((p) => (p.key === key ? next : p)));
 
@@ -114,21 +156,70 @@ export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', 
     () => ({
       addFiles: (files) => void addFiles(files),
       openFilePicker: () => fileInput.current?.click(),
-      setDraft: (text) => setDraft(text),
+      setDraft: (text) => {
+        setSlashDismissed(false);
+        setDraft(text);
+      },
       focus: () => textarea.current?.focus(),
     }),
     [addFiles]
   );
 
+  const selectSlashItem = (item: SlashCommandItem) => {
+    if (item.slashCommand === '/skills') {
+      setDraft('');
+      setSlashDismissed(false);
+      onOpenSkillsVault();
+      return;
+    }
+    setSlashDismissed(true);
+    setDraft(`${item.slashCommand} `);
+    textarea.current?.focus();
+  };
+
   const send = () => {
     if (!canSend) return;
+    if (draft.trim().toLowerCase() === '/skills') {
+      setDraft('');
+      setSlashDismissed(false);
+      onOpenSkillsVault();
+      return;
+    }
     onSend(draft.trim(), ready.map((p) => p.file));
     setDraft('');
     setPending([]);
     setNotice(null);
+    setSlashDismissed(false);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (paletteOpen && filteredSlash.flat.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveSlashIdx((i) => (i + 1) % filteredSlash.flat.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveSlashIdx((i) => (i - 1 + filteredSlash.flat.length) % filteredSlash.flat.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
+        e.preventDefault();
+        selectSlashItem(filteredSlash.flat[clampedSlashIdx]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSlashDismissed(true);
+        return;
+      }
+    } else if (paletteOpen && e.key === 'Escape') {
+      e.preventDefault();
+      setSlashDismissed(true);
+      return;
+    }
+
     const modifier = e.metaKey || e.ctrlKey;
     const wantsSend = sendOnEnter ? !e.shiftKey : modifier;
     if (e.key === 'Enter' && wantsSend && !e.nativeEvent.isComposing) {
@@ -136,6 +227,7 @@ export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', 
       send();
     }
   };
+
   const onPaste = (e: ClipboardEvent) => {
     const files = [...e.clipboardData.files];
     if (files.length > 0) {
@@ -143,93 +235,139 @@ export function Composer({ ref, sendOnEnter = true, dictationLanguage = 'auto', 
       void addFiles(files);
     }
   };
+
   return (
-    <div className={styles.composer}>
-      {pending.length > 0 && (
-        <ul className={styles.chips} aria-label="Attachments">
-          {pending.map((p) => (
-            <li key={p.key} className={`${styles.chip} ${p.status === 'error' ? styles.chipError : ''}`}>
-              <span className={styles.chipName}>{p.name}</span>
-              <span className={styles.chipMeta}>
-                {p.status === 'uploading' ? 'Uploading…' : p.status === 'error' ? p.error : formatBytes(p.size)}
-              </span>
-              <button type="button" className={styles.chipRemove} onClick={() => remove(p)} aria-label={`Remove ${p.name}`}>
-                ×
-              </button>
-            </li>
+    <div className={styles.composerWrap}>
+      {showPinnedChips && pinnedItems.length > 0 && (
+        <div className={styles.pinnedRow} aria-label="Pinned slash commands">
+          {pinnedItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={styles.pinnedChip}
+              disabled={disabled || busy}
+              title={item.description}
+              onClick={() => {
+                setSlashDismissed(true);
+                setDraft(`${item.slashCommand} `);
+                textarea.current?.focus();
+              }}
+            >
+              <span className={styles.pinnedCmd}>{item.slashCommand}</span>
+              <span>{item.name}</span>
+            </button>
           ))}
-        </ul>
+        </div>
       )}
 
-      <MicHelpDialog help={dictation.help} onRetry={dictation.start} onClose={dictation.dismissHelp} />
+      <div className={styles.composer}>
+        {paletteOpen && (
+          <SlashCommandPalette
+            skills={filteredSlash.skills}
+            actions={filteredSlash.actions}
+            flat={filteredSlash.flat}
+            activeIndex={clampedSlashIdx}
+            onHover={setActiveSlashIdx}
+            onSelect={selectSlashItem}
+          />
+        )}
 
-      <textarea
-        ref={textarea}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        rows={1}
-        maxLength={MAX_MESSAGE_CHARS}
-        placeholder="Ask about a stock or your portfolio…"
-        aria-label="Message Mitra"
-        className={styles.textarea}
-        disabled={disabled}
-      />
+        {pending.length > 0 && (
+          <ul className={styles.chips} aria-label="Attachments">
+            {pending.map((p) => (
+              <li key={p.key} className={`${styles.chip} ${p.status === 'error' ? styles.chipError : ''}`}>
+                <span className={styles.chipName}>{p.name}</span>
+                <span className={styles.chipMeta}>
+                  {p.status === 'uploading' ? 'Uploading…' : p.status === 'error' ? p.error : formatBytes(p.size)}
+                </span>
+                <button type="button" className={styles.chipRemove} onClick={() => remove(p)} aria-label={`Remove ${p.name}`}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      <div className={styles.toolbar}>
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          hidden
+        <MicHelpDialog help={dictation.help} onRetry={dictation.start} onClose={dictation.dismissHelp} />
+
+        <textarea
+          ref={textarea}
+          value={draft}
           onChange={(e) => {
-            void addFiles([...(e.target.files ?? [])]);
-            e.target.value = '';
+            setDraft(e.target.value);
+            setSlashDismissed(false);
+            setActiveSlashIdx(0);
           }}
-        />
-        <button
-          type="button"
-          className={styles.attachBtn}
-          onClick={() => fileInput.current?.click()}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          rows={1}
+          maxLength={MAX_MESSAGE_CHARS}
+          placeholder="Ask about a stock, your portfolio, or type / for skills…"
+          aria-label="Message Mitra"
+          className={styles.textarea}
           disabled={disabled}
-          aria-label="Attach files"
-          title="Upload annual report, concall recording, broker PDF or screenshot"
-        >
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M16.5 9.5 10 16a4 4 0 0 1-5.7-5.7l7-7a2.7 2.7 0 0 1 3.8 3.8l-7 7a1.3 1.3 0 0 1-1.9-1.9l6.4-6.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span className={styles.attachLabel}>Attach</span>
-        </button>
-        {dictation.supported && (
+        />
+
+        <div className={styles.toolbar}>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            hidden
+            onChange={(e) => {
+              void addFiles([...(e.target.files ?? [])]);
+              e.target.value = '';
+            }}
+          />
           <button
             type="button"
-            className={`${styles.iconBtn} ${dictation.listening ? styles.listening : ''}`}
-            onClick={dictation.listening ? dictation.stop : dictation.start}
+            className={styles.attachBtn}
+            onClick={() => fileInput.current?.click()}
             disabled={disabled}
-            aria-pressed={dictation.listening}
-            aria-label={dictation.listening ? 'Stop dictation' : 'Dictate a message'}
-            title="Dictate by voice. Your browser sends the audio to its own speech service."
+            aria-label="Attach files"
+            title="Upload annual report, concall recording, broker PDF or screenshot"
           >
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
-              <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M16.5 9.5 10 16a4 4 0 0 1-5.7-5.7l7-7a2.7 2.7 0 0 1 3.8 3.8l-7 7a1.3 1.3 0 0 1-1.9-1.9l6.4-6.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
+            <span className={styles.attachLabel}>Attach</span>
           </button>
-        )}
-        <span className={styles.hint} role="status">
-          {dictation.error ?? notice ?? (sendOnEnter ? 'Enter to send · Shift+Enter for a new line' : 'Ctrl/Cmd+Enter to send · Enter for a new line')}
-        </span>
-        {busy ? (
-          <button type="button" className={`${styles.sendBtn} ${styles.sendReady}`} onClick={onStop} aria-label="Stop generating">
-            Stop
-          </button>
-        ) : (
-          <button type="button" className={`${styles.sendBtn} ${canSend ? styles.sendReady : ''}`} onClick={send} disabled={!canSend} aria-label="Send message">
-            Send
-          </button>
-        )}
+          <ModelSelectorPill
+            value={modelSelection}
+            groups={modelGroups}
+            disabled={disabled || busy}
+            onChange={onModelSelectionChange}
+          />
+          {dictation.supported && (
+            <button
+              type="button"
+              className={`${styles.iconBtn} ${dictation.listening ? styles.listening : ''}`}
+              onClick={dictation.listening ? dictation.stop : dictation.start}
+              disabled={disabled}
+              aria-pressed={dictation.listening}
+              aria-label={dictation.listening ? 'Stop dictation' : 'Dictate a message'}
+              title="Dictate by voice. Your browser sends the audio to its own speech service."
+            >
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="7.5" y="2.5" width="5" height="9" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
+                <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+          <span className={styles.hint} role="status">
+            {dictation.error ?? notice ?? (sendOnEnter ? 'Enter to send · Type / for skills' : 'Ctrl/Cmd+Enter to send · Type / for skills')}
+          </span>
+          {busy ? (
+            <button type="button" className={`${styles.sendBtn} ${styles.sendReady}`} onClick={onStop} aria-label="Stop generating">
+              Stop
+            </button>
+          ) : (
+            <button type="button" className={`${styles.sendBtn} ${canSend ? styles.sendReady : ''}`} onClick={send} disabled={!canSend} aria-label="Send message">
+              Send
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

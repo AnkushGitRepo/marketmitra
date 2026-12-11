@@ -1,13 +1,15 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.config import get_settings
 from app.security import require_bearer
 from app.services import screener_service as svc
+from app.services import stock_sip_service as sip_svc
+from app.services.board import resolve_board
 
 router = APIRouter(prefix="/screener", tags=["screener"])
 _settings = get_settings()
@@ -198,3 +200,80 @@ async def get_stale_symbols(
     scripts/refresh_screener_universe.py --stale-first."""
     require_bearer(authorization, _settings.screener_ingest_token, name="screener_ingest_token")
     return await svc.stale_symbols(session, limit)
+
+
+class StockSipMetricOut(BaseModel):
+    symbol: str
+    company_name: str | None = None
+    sector: str | None = None
+    market_cap: float | None = None
+    market_cap_tier: str | None = None
+    current_price: float | None = None
+    avg_daily_volume: int | None = None
+    sip_xirr_1y: float | None = None
+    sip_xirr_3y: float | None = None
+    sip_xirr_5y: float | None = None
+    sip_xirr_10y: float | None = None
+    total_invested_5y: float | None = None
+    corpus_1y: float | None = None
+    corpus_3y: float | None = None
+    corpus_5y: float | None = None
+    corpus_10y: float | None = None
+    max_sip_drawdown_5y: float | None = None
+    nifty50_sip_alpha_5y: float | None = None
+    rolling_3y_consistency_pct: float | None = None
+    min_single_share_sip: float | None = None
+    updated_at: datetime | None = None
+
+
+class StockSipIngestRequest(BaseModel):
+    rows: list[dict] = Field(default_factory=list)
+
+
+@router.get("/sip", response_model=list[StockSipMetricOut])
+async def list_stock_sip_metrics(
+    response: Response,
+    sector: str | None = Query(default=None),
+    market_cap_tier: str | None = Query(default=None, pattern="^(Large|Mid|Small)$"),
+    min_market_cap: float | None = Query(default=None, ge=0),
+    min_avg_volume: int | None = Query(default=None, ge=0),
+    max_price: float | None = Query(default=None, gt=0),
+    search: str | None = Query(default=None, max_length=80),
+    board: str | None = Query(default=None, pattern="^(mainboard|sme|all)$"),
+    include_sme: bool = Query(default=False),
+    sort_by: str = Query(default="sip_xirr_5y"),
+    order: str = Query(default="desc", pattern="^(asc|desc)$"),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    """Filtered, paginated precomputed whole-share Stock SIP metrics."""
+    resolved_board = resolve_board(board, include_sme)
+    filters = {
+        "sector": sector,
+        "market_cap_tier": market_cap_tier,
+        "min_market_cap": min_market_cap,
+        "min_avg_volume": min_avg_volume,
+        "max_price": max_price,
+        "search": search,
+        "board": resolved_board,
+        "sort_by": sort_by,
+        "order": order,
+        "limit": limit,
+        "offset": offset,
+    }
+    total = await sip_svc.count_stock_sip_metrics(session, filters)
+    rows = await sip_svc.query_stock_sip_metrics(session, filters)
+    response.headers["X-Total-Count"] = str(total)
+    return rows
+
+
+@router.post("/sip/ingest")
+async def ingest_stock_sip_metrics(
+    body: StockSipIngestRequest,
+    authorization: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Batch upsert precomputed Stock SIP metrics rows (bearer-protected)."""
+    require_bearer(authorization, _settings.screener_ingest_token, name="screener_ingest_token")
+    return await sip_svc.ingest_stock_sip_metrics(session, body.rows)

@@ -96,7 +96,7 @@ export function IndicatorMenu({ active, params, onToggle, onParams }: IndicatorM
         <ChartTip label="Indicators" hint="Add them and change their settings" />
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
+        <div className={`${styles.menu} ${styles.menuCompact}`} role="menu">
           {groups.map((g) => (
             <div key={g}>
               <p className={styles.menuGroup}>

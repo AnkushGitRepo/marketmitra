@@ -25,6 +25,7 @@ const CLERK = ['https://*.clerk.accounts.dev', 'https://*.clerk.com', 'https://c
 const CLOUDFLARE_CHALLENGE = 'https://challenges.cloudflare.com'; // Clerk's bot protection
 const VERCEL_INSIGHTS = ['https://vitals.vercel-insights.com', 'https://va.vercel-scripts.com'];
 const LOGO_API = 'https://api.dharun.dev'; // company logos (CompanyLogo)
+const LOGO_DEV_CDN = 'https://img.logo.dev'; // AI provider logos (ProviderLogo)
 
 // 'unsafe-inline' for script/style is a conscious trade-off: Next.js emits
 // inline bootstrap scripts, and a nonce would force every page to be
@@ -35,7 +36,7 @@ const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' ${CLERK.join(' ')} ${CLOUDFLARE_CHALLENGE} ${VERCEL_INSIGHTS[1]}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${LOGO_API} https://img.clerk.com ${CLERK[1]}`,
+  `img-src 'self' data: blob: ${LOGO_API} ${LOGO_DEV_CDN} https://img.clerk.com ${CLERK[1]}`,
   "font-src 'self' data:",
   `connect-src 'self' ${CLERK.join(' ')} ${CLOUDFLARE_CHALLENGE} ${VERCEL_INSIGHTS.join(' ')}`,
   `frame-src ${CLERK[0]} ${CLERK[1]} ${CLOUDFLARE_CHALLENGE}`,
@@ -67,11 +68,16 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // unzipper 0.12 (the Zip Slip fix, #484) has an optional S3 helper that
+  // statically requires @aws-sdk/client-s3. Turbopack follows that require
+  // while bundling exceljs, and the app never opens a zip from S3. Leaving
+  // unzipper as a Node external keeps the patched package and skips the SDK.
+  serverExternalPackages: ['unzipper'],
   // Stamped into the bundle so the running version can say which commit it was built from (src/lib/version.ts).
   env: { NEXT_PUBLIC_APP_COMMIT: buildCommit() },
-  // The designed email templates are read from disk at runtime (src/emails/render.ts), so they must be
-  // bundled into every serverless function that can send mail.
-  outputFileTracingIncludes: { '/**': ['./src/emails/templates/**/*.html'] },
+  // The designed email templates and CHANGELOG.md are read from disk at runtime, so they must be
+  // bundled into every serverless function that reads them.
+  outputFileTracingIncludes: { '/**': ['./src/emails/templates/**/*.html', './CHANGELOG.md', './skills/**/*.md'] },
   // Dev-only route indicator badge — not part of the brand, off entirely.
   devIndicators: false,
   // Don't advertise the framework.

@@ -7,6 +7,8 @@ import { IndexStrip } from '@/components/dashboard-charts/IndexStrip';
 import { MoverPanel } from '@/components/dashboard-charts/MoverPanel';
 import { IpoOpenCard } from '@/components/dashboard-charts/IpoOpenCard';
 import { CriticalAlertsCard } from '@/components/dashboard-charts/CriticalAlertsCard';
+import { HistoricalStockSipCard } from '@/components/dashboard-charts/HistoricalStockSipCard';
+import type { StockSipRow } from '@/lib/screener/sipSchema';
 import { StructuredBriefCard } from '@/components/dashboard-charts/StructuredBriefCard';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { IndexQuoteOut, PricePeriod } from '@/lib/dashboard/fundamentalsApi';
@@ -29,6 +31,8 @@ interface DashboardPageClientProps {
   hasAiKey: boolean;
   insight: string | null;
   insightGeneratedAt: string | null;
+  topStockSips: StockSipRow[];
+  sipSectors: string[];
 }
 
 export function DashboardPageClient({
@@ -43,6 +47,8 @@ export function DashboardPageClient({
   hasAiKey,
   insight,
   insightGeneratedAt,
+  topStockSips,
+  sipSectors,
 }: DashboardPageClientProps) {
   const router = useRouter();
   const { masked } = useMask();
@@ -93,6 +99,9 @@ export function DashboardPageClient({
           <div className={styles.moverGrid}>
             <MoverPanel title="Top gainers (watchlist)" rows={gainers} />
             <MoverPanel title="Top losers (watchlist)" rows={losers} />
+          </div>
+          <div className={styles.sipSlot}>
+            <HistoricalStockSipCard initialRows={topStockSips} sectors={sipSectors} />
           </div>
         </div>
 

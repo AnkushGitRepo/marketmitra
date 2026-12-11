@@ -207,6 +207,62 @@ export async function appendMessages(
   return true;
 }
 
+export interface TruncatedHistory {
+  readonly truncated: UIMessage[];
+  readonly remaining: UIMessage[];
+}
+
+/**
+ * Deletes `targetMessageId` and every subsequent message in the conversation,
+ * updating `messageCount` and clamping `summarizedThrough` so seq numbers remain monotonic.
+ */
+export async function truncateFromMessage(
+  userId: string,
+  conversationId: string,
+  targetMessageId: string,
+  opts: { readonly expectedRole?: UIMessage['role']; readonly mustBeLastOfRole?: boolean } = {}
+): Promise<TruncatedHistory | null> {
+  const cleanId = targetMessageId.trim();
+  if (!cleanId || !ObjectId.isValid(conversationId)) return null;
+  const { conversations, messages } = await cols();
+  const _id = new ObjectId(conversationId);
+  const conv = await conversations.findOne({ _id, userId });
+  if (!conv) return null;
+
+  const docs = await messages
+    .find({ userId, conversationId })
+    .sort({ seq: 1 })
+    .limit(MAX_MESSAGES_PER_CONVERSATION)
+    .toArray();
+  const resolveMsg = (d: MessageDoc): UIMessage => (d.message.id ? d.message : { ...d.message, id: `${conversationId}-${d.seq}` });
+  const idx = docs.findIndex((d) => resolveMsg(d).id === cleanId);
+  if (idx === -1) return null;
+
+  const target = resolveMsg(docs[idx]);
+  if (opts.expectedRole && target.role !== opts.expectedRole) return null;
+  if (opts.mustBeLastOfRole) {
+    const role = opts.expectedRole ?? target.role;
+    if (docs.slice(idx + 1).some((d) => d.message.role === role)) return null;
+  }
+
+  await messages.deleteMany({ userId, conversationId, seq: { $gte: docs[idx].seq } });
+  const remainingCount = idx;
+  await conversations.updateOne(
+    { _id, userId },
+    {
+      $set: {
+        messageCount: remainingCount,
+        summarizedThrough: Math.min(conv.summarizedThrough, remainingCount),
+        updatedAt: new Date(),
+      },
+    }
+  );
+  return {
+    remaining: docs.slice(0, idx).map(resolveMsg),
+    truncated: docs.slice(idx).map(resolveMsg),
+  };
+}
+
 export async function saveSummary(
   userId: string,
   conversationId: string,
