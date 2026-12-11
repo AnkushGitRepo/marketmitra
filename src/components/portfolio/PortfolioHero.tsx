@@ -12,6 +12,7 @@ import { computeHero } from '@/lib/dashboard/heroMetrics';
 import type { RangeSeries } from '@/lib/dashboard/chartMath';
 import type { PricePeriod } from '@/lib/dashboard/fundamentalsApi';
 import type { PortfolioTotals } from '@/lib/portfolio/portfolioMetrics';
+import { historyGapNote } from '@/lib/dashboard/portfolioSeries';
 import styles from './PortfolioHero.module.css';
 
 const RANGE_OPTIONS: readonly PricePeriod[] = ['1mo', '6mo', '1y', '5y'];
@@ -34,6 +35,7 @@ export function PortfolioHero({ totals, history, benchmark, masked }: PortfolioH
   const [mode, setMode] = useState<ChartMode>('performance');
   const metrics = computeHero(totals);
   const series = history[range];
+  const gapNote = historyGapNote(series.gaps);
   const bench = benchmark[range] ?? [];
   const haveBench = bench.length === series.v.length && bench.length > 1 && bench.every((v) => v !== null);
   const portfolioPct = returnPct(series.v);
@@ -111,6 +113,7 @@ export function PortfolioHero({ totals, history, benchmark, masked }: PortfolioH
       ) : (
         <p className={styles.note}>Not enough price history yet for this range.</p>
       )}
+      {gapNote ? <p className={styles.note}>{gapNote}</p> : null}
       <p className={styles.note}>
         Approximate: current holdings&rsquo; quantities applied to real historical prices, not a transaction-by-transaction
         history.

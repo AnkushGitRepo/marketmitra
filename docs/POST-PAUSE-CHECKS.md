@@ -270,6 +270,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/mitra`, edit the last user message (Save & send keeps any attachment and replaces the following reply), copy a finished reply (no `<follow_ups>` text), click Redo on the latest reply (the new answer is not a repeat, and a thumbs-down is stored only if none existed), and use Listen / Stop on a finished reply. Reload and confirm the edited or redone thread persisted.
 
+## 4ac. Portfolio value chart with missing prices (#441)
+
+- [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

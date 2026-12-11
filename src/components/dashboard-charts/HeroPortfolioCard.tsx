@@ -10,6 +10,7 @@ import type { PricePeriod } from '@/lib/dashboard/fundamentalsApi';
 import { computeHero } from '@/lib/dashboard/heroMetrics';
 import { ReturnBadge } from './ReturnBadge';
 import { HERO_RANGES, HERO_RANGE_LABELS, seriesForRange, type HeroRange } from '@/lib/dashboard/heroRanges';
+import { historyGapNote } from '@/lib/dashboard/portfolioSeries';
 import styles from './HeroPortfolioCard.module.css';
 
 interface HeroPortfolioCardProps {
@@ -25,6 +26,7 @@ export function HeroPortfolioCard({ totalValue, invested, todayChange, history, 
   const [range, setRange] = useState<HeroRange>('1y');
   const metrics = computeHero({ totalValue, invested, todayChange });
   const series = seriesForRange(history, range);
+  const gapNote = historyGapNote(series.gaps);
 
   return (
     <section className={styles.card} aria-label="Portfolio performance">
@@ -52,6 +54,7 @@ export function HeroPortfolioCard({ totalValue, invested, todayChange, history, 
       ) : (
         <p className={styles.empty}>Not enough price history yet for this range.</p>
       )}
+      {gapNote ? <p className={styles.gapNote}>{gapNote}</p> : null}
     </section>
   );
 }
