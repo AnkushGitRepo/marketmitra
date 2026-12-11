@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Tax page lets you split a holding into the purchases it was built from, so each gets its own buy date and short or long term status. A loss that sits behind older shares is no longer offered for harvesting, because the older shares are sold first. (#414)
 - You can now ask Mitra what your mix would look like after putting money into a stock or trimming a holding, and the same what-if is available through `POST /api/what-if/simulate`. (#413)
 - You can now save a what-if rebalance scenario under a name on the Cash page, load it again later and delete it; it is included in your data export. (#421)
 - A new **P/E level** alert tells you when a stock's trailing P/E is at or below the number you choose, from the Alerts page, a stock page, or a conviction board entry. Stocks with no earnings never trigger it. (#421)
@@ -117,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Tax page and `GET /api/tax` now leave shares bought before 1 February 2018 out of the estimate, since their cost depends on the price on 31 January 2018. (#414)
 - The AI Daily Brief (Dashboard), Mitra Market Pulse (Markets) and Mitra news pulse (News) now say how old they are ("Generated 3 hours ago") and stop showing a brief that is too old: after 24 hours for the daily brief and 6 hours for the market and news reads, the card says the last one may be out of date and offers to write a fresh one. The age updates while the page is open. ([#406](https://github.com/AnkushGitRepo/marketmitra/issues/406))
 
 - The Funds and IPOs pages keep their explanatory note behind an (i) button beside the title, like the Screener, instead of a paragraph under it. ([#408](https://github.com/AnkushGitRepo/marketmitra/issues/408))
