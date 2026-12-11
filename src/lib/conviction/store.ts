@@ -50,7 +50,8 @@ async function syncAlert(
   symbol: string,
   alertId: string | null,
   targetPrice: number | null,
-  direction: TargetDirection
+  direction: TargetDirection,
+  targetChanged: boolean
 ): Promise<string | null> {
   if (targetPrice === null) {
     if (alertId) await deleteAlert(userId, alertId);
@@ -59,8 +60,9 @@ async function syncAlert(
   const params = targetAlertParams(targetPrice, direction);
   const note = targetAlertNote(symbol, direction);
   if (alertId) {
-    // Editing the params re-arms the alert, so moving a target that already fired lets it fire again.
-    const updated = await updateAlert(userId, alertId, { params, note });
+    // Writing params re-arms the alert, so send them only for a moved target; a tag or note edit must not make an
+    // alert that already fired do so again.
+    const updated = await updateAlert(userId, alertId, targetChanged ? { params, note } : { note });
     if (updated) return updated.id;
   }
   const created = await createAlert(userId, { type: 'price_threshold', symbol, params, note, source: 'user' });
@@ -81,7 +83,8 @@ export async function upsertEntry(userId: string, input: ConvictionInput): Promi
     targetDirection: input.targetDirection ?? existing?.targetDirection ?? 'at_or_below',
     noteId: input.noteId !== undefined ? input.noteId : (existing?.noteId ?? null),
   };
-  const alertId = await syncAlert(userId, input.symbol, existing?.alertId ?? null, next.targetPrice, next.targetDirection);
+  const targetChanged = next.targetPrice !== existing?.targetPrice || next.targetDirection !== existing?.targetDirection;
+  const alertId = await syncAlert(userId, input.symbol, existing?.alertId ?? null, next.targetPrice, next.targetDirection, targetChanged);
 
   const now = new Date();
   const doc = await col.findOneAndUpdate(

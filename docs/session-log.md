@@ -94,3 +94,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Verified:** lint, typecheck, 3,776 tests, build and CI on all three branches.
 **Not verified:** the gap note in a browser with real missing data; production (`docs/POST-PAUSE-CHECKS.md` §4ac); the duty on an official source (CBIC and PIB could not be fetched).
 **Local gotcha:** many files in `node_modules` are iCloud "dataless" (Desktop sync), so `cp -c -R node_modules` hung; `npm ci` in the build copy worked.
+
+## 2026-12-11 — #421 slices and the conviction alert fix (#512)
+
+**What changed:** "Add to board" on the stock page (PR #510). Booked capital gains saved per financial year, `PUT /api/tax` (PR #511). Editing a conviction entry no longer re-arms a fired alert unless the target moves (#512). Corrected the ADR numbers quoted in `AGENTS.md`.
+**Decisions:** The board is read before "Add to board" writes. A passed booked figure, zero included, overrides the saved one.
+**Verified:** lint, typecheck, tests, build and CI; both new buttons seen on the dev server.
+**Not verified:** neither button was pressed (local data is the shared database); production (`docs/POST-PAUSE-CHECKS.md` §4ae–§4ag).
