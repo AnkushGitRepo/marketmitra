@@ -278,6 +278,10 @@ Run after 4k, signed in with your own AI key.
 
 - [ ] On `/portfolio`, open the remove dialog for a test holding: the "Why are you selling?" field is there, and a typed reason shows on that sale in the stock's journal.
 
+## 4ae. "Add to board" on the stock page (#421)
+
+- [ ] Signed in, on a stock that is not on the board, click "+ Add to board": it turns into "On your board" and the stock appears on Markets. Reload: the state persists.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
