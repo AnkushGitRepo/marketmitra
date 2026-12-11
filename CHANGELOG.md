@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Tax page can now save the gains you have already booked, separately for each financial year, so you no longer retype them; Mitra and your data export include them. (#421)
 - Removing a holding now offers an optional "Why are you selling?" note, saved on that sale in your decision journal. (#421)
 - Mitra Chat (`/mitra`) now lets you **edit your last message** inline (preserving attachments and regenerating from the edited prompt), **copy** responses without internal follow-up markup, **Redo** the latest reply (instructing Mitra not to repeat the rejected answer while recording negative/contrastive feedback signals), and **listen** to responses aloud via browser speech synthesis. (#504)
 - Upgraded **Onboarding Step 3** (`/onboarding`) to use the **Multi-Key BYOK Vault** (visual provider selector pills with labels, `ModelPicker`, live per-key tests, and saved key status cards synced with `/api/onboarding`), and upgraded `<ProviderLogo />` across Settings, Onboarding, and Mitra Chat to fetch authentic brand icons from **Logo.dev** (`NEXT_PUBLIC_LOGO_DEV_KEY` publishable token) with seamless inline SVG fallback when unconfigured or offline. (#502)

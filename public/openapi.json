@@ -8646,20 +8646,18 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "number",
-              "default": 0
+              "type": "number"
             },
-            "description": "Short-term gains already booked this financial year in rupees; a loss is negative."
+            "description": "Short-term gains already booked this financial year in rupees; a loss is negative. When omitted, the figure saved for this financial year is used (zero if none)."
           },
           {
             "name": "bookedLong",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "number",
-              "default": 0
+              "type": "number"
             },
-            "description": "Long-term gains already booked this financial year."
+            "description": "Long-term gains already booked this financial year. When omitted, the figure saved for this financial year is used (zero if none)."
           }
         ],
         "responses": {
@@ -8821,6 +8819,18 @@
                     },
                     "note": {
                       "type": "string"
+                    },
+                    "booked": {
+                      "type": "object",
+                      "description": "The booked gains the figures use.",
+                      "properties": {
+                        "short": {
+                          "type": "number"
+                        },
+                        "long": {
+                          "type": "number"
+                        }
+                      }
                     }
                   }
                 }
@@ -8832,6 +8842,54 @@
           },
           "422": {
             "description": "bookedShort or bookedLong is not a number."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Portfolio"
+        ],
+        "summary": "Save the booked gains",
+        "description": "Saves the short and long term gains already booked in the current financial year (a loss is negative). Each year is stored separately.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bookedShort",
+                  "bookedLong"
+                ],
+                "properties": {
+                  "bookedShort": {
+                    "type": "number"
+                  },
+                  "bookedLong": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "A figure is missing or not a number."
           }
         }
       }

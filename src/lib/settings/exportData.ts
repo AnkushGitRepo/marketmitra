@@ -37,6 +37,8 @@ export interface ExportParts {
   readonly bullion: readonly unknown[];
   /** Purchase dates the user gave their holdings: holding id to YYYY-MM-DD (#414). */
   readonly purchaseDates: Readonly<Record<string, string>>;
+  /** Booked capital gains the user typed in, per financial year (#421). */
+  readonly bookedGains: readonly unknown[];
   readonly conversations: ReadonlyArray<{ readonly conversation: unknown; readonly messages: readonly unknown[] }>;
   readonly preferences: unknown;
 }
@@ -59,6 +61,7 @@ export function buildExportDocument(parts: ExportParts, now: Date) {
     cash: stripInternal(parts.cash),
     bullion: stripInternal(parts.bullion),
     purchaseDates: stripInternal(parts.purchaseDates),
+    bookedGains: stripInternal(parts.bookedGains),
     conversations: stripInternal(parts.conversations),
     preferences: stripInternal(parts.preferences),
   };
