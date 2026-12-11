@@ -5,6 +5,7 @@ import { listHoldings } from '@/lib/holdings';
 import { listNotes } from '@/lib/notes/userNotes';
 import { listPurchaseDates } from '@/lib/tax/dates';
 import { listBooked } from '@/lib/tax/bookedStore';
+import { listScenarios } from '@/lib/portfolio/scenarioStore';
 import { listCash } from '@/lib/cash/store';
 import { listBullion } from '@/lib/bullion/store';
 import { listSnapshots } from '@/lib/tradeJournal/store';
@@ -24,7 +25,7 @@ export async function GET() {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   try {
-    const [holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, preferences, convos] = await Promise.all([
+    const [holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, preferences, convos] = await Promise.all([
       listHoldings(userId),
       listNotes(userId),
       liveMemoryStore.list(userId),
@@ -36,6 +37,7 @@ export async function GET() {
       listBullion(userId),
       listPurchaseDates(userId),
       listBooked(userId),
+      listScenarios(userId),
       getPreferences(userId),
       listConversations(userId, undefined, MAX_CONVERSATIONS_PER_USER),
     ]);
@@ -43,7 +45,7 @@ export async function GET() {
       convos.map(async (conversation) => ({ conversation, messages: await loadMessages(userId, conversation.id) }))
     );
     const now = new Date();
-    return new Response(JSON.stringify(buildExportDocument({ holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, conversations, preferences }, now), null, 2), {
+    return new Response(JSON.stringify(buildExportDocument({ holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, conversations, preferences }, now), null, 2), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': `attachment; filename="${exportFilename(now)}"`,

@@ -8,16 +8,18 @@ import { useMask } from '@/lib/dashboard/MaskContext';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { totalCash, type CashEntry } from '@/lib/cash/schema';
 import { cashSummary } from '@/lib/cash/summary';
+import type { Scenario } from '@/lib/portfolio/scenarios';
 import { portfolioTotals } from '@/lib/portfolio/portfolioMetrics';
 import styles from './CashHub.module.css';
 
 interface CashHubProps {
   readonly holdings: EnrichedHolding[];
   readonly cash: CashEntry[];
+  readonly scenarios: readonly Scenario[];
 }
 
 /** The cash page body: the equity and cash mix, the cash entries, and the what-if sandbox. */
-export function CashHub({ holdings, cash }: CashHubProps) {
+export function CashHub({ holdings, cash, scenarios }: CashHubProps) {
   const { masked } = useMask();
   const cashTotal = totalCash(cash);
   const summary = cashSummary(portfolioTotals(holdings).totalValue, cashTotal);
@@ -36,7 +38,7 @@ export function CashHub({ holdings, cash }: CashHubProps) {
         <CashManager entries={cash} />
       </div>
 
-      <RebalanceSandbox holdings={holdings} cash={cashTotal} />
+      <RebalanceSandbox holdings={holdings} cash={cashTotal} scenarios={scenarios} />
     </div>
   );
 }

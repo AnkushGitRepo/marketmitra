@@ -5,42 +5,26 @@ import { formatInr } from '@/lib/dashboard/format';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import { OTHER_SECTOR, simulateWhatIf, type Snapshot, type WhatIfLeg } from '@/lib/portfolio/rebalance';
+import { MAX_LEGS, draftToLeg, legToDraft, type LegDraft, type Scenario } from '@/lib/portfolio/scenarios';
+import { ScenarioBar } from './ScenarioBar';
 import styles from './RebalanceSandbox.module.css';
 
 interface RebalanceSandboxProps {
   readonly holdings: readonly HoldingLike[];
   /** Total of the user's cash entries. */
   readonly cash: number;
+  readonly scenarios: readonly Scenario[];
 }
 
-interface LegDraft {
-  readonly id: number;
-  readonly kind: 'add' | 'trim';
-  readonly symbol: string;
-  readonly value: string;
-  readonly sector: string;
-  readonly fromCash: boolean;
-}
-
-const MAX_LEGS = 6;
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
-function toLeg(d: LegDraft): WhatIfLeg | null {
-  const symbol = d.symbol.trim();
-  const n = Number(d.value.replace(/,/g, ''));
-  if (!symbol || !(n > 0)) return null;
-  return d.kind === 'add'
-    ? { kind: 'add', symbol, amount: n, sector: d.sector || null, fromCash: d.fromCash }
-    : { kind: 'trim', symbol, shares: n };
-}
-
-export function RebalanceSandbox({ holdings, cash }: RebalanceSandboxProps) {
+export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandboxProps) {
   const { masked } = useMask();
   const [drafts, setDrafts] = useState<readonly LegDraft[]>([]);
   const nextId = drafts.reduce((m, d) => Math.max(m, d.id + 1), 1);
 
   const sectors = [...new Set([...holdings.map((h) => h.sector).filter((s): s is string => !!s), OTHER_SECTOR])];
-  const legs = drafts.map(toLeg).filter((l): l is WhatIfLeg => l !== null);
+  const legs = drafts.map(draftToLeg).filter((l): l is WhatIfLeg => l !== null);
   const result = legs.length > 0 ? simulateWhatIf(holdings, cash, legs) : null;
 
   const update = (id: number, patch: Partial<LegDraft>) => setDrafts((all) => all.map((d) => (d.id === id ? { ...d, ...patch } : d)));
@@ -51,11 +35,12 @@ export function RebalanceSandbox({ holdings, cash }: RebalanceSandboxProps) {
     <section className={styles.panel} aria-labelledby="whatif-title">
       <div className={styles.header}>
         <h2 id="whatif-title" className={styles.title}>What-if rebalance</h2>
-        <p className={styles.hint}>Try a change and see the mix before and after. Nothing is saved or traded, and it is arithmetic on your own numbers, not a recommendation.</p>
+        <p className={styles.hint}>Try a change and see the mix before and after. Nothing is traded, and nothing is kept unless you save it. It is arithmetic on your own numbers, not a recommendation.</p>
       </div>
 
       {holdings.length === 0 ? <p className={styles.empty}>Add a position to try a what-if.</p> : (
         <>
+          <ScenarioBar initial={scenarios} legs={legs} onLoad={(saved) => setDrafts(saved.map((leg, i) => legToDraft(leg, i + 1)))} />
           <ul className={styles.legs}>
             {drafts.map((d) => {
               const held = holdings.some((h) => h.symbol.toUpperCase() === d.symbol.trim().toUpperCase());
