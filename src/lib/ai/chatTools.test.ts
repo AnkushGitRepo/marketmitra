@@ -82,7 +82,7 @@ const fakeAlert = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('buildChatTools', () => {
-  it('adapts every MCP tool plus search_context, the 2 read-only note tools, the 4 read-only execution-layer tools, the read-only commodity price tool, the 5 navigation tools and the 4 alert tools', () => {
+  it('adapts every MCP tool plus search_context, the 2 read-only note tools, the 5 execution-layer tools, the read-only commodity price tool, the 5 navigation tools and the 4 alert tools', () => {
     const set = buildChatTools('u1');
     expect(Object.keys(set).sort()).toEqual([
       'create_alert',
@@ -100,6 +100,7 @@ describe('buildChatTools', () => {
       'navigate_to_portfolio',
       'open_screener',
       'open_stock',
+      'run_what_if',
       'search_context',
       'set_alert_status',
       'update_alert_params',
@@ -109,7 +110,7 @@ describe('buildChatTools', () => {
 
   // #419: the conviction board, journal, cash and tax tools only read; none can write, create, update or delete.
   it('offers the execution-layer tools without a write path', () => {
-    const names = ['get_conviction_board', 'get_decision_journal', 'get_cash', 'get_tax_view'];
+    const names = ['get_conviction_board', 'get_decision_journal', 'get_cash', 'get_tax_view', 'run_what_if'];
     const set = buildChatTools('u1');
     for (const n of names) expect(set).toHaveProperty(n);
     expect(Object.keys(set).filter((n) => /^(create|update|delete|set|add|remove)_.*(conviction|journal|cash|tax)/.test(n))).toEqual([]);
