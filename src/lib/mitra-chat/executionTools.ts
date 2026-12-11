@@ -81,7 +81,7 @@ export function buildExecutionTools(userId: string | null, deps: ExecutionDeps =
   return {
     [CONVICTION_TOOL]: tool({
       description:
-        "The user's conviction board: stocks they are watching with a conviction tag (high, tracking, wait), an optional target entry price with its direction, how far the live price is from it, and the id of a linked thesis note (read it with get_note). Use it when they ask what is on their board, what they are waiting for, or which targets are close. Read-only. Describe the numbers; do not tell the user to buy.",
+        "The user's conviction board: stocks they are watching with a conviction tag (high, tracking, wait), an optional target entry price with its direction, an optional P/E level (maxPe) to be told about, how far the live price is from it, and the id of a linked thesis note (read it with get_note). Use it when they ask what is on their board, what they are waiting for, or which targets are close. Read-only. Describe the numbers; do not tell the user to buy.",
       inputSchema: z.object({}),
       execute: async () =>
         guarded(userId, async (id) => {
@@ -91,7 +91,7 @@ export function buildExecutionTools(userId: string | null, deps: ExecutionDeps =
             available: true,
             total: entries.length,
             rows: buildBoard(entries, prices).map((r) => ({
-              symbol: r.symbol, tag: r.tag, waitingFor: r.waitFor ? untrusted(r.waitFor, 60) : null, targetPrice: r.targetPrice, targetDirection: r.targetDirection,
+              symbol: r.symbol, tag: r.tag, waitingFor: r.waitFor ? untrusted(r.waitFor, 60) : null, targetPrice: r.targetPrice, targetDirection: r.targetDirection, maxPe: r.maxPe,
               price: r.price, state: r.state, distancePct: r.distancePct === null ? null : Number(r.distancePct.toFixed(1)), thesisNoteId: r.noteId,
             })),
           };

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { buildBoard, type BoardRow, type ConvictionEntry, type TargetState } from '@/lib/conviction/board';
+import { buildBoard, describeValuation, type BoardRow, type ConvictionEntry, type TargetState, type ValuationState } from '@/lib/conviction/board';
 import { CONVICTION_TAGS, MAX_WAIT_FOR, type ConvictionTag, type TargetDirection } from '@/lib/conviction/schema';
 import { formatInr } from '@/lib/dashboard/format';
 import styles from './ConvictionBoard.module.css';
@@ -12,6 +12,8 @@ interface ConvictionBoardProps {
   readonly entries: readonly ConvictionEntry[];
   /** symbol -> last price. A symbol missing here shows "no price" rather than a guess. */
   readonly prices: Readonly<Record<string, number | undefined>>;
+  /** symbol -> trailing P/E, for the entries with a P/E level. */
+  readonly pes: Readonly<Record<string, number | undefined>>;
   /** The user's notes, offered as the linked thesis. */
   readonly notes: readonly { id: string; title: string }[];
   /** Symbols from the user's watchlists and holdings, offered when adding. */
@@ -45,13 +47,21 @@ function targetText(row: BoardRow): string {
   return `${side} ${formatInr(row.targetPrice)}`;
 }
 
+const VALUATION_LABEL: Record<ValuationState, string> = { reached: 'level reached', waiting: 'waiting', no_pe: 'no P/E available' };
+
+function valuationText(row: BoardRow, pe: number | undefined): string | null {
+  const state = describeValuation(pe, row.maxPe);
+  if (state === null) return null;
+  return `P/E ≤ ${row.maxPe} · ${pe === undefined ? '' : `now ${pe.toFixed(1)}, `}${VALUATION_LABEL[state]}`;
+}
+
 function distanceText(row: BoardRow): string {
   if (row.state === 'reached') return 'At or past target';
   if (row.distancePct === null) return '—';
   return `${row.distancePct.toFixed(1)}% away`;
 }
 
-export function ConvictionBoard({ entries, prices, notes, suggestions }: ConvictionBoardProps) {
+export function ConvictionBoard({ entries, prices, pes, notes, suggestions }: ConvictionBoardProps) {
   const router = useRouter();
   const rows = buildBoard(entries, prices);
   const [symbol, setSymbol] = useState('');
@@ -91,7 +101,7 @@ export function ConvictionBoard({ entries, prices, notes, suggestions }: Convict
     <section className={styles.panel} aria-labelledby="conviction-title">
       <div className={styles.header}>
         <h2 id="conviction-title" className={styles.title}>Conviction board</h2>
-        <p className={styles.hint}>Name a price and a note for each stock. You get an alert when it is reached.</p>
+        <p className={styles.hint}>Name a price, a P/E level and a note for each stock. You get an alert when a level is reached.</p>
       </div>
 
       <form className={styles.addRow} onSubmit={add}>
@@ -130,6 +140,7 @@ export function ConvictionBoard({ entries, prices, notes, suggestions }: Convict
                   <button type="button" className={styles.danger} disabled={busy} onClick={() => remove(row)}>Remove</button>
                 </span>
               </div>
+              {row.maxPe !== null ? <p className={styles.note}>{valuationText(row, pes[row.symbol])}</p> : null}
               {row.noteId && noteTitle(row.noteId) ? (
                 <p className={styles.note}>Thesis: <Link href={`/notes?note=${encodeURIComponent(row.noteId)}`}>{noteTitle(row.noteId)}</Link></p>
               ) : null}
@@ -154,6 +165,7 @@ interface EntryEditorProps {
     targetPrice: number | null;
     targetDirection: TargetDirection;
     noteId: string | null;
+    maxPe: number | null;
   }) => void;
 }
 
@@ -163,17 +175,20 @@ function EntryEditor({ row, notes, busy, onSave }: EntryEditorProps) {
   const [target, setTarget] = useState(row.targetPrice === null ? '' : String(row.targetPrice));
   const [direction, setDirection] = useState<TargetDirection>(row.targetDirection);
   const [noteId, setNoteId] = useState(row.noteId ?? '');
+  const [pe, setPe] = useState(row.maxPe === null ? '' : String(row.maxPe));
 
   const parsed = target.trim() === '' ? null : Number(target);
   const invalid = parsed !== null && !(Number.isFinite(parsed) && parsed > 0);
+  const maxPe = pe.trim() === '' ? null : Number(pe);
+  const invalidPe = maxPe !== null && !(maxPe > 0 && maxPe <= 1000);
 
   return (
     <form
       className={styles.editor}
       onSubmit={(e) => {
         e.preventDefault();
-        if (invalid) return;
-        onSave({ tag, waitFor: tag === 'wait' ? waitFor.trim() || null : null, targetPrice: parsed, targetDirection: direction, noteId: noteId || null });
+        if (invalid || invalidPe) return;
+        onSave({ tag, waitFor: tag === 'wait' ? waitFor.trim() || null : null, targetPrice: parsed, targetDirection: direction, noteId: noteId || null, maxPe });
       }}
     >
       <label className={styles.field}>
@@ -200,14 +215,19 @@ function EntryEditor({ row, notes, busy, onSave }: EntryEditorProps) {
         </select>
       </label>
       <label className={styles.field}>
+        <span>Alert when P/E is at or below</span>
+        <input inputMode="decimal" value={pe} onChange={(e) => setPe(e.target.value)} placeholder="No level" aria-invalid={invalidPe} />
+      </label>
+      <label className={styles.field}>
         <span>Thesis note</span>
         <select value={noteId} onChange={(e) => setNoteId(e.target.value)}>
           <option value="">None</option>
           {notes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
         </select>
       </label>
-      <button className={styles.primary} type="submit" disabled={busy || invalid}>Save</button>
+      <button className={styles.primary} type="submit" disabled={busy || invalid || invalidPe}>Save</button>
       {invalid ? <p className={styles.error}>Enter a price above zero, or leave it empty.</p> : null}
+      {invalidPe ? <p className={styles.error}>Enter a P/E between 0 and 1000, or leave it empty.</p> : null}
     </form>
   );
 }

@@ -8,11 +8,12 @@ vi.mock('@/lib/alerts/store', () => ({ createAlert, updateAlert, deleteAlert }))
 
 const findOne = vi.fn();
 const findOneAndUpdate = vi.fn();
+const findOneAndDelete = vi.fn();
 vi.mock('@/lib/mongodb', () => ({
-  getDb: async () => ({ collection: () => ({ findOne, findOneAndUpdate, countDocuments: async () => 1 }) }),
+  getDb: async () => ({ collection: () => ({ findOne, findOneAndUpdate, findOneAndDelete, countDocuments: async () => 1 }) }),
 }));
 
-const { upsertEntry } = await import('./store');
+const { upsertEntry, deleteEntry } = await import('./store');
 
 const existing = {
   _id: new ObjectId(),
@@ -54,5 +55,38 @@ describe('upsertEntry and the price alert', () => {
     updateAlert.mockResolvedValue(null);
     await upsertEntry('u1', { symbol: 'TCS', tag: 'high' });
     expect(createAlert).toHaveBeenCalledWith('u1', expect.objectContaining({ symbol: 'TCS', params: expect.anything() }));
+  });
+});
+
+describe('upsertEntry and the P/E alert', () => {
+  const watched = { ...existing, targetPrice: null, alertId: null, maxPe: 20, valuationAlertId: 'v1' };
+  const saved = () => findOneAndUpdate.mock.calls[0][1].$set;
+
+  it('creates one when a level is first set', async () => {
+    findOne.mockResolvedValue({ ...watched, maxPe: undefined, valuationAlertId: undefined });
+    await upsertEntry('u1', { symbol: 'TCS', maxPe: 18 });
+    expect(createAlert).toHaveBeenCalledWith('u1', expect.objectContaining({ type: 'valuation_pe', symbol: 'TCS', params: { maxPe: 18 } }));
+    expect(saved()).toMatchObject({ maxPe: 18, valuationAlertId: 'new-alert', alertId: null });
+  });
+
+  it('re-arms it only when the level changes', async () => {
+    findOne.mockResolvedValue(watched);
+    await upsertEntry('u1', { symbol: 'TCS', tag: 'high' });
+    expect(sentToAlert()).not.toHaveProperty('params');
+    updateAlert.mockClear();
+    await upsertEntry('u1', { symbol: 'TCS', maxPe: 15 });
+    expect(sentToAlert()).toMatchObject({ params: { maxPe: 15 } });
+  });
+
+  it('removes it when the level is cleared, and with the entry', async () => {
+    findOne.mockResolvedValue(watched);
+    await upsertEntry('u1', { symbol: 'TCS', maxPe: null });
+    expect(deleteAlert).toHaveBeenCalledWith('u1', 'v1');
+    expect(saved()).toMatchObject({ maxPe: null, valuationAlertId: null });
+
+    deleteAlert.mockClear();
+    findOneAndDelete.mockResolvedValue({ ...watched, alertId: 'a1' });
+    await deleteEntry('u1', 'TCS');
+    expect(deleteAlert.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['a1', 'v1']);
   });
 });

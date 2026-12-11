@@ -11,6 +11,7 @@ export interface ConvictionEntry {
   targetPrice: number | null;
   targetDirection: TargetDirection;
   noteId: string | null;
+  maxPe: number | null;
 }
 
 export type TargetState = 'reached' | 'near' | 'waiting' | 'no_target' | 'no_price';
@@ -41,6 +42,15 @@ export function describeTarget(
   if (targetReached(price, target, direction)) return { state: 'reached', distancePct: 0 };
   const distancePct = (Math.abs(target - price) / price) * 100;
   return { state: distancePct <= NEAR_PCT ? 'near' : 'waiting', distancePct };
+}
+
+export type ValuationState = 'reached' | 'waiting' | 'no_pe';
+
+/** Null when no P/E level is set. */
+export function describeValuation(pe: number | null | undefined, maxPe: number | null): ValuationState | null {
+  if (maxPe === null) return null;
+  if (pe === null || pe === undefined) return 'no_pe';
+  return pe <= maxPe ? 'reached' : 'waiting';
 }
 
 const STATE_RANK: Record<TargetState, number> = { reached: 0, near: 1, waiting: 2, no_price: 3, no_target: 4 };
