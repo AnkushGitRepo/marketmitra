@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { getFund } from '@/lib/funds/api';
 import { convictionInputSchema, MAX_ENTRIES_PER_USER } from '@/lib/conviction/schema';
 import { listEntries, upsertEntry } from '@/lib/conviction/store';
 
@@ -24,7 +25,16 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: false, data: null, error: parsed.error.issues[0]?.message ?? 'Invalid input' }, { status: 422 });
   }
   try {
-    const entry = await upsertEntry(userId, parsed.data);
+    let input: Parameters<typeof upsertEntry>[1] = parsed.data;
+    if (parsed.data.kind === 'fund') {
+      // The name is looked up, never taken from the request: it goes into the alert's text.
+      const fund = await getFund(Number(parsed.data.symbol));
+      if (!fund) {
+        return NextResponse.json({ success: false, data: null, error: 'That fund could not be found.' }, { status: 404 });
+      }
+      input = { ...parsed.data, name: fund.base_name };
+    }
+    const entry = await upsertEntry(userId, input);
     if (!entry) {
       return NextResponse.json({ success: false, data: null, error: `Your board is full (${MAX_ENTRIES_PER_USER} entries).` }, { status: 409 });
     }

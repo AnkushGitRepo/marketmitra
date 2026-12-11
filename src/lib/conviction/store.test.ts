@@ -90,3 +90,31 @@ describe('upsertEntry and the P/E alert', () => {
     expect(deleteAlert.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['a1', 'v1']);
   });
 });
+
+describe('fund entries', () => {
+  const saved = () => findOneAndUpdate.mock.calls[0][1].$set;
+
+  it('matches old entries, which have no kind, when saving a stock', async () => {
+    await upsertEntry('u1', { symbol: 'TCS', tag: 'high' });
+    expect(findOne).toHaveBeenCalledWith({ userId: 'u1', symbol: 'TCS', kind: { $in: [null, 'stock'] } });
+    expect(findOneAndUpdate.mock.calls[0][0]).toEqual({ userId: 'u1', symbol: 'TCS', kind: { $in: [null, 'stock'] } });
+    expect(saved()).toMatchObject({ kind: 'stock' });
+  });
+
+  it('keeps a NAV target as a nav_threshold alert with no symbol', async () => {
+    findOne.mockResolvedValue(null);
+    await upsertEntry('u1', { kind: 'fund', symbol: '120503', name: 'Axis ELSS', targetPrice: 100 });
+    expect(createAlert).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ type: 'nav_threshold', symbol: null, params: { schemeCode: 120503, fundName: 'Axis ELSS', direction: 'below', threshold: 100 } })
+    );
+    expect(findOneAndUpdate.mock.calls[0][0]).toEqual({ userId: 'u1', symbol: '120503', kind: 'fund' });
+    expect(saved()).toMatchObject({ kind: 'fund', name: 'Axis ELSS' });
+  });
+
+  it('removes a fund entry by its kind', async () => {
+    findOneAndDelete.mockResolvedValue({ ...existing, kind: 'fund', alertId: 'a9' });
+    await deleteEntry('u1', '120503', 'fund');
+    expect(findOneAndDelete).toHaveBeenCalledWith({ userId: 'u1', symbol: '120503', kind: 'fund' });
+  });
+});

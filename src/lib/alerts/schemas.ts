@@ -56,6 +56,13 @@ export const valuationPeParamsSchema = z.object({
   maxPe: z.number().positive().max(1000),
 });
 
+export const navThresholdParamsSchema = z.object({
+  schemeCode: z.number().int().positive().max(2_147_483_647),
+  fundName: z.string().trim().min(1).max(160),
+  direction: z.enum(['above', 'below']),
+  threshold: z.number().positive(),
+});
+
 const levelList = z.array(z.number().positive().max(10_000)).max(6);
 
 export const portfolioRulesParamsSchema = z.object({
@@ -91,6 +98,8 @@ export function paramsSchemaForType(type: AlertType) {
       return portfolioRulesParamsSchema;
     case 'valuation_pe':
       return valuationPeParamsSchema;
+    case 'nav_threshold':
+      return navThresholdParamsSchema;
   }
 }
 
@@ -154,6 +163,11 @@ export const createAlertSchema = z
       type: z.literal('valuation_pe'),
       symbol: symbolSchema,
       params: valuationPeParamsSchema,
+    }),
+    z.object({
+      type: z.literal('nav_threshold'),
+      symbol: z.null().optional(),
+      params: navThresholdParamsSchema,
     }),
     z.object({
       type: z.literal('portfolio_rules'),

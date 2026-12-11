@@ -5,6 +5,8 @@ import { getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashb
 import { getIpos, type Ipo } from '@/lib/dashboard/iposApi';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { formatInr } from '@/lib/dashboard/format';
+import { getFund } from '@/lib/funds/api';
+import type { FundDetail } from '@/lib/funds/types';
 import { peFromRatios } from '@/lib/stock/pe';
 import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
 import type { NotificationPayload } from '@/lib/notifications/types';
@@ -13,6 +15,7 @@ import {
   decideAlertTransition,
   evaluate52WeekBreach,
   evaluateCumulativeDrawdown,
+  evaluateNavThreshold,
   evaluatePercentMove,
   evaluatePortfolioPnl,
   evaluatePriceThreshold,
@@ -36,6 +39,7 @@ import type {
   EvalResult,
   IpoAlertParams,
   IpoWatchParams,
+  NavThresholdParams,
   PercentMoveParams,
   PortfolioPnlParams,
   PortfolioRulesParams,
@@ -124,6 +128,12 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     await Promise.all(peSymbols.map(async (sym) => [sym, peFromRatios(await getRatios(sym))] as const))
   );
 
+  // nav_threshold reads the stored daily NAV, once per distinct scheme.
+  const schemes = [...new Set(alerts.filter((a) => a.type === 'nav_threshold').map((a) => (a.params as NavThresholdParams).schemeCode))];
+  const fundByScheme = new Map<number, FundDetail | null>(
+    await Promise.all(schemes.map(async (code) => [code, await getFund(code)] as const))
+  );
+
   const summary: EvaluateSummary = {
     ...EMPTY,
     activeAlerts: alerts.length,
@@ -167,6 +177,21 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
           now,
           summary
         );
+        continue;
+      }
+
+      if (alert.type === 'nav_threshold') {
+        const p = alert.params as NavThresholdParams;
+        const fund = fundByScheme.get(p.schemeCode);
+        const navResult = evaluateNavThreshold(p, fund?.nav ?? null);
+        if (navResult === null) summary.skippedNoData += 1;
+        const decision = decideAlertTransition(alert, navResult, now);
+        await applyAlertTransition(alert.id, decision.patch);
+        if (decision.notify && navResult) {
+          const channels = await resolveChannels(alert.userId);
+          await deliverNotification(alert.userId, buildNavPayload(alert, p, navResult.observedValue, fund?.nav_date ?? null), channels);
+          summary.notified += 1;
+        }
         continue;
       }
 
@@ -387,6 +412,17 @@ function evaluateOne(
     default:
       return null; // ipo / ipo_watch handled before this function
   }
+}
+
+function buildNavPayload(alert: Alert, p: NavThresholdParams, nav: number, navDate: string | null): NotificationPayload {
+  const shown = `₹${nav.toLocaleString('en-IN', { maximumFractionDigits: 4 })}`;
+  return {
+    kind: 'alert',
+    title: `${p.fundName}: NAV ${shown}`,
+    body: `The NAV of ${p.fundName}${navDate ? ` dated ${navDate}` : ''} is ${shown}, ${p.direction === 'above' ? 'at or above' : 'at or below'} the ₹${p.threshold.toLocaleString('en-IN')} you set.`,
+    href: `/funds/${p.schemeCode}`,
+    meta: { alertId: alert.id, alertType: alert.type, observedValue: nav, source: alert.source },
+  };
 }
 
 function buildPayload(alert: Alert, result: EvalResult): NotificationPayload {
