@@ -87,3 +87,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Decisions:** Only the typed legs are stored, only on Save; results are recomputed. This amends ADR 0084's "nothing is saved".
 **Verified:** lint, typecheck, tests, build; the sandbox seen on the dev server.
 **Not verified:** nothing was saved or loaded (local data is the shared database); production (`docs/POST-PAUSE-CHECKS.md` §4aj). #413 also asked for a simulate API endpoint, which does not exist.
+
+## 2026-12-11 — What-if API and Mitra tool (#413)
+
+**What changed:** `POST /api/what-if/simulate` and the read-only `run_what_if` Mitra tool, both over the existing pure simulation. Saved scenarios merged earlier (PR #516).
+**Decisions:** Mitra runs only the changes the user describes and does not suggest one.
+**Verified:** lint, typecheck, tests, build.
+**Not verified:** no live Mitra call; production (`docs/POST-PAUSE-CHECKS.md` §4ak).

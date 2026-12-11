@@ -235,6 +235,9 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 - **Response:** `data`: `{ today, financialYear, rules, lots, summary, harvest, note }`. A holding without a purchase date (or a price) has `term: null`; it is never guessed and is excluded from the totals (`summary.unknownLots`).
 - **Errors:** `401`, `422`.
 
+### `POST /api/what-if/simulate`
+- **Purpose:** Before and after mix for hypothetical legs `{ legs }` on the user's current holdings and cash (#413): `data` is `{ before, after, warnings }`. Nothing is traded or saved. Mitra has the same through `run_what_if`.
+
 ### `GET` / `PUT /api/what-if/scenarios`, `DELETE /api/what-if/scenarios/{id}`
 - **Purpose:** Saved what-if rebalance scenarios (#421): `{ name, legs }`, at most 10 per user, the same name replacing the earlier one. Only the typed legs are stored; the before and after figures are recomputed from current holdings. Nothing is traded.
 
