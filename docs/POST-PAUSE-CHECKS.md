@@ -299,6 +299,10 @@ Run after 4k, signed in with your own AI key.
 - [ ] Create a "P/E level" alert above a stock's current P/E and run (or wait for) the alert cycle: one notification naming both numbers, and the alert shows triggered.
 - [ ] On the conviction board set a P/E level: the row shows the current P/E, and `/alerts` has the matching alert. Clear the level: that alert goes.
 
+## 4aj. Saved what-if scenarios (#421)
+
+- [ ] On `/portfolio/cash`, fill in a what-if, name it and save; reload, load it by name (the same before and after figures for the same holdings), then delete it.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
