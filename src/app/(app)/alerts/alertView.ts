@@ -1,6 +1,7 @@
 // What the Alerts page shows and how it groups, filters and words each alert. Pure: "now" is passed in.
 
 import type { Alert } from '@/lib/alerts/types';
+import { TARGET_ALERT_NOTE_PREFIX } from '@/lib/conviction/targetAlert';
 import { formatInr } from '@/lib/dashboard/format';
 import { describeAlert, relativeTime } from './alertText';
 
@@ -21,11 +22,21 @@ export const GROUP_ORDER: readonly AlertGroupKey[] = ['stop', 'target', 'moves',
 export const ATTENTION_DAYS = 7;
 const DAY_MS = 86_400_000;
 
-/** Stop-loss covers a price floor, a trailing stop and a drawdown watch: all three protect against a fall. */
-export function alertGroup(alert: Pick<Alert, 'type' | 'params'>): AlertGroupKey {
+/** An alert the conviction board keeps for an entry (#411); the board writes a fixed prefix in its note. */
+export function isConvictionAlert(alert: Pick<Alert, 'note'>): boolean {
+  return alert.note?.startsWith(TARGET_ALERT_NOTE_PREFIX) ?? false;
+}
+
+/**
+ * Stop-loss covers a price floor, a trailing stop and a drawdown watch: all three protect against a fall.
+ * A conviction target is the opposite intent (the level where you would act on a thesis), so it is a Price target
+ * whichever way it points (#529).
+ */
+export function alertGroup(alert: Pick<Alert, 'type' | 'params' | 'note'>): AlertGroupKey {
   switch (alert.type) {
     case 'price_threshold':
     case 'nav_threshold':
+      if (isConvictionAlert(alert)) return 'target';
       return (alert.params as { direction?: string }).direction === 'below' ? 'stop' : 'target';
     case 'trailing_stop':
     case 'cumulative_drawdown':
@@ -110,6 +121,7 @@ export function splitSections(alerts: readonly Alert[], now: Date): AlertSection
 export function alertTitle(alert: Alert): string {
   if (alert.type === 'price_threshold' && alert.symbol) {
     const p = alert.params as { direction: 'above' | 'below'; threshold: number };
+    if (isConvictionAlert(alert)) return `${alert.symbol}: Entry target at or ${p.direction} ${formatInr(p.threshold)}`;
     return `${alert.symbol}: ${p.direction === 'below' ? 'Stop-loss below' : 'Price target above'} ${formatInr(p.threshold)}`;
   }
   return describeAlert(alert);
