@@ -1,5 +1,6 @@
 // MongoDB store for the stock analysts (#128, ADR 0058): `stockAnalysts` (one per user and symbol), `analystJournal` and `analystUsage`.
 
+import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import { istDay, isHeartbeatDue, type Usage } from './caps';
@@ -131,7 +132,7 @@ export async function markFailure(userId: string, symbol: string, now: Date = ne
 /** Puts analysts stalled by an unexpected exception (including those the old sweep left behind) back in the queue. Returns how many. */
 export async function requeueRetryable(onlyUserId?: string, now: Date = new Date()): Promise<number> {
   const col = await analysts();
-  const stalled = await col.find({ status: 'error', dossier: null, ...(onlyUserId ? { userId: onlyUserId } : {}) }).toArray();
+  const stalled = await col.find({ status: 'error', dossier: null, ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).toArray();
   let n = 0;
   for (const d of stalled) {
     const r = toRecord(d);
@@ -207,7 +208,7 @@ export async function recentEntries(userId: string, since: Date, limit = 400): P
 
 /** Users with at least one vigilant analyst. */
 export async function listUsersWithActiveAnalysts(onlyUserId?: string): Promise<string[]> {
-  return (await analysts()).distinct('userId', { status: 'active', ...(onlyUserId ? { userId: onlyUserId } : {}) });
+  return (await analysts()).distinct('userId', { status: 'active', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) });
 }
 
 export async function getUsage(userId: string, now: Date = new Date()): Promise<Usage> {
@@ -226,13 +227,13 @@ export async function bumpUsage(userId: string, now: Date = new Date()): Promise
 
 /** Analysts waiting for their first memo, oldest first. */
 export async function listInitializing(limit: number, onlyUserId?: string): Promise<AnalystRecord[]> {
-  const docs = await (await analysts()).find({ status: 'initializing', ...(onlyUserId ? { userId: onlyUserId } : {}) }).sort({ createdAt: 1 }).limit(limit).toArray();
+  const docs = await (await analysts()).find({ status: 'initializing', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ createdAt: 1 }).limit(limit).toArray();
   return docs.map(toRecord);
 }
 
 /** Active analysts whose end-of-day check is due, least recently checked first. */
 export async function listDueForHeartbeat(now: Date, limit: number, onlyUserId?: string): Promise<AnalystRecord[]> {
-  const docs = await (await analysts()).find({ status: 'active', ...(onlyUserId ? { userId: onlyUserId } : {}) }).sort({ lastCheckedAt: 1 }).limit(limit * 4).toArray();
+  const docs = await (await analysts()).find({ status: 'active', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ lastCheckedAt: 1 }).limit(limit * 4).toArray();
   return docs.filter((d) => isHeartbeatDue(d.lastCheckedAt, now)).slice(0, limit).map(toRecord);
 }
 

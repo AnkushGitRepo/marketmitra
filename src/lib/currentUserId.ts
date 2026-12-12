@@ -30,7 +30,11 @@ export async function getCurrentUserId(opts: { allowPat?: boolean } = {}): Promi
     const token = parseBearer(authorization);
     if (!token) return null;
     const { resolveToken } = await import('@/lib/tokens/store');
-    return (await resolveToken(token))?.userId ?? null;
+    const userId = (await resolveToken(token))?.userId ?? null;
+    if (!userId) return null;
+    // A deactivated or pending-deletion account is paused (#535): its tokens stop working until it is reactivated.
+    const { isUserPaused } = await import('@/lib/account/lifecycleStore');
+    return (await isUserPaused(userId)) ? null : userId;
   }
   const { auth } = await import('@clerk/nextjs/server');
   const { userId } = await auth();

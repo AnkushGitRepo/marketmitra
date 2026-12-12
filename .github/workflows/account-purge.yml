@@ -1,0 +1,40 @@
+# Daily: permanently erase accounts whose 30-day deletion grace period has passed (#535, ADR 0097).
+#
+# Users who choose "Delete with a 30-day grace period" in Settings > Data & Privacy are paused and can cancel at
+# any time. This job erases the ones whose date has passed (their data in every per-user collection, then their
+# sign-in account). It returns counts only. Run it by hand with `gh workflow run account-purge`.
+#
+# ACTIVATION: uses the repo secret `CRON_SECRET` (same value as on Vercel). Optionally override the target with the
+# repo variable `ACCOUNT_PURGE_URL`.
+
+name: account-purge
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+# Least privilege: calls an HTTP endpoint and never touches the repository.
+permissions: {}
+
+concurrency:
+  group: account-purge
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Erase accounts past their grace period
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TARGET_URL: ${{ vars.ACCOUNT_PURGE_URL || 'https://marketmitra-v2.vercel.app/api/cron/account-purge' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set — see this workflow's ACTIVATION notes."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 130 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${TARGET_URL}"
+          echo
