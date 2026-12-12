@@ -8,6 +8,7 @@ import {
 } from 'ai';
 import { isHosted } from '@/lib/deployment-mode';
 import { logEvent } from '@/lib/system/eventLog';
+import { modelAvailability } from './modelAvailability';
 import {
   RATE_LIMIT_COOLDOWN_MS,
   listUserAiKeySecrets,
@@ -155,7 +156,9 @@ export interface StreamWithFailoverOptions {
  * before the first visible chunk if a key hits HTTP 429 rate-limit, 401/403 auth, or 404 model errors.
  */
 export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): ReadableStream<UIMessageChunk> {
-  const { userId, candidates, originalMessages, generateId, run, onCandidateUsed, onEnd, errorText } = opts;
+  const { userId, originalMessages, generateId, run, onCandidateUsed, onEnd, errorText } = opts;
+  // A model the provider just said it does not serve for this key is skipped for a while (#526); the last one is always kept.
+  const candidates = modelAvailability.filter(opts.candidates);
 
   return createUIMessageStream<UIMessage>({
     originalMessages,
@@ -202,6 +205,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
                 ) {
                   shouldRetry = true;
                   lastErrorText = chunk.errorText;
+                  if (failureKind === 'model_unavailable') modelAvailability.markUnavailable(candidate);
                   if (candidate.keyId) {
                     if (failureKind === 'rate_limit') {
                       const until = new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS);
@@ -265,6 +269,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
             hasMore &&
             (failureKind === 'rate_limit' || failureKind === 'invalid_key' || failureKind === 'model_unavailable')
           ) {
+            if (failureKind === 'model_unavailable') modelAvailability.markUnavailable(candidate);
             if (candidate.keyId) {
               if (failureKind === 'rate_limit') {
                 void markKeyCooldown(userId, candidate.keyId, new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS), 'rate_limited').catch(
