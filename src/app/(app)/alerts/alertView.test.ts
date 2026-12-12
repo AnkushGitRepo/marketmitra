@@ -28,6 +28,22 @@ describe('alertGroup', () => {
     expect(alertGroup(alert({ type: 'trailing_stop', params: { trailPct: 10 } }))).toBe('stop');
     expect(alertGroup(alert({ type: 'cumulative_drawdown', params: { windowSessions: 4, pct: 15 } }))).toBe('stop');
   });
+  it('puts a conviction target under Price target whichever way it points (#529)', () => {
+    const note = 'Conviction target: TCS at or below your entry price';
+    expect(alertGroup(alert({ note }))).toBe('target'); // price falls to the entry level: not a stop-loss
+    expect(alertGroup(alert({ note: 'Conviction target: TCS at or above your entry price', params: { direction: 'above', threshold: 3500 } }))).toBe('target');
+    const nav = alert({
+      type: 'nav_threshold',
+      symbol: null,
+      note: 'Conviction target: Some Fund NAV at or below your level',
+      params: { schemeCode: 120403, fundName: 'Some Fund', direction: 'below', threshold: 200 },
+    });
+    expect(alertGroup(nav)).toBe('target');
+  });
+  it('still treats an ordinary price floor or NAV floor as Stop-loss', () => {
+    expect(alertGroup(alert({ note: 'my own note' }))).toBe('stop');
+    expect(alertGroup(alert({ type: 'nav_threshold', symbol: null, params: { schemeCode: 120403, fundName: 'Some Fund', direction: 'below', threshold: 200 } }))).toBe('stop');
+  });
   it('sorts the rest', () => {
     expect(alertGroup(alert({ params: { direction: 'above', threshold: 3500 } }))).toBe('target');
     expect(alertGroup(alert({ type: 'percent_move', params: { direction: 'up', pct: 5 } }))).toBe('moves');
@@ -98,6 +114,11 @@ describe('alertTitle / alertFacts', () => {
   it('puts the condition in the title', () => {
     expect(alertTitle(alert({}))).toBe('TCS: Stop-loss below ₹2,300.00');
     expect(alertTitle(alert({ params: { direction: 'above', threshold: 3500 } }))).toBe('TCS: Price target above ₹3,500.00');
+  });
+  it('calls a conviction target an entry target, not a stop-loss (#529)', () => {
+    const note = 'Conviction target: TCS at or below your entry price';
+    expect(alertTitle(alert({ note, params: { direction: 'below', threshold: 2000 } }))).toBe('TCS: Entry target at or below ₹2,000.00');
+    expect(alertTitle(alert({ note, params: { direction: 'above', threshold: 3500 } }))).toBe('TCS: Entry target at or above ₹3,500.00');
   });
   it('shows what a triggered alert hit and when', () => {
     const f = alertFacts(alert({ status: 'triggered', triggeredAt: new Date('2026-09-07T05:00:00Z'), lastObservedValue: 2282.6 }));
