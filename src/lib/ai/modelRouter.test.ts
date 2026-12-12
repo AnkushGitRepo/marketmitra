@@ -245,3 +245,84 @@ describe('createFailoverUIMessageStream', () => {
     expect(chunks.some((c) => c.type === 'error')).toBe(false);
   });
 });
+
+describe('createFailoverUIMessageStream: a model the provider reports unavailable (#526)', () => {
+  it('skips that model on the next turn instead of failing over every time', async () => {
+    vi.resetModules(); // reload the router so this test's mocks (and a fresh availability memory) apply
+    vi.doMock('./keyVault', () => ({
+      RATE_LIMIT_COOLDOWN_MS: 900_000,
+      listUserAiKeySecrets: vi.fn(),
+      listUserAiKeys: vi.fn(),
+      markKeyCooldown: vi.fn().mockResolvedValue(undefined),
+      markKeyInvalid: vi.fn().mockResolvedValue(undefined),
+      markKeyHealthy: vi.fn().mockResolvedValue(undefined),
+      recordKeyUsage: vi.fn().mockResolvedValue(undefined),
+    }));
+    const logEvent = vi.fn().mockResolvedValue(undefined);
+    vi.doMock('@/lib/system/eventLog', () => ({ logEvent }));
+
+    const { createFailoverUIMessageStream } = await import('./modelRouter');
+
+    const base = {
+      keyId: 'kUnavail',
+      keyLabel: 'Gemini Primary',
+      provider: 'gemini' as const,
+      apiKey: 'secret',
+      isAuto: true,
+      intent: 'quick_lookup' as const,
+    };
+    const flagship = { ...base, model: 'gemini-4-argon', modelLabel: 'Gemini 4 Argon' };
+    const flash = { ...base, model: 'gemini-3.8-flash', modelLabel: 'Gemini 3.8 Flash' };
+
+    const attempted: string[] = [];
+    const runTurn = async () => {
+      const stream = createFailoverUIMessageStream({
+        userId: 'u1',
+        candidates: [flagship, flash],
+        run: (candidate) => {
+          attempted.push(candidate.model);
+          return {
+            toUIMessageStream: () =>
+              new ReadableStream<UIMessageChunk>({
+                start(controller) {
+                  controller.enqueue({ type: 'start' });
+                  if (candidate.model === 'gemini-4-argon') {
+                    controller.enqueue({ type: 'error', errorText: 'HTTP 404 models/gemini-4-argon is not found' });
+                  } else {
+                    controller.enqueue({ type: 'text-start', id: 't1' });
+                    controller.enqueue({ type: 'text-delta', id: 't1', delta: 'ok' });
+                    controller.enqueue({ type: 'text-end', id: 't1' });
+                    controller.enqueue({ type: 'finish', finishReason: 'stop' });
+                  }
+                  controller.close();
+                },
+              }),
+          } as never;
+        },
+      });
+      const reader = stream.getReader();
+      const chunks: UIMessageChunk[] = [];
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+      }
+      return chunks;
+    };
+
+    const first = await runTurn();
+    expect(attempted).toEqual(['gemini-4-argon', 'gemini-3.8-flash']);
+    expect(logEvent).toHaveBeenCalledTimes(1);
+    const firstMeta = first.find((c) => c.type === 'message-metadata') as { messageMetadata: { routed: { failedOverFrom?: string } } };
+    expect(firstMeta.messageMetadata.routed.failedOverFrom).toBe('Gemini 4 Argon');
+
+    attempted.length = 0;
+    logEvent.mockClear();
+    const second = await runTurn();
+    expect(attempted).toEqual(['gemini-3.8-flash']);
+    expect(logEvent).not.toHaveBeenCalled();
+    const secondMeta = second.find((c) => c.type === 'message-metadata') as { messageMetadata: { routed: { failedOverFrom?: string } } };
+    expect(secondMeta.messageMetadata.routed.failedOverFrom).toBeUndefined();
+    expect(second.some((c) => c.type === 'error')).toBe(false);
+  });
+});
