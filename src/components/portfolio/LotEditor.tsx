@@ -1,7 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { savingStatus } from '@/lib/ui/savingStatus';
+import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { LotHoldingView } from '@/lib/tax/report';
 import styles from './TaxHub.module.css';
 
@@ -30,10 +31,15 @@ function startRows(holding: LotHoldingView, boughtOn: string): Row[] {
 
 /** Splits one holding into the purchases it was built from. The server checks that they add up to the holding. */
 export function LotEditor({ holding, today, boughtOn, onClose }: LotEditorProps) {
-  const router = useRouter();
+  const { refreshing, refresh } = usePendingRefresh();
   const [rows, setRows] = useState<readonly Row[]>(() => startRows(holding, boughtOn));
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const { working, label: savingLabel } = savingStatus(busy, refreshing);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (saved && !refreshing) onClose();
+  }, [saved, refreshing, onClose]);
   const total = rows.reduce((s, r) => s + (num(r.quantity) || 0), 0);
   const complete = rows.every((r) => num(r.quantity) > 0 && num(r.price) > 0 && r.purchaseDate !== '');
   const update = (id: number, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -45,8 +51,8 @@ export function LotEditor({ holding, today, boughtOn, onClose }: LotEditorProps)
     try {
       const res = await fetch(`/api/holdings/${holding.holdingId}/lots`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lots }) });
       if (res.ok) {
-        router.refresh();
-        onClose();
+        refresh();
+        setSaved(true); // close once the refreshed ledger is on screen, so "Saving…" is not hidden with the editor
       } else {
         setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'Could not save these lots.');
       }
@@ -79,11 +85,12 @@ export function LotEditor({ holding, today, boughtOn, onClose }: LotEditorProps)
       ))}
       <div className={styles.lotRow}>
         <button type="button" className={styles.link} onClick={() => setRows((all) => [...all, { id: nextId, quantity: '', price: '', purchaseDate: '' }])}>+ Add a purchase</button>
-        <button type="submit" className={styles.save} disabled={busy || !complete}>Save lots</button>
-        {holding.lots.length > 0 ? <button type="button" className={styles.link} disabled={busy} onClick={() => void send([])}>Go back to one lot</button> : null}
+        <button type="submit" className={styles.save} disabled={working || !complete}>Save lots</button>
+        {holding.lots.length > 0 ? <button type="button" className={styles.link} disabled={working} onClick={() => void send([])}>Go back to one lot</button> : null}
         <button type="button" className={styles.link} onClick={onClose}>Cancel</button>
       </div>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
+      {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
     </form>
   );
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { savingStatus } from '@/lib/ui/savingStatus';
+import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { MAX_GRAMS, MAX_NOTE, MAX_PRICE_PER_GRAM, type BullionMetal, type GoldPurity } from '@/lib/bullion/schema';
 import type { BullionSummary, PricedEntry } from '@/lib/bullion/value';
@@ -35,7 +36,7 @@ const signed = (n: number) => `${n >= 0 ? '+' : '-'}`;
 
 /** Physical gold, silver and platinum by weight. Values are estimates at the Indian parity price (ADR 0086), and say so. */
 export function BullionManager({ summary, assumptions }: BullionManagerProps) {
-  const router = useRouter();
+  const { refreshing, refresh } = usePendingRefresh();
   const { masked } = useMask();
   const [metal, setMetal] = useState<BullionMetal>('gold');
   const [purity, setPurity] = useState<GoldPurity>('24k');
@@ -47,6 +48,7 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
   const [editBuy, setEditBuy] = useState('');
   const [removing, setRemoving] = useState<PricedEntry | null>(null);
   const [busy, setBusy] = useState(false);
+  const { working, label: savingLabel } = savingStatus(busy, refreshing);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (task: () => Promise<string | null>): Promise<boolean> => {
@@ -55,7 +57,7 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
     const problem = await task();
     setBusy(false);
     if (problem) setError(problem);
-    else router.refresh();
+    else refresh();
     return problem === null;
   };
 
@@ -100,7 +102,7 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
                 <>
                   <input className={cash.input} inputMode="decimal" value={editGrams} onChange={(e) => setEditGrams(e.target.value)} aria-label={`Grams of ${r.label}`} />
                   <input className={cash.input} inputMode="decimal" value={editBuy} onChange={(e) => setEditBuy(e.target.value)} placeholder="Buy ₹/g (optional)" aria-label={`Buy price per gram for ${r.label}`} />
-                  <button type="button" className={cash.primary} disabled={busy} onClick={() => saveEdit(r.entry.id)}>Save</button>
+                  <button type="button" className={cash.primary} disabled={working} onClick={() => saveEdit(r.entry.id)}>Save</button>
                   <button type="button" className={cash.link} onClick={() => setEditing(null)}>Cancel</button>
                 </>
               ) : (
@@ -111,7 +113,7 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
                     <span className={r.gain >= 0 ? styles.up : styles.down}>{signed(r.gain)}{formatInr(Math.abs(r.gain), 0, masked)} ({signed(r.gain)}{Math.abs(r.gainPct).toFixed(1)}%)</span>
                   ) : null}
                   <button type="button" className={cash.link} onClick={() => { setEditing(r.entry.id); setEditGrams(String(r.entry.grams)); setEditBuy(r.entry.buyPricePerGram === null ? '' : String(r.entry.buyPricePerGram)); }}>Edit</button>
-                  <button type="button" className={cash.danger} disabled={busy} onClick={() => setRemoving(r)}>Remove</button>
+                  <button type="button" className={cash.danger} disabled={working} onClick={() => setRemoving(r)}>Remove</button>
                 </>
               )}
             </li>
@@ -140,16 +142,17 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
         <input className={cash.input} inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} placeholder="Weight (grams)" aria-label="Weight in grams" />
         <input className={cash.input} inputMode="decimal" value={buy} onChange={(e) => setBuy(e.target.value)} placeholder="Buy price per gram (optional)" aria-label="Buy price per gram" />
         <input className={cash.input} value={note} maxLength={MAX_NOTE} onChange={(e) => setNote(e.target.value)} placeholder="Note, e.g. coins (optional)" aria-label="Note" />
-        <button type="submit" className={cash.primary} disabled={busy}>Add</button>
+        <button type="submit" className={cash.primary} disabled={working}>Add</button>
       </form>
       {error ? <p className={cash.error} role="alert">{error}</p> : null}
+      {savingLabel && !error ? <p className={cash.status} role="status">{savingLabel}</p> : null}
 
       <ConfirmDialog
         open={removing !== null}
         title={removing ? `Remove ${removing.label}?` : 'Remove?'}
         message="This entry is removed from your metals. Nothing else is affected."
         confirmLabel="Remove"
-        busy={busy}
+        busy={working}
         onConfirm={() => void (removing && run(() => send(`/api/bullion/${removing.entry.id}`, 'DELETE')).then(() => setRemoving(null)))}
         onCancel={() => setRemoving(null)}
       />
