@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { savingStatus } from '@/lib/ui/savingStatus';
+import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
 import { buildBoard, describeValuation, entryKey, type BoardRow, type ConvictionEntry, type TargetState, type ValuationState } from '@/lib/conviction/board';
 import { CONVICTION_TAGS, MAX_WAIT_FOR, type ConvictionTag, type TargetDirection } from '@/lib/conviction/schema';
 import { formatInr } from '@/lib/dashboard/format';
@@ -64,11 +65,12 @@ function distanceText(row: BoardRow): string {
 }
 
 export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggestions }: ConvictionBoardProps) {
-  const router = useRouter();
+  const { refreshing, refresh } = usePendingRefresh();
   const rows = buildBoard(entries, prices);
   const [symbol, setSymbol] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { working, label: savingLabel } = savingStatus(busy, refreshing);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (task: () => Promise<string | null>) => {
@@ -77,7 +79,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
     const problem = await task();
     setBusy(false);
     if (problem) setError(problem);
-    else router.refresh();
+    else refresh();
     return problem === null;
   };
 
@@ -118,9 +120,10 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
           aria-label="Symbol to add"
         />
         <datalist id="conviction-suggestions">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
-        <button className={styles.primary} type="submit" disabled={busy || !symbol.trim()}>Add</button>
+        <button className={styles.primary} type="submit" disabled={working || !symbol.trim()}>Add</button>
       </form>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
+      {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
 
       {rows.length === 0 ? (
         <p className={styles.empty}>Nothing on the board yet. Add a stock you are researching.</p>
@@ -142,7 +145,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
                   <button type="button" className={styles.link} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
                     {editing === entryKey(row) ? 'Close' : 'Edit'}
                   </button>
-                  <button type="button" className={styles.danger} disabled={busy} onClick={() => remove(row)}>Remove</button>
+                  <button type="button" className={styles.danger} disabled={working} onClick={() => remove(row)}>Remove</button>
                 </span>
               </div>
               {row.kind === 'fund' ? <p className={styles.note}>Mutual fund · {navDates[entryKey(row)] ? `NAV dated ${navDates[entryKey(row)]}` : 'NAV not available'}</p> : null}
@@ -151,7 +154,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
                 <p className={styles.note}>Thesis: <Link href={`/notes?note=${encodeURIComponent(row.noteId)}`}>{noteTitle(row.noteId)}</Link></p>
               ) : null}
               {editing === entryKey(row) ? (
-                <EntryEditor row={row} notes={notes} busy={busy} onSave={(body) => run(() => save({ kind: row.kind ?? 'stock', symbol: row.symbol, ...body })).then((ok) => ok && setEditing(null))} />
+                <EntryEditor row={row} notes={notes} busy={working} onSave={(body) => run(() => save({ kind: row.kind ?? 'stock', symbol: row.symbol, ...body })).then((ok) => ok && setEditing(null))} />
               ) : null}
             </li>
           ))}

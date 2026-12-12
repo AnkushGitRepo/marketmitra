@@ -149,6 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A conviction target on a stock or fund is now listed under Price target on the Alerts page (stocks read "Entry target at or below ₹…") instead of Stop-loss. (#529)
+- Saving on the conviction board, the tax lots editor, and the cash and metals lists now shows "Saving…" and keeps the controls disabled until the new value is on screen, instead of showing the old value for several seconds. (#530)
 - Stock pages no longer show absurd quarterly growth figures (such as +957,563% sales growth on TCS) or a missing peer median P/E for companies whose Screener peer table is sector-specific; the peer table is now read by column name instead of position. (#521)
 - Editing a conviction board entry no longer re-arms a price alert that has already fired unless you change the target price or direction. (#512)
 - The portfolio value chart on Dashboard and Portfolio no longer draws a falsely low line when some price history is missing: only days with a price for every holding are plotted, and a note names any holding left out or explains a later start. (#441)

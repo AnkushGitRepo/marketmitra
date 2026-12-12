@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { savingStatus } from '@/lib/ui/savingStatus';
+import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
 import { formatInr } from '@/lib/dashboard/format';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import { MAX_AMOUNT, MAX_LABEL, totalCash, type CashEntry } from '@/lib/cash/schema';
@@ -31,13 +32,14 @@ function parseAmount(text: string): number | null {
 }
 
 export function CashManager({ entries, includeCash, onIncludeCash }: CashManagerProps) {
-  const router = useRouter();
+  const { refreshing, refresh } = usePendingRefresh();
   const { masked } = useMask();
   const [label, setLabel] = useState('');
   const [amount, setAmount] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState('');
   const [busy, setBusy] = useState(false);
+  const { working, label: savingLabel } = savingStatus(busy, refreshing);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (task: () => Promise<string | null>): Promise<boolean> => {
@@ -46,7 +48,7 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
     const problem = await task();
     setBusy(false);
     if (problem) setError(problem);
-    else router.refresh();
+    else refresh();
     return problem === null;
   };
 
@@ -87,14 +89,14 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
               {editing === e.id ? (
                 <>
                   <input className={styles.input} inputMode="decimal" value={editAmount} onChange={(ev) => setEditAmount(ev.target.value)} aria-label={`Amount for ${e.label}`} />
-                  <button type="button" className={styles.primary} disabled={busy} onClick={() => saveEdit(e.id)}>Save</button>
+                  <button type="button" className={styles.primary} disabled={working} onClick={() => saveEdit(e.id)}>Save</button>
                   <button type="button" className={styles.link} onClick={() => setEditing(null)}>Cancel</button>
                 </>
               ) : (
                 <>
                   <span className={styles.amount}>{formatInr(e.amount, 0, masked)}</span>
                   <button type="button" className={styles.link} onClick={() => { setEditing(e.id); setEditAmount(String(e.amount)); }}>Edit</button>
-                  <button type="button" className={styles.danger} disabled={busy} onClick={() => run(() => send(`/api/cash/${e.id}`, 'DELETE'))}>Remove</button>
+                  <button type="button" className={styles.danger} disabled={working} onClick={() => run(() => send(`/api/cash/${e.id}`, 'DELETE'))}>Remove</button>
                 </>
               )}
             </li>
@@ -108,9 +110,10 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
       <form className={styles.addRow} onSubmit={add}>
         <input className={styles.input} value={label} maxLength={MAX_LABEL} onChange={(e) => setLabel(e.target.value)} placeholder="Name, e.g. Savings account" aria-label="Cash name" />
         <input className={styles.input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount (₹)" aria-label="Cash amount" />
-        <button type="submit" className={styles.primary} disabled={busy}>Add</button>
+        <button type="submit" className={styles.primary} disabled={working}>Add</button>
       </form>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
+      {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
     </section>
   );
 }
