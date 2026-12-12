@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CacheControl } from './CacheControl';
 import type { ComponentHealth, CronStatus, SystemStatus } from '@/lib/system/health';
 import type { EventLevel, SystemEvent } from '@/lib/system/eventLog';
 import styles from './page.module.css';
@@ -129,6 +130,8 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
           </div>
         ))}
       </div>
+
+      <CacheControl />
 
       <h2 className={styles.sectionTitle}>Scheduled jobs</h2>
       <div className={styles.tableWrap}>

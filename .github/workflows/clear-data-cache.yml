@@ -1,0 +1,69 @@
+# Clear the hosted app's cache of data-service responses on demand (#523, ADR 0096).
+#
+# Why this exists: the app caches every response from the data service (fundamentals-api) for 5 minutes to 24 hours.
+# After fixing data in the service, or deleting wrong rows, the old answer is served until that timer ends. This
+# workflow expires the cached entries so the next request fetches fresh data.
+#
+# Run it (needs write access to the repo; the CRON_SECRET never leaves GitHub, so an agent can use it too):
+#
+#   gh workflow run clear-data-cache -f symbol=TCS        # one company, the preferred narrow clear
+#   gh workflow run clear-data-cache -f tag=ipos          # one resource: fundamentals indices ipos news funds screener sip
+#
+# `tag=fundamentals` clears everything and sends all next requests straight to the data service: use it sparingly.
+# It clears the APP cache only. It does not make the data service re-scrape or re-read anything.
+# Full recipe: docs/HANDOFF.md "Checking a data fix without waiting for the cache".
+#
+# ACTIVATION: uses the repo secret `CRON_SECRET` (same value as on Vercel). Optionally override the target
+# with the repo variable `CLEAR_CACHE_URL`.
+
+name: clear-data-cache
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: "One company's symbol, for example TCS (send this or tag, not both)"
+        required: false
+        type: string
+      tag:
+        description: "One tag: fundamentals, indices, ipos, news, funds, screener or sip (send this or symbol, not both)"
+        required: false
+        type: string
+
+# Least privilege: calls an HTTP endpoint and never touches the repository.
+permissions: {}
+
+concurrency:
+  group: clear-data-cache
+  cancel-in-progress: false
+
+jobs:
+  clear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Expire the cached entries
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TARGET_URL: ${{ vars.CLEAR_CACHE_URL || 'https://marketmitra-v2.vercel.app/api/system/revalidate' }}
+          INPUT_SYMBOL: ${{ inputs.symbol }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set — see this workflow's ACTIVATION notes."
+            exit 1
+          fi
+          if { [ -n "$INPUT_SYMBOL" ] && [ -n "$INPUT_TAG" ]; } || { [ -z "$INPUT_SYMBOL" ] && [ -z "$INPUT_TAG" ]; }; then
+            echo "::error::Send exactly one of symbol or tag."
+            exit 1
+          fi
+          # Inputs reach the shell only as environment variables, and the JSON body is built by jq, never by string splicing.
+          if [ -n "$INPUT_SYMBOL" ]; then
+            body="$(jq -nc --arg v "$INPUT_SYMBOL" '{symbol: $v}')"
+          else
+            body="$(jq -nc --arg v "$INPUT_TAG" '{tag: $v}')"
+          fi
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" -H "Content-Type: application/json" \
+            --data "$body" "${TARGET_URL}"
+          echo
