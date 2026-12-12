@@ -157,8 +157,6 @@ export interface StreamWithFailoverOptions {
  */
 export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): ReadableStream<UIMessageChunk> {
   const { userId, originalMessages, generateId, run, onCandidateUsed, onEnd, errorText } = opts;
-  // A model the provider just said it does not serve for this key is skipped for a while (#526); the last one is always kept.
-  const candidates = modelAvailability.filter(opts.candidates);
 
   return createUIMessageStream<UIMessage>({
     originalMessages,
@@ -170,6 +168,8 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
       return errorText ?? 'The AI provider returned an error. Check your key and model in Settings, then try again.';
     },
     execute: async ({ writer }) => {
+      // A model the provider just said it does not serve for this key is skipped for a while, across instances (#526); the last one is always kept.
+      const candidates = await modelAvailability.filter(opts.candidates);
       let lastErrorText = errorText ?? 'The AI provider returned an error. Check your key and model in Settings, then try again.';
       let failedOverFrom: string | undefined;
 
@@ -205,7 +205,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
                 ) {
                   shouldRetry = true;
                   lastErrorText = chunk.errorText;
-                  if (failureKind === 'model_unavailable') modelAvailability.markUnavailable(candidate);
+                  if (failureKind === 'model_unavailable') await modelAvailability.markUnavailable(candidate);
                   if (candidate.keyId) {
                     if (failureKind === 'rate_limit') {
                       const until = new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS);
@@ -269,7 +269,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
             hasMore &&
             (failureKind === 'rate_limit' || failureKind === 'invalid_key' || failureKind === 'model_unavailable')
           ) {
-            if (failureKind === 'model_unavailable') modelAvailability.markUnavailable(candidate);
+            if (failureKind === 'model_unavailable') await modelAvailability.markUnavailable(candidate);
             if (candidate.keyId) {
               if (failureKind === 'rate_limit') {
                 void markKeyCooldown(userId, candidate.keyId, new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS), 'rate_limited').catch(
