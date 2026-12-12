@@ -242,6 +242,14 @@ straight to the service, which Cloud Run caps at 3 instances), `indices`, `ipos`
 bursts (about 30 quick requests, then `429`), so space out scans; personal access tokens cannot call the route. API:
 `POST /api/system/revalidate` ([api-surface.md](./api-surface.md), [ADR 0096](./decisions/0096-on-demand-data-cache-clearing.md)).
 
+## Account deactivation and deletion (ADR 0097, #535)
+
+Users can deactivate, schedule deletion (30 days) or delete now in Settings > Data & Privacy. **Never run "Delete now" or the purge against a real account to test it**; use the unit tests (`src/lib/account/*.test.ts`) and the route tests, or a throwaway account the maintainer creates.
+
+- **Adding a new MongoDB collection that holds user data?** Add it to `ERASABLE_COLLECTIONS` in `src/lib/account/erasure.ts` (every per-user collection is keyed by `userId`). A test scans the source and fails until you do; shared or operational collections go in `NOT_PER_USER_COLLECTIONS` with a reason.
+- A paused user is left out of background jobs at the query (`pausedUsersExcluded()`), their tokens stop resolving (`getCurrentUserId`), and the app shows `AccountGate`. A new job that selects users across the whole collection must add the same filter.
+- Deletion order is data, then the Clerk user, then the `accountLifecycle` record last; a partial failure queues a retry that the daily `account-purge` workflow finishes.
+
 ## Gotchas that already cost us time
 
 0b2. **Anything a serverless request must remember for the next one cannot live in process memory** (#526): the first fix for "Mitra retries an unavailable model every turn" kept the fact in a module-level map, passed its tests, and did nothing on Vercel because consecutive requests land on different instances. Shared facts go in Upstash Redis (`KV_REST_API_*`, already used by the rate limiter) with a short expiry, with the in-process map only as the fallback, and the test must use two independent instances over one fake store. `src/lib/ai/modelAvailability.ts` is the pattern. Also: a catalog entry is not proof the provider serves that model for this key; the router now learns `model_unavailable` per key for 30 minutes.

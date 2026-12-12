@@ -337,6 +337,17 @@ Needs the app deployed with #523 (the maintainer's go-ahead).
 - [x] 2026-12-12: System page > "Cached data": symbol `tcs` cleared and showed "Cleared fundamentals:TCS. The next visit fetches fresh data."; the button is disabled while the symbol is empty; the System page is admin-only (404 for anyone else, as before).
 - [x] 2026-12-12: a write-scope-shaped personal access token on the route gets `403` "This endpoint is not available to access tokens" from the proxy, the same as `/api/system/logs`. (A real token was not created; a well-formed fake one exercises the proxy gate, which is database-free.)
 
+## 4aq. Account deactivation and deletion (#535, ADR 0097)
+
+Needs the app deployed with #535 (the maintainer's go-ahead) and, for the destructive steps, a **throwaway Clerk account**, never the maintainer's own.
+
+- [ ] Settings > Data & Privacy shows "Your account" with Deactivate, Delete in 30 days and Delete now; `GET /api/settings/account` signed out answers 401, with a write personal access token 403.
+- [ ] Throwaway account: Deactivate shows the gate page after a reload; Reactivate brings the app back with the data intact; its alerts and analysts were not evaluated while paused (the System event log shows no runs for it) and its token answered 401.
+- [ ] Throwaway account: "Delete in 30 days" shows the date and days left in Settings and on the gate page; Reactivate cancels it.
+- [ ] Throwaway account: set the lifecycle record's `deleteAfter` to the past (maintainer, Neon/Mongo) and run `gh workflow run account-purge`: the response counts `purged: 1`, the user's documents are gone from every collection, and the Clerk user no longer exists.
+- [ ] Throwaway account: "Delete now" needs the typed `DELETE`, erases the data and the sign-in, and lands on the home page signed out.
+- [ ] The Privacy page describes the new options.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.
