@@ -53,6 +53,7 @@ const BLOCKED: readonly string[] = [
   '/api/cron',
   '/api/advisor',
   '/api/system/logs',
+  '/api/system/revalidate', // clears the app's data cache (#523); admin session or CRON_SECRET only
 ];
 
 /** Lower-cased, decoded, de-duplicated slashes, no trailing slash; null when it cannot be read safely. */
