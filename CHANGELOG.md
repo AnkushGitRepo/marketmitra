@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Admins can clear the app's cached copy of the data service's answers for one company or one kind of data (IPOs, news, funds, screener, market indices) from the System page, instead of waiting up to a day for it to expire. (#523)
 - Mutual funds can now go on your conviction board, from the Funds list or a fund page, with a target NAV that raises an alert, shown with the NAV date. Your conviction board is also included in your data export. (#421)
 - When you remove or reduce a holding you can now record the price you sold at, and your decision journal measures that sale from it instead of the market price at the time. (#421)
 - The Tax page lets you split a holding into the purchases it was built from, so each gets its own buy date and short or long term status. A loss that sits behind older shares is no longer offered for harvesting, because the older shares are sold first. (#414)

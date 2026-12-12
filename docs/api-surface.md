@@ -543,6 +543,14 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Response:** `data`: `SystemEvent[]` — `{ id, ts, level, source, message, durationMs?, meta? }`, newest first.
 - **Errors:** `401` unauthenticated.
 
+### `POST /api/system/revalidate`
+- **Purpose:** Clear the app's cache of data-service responses on demand (ADR 0096, #523), so a data fix shows without waiting for the 5-minute to 24-hour `revalidate` window. Expires tags with `revalidateTag(tag, { expire: 0 })`; the next request fetches fresh data.
+- **Auth:** a signed-in **admin** (hosted: `ADMIN_USER_IDS`; self-host: the local user) **or** `Authorization: Bearer <CRON_SECRET>` (the `clear-data-cache` workflow: `gh workflow run clear-data-cache -f symbol=TCS`). Personal access tokens are rejected (`403`).
+- **Request:** JSON, exactly one of `{ "symbol": "TCS" }` (preferred: every section of that company, nothing else) or `{ "tag": "<fundamentals|indices|ipos|news|funds|screener|sip>" }` (`fundamentals` = every data-service response; use sparingly). Anything else is `400`.
+- **Response:** `{ success: true, data: { cleared: ["fundamentals:TCS"], note } }`. Each clear is logged as `system:revalidate` in the event log.
+- **Errors:** `400` bad body, `401` not signed in or bad bearer, `403` not an admin or a PAT, `503` bearer call while `CRON_SECRET` is unset.
+- **Limits:** clears the app cache only; it does not make the data service re-scrape, and it cannot read, write or delete data. Recipe: HANDOFF "Checking a data fix without waiting for the cache".
+
 **Note:** the dashboard's stock/ratios/financials/shareholding/price/indices/quote/news data comes from `services/fundamentals-api` (a separate service, documented in its own `README.md` — see ADR 0011), consumed directly by Next.js Server Components rather than proxied through a `/api/*` route, since it's an already-documented service being consumed, not a new one MarketMitra is shipping. `/api/search` above is the one deliberate exception.
 
 ## MCP server — `/api/mcp` (Phase 9, ADR 0019)
@@ -597,7 +605,7 @@ endpoints below. A token is shown once at creation and only its SHA-256 hash is 
 - `DELETE /api/settings/tokens/{id}` — revoke, effective immediately. Session only.
 
 Using a token: `Authorization: Bearer <token>`. `read` allows GET/HEAD/OPTIONS, `write` allows all methods. Tokens are rejected (403) on
-`/api/settings/*`, `/api/cron`, `/api/advisor`, `/api/system/logs` and on any non-`/api` path, and are rate limited per token.
+`/api/settings/*`, `/api/cron`, `/api/advisor`, `/api/system/logs`, `/api/system/revalidate` and on any non-`/api` path, and are rate limited per token.
 
 
 ## Stock brief (ADR 0054, ADR 0056)
