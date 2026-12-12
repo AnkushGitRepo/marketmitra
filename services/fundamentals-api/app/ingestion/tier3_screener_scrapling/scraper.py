@@ -415,44 +415,85 @@ def _parse_about(page) -> str | None:
 _PEER_LINK_RE = re.compile(r"/company/([^/]+)/")
 
 
+# Screener's peers table has a different column set per sector (TCS's carries seven IT-services KPI columns before the
+# standard ones), so a column is found by its header, never by its position (#521). A header names a standard column
+# when it *starts with* the label below once a leading unit ("Rs.", "Rs.Cr.") is dropped: "Rs. CMP Current Price" and
+# "CMP Rs." are both CMP, but a KPI that merely contains "P/E" somewhere is not.
+_PEER_HEADER_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("cmp", "cmp"),
+    ("p/e", "pe"),
+    ("mar cap", "market_cap"),
+    ("div yld", "div_yield"),
+    ("np qtr", "net_profit_qtr"),
+    ("qtr profit var", "qtr_profit_var_pct"),
+    ("sales qtr", "sales_qtr"),
+    ("qtr sales var", "qtr_sales_var_pct"),
+    ("roce", "roce_pct"),
+)
+# Without these a table is not usable: store nothing rather than guess.
+_PEER_CORE_FIELDS = frozenset({"cmp", "pe", "market_cap"})
+_PEER_UNIT_PREFIX_RE = re.compile(r"^(?:rs\.?\s*cr\.?|rs\.?)\s*")
+_PEER_SOURCE_LINK_TEXT = "source"
+
+
+def _peer_field_for_header(header_text: str) -> str | None:
+    label = _PEER_UNIT_PREFIX_RE.sub("", " ".join(header_text.lower().split()))
+    return next((field for prefix, field in _PEER_HEADER_PREFIXES if label.startswith(prefix)), None)
+
+
+def _peer_column_map(table) -> tuple[int, dict[int, str]]:
+    """(number of header cells, {column index: field name}) from the table's header row; the standard columns only."""
+    for row in table.css("tr"):
+        if row.attrib.get("data-row-company-id") or not row.css("th"):
+            continue
+        headers = row.css("th")
+        fields = {i: _peer_field_for_header(th.get_all_text()) for i, th in enumerate(headers)}
+        return len(headers), {i: f for i, f in fields.items() if f is not None}
+    return 0, {}
+
+
+def _peer_identity(cells) -> tuple[str, str] | None:
+    """(symbol, name) for a peer row, from its company link. The page's own company has no name link (only a
+    "Source" link to itself), so its name is the first line of the first cell."""
+    links = [a for a in (link for cell in cells for link in cell.css("a")) if _PEER_LINK_RE.search(a.attrib.get("href", ""))]
+    if not links:
+        return None
+    symbol = _PEER_LINK_RE.search(links[0].attrib["href"]).group(1).upper()  # type: ignore[union-attr]
+    named = next((" ".join(a.get_all_text().split()) for a in links if a.get_all_text().strip().lower() != _PEER_SOURCE_LINK_TEXT), "")
+    name = named or _first_line(cells[0].get_all_text())
+    return symbol, name
+
+
 def _parse_peer_rows(table_container, target_symbol: str) -> list[dict]:
     """Shared row-parsing logic for a `#peers table` — used both for the
     inline server-rendered case and the AJAX fragment fetched separately
-    for companies where Screener lazy-loads this table (see fetch_peers)."""
+    for companies where Screener lazy-loads this table (see fetch_peers).
+
+    Columns are read by header name (see _PEER_HEADER_PREFIXES). A table
+    without cmp / P/E / market cap, or a row whose cell count differs from
+    the header's, is dropped with a warning instead of stored shifted."""
     tables = table_container.css("table")
     if not tables:
         return []
 
-    rows = tables[0].css("tbody tr[data-row-company-id]")
+    header_count, columns = _peer_column_map(tables[0])
+    if not _PEER_CORE_FIELDS <= set(columns.values()):
+        logger.warning("screener.in peers table lacks a required column (found %s) — layout may have changed", sorted(columns.values()))
+        return []
+
     peers: list[dict] = []
-    for row in rows:
+    for row in tables[0].css("tbody tr[data-row-company-id], tr[data-row-company-id]"):
         cells = row.css("td")
-        if len(cells) < 11:
+        identity = _peer_identity(cells) if len(cells) == header_count else None
+        if identity is None:
+            logger.warning("screener.in peers row skipped: %d cells for %d headers", len(cells), header_count)
             continue
-        links = cells[1].css("a")
-        if not links:
-            continue
-        href = links[0].attrib.get("href", "")
-        match = _PEER_LINK_RE.search(href)
-        if not match:
-            continue
-        symbol = match.group(1).upper()
-        name = links[0].get_all_text().strip()
-        values = [_parse_number(c.get_all_text().strip()) for c in cells[2:11]]
-        peers.append({
-            "symbol": symbol,
-            "name": name,
-            "is_target": symbol == target_symbol.upper(),
-            "cmp": values[0],
-            "pe": values[1],
-            "market_cap": values[2],
-            "div_yield": values[3],
-            "net_profit_qtr": values[4],
-            "qtr_profit_var_pct": values[5],
-            "sales_qtr": values[6],
-            "qtr_sales_var_pct": values[7],
-            "roce_pct": values[8],
-        })
+        symbol, name = identity
+        values = {field: _parse_number(cells[i].get_all_text().strip()) for i, field in columns.items()}
+        peers.append(
+            {"symbol": symbol, "name": name, "is_target": symbol == target_symbol.upper()}
+            | {field: values.get(field) for _, field in _PEER_HEADER_PREFIXES}
+        )
     return peers
 
 

@@ -14,42 +14,42 @@
 
 ## 0. Before deploying
 
-- [ ] Vercel is unpaused (the maintainer says so, or a `vercel ls` works). Do not assume the date.
-- [ ] Open PRs are merged in order: #286 (IPO brief research) then #288 (IPO brief speed). Check `gh pr list` for anything newer.
+- [x] 2026-12-12: `vercel ls`-level login works, `vercel env ls` and a production deploy succeeded (Vercel is unpaused)
+- [x] 2026-12-12: `gh pr list` shows only #352 (old #275 research); #286/#288 no longer open (Open PRs are merged in order: #286)
 - [ ] `git log --oneline -10` on `main`; the checks `build` and `python` are green on `main`.
 - [ ] Read HANDOFF's "Where we are" and "Waiting on the Vercel account being unpaused" first; they may have changed.
 
 ## 1. Environment 🔒 (production project `marketmitra-v2`)
 
-- [ ] `ADMIN_USER_IDS` = the maintainer's Clerk user id (ADR 0070). Closed when empty.
-- [ ] `ADVISOR_MODE` = `enabled`.
-- [ ] `AI_PROVIDER` + `AI_API_KEY` (and optional `AI_MODEL`) for the **deployment's** key. This is what the `ipo-briefs` job and shared IPO briefs use (ADR 0018 §5). **Decision for the maintainer first:** it spends their key on every open IPO every two hours; Gemini is needed for web-search research.
-- [ ] `CRON_SECRET` is set on Vercel and as the GitHub secret of the same name (the workflows `evaluate-alerts`, `index-corpus` and `ipo-briefs` use it).
-- [ ] `FUNDAMENTALS_API_URL` still points at Cloud Run (not the old paused Vercel data service).
+- [ ] `ADMIN_USER_IDS` = the maintainer's Clerk user id (ADR 0070). Closed when empty. *2026-12-12: set in production, value not inspected; confirm by signing in.*
+- [x] 2026-12-12: maintainer chose to leave `ADVISOR_MODE` disabled (unset); Advisor stays off. (was: `ADVISOR_MODE` = `enabled`)
+- [ ] `AI_PROVIDER` + `AI_API_KEY` (and optional `AI_MODEL`) for the **deployment's** key. This is what the `ipo-briefs` job and shared IPO briefs use (ADR 0018 §5). **Decision for the maintainer first:** it spends their key on every open IPO every two hours; Gemini is needed for web-search research. *2026-12-12: `AI_PROVIDER=gemini` and `AI_API_KEY` set by the maintainer; `AI_MODEL` unset (provider default). Not yet exercised: check the `ipo-briefs` run.*
+- [ ] `CRON_SECRET` is set on Vercel and as the GitHub secret of the same name (the workflows `evaluate-alerts`, `index-corpus` and `ipo-briefs` use it). *2026-12-12: set on Vercel; GitHub side not checked (re-run a workflow to see it pass).*
+- [ ] `FUNDAMENTALS_API_URL` still points at Cloud Run (not the old paused Vercel data service). *2026-12-12: set, value hidden; status page reports the data service operational.*
 
 ## 2. Deploy and smoke 🔒
 
-- [ ] `npm run deploy:prod` (deploys `main` as it is, no new version, ADR 0059).
-- [ ] `bash scripts/smoke-test.sh` passes; `GET /api/version` reports the commit that was deployed.
-- [ ] Production, not memory: open the site signed out and signed in and look at the dashboard, a stock page, `/ipos`, `/funds`.
+- [x] 2026-12-12: deployed 32c59d5, version 0.6.0, no new version (`npm run deploy:prod`)
+- [x] 2026-12-12: smoke passes; `/api/version` reports 32c59d5 (`bash scripts/smoke-test.sh` passes; `GET /api/version` repo)
+- [x] 2026-12-12: Production, not memory: open the site signed out and signed in and look at the dashboard, a stock page, `/ipos`, `/funds`. *2026-12-12: signed in as the maintainer: dashboard (live indices, portfolio chart), /funds, /ipos, /stock/RELIANCE render with live data; no console errors on the fund page. Signed-out view only redirects to Clerk sign-in (expected).*
 
 ## 3. Mutual funds redesign (#272–#282; data service already live, app not)
 
-- [ ] `/funds` opens on diversified funds sorted by Sharpe; the "Include sector & thematic funds" box brings the rest back; a name search shows everything.
-- [ ] The four lenses (Core index, Strong risk-adjusted returns, Low volatility, Tax saver) set ordinary filters; "More filters" has the worst-fall limit.
-- [ ] Tick up to three funds, open `/funds/compare?codes=…`: trade-off summary, Growth of ₹10,000 chart (1Y/3Y/5Y), grouped rows, **+ Add fund**, the portfolio-in-sector row (signed in with holdings).
-- [ ] A fund page shows the Mitra Fund X-Ray with a saved AI key (guarded wording, no pick/avoid), and its peers are grouped by theme.
-- [ ] `GET /api/funds?exclude_thematic=true` and `/api/funds/compare` answer; `max_fall_3y` filters.
+- [ ] `/funds` opens on diversified funds sorted by Sharpe; the "Include sector & thematic funds" box brings the rest back; a name search shows everything. *2026-12-12: opens sorted by Sharpe, 1,557 funds, thematic box present; did not click the box or run a name search.*
+- [ ] The four lenses (Core index, Strong risk-adjusted returns, Low volatility, Tax saver) set ordinary filters; "More filters" has the worst-fall limit. *2026-12-12: lens chips are present; not clicked, and "More filters" not opened.*
+- [ ] Tick up to three funds, open `/funds/compare?codes=…`: trade-off summary, Growth of ₹10,000 chart (1Y/3Y/5Y), grouped rows, **+ Add fund**, the portfolio-in-sector row (signed in with holdings). *2026-12-12: compare page for 3 funds works (trade-off summary, Growth of ₹10,000 chart with start-date caveat, grouped rows with Remove, portfolio-fit line); 1Y/3Y/5Y toggle and **+ Add fund** not exercised.*
+- [ ] A fund page shows the Mitra Fund X-Ray with a saved AI key (guarded wording, no pick/avoid), and its peers are grouped by theme. *2026-12-12: X-Ray renders with guarded wording ("Not investment advice", no pick/avoid) and peers; "Write it up with Mitra" (the saved-AI-key path) not run.*
+- [x] 2026-12-12: `GET /api/funds?exclude_thematic=true` and `/api/funds/compare` answer; `max_fall_3y` filters. *2026-12-12: exclude_thematic: 1,811 -> 1,557 funds; `max_fall_3y=15` -> 13 funds (23 with thematic); `max_fall_3y` is a positive percent, a negative value answers 400; `/api/funds/compare` answers 200 with funds/best/summary.*
 - [ ] Cloud Run cold start with the app in front of it feels fine (the first `/funds` load after idle).
 
 ## 4. IPO brief (#284, #287)
 
-- [ ] On `/ipos`, expand a live IPO and **Generate brief**: business, offer (fresh issue vs OFS, use of proceeds) and key risks are real, nothing says "Not available in our data" without a reason, and it takes seconds, not minutes. Note the time.
-- [ ] **Reload the page**: the brief is still there (cache on reload).
+- [ ] On `/ipos`, expand a live IPO and **Generate brief**: business, offer (fresh issue vs OFS, use of proceeds) and key risks are real, nothing says "Not available in our data" without a reason, and it takes seconds, not minutes. Note the time. *2026-12-12: Social Worth Technologies: generated in under 30 s with the deployment Gemini key; real business, fresh issue ₹750 Cr vs OFS ₹668.39 Cr, risks; no "Not available" text; no Listing/Long-term call. Figures not checked against the prospectus.*
+- [x] 2026-12-12: **Reload the page**: the brief is still there (cache on reload). *2026-12-12: after reload the brief is still there (shows Regenerate, not Generate).*
 - [ ] Open the same IPO as a second, non-admin account: the same brief appears without a new generation (shared cache).
 - [ ] As a non-admin the brief has **no** Listing call / Long-term call and no "Unrestricted" badge.
 - [ ] As the admin with Unrestricted Mitra on: the brief adds the two calls, the badge shows, and it is stored apart from the shared one (the non-admin still sees the guarded one).
-- [ ] Run the `ipo-briefs` workflow by hand (`gh workflow run ipo-briefs`): the run is green and the response counts `generated` / `alreadyFresh` / `failed` look right; with no `AI_API_KEY` it says it skipped. Check the System page event log for `cron:ipo-briefs`.
+- [x] 2026-12-12: Run the `ipo-briefs` workflow by hand (`gh workflow run ipo-briefs`): the run is green and the response counts `generated` / `alreadyFresh` / `failed` look right; with no `AI_API_KEY` it says it skipped. Check the System page event log for `cron:ipo-briefs`. *2026-12-12: run 48968712281 green in 35 s: generated 15, alreadyFresh 1, failed 0, deferred 0; System event log shows `cron:ipo-briefs` "IPO brief sweep finished" (31.7 s). The run authenticated, so the GitHub `CRON_SECRET` matches Vercel.*
 - [ ] After the schedule has run once, a fresh IPO card opens with its brief already written.
 - [ ] Spot-check one brief's figures (fresh issue vs OFS, P/E vs peers) against the prospectus or the exchange; the search tool's facts were not verified at build time.
 
@@ -194,7 +194,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 5. Admin modes (#243, ADR 0070)
 
-- [ ] Signed in as the admin: Settings > AI & Models offers Unrestricted Mitra; `/advisor` opens after the disclaimer; the System page and event log are visible; AI Auto-Chart shows the trade setup.
+- [ ] Signed in as the admin: Settings > AI & Models offers Unrestricted Mitra; `/advisor` opens after the disclaimer; the System page and event log are visible; AI Auto-Chart shows the trade setup. *2026-12-12: System page and event log are visible to the maintainer; `/advisor` is 404 by choice (`ADVISOR_MODE` left off). Unrestricted Mitra setting and Auto-Chart trade setup not checked; the non-admin half needs a second account.*
 - [ ] A **second, non-admin account**: the unrestricted setting is refused (403), `/advisor` is a 404, the System page is not available, Auto-Chart shows market structure only.
 
 ## 4q. Execution and review layer (#410 to #414, #419, #422; ADR 0084)
@@ -210,7 +210,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4r. Precious metals (#446, #448, #450, #452, #454; ADR 0086, 0087)
 
-- [ ] `GET /api/commodities` in production returns four metals with prices and the ETF list; compare gold 24K per 10 g with the IBJA page by eye (within about 1% is expected; a larger gap means the duty or premium changed).
+- [ ] `GET /api/commodities` in production returns four metals with prices and the ETF list; compare gold 24K per 10 g with the IBJA page by eye (within about 1% is expected; a larger gap means the duty or premium changed). *2026-12-12: returns metals (gold 24K ₹1,27,925 per 10 g, with 52-week range), gold/silver ratio, ETFs and assumptions from the hosted region, so Yahoo works from Vercel; not compared with IBJA by eye.*
 - [ ] Markets, "Bullion & ETFs": cards, GST toggle, ratio, ETF table render; the banner shows the duty and the date last confirmed.
 - [ ] Portfolio, Metals: add, edit and remove a test entry (then delete it); the allocation chart gets a Precious metals slice and loses it again.
 - [ ] Mitra answers "what is 50 g of 24K gold worth" with an estimate and its basis (needs an AI key).
@@ -219,7 +219,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4s. Stock SIP simulator (#461, ADR 0088)
 
-- [ ] On `/stock/TCS` (and a younger listing such as `/stock/ETERNAL`), toggle `[ Price chart | SIP simulator ]`: `GET /api/stock/{ticker}/sip-history` returns 200 with split-adjusted closes and `^NSEI` benchmark.
+- [ ] On `/stock/TCS` (and a younger listing such as `/stock/ETERNAL`), toggle `[ Price chart | SIP simulator ]`: `GET /api/stock/{ticker}/sip-history` returns 200 with split-adjusted closes and `^NSEI` benchmark. *2026-12-12: `/api/stock/TCS/sip-history` and `/ETERNAL` both 200 with points + benchmark; the TCS simulator toggle works (default ₹5,000/mo, 5Y: 60 instalments, ₹3,00,000 invested, uninvested cash carried, XIRR, vs Nifty). The ₹2,000 month-1 case, weekly, step-up and ₹ mask were not run.*
 - [ ] Simulate `₹2,000/mo` on `TCS` (share price > ₹2,000): verify Month 1 buys `0` shares and rolls cash into Month 2 (`Shares accumulated` matches whole shares + non-zero `Uninvested cash`).
 - [ ] Toggle `Weekly`, `+10%/yr` step-up, `vs Nifty 50 SIP`, and `Stock price (right axis)`: verify stepped `Cumulative invested` line, right-hand price axis scale, hover readout, and `₹` masking toggle.
 
@@ -230,7 +230,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4u. Stock SIP screener & dashboard card (#463, ADR 0088)
 
-- [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`.
+- [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`. *2026-12-12: the SIP Returns tab loads (All 3,197 / Main board 2,630 / SME), with tenure pills, search, sector and market-cap filters, no console errors; `/api/screener/sip` 200. Rest of the filters and the dashboard card were not checked.*
 - [ ] Visit `/dashboard` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: 0 console errors): verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile.
 
 ## 4v. Mitra harness foundation (#478, ADR 0089)
@@ -248,18 +248,18 @@ Run after 4k, signed in with your own AI key.
 
 ## 4x. Public changelog page (#488)
 
-- [ ] Visit `/changelog` signed out and signed in on hosted Vercel: confirm it loads without Clerk redirect, displays `Unreleased` plus published releases (`v0.6.0`–`v0.2.0`), search/category filters work, footer `Changelog` points to `/changelog`, and `GET /api/changelog` returns 200 with bundled `CHANGELOG.md` data.
+- [ ] Visit `/changelog` signed out and signed in on hosted Vercel: confirm it loads without Clerk redirect, displays `Unreleased` plus published releases (`v0.6.0`–`v0.2.0`), search/category filters work, footer `Changelog` points to `/changelog`, and `GET /api/changelog` returns 200 with bundled `CHANGELOG.md` data. *2026-12-12: `/changelog` 200 signed out and `/api/changelog` 200 with releases; the signed-in view, search and category filters were not checked.*
 
 ## 4y. Public status page UptimeCard & 30-min probe (#490)
 
 - [ ] Visit `/status` signed out and signed in on hosted Vercel: confirm live component checks (`latencyMs`), `Infrastructure` vs `Scheduled jobs` paired with `30d daily` (30 daily bars) vs `24h (30m)` (48 half-hourly bars with zero horizontal scroll), 48-tick UTC strip in the day drawer, keyboard/pointer/touch bar magnification, and `GET /api/status` `history` (`recent24h` included) work cleanly with no raw error or `crons[].lastRun.message`/`meta` leakage (#312).
-- [ ] Verify `.github/workflows/status-check.yml` (`*/30 * * * *`) hits `POST /api/cron/status-check` with `CRON_SECRET` (`401` on bad token, `200` on valid token), updates `systemUptimeDays` (`slotRanks`), and surfaces `Infrastructure probe` under `Scheduled jobs` on `/status`.
+- [ ] Verify `.github/workflows/status-check.yml` (`*/30 * * * *`) hits `POST /api/cron/status-check` with `CRON_SECRET` (`401` on bad token, `200` on valid token), updates `systemUptimeDays` (`slotRanks`), and surfaces `Infrastructure probe` under `Scheduled jobs` on `/status`. *2026-12-12: manual run succeeded (it had failed with 402 during the pause); not checked: 401 on a bad token, the `/status` bars. `/system` still says "Infrastructure probe: no runs recorded yet", so re-check after a scheduled run.*
 
 ## 4z. Multi-key BYOK vault, Auto router, and `SKILL.md` system (#492–#496; ADR 0092)
 
 - [ ] On `Settings → AI & Models`, `/mitra`, and `/onboarding` (Step 3), confirm `NEXT_PUBLIC_LOGO_DEV_KEY` (`pk_...`) renders real Logo.dev brand icons via `https://img.logo.dev` (permitted by CSP `img-src`), existing keys migrated seamlessly into `AI Provider Key Vault`, onboarding Step 3 shows saved keys + provider pills, and Settings supports a second labeled key, priority reordering, enable/disable toggle, and per-key `Test`. (#493, #502)
-- [ ] On `/mitra`, verify `Auto` pill defaults cleanly, `Routed to <Model> · <Intent>` appears on assistant replies, and hitting `429` on key #1 fails over transparently to key #2 with `Rate-limited · resets in 15m` shown in Settings.
-- [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version.
+- [ ] On `/mitra`, verify `Auto` pill defaults cleanly, `Routed to <Model> · <Intent>` appears on assistant replies, and hitting `429` on key #1 fails over transparently to key #2 with `Rate-limited · resets in 15m` shown in Settings. *2026-12-12: Model router pill shows "Auto (Best for task)"; no AI reply was requested, so routing labels and 429 failover are untested.*
+- [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version. *2026-12-12: the slash palette opens with built-in skills (`/drawdown`, `/stock-sip`, `/compare`, `/tax-harvest`) and closes on Esc; the Skill Vault drawer lists 10 built-in skills. Running a skill, edit/export/import and rollback were not checked.*
 - [ ] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`.
 
 ## 4aa. Chart toolbar menus open downward (#505)
@@ -272,7 +272,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4ac. Portfolio value chart with missing prices (#441)
 
-- [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page.
+- [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page. *2026-12-12: both draw the value chart with live figures (₹56,965) and no console errors; the range toggle and the missing-price note were not checked.*
 
 ## 4ad. Optional reason when removing a holding (#421, PR #440)
 
@@ -318,6 +318,12 @@ Run after 4k, signed in with your own AI key.
 ## 4an. Funds on the conviction board (#421, ADR 0095)
 
 - [ ] On `/funds` and a fund page, press "+ Board" / "+ Add to board"; the fund appears on Markets with its NAV and date. Set a target NAV already met and run the alert cycle: one notification linking to the fund. Remove the entry: its alert goes.
+
+## 4ao. Screener peers table repair (#521)
+
+- [ ] 🔒 The maintainer deploys the data service (`services/fundamentals-api/deploy-cloud-run.sh`; note the revision and the previous one) and deletes the shifted `peer_comparisons` rows (`as_of = '2026-12-12'`, `source_tier = 'tier3_screener'`) on production Neon (check the host first), so the older good snapshots show again until the next fetch.
+- [ ] After the deploy, `GET /api/stock/TCS` has `peers[0]` with `pe` about 17.5, `market_cap` about 957,563 and `qtr_sales_var_pct` in the single or double digits (not 957,563), and the stock page shows no absurd Growth figures. Spot-check Infosys, HCLTech, Dr. Reddy's and JSW Steel.
+- [ ] A scan of 30 or more stocks finds no peer row with `|qtr_sales_var_pct|` or `|qtr_profit_var_pct|` above 1,000, and no row with `name = 'Source'`.
 
 ## 6. Data service and hosting follow-ups (#169, #180)
 
