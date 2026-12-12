@@ -70,7 +70,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "mm_pat_r_… (read) / mm_pat_w_… (write)",
-        "description": "Personal access token, hosted mode only. Create one in Settings > Account > API access tokens; it is shown once. A read token allows GET only, a write token allows all methods. Tokens work on the data API and are rejected on /api/settings, /api/cron, /api/advisor and /api/system/logs. Rate limited per token."
+        "description": "Personal access token, hosted mode only. Create one in Settings > Account > API access tokens; it is shown once. A read token allows GET only, a write token allows all methods. Tokens work on the data API and are rejected on /api/settings, /api/cron, /api/advisor, /api/system/logs and /api/system/revalidate. Rate limited per token."
       }
     },
     "schemas": {
@@ -5765,6 +5765,73 @@
           },
           "502": {
             "description": "price_history_unavailable."
+          }
+        }
+      }
+    },
+    "/api/system/revalidate": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Clear the app's cache of data-service responses (admin or CRON_SECRET)",
+        "description": "Expires tagged entries in the app's cache of data-service (fundamentals-api) responses, so the next request fetches fresh data instead of waiting for the 5 minute to 24 hour revalidate window. Send exactly one of `symbol` (one company, the preferred narrow clear: expires every section of that company's page) or `tag` (one of fundamentals, indices, ipos, news, funds, screener, sip; `fundamentals` is every data-service response and sends all next requests straight to the data service, so use it sparingly). It expires the app cache only: it does not make the data service re-scrape or re-read anything, and it cannot read, write or delete data. Callers: a signed-in admin (hosted: ids in ADMIN_USER_IDS; self-host: the single local user), or `Authorization: Bearer <CRON_SECRET>` (what the `clear-data-cache` GitHub workflow sends: `gh workflow run clear-data-cache -f symbol=TCS`). A personal access token is rejected (403). Each clear is recorded in the system event log as `system:revalidate`.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "cronBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Exactly one of symbol or tag.",
+                "properties": {
+                  "symbol": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9&.-]{1,32}$",
+                    "example": "TCS",
+                    "description": "A listed company's symbol (case-insensitive, normalised to upper case). Expires the `fundamentals:<SYMBOL>` tag."
+                  },
+                  "tag": {
+                    "type": "string",
+                    "enum": [
+                      "fundamentals",
+                      "indices",
+                      "ipos",
+                      "news",
+                      "funds",
+                      "screener",
+                      "sip"
+                    ],
+                    "description": "A resource tag. `fundamentals` clears every data-service response."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { cleared: string[], note: string } }. `cleared` lists the tags expired, for example [\"fundamentals:TCS\"]."
+          },
+          "400": {
+            "description": "Body is not JSON, has both or neither of symbol and tag, an unknown tag, a malformed symbol, or an unknown field."
+          },
+          "401": {
+            "description": "Not signed in (session) or bad bearer."
+          },
+          "403": {
+            "description": "Signed in but not an admin, or a personal access token."
+          },
+          "503": {
+            "description": "Bearer call while CRON_SECRET is not configured."
           }
         }
       }

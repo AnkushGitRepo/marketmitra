@@ -321,9 +321,21 @@ Run after 4k, signed in with your own AI key.
 
 ## 4ao. Screener peers table repair (#521)
 
-- [ ] 🔒 The maintainer deploys the data service (`services/fundamentals-api/deploy-cloud-run.sh`; note the revision and the previous one) and deletes the shifted `peer_comparisons` rows (`as_of = '2026-12-12'`, `source_tier = 'tier3_screener'`) on production Neon (check the host first), so the older good snapshots show again until the next fetch.
-- [ ] After the deploy, `GET /api/stock/TCS` has `peers[0]` with `pe` about 17.5, `market_cap` about 957,563 and `qtr_sales_var_pct` in the single or double digits (not 957,563), and the stock page shows no absurd Growth figures. Spot-check Infosys, HCLTech, Dr. Reddy's and JSW Steel.
-- [ ] A scan of 30 or more stocks finds no peer row with `|qtr_sales_var_pct|` or `|qtr_profit_var_pct|` above 1,000, and no row with `name = 'Source'`.
+- [x] 2026-12-12: data service deployed (Cloud Run revision `marketmitra-fundamentals-00010-84g` at 100%, previous `00009-d6h`).
+- [x] 2026-12-12: on production Neon the shifted rows were **150 of 1,247, across 17 companies, from 2026-11-25 to 2026-12-12** (signature: `cmp`, `pe` and `market_cap` all null, none merely empty). Backed up to a local CSV, then deleted in one transaction that rolls back unless exactly 150 rows match (1,247 became 1,097, none left). 13 other odd-looking rows (Max Financial, Gyftr, "Source" names in September) are genuine values and were kept.
+- [x] 2026-12-12: the data service answers correctly for TCS, Infosys, HCLTech, Dr. Reddy's, JSW Steel and Kotak (P/E, market cap, quarterly sales and growth, ROCE, names).
+- [ ] The Vercel app caches peers for an hour, so `/api/stock/TCS` and the TCS page keep the old figures until that expires (or until the cache is cleared, see 4ap). Re-check them, then scan 30 or more stocks (space the requests out: about 30 quick requests trigger `429`) for any peer row with `|qtr_sales_var_pct|` or `|qtr_profit_var_pct|` above 1,000 or `name = 'Source'`. Then close #521.
+- [ ] The lazy AJAX peers fragment (`/api/company/<id>/peers/`) answered 405 from a developer machine, so only the inline table is covered by a test. Watch the data service log for "peers table lacks a required column" after the next refresh.
+
+## 4ap. Clear the data cache on demand (#523, ADR 0096)
+
+Needs the app deployed with #523 (the maintainer's go-ahead).
+
+- [ ] `GET /api/version` reports the deployed commit; `POST /api/system/revalidate` signed out answers 401, and with a wrong bearer 401.
+- [ ] `gh workflow run clear-data-cache -f symbol=TCS` is green and its log shows `{"success":true,"data":{"cleared":["fundamentals:TCS"],...}}`; `/system` has a `system:revalidate` event for it. (Check `CRON_SECRET` is set as the repo secret; the workflow stops with an error if not.)
+- [ ] **The point of the feature:** the next `/api/stock/TCS` matches the data service directly (`/companies/TCS/peers` on Cloud Run) with no hour of waiting. Run this once on production, since it was only proven locally against a counting mock data service.
+- [ ] System page > "Cached data": one company (symbol TCS) clears and shows "Cleared fundamentals:TCS"; a bad symbol keeps the button disabled; a non-admin gets a 404 for `/system`.
+- [ ] A personal access token (write scope) calling the route gets 403 from the proxy.
 
 ## 6. Data service and hosting follow-ups (#169, #180)
 

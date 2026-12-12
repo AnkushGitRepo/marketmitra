@@ -16,6 +16,7 @@ import {
   type ScreenerResultRow,
   type ScreenerStats,
 } from './screenerSchema';
+import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 
 // Result/facet types and buildScreenerQuery now live in screenerSchema.ts
 // (see its own comment) — re-exported here so existing server-side callers
@@ -43,7 +44,7 @@ export async function runScreenerPage(filters: ScreenerFilters): Promise<Screene
   const query = buildScreenerQuery(filters);
   const path = query ? `/screener?${query}` : '/screener';
   try {
-    const response = await fetch(`${FUNDAMENTALS_BASE_URL}${path}`, { next: { revalidate: 300 } });
+    const response = await fetch(`${FUNDAMENTALS_BASE_URL}${path}`, dataServiceFetchInit(path, 300));
     if (!response.ok) return { rows: [], total: 0 };
     const rows = (await response.json()) as ScreenerResultRow[];
     const total = Number(response.headers.get('x-total-count'));

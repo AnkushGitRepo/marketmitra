@@ -209,9 +209,42 @@ A deploy does **not** imply a new version ([ADR 0059](./decisions/0059-deploys-d
 `agents-reflect` (daily), `stock-analysts` (every 20 min: gives holdings analysts, builds dossiers, runs the evening check and thesis criteria), `analyst-dispatch` (daily 03:00 UTC = 08:30 IST morning brief), `codeql` (weekly), plus `ci`, `dependency-review`, `post-deploy-smoke`, `wiki-sync`.
 Each has `workflow_dispatch`, so "Run workflow" (or `gh workflow run <file>`) triggers it by hand. On a local or self-hosted app, `stock-analysts` and `analyst-dispatch` also run inside the process for the user `local` (catch-up on start, then on the wall clock every 20 minutes and hourly for as long as the process stays up). See ADR 0062.
 
+## Checking a data fix without waiting for the cache
+
+A fix in the data service reaches users through **two** caches, and an agent should not wait out either timer:
+
+1. **The data service's own copy.** `get_peers`, ratios and the like keep a snapshot per day in Neon and refetch from the
+   source only when it is stale (`ratios_cache_ttl_hours`). A wrong snapshot has to be deleted or overwritten first;
+   the app cache cannot fix it.
+2. **The app's cache of what the service returned** (Next's data cache on Vercel, `revalidate` per call: peers 1 h,
+   financials 6 h, documents and insights 24 h, prices 15 min, indices, news, screener and SIP 5 min, IPOs 10 min).
+   There is **no CDN layer** in front (`/api/stock/*` is `max-age=0`, `x-vercel-cache: MISS`), so this is the only one.
+
+**Recipe** (cheapest first; this is what was done for #521):
+
+1. **Ask the data service directly.** It skips every app cache, so the answer is the truth. Cloud Run URL:
+   `CLOUDSDK_PYTHON=<python 3.10+> gcloud run services describe marketmitra-fundamentals --project <GCP project, see Deploying> --region us-east4 --format 'value(status.url)'`,
+   then `curl -s "$URL/companies/TCS/peers"`. If it is wrong here, fix the service or its data (a data repair on
+   production Neon is the maintainer's step); do not clear anything yet.
+2. **Clear the app's copy of that company**: `gh workflow run clear-data-cache -f symbol=TCS`, then
+   `gh run watch` (it takes seconds). A person can use **System > Cached data** instead. The workflow sends
+   `CRON_SECRET` itself, so no agent ever needs to read it. Needs the app deployed with #523 (`GET /api/version` shows
+   the commit).
+3. **Re-check what users see**: `curl -s https://marketmitra-v2.vercel.app/api/stock/TCS`. The first request after a clear
+   is slower (a blocking fetch). Compare it with step 1.
+4. **Still wrong?** Then the data service returned it: go back to step 1 (a stale or bad snapshot). Do not repeat clears.
+
+**Tags** (`tag=` instead of `symbol=`): `fundamentals` (every data-service response, last resort: all next requests go
+straight to the service, which Cloud Run caps at 3 instances), `indices`, `ipos`, `news`, `funds`, `screener`, `sip`.
+`symbol=TCS` expires every section of that company's page and nothing else.
+
+**Rules:** prefer a symbol; one clear is enough; it never makes the service re-scrape; the production site rate-limits
+bursts (about 30 quick requests, then `429`), so space out scans; personal access tokens cannot call the route. API:
+`POST /api/system/revalidate` ([api-surface.md](./api-surface.md), [ADR 0096](./decisions/0096-on-demand-data-cache-clearing.md)).
+
 ## Gotchas that already cost us time
 
-0a. **Screener's peers table is sector-specific, so read it by header** (#521): TCS's table has seven IT-services KPI columns (BFSI mix, Americas share, client counts, attrition, order TCV) before CMP / P/E / market cap, and a fixed-position parse (`cells[2:11]`) shifted every value (P/E landed in `sales_qtr`, market cap in `qtr_sales_var_pct`) and named the company "Source". `_parse_peer_rows` now maps columns by header and stores nothing when cmp, P/E or market cap is missing. The service writes one `peer_comparisons` snapshot per day and the app reads the newest, so bad rows stamped `as_of` 2026-12-12 hide the good older ones until they are deleted or overwritten by a fresh fetch (production data repair is the maintainer's). Fixture: `tests/fixtures/screener_tcs_sector_peers.html`.
+0a. **Screener's peers table is sector-specific, so read it by header** (#521): TCS's table has seven IT-services KPI columns (BFSI mix, Americas share, client counts, attrition, order TCV) before CMP / P/E / market cap, and a fixed-position parse (`cells[2:11]`) shifted every value (P/E landed in `sales_qtr`, market cap in `qtr_sales_var_pct`) and named the company "Source". `_parse_peer_rows` now maps columns by header and stores nothing when cmp, P/E or market cap is missing. The service writes one `peer_comparisons` snapshot per day and the app reads the newest, so bad snapshots hide the good older ones until they are deleted or overwritten by a fresh fetch. Production had **150 shifted rows (of 1,247) across 17 companies, from 2026-11-25 to 2026-12-12**; they were backed up and deleted on 2026-12-12 (signature: `cmp`, `pe` and `market_cap` all null) and the data service redeployed (revision `00010-84g`). The app then kept the old answer for up to an hour because of its own cache: see "Checking a data fix without waiting for the cache". Fixture: `tests/fixtures/screener_tcs_sector_peers.html`.
 
 0. **A failed MongoDB connect used to stick** (#158): `src/lib/mongodb.ts` connected once at import, so one cold-start failure (`MongoServerSelectionError ... ReplicaSetNoPrimary`) broke every request on that instance. It now connects lazily, never caches a failure and retries once. If you see that error in production logs again, it is Atlas reachability (check the cluster and its network access list), not the code.
 

@@ -7,6 +7,7 @@
 // callers must handle that rather than assume data always arrives.
 
 import { fetchYahooQuotes } from './yahooQuote';
+import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -125,7 +126,7 @@ export type PricePeriod = '1mo' | '6mo' | '1y' | '5y';
 
 export async function getJson<T>(path: string, revalidateSeconds: number): Promise<T | null> {
   try {
-    const response = await fetch(`${BASE_URL}${path}`, { next: { revalidate: revalidateSeconds } });
+    const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, revalidateSeconds));
     if (!response.ok) return null;
     return (await response.json()) as T;
   } catch {
