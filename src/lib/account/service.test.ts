@@ -1,0 +1,197 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ErasureIncompleteError } from './erasure';
+import type { AccountLifecycle } from './lifecycle';
+import { applyAccountAction, getAccountStatus, purgeDueAccounts, type AccountDeps, type LifecycleStore } from './service';
+
+const NOW = new Date('2026-12-12T10:00:00.000Z');
+const DAY = 86_400_000;
+
+function memoryStore(initial: AccountLifecycle[] = []): LifecycleStore & { records: Map<string, AccountLifecycle> } {
+  const records = new Map(initial.map((r) => [r.userId, r]));
+  return {
+    records,
+    get: async (id) => records.get(id) ?? null,
+    set: async (state) => void records.set(state.userId, state),
+    clear: async (id) => void records.delete(id),
+    listPurgeDue: async (now, limit) => [...records.values()].filter((r) => r.status === 'pending_deletion' && r.deleteAfter!.getTime() <= now.getTime()).slice(0, limit),
+  };
+}
+
+function setup(opts: { hosted?: boolean; records?: AccountLifecycle[]; eraseFails?: boolean; signInFails?: boolean } = {}) {
+  const order: string[] = [];
+  const store = memoryStore(opts.records);
+  const deps: AccountDeps = {
+    hosted: opts.hosted ?? true,
+    store,
+    now: () => NOW,
+    erase: vi.fn(async (userId: string) => {
+      order.push(`erase:${userId}`);
+      if (opts.eraseFails) throw new ErasureIncompleteError(['alerts']);
+      return { collections: { holdings: 3 }, total: 3 };
+    }),
+    deleteSignIn: vi.fn(async (userId: string) => {
+      order.push(`signin:${userId}`);
+      if (opts.signInFails) throw new Error('clerk down');
+    }),
+    log: vi.fn(async () => undefined),
+  };
+  return { deps, store, order };
+}
+
+const pending = (userId: string, deleteAfter: Date): AccountLifecycle => ({ userId, status: 'pending_deletion', requestedAt: new Date(NOW.getTime() - 31 * DAY), deleteAfter });
+
+describe('getAccountStatus', () => {
+  it('reads active, deactivated and pending, with the days left', async () => {
+    const { deps, store } = setup();
+    expect(await getAccountStatus(deps, 'u1')).toEqual({ status: 'active', hosted: true, locked: false, daysUntilDeletion: null, deleteAfter: null });
+    await applyAccountAction(deps, 'u1', { action: 'deactivate' });
+    expect(await getAccountStatus(deps, 'u1')).toMatchObject({ status: 'deactivated', daysUntilDeletion: null });
+    store.records.set('u1', pending('u1', new Date(NOW.getTime() + 12 * DAY)));
+    expect(await getAccountStatus(deps, 'u1')).toMatchObject({ status: 'pending_deletion', daysUntilDeletion: 12, deleteAfter: new Date(NOW.getTime() + 12 * DAY).toISOString() });
+  });
+});
+
+describe('applyAccountAction: reversible actions', () => {
+  it('deactivates without erasing anything', async () => {
+    const { deps, store } = setup();
+    const r = await applyAccountAction(deps, 'u1', { action: 'deactivate' });
+    expect(r).toMatchObject({ ok: true, status: 'deactivated' });
+    expect(store.records.get('u1')?.status).toBe('deactivated');
+    expect(deps.erase).not.toHaveBeenCalled();
+    expect(deps.deleteSignIn).not.toHaveBeenCalled();
+  });
+
+  it('schedules deletion 30 days out without erasing yet, and cancelling it restores the account', async () => {
+    const { deps, store } = setup();
+    const r = await applyAccountAction(deps, 'u1', { action: 'schedule_deletion', confirm: 'DELETE' });
+    expect(r).toMatchObject({ ok: true, status: 'pending_deletion', daysUntilDeletion: 30 });
+    expect(deps.erase).not.toHaveBeenCalled();
+    expect(await applyAccountAction(deps, 'u1', { action: 'reactivate' })).toMatchObject({ ok: true, status: 'active' });
+    expect(store.records.has('u1')).toBe(false);
+  });
+
+  it('refuses a nonsensical change with a 409 and a reason', async () => {
+    const { deps } = setup();
+    const r = await applyAccountAction(deps, 'u1', { action: 'reactivate' });
+    expect(r).toMatchObject({ ok: false, httpStatus: 409 });
+  });
+});
+
+describe('applyAccountAction: delete now', () => {
+  it('erases the data first, then the sign-in, then leaves a one-hour "being deleted" marker, and reports counts only', async () => {
+    const { deps, store, order } = setup({ records: [{ userId: 'u1', status: 'deactivated', requestedAt: NOW, deleteAfter: null }] });
+    const r = await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(r).toEqual({ ok: true, status: 'deleted', erased: 3 });
+    expect(order).toEqual(['erase:u1', 'signin:u1']);
+    // A session token can outlive the sign-in for about a minute; the marker keeps the app closed to it and is swept later.
+    expect(store.records.get('u1')).toMatchObject({ status: 'pending_deletion', forced: true, deleteAfter: new Date(NOW.getTime() + 60 * 60 * 1000) });
+    expect(deps.log).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(vi.mocked(deps.log).mock.calls)).not.toContain('u1'); // the log never carries the user id
+  });
+
+  it('a deletion in progress cannot be cancelled, even though it is only waiting for the purge', async () => {
+    const { deps, store } = setup();
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    const r = await applyAccountAction(deps, 'u1', { action: 'reactivate' });
+    expect(r).toMatchObject({ ok: false, httpStatus: 409 });
+    expect(store.records.get('u1')?.forced).toBe(true);
+  });
+
+  it('never deletes the sign-in when the data erasure was incomplete, and queues a retry', async () => {
+    const { deps, store } = setup({ eraseFails: true });
+    const r = await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(r).toMatchObject({ ok: false, httpStatus: 500 });
+    expect(deps.deleteSignIn).not.toHaveBeenCalled();
+    const queued = store.records.get('u1');
+    expect(queued?.status).toBe('pending_deletion');
+    expect(queued!.deleteAfter!.getTime()).toBeLessThanOrEqual(NOW.getTime()); // due immediately: the purge job finishes it
+    expect(queued?.forced).toBe(true); // and the half-erased account cannot be reactivated
+  });
+
+  it('names the collections that failed in the operator log (names only, never an id)', async () => {
+    const { deps } = setup({ eraseFails: true });
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    const logged = JSON.stringify(vi.mocked(deps.log).mock.calls);
+    expect(logged).toContain('alerts');
+    expect(logged).not.toContain('u1');
+  });
+
+  it('still answers with a clean 500 when even queuing the retry fails (the database is down)', async () => {
+    const { deps, store } = setup({ eraseFails: true });
+    store.set = async () => {
+      throw new Error('mongo down');
+    };
+    const r = await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(r).toMatchObject({ ok: false, httpStatus: 500 });
+  });
+
+  it('keeps the record and queues a retry when the sign-in deletion fails after the data is gone', async () => {
+    const { deps, store } = setup({ signInFails: true });
+    const r = await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(r).toMatchObject({ ok: false, httpStatus: 500 });
+    expect(store.records.get('u1')?.status).toBe('pending_deletion');
+    expect(deps.erase).toHaveBeenCalledTimes(1);
+  });
+
+  it('erases only the signed-in user, whatever else is in the store', async () => {
+    const { deps, order } = setup({ records: [pending('someone-else', NOW)] });
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(order).toEqual(['erase:u1', 'signin:u1']);
+  });
+});
+
+describe('self-hosted mode (no sign-in provider)', () => {
+  it('offers only "delete now", which erases the data and has no sign-in to remove', async () => {
+    const { deps, store } = setup({ hosted: false });
+    expect(await applyAccountAction(deps, 'local', { action: 'deactivate' })).toMatchObject({ ok: false, httpStatus: 400 });
+    expect(await applyAccountAction(deps, 'local', { action: 'schedule_deletion', confirm: 'DELETE' })).toMatchObject({ ok: false, httpStatus: 400 });
+    expect(await applyAccountAction(deps, 'local', { action: 'delete_now', confirm: 'DELETE' })).toEqual({ ok: true, status: 'deleted', erased: 3 });
+    expect(deps.deleteSignIn).not.toHaveBeenCalled();
+    expect(store.records.size).toBe(0); // no sign-in, so no session to outlive it and no marker
+  });
+});
+
+describe('purgeDueAccounts', () => {
+  it('erases accounts whose grace period has passed and leaves the rest', async () => {
+    const { deps, store, order } = setup({ records: [pending('due', new Date(NOW.getTime() - 1000)), pending('later', new Date(NOW.getTime() + 5 * DAY)), { userId: 'paused', status: 'deactivated', requestedAt: NOW, deleteAfter: null }] });
+    const summary = await purgeDueAccounts(deps, 50);
+    expect(summary).toEqual({ due: 1, purged: 1, failed: 0 });
+    expect(order).toEqual(['erase:due', 'signin:due']);
+    expect([...store.records.keys()].sort()).toEqual(['later', 'paused']);
+  });
+
+  it('keeps a failed account for the next run and carries on with the others', async () => {
+    const { deps, store } = setup({ records: [pending('a', NOW), pending('b', NOW)] });
+    vi.mocked(deps.deleteSignIn).mockRejectedValueOnce(new Error('clerk down'));
+    const summary = await purgeDueAccounts(deps, 50);
+    expect(summary).toEqual({ due: 2, purged: 1, failed: 1 });
+    expect(store.records.has('a')).toBe(true);
+    expect(store.records.has('b')).toBe(false);
+  });
+
+  it('re-checks each account right before erasing it, so one who just reactivated is left alone', async () => {
+    const { deps, store } = setup({ records: [pending('a', NOW), pending('b', NOW)] });
+    const listed = [...store.records.values()];
+    store.listPurgeDue = async () => listed;
+    await store.clear('a'); // 'a' reactivates after the list was read
+    const summary = await purgeDueAccounts(deps, 50);
+    expect(summary).toEqual({ due: 2, purged: 1, failed: 0 });
+    expect(deps.erase).toHaveBeenCalledTimes(1);
+    expect(deps.erase).toHaveBeenCalledWith('b');
+  });
+
+  it('sweeps the "being deleted" marker an hour after a completed deletion, erasing anything a lingering session wrote', async () => {
+    const { deps, store } = setup();
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(await purgeDueAccounts(deps, 50)).toEqual({ due: 0, purged: 0, failed: 0 }); // not due yet
+    const later = { ...deps, now: () => new Date(NOW.getTime() + 61 * 60 * 1000) };
+    expect(await purgeDueAccounts(later, 50)).toEqual({ due: 1, purged: 1, failed: 0 });
+    expect(deps.erase).toHaveBeenCalledTimes(2); // once on delete, once on the sweep
+    expect(store.records.has('u1')).toBe(false);
+  });
+
+  it('respects the batch limit', async () => {
+    const { deps } = setup({ records: [pending('a', NOW), pending('b', NOW), pending('c', NOW)] });
+    expect((await purgeDueAccounts(deps, 2)).due).toBe(2);
+  });
+});

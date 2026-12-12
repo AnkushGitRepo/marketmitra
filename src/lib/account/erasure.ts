@@ -1,0 +1,100 @@
+import type { Db } from 'mongodb';
+
+// Erasing a user's data (#535, ADR 0097). One registry says which MongoDB collections hold per-user documents (every
+// one is keyed by `userId`) and which do not. A test scans the source for collection names and fails when a new one
+// is in neither list, so a future feature cannot quietly leave personal data behind after an account is deleted.
+
+/** Collections whose documents belong to a user and are removed with `deleteMany({ userId })`. */
+export const ERASABLE_COLLECTIONS: readonly string[] = [
+  // Portfolio and money
+  'holdings',
+  'holdingPurchaseDates',
+  'holdingLots',
+  'bookedGains',
+  'cashEntries',
+  'bullionEntries',
+  'whatIfScenarios',
+  'convictionEntries',
+  'tradeJournal',
+  // Watching and alerting
+  'alerts',
+  'userWishlists',
+  'notifications',
+  'stockAnalysts',
+  'analystJournal',
+  'analystUsage',
+  'analystDispatches',
+  'agentRuns',
+  'chart_overlay_runs',
+  // Notes, research and generated text
+  'userNotes',
+  'chunks',
+  'insights',
+  // Mitra chat and what it learned
+  'mitraConversations',
+  'mitraMessages',
+  'mitraMemories',
+  'mitraExperience',
+  'mitraReflectionUsage',
+  'mitraFeedback',
+  'mitraTurnLedger',
+  'mitraActions',
+  'chatMessages',
+  'agentSkills',
+  // Advisor
+  'advisor_policies',
+  'advisor_memos',
+  'advisor_journal',
+  'advisor_behaviour',
+  'advisor_acknowledgements',
+  // Settings, keys and access
+  'userSettings',
+  'userPreferences',
+  'userAiKeys',
+  'apiTokens',
+  'welcomeEmails',
+];
+
+/** Collections that hold no per-user documents, each with the reason it is left alone. */
+export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
+  systemEvents: 'Operational event log (30-day TTL); lines carry counts and source names, never user content.',
+  systemUptimeDays: 'Public uptime history for the whole deployment, not tied to any user.',
+  accountLifecycle: 'The record of a deactivation or pending deletion. It must outlive the data erase so a failed sign-in deletion can be retried; the account service removes it last.',
+};
+
+export interface ErasureReport {
+  /** Documents removed per collection. */
+  readonly collections: Readonly<Record<string, number>>;
+  readonly total: number;
+}
+
+/** Some collections could not be cleared. The ones that could were; running it again finishes the rest. */
+export class ErasureIncompleteError extends Error {
+  constructor(readonly failed: readonly string[]) {
+    super(`Could not erase: ${failed.join(', ')}`);
+    this.name = 'ErasureIncompleteError';
+  }
+}
+
+/**
+ * Removes every document the user owns. Every collection is attempted even if one fails, and a failure is reported
+ * by name so the caller can stop (not delete the sign-in) and retry. Safe to run twice.
+ */
+export async function eraseUserData(db: Pick<Db, 'collection'>, userId: string): Promise<ErasureReport> {
+  if (typeof userId !== 'string' || userId.trim() === '') throw new Error('A user id is required to erase data.');
+
+  const results = await Promise.allSettled(
+    ERASABLE_COLLECTIONS.map(async (name) => ({ name, deleted: (await db.collection(name).deleteMany({ userId })).deletedCount ?? 0 }))
+  );
+
+  const collections: Record<string, number> = {};
+  const failed: string[] = [];
+  results.forEach((result, i) => {
+    const name = ERASABLE_COLLECTIONS[i]!;
+    if (result.status === 'fulfilled') collections[name] = result.value.deleted;
+    else failed.push(name);
+  });
+  if (failed.length > 0) throw new ErasureIncompleteError(failed);
+
+  return { collections, total: Object.values(collections).reduce((sum, n) => sum + n, 0) };
+}
