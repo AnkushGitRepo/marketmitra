@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AccountPanel } from '@/components/account/AccountPanel';
 import { TypedConfirmDialog } from '@/components/common/TypedConfirmDialog';
 import rowStyles from '@/app/(app)/settings/Settings.module.css';
 import styles from './DataPanel.module.css';
@@ -35,7 +36,7 @@ const ACTIONS: Record<Action, { label: string; button: string; title: string; hi
 };
 
 /** Export up front and prominent; irreversible actions fenced off in a Danger Zone, each behind a typed confirmation. */
-export function DataPanel() {
+export function DataPanel({ hosted }: { readonly hosted: boolean }) {
   const [pending, setPending] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -102,6 +103,8 @@ export function DataPanel() {
           </p>
         )}
       </section>
+
+      <AccountPanel hosted={hosted} />
 
       <TypedConfirmDialog
         open={pending !== null}

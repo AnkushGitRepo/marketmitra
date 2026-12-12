@@ -5836,6 +5836,133 @@
         }
       }
     },
+    "/api/settings/account": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Your account's lifecycle status",
+        "description": "Whether your account is active, deactivated or has a deletion scheduled, and the days left before a scheduled deletion becomes permanent. Session only: a personal access token is rejected (403 from the proxy). `hosted` is false on a self-hosted install, where only erasing all data is offered.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { status: 'active'|'deactivated'|'pending_deletion', hosted, daysUntilDeletion: number|null, deleteAfter: ISO date|null } }"
+          },
+          "401": {
+            "description": "Not signed in."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Deactivate, schedule deletion of, or delete your account",
+        "description": "Owner only: the account acted on is the signed-in user, never named in the body (an extra field is a 400). Session only; a personal access token is rejected. Actions: `deactivate` pauses the account and keeps all data (background work and tokens stop; sign in to reactivate); `reactivate` ends a deactivation or cancels a scheduled deletion; `schedule_deletion` pauses the account and erases it permanently after 30 days unless cancelled; `delete_now` erases everything immediately and removes the sign-in account. Both deletions require `confirm: \"DELETE\"`. Self-hosted installs offer only `delete_now`. Erased: the user's documents in every per-user collection. A partial failure queues a retry and never leaves the sign-in deleted with data behind.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "deactivate",
+                          "reactivate"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "action",
+                      "confirm"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "schedule_deletion",
+                          "delete_now"
+                        ]
+                      },
+                      "confirm": {
+                        "type": "string",
+                        "enum": [
+                          "DELETE"
+                        ],
+                        "description": "The typed confirmation phrase (surrounding spaces are ignored)."
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ success: true, data } where data is { status, daysUntilDeletion, deleteAfter } or, after delete_now, { status: 'deleted', erased: number of documents }."
+          },
+          "400": {
+            "description": "Invalid body, a missing or wrong confirmation, or an action not offered when self-hosted."
+          },
+          "401": {
+            "description": "Not signed in."
+          },
+          "409": {
+            "description": "The change does not apply (already deactivated, deletion already scheduled, already active)."
+          },
+          "500": {
+            "description": "Deletion could not be completed; a retry is queued automatically."
+          }
+        }
+      }
+    },
+    "/api/cron/account-purge": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Erase accounts past their 30-day deletion grace period",
+        "description": "Machine-to-machine. Bearer CRON_SECRET required in every environment (503 if unset, 401 on a bad bearer). Erases accounts whose scheduled deletion date has passed (their data, then their sign-in account) and returns counts only. GET and POST both accepted. `.github/workflows/account-purge.yml` calls it daily.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { due, purged, failed } }"
+          },
+          "401": {
+            "description": "Bad or missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      }
+    },
     "/api/system/emails/status": {
       "get": {
         "tags": [

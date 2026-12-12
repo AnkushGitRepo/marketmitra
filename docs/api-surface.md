@@ -543,6 +543,17 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Response:** `data`: `SystemEvent[]` — `{ id, ts, level, source, message, durationMs?, meta? }`, newest first.
 - **Errors:** `401` unauthenticated.
 
+### `GET|POST /api/settings/account`
+- **Purpose:** Deactivate, schedule deletion of, or delete the signed-in user's account (ADR 0097, #535). `GET` returns `{ status: 'active'|'deactivated'|'pending_deletion', hosted, daysUntilDeletion, deleteAfter }`.
+- **Auth:** the signed-in session only. The account acted on is always the session user; a body that names a user is a `400`. A personal access token is rejected (`403`, the path is under `/api/settings`).
+- **Request (POST):** `{ "action": "deactivate" }`, `{ "action": "reactivate" }`, `{ "action": "schedule_deletion", "confirm": "DELETE" }` or `{ "action": "delete_now", "confirm": "DELETE" }`. Both deletions need the typed phrase.
+- **Behaviour:** `deactivate` pauses the account and keeps all data (background work and tokens stop; the app shows a Reactivate page). `schedule_deletion` pauses it and erases it permanently after 30 days unless `reactivate` cancels. `delete_now` erases the user's documents in every per-user collection, then the sign-in account, and returns `{ status: 'deleted', erased }`. Self-hosted: only `delete_now`.
+- **Errors:** `400` invalid body, wrong or missing confirmation, or an action not offered when self-hosted; `401` not signed in; `409` the change does not apply; `500` the deletion could not be completed (a retry is queued automatically).
+
+### `POST /api/cron/account-purge`
+- **Purpose:** Erase accounts whose 30-day deletion grace period has passed. Called daily by `.github/workflows/account-purge.yml`; returns counts `{ due, purged, failed }`.
+- **Auth:** bearer `CRON_SECRET` (`503` if unset, `401` on a bad bearer). GET and POST both accepted.
+
 ### `POST /api/system/revalidate`
 - **Purpose:** Clear the app's cache of data-service responses on demand (ADR 0096, #523), so a data fix shows without waiting for the 5-minute to 24-hour `revalidate` window. Expires tags with `revalidateTag(tag, { expire: 0 })`; the next request fetches fresh data.
 - **Auth:** a signed-in **admin** (hosted: `ADMIN_USER_IDS`; self-host: the local user) **or** `Authorization: Bearer <CRON_SECRET>` (the `clear-data-cache` workflow: `gh workflow run clear-data-cache -f symbol=TCS`). Personal access tokens are rejected (`403`).

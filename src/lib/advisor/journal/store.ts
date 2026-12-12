@@ -1,3 +1,4 @@
+import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import type { JournalAction, JournalEntry, KillFiring } from './types';
@@ -59,7 +60,7 @@ export async function recordAction(
 /** Open stock recommendations still worth monitoring (not ignored), across users. */
 export async function listMonitoredEntries(userId?: string): Promise<Array<JournalEntry & { userId: string }>> {
   const docs = await (await col())
-    .find({ kind: 'stock', action: { $ne: 'ignored' }, ...(userId ? { userId } : {}) })
+    .find({ kind: 'stock', action: { $ne: 'ignored' }, ...(userId ? { userId } : await pausedUsersExcluded()) })
     .toArray();
   return docs.map((d) => ({ ...toEntry(d), userId: d.userId }));
 }

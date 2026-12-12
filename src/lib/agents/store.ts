@@ -2,6 +2,7 @@
 // checkpoint — the tick worker advances one phase per invocation and
 // persists, so a fresh invocation resumes from `phase`.
 
+import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import type {
@@ -140,6 +141,7 @@ export async function claimNextRun(id?: string): Promise<AgentRunDoc | null> {
   const filter: Record<string, unknown> = {
     status: { $in: ACTIVE_STATUSES },
     $or: [{ lockedAt: null }, { lockedAt: { $lt: staleBefore } }],
+    ...(await pausedUsersExcluded()), // a paused user's queued runs wait until they reactivate (#535)
   };
   if (id && ObjectId.isValid(id)) filter._id = new ObjectId(id);
 
@@ -185,7 +187,7 @@ export async function findRunsNeedingReflection(
   const col = await collection();
   const cutoff = new Date(Date.now() - horizonDays * 24 * 60 * 60 * 1000);
   return col
-    .find({ status: 'done', reflection: null, createdAt: { $lt: cutoff } })
+    .find({ status: 'done', reflection: null, createdAt: { $lt: cutoff }, ...(await pausedUsersExcluded()) })
     .sort({ createdAt: 1 })
     .limit(limit)
     .toArray();

@@ -1,3 +1,4 @@
+import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import type { Alert, AlertParams, AlertSource, AlertStatus } from './types';
@@ -85,7 +86,8 @@ export async function getAlertById(userId: string, id: string): Promise<Alert | 
  * across all users. */
 export async function listActiveAlerts(): Promise<Alert[]> {
   const col = await collection();
-  const docs = await col.find({ status: 'active' }).toArray();
+  // Deactivated and pending-deletion accounts are paused (#535): their alerts are kept but not evaluated.
+  const docs = await col.find({ status: 'active', ...(await pausedUsersExcluded()) }).toArray();
   return docs.map(toAlert);
 }
 

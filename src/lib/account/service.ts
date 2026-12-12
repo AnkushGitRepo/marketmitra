@@ -1,0 +1,179 @@
+import { ErasureIncompleteError, type ErasureReport } from './erasure';
+import {
+  daysUntilDeletion,
+  isPurgeDue,
+  nextState,
+  retryRecord,
+  tombstoneRecord,
+  type AccountActionRequest,
+  type AccountLifecycle,
+  type AccountStatus,
+} from './lifecycle';
+
+// What each account action does, in one place (#535, ADR 0097). Everything it touches comes in through `deps`, so the
+// order of the destructive steps can be tested without a database or a sign-in provider.
+
+export interface LifecycleStore {
+  get(userId: string): Promise<AccountLifecycle | null>;
+  set(state: AccountLifecycle): Promise<void>;
+  clear(userId: string): Promise<void>;
+  listPurgeDue(now: Date, limit: number): Promise<AccountLifecycle[]>;
+}
+
+export interface AccountDeps {
+  /** Hosted has a sign-in provider and many users; self-hosted has one local user and nothing to deactivate. */
+  readonly hosted: boolean;
+  readonly store: LifecycleStore;
+  readonly now: () => Date;
+  /** Removes the user's documents from every per-user collection (not the lifecycle record). */
+  readonly erase: (userId: string) => Promise<ErasureReport>;
+  /** Removes the sign-in account (Clerk). Not called when self-hosted. */
+  readonly deleteSignIn: (userId: string) => Promise<void>;
+  /** An operator event. Never carries a user id or any content, only counts. */
+  readonly log: (event: { level: 'info' | 'warn'; message: string }) => Promise<void>;
+}
+
+export interface AccountStatusView {
+  readonly status: AccountStatus;
+  readonly hosted: boolean;
+  /** True once an erasure has started: the deletion can no longer be cancelled. */
+  readonly locked: boolean;
+  readonly daysUntilDeletion: number | null;
+  readonly deleteAfter: string | null;
+}
+
+export type ActionResult =
+  | { readonly ok: true; readonly status: AccountStatus; readonly daysUntilDeletion?: number | null; readonly deleteAfter?: string | null }
+  | { readonly ok: true; readonly status: 'deleted'; readonly erased: number }
+  | { readonly ok: false; readonly httpStatus: 400 | 409 | 500; readonly error: string };
+
+export async function getAccountStatus(deps: AccountDeps, userId: string): Promise<AccountStatusView> {
+  const record = await deps.store.get(userId);
+  return {
+    status: record?.status ?? 'active',
+    hosted: deps.hosted,
+    locked: record?.forced === true,
+    daysUntilDeletion: daysUntilDeletion(record, deps.now()),
+    deleteAfter: record?.deleteAfter?.toISOString() ?? null,
+  };
+}
+
+const INCOMPLETE = 'We could not finish deleting your account. Nothing more is needed from you: we will retry automatically, and you can also try again.';
+
+/**
+ * Puts the account in a state the purge job picks up immediately, so a partial failure is finished, not forgotten. It
+ * is forced, so the half-erased account cannot be reactivated. If even this write fails (the database is down) the
+ * request still answers cleanly; the user can press delete again.
+ */
+async function queueRetry(deps: AccountDeps, userId: string): Promise<void> {
+  try {
+    await deps.store.set(retryRecord(userId, deps.now()));
+  } catch {
+    // Nothing more can be recorded; the caller reports the failure.
+  }
+}
+
+type EraseOutcome = { readonly ok: true; readonly erased: number } | { readonly ok: false; readonly what: string };
+
+async function eraseEverything(deps: AccountDeps, userId: string): Promise<EraseOutcome> {
+  let report: ErasureReport;
+  try {
+    report = await deps.erase(userId);
+  } catch (error) {
+    // Collection names only: enough to see what to look at, and never an id or any content.
+    return { ok: false, what: error instanceof ErasureIncompleteError ? error.failed.join(', ') : 'data erase' };
+  }
+  if (deps.hosted) {
+    try {
+      await deps.deleteSignIn(userId);
+    } catch {
+      return { ok: false, what: 'sign-in account' };
+    }
+  }
+  return { ok: true, erased: report.total };
+}
+
+export async function applyAccountAction(deps: AccountDeps, userId: string, request: AccountActionRequest): Promise<ActionResult> {
+  if (!deps.hosted && request.action !== 'delete_now') {
+    return { ok: false, httpStatus: 400, error: 'On a self-hosted install there is one local user, so only "Erase all my data" is available.' };
+  }
+
+  const now = deps.now();
+  const current = await deps.store.get(userId);
+  const transition = nextState(current, request.action, userId, now);
+
+  if (transition.kind === 'reject') return { ok: false, httpStatus: 409, error: transition.reason };
+
+  if (transition.kind === 'set') {
+    await deps.store.set(transition.state);
+    return {
+      ok: true,
+      status: transition.state.status,
+      daysUntilDeletion: daysUntilDeletion(transition.state, now),
+      deleteAfter: transition.state.deleteAfter?.toISOString() ?? null,
+    };
+  }
+
+  if (transition.kind === 'clear') {
+    await deps.store.clear(userId);
+    return { ok: true, status: 'active', daysUntilDeletion: null, deleteAfter: null };
+  }
+
+  // Delete now: data first, then the sign-in. A failure queues a forced retry; it never strands a half-deleted account.
+  const outcome = await eraseEverything(deps, userId);
+  if (!outcome.ok) {
+    await queueRetry(deps, userId);
+    await deps.log({ level: 'warn', message: `Account deletion incomplete (${outcome.what}); a retry is queued.` });
+    return { ok: false, httpStatus: 500, error: INCOMPLETE };
+  }
+  await finishDeletion(deps, userId);
+  await deps.log({ level: 'info', message: `Account deleted: ${outcome.erased} documents erased.` });
+  return { ok: true, status: 'deleted', erased: outcome.erased };
+}
+
+/**
+ * Hosted: a Clerk session token can stay valid for about a minute after the user is deleted, and an app page loaded in
+ * that window would recreate preferences or send a welcome email. So the record stays for an hour as a forced
+ * "being deleted" marker (the app is closed to it, and it cannot be cancelled); the purge job sweeps it again and
+ * removes it. Self-hosted has no sign-in and no such session, so the record is simply removed.
+ */
+async function finishDeletion(deps: AccountDeps, userId: string): Promise<void> {
+  try {
+    if (deps.hosted) await deps.store.set(tombstoneRecord(userId, deps.now()));
+    else await deps.store.clear(userId);
+  } catch {
+    // The data and the sign-in are already gone; a missing marker only loses the one-hour guard.
+  }
+}
+
+export interface PurgeSummary {
+  readonly due: number;
+  readonly purged: number;
+  readonly failed: number;
+}
+
+/** Erases the accounts whose 30-day grace period has passed. A failed one stays queued for the next run. */
+export async function purgeDueAccounts(deps: AccountDeps, limit: number): Promise<PurgeSummary> {
+  const now = deps.now();
+  const due = (await deps.store.listPurgeDue(now, limit)).filter((record) => isPurgeDue(record, now));
+  let purged = 0;
+  let failed = 0;
+  for (const record of due) {
+    // Re-read right before erasing: the user may have reactivated since the list was read.
+    if (!isPurgeDue(await deps.store.get(record.userId), deps.now())) continue;
+    const outcome = await eraseEverything(deps, record.userId);
+    if (outcome.ok) {
+      await deps.store.clear(record.userId);
+      purged += 1;
+    } else {
+      failed += 1;
+    }
+  }
+  if (due.length > 0) {
+    await deps.log({
+      level: failed > 0 ? 'warn' : 'info',
+      message: `Account purge: ${purged} of ${due.length} due accounts erased${failed > 0 ? `, ${failed} will be retried` : ''}.`,
+    });
+  }
+  return { due: due.length, purged, failed };
+}
