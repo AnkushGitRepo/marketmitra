@@ -2,6 +2,8 @@
 // from Server Components, same as the rest of fundamentalsApi.ts. Returns
 // an empty page on failure — callers render an honest empty state.
 
+import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
 export type NewsSentiment = 'positive' | 'neutral' | 'negative';
@@ -38,11 +40,10 @@ export async function getNews(opts: {
   if (opts.includeRegulatory) params.set('include_regulatory', 'true');
 
   try {
-    const response = await fetch(`${BASE_URL}/news?${params.toString()}`, {
-      // News is refreshed server-side by the Python service's own TTL; a
-      // short Next cache keeps repeated dashboard loads cheap.
-      next: { revalidate: 300 },
-    });
+    // News is refreshed server-side by the Python service's own TTL; a
+    // short Next cache keeps repeated dashboard loads cheap.
+    const path = `/news?${params.toString()}`;
+    const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 300));
     if (!response.ok) return EMPTY;
     return (await response.json()) as NewsPage;
   } catch {
