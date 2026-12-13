@@ -17,6 +17,8 @@ interface ConvictionBoardProps {
   readonly pes: Readonly<Record<string, number | undefined>>;
   /** entry key -> the date of a fund's NAV. */
   readonly navDates: Readonly<Record<string, string | null>>;
+  /** entry key -> the status line of an IPO on the board. */
+  readonly ipoLines: Readonly<Record<string, string>>;
   /** The user's notes, offered as the linked thesis. */
   readonly notes: readonly { id: string; title: string }[];
   /** Symbols from the user's watchlists and holdings, offered when adding. */
@@ -58,13 +60,19 @@ function valuationText(row: BoardRow, pe: number | undefined): string | null {
   return `P/E ≤ ${row.maxPe} · ${pe === undefined ? '' : `now ${pe.toFixed(1)}, `}${VALUATION_LABEL[state]}`;
 }
 
+function rowHref(row: BoardRow): string {
+  if (row.kind === 'fund') return `/funds/${row.symbol}`;
+  if (row.kind === 'ipo') return '/ipos';
+  return `/stock/${encodeURIComponent(row.symbol)}`;
+}
+
 function distanceText(row: BoardRow): string {
   if (row.state === 'reached') return 'At or past target';
   if (row.distancePct === null) return '—';
   return `${row.distancePct.toFixed(1)}% away`;
 }
 
-export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggestions }: ConvictionBoardProps) {
+export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, notes, suggestions }: ConvictionBoardProps) {
   const { refreshing, refresh } = usePendingRefresh();
   const rows = buildBoard(entries, prices);
   const [symbol, setSymbol] = useState('');
@@ -95,7 +103,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
 
   const remove = (row: BoardRow) =>
     run(async () => {
-      const query = row.kind === 'fund' ? '?kind=fund' : '';
+      const query = row.kind === 'fund' || row.kind === 'ipo' ? `?kind=${row.kind}` : '';
       const res = await fetch(`/api/conviction/${encodeURIComponent(row.symbol)}${query}`, { method: 'DELETE' }).catch(() => null);
       return res?.ok ? null : 'Could not remove this entry.';
     });
@@ -106,7 +114,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
     <section className={styles.panel} aria-labelledby="conviction-title">
       <div className={styles.header}>
         <h2 id="conviction-title" className={styles.title}>Conviction board</h2>
-        <p className={styles.hint}>Name a price, a P/E level and a note for each stock. You get an alert when a level is reached.</p>
+        <p className={styles.hint}>Name a price, a P/E level and a note for each stock or fund. You get an alert when a level is reached. An IPO on the board alerts you on its next date.</p>
       </div>
 
       <form className={styles.addRow} onSubmit={add}>
@@ -132,15 +140,19 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
           {rows.map((row) => (
             <li key={row.id} className={styles.item} data-state={row.state}>
               <div className={styles.line}>
-                <Link href={row.kind === 'fund' ? `/funds/${row.symbol}` : `/stock/${encodeURIComponent(row.symbol)}`} className={styles.symbol}>
-                  {row.kind === 'fund' ? (row.name ?? row.symbol) : row.symbol}
+                <Link href={rowHref(row)} className={styles.symbol}>
+                  {row.kind === 'stock' || row.kind === undefined ? row.symbol : (row.name ?? row.symbol)}
                 </Link>
                 <span className={styles.tag} data-tag={row.tag}>
                   {TAG_LABEL[row.tag]}{row.tag === 'wait' && row.waitFor ? `: ${row.waitFor}` : ''}
                 </span>
-                <span className={styles.price}>{row.price === null ? '—' : formatInr(row.price)}</span>
-                <span className={styles.target}>{targetText(row)}</span>
-                <span className={styles.state} data-state={row.state}>{STATE_LABEL[row.state]} · {distanceText(row)}</span>
+                {row.kind === 'ipo' ? null : (
+                  <>
+                    <span className={styles.price}>{row.price === null ? '—' : formatInr(row.price)}</span>
+                    <span className={styles.target}>{targetText(row)}</span>
+                    <span className={styles.state} data-state={row.state}>{STATE_LABEL[row.state]} · {distanceText(row)}</span>
+                  </>
+                )}
                 <span className={styles.actions}>
                   <button type="button" className={styles.link} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
                     {editing === entryKey(row) ? 'Close' : 'Edit'}
@@ -148,6 +160,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, notes, suggest
                   <button type="button" className={styles.danger} disabled={working} onClick={() => remove(row)}>Remove</button>
                 </span>
               </div>
+              {row.kind === 'ipo' ? <p className={styles.note}>{ipoLines[entryKey(row)] ?? 'IPO'}</p> : null}
               {row.kind === 'fund' ? <p className={styles.note}>Mutual fund · {navDates[entryKey(row)] ? `NAV dated ${navDates[entryKey(row)]}` : 'NAV not available'}</p> : null}
               {row.maxPe !== null ? <p className={styles.note}>{valuationText(row, pes[row.symbol])}</p> : null}
               {row.noteId && noteTitle(row.noteId) ? (
@@ -212,18 +225,22 @@ function EntryEditor({ row, notes, busy, onSave }: EntryEditorProps) {
           <input value={waitFor} maxLength={MAX_WAIT_FOR} onChange={(e) => setWaitFor(e.target.value)} placeholder="e.g. Q3 results" />
         </label>
       ) : null}
-      <label className={styles.field}>
-        <span>{row.kind === 'fund' ? 'Target NAV (₹)' : 'Target entry price (₹)'}</span>
-        <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="No target" aria-invalid={invalid} />
-      </label>
-      <label className={styles.field}>
-        <span>{row.kind === 'fund' ? 'Alert when NAV is' : 'Alert when price is'}</span>
-        <select value={direction} onChange={(e) => setDirection(e.target.value as TargetDirection)}>
-          <option value="at_or_below">At or below the target</option>
-          <option value="at_or_above">At or above the target</option>
-        </select>
-      </label>
-      {row.kind === 'fund' ? null : (
+      {row.kind === 'ipo' ? null : (
+        <>
+          <label className={styles.field}>
+            <span>{row.kind === 'fund' ? 'Target NAV (₹)' : 'Target entry price (₹)'}</span>
+            <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="No target" aria-invalid={invalid} />
+          </label>
+          <label className={styles.field}>
+            <span>{row.kind === 'fund' ? 'Alert when NAV is' : 'Alert when price is'}</span>
+            <select value={direction} onChange={(e) => setDirection(e.target.value as TargetDirection)}>
+              <option value="at_or_below">At or below the target</option>
+              <option value="at_or_above">At or above the target</option>
+            </select>
+          </label>
+        </>
+      )}
+      {row.kind === 'fund' || row.kind === 'ipo' ? null : (
         <label className={styles.field}>
           <span>Alert when P/E is at or below</span>
           <input inputMode="decimal" value={pe} onChange={(e) => setPe(e.target.value)} placeholder="No level" aria-invalid={invalidPe} />

@@ -6,6 +6,7 @@ import { StructuredBriefCard } from '@/components/dashboard-charts/StructuredBri
 import { IpoBriefVisual } from './IpoBriefVisual';
 import { ipoBriefFacts } from '@/lib/dashboard/ipoBriefFacts';
 import { IpoCategoryOdds } from './IpoCategoryOdds';
+import { ConvictionButton } from '@/components/stock/ConvictionButton';
 import { hasEnoughIpoData } from '@/lib/ai/briefPrompts';
 import type { IpoTrigger } from '@/lib/alerts/types';
 import type { Ipo } from '@/lib/dashboard/iposApi';
@@ -135,6 +136,7 @@ export function IpoDetails({ ipo, aiKeyAvailable, brief = null }: { readonly ipo
         <button type="button" className={styles.button} onClick={setAlert} disabled={saving}>
           {saving ? 'Saving…' : saved ? 'Alert set ✓' : 'Set alert'}
         </button>
+        <ConvictionButton symbol={ipo.slug} kind="ipo" />
       </div>
       {error && (
         <p className={styles.error} role="alert">
