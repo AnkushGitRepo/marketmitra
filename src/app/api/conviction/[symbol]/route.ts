@@ -7,7 +7,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ s
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   const { symbol } = await params;
   try {
-    const kind = new URL(request.url).searchParams.get('kind') === 'fund' ? 'fund' : 'stock';
+    const asked = new URL(request.url).searchParams.get('kind');
+    const kind = asked === 'fund' || asked === 'ipo' ? asked : 'stock';
     const removed = await deleteEntry(userId, decodeURIComponent(symbol), kind);
     if (!removed) return NextResponse.json({ success: false, data: null, error: 'No conviction entry for that symbol.' }, { status: 404 });
     return NextResponse.json({ success: true, data: { removed: true }, error: null });

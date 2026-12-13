@@ -7,6 +7,8 @@ import { createAlert, deleteAlert, updateAlert } from '@/lib/alerts/store';
 import type { AlertParams, AlertType } from '@/lib/alerts/types';
 import type { ConvictionEntry } from './board';
 import { MAX_ENTRIES_PER_USER, type ConvictionInput, type ConvictionTag, type EntryKind, type TargetDirection } from './schema';
+import { ipoAlertNote } from './ipoEntry';
+import type { IpoTrigger } from '@/lib/alerts/types';
 import { targetAlertNote, targetAlertParams, valuationAlertNote, navAlertNote } from './targetAlert';
 
 interface EntryDoc {
@@ -86,8 +88,11 @@ function entryFilter(userId: string, symbol: string, kind: EntryKind) {
 }
 
 /** Creates the entry, or updates the fields that were sent. Returns null when the per-user cap is hit. */
-/** `name` is the fund's name, looked up by the caller. */
-export async function upsertEntry(userId: string, input: ConvictionInput & { name?: string }): Promise<ConvictionEntry | null> {
+/** `name` is the fund's or IPO's name, looked up by the caller; `ipoTrigger` is the IPO alert to keep (null: none). */
+export async function upsertEntry(
+  userId: string,
+  input: ConvictionInput & { name?: string; ipoTrigger?: IpoTrigger | null }
+): Promise<ConvictionEntry | null> {
   const col = await collection();
   const kind = input.kind ?? 'stock';
   const filter = entryFilter(userId, input.symbol, kind);
@@ -120,8 +125,22 @@ export async function upsertEntry(userId: string, input: ConvictionInput & { nam
             changed,
           }
         : { type: 'price_threshold', params: level, note: targetAlertNote(symbol, next.targetDirection), changed };
-  const alertSymbol = kind === 'fund' ? null : symbol;
-  const alertId = await syncAlert(userId, alertSymbol, existing?.alertId ?? null, target);
+  // An IPO's alert is made once and kept: a later save never re-arms it, so a fired one stays fired.
+  const ipoWanted: WantedAlert | null =
+    kind === 'ipo' && input.ipoTrigger
+      ? {
+          type: 'ipo',
+          params: { ipoSlug: symbol, trigger: input.ipoTrigger },
+          note: ipoAlertNote(name ?? symbol, input.ipoTrigger),
+          changed: false,
+        }
+      : null;
+  const alertSymbol = kind === 'stock' ? symbol : null;
+  // `ipoTrigger` left out means the IPO could not be looked up: keep whatever alert there is.
+  const alertId =
+    kind === 'ipo' && input.ipoTrigger === undefined
+      ? (existing?.alertId ?? null)
+      : await syncAlert(userId, alertSymbol, existing?.alertId ?? null, kind === 'ipo' ? ipoWanted : target);
   const valuationAlertId = await syncAlert(
     userId,
     symbol,
@@ -142,7 +161,8 @@ export async function upsertEntry(userId: string, input: ConvictionInput & { nam
 
 export async function deleteEntry(userId: string, symbol: string, kind: EntryKind = 'stock'): Promise<boolean> {
   const col = await collection();
-  const doc = await col.findOneAndDelete(entryFilter(userId, symbol.trim().toUpperCase(), kind));
+  const clean = kind === 'ipo' ? symbol.trim().toLowerCase() : symbol.trim().toUpperCase();
+  const doc = await col.findOneAndDelete(entryFilter(userId, clean, kind));
   if (!doc) return false;
   for (const id of [doc.alertId, doc.valuationAlertId]) if (id) await deleteAlert(userId, id);
   return true;

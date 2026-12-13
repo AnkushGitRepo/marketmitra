@@ -8,6 +8,9 @@ const upsertEntry = vi.fn(async (): Promise<typeof entry | null> => entry);
 const deleteEntry = vi.fn(async () => true);
 vi.mock('@/lib/conviction/store', () => ({ listEntries: vi.fn(async () => [entry]), upsertEntry, deleteEntry }));
 
+const getIpos = vi.fn(async () => [{ slug: 'acme-ipo', name: 'Acme Ltd', status: 'upcoming' }]);
+vi.mock('@/lib/dashboard/iposApi', () => ({ getIpos }));
+
 const { GET, PUT } = await import('./route');
 const { DELETE } = await import('./[symbol]/route');
 
@@ -53,5 +56,31 @@ describe('/api/conviction', () => {
     deleteEntry.mockResolvedValueOnce(false);
     expect((await del('NOPE')).status).toBe(404);
     expect((await del('TCS')).status).toBe(200);
+  });
+
+  describe('an IPO', () => {
+    it('takes its name and alert from the data service, not the request', async () => {
+      expect((await put({ kind: 'ipo', symbol: 'Acme-IPO', name: 'Spoofed' })).status).toBe(200);
+      expect(upsertEntry).toHaveBeenCalledWith(
+        'u1',
+        expect.objectContaining({ kind: 'ipo', symbol: 'acme-ipo', name: 'Acme Ltd', ipoTrigger: 'opens' })
+      );
+    });
+
+    it('answers 404 for an IPO that is not listed and not already on the board', async () => {
+      const res = await put({ kind: 'ipo', symbol: 'unknown-ipo' });
+      expect(res.status).toBe(404);
+      expect(upsertEntry).not.toHaveBeenCalled();
+    });
+
+    it('rejects a price target', async () => {
+      expect((await put({ kind: 'ipo', symbol: 'acme-ipo', targetPrice: 100 })).status).toBe(422);
+    });
+
+    it('removes by slug with ?kind=ipo', async () => {
+      const res = await DELETE(new Request('http://x?kind=ipo', { method: 'DELETE' }), { params: Promise.resolve({ symbol: 'acme-ipo' }) });
+      expect(res.status).toBe(200);
+      expect(deleteEntry).toHaveBeenCalledWith('u1', 'acme-ipo', 'ipo');
+    });
   });
 });

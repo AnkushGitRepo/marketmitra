@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, describeTarget, describeValuation, entryKey, targetReached, type ConvictionEntry } from './board';
+import { buildBoard, describeTarget, describeValuation, entryKey, normalizeSymbol, targetReached, type ConvictionEntry } from './board';
 import { convictionInputSchema } from './schema';
 
 const entry = (over: Partial<ConvictionEntry>): ConvictionEntry => ({
@@ -74,5 +74,13 @@ describe('entryKey', () => {
     expect(entryKey({ symbol: 'TCS' })).toBe('TCS');
     expect(entryKey({ kind: 'fund', symbol: '120503' })).toBe('fund:120503');
     expect(buildBoard([entry({ kind: 'fund', symbol: '5', targetPrice: 10 })], { 'fund:5': 9, '5': 100 })[0]).toMatchObject({ price: 9, state: 'reached' });
+  });
+});
+
+describe('normalizeSymbol', () => {
+  it('upper-cases a symbol or code and lower-cases an IPO slug', () => {
+    expect(normalizeSymbol(undefined, ' tcs ')).toBe('TCS');
+    expect(normalizeSymbol('fund', '120503')).toBe('120503');
+    expect(normalizeSymbol('ipo', 'Acme-IPO')).toBe('acme-ipo');
   });
 });

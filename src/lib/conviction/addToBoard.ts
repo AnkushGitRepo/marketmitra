@@ -1,4 +1,4 @@
-import { entryKey } from './board';
+import { entryKey, normalizeSymbol } from './board';
 import type { EntryKind } from './schema';
 
 // Browser-side calls behind "Add to board" on the stock and screener pages (#421). The board is read before anything is written:
@@ -21,7 +21,7 @@ export async function loadBoardSymbols(): Promise<ReadonlySet<string> | null> {
 export async function loadBoardStatus(symbol: string, kind: EntryKind = 'stock'): Promise<BoardStatus> {
   const symbols = await loadBoardSymbols();
   if (!symbols) return 'unavailable';
-  return symbols.has(entryKey({ kind, symbol: symbol.toUpperCase() })) ? 'on_board' : 'off_board';
+  return symbols.has(entryKey({ kind, symbol: normalizeSymbol(kind, symbol) })) ? 'on_board' : 'off_board';
 }
 
 /** Null on success, otherwise a message to show. */

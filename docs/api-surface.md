@@ -296,7 +296,7 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `GET /api/conviction`
 - **Purpose:** The conviction board: one entry per symbol (#411).
 - **Auth:** required; scoped to the owning user.
-- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId, maxPe }]`. `maxPe` is a P/E level kept as its own `valuation_pe` alert (ADR 0093); `PUT` accepts it too, and `null` clears it. Entries have a `kind` (`stock` or `fund`, ADR 0095): for a fund `symbol` is the scheme code, `targetPrice` is a NAV kept as a `nav_threshold` alert, and `DELETE` takes `?kind=fund`.
+- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId, maxPe }]`. `maxPe` is a P/E level kept as its own `valuation_pe` alert (ADR 0093); `PUT` accepts it too, and `null` clears it. Entries have a `kind` (`stock` or `fund`, ADR 0095): for a fund `symbol` is the scheme code, `targetPrice` is a NAV kept as a `nav_threshold` alert, and `DELETE` takes `?kind=fund`. An IPO is `kind: ipo` (ADR 0098): `symbol` is its lower-case slug from `GET /api/ipos`, the name comes from the data service, there is no `targetPrice` or `maxPe`, one `ipo` alert is kept for its next date (opens, last day to apply, or allotment/listing; none once listed), `PUT` answers `404` for a slug that is not listed and not already on the board, and `DELETE` takes `?kind=ipo`.
 - **Errors:** `401` unauthenticated.
 
 ### `PUT /api/conviction`
