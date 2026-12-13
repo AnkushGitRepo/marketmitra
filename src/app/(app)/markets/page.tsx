@@ -10,6 +10,8 @@ import { ConvictionBoard } from '@/components/markets/ConvictionBoard';
 import { WatchlistPanel } from '@/components/markets/WatchlistPanel';
 import { listEntries } from '@/lib/conviction/store';
 import { entryKey } from '@/lib/conviction/board';
+import { ipoBoardLine } from '@/lib/conviction/ipoEntry';
+import { getIpos } from '@/lib/dashboard/iposApi';
 import { getFund } from '@/lib/funds/api';
 import { peFromRatios } from '@/lib/stock/pe';
 import { listNotes } from '@/lib/notes/userNotes';
@@ -51,6 +53,8 @@ function ViewTabs({ active }: { readonly active: 'equities' | 'bullion' }) {
   );
 }
 
+const isStockEntry = (e: { kind?: string }): boolean => e.kind === undefined || e.kind === 'stock';
+
 export default async function MarketsPage({ searchParams }: { readonly searchParams: Promise<{ view?: string }> }) {
   const { view } = await searchParams;
   if (view === 'bullion') {
@@ -90,7 +94,8 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
     new Set([
       ...watchlists.flatMap((w) => w.symbols),
       ...holdings.map((h) => h.symbol),
-      ...convictionEntries.filter((e) => e.kind !== 'fund').map((e) => e.symbol),
+      // Only stocks are quoted: a scheme code or an IPO slug must never be looked up as a symbol.
+      ...convictionEntries.filter(isStockEntry).map((e) => e.symbol),
     ])
   );
   const [indices, overview, quoteList, sparkEntries, hasKey, cachedPulse] = await Promise.all([
@@ -105,6 +110,12 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
   // Funds on the board are priced by their stored daily NAV, never by a stock quote.
   const boardFunds = await Promise.all(
     convictionEntries.filter((e) => e.kind === 'fund').map(async (e) => ({ key: entryKey(e), fund: await getFund(Number(e.symbol)) }))
+  );
+  const boardIpoList = convictionEntries.some((e) => e.kind === 'ipo') ? await getIpos() : [];
+  const ipoLines = Object.fromEntries(
+    convictionEntries
+      .filter((e) => e.kind === 'ipo')
+      .map((e) => [entryKey(e), ipoBoardLine(boardIpoList.find((i) => i.slug === e.symbol))] as const)
   );
   const convictionPrices = {
     ...Object.fromEntries(quoteList.map((q) => [q.symbol, q.price])),
@@ -178,6 +189,7 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
             prices={convictionPrices}
             pes={convictionPes}
             navDates={navDates}
+            ipoLines={ipoLines}
             notes={userNotes.map((n) => ({ id: n.id, title: n.title }))}
             suggestions={allSymbols}
           />

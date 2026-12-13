@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getFund } from '@/lib/funds/api';
+import { getIpos } from '@/lib/dashboard/iposApi';
+import { ipoBoardTrigger } from '@/lib/conviction/ipoEntry';
 import { convictionInputSchema, MAX_ENTRIES_PER_USER } from '@/lib/conviction/schema';
 import { listEntries, upsertEntry } from '@/lib/conviction/store';
 
@@ -33,6 +35,18 @@ export async function PUT(request: Request) {
         return NextResponse.json({ success: false, data: null, error: 'That fund could not be found.' }, { status: 404 });
       }
       input = { ...parsed.data, name: fund.base_name };
+    } else if (parsed.data.kind === 'ipo') {
+      // Same rule for an IPO: its name and the alert that still makes sense come from the data service, not the request.
+      const ipo = (await getIpos()).find((i) => i.slug === parsed.data.symbol);
+      if (ipo) {
+        input = { ...parsed.data, name: ipo.name, ipoTrigger: ipoBoardTrigger(ipo.status) };
+      } else {
+        // An IPO that has dropped off the list can still be edited if it is already on the board, but not added.
+        const onBoard = (await listEntries(userId)).some((e) => e.kind === 'ipo' && e.symbol === parsed.data.symbol);
+        if (!onBoard) {
+          return NextResponse.json({ success: false, data: null, error: 'That IPO could not be found.' }, { status: 404 });
+        }
+      }
     }
     const entry = await upsertEntry(userId, input);
     if (!entry) {

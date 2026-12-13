@@ -93,7 +93,7 @@ export function buildExecutionTools(userId: string | null, deps: ExecutionDeps =
   return {
     [CONVICTION_TOOL]: tool({
       description:
-        "The user's conviction board: stocks and mutual funds (kind 'fund': symbol is the scheme code and the price is the daily NAV) they are watching with a conviction tag (high, tracking, wait), an optional target entry price with its direction, an optional P/E level (maxPe) to be told about, how far the live price is from it, and the id of a linked thesis note (read it with get_note). Use it when they ask what is on their board, what they are waiting for, or which targets are close. Read-only. Describe the numbers; do not tell the user to buy.",
+        "The user's conviction board: stocks, mutual funds (kind 'fund': symbol is the scheme code and the price is the daily NAV) and IPOs (kind 'ipo': symbol is the IPO's slug, there is no price or target, and the entry only alerts on the IPO's next date) they are watching with a conviction tag (high, tracking, wait), an optional target entry price with its direction, an optional P/E level (maxPe) to be told about, how far the live price is from it, and the id of a linked thesis note (read it with get_note). Use it when they ask what is on their board, what they are waiting for, or which targets are close. Read-only. Describe the numbers; do not tell the user to buy.",
       inputSchema: z.object({}),
       execute: async () =>
         guarded(userId, async (id) => {

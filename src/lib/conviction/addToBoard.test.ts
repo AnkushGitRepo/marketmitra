@@ -16,6 +16,12 @@ describe('loadBoardStatus', () => {
     expect(await loadBoardStatus('INFY')).toBe('off_board');
   });
 
+  it('finds an IPO by its lower-case slug, apart from a stock of the same text', async () => {
+    fetchMock.mockResolvedValue(respond({ data: [{ kind: 'ipo', symbol: 'acme-ipo' }] }));
+    expect(await loadBoardStatus('Acme-IPO', 'ipo')).toBe('on_board');
+    expect(await loadBoardStatus('acme-ipo')).toBe('off_board');
+  });
+
   it('is unavailable when the board cannot be read', async () => {
     fetchMock.mockResolvedValueOnce(respond({ error: 'Not authenticated' }, false));
     expect(await loadBoardStatus('TCS')).toBe('unavailable');

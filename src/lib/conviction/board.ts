@@ -7,9 +7,9 @@ export interface ConvictionEntry {
   id: string;
   /** Absent means a stock. */
   kind?: EntryKind;
-  /** NSE symbol, or the scheme code for a fund. */
+  /** NSE symbol, the scheme code for a fund, or the slug for an IPO. */
   symbol: string;
-  /** The fund's name; absent for a stock. */
+  /** The fund's or IPO's name; absent for a stock. */
   name?: string | null;
   tag: ConvictionTag;
   waitFor: string | null;
@@ -34,7 +34,12 @@ export const NEAR_PCT = 5;
 const TAG_RANK: Record<ConvictionTag, number> = { high: 0, wait: 1, tracking: 2 };
 
 /** The key an entry's price is looked up by, so a scheme code can never read a stock's price. */
-export const entryKey = (e: { kind?: EntryKind; symbol: string }): string => (e.kind === 'fund' ? `fund:${e.symbol}` : e.symbol);
+export const entryKey = (e: { kind?: EntryKind; symbol: string }): string =>
+  e.kind === 'fund' ? `fund:${e.symbol}` : e.kind === 'ipo' ? `ipo:${e.symbol}` : e.symbol;
+
+/** A symbol or scheme code is stored in capitals and an IPO slug in lower case; keys must be built the same way. */
+export const normalizeSymbol = (kind: EntryKind | undefined, symbol: string): string =>
+  kind === 'ipo' ? symbol.trim().toLowerCase() : symbol.trim().toUpperCase();
 
 export function targetReached(price: number, target: number, direction: TargetDirection): boolean {
   return direction === 'at_or_below' ? price <= target : price >= target;

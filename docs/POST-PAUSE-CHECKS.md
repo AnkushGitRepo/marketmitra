@@ -348,6 +348,20 @@ Needs the app deployed with #535 (the maintainer's go-ahead) and, for the destru
 - [ ] Throwaway account: "Delete now" needs the typed `DELETE`, erases the data and the sign-in, and lands on the home page signed out.
 - [ ] The Privacy page describes the new options.
 
+## 4ar. API docs real base URL (#537, PR #538)
+
+Needs the app deployed with #538 (the maintainer's go-ahead).
+
+- [ ] 2026-12-13: deployed `9bf3c0c` (v0.6.0, smoke passes). Locally (`http://localhost:3000`, REST tab) the cURL sample shows `http://localhost:3000/api/search?q=reliance`. **Not yet seen on production:** `/api-docs` redirects an anonymous visitor to sign-in, so a signed-in look is still open. Check: `/api-docs`, REST tab, any endpoint: the cURL, JavaScript and Python tabs show `https://marketmitra-v2.vercel.app/...` (not `your-deployment.example`), and Try it's "Copy as curl" gives an absolute URL that runs. Run the copied curl once. Locally the same page shows `http://localhost:3000`.
+
+## 4as. IPOs on the conviction board (#421, ADR 0098)
+
+Needs the app deployed with this change (the maintainer's go-ahead).
+
+- [ ] On `/ipos`, an IPO's **Details & alerts** shows "+ Add to board"; after clicking, it reads "On your board" and Markets > Conviction board lists the IPO by name with its status and next date. *2026-12-13: seen on a local server with a real open IPO (Lalbaba Engineering); the entry and its `last_day` alert were created and then removed.*
+- [ ] The Alerts page lists that alert under **IPO** (not Price target or Stop-loss) and removing the entry from the board removes the alert. *2026-12-13: removing the entry removed the alert locally; the Alerts page grouping was not looked at.*
+- [ ] `PUT /api/conviction` with an unknown IPO slug answers 404; with `targetPrice` answers 422.
+
 ## 6. Data service and hosting follow-ups (#169, #180)
 
 - [ ] Vercel CPU re-measured: Team Usage > Fluid Active CPU > Projects. The old `marketmitra-fundamentals-api` should be about 0.

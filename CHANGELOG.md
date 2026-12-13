@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- You can now put an IPO on your conviction board, from its details on the IPO page or the Markets board, and you get an alert on its next date (when it opens, its last day to apply, or allotment and listing). An IPO has no price target. (#421)
 - You can now deactivate your account (everything is paused and kept), delete it with a 30-day grace period you can cancel, or delete it immediately, from Settings > Data & Privacy. Deleting permanently erases your data and your sign-in. (#535)
 - Admins can clear the app's cached copy of the data service's answers for one company or one kind of data (IPOs, news, funds, screener, market indices) from the System page, instead of waiting up to a day for it to expire. (#523)
 - Mutual funds can now go on your conviction board, from the Funds list or a fund page, with a target NAV that raises an alert, shown with the NAV date. Your conviction board is also included in your data export. (#421)

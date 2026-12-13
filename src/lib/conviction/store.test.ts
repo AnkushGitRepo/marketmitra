@@ -118,3 +118,53 @@ describe('fund entries', () => {
     expect(findOneAndDelete).toHaveBeenCalledWith({ userId: 'u1', symbol: '120503', kind: 'fund' });
   });
 });
+
+describe('an IPO entry', () => {
+  const slug = 'acme-ipo';
+
+  it('creates an IPO alert with no symbol and keeps it on later saves', async () => {
+    findOne.mockResolvedValue(null);
+    await upsertEntry('u1', { kind: 'ipo', symbol: slug, name: 'Acme Ltd', ipoTrigger: 'opens' });
+    expect(createAlert).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ type: 'ipo', symbol: null, params: { ipoSlug: slug, trigger: 'opens' } })
+    );
+    // No valuation alert, and no price alert.
+    expect(createAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not touch the alert when only the tag changes', async () => {
+    findOne.mockResolvedValue({ ...existing, kind: 'ipo', symbol: slug, targetPrice: null, alertId: 'ipo-alert' });
+    updateAlert.mockResolvedValue({ id: 'ipo-alert' });
+    await upsertEntry('u1', { kind: 'ipo', symbol: slug, tag: 'high', name: 'Acme Ltd', ipoTrigger: 'last_day' });
+    expect(createAlert).not.toHaveBeenCalled();
+    expect(updateAlert.mock.calls.every((c) => !('params' in (c[2] as object)))).toBe(true);
+  });
+
+  it('keeps the alert as it is when the IPO could not be looked up', async () => {
+    findOne.mockResolvedValue({ ...existing, kind: 'ipo', symbol: slug, targetPrice: null, alertId: 'ipo-alert' });
+    await upsertEntry('u1', { kind: 'ipo', symbol: slug, tag: 'wait' });
+    expect(createAlert).not.toHaveBeenCalled();
+    expect(updateAlert).not.toHaveBeenCalled();
+    expect(deleteAlert).not.toHaveBeenCalled();
+  });
+
+  it('creates no alert for an IPO that has listed', async () => {
+    findOne.mockResolvedValue(null);
+    await upsertEntry('u1', { kind: 'ipo', symbol: slug, name: 'Acme Ltd', ipoTrigger: null });
+    expect(createAlert).not.toHaveBeenCalled();
+  });
+
+  it('looks the entry up by the slug as typed, not upper-cased', async () => {
+    findOne.mockResolvedValue(null);
+    await upsertEntry('u1', { kind: 'ipo', symbol: slug, name: 'Acme Ltd', ipoTrigger: 'opens' });
+    expect(findOne).toHaveBeenCalledWith({ userId: 'u1', symbol: slug, kind: 'ipo' });
+  });
+
+  it('deletes by the slug as stored and removes its alert', async () => {
+    findOneAndDelete.mockResolvedValue({ ...existing, kind: 'ipo', symbol: slug, alertId: 'ipo-alert' });
+    expect(await deleteEntry('u1', slug, 'ipo')).toBe(true);
+    expect(findOneAndDelete).toHaveBeenCalledWith({ userId: 'u1', symbol: slug, kind: 'ipo' });
+    expect(deleteAlert).toHaveBeenCalledWith('u1', 'ipo-alert');
+  });
+});

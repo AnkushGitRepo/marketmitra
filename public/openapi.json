@@ -10256,7 +10256,8 @@
                         "type": "string",
                         "enum": [
                           "stock",
-                          "fund"
+                          "fund",
+                          "ipo"
                         ]
                       },
                       "name": {
@@ -10302,8 +10303,8 @@
                 "properties": {
                   "symbol": {
                     "type": "string",
-                    "maxLength": 30,
-                    "description": "NSE symbol, or the AMFI scheme code when kind is fund. A fund takes a NAV target and no maxPe."
+                    "maxLength": 160,
+                    "description": "NSE symbol (at most 30 characters), the AMFI scheme code when kind is fund, or the IPO slug (lower case, as listed on GET /api/ipos) when kind is ipo. A fund takes a NAV target and no maxPe. An IPO takes neither: it keeps one IPO alert for its next date (opens, last day to apply, or allotment and listing) and sets none once listed."
                   },
                   "tag": {
                     "type": "string",
@@ -10356,7 +10357,8 @@
                     "type": "string",
                     "enum": [
                       "stock",
-                      "fund"
+                      "fund",
+                      "ipo"
                     ],
                     "default": "stock"
                   }
@@ -10428,7 +10430,8 @@
                       "type": "string",
                       "enum": [
                         "stock",
-                        "fund"
+                        "fund",
+                        "ipo"
                       ]
                     },
                     "name": {
@@ -10489,7 +10492,8 @@
               "type": "string",
               "enum": [
                 "stock",
-                "fund"
+                "fund",
+                "ipo"
               ],
               "default": "stock"
             }
