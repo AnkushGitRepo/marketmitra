@@ -8,6 +8,7 @@ import {
   isPublic,
   jsSample,
   primaryResponse,
+  resolveHost,
   pySample,
   paramType,
   type Endpoint,
@@ -25,9 +26,11 @@ const CODE_LANGS: Array<{ id: CodeLang; label: string }> = [
 
 interface RestReferenceProps {
   endpoints: Endpoint[];
+  /** The page's real origin (empty until hydrated). */
+  origin: string;
 }
 
-export function RestReference({ endpoints }: RestReferenceProps) {
+export function RestReference({ endpoints, origin }: RestReferenceProps) {
   const groups = useMemo(
     () => groupEndpoints(endpoints.map((e) => ({ ...e, tag: e.op.tags?.[0] }))),
     [endpoints]
@@ -93,12 +96,12 @@ export function RestReference({ endpoints }: RestReferenceProps) {
         })}
       </nav>
 
-      {selected && <EndpointDocs key={selected.id} endpoint={selected} />}
+      {selected && <EndpointDocs key={selected.id} endpoint={selected} origin={origin} />}
     </div>
   );
 }
 
-function EndpointDocs({ endpoint }: { endpoint: Endpoint }) {
+function EndpointDocs({ endpoint, origin }: { endpoint: Endpoint; origin: string }) {
   const { path, method, op } = endpoint;
   const pathParams = (op.parameters ?? []).filter((p) => p.in === 'path');
   const queryParams = (op.parameters ?? []).filter((p) => p.in === 'query');
@@ -109,11 +112,12 @@ function EndpointDocs({ endpoint }: { endpoint: Endpoint }) {
   const responseExample = primaryJson?.schema
     ? JSON.stringify(primaryJson.example ?? exampleFromSchema(primaryJson.schema), null, 2)
     : null;
+  const host = resolveHost(origin);
   const [lang, setLang] = useState<CodeLang>('curl');
   const samples: Record<CodeLang, string> = {
-    curl: curlSample(path, method, op),
-    js: jsSample(path, method, op),
-    py: pySample(path, method, op),
+    curl: curlSample(path, method, op, host),
+    js: jsSample(path, method, op, host),
+    py: pySample(path, method, op, host),
   };
 
   return (
@@ -208,7 +212,7 @@ function EndpointDocs({ endpoint }: { endpoint: Endpoint }) {
         </pre>
         <div className={styles.tryDesktopOnly}>
           <p className={styles.docSectionTitle}>Try it</p>
-          <TryIt path={path} method={method} op={op} />
+          <TryIt path={path} method={method} op={op} origin={origin} />
         </div>
       </aside>
     </>
