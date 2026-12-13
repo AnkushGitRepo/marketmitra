@@ -4,10 +4,18 @@ import { useMemo, useState } from 'react';
 import { defaultChecks, evaluateChecks, type Check } from '@/lib/api-docs/checks';
 import { ChecksEditor } from './ChecksPanel';
 import { RunOutput, runShortcut } from './RunOutput';
-import { fmt, isPublic, jsonExample, type Method, type Operation, type RunResult } from './restDocs';
+import { fmt, isPublic, jsonExample, resolveHost, type Method, type Operation, type RunResult } from './restDocs';
 import styles from './page.module.css';
 
-export function TryIt({ path, method, op }: { path: string; method: Method; op: Operation }) {
+interface TryItProps {
+  path: string;
+  method: Method;
+  op: Operation;
+  /** The page's real origin (empty until hydrated); used for the copied curl. */
+  origin: string;
+}
+
+export function TryIt({ path, method, op, origin }: TryItProps) {
   const pathParams = (op.parameters ?? []).filter((p) => p.in === 'path');
   const queryParams = (op.parameters ?? []).filter((p) => p.in === 'query');
   const hasBody = Boolean(op.requestBody);
@@ -43,7 +51,7 @@ export function TryIt({ path, method, op }: { path: string; method: Method; op: 
   const isMcp = path === '/api/mcp';
 
   const curl = useMemo(() => {
-    const url = buildUrl();
+    const url = `${resolveHost(origin)}${buildUrl()}`;
     const parts = [`curl -X ${method.toUpperCase()} '${url}'`];
     if (isMcp) parts.push(`-H 'Accept: application/json, text/event-stream'`);
     if (hasBody && body.trim()) {
@@ -53,7 +61,7 @@ export function TryIt({ path, method, op }: { path: string; method: Method; op: 
     if (!isPublic(op)) parts.push(`--cookie 'your Clerk session'`);
     return parts.join(' \\\n  ');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, method, body, hasBody, pathVals, queryVals]);
+  }, [path, method, body, hasBody, pathVals, queryVals, origin]);
 
   const run = async () => {
     setRunning(true);

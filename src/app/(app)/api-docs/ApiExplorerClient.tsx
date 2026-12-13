@@ -80,7 +80,7 @@ export function ApiExplorerClient({ spec, tools }: ApiExplorerClientProps) {
       {tab === 'rest' && (
         <>
           <AuthSection />
-          <RestReference endpoints={endpoints} />
+          <RestReference endpoints={endpoints} origin={origin} />
         </>
       )}
       {tab === 'schemas' && <SchemasTab spec={spec} endpointCount={endpoints.length} />}
