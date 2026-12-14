@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT_SYSTEM_AGENTIC, GUARDRAIL, MITRA_WORKSPACE_SYSTEM, RICH_REPLIES_PROMPT, SCREENER_PLAYBOOK } from './prompts';
+import { CHAT_SYSTEM_AGENTIC, GUARDRAIL, MITRA_WORKSPACE_SYSTEM, RICH_REPLIES_PROMPT, SCREENER_PLAYBOOK, WEB_SEARCH_PROMPT } from './prompts';
+import { CHAT_WEB_BUDGET } from '@/lib/mitra-chat/webTools';
 import { SCREENER_RANGE_FIELDS } from '@/lib/dashboard/screenerSchema';
 
 describe('Mitra screening prompt', () => {
@@ -82,5 +83,22 @@ describe('Rich replies prompt', () => {
     expect(RICH_REPLIES_PROMPT).toMatch(/never tell the user what to buy, sell, trim or add/i);
     expect(RICH_REPLIES_PROMPT).toMatch(/never write figures of your own/i);
     expect(MITRA_WORKSPACE_SYSTEM).not.toContain('show_portfolio_snapshot');
+  });
+});
+
+describe('Mitra web search prompt (#542)', () => {
+  it('states the real per-reply budget instead of "a few times"', () => {
+    expect(WEB_SEARCH_PROMPT).toContain(`${CHAT_WEB_BUDGET.maxSearches} searches`);
+    expect(WEB_SEARCH_PROMPT).toContain(`${CHAT_WEB_BUDGET.maxPages} pages`);
+    expect(WEB_SEARCH_PROMPT).not.toMatch(/a few times per reply/);
+  });
+
+  it('tells the model to read the page when a snippet lacks the figure, and lets a skill that names pages take precedence', () => {
+    expect(WEB_SEARCH_PROMPT).toMatch(/snippet/i);
+    expect(WEB_SEARCH_PROMPT).toMatch(/skill/i);
+  });
+
+  it('keeps the address allow-list wording', () => {
+    expect(WEB_SEARCH_PROMPT).toContain('opens only an address from a search result or one the user typed');
   });
 });

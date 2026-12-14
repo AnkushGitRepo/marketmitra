@@ -5,6 +5,7 @@ import { scanForTradeActions } from '@/lib/agents/tradeActionCheck';
 import { UNRESTRICTED_DISCLAIMER, type PromptMode } from '@/lib/ai/promptMode';
 import { splitFollowUps } from '@/lib/mitra-chat/followUps';
 import { ASK_USER_TOOL } from '@/lib/mitra-chat/askUser';
+import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
 import { HOLDING_PROPOSAL_TOOL } from '@/lib/mitra-chat/holdingProposal';
 import { toolName, type PartLike } from '@/lib/mitra-chat/toolActivity';
 import { isToolPartFailed, type ToolPartLike } from './ledger';
@@ -143,7 +144,7 @@ export function verifyFromParts(
  * Lightweight notice shown in MessageView ONLY when a completed reply ended with unrecovered
  * tool errors or hit the step budget — keeps clean (and self-corrected) turns clutter-free.
  */
-export function clientVerifyNotice(parts: readonly ToolPartLike[], streaming: boolean, maxSteps = 9): string | null {
+export function clientVerifyNotice(parts: readonly ToolPartLike[], streaming: boolean, maxSteps = MAX_TOOL_STEPS): string | null {
   if (streaming) return null;
   const toolParts = parts.filter((p) => p.type.startsWith('tool-'));
   const lastFailedByTool = new Map<string, boolean>();

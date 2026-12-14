@@ -59,12 +59,12 @@ import {
 import { stopWhenSkillProposed } from '@/lib/mitra-skills/skillProposal';
 import { listMergedSkills } from '@/lib/mitra-skills/skillStore';
 import { buildSkillTools } from '@/lib/mitra-skills/skillTools';
+import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
 
 export const dynamic = 'force-dynamic';
 // A tool-calling turn plus an occasional summarisation can take several round-trips.
-export const maxDuration = 120;
+export const maxDuration = 300;
 
-const MAX_TOOL_STEPS = 9;
 const MAX_OUTPUT_TOKENS = 4096;
 
 type Ctx = { params: Promise<{ id: string }> };

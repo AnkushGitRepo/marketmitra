@@ -36,6 +36,7 @@ import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector
 import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
 import { buildTurnLedgerEntry, recordTurnLedger } from '@/lib/mitra-harness/ledger';
 import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
+import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
 import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
 import { verifyMitraTurn } from '@/lib/mitra-harness/verify';
 import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
@@ -43,11 +44,10 @@ import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
 export const dynamic = 'force-dynamic';
 // A tool-calling turn can take several round-trips (retrieval embed +
 // fundamentals-api calls); give it more room than a plain completion.
-export const maxDuration = 180;
+export const maxDuration = 300;
 // Room for a screening conversation (a few tuning `run_screener` calls, the
 // final `open_screener`, then the written answer, ADR 0034) and for a research
-// skill that searches, reads pages, verifies, then writes (#542).
-const MAX_TOOL_STEPS = 15;
+// skill that searches, reads pages, verifies, then writes (#542); the cap is shared, see mitra-chat/limits.ts.
 
 const MAX_TURNS = 12;
 

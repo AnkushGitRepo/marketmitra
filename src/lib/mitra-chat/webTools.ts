@@ -9,11 +9,10 @@
 //   - Page and result text is already sanitised and fenced by the research tools.
 
 import type { ToolSet } from 'ai';
+import { CHAT_WEB_BUDGET } from './limits';
 import { createWebTools, LIVE_WEB_DEPS, type SearchBudget, type WebToolDeps } from '@/lib/ai/research/webTools';
 
-// Generous on purpose (#542): a diligence skill such as /ipo needs four searches plus several broker pages in one reply. The allow-list below, not
-// a small budget, is what stops data leaving in an address.
-export const CHAT_WEB_BUDGET: SearchBudget = { maxSearches: 12, maxPages: 10 };
+export { CHAT_WEB_BUDGET };
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/gi;
 const TRAILING = /[.,;:!?]+$/;
