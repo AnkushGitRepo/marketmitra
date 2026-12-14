@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UNRESTRICTED_DISCLAIMER } from '@/lib/ai/promptMode';
+import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
 import { clientVerifyNotice, verifyMitraTurn } from './verify';
 
 describe('verifyMitraTurn', () => {
@@ -83,6 +84,13 @@ describe('verifyMitraTurn', () => {
 });
 
 describe('clientVerifyNotice', () => {
+  it('flags the tool-step limit only at the shared cap, so a long research reply is not mislabelled (#542)', () => {
+    const parts = (n: number) => Array.from({ length: n }, () => ({ type: 'tool-web_search', state: 'output-available' }));
+    expect(MAX_TOOL_STEPS).toBeGreaterThanOrEqual(30);
+    expect(clientVerifyNotice(parts(16), false)).toBeNull();
+    expect(clientVerifyNotice(parts(MAX_TOOL_STEPS), false)).toMatch(/tool-step limit/);
+  });
+
   it('stays hidden while streaming, on clean turns, and when a failed tool self-corrects', () => {
     expect(clientVerifyNotice([{ type: 'tool-get_quote', state: 'output-error' }], true)).toBeNull();
     expect(clientVerifyNotice([{ type: 'tool-get_quote', state: 'output-available' }], false)).toBeNull();

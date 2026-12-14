@@ -6,6 +6,18 @@ export const MAX_FILE_BYTES = 4_000_000;
 export const MAX_FILES_PER_MESSAGE = 6;
 export const MAX_USER_STORAGE_BYTES = 50_000_000;
 
+/**
+ * Tool-call steps one chat reply may take (#542). A research skill such as /ipo searches, reads broker pages, verifies, then writes, and some
+ * models make one call per step instead of batching. Shared by both chat routes and the client's "step limit" notice so they cannot drift.
+ */
+export const MAX_TOOL_STEPS = 30;
+
+/**
+ * Web research one reply may do (#542, ADR 0082). Generous on purpose: a diligence skill such as /ipo needs four searches plus several broker pages
+ * in one reply. The address allow-list in webTools.ts, not a small budget, is what stops data leaving in an address.
+ */
+export const CHAT_WEB_BUDGET = { maxSearches: 12, maxPages: 10 } as const;
+
 export const MAX_CONVERSATIONS_PER_USER = 200;
 export const MAX_MESSAGES_PER_CONVERSATION = 2000;
 export const MAX_MESSAGE_CHARS = 8000;

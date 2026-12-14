@@ -2,16 +2,17 @@
 // chat needs. They are our own function tools, so they work with every provider and next to the other tools (a provider's built-in search
 // cannot always be combined with function tools).
 //
-//   - A small budget for each reply, so one question cannot turn into a crawl.
+//   - A budget for each reply (12 searches, 10 pages), so one question cannot turn into an unbounded crawl.
 //   - `fetch_page` opens only an address that came from a search in this reply or that the user typed. Anything else could carry the user's
 //     data out in an address (a page or a note telling the model to open `https://example.com/?d=<holdings>`); a search query is bound
 //     by the prompt, but an address chosen by text from the web is not allowed at all.
 //   - Page and result text is already sanitised and fenced by the research tools.
 
 import type { ToolSet } from 'ai';
+import { CHAT_WEB_BUDGET } from './limits';
 import { createWebTools, LIVE_WEB_DEPS, type SearchBudget, type WebToolDeps } from '@/lib/ai/research/webTools';
 
-export const CHAT_WEB_BUDGET: SearchBudget = { maxSearches: 3, maxPages: 2 };
+export { CHAT_WEB_BUDGET };
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/gi;
 const TRAILING = /[.,;:!?]+$/;
