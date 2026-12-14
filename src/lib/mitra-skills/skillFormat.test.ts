@@ -4,6 +4,7 @@ import {
   buildSkillIndexPrompt,
   extractLeadingSlashCommand,
   formatActivatedSkillPrompt,
+  MAX_SKILL_BODY_CHARS,
   mergeBuiltInAndUserSkills,
   parseSkillMarkdown,
   serializeSkillMarkdown,
@@ -215,5 +216,24 @@ describe('stageSkillProposal & mergeBuiltInAndUserSkills', () => {
     expect(merged[0].enabled).toBe(false);
     expect(merged[0].isCustomized).toBe(true);
     expect(merged[0].version).toBe(2);
+  });
+});
+
+describe('ipo-rhp-analyzer built-in skill (#540)', () => {
+  const skill = () => loadBuiltInSkills().find((s) => s.name === 'ipo-rhp-analyzer');
+
+  it('fits the activation limit so no instruction is truncated', () => {
+    expect(skill()!.markdownBody.length).toBeLessThanOrEqual(MAX_SKILL_BODY_CHARS);
+  });
+
+  it('carries the retrieval batch, verifier tool, zero-surrender and 7 sections', () => {
+    const body = skill()!.markdownBody;
+    expect(body).toContain('validate_ipo_metrics');
+    expect(body).toMatch(/Reg 6\(1\)/);
+    expect(body).toMatch(/Reg 6\(2\)/);
+    expect(body).toMatch(/Zero surrender/i);
+    expect(body).toMatch(/Row 1 is ALWAYS the IPO issuer/);
+    expect((body.match(/"<Co> IPO"/g) ?? []).length).toBe(4);
+    for (const n of [1, 2, 3, 4, 5, 6, 7]) expect(body).toMatch(new RegExp(`^${n}\\. \\*\\*`, 'm'));
   });
 });
