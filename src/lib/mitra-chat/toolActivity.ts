@@ -42,6 +42,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_note: 'Read one of your notes',
   run_screener: 'Ran the screener',
   get_screener_options: 'Checked screener options',
+  validate_ipo_metrics: 'Checked the IPO maths',
   call_platform_api: 'Read your platform data',
   [LOAD_SKILL_TOOL]: 'Loaded workflow skill',
   [LIST_SKILLS_TOOL]: 'Listed saved skills',
