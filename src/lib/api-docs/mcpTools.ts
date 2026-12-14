@@ -33,6 +33,10 @@ export const MCP_EXAMPLE_ARGS: Readonly<Record<string, Record<string, unknown>>>
   get_market_indices: {},
   run_screener: { pe_max: 15, roe_min: 20, limit: 5 },
   get_screener_options: {},
+  validate_ipo_metrics: {
+    subscription: { qib: 1.1, nii: 0.9, retail: 1.5, total: 1.2 },
+    valuation: { upper_price: 127, post_issue_shares_cr: 54.87, revenue_cr: 1293 },
+  },
 };
 
 /** First sentence (a dot followed by whitespace), capped with an ellipsis. */

@@ -30,6 +30,7 @@ import { getIpos, type IpoStatus } from '@/lib/dashboard/iposApi';
 import { screenForModel } from '@/lib/screener/mitra';
 import { getScreenerFacets } from '@/lib/dashboard/screener';
 import { screenerFiltersSchema } from '@/lib/dashboard/screenerSchema';
+import { validateIpoMetrics } from '@/lib/ipo/verifiedMetrics';
 
 /** Framing appended to any tool touching AI-adjacent / market-sentiment data. */
 const NOT_ADVICE = 'This is public reference data, not investment advice.';
@@ -198,6 +199,43 @@ const listIposTool = defineTool({
   },
 });
 
+const num = (d: string) => z.number().finite().nullable().optional().describe(d);
+
+const validateIpoMetricsTool = defineTool({
+  name: 'validate_ipo_metrics',
+  config: {
+    title: 'Validate IPO subscription and valuation maths',
+    description:
+      'Deterministic IPO arithmetic, so you never compute it yourself. `subscription`: pass the QIB / NII / Retail multiples and the aggregator Total with the ISO timestamp each was read; it returns `reportable_total` (null when the total falls outside the min–max of the categories or was read on a different day, in which case report only the categories) and flags. `valuation`: pass upper price, post-issue shares (crore), revenue, PAT, borrowings, cash, net worth and contingent liabilities (₹ crore); it returns post-issue market cap, enterprise value, price/sales, EV/sales, P/E (`N/A (Loss-making)` when PAT is negative) and contingent liabilities as a % of net worth. Anything it cannot compute is null: write "Not disclosed in retrieved snippets" for that cell only. Call it before writing the snapshot and peer table.',
+    inputSchema: z.object({
+      subscription: z
+        .object({
+          qib: num('QIB subscription multiple (x).'),
+          nii: num('NII / HNI subscription multiple (x).'),
+          retail: num('Retail subscription multiple (x).'),
+          total: num('Aggregator total subscription multiple (x).'),
+          categories_as_of: z.string().max(40).nullable().optional().describe('ISO timestamp of the category multiples.'),
+          total_as_of: z.string().max(40).nullable().optional().describe('ISO timestamp of the total multiple.'),
+        })
+        .optional(),
+      valuation: z
+        .object({
+          upper_price: num('Upper price band (₹).'),
+          post_issue_shares_cr: num('Post-issue shares outstanding, in crore.'),
+          stated_market_cap_cr: num('Market cap a source states (₹ cr); used only if price and shares are not both given.'),
+          revenue_cr: num('Latest full-year revenue from operations (₹ cr).'),
+          pat_cr: num('Latest full-year reported PAT (₹ cr); negative if loss-making.'),
+          borrowings_cr: num('Total borrowings (₹ cr).'),
+          cash_cr: num('Cash and bank balances (₹ cr).'),
+          net_worth_cr: num('Net worth (₹ cr).'),
+          contingent_liabilities_cr: num('Contingent liabilities incl. disputed tax (₹ cr).'),
+        })
+        .optional(),
+    }),
+  },
+  run: async (args) => validateIpoMetrics(args),
+});
+
 const getMarketIndicesTool = defineTool({
   name: 'get_market_indices',
   config: {
@@ -254,6 +292,7 @@ export const tools: readonly McpToolDef[] = [
   getMarketIndicesTool,
   runScreenerTool,
   getScreenerOptionsTool,
+  validateIpoMetricsTool,
 ];
 
 export const toolNames = tools.map((t) => t.name);

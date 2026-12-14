@@ -63,6 +63,7 @@ The supported way for an AI agent to use public market data. It is a stateless S
 | `get_market_indices` | NIFTY 50, SENSEX, NIFTY BANK, INDIA VIX |
 | `run_screener` | the screener, with the true match count, compact rows and a coverage warning |
 | `get_screener_options` | the exact sector and industry names the screener accepts |
+| `validate_ipo_metrics` | IPO maths done in code: subscription sanity check, post-issue market cap, EV, P/S, EV/Sales, contingent liability % of net worth |
 
 All tools are **read-only and public**. There are no per-user tools over MCP (portfolio, alerts, settings) — that needs an MCP auth design first. Results that touch market data carry a "public reference data, not investment advice" note.
 

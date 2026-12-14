@@ -42,7 +42,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('tool registry', () => {
-  it('exposes exactly the 9 public-data tools', () => {
+  it('exposes exactly the 10 public-data tools', () => {
     expect(toolNames.sort()).toEqual(
       [
         'get_company_fundamentals',
@@ -54,6 +54,7 @@ describe('tool registry', () => {
         'list_ipos',
         'run_screener',
         'search_symbols',
+        'validate_ipo_metrics',
       ].sort(),
     );
   });
@@ -350,5 +351,17 @@ describe('get_screener_options', () => {
     };
     expect(screenerApi.getScreenerFacets).toHaveBeenCalledWith('Healthcare');
     expect(out.industries[0]).toEqual({ name: 'Pharmaceuticals', companies: 30 });
+  });
+});
+
+describe('validate_ipo_metrics', () => {
+  it('discards an impossible total and computes P/S', async () => {
+    const out = (await tool('validate_ipo_metrics').run({
+      subscription: { qib: 1, nii: 2, retail: 3, total: 9 },
+      valuation: { upper_price: 127, post_issue_shares_cr: 54.87, revenue_cr: 1293 },
+    })) as { subscription: { reportable_total: number | null; status: string }; valuation: { price_to_sales: number } };
+    expect(out.subscription.status).toBe('corrupted_total');
+    expect(out.subscription.reportable_total).toBeNull();
+    expect(out.valuation.price_to_sales).toBeCloseTo(5.39, 2);
   });
 });
