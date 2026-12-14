@@ -237,3 +237,12 @@ describe('ipo-rhp-analyzer built-in skill (#540)', () => {
     for (const n of [1, 2, 3, 4, 5, 6, 7]) expect(body).toMatch(new RegExp(`^${n}\\. \\*\\*`, 'm'));
   });
 });
+
+describe('ipo-rhp-analyzer opens pages without search (#544)', () => {
+  it('names find_ipo_pages and the paste-a-link fallback within the activation limit', () => {
+    const body = loadBuiltInSkills().find((s) => s.name === 'ipo-rhp-analyzer')!.markdownBody;
+    expect(body).toContain('find_ipo_pages');
+    expect(body).toMatch(/paste/i);
+    expect(body.length).toBeLessThanOrEqual(MAX_SKILL_BODY_CHARS);
+  });
+});

@@ -68,10 +68,17 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
           return { error: 'The search service could not be reached. Try a different query, or continue with what you have.' };
         }
         calls.push({ tool: 'web_search', input: query, ok: true, found: hits.length });
+        const openable = hits.filter((h) => h.readable).length;
         return {
           results: hits.map((h) => ({ title: untrusted(h.title, 160), url: h.url, snippet: untrusted(h.snippet, 240), source: untrusted(h.source, 60), date: h.date, can_open: h.readable })),
+          openable,
           searches_left: budget.maxSearches - searches,
-          note: hits.length === 0 ? 'No results. Try different words.' : undefined,
+          note:
+            hits.length === 0
+              ? 'No results. Try different words.'
+              : openable === 0
+                ? 'None of these can be opened (headlines only). Do not search again for the same fact: use any tool you have that finds pages, or tell the user plainly and ask them to paste a link, which can be opened.'
+                : undefined,
         };
       },
     }),

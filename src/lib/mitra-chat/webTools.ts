@@ -8,11 +8,18 @@
 //     by the prompt, but an address chosen by text from the web is not allowed at all.
 //   - Page and result text is already sanitised and fenced by the research tools.
 
-import type { ToolSet } from 'ai';
+import { tool, type ToolSet } from 'ai';
+import { z } from 'zod';
 import { CHAT_WEB_BUDGET } from './limits';
+import { untrusted } from '@/lib/ai/untrusted';
+import { ipoPageCandidates, slugifyCompany } from '@/lib/ai/research/ipoPages';
 import { createWebTools, LIVE_WEB_DEPS, type SearchBudget, type WebToolDeps } from '@/lib/ai/research/webTools';
 
 export { CHAT_WEB_BUDGET };
+
+/** IPO page lookups per reply: each checks a handful of broker pages, so it is capped on its own, apart from the page budget. */
+const MAX_IPO_LOOKUPS = 2;
+const PROBE_CHARS = 1500;
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/gi;
 const TRAILING = /[.,;:!?]+$/;
@@ -60,5 +67,42 @@ export function buildChatWebTools({ userText, deps = LIVE_WEB_DEPS, budget = CHA
       return deps.fetchPage(url, maxChars);
     },
   };
-  return createWebTools(guarded, budget).tools;
+  const web = createWebTools(guarded, budget).tools;
+
+  let lookups = 0;
+  const find_ipo_pages = tool({
+    description:
+      'Find public broker pages about an Indian IPO (price band, objects of the issue, RHP summary, financials) when web_search returns only headlines that cannot be opened. Give the plain company name. It checks a short fixed list of broker sites and returns only the pages that really open and are about that company; read them with fetch_page. Does not use the page budget.',
+    inputSchema: z.object({ company: z.string().trim().min(2).max(60).describe('The public company name only, e.g. "Atomberg Technologies". Nothing else.') }),
+    execute: async ({ company }) => {
+      const slug = slugifyCompany(company);
+      if (!slug) return { error: 'That is not a plain company name. Give only the public name of the company.' };
+      if (lookups >= MAX_IPO_LOOKUPS) return { error: `You have used all ${MAX_IPO_LOOKUPS} IPO page lookups for this reply. Write the answer from what you found.` };
+      lookups += 1;
+      const word = slug.split('-')[0] ?? slug;
+      const candidates = ipoPageCandidates(company);
+      const checked = await Promise.all(
+        candidates.map(async (url) => {
+          const result = await deps.fetchPage(url, PROBE_CHARS).catch(() => null);
+          if (!result?.ok) return null;
+          const about = `${result.document.title} ${result.document.text}`.toLowerCase().includes(word);
+          return about ? { url: result.document.url || url, title: result.document.title } : null;
+        }),
+      );
+      const pages = checked.flatMap((p) => (p ? [p] : []));
+      for (const p of pages) {
+        const n = normalizeUrl(p.url);
+        if (n) allowed.add(n);
+      }
+      return {
+        pages: pages.map((p) => ({ url: p.url, title: untrusted(p.title, 160) })),
+        checked: candidates.length,
+        note: pages.length
+          ? 'Read these with fetch_page. They are broker summaries: say which page each figure came from.'
+          : 'No broker IPO page opened for this name. Do not guess addresses. Tell the user plainly and ask them to paste a broker or RHP link, which can be opened.',
+      };
+    },
+  });
+
+  return { ...web, find_ipo_pages };
 }

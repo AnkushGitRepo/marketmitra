@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Mitra can now find public broker pages for an IPO (price band, objects of the issue, RHP summary) by company name when web search returns only headlines it cannot open, and it asks you to paste a link when none opens. No search key is needed. (#544)
 - Mitra's `/ipo` deep-dive now reads broker RHP summaries before writing, fills every section with sourced figures instead of "data unavailable", and checks subscription and valuation maths with a new `validate_ipo_metrics` tool: an impossible total subscription multiple is discarded, and a loss-making issuer still gets its own row in the peer table. (#540)
 - You can now put an IPO on your conviction board, from its details on the IPO page or the Markets board, and you get an alert on its next date (when it opens, its last day to apply, or allotment and listing). An IPO has no price target. (#421)
 - You can now deactivate your account (everything is paused and kept), delete it with a 30-day grace period you can cancel, or delete it immediately, from Settings > Data & Privacy. Deleting permanently erases your data and your sign-in. (#535)
