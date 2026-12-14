@@ -60,10 +60,16 @@ describe('buildChatWebTools', () => {
     expect(String((await call(second, 'fetch_page', { url: 'https://www.example.com/news/a' })).error)).toMatch(/did not come from/);
   });
 
+  it('allows a research workflow to finish: the /ipo batch (4 searches + broker pages) fits with room to spare', () => {
+    expect(CHAT_WEB_BUDGET.maxSearches).toBeGreaterThanOrEqual(12);
+    expect(CHAT_WEB_BUDGET.maxPages).toBeGreaterThanOrEqual(10);
+  });
+
   it('stops at the reply’s search and page budget', async () => {
     const d = deps();
-    const tools = buildChatWebTools({ userText: '', deps: d });
-    for (let i = 0; i < CHAT_WEB_BUDGET.maxSearches; i += 1) expect((await call(tools, 'web_search', { query: `query ${i}` })).results).toBeTruthy();
+    const budget = { maxSearches: 3, maxPages: 2 };
+    const tools = buildChatWebTools({ userText: '', deps: d, budget });
+    for (let i = 0; i < budget.maxSearches; i += 1) expect((await call(tools, 'web_search', { query: `query ${i}` })).results).toBeTruthy();
     expect(String((await call(tools, 'web_search', { query: 'one more' })).error)).toMatch(/used all 3 searches/);
     await call(tools, 'fetch_page', { url: 'https://www.example.com/news/a' });
     await call(tools, 'fetch_page', { url: 'https://regulator.gov.in/order/1' });

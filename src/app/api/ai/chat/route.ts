@@ -43,10 +43,11 @@ import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
 export const dynamic = 'force-dynamic';
 // A tool-calling turn can take several round-trips (retrieval embed +
 // fundamentals-api calls); give it more room than a plain completion.
-export const maxDuration = 120;
-// Room for a screening conversation: a few tuning `run_screener` calls, the
-// final `open_screener`, then the written answer (ADR 0034).
-const MAX_TOOL_STEPS = 9;
+export const maxDuration = 180;
+// Room for a screening conversation (a few tuning `run_screener` calls, the
+// final `open_screener`, then the written answer, ADR 0034) and for a research
+// skill that searches, reads pages, verifies, then writes (#542).
+const MAX_TOOL_STEPS = 15;
 
 const MAX_TURNS = 12;
 

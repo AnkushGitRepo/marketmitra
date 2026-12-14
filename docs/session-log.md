@@ -117,3 +117,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Decisions:** A TypeScript tool in the shared registry, not a Python CLI, because the chat already wraps that registry. The skill body must stay under the 6,000-character activation limit (a test enforces it). No new ADR: no new decision beyond ADR 0092's skills engine.
 **Verified:** lint, typecheck, `npm test` (4,036 passed). Ran the retrieval by hand for Atomberg (web search plus broker pages) and fed the figures to the helper: market cap ₹6,968.7 Cr, FY26 P/S 5.39x, P/E `N/A (Loss-making)`, contingent ₹393.81 Cr = 145% of net worth (₹271.48 Cr); Day 1 total 2.42x passes against 0.97x–4.94x, and a 9x total (Day 2 headline, or same-day) is withheld.
 **Not verified:** a live `/ipo` run through Mitra chat with an AI key (the model's prose and whether it obeys the skill), `npm run build` (left to CI), and production. The Atomberg sources disagreed on net worth (₹271.48 Cr vs ₹264.74 Cr) and Day 1 QIB (0.97x ex-anchor vs ~0.66x), which is what the skill's "report with source and time" rule is for.
+
+## 2026-12-14 (later) — Mitra chat web limits raised for `/ipo` (#542)
+
+**What changed:** A live `/ipo Atomberg Technologies` run in Mitra chat (after #540) still surrendered sections 2, 3, 5 and 6 and left the issuer row blank: the chat allowed 3 searches and 2 pages per reply, refused 3 of the model's 6 searches and read no page. Raised `CHAT_WEB_BUDGET` to 12 searches / 10 pages, `MAX_TOOL_STEPS` 9 -> 15 and `maxDuration` 120 -> 180 s. The `fetch_page` allow-list is unchanged.
+**Decisions:** Amended ADR 0082's budget line in place rather than a new ADR; the exfiltration protection rests on the allow-list, not on the small budget. The limits apply to every chat reply, not only `/ipo`, so heavier questions can cost more tokens and time.
+**Verified:** lint, typecheck, `npm test` (4,037 passed). Live re-run result: see the PR.
+**Not verified:** hosted behaviour and cost under the new limits.
