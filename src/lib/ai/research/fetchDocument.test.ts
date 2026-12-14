@@ -31,6 +31,22 @@ describe('fetchDocument', () => {
     expect(out).toMatchObject({ ok: true, document: { url: 'https://a.com/new' } });
   });
 
+  it('upgrades an https -> http redirect on the same host back to https (#544)', async () => {
+    const f = fetcherOf({
+      'https://zerodha.com/ipo/1/co': new Response(null, { status: 302, headers: { location: 'http://zerodha.com/ipo/1/co/' } }),
+      'https://zerodha.com/ipo/1/co/': html('Atomberg'),
+    });
+    const out = await fetchDocument('https://zerodha.com/ipo/1/co', 1000, f);
+    expect(f.calls).toEqual(['https://zerodha.com/ipo/1/co', 'https://zerodha.com/ipo/1/co/']);
+    expect(out).toMatchObject({ ok: true, document: { url: 'https://zerodha.com/ipo/1/co/' } });
+  });
+
+  it('does not upgrade an http redirect to a different host: the fetcher still refuses plain http', async () => {
+    const f = fetcherOf({ 'https://a.com/x': new Response(null, { status: 302, headers: { location: 'http://other.com/x' } }), 'http://other.com/x': html('no') });
+    await fetchDocument('https://a.com/x', 1000, f);
+    expect(f.calls).toEqual(['https://a.com/x', 'http://other.com/x']);
+  });
+
   it('stops after too many redirects and on a redirect with no destination', async () => {
     const loop = fetcherOf({ 'https://a.com/1': new Response(null, { status: 302, headers: { location: 'https://a.com/1' } }) });
     const loopFetch = (async (url: string) => new Response(null, { status: 302, headers: { location: url } })) as unknown as Fetcher;

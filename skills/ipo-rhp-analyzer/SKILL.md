@@ -16,7 +16,7 @@ Issue ALL of these in ONE parallel round: `list_ipos`; `get_company_fundamentals
 3. `"<Co> IPO" "Revenue from Operations" "PAT" OR "Profit After Tax" "borrowings" RHP`
 4. `"<Co> IPO" "market cap" "contingent" OR "litigation" OR "concentration" OR "pledge" risks`
 
-Then you MUST call `fetch_page` on at least 3 broker RHP summaries from those results (Zerodha, Groww, Anand Rathi, SMC, Transique, Multibagg, Chittorgarh) before writing. Searches only find URLs; the figures for sections 2, 3, 5 and 6 are on those pages, never in snippets. Do not spend more searches re-querying: if a figure is missing, read another page. A second round is allowed only to fill a named gap.
+Then you MUST call `fetch_page` on at least 3 broker RHP summaries from those results (Zerodha, Groww, Anand Rathi, SMC, Transique, Multibagg, Chittorgarh) before writing. Searches only find URLs; the figures for sections 2, 3, 5 and 6 are on those pages, never in snippets. If the searches return only headlines that cannot be opened (`can_open` false), call `find_ipo_pages` with the company name, then `fetch_page` what it returns. If it finds nothing, say so plainly and ask the user to paste a broker or RHP link; never guess addresses. Do not spend more searches re-querying: if a figure is missing, read another page. A second round is allowed only to fill a named gap.
 
 ## Step 2: Verify with `validate_ipo_metrics` (never do this arithmetic yourself)
 - **Subscription:** pass QIB, NII, Retail, the Total and the timestamp each was read. If `reportable_total` is null, do NOT print the Total; print the verified categories with their timestamp. Never mix Day 1 categories with a Day 2/3 total.

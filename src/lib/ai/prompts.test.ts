@@ -102,3 +102,11 @@ describe('Mitra web search prompt (#542)', () => {
     expect(WEB_SEARCH_PROMPT).toContain('opens only an address from a search result or one the user typed');
   });
 });
+
+describe('Mitra web search prompt: unopenable results (#544)', () => {
+  it('routes headline-only results to find_ipo_pages or a pasted link instead of repeated searches', () => {
+    expect(WEB_SEARCH_PROMPT).toContain('find_ipo_pages');
+    expect(WEB_SEARCH_PROMPT).toMatch(/can_open/);
+    expect(WEB_SEARCH_PROMPT).toMatch(/paste/i);
+  });
+});

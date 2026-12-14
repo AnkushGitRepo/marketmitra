@@ -80,7 +80,10 @@ export async function fetchDocument(rawUrl: string, maxChars: number, fetcher: F
       const location = response.headers.get('location');
       if (!location) return { ok: false, reason: 'Redirect without a destination' };
       try {
-        url = new URL(location, url).href; // checked again by the fetcher on the next hop
+        const next = new URL(location, url);
+        // A site that redirects https -> http on its own host (Zerodha does) is read over https instead; plain http is never opened, and a different host is left as it is.
+        if (next.protocol === 'http:' && next.hostname === new URL(url).hostname) next.protocol = 'https:';
+        url = next.href; // checked again by the fetcher on the next hop
       } catch {
         return { ok: false, reason: 'Redirect to an invalid address' };
       }
