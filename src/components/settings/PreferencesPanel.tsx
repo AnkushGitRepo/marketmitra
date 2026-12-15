@@ -1,8 +1,11 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import { DICTATION_LANGUAGES, type Preferences, type PreferencesPatch } from '@/lib/preferences/schema';
-import { GO_TO_SHORTCUTS, OPEN_SHORTCUTS_EVENT } from '@/lib/shortcuts/shortcuts';
+import { OPEN_SHORTCUTS_EVENT } from '@/lib/shortcuts/shortcuts';
+import { ShortcutsEditor } from './ShortcutsEditor';
 import rowStyles from '@/app/(app)/settings/Settings.module.css';
 import styles from './PreferencesPanel.module.css';
 
@@ -37,9 +40,14 @@ interface PreferencesPanelProps {
   readonly saved: boolean;
 }
 
-/** Display, chat input and keyboard settings. The shortcut list itself lives in the `?` sheet, not on this page. */
+/** Display, chat input and keyboard settings, including changing the shortcut keys. */
 export function PreferencesPanel({ prefs, onPrefs, error, saved }: PreferencesPanelProps) {
   const { masked, setMasked } = useMask();
+  const router = useRouter();
+  // The app shell reads the shortcut keys on the server, so a saved change needs a refresh to take effect without a reload.
+  useEffect(() => {
+    if (saved) router.refresh();
+  }, [saved, router]);
 
   return (
     <div className={styles.root}>
@@ -96,12 +104,13 @@ export function PreferencesPanel({ prefs, onPrefs, error, saved }: PreferencesPa
         <h2 id="shortcuts-title" className={rowStyles.sectionTitle}>
           Keyboard shortcuts
         </h2>
-        <p className={rowStyles.sectionIntro}>Search with Ctrl/⌘ K, jump between pages with G then {GO_TO_SHORTCUTS.map((s) => s.key.toUpperCase()).join(' / ')}.</p>
+        <p className={rowStyles.sectionIntro}>Search with Ctrl/⌘ K, jump to any page with G then a key, and change any of the keys below.</p>
         <div className={rowStyles.rows}>
           <Row label="Enable keyboard shortcuts" hint="Turns the global shortcuts on or off. Typing in a field never triggers them.">
             <Switch label="Enable keyboard shortcuts" checked={prefs.shortcuts.enabled} onChange={(v) => onPrefs({ shortcuts: { enabled: v } })} />
           </Row>
         </div>
+        <ShortcutsEditor bindings={prefs.shortcuts.bindings} onChange={(bindings) => onPrefs({ shortcuts: { bindings } })} />
         <button type="button" className={styles.link} onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>
           View all shortcuts <span aria-hidden="true">(or press ?)</span>
         </button>

@@ -3,11 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
+  DEFAULT_BINDINGS,
   IDLE_STATE,
   detectMac,
   isEditableTarget,
   resolveKey,
   type ChordState,
+  type ResolvedShortcut,
 } from '@/lib/shortcuts/shortcuts';
 
 /** Marks the header search input so the shortcut can find it without prop plumbing. */
@@ -38,28 +40,41 @@ interface UseKeyboardShortcutsOptions {
   readonly enabled?: boolean;
   readonly helpOpen: boolean;
   readonly onToggleHelp: () => void;
+  readonly onToggleSidebar: () => void;
+  readonly onToggleValues: () => void;
+  /** The shortcuts in force: defaults with the user's own keys applied. */
+  readonly bindings?: readonly ResolvedShortcut[];
 }
 
-export function useKeyboardShortcuts({ enabled = true, helpOpen, onToggleHelp }: UseKeyboardShortcutsOptions): void {
+export function useKeyboardShortcuts({
+  enabled = true,
+  helpOpen,
+  onToggleHelp,
+  onToggleSidebar,
+  onToggleValues,
+  bindings = DEFAULT_BINDINGS,
+}: UseKeyboardShortcutsOptions): void {
   const router = useRouter();
   const isMac = useIsMac();
   const chord = useRef<ChordState>(IDLE_STATE);
   // Latest props live in a ref so the window listener is attached once.
-  const latest = useRef({ helpOpen, onToggleHelp, router, isMac });
+  const latest = useRef({ helpOpen, onToggleHelp, onToggleSidebar, onToggleValues, bindings, router, isMac });
   useEffect(() => {
-    latest.current = { helpOpen, onToggleHelp, router, isMac };
+    latest.current = { helpOpen, onToggleHelp, onToggleSidebar, onToggleValues, bindings, router, isMac };
   });
 
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.repeat) return;
-      const { helpOpen: help, onToggleHelp: toggle, router: r, isMac: mac } = latest.current;
+      const { helpOpen: help, onToggleHelp: toggle, onToggleSidebar: sidebar, onToggleValues: values, bindings: keys, router: r, isMac: mac } = latest.current;
 
       const result = resolveKey(
         chord.current,
         {
           key: e.key,
+          code: e.code,
+          shiftKey: e.shiftKey,
           metaKey: e.metaKey,
           ctrlKey: e.ctrlKey,
           altKey: e.altKey,
@@ -69,6 +84,7 @@ export function useKeyboardShortcuts({ enabled = true, helpOpen, onToggleHelp }:
           isMac: mac,
         },
         Date.now(),
+        keys,
       );
       chord.current = result.state;
 
@@ -79,6 +95,14 @@ export function useKeyboardShortcuts({ enabled = true, helpOpen, onToggleHelp }:
         case 'toggle-help':
           e.preventDefault();
           toggle();
+          break;
+        case 'toggle-sidebar':
+          e.preventDefault();
+          sidebar();
+          break;
+        case 'toggle-values':
+          e.preventDefault();
+          values();
           break;
         case 'navigate':
           e.preventDefault();

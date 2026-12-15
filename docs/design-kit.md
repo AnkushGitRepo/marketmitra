@@ -366,6 +366,24 @@ All overlays: `Esc` closes; focus moves in and returns to the trigger; focus is 
 
 Inline SVG, **18–22px**, `stroke-width: 1.9`, round caps and joins, `currentColor`, from `NavIcons.tsx` where one exists. Decorative icons are `aria-hidden="true"`; icon-only controls get an `aria-label`. One icon per concept across the product. Provider/brand logos use the shared `ProviderLogo` with its fallback.
 
+### 8.13 Keyboard shortcuts
+
+Every page of the app is reachable from the keyboard, and the user can change any key. The model is the one Gmail, GitHub and Linear use, so it is already in people's fingers. Logic lives in `src/lib/shortcuts/shortcuts.ts` (pure, tested); the registry `SHORTCUT_DEFS` is the only place a shortcut is defined.
+
+| Kind | How it works | Defaults |
+| --- | --- | --- |
+| **Go to a page** | `G`, then one letter (within 1.2 s). Mnemonic, one per sidebar page. | D Dashboard, P Portfolio, M Markets, E Screener, F Funds, I IPOs, R Research, N News, C Mitra chat, T Agents, V Advisor (local only), A Alerts, O Notes, S Settings, X API |
+| **Interface action** | A bare key. | `/` search, `[` collapse or expand the sidebar, `H` hide or show values |
+| **Fixed, not editable** | | `Ctrl/⌘ K` search, `?` this list, `G` the chord leader |
+
+Rules:
+- **A new page ships with a go-to shortcut** (add it to `SHORTCUT_DEFS`; a test fails if a sidebar page has none). Pick the first free letter that is a fair mnemonic; never reuse `G` or `?`.
+- **Never fire while typing** (input, textarea, select, contenteditable) or while a modal is open, and never with Ctrl, Alt or ⌘ held (those belong to the browser and OS). The master switch in Settings turns them all off.
+- **Plain keys only**: letters and digits for go-to, plus `[ ] \ / , . ; ' - =` for actions. No function keys, no chords of three.
+- **Discoverable**: `?` and the header `?` button open the reference; the sidebar tooltip shows "G then X"; both always show the user's own keys. Never document a key anywhere except by reading the registry.
+- **Editable in Settings > Preferences > Keyboard shortcuts**: press the new key; a key already used (same kind) or a reserved key is refused with the name of what holds it; per-row Reset and Reset all. Only differences from the defaults are stored (`shortcuts.bindings` in preferences).
+- **Robust key detection**: `?` is accepted as `key === "?"` or as the physical Shift + `/`.
+
 ---
 
 ## 9. States: loading, empty, error, stale

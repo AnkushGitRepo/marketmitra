@@ -5,28 +5,11 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { buildNavSections, isNavActive } from './navItems';
 import { NAV_ICONS, ResearchIcon } from './NavIcons';
-import { shortcutHintFor } from '@/lib/shortcuts/shortcuts';
+import { DEFAULT_BINDINGS, shortcutHintFor, type ResolvedShortcut } from '@/lib/shortcuts/shortcuts';
+import { getServerSidebarCollapsed, getSidebarCollapsed, subscribeSidebarCollapsed, toggleSidebarCollapsed } from './sidebarState';
 import { Logo } from '@/components/landing/Logo';
 import { useFloatingTip } from './useFloatingTip';
 import styles from './Sidebar.module.css';
-
-const COLLAPSE_KEY = 'mm-sidebar-collapsed';
-// useSyncExternalStore (not useState+useEffect) so reading localStorage
-// can't produce a hydration-mismatch flash — same pattern as CookieNotice.
-function subscribe(onStoreChange: () => void) {
-  window.addEventListener('storage', onStoreChange);
-  return () => window.removeEventListener('storage', onStoreChange);
-}
-function getSnapshot() {
-  try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function getServerSnapshot() {
-  return false;
-}
 
 /** The same panel glyph as the Mitra chat list toggle; the left panel is shaded while the sidebar is open. */
 function PanelIcon({ open }: { open: boolean }) {
@@ -39,22 +22,20 @@ function PanelIcon({ open }: { open: boolean }) {
   );
 }
 
-export function Sidebar({ advisorEnabled = false }: { advisorEnabled?: boolean }) {
+interface SidebarProps {
+  readonly advisorEnabled?: boolean;
+  /** Shortcuts in force (the user's own keys), so the hints match what they pressed. */
+  readonly shortcuts?: readonly ResolvedShortcut[];
+}
+
+export function Sidebar({ advisorEnabled = false, shortcuts = DEFAULT_BINDINGS }: SidebarProps) {
   const pathname = usePathname();
   const sections = buildNavSections(advisorEnabled);
-  const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const collapsed = useSyncExternalStore(subscribeSidebarCollapsed, getSidebarCollapsed, getServerSidebarCollapsed);
   // A collapsed sidebar shows only icons, so each gets a tip with its name (#269).
   const { tip, tipProps: tipHandlers } = useFloatingTip({ place: 'right', enabled: collapsed });
 
-  const toggleCollapsed = () => {
-    try {
-      const next = !collapsed;
-      localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
-      window.dispatchEvent(new StorageEvent('storage', { key: COLLAPSE_KEY }));
-    } catch {
-      // Best-effort persistence only.
-    }
-  };
+  const toggleCollapsed = toggleSidebarCollapsed;
 
   return (
     <aside
@@ -116,7 +97,7 @@ export function Sidebar({ advisorEnabled = false }: { advisorEnabled?: boolean }
             {section.items.map((item) => {
               const Icon = NAV_ICONS[item.href as keyof typeof NAV_ICONS] ?? ResearchIcon;
               const active = isNavActive(pathname, item.href);
-              const hint = shortcutHintFor(item.href);
+              const hint = shortcutHintFor(item.href, shortcuts);
               // Expanded, the label is on screen already: only the shortcut is worth a (native) tooltip.
               const tooltip = !collapsed && hint ? `${item.label} — ${hint}` : undefined;
               return (
