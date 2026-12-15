@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { isHosted } from '@/lib/deployment-mode';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
 import { useSymbolSearch } from '@/lib/dashboard/useSymbolSearch';
-import { OPEN_SHORTCUTS_EVENT } from '@/lib/shortcuts/shortcuts';
 import { Logo } from '@/components/landing/Logo';
 import { AccountMenu } from './AccountMenu';
 import { HostedUserBadge } from './HostedUserBadge';
@@ -78,24 +77,6 @@ export function AppHeader({ onToggleMask }: AppHeaderProps) {
             <span className={styles.tipWrap} {...tipProps('Notifications', 'Alerts and the morning brief')}>
               <NotificationBell />
             </span>
-            <button
-              onClick={onToggleMask}
-              aria-label="Hide values"
-              className={styles.iconButton}
-              type="button"
-              {...tipProps('Hide values', 'Masks the amounts on the page')}
-            >
-              ₹
-            </button>
-            <button
-              onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}
-              aria-label="Keyboard shortcuts"
-              className={styles.iconButton}
-              type="button"
-              {...tipProps('Keyboard shortcuts', 'Or press ?')}
-            >
-              ?
-            </button>
             {userBadge}
           </div>
         </div>
