@@ -336,7 +336,7 @@ All overlays: `Esc` closes; focus moves in and returns to the trigger; focus is 
 
 ### 8.9 Navigation
 
-- **Sidebar** (desktop): 240px, collapsible to icons. Group labels in mono eyebrow style. **Item** = pill, `padding: 9px 12px`, 14px, 18–20px icon + label, muted text; hover `--app-pill-bg`; **active = `--app-ink` fill with `--app-cream` text**; `aria-current="page"` on the active link. Collapsed: icon only with tooltip and `aria-label`.
+- **Sidebar** (desktop): 240px, collapsible to icons. The collapse control is the **panel icon** (the same glyph as the Mitra chat list toggle), a borderless 32px round button. **Collapsed, only the logo shows; hover or keyboard focus swaps it for the panel icon and clicking expands** (touch: tap the logo). Collapsed, the header's single divider is the only one above the first icon. Group labels in mono eyebrow style. **Item** = pill, `padding: 9px 12px`, 14px, 18–20px icon + label, muted text; hover `--app-pill-bg`; **active = `--app-ink` fill with `--app-cream` text**; `aria-current="page"` on the active link. Collapsed: icon only with tooltip and `aria-label`.
 - **Header** (sticky, z 40): search pill (grows), notification bell with count badge, currency/mask toggles, account chip. Bottom hairline only.
 - **Phone bottom bar**: a fixed 5-slot bar, one slot opening the "More" sheet; icon over a 11–12px label, active = ink, safe-area padding.
 - **Breadcrumbs / "Back"**: a text link with `←` at the top of a detail page.

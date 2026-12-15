@@ -125,6 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The sidebar collapse button is now the panel icon used in Mitra chat, and when the sidebar is collapsed the logo turns into the expand button as you hover it. The extra divider under the logo is gone, so the icons sit higher. (#551)
 - The app now sits on a soft teal-to-cream background with a fine grain, and the sidebar and header let it show through. Some secondary text and the green link colour are a touch darker so they stay easy to read on it. The keyboard focus ring is now a clear dark teal on every page, form fields have a darker edge and a teal glow when selected, and the green gain figures are slightly darker. (#549)
 - Mitra chat can now run longer research in one reply: up to 12 web searches and 10 page reads (it was 3 and 2), 30 tool steps and 5 minutes, so skills like `/ipo` can read broker RHP summaries instead of stopping at search snippets. (#542)
 - The Tax page and `GET /api/tax` now leave shares bought before 1 February 2018 out of the estimate, since their cost depends on the price on 31 January 2018. (#414)

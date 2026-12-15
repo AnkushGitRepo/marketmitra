@@ -28,16 +28,13 @@ function getServerSnapshot() {
   return false;
 }
 
-function ChevronIcon() {
+/** The same panel glyph as the Mitra chat list toggle; the left panel is shaded while the sidebar is open. */
+function PanelIcon({ open }: { open: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M10 3 5 8l5 5"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 3.5v13" stroke="currentColor" strokeWidth="1.6" />
+      {open && <rect x="3.6" y="4.6" width="3.3" height="10.8" rx="1.4" fill="currentColor" opacity="0.25" />}
     </svg>
   );
 }
@@ -66,26 +63,40 @@ export function Sidebar({ advisorEnabled = false }: { advisorEnabled?: boolean }
       aria-label="Main navigation"
     >
       <div className={styles.top}>
-        <Link
-          href="/dashboard"
-          className={styles.brand}
-          {...tipHandlers('MarketMitra', 'Go to the dashboard')}
-        >
-          <Logo size={26} showWordmark={false} />
-          {!collapsed && <span className={styles.brandName}>MarketMitra</span>}
-        </Link>
-        <button
-          onClick={toggleCollapsed}
-          className={styles.collapseToggle}
-          type="button"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          {...tipHandlers('Expand sidebar')}
-        >
-          <span className={collapsed ? styles.chevronFlipped : ''}>
-            <ChevronIcon />
-          </span>
-        </button>
+        {collapsed ? (
+          // Collapsed: the logo is the expand button. Hovering or focusing it swaps the logo for the panel icon (Gemini-style).
+          <button
+            onClick={toggleCollapsed}
+            className={styles.expandSlot}
+            type="button"
+            aria-expanded={false}
+            aria-label="Expand sidebar"
+            {...tipHandlers('Expand sidebar')}
+          >
+            <span className={styles.expandLogo}>
+              <Logo size={26} showWordmark={false} />
+            </span>
+            <span className={styles.expandIcon}>
+              <PanelIcon open={false} />
+            </span>
+          </button>
+        ) : (
+          <>
+            <Link href="/dashboard" className={styles.brand} {...tipHandlers('MarketMitra', 'Go to the dashboard')}>
+              <Logo size={26} showWordmark={false} />
+              <span className={styles.brandName}>MarketMitra</span>
+            </Link>
+            <button
+              onClick={toggleCollapsed}
+              className={styles.collapseToggle}
+              type="button"
+              aria-expanded
+              aria-label="Collapse sidebar"
+            >
+              <PanelIcon open />
+            </button>
+          </>
+        )}
       </div>
 
       <nav className={styles.nav}>
