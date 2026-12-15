@@ -3,8 +3,8 @@
   top: 0;
   z-index: 40;
   backdrop-filter: blur(14px);
-  background: rgba(251, 248, 241, 0.82);
-  border-bottom: 1px solid rgba(231, 227, 217, 0.9);
+  background: rgba(251, 248, 241, 0.3);
+  border-bottom: 1px solid rgba(231, 227, 217, 0.5);
 }
 
 .headerInner {
@@ -145,8 +145,8 @@
     top: 0;
     z-index: 40;
     backdrop-filter: blur(14px);
-    background: rgba(251, 248, 241, 0.86);
-    border-bottom: 1px solid rgba(231, 227, 217, 0.9);
+    background: rgba(251, 248, 241, 0.3);
+    border-bottom: 1px solid rgba(231, 227, 217, 0.5);
     /* viewport-fit=cover: keep the bar below a notch or status bar. */
     padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
     align-items: center;

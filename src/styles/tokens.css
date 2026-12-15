@@ -129,15 +129,19 @@
      small caption/label text on nearly every dashboard page). Staggered
      (5.3 / 4.95 / 4.53:1) to keep the three tiers visually distinct
      rather than converging on one grey. */
-  --app-text-muted: #606870;
-  --app-text-faint: #656d72;
-  --app-text-subtle: #6d7379;
+  /* Darkened again 2026-12-15 (#549) for the grainy teal app background: the greenest point of the shell gradient is
+     rgb(209,237,225), and the earlier values fell to 3.9-4.4:1 there. Now 5.2 / 4.9 / 4.6:1 on that worst point
+     (and above 5.4:1 on cream and white), and --app-teal-strong is 4.6:1. */
+  --app-text-muted: #585f67;
+  --app-text-faint: #5c6468;
+  --app-text-subtle: #62676c;
   --app-cream: #fbf8f1;
   --app-teal: #17c39a;
   /* Darkened from #0c8a6c (2026-09-12) — this is text color on several
      "active/open/public/ok" status pills (background --app-teal-bg) and
-     was 3.89:1, failing WCAG AA. 4.52:1 now. */
-  --app-teal-strong: #0b7e63;
+     was 3.89:1, failing WCAG AA. Darkened to #0a745b (2026-12-15, #549) so it also holds 4.6:1 on the
+     greenest point of the app background gradient. */
+  --app-teal-strong: #0a745b;
   --app-teal-bg: #e6f7f1;
   --app-teal-bg-strong: #bfe9da;
   --app-teal-tint: #f2f7f4;
