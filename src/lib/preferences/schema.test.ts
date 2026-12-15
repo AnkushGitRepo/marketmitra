@@ -106,3 +106,31 @@ describe('onboarding preferences', () => {
     expect(applyPatch(DEFAULT_PREFERENCES, { onboarding: { riskProfile: 'aggressive' } }).onboarding.riskProfile).toBe('aggressive');
   });
 });
+
+describe('shortcut bindings', () => {
+  it('defaults to no overrides, and a bad stored value falls back without losing the master switch', () => {
+    expect(DEFAULT_PREFERENCES.shortcuts).toEqual({ enabled: true, bindings: {} });
+    const r = resolvePreferences({ shortcuts: { enabled: false, bindings: 'nope' } });
+    expect(r.shortcuts).toEqual({ enabled: false, bindings: {} });
+  });
+
+  it('keeps stored overrides that are valid, and drops unknown or clashing ones when read', () => {
+    expect(resolvePreferences({ shortcuts: { bindings: { 'goto.news': 'w' } } }).shortcuts.bindings).toEqual({ 'goto.news': 'w' });
+    expect(resolvePreferences({ shortcuts: { bindings: { 'goto.news': 'd' } } }).shortcuts.bindings).toEqual({});
+    expect(resolvePreferences({ shortcuts: { bindings: { 'goto.nope': 'w' } } }).shortcuts.bindings).toEqual({});
+  });
+
+  it('accepts a patch that sets overrides without touching the master switch', () => {
+    const p = preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'w' } } });
+    expect(p.success).toBe(true);
+    const next = applyPatch(DEFAULT_PREFERENCES, p.success ? p.data : {});
+    expect(next.shortcuts).toEqual({ enabled: true, bindings: { 'goto.news': 'w' } });
+  });
+
+  it('rejects a patch with a clashing, reserved or unknown binding', () => {
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'd' } } }).success).toBe(false);
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'g' } } }).success).toBe(false);
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.nope': 'w' } } }).success).toBe(false);
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'ww' } } }).success).toBe(false);
+  });
+});

@@ -8,6 +8,8 @@
   box-shadow: var(--shadow-card-lg);
   padding: 22px 24px 20px;
   width: min(420px, calc(100vw - 32px));
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
   font-family: var(--font-sans);
 }
 
@@ -93,4 +95,18 @@
   font-family: var(--font-mono);
   font-size: 12px;
   text-align: center;
+}
+
+.footer {
+  margin: 18px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text-muted);
+}
+
+.customize {
+  font-weight: 500;
+  color: var(--app-teal-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

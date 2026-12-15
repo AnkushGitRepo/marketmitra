@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Every page now has a keyboard shortcut (press G, then a letter, such as G E for Screener or G N for News), plus `/` to search, `[` to collapse the sidebar and `H` to hide values. You can change any of these keys in Settings > Preferences > Keyboard shortcuts, and the `?` list and the sidebar hints show your own keys. A new `?` button in the header opens the list too, and `?` now also works from the physical Shift + `/` key on keyboards that report it differently. (#553)
 - Mitra can now find public broker pages for an IPO (price band, objects of the issue, RHP summary) by company name when web search returns only headlines it cannot open, and it asks you to paste a link when none opens. No search key is needed. (#544)
 - Mitra's `/ipo` deep-dive now reads broker RHP summaries before writing, fills every section with sourced figures instead of "data unavailable", and checks subscription and valuation maths with a new `validate_ipo_metrics` tool: an impossible total subscription multiple is discarded, and a loss-making issuer still gets its own row in the peer table. (#540)
 - You can now put an IPO on your conviction board, from its details on the IPO page or the Markets board, and you get an alert on its next date (when it opens, its last day to apply, or allotment and listing). An IPO has no price target. (#421)

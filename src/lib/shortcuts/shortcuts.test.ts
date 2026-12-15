@@ -4,6 +4,7 @@ import {
   IDLE_STATE,
   detectMac,
   isEditableTarget,
+  resolveBindings,
   resolveKey,
   shortcutHintFor,
   type KeyInput,
@@ -73,7 +74,7 @@ describe('resolveKey — go-to chords', () => {
 
   it('disarms after any other key', () => {
     const armed = resolveKey(IDLE_STATE, key('g'), 0);
-    const other = resolveKey(armed.state, key('x'), 10);
+    const other = resolveKey(armed.state, key('z'), 10);
     expect(other.state).toEqual(IDLE_STATE);
     expect(resolveKey(other.state, key('d'), 20).action.type).toBe('none');
   });
@@ -101,6 +102,11 @@ describe('resolveKey — go-to chords', () => {
 describe('resolveKey — help', () => {
   it('? toggles help', () => {
     expect(resolveKey(IDLE_STATE, key('?'), 0).action).toEqual({ type: 'toggle-help' });
+  });
+
+  it('also opens from the physical Shift + / key on layouts that report another character', () => {
+    expect(resolveKey(IDLE_STATE, key('/', { code: 'Slash', shiftKey: true }), 0).action).toEqual({ type: 'toggle-help' });
+    expect(resolveKey(IDLE_STATE, key('/', { code: 'Slash' }), 0).action).toEqual({ type: 'focus-search' });
   });
 
   it('? is ignored while typing', () => {
@@ -134,7 +140,13 @@ describe('shortcutHintFor', () => {
   });
 
   it('is undefined for routes without a shortcut', () => {
-    expect(shortcutHintFor('/news')).toBeUndefined();
+    expect(shortcutHintFor('/system')).toBeUndefined();
+  });
+
+  it('uses the user\'s own binding when one is given', () => {
+    const custom = resolveBindings({ 'goto.news': 'w' }, { advisorEnabled: true });
+    expect(shortcutHintFor('/news', custom)).toBe('G then W');
+    expect(shortcutHintFor('/news')).toBe('G then N');
   });
 });
 

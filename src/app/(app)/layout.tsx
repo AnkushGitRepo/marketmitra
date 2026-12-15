@@ -38,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AppShell
         advisorEnabled={isAdvisorEnabled(userId)}
         shortcutsEnabled={prefs.shortcuts.enabled}
+        shortcutBindings={prefs.shortcuts.bindings}
         hideValuesByDefault={prefs.display.hideValuesByDefault}
       >
         {children}

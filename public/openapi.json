@@ -5656,6 +5656,15 @@
                     "properties": {
                       "enabled": {
                         "type": "boolean"
+                      },
+                      "bindings": {
+                        "type": "object",
+                        "description": "Keys chosen instead of the defaults: shortcut id (goto.<page> or action.<name>) to a single key. A set with an unknown id, a reserved key (g, ?) or two shortcuts on one key is rejected.",
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1
+                        }
                       }
                     }
                   },
