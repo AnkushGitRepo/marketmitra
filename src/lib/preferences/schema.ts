@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { RISK_PROFILE_IDS } from '@/lib/onboarding/profiles';
+import { validateOverrides } from '@/lib/shortcuts/shortcuts';
 
 // Per-user preferences (ADR 0038). Every field has a default, so an empty stored
 // document, a partial one, or an unknown future one all resolve to something valid.
@@ -32,6 +33,15 @@ export const preferencesSchema = z.object({
   }),
   shortcuts: z.object({
     enabled: z.boolean().default(true),
+    /** Keys the user chose instead of the defaults: shortcut id -> single key (see `lib/shortcuts`). A clashing or unknown set is refused on save and ignored on read. */
+    bindings: z
+      .record(z.string(), z.string())
+      .superRefine((bindings, ctx) => {
+        const problem = validateOverrides(bindings);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+      })
+      .catch({})
+      .default({}),
   }),
   agents: z.object({
     /** Automatic stock analysts (Analyst Desk, ADR 0058): one per holding, checked daily with the user's own AI key. The master switch. */
