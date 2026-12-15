@@ -55,18 +55,17 @@ describe('GET /api/changelog', () => {
     expect(body.data.releases[0].version).toBe('0.6.0');
     expect(body.data.releases[0].sections.map((s) => s.category)).toEqual(['Added']);
 
-    const qRes = await GET(
-      req('http://localhost:3000/api/changelog?version=unreleased&q=screener')
-    );
+    // Free-text search runs across every release and ignores case. (It must not rely on [Unreleased] having entries:
+    // right after a release it is empty and the parser omits it.)
+    const qRes = await GET(req('http://localhost:3000/api/changelog?q=SCREENER'));
     expect(qRes.status).toBe(200);
     const qBody = (await qRes.json()) as {
       success: boolean;
-      data: { releases: Array<{ isUnreleased: boolean; entryCount: number }> };
+      data: { releases: Array<{ version: string; entryCount: number }> };
     };
     expect(qBody.success).toBe(true);
-    expect(qBody.data.releases).toHaveLength(1);
-    expect(qBody.data.releases[0].isUnreleased).toBe(true);
-    expect(qBody.data.releases[0].entryCount).toBeGreaterThan(0);
+    expect(qBody.data.releases.length).toBeGreaterThan(0);
+    expect(qBody.data.releases.every((r) => r.entryCount > 0)).toBe(true);
   });
 
   it('returns 404 when a requested version does not exist', async () => {

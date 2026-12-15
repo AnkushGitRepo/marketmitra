@@ -159,8 +159,10 @@ describe('buildChangelogView', () => {
     const view = buildChangelogView(real, pkg.version);
     expect(view.currentVersion).toBe(pkg.version);
     expect(view.totalReleases).toBeGreaterThanOrEqual(5);
-    expect(view.releases[0].isUnreleased).toBe(true);
-    expect(view.releases[1].version).toBe(pkg.version);
+    // [Unreleased] is listed first only while it has entries; right after a release it is empty and omitted.
+    const released = view.releases.filter((r) => !r.isUnreleased);
+    expect(released[0].version).toBe(pkg.version);
+    expect(view.releases.slice(0, 2).some((r) => r.version === pkg.version)).toBe(true);
     expect(view.totalEntries).toBeGreaterThan(50);
     for (const rel of view.releases) {
       for (const sec of rel.sections) {
