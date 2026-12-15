@@ -337,7 +337,7 @@ All overlays: `Esc` closes; focus moves in and returns to the trigger; focus is 
 ### 8.9 Navigation
 
 - **Sidebar** (desktop): 240px, collapsible to icons. The collapse control is the **panel icon** (the same glyph as the Mitra chat list toggle), a borderless 32px round button. **Collapsed, only the logo shows; hover or keyboard focus swaps it for the panel icon and clicking expands** (touch: tap the logo). Collapsed, the header's single divider is the only one above the first icon. Group labels in mono eyebrow style. **Item** = pill, `padding: 9px 12px`, 14px, 18–20px icon + label, muted text; hover `--app-pill-bg`; **active = `--app-ink` fill with `--app-cream` text**; `aria-current="page"` on the active link. Collapsed: icon only with tooltip and `aria-label`.
-- **Header** (sticky, z 40): search pill (grows), notification bell with count badge, currency/mask toggles, account chip. Bottom hairline only.
+- **Header** (sticky, z 40): search pill (grows), notification bell with count badge, account chip. No hide-values or shortcut buttons on desktop: `H` and `?` do those. The phone header keeps its ₹ hide-values button, since it has no keyboard. Bottom hairline only.
 - **Phone bottom bar**: a fixed 5-slot bar, one slot opening the "More" sheet; icon over a 11–12px label, active = ink, safe-area padding.
 - **Breadcrumbs / "Back"**: a text link with `←` at the top of a detail page.
 - **Order of items follows the user's journey** (Overview → Markets → AI & tools → Settings), and never reorders itself.
@@ -380,7 +380,7 @@ Rules:
 - **A new page ships with a go-to shortcut** (add it to `SHORTCUT_DEFS`; a test fails if a sidebar page has none). Pick the first free letter that is a fair mnemonic; never reuse `G` or `?`.
 - **Never fire while typing** (input, textarea, select, contenteditable) or while a modal is open, and never with Ctrl, Alt or ⌘ held (those belong to the browser and OS). The master switch in Settings turns them all off.
 - **Plain keys only**: letters and digits for go-to, plus `[ ] \ / , . ; ' - =` for actions. No function keys, no chords of three.
-- **Discoverable**: `?` and the header `?` button open the reference; the sidebar tooltip shows "G then X"; both always show the user's own keys. Never document a key anywhere except by reading the registry.
+- **Discoverable**: `?` (and Settings > Preferences) opens the reference; the header has no shortcut or hide-values buttons, because `?` and `H` do those; the sidebar tooltip shows "G then X"; both always show the user's own keys. Never document a key anywhere except by reading the registry.
 - **Editable in Settings > Preferences > Keyboard shortcuts**: press the new key; a key already used (same kind) or a reserved key is refused with the name of what holds it; per-row Reset and Reset all. Only differences from the defaults are stored (`shortcuts.bindings` in preferences).
 - **Robust key detection**: `?` is accepted as `key === "?"` or as the physical Shift + `/`.
 
