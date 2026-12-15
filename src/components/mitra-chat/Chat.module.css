@@ -384,7 +384,7 @@
   min-height: 68px;
   max-height: 220px;
   padding: 8px 10px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: var(--radius-sm);
   background: var(--app-cream);
   color: var(--app-ink);
@@ -395,7 +395,7 @@
 }
 
 .editTextarea:focus {
-  outline: 2px solid var(--app-teal);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 

@@ -7,9 +7,9 @@
   width: 240px;
   display: flex;
   flex-direction: column;
-  background: rgba(251, 248, 241, 0.82);
+  background: rgba(251, 248, 241, 0.3);
   backdrop-filter: blur(14px);
-  border-right: 1px solid rgba(231, 227, 217, 0.9);
+  border-right: 1px solid rgba(231, 227, 217, 0.5);
   padding: 18px 14px 20px;
   transition: width var(--duration-base) ease;
   overflow-x: hidden;

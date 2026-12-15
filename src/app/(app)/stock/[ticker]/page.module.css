@@ -101,8 +101,8 @@
   transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 @media (hover: hover) and (pointer: fine) {  .setAlertButton:hover {
-    border-color: var(--app-teal-bg-strong);
-    box-shadow: 0 4px 14px rgba(12, 138, 108, 0.1);
+    border-color: var(--focus-ring);
+    box-shadow: var(--focus-glow);
   }
 }
 .aboutText {

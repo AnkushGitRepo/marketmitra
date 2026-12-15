@@ -85,7 +85,7 @@
 .input {
   flex: 1 1 16rem;
   padding: 8px 14px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   font: inherit;

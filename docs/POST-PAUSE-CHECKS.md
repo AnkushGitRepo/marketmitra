@@ -368,6 +368,11 @@ Needs the app deployed with this change (the maintainer's go-ahead).
 - [ ] Cloud Run cost and the ₹1,500 budget alert are fine after the funds changes.
 - [ ] Ask the maintainer about deleting the paused Vercel data service and rotating the Neon password afterwards (HANDOFF open follow-ups).
 
+## 6b. App look (#549)
+
+- [ ] The grainy teal background shows behind every `/dashboard*`-style page in production (not only locally), the sidebar and header let it through, and the grain is a fine speckle, not static.
+- [ ] Text on the greenest area is readable on a real phone and a real laptop screen; keyboard Tab shows the dark-teal focus ring on a nav item, a button and a form field.
+
 ## 7. Close out
 
 - [ ] Close #220 (mutual funds) with a comment pointing at the HANDOFF section, once section 3 passes.

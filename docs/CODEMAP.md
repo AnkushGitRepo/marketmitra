@@ -43,7 +43,7 @@
 | `src/lib/` | All non-UI logic, one folder per domain (see [Lib](#srclib)). Pure functions with the clock/network passed in. |
 | `src/lib/ipo/` | Pure IPO arithmetic (`verifiedMetrics.ts`: subscription sanity check, market cap, EV, P/S, EV/Sales, contingent liability %), exposed as the `validate_ipo_metrics` tool for the `/ipo` skill (#540). |
 | `src/emails/` | Email rendering: `emails.ts`, `render.ts`, `text.ts`, `tones.ts`, `samples.ts`, `testSend.ts`, and HTML `templates/` (alert, digest, welcome, verify-email, password-reset, promo, whats-new, mitra-summary). |
-| `src/styles/tokens.css` | Design tokens. Build against [`design-system.md`](./design-system.md). |
+| `src/styles/tokens.css` | Design tokens. Build against [`design-system.md`](./design-system.md) (landing) or [`design-kit.md`](./design-kit.md) (the app: grainy teal shell, components, states). |
 
 ### `src/app/(app)/` — pages (each folder = one URL)
 
@@ -161,7 +161,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | --- | --- |
 | `HANDOFF.md` | Current state, open work, run/deploy, gotchas — read first. |
 | `session-log.md` | Newest ~12 sessions; older in `archive/session-log/YYYY-MM.md`. |
-| `architecture.md`, `design-system.md`, `api-surface.md`, `data-sources.md`, `mitra-harness.md`, `ROADMAP.md` | Reference docs (`mitra-harness.md` = Mitra harness architecture, tradeoffs, decisions & changelog). |
+| `architecture.md`, `design-system.md`, `design-kit.md`, `api-surface.md`, `data-sources.md`, `mitra-harness.md`, `ROADMAP.md` | Reference docs (`mitra-harness.md` = Mitra harness architecture, tradeoffs, decisions & changelog). |
 | `decisions/` | ADRs `NNNN-slug.md` (next number: see AGENTS.md). |
 | `wiki/` | Source of the published GitHub wiki. |
 | `archive/` | Detailed write-ups of shipped features. |

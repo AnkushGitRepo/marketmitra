@@ -103,7 +103,7 @@
 }
 
 .renameInput {
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: var(--radius-pill);
   padding: 7px 14px;
   font-family: var(--font-sans);
@@ -143,7 +143,7 @@
 .searchInput {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: 14px;
   padding: 11px 14px;
   font-family: var(--font-sans);
@@ -211,7 +211,7 @@
 
 .sortSelect {
   padding: 6px 12px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--app-ink);

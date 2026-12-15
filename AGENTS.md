@@ -31,7 +31,7 @@ open-source; maintainer: `AnkushGitRepo`.
 ## Stack (non-negotiable constraints)
 
 - Next.js, App Router, TypeScript ([0002](./docs/decisions/0002-nextjs-app-router.md)); Node 24
-- CSS Modules + `styles/tokens.css` — **no Tailwind, no Bootstrap, no hand-rolled utility framework** ([0003](./docs/decisions/0003-css-modules-no-framework.md)); build every page against [`docs/design-system.md`](./docs/design-system.md), not the last page you saw
+- CSS Modules + `styles/tokens.css` — **no Tailwind, no Bootstrap, no hand-rolled utility framework** ([0003](./docs/decisions/0003-css-modules-no-framework.md)); build every page against [`docs/design-system.md`](./docs/design-system.md) (landing) or [`docs/design-kit.md`](./docs/design-kit.md) (the app), not the last page you saw
 - Backend = Next.js API route handlers only, **no separate Express server** ([0004](./docs/decisions/0004-nextjs-api-routes-as-backend.md)) — **scoped exception:** `services/fundamentals-api/` is a standalone Python/FastAPI service for data ingestion/serving ([0011](./docs/decisions/0011-three-tier-fundamentals-data-sourcing.md), [0013](./docs/decisions/0013-fundamentals-api-vercel-hosting.md))
 - **No paid tier, no billing, no trial limits — ever.** Free libraries/sources only, identical in hosted and self-hosted mode ([0011](./docs/decisions/0011-three-tier-fundamentals-data-sourcing.md), [0016](./docs/decisions/0016-landing-page-no-paid-tier-reconciliation.md))
 - Auth = Clerk, **hosted mode only** ([0005](./docs/decisions/0005-clerk-auth.md)); DB = MongoDB Atlas (native driver) + Neon Postgres for the fundamentals service; hosting = Vercel
@@ -140,7 +140,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0100) for a real decision. ADRs are never pruned.
+  ADR (next number: 0101) for a real decision. ADRs are never pruned.
 
 ## Commands
 
@@ -164,8 +164,9 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 - [`docs/POST-PAUSE-CHECKS.md`](./docs/POST-PAUSE-CHECKS.md) — *temporary:* production checks to run when Vercel is unpaused; delete when done
 - [`docs/HANDOFF.md`](./docs/HANDOFF.md) — **current state**, open work, environment, deploy, gotchas, and **how to check a data fix without waiting for the cache** (clear it with `gh workflow run clear-data-cache -f symbol=TCS`)
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
-- `docs/design-system.md` — colors/type/spacing/component patterns
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0099 find IPO pages without a search key)
+- `docs/design-system.md` — colors/type/spacing/component patterns (landing page and token rules)
+- [`docs/design-kit.md`](./docs/design-kit.md) — **how the logged-in app must look and behave**: canvas, colour roles, type, shape, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift. Read it before building any `/dashboard*`-style page.
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0100 grainy teal app background and design kit)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)

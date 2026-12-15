@@ -7,7 +7,7 @@
   width: min(92vw, 400px);
   background: var(--color-surface);
   color: var(--app-ink);
-  box-shadow: 0 24px 60px rgba(22, 25, 28, 0.25);
+  box-shadow: var(--shadow-overlay);
 }
 
 .dialog::backdrop {

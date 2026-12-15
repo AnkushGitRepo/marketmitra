@@ -9,7 +9,7 @@
 .facts [data-tone='up'] dd { color: var(--app-teal-strong); }
 .facts [data-tone='down'] dd { color: var(--app-loss-text); }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--app-ink-muted, var(--app-ink)); }
-.field textarea { font-family: var(--font-sans); font-size: 14px; padding: 9px 11px; border: 1px solid var(--app-border); border-radius: var(--radius-md, 8px); background: var(--color-surface); color: var(--app-ink); resize: vertical; }
+.field textarea { font-family: var(--font-sans); font-size: 14px; padding: 9px 11px; border: 1px solid var(--app-border-control); border-radius: var(--radius-md, 8px); background: var(--color-surface); color: var(--app-ink); resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .save { font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 7px 16px; border: none; border-radius: var(--radius-md, 8px); background: var(--app-teal-strong); color: #fff; cursor: pointer; }
 .save:disabled { opacity: 0.5; cursor: not-allowed; }
