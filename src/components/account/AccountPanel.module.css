@@ -14,7 +14,7 @@
 .btnDanger { border-color: var(--color-danger-soft, #e8b4b4); color: var(--color-danger, #b42318); background: transparent; }
 .btnDanger:hover:not(:disabled) { background: var(--color-danger-soft, #fbe9e9); }
 .btn:disabled { opacity: 0.6; cursor: default; }
-.btn:focus-visible { outline: 2px solid var(--app-teal-bg-strong); outline-offset: 2px; }
+.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .inline { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
 .status { margin: 6px 0 0; font-size: 13px; color: var(--app-ink-muted, var(--app-ink)); }
 .error { color: var(--color-danger, #b42318); }

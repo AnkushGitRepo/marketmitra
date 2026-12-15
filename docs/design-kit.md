@@ -70,11 +70,12 @@ Pick a colour by **what it means**, then use the token. Never type a hex in a mo
 | **Surface** | `--color-surface` | `#ffffff` | Cards, inputs, menus, dialogs, drawers. |
 | Wash top / mid / bottom | `--app-bg-top` / `-mid` / `-bottom` | `#fbf8f1` / `#f7f4ec` / `#f1f6f2` | The shell and quiet fills. |
 | Pill / chip fill | `--app-pill-bg` | `#f6f3ea` | Hover fill, segmented-control track, neutral chips. |
-| Borders | `--app-border` `#ede9de`, `--app-border-soft` `#efebe1`, `--app-border-softer` `#f5f2ea` | | Controls, cards, row dividers (strong → faint). |
+| Borders | `--app-border` `#ede9de`, `--app-border-soft` `#efebe1`, `--app-border-softer` `#f5f2ea` | | Cards, buttons, row dividers (strong → faint). |
+| Field edge | `--app-border-control` | `#b4ad9b` | Inputs, selects, search, textareas, the chat composer. |
 | **Brand accent** | `--app-teal` | `#17c39a` | Logo, chart accent, active indicators. Decorative only: it fails contrast as text. |
 | Accent text / links | `--app-teal-strong` | `#0a745b` | Links, "up" text on white, focus ring. 5.7:1 on white. |
 | Accent tints | `--app-teal-bg` `#e6f7f1`, `--app-teal-bg-strong` `#bfe9da`, `--app-teal-tint` `#f2f7f4` | | Positive pill fill, the wash, row hover. |
-| **Gain** | `--app-gain` | `#0b8266` | Positive P&L text. |
+| **Gain** | `--app-gain` | `#0a7a60` | Positive P&L text. |
 | **Loss** | `--app-loss` `#ba533c`, `--app-loss-text` `#9a3f2b`, `--app-loss-bg` `#fbe9e4`, `--app-loss-border` `#f3cfc5`, `--app-loss-soft` `#d9917f` | | Negative P&L, destructive actions, critical alerts. Terracotta, not red. |
 | **Warning** | `--app-warn-accent` `#e3a008`, `--app-warn-bg` `#fff1dc`, `--app-warn-border` `#f6dfbf`, `--app-warn-text` `#8a4b12` | | Cautions, "stale", price-target alerts. |
 | **AI / insight** | `--color-violet-bg` `#e7e4ff`, `--color-violet-text` `#40389c` | | Marks AI-generated content only. |
@@ -101,7 +102,7 @@ Use these pairs; they are measured. Do not invent others without measuring.
 | `--app-warn-text` on `--app-warn-bg` | 6.1:1 | Warning chips, alerts |
 | `--color-violet-text` on `--color-violet-bg` | 7.5:1 | AI tags |
 | `--app-loss` on white | 4.8:1 | P&L loss text, 13px and up |
-| ⚠ `--app-gain` on `--app-teal-bg` | **4.3:1, below AA** | Do not use for text under 18px bold; see Known drift. Use `--app-teal-strong` for chip text instead. |
+| `--app-gain` (`#0a7a60`) on `--app-teal-bg` | 4.8:1 (5.3:1 on white) | Positive P&L text and delta chips. Darkened from `#0b8266` (4.3:1 on the chip) on 2026-12-15. |
 
 ---
 
@@ -188,7 +189,7 @@ Every page: **eyebrow → h1 → optional one-line description → one primary a
 | `--radius-lg` | 22 | Alerts, empty-state boxes, nested panels, multi-line inputs. |
 | `--radius-md` | 16 | Inset panels, skeleton blocks, small cards. |
 | `--radius-sm` | 12 | Menus and popovers. |
-| 8px (items inside a 12px menu) | 8 | Menu rows only. (Candidate for a token.) |
+| `--radius-xs` | 8 | Menu rows inside a 12px menu, small inset chips. |
 
 **Nesting rule:** an inner radius = outer radius − padding between them (never larger than the outer). A 28px card with 18px padding holds 10–16px panels, not 28px ones.
 
@@ -206,8 +207,8 @@ Elevation separates; it does not decorate. Four levels:
 | --- | --- | --- | --- |
 | 0 — flat | border only | `1px solid var(--app-border-soft)` | Inset panels, table rows, chips. |
 | 1 — card | soft, long, low | `--shadow-card` | Cards on the wash. |
-| 2 — raised | menu | `0 12px 30px rgba(22,25,28,.14)` | Menus, popovers, sticky bars. |
-| 3 — overlay | dialog / drawer | dialog `0 24px 60px rgba(22,25,28,.25)`, drawer `-12px 0 32px rgba(22,25,28,.14)` | Modals, drawers. |
+| 2 — raised | menu | `--shadow-menu` | Menus, popovers, sticky bars. |
+| 3 — overlay | dialog / drawer | dialog `--shadow-overlay`, drawer `--shadow-drawer` | Modals, drawers. |
 
 Scrims: drawer `rgba(22,25,28,.32)`, dialog `rgba(22,25,28,.45)`.
 
@@ -236,7 +237,7 @@ All buttons: **pill**, `font-family: var(--font-sans)`, 13.5px, weight 600, no u
 | **Chip / toggle** | Pill, `--app-pill-bg` off, `--app-ink` + cream on. | Filters; presets (§8.6). |
 
 **States**
-- **Focus-visible**: `outline: 2px solid var(--app-teal-strong); outline-offset: 2px`. Never `outline: none` without a replacement.
+- **Focus-visible**: `outline: 2px solid var(--focus-ring); outline-offset: 2px` (`--focus-ring` = `--app-teal-strong`, 3.1–5.7:1 on every surface incl. the dark landing and ink buttons). This is the global `:focus-visible` rule; do not override it per component. Never `outline: none` without a replacement.
 - **Pressed**: no movement. Colour change only (primary → `#16191c` stays; secondary → `--app-border` fill).
 - **Disabled**: `opacity: .6; cursor: not-allowed`; keep the label. Explain why in adjacent text (`aria-describedby`), not a tooltip alone.
 - **Loading**: keep the width, swap the label for the progressive verb ("Saving…"), `cursor: progress`, `aria-busy="true"`; do not show a spinner inside a pill smaller than the label.
@@ -286,9 +287,9 @@ Use a collapse when content is **secondary, long, or repeated** (FAQ, filters, m
 
 ### 8.5 Inputs and forms
 
-- **Text input / select**: pill (`--radius-pill`), `padding: 10px 16px`, 13.5px, `1px solid --app-border`, white fill, ink text, placeholder `--app-text-subtle`. Multi-line (`textarea`) uses `--radius-lg`, not a pill.
+- **Text input / select**: pill (`--radius-pill`), `padding: 10px 16px`, 13.5px, `1px solid --app-border-control` (`#b4ad9b`; never `--app-border`, which is for cards and dividers), white fill, ink text, placeholder `--app-text-subtle`. Multi-line (`textarea`) uses `--radius-lg`, not a pill.
 - **Label** above the control, 12.5px / 500, `--app-text-muted`. Placeholder is a hint, **never the label**.
-- **Focus**: border `--app-teal-strong` **and** `box-shadow: 0 0 0 3px rgba(10,116,91,.18)`. (The current faint border-only focus is a known gap: §17.)
+- **Focus**: `border-color: var(--focus-ring)` **and** `box-shadow: var(--focus-glow)` (a 3px teal halo). Already applied to every input, select, search, composer and notes field.
 - **Helper text** 12.5px `--app-text-faint`, linked by `aria-describedby`.
 - **Error**: border `--app-loss`, message 12.5px `--app-loss-text` *with* an icon or "Error:" prefix, `aria-invalid="true"`, message linked by `aria-describedby`. Say what is wrong and how to fix it; never "Invalid input".
 - **Validate on blur and on submit**, not on every keystroke. Validate with Zod on the server too.
@@ -404,7 +405,7 @@ Allowed: fade-and-rise (12px) on first paint of AI content, drawer slide (24px, 
 ## 11. Accessibility (non-negotiable)
 
 - **Contrast**: text 4.5:1 (3:1 for ≥ 18.66px bold / 24px), UI components and focus rings 3:1. Measure on the real background, including the wash.
-- **Focus**: every interactive element shows a 2px teal-strong ring with 2px offset on `:focus-visible`. Tab order follows reading order. No keyboard traps except modals (which trap deliberately).
+- **Focus**: every interactive element shows the 2px `--focus-ring` outline with 2px offset on `:focus-visible`; inputs add the `--focus-glow` halo. Tab order follows reading order. No keyboard traps except modals (which trap deliberately).
 - **Targets**: 44 × 44px minimum on touch.
 - **Semantics**: real `button`, `a`, `nav`, `main`, `header`, one `h1`, lists for lists, tables for tabular data with `<th scope>`. Landmarks labelled when repeated.
 - **Names**: icon-only controls have `aria-label`; charts have a text alternative; status changes use `aria-live="polite"`.
@@ -493,27 +494,30 @@ Source of truth: `src/styles/tokens.css`. Quick list of what the app uses:
 
 `--app-ink`, `--app-cream`, `--app-bg-top|mid|bottom`, `--app-border|-soft|-softer`, `--app-pill-bg`, `--app-text-muted|faint|subtle`, `--app-teal`, `--app-teal-strong`, `--app-teal-bg`, `--app-teal-bg-strong`, `--app-teal-tint`, `--app-gain`, `--app-loss`, `--app-loss-soft|bg|border|text`, `--app-warn-bg|border|text|accent`, `--color-surface`, `--color-violet-bg|text`, `--radius-sm|md|lg|xl|pill`, `--space-*`, `--shadow-card|card-lg|nav`, `--duration-fast|base|slow`, `--ease-out`, `--font-sans`, `--font-mono`.
 
-**Proposed new tokens** (do not use until added to `tokens.css` in their own change): `--app-focus-ring`, `--text-app-*` for the 11.5/12.5/13.5/14 sizes, `--radius-xs` (8px), `--shadow-menu`, `--shadow-overlay`, `--app-shell-bg`.
+**Added 2026-12-15 (#549):** `--focus-ring`, `--focus-glow`, `--shadow-menu`, `--shadow-overlay`, `--shadow-drawer`, `--radius-xs`.
+
+**Still proposed** (do not use until added to `tokens.css` in their own change): `--text-app-*` for the 11.5/12.5/13.5/14 sizes, `--app-shell-bg`.
 
 ---
 
 ## 17. Known drift (fix when you touch it)
 
-Found while writing this kit. Each is a real mismatch between the rules above and the code on 2026-12-15. When you edit one of these files, bring it in line; do not copy the old pattern.
+Found while writing this kit. Each is a real mismatch between the rules above and the code on 2026-12-15; the Status column says what has been fixed. When you edit an open one, bring it in line; do not copy the old pattern.
 
-| # | Where | Drift | Rule it breaks |
-| --- | --- | --- | --- |
-| 1 | `src/app/globals.css` (`:focus-visible`) | Focus ring is `--color-mint-strong` `#34c17c`: **2.2:1** on cream (needs 3:1). Some modules use `--app-teal` `#17c39a`: 2.1:1. | §8.1, §11 |
-| 2 | `--app-gain` on `--app-teal-bg` chips (e.g. the Today / Total return pills) | **4.3:1**, below AA for 12px text. Use `--app-teal-strong` (5.2:1) or darken `--app-gain` slightly. | §3.3 |
-| 3 | Inputs (`settings/page.module.css`, others) | Border `--app-border` is **1.2:1** on white and focus swaps to a **1.3:1** border: the control edge and focus are hard to see. Add the teal-strong border + 3px ring. | §8.5 |
-| 4 | App buttons (`.btnPrimary` etc.) | ~38–40px tall; no touch min-height. Drawer close is 36px. | §8.1, §11 |
-| 5 | ~23 button class names across modules (`.btnPrimary`, `.primary`, `.button`, `.btn`, `.cta`…) | Same look re-declared per file; values drift (`11px 22px` vs `8px 18px`; weight 600 vs none). Candidate for one shared `Button`. | §8.1 |
-| 6 | Raw radii (`8px` ×24, `12px` ×22, `10px` ×20, `14px` ×17, `999px` ×31) | Outside the radius ladder. | §6 |
-| 7 | Type sizes `13.5px`, `12.5px`, `11.5px`, `14px` hardcoded | The app scale has no tokens. | §4 |
-| 8 | Heading weight 600 (app) vs 800 (landing) | Intentional by surface; do not "fix" across surfaces. | §4 |
-| 9 | `FAQAccordion` | Collapses by height only (`grid-template-rows`), so check that closed answer text is hidden from assistive tech; add `visibility: hidden`/`inert` if it is not. | §8.4 |
-| 10 | Hardcoded shadows (`0 6px 20px rgba(…)`, `0 12px 30px …`) | Not `--shadow-*` tokens. | §7 |
-| 11 | Emails and print exports (`src/emails/templates`, `lib/research/report/export`) | Carry their own hardcoded greys (`#606870`, `#656d72`, `#6d7379`, `#0b7e63`); they did not follow the 2026-12-15 darkening. Intentional (separate renderers), but re-check if their palette is unified. | §3 |
+| # | Where | Drift | Rule it breaks | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Global `:focus-visible` and per-module outlines | Ring was mint `#34c17c` (2.2:1 on cream) or `--app-teal` (2.1:1). | §8.1, §11 | **Fixed**: one `--focus-ring` (3.1-5.7:1 everywhere). |
+| 2 | `--app-gain` on `--app-teal-bg` chips | 4.3:1. | §3.3 | **Fixed**: `--app-gain` is now `#0a7a60` (4.8:1). |
+| 3 | Inputs: focus | Focus swapped to a 1.3:1 pale border. | §8.5 | **Fixed**: teal-strong border + 3px glow in all 13 modules. |
+| 3b | Inputs: resting border | `--app-border` was 1.2:1 on white. | §8.5, §11 | **Improved**: fields use `--app-border-control` `#b4ad9b` (2.2:1) in 64 rules. Full WCAG 1.4.11 (3:1) is `#9a9484`: a one-value change if wanted. |
+| 4 | App buttons (`.btnPrimary` etc.) | About 38-40px tall; no touch min-height. Drawer close is 36px. | §8.1, §11 | Open |
+| 5 | About 23 button class names across modules | Same look re-declared per file; values drift. Candidate for one shared `Button`. | §8.1 | Open |
+| 6 | Raw radii (`8px` ×24, `12px` ×22, `10px` ×20, `14px` ×17, `999px` ×31) | Outside the radius ladder. Menu and kebab now use `--radius-sm`/`--radius-xs`. | §6 | Partly fixed |
+| 7 | Type sizes `13.5px`, `12.5px`, `11.5px`, `14px` hardcoded | The app scale has no tokens. | §4 | Open |
+| 8 | Heading weight 600 (app) vs 800 (landing) | Intentional by surface; do not "fix" across surfaces. | §4 | By design |
+| 9 | `FAQAccordion` | Closed answers stayed in the accessibility tree. | §8.4 | **Fixed**: `visibility: hidden` after the collapse. |
+| 10 | Hardcoded shadows | Menu, dialog and drawer now use `--shadow-menu/-overlay/-drawer`; other modules still hardcode theirs. | §7 | Partly fixed |
+| 11 | Emails and print exports (`src/emails/templates`, `lib/research/report/export`) | Carry their own hardcoded greys (`#606870`, `#656d72`, `#6d7379`, `#0b7e63`); they did not follow the darkening. Intentional (separate renderers). | §3 | By design |
 
 ---
 

@@ -5,7 +5,7 @@
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-width: 260px; font-size: 13.5px; color: var(--app-ink); cursor: pointer; }
 .field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--app-text-subtle); }
-.input, .inputShort { padding: 6px 10px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--color-surface); font-family: var(--font-mono); font-size: 13px; color: var(--app-ink); }
+.input, .inputShort { padding: 6px 10px; border: 1px solid var(--app-border-control); border-radius: 8px; background: var(--color-surface); font-family: var(--font-mono); font-size: 13px; color: var(--app-ink); }
 .input { width: 150px; }
 .inputShort { width: 64px; }
 .input:disabled, .inputShort:disabled { opacity: 0.5; }

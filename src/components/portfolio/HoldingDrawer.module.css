@@ -7,7 +7,7 @@
   padding: 20px;
   background: var(--color-surface);
   border-left: 1px solid var(--app-border);
-  box-shadow: -12px 0 32px rgba(22, 25, 28, 0.14);
+  box-shadow: var(--shadow-drawer);
   display: flex;
   flex-direction: column;
   gap: 16px;

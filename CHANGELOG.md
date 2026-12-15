@@ -125,7 +125,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The app now sits on a soft teal-to-cream background with a fine grain, and the sidebar and header let it show through. Some secondary text and the green link colour are a touch darker so they stay easy to read on it. (#549)
+- The app now sits on a soft teal-to-cream background with a fine grain, and the sidebar and header let it show through. Some secondary text and the green link colour are a touch darker so they stay easy to read on it. The keyboard focus ring is now a clear dark teal on every page, form fields have a darker edge and a teal glow when selected, and the green gain figures are slightly darker. (#549)
 - Mitra chat can now run longer research in one reply: up to 12 web searches and 10 page reads (it was 3 and 2), 30 tool steps and 5 minutes, so skills like `/ipo` can read broker RHP summaries instead of stopping at search snippets. (#542)
 - The Tax page and `GET /api/tax` now leave shares bought before 1 February 2018 out of the estimate, since their cost depends on the price on 31 January 2018. (#414)
 - The AI Daily Brief (Dashboard), Mitra Market Pulse (Markets) and Mitra news pulse (News) now say how old they are ("Generated 3 hours ago") and stop showing a brief that is too old: after 24 hours for the daily brief and 6 hours for the market and news reads, the card says the last one may be out of date and offers to write a fresh one. The age updates while the page is open. ([#406](https://github.com/AnkushGitRepo/marketmitra/issues/406))

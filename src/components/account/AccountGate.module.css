@@ -7,5 +7,5 @@
 .primary { background: var(--app-ink); color: #fff; border-color: var(--app-ink); }
 .danger { border-color: var(--color-danger-soft, #e8b4b4); color: var(--color-danger, #b42318); background: transparent; }
 .btn:disabled { opacity: 0.6; cursor: default; }
-.btn:focus-visible { outline: 2px solid var(--app-teal-bg-strong); outline-offset: 2px; }
+.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .error { margin: 0; font-size: 13px; color: var(--color-danger, #b42318); }

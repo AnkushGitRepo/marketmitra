@@ -120,6 +120,9 @@
   --app-bg-bottom: #f1f6f2;
   --app-border: #ede9de;
   --app-border-soft: #efebe1;
+  /* Edge of a form field (input, select, search, textarea, composer), #549. --app-border is 1.2:1 on white, too faint to
+     find a field by; this warm taupe is 2.2:1. #9a9484 (3.0:1) would meet WCAG 1.4.11 in full if a stronger edge is wanted. */
+  --app-border-control: #b4ad9b;
   --app-border-softer: #f5f2ea;
   --app-pill-bg: #f6f3ea;
   --app-ink: #16191c;
@@ -147,8 +150,10 @@
   --app-teal-tint: #f2f7f4;
   /* Darkened 2026-09-12 — gain/loss are used as real P&L text (not just a
      chart-line/dot color) and the originals were just under WCAG AA
-     (4.07:1 / 4.22:1 against cream). 4.52:1 / 4.52:1 now. */
-  --app-gain: #0b8266;
+     (4.07:1 / 4.22:1 against cream). 4.52:1 / 4.52:1 now. --app-gain darkened again to #0a7a60 on
+     2026-12-15: it is the text on the green delta chips (--app-teal-bg) and was 4.3:1 there; now 4.8:1 on the
+     chip, 5.3:1 on white. */
+  --app-gain: #0a7a60;
   --app-loss: #ba533c;
   --app-loss-soft: #d9917f;
   /* Tints for loss/warning pills and alert borders (dashboard, #67). Text on its tint is >= 5.4:1. */
@@ -159,4 +164,14 @@
   --app-warn-border: #f6dfbf;
   --app-warn-text: #8a4b12;
   --app-warn-accent: #e3a008;
+
+  /* --- Focus, elevation and small radius (design kit, #549) ---
+     --focus-ring is --app-teal-strong: at least 3:1 on cream, white, the app wash, the dark landing surfaces and
+     the ink button (3.1-5.7:1), so one colour works everywhere. The old mint-green ring was 2.2:1 on cream. */
+  --focus-ring: var(--app-teal-strong);
+  --focus-glow: 0 0 0 3px rgba(10, 116, 91, 0.18);
+  --shadow-menu: 0 12px 30px rgba(22, 25, 28, 0.14);
+  --shadow-overlay: 0 24px 60px rgba(22, 25, 28, 0.25);
+  --shadow-drawer: -12px 0 32px rgba(22, 25, 28, 0.14);
+  --radius-xs: 8px;
 }

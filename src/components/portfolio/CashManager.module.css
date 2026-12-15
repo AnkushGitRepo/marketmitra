@@ -9,7 +9,7 @@
 .amount { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--app-ink); }
 .total { font-weight: 600; }
 .addRow { display: flex; flex-wrap: wrap; gap: 8px; }
-.input { flex: 1; min-width: 140px; font-family: var(--font-sans); font-size: 14px; padding: 8px 10px; border: 1px solid var(--app-border); border-radius: var(--radius-md, 8px); background: var(--color-surface); color: var(--app-ink); }
+.input { flex: 1; min-width: 140px; font-family: var(--font-sans); font-size: 14px; padding: 8px 10px; border: 1px solid var(--app-border-control); border-radius: var(--radius-md, 8px); background: var(--color-surface); color: var(--app-ink); }
 .primary { font-family: var(--font-sans); font-size: 13.5px; font-weight: 600; padding: 8px 16px; border: none; border-radius: var(--radius-md, 8px); background: var(--app-teal-strong); color: #fff; cursor: pointer; }
 .primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .link, .danger { border: none; background: none; padding: 4px 0; font-family: var(--font-sans); font-size: 12.5px; cursor: pointer; }

@@ -35,8 +35,8 @@
   padding: 6px;
   background: var(--color-surface);
   border: 1px solid var(--app-border-soft);
-  border-radius: 12px;
-  box-shadow: 0 12px 30px rgba(22, 25, 28, 0.14);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-menu);
 }
 
 .item {
@@ -44,7 +44,7 @@
   width: 100%;
   border: none;
   background: none;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   padding: 10px 12px;
   text-align: left;
   font-family: var(--font-sans);

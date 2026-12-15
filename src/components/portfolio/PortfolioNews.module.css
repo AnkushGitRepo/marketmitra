@@ -15,7 +15,7 @@
 
 .select {
   padding: 6px 10px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: 10px;
   background: var(--color-surface);
   font-family: var(--font-sans);
