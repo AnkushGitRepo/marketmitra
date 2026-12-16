@@ -9,7 +9,7 @@ import { authorizeCron } from '@/lib/security/cronAuth';
 import { logEvent } from '@/lib/system/eventLog';
 
 // Pre-generates the shared (guarded) IPO brief for every open and upcoming IPO (#287), so a visitor opens one that is already written.
-// Machine-to-machine: bearer CRON_SECRET, driven by `.github/workflows/ipo-briefs.yml` after each IPO refresh. A brief that is still fresh
+// Machine-to-machine: bearer CRON_SECRET, driven by Cloud Scheduler after each IPO refresh (#569). A brief that is still fresh
 // costs nothing (the cache answers), so running it often is cheap. Uses the deployment's key (ADR 0018 §5); a self-host with no env key
 // falls back to the local user's saved key. With no key at all it does nothing.
 
