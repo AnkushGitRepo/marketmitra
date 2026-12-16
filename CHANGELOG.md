@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mitra is told to ask which holding you mean with the clickable question card instead of in plain text. (#574)
 - IPO briefs now say when they were written, so older figures in the text are not read as current. (#573)
 - A local instance that shares the live database no longer adds its own health checks to the public status history, and the live site and a local instance now check only their own users' alerts. (#572)
 - The "Strong risk-adjusted returns" fund lens finds funds again, with a Sharpe ratio above 0.8 and a 3-year return above 15%. (#571)

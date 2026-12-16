@@ -420,3 +420,7 @@ Built and tested offline (625 Python tests). **Not deployed:** it needs the main
 - [ ] After a Cloud Run deploy, news scoring stops while operator AI is stopped.
 
 - [ ] #570: after a Cloud Run deploy and a screener refresh, `/screener/facets` lists many sectors.
+- [ ] #573: IPO cards show "Generated ... ago" on the brief.
+- [ ] #574: "Should I add to my position?" shows the question card.
+- [ ] #572: after a local visit to /status, production history gains no local entries.
+- [ ] #571: the quality lens on /funds lists funds.
