@@ -22,6 +22,7 @@ describe('resolvePreferences', () => {
       showToolActivity: true,
       dictationLanguage: 'auto',
       replyLanguage: 'auto',
+      decisionChecks: false,
       speechProvider: 'auto',
       speechVoice: '',
       memory: true,
@@ -48,6 +49,12 @@ describe('resolvePreferences', () => {
     expect(r.chat.speechVoice).toBe('priya');
     expect(preferencesPatchSchema.safeParse({ chat: { speechProvider: 'festival' } }).success).toBe(false);
     expect(preferencesPatchSchema.parse({ chat: { speechProvider: 'browser' } })).toEqual({ chat: { speechProvider: 'browser' } });
+  });
+
+  it('keeps Gemini Decision checks off unless explicitly stored as true (#561)', () => {
+    expect(resolvePreferences(undefined).chat.decisionChecks).toBe(false);
+    expect(resolvePreferences({ chat: { decisionChecks: 'yes' } }).chat.decisionChecks).toBe(false);
+    expect(resolvePreferences({ chat: { decisionChecks: true } }).chat.decisionChecks).toBe(true);
   });
 
   it('accepts the Indian dictation languages (#559)', () => {

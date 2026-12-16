@@ -1,7 +1,7 @@
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import { relativeTime } from '@/lib/dashboard/relativeTime';
 import { safeHref } from '@/lib/security/safeHref';
-import { cleanExcerpt, TONE_VIEW } from '@/lib/news/feed';
+import { cleanExcerpt, toneTitle, TONE_VIEW } from '@/lib/news/feed';
 import { classifyTopic, TOPIC_SHORT } from '@/lib/news/topics';
 import { TickerPill } from './TickerPill';
 import styles from './StoryCard.module.css';
@@ -13,10 +13,12 @@ interface StoryCardProps {
   readonly heldSymbols: ReadonlySet<string>;
   /** The newest story, given larger type. */
   readonly hero?: boolean;
+  /** True when the tone was re-read with Gemini Decision instead of the feed's VADER score. */
+  readonly rescored?: boolean;
 }
 
 /** One headline with its excerpt, topic, source, time, tone badge and ticker pills. */
-export function StoryCard({ item, heldSymbols, hero = false }: StoryCardProps) {
+export function StoryCard({ item, heldSymbols, hero = false, rescored = false }: StoryCardProps) {
   const tone = TONE_VIEW[item.sentiment];
   const topic = classifyTopic(item);
   const excerpt = cleanExcerpt(item.summary, item.title, hero ? 320 : 200);
@@ -33,7 +35,7 @@ export function StoryCard({ item, heldSymbols, hero = false }: StoryCardProps) {
         <span>{item.source}</span>
         <span aria-hidden="true">·</span>
         <time dateTime={item.published_at}>{relativeTime(item.published_at)}</time>
-        <span className={`${styles.tone} ${styles[`tone_${item.sentiment}`]}`} title={tone.title}>
+        <span className={`${styles.tone} ${styles[`tone_${item.sentiment}`]}`} title={toneTitle(item.sentiment, rescored)}>
           <span aria-hidden="true">{tone.arrow}</span> {tone.label}
         </span>
       </div>

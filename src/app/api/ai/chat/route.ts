@@ -29,6 +29,7 @@ import { getPreferences } from '@/lib/preferences/store';
 import { appendTurn, clearHistory, recentUserQuestions } from '@/lib/chat/chatHistory';
 import { syncRecentChat } from '@/lib/rag/userSync';
 import { logEvent } from '@/lib/system/eventLog';
+import { checkReplyForAdvice, refineTaskIntent } from '@/lib/ai/decision/use';
 import { prepareAdvisorChat } from '@/lib/advisor/behaviour/chat';
 import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
 import { buildExperienceContext } from '@/lib/mitra-harness/experience/context';
@@ -105,7 +106,14 @@ async function handlePOST(request: Request) {
   const uiMessages = validated.data;
 
   const lastUserMessage = lastUserText(uiMessages);
-  const intent = classifyTaskIntent(lastUserMessage);
+  const chatPrefs = (await getPreferences(userId).catch(() => null))?.chat;
+  // The rule-based intent, sharpened by a Gemini Decision model when the user opted in (#561, ADR 0104); the same intent otherwise.
+  const intent = await refineTaskIntent({
+    userId,
+    enabled: chatPrefs?.decisionChecks === true,
+    prompt: lastUserMessage,
+    heuristic: classifyTaskIntent(lastUserMessage),
+  });
 
   // Mitra is a per-user surface — the caller's own keys (or, in self-host,
   // the deployment env key). Never the hosted operator's key (ADR 0018 §2).
@@ -133,7 +141,6 @@ async function handlePOST(request: Request) {
   const recentUserText = [...uiMessages.filter((m) => m.role === 'user').slice(-3).map(textFromParts), parsed.data.pageContext?.ticker ?? ''].join('\n');
   const notesContext = await buildNotesContext({ userId, query: lastUserMessage, recentText: recentUserText });
   // Web search (#401), unless the user switched it off or the advisor-only mode (a fixed tool set) is on.
-  const chatPrefs = (await getPreferences(userId).catch(() => null))?.chat;
   const canSearchWeb = chatPrefs?.webSearch !== false && !advisorToolsOnly;
   // Memory (#402): the chat drawer has no attachments, so Mitra can both use and save memories unless the user switched it off.
   const memoryOn = chatPrefs?.memory !== false && !advisorToolsOnly;
@@ -228,6 +235,9 @@ async function handlePOST(request: Request) {
         if (!verification.passed) {
           const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
           void logEvent({ level: 'warn', source: 'mitra:verify', message: `Drawer post-turn check flagged (${failedChecks})` });
+        }
+        if (!isAborted) {
+          void checkReplyForAdvice({ userId, enabled: chatPrefs?.decisionChecks === true, promptMode: composed.promptMode, reply: finalText });
         }
         void recordTurnLedger(
           buildTurnLedgerEntry({

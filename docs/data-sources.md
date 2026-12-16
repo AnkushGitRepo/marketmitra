@@ -200,6 +200,13 @@ and are not shown.
 - **Rate limits and cost to us:** none beyond our own default per-user limit; each reply is spoken in pieces of at most 800 characters (the first about 250).
 - **ToS:** the user's own key and account, personal use. Text is sent to the chosen provider only when the user presses Listen; nothing is stored by us.
 
+### Gemini Decision 2 (#561, ADR 0104)
+
+- **What:** a scoring model that answers yes/no, multiple-choice and rubric questions with probabilities; no generated text. Used for Mitra's Auto routing and reply check (opt-in) and for re-reading news tone on request.
+- **Endpoint:** `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-2`. Input up to 262,144 tokens, 1 to 1,000 questions per request.
+- **Auth and cost:** the user's own Gemini key (we hold none). $0.10 per 1M input tokens, no output tokens. Early-access API; no context caching, Batch API or Flex inference.
+- **ToS:** the user's own key and account. Prompts and replies are sent only when the user switched on Gemini Decision checks; news headlines (public) only when they press the button. Nothing is stored by us.
+
 <!--
 Template for a new entry:
 

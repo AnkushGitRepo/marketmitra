@@ -115,6 +115,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `markets/`, `news/`, `stock/`, `screener/` | Market overview/pulse + TTL cache; news feed/topics; stock-page helpers (ranges, key ratios, sensitivity, signals); screener columns, params, presets, CSV, bulk quotes, Mitra screener. |
 | `mcp/` | `server.ts` + `tools.ts`: read-only MCP tools wrapping `dashboard/*` clients (ADR 0019). |
 | `mic/`, `shortcuts/` | Dictation guidance; keyboard shortcuts. |
+| `ai/decision/` | Gemini Decision 2 (#561, ADR 0104): `client` (typed `askDecision`), `tasks` (the questions and how probabilities become decisions: router intent, advice check, news tone), `use` (user's key, opt-in, fallbacks). Route `api/insights/news-tone`; the News page button is in `(app)/news/NewsFeedClient.tsx`. |
 | `speech/` | Natural voices for Listen (#560, ADR 0103): `select` (providers, voices, which one speaks), `providers` (Gemini / Sarvam / OpenAI request builders and parsers), `synthesize`, `keys`, `chunk` (split a reply, detect its script), `browserVoice` (best installed fallback). Route `api/mitra/speech`; client `components/mitra-chat/useSpeechSynthesis.ts`. |
 | `notes/`, `wishlists/`, `preferences/`, `settings/`, `tokens/` | User notes; wishlists; preferences schema/store; settings tabs/export/confirm; personal access tokens (`pat.ts`, `store.ts`). |
 | `portfolio/`, `portfolio-import/` | Portfolio metrics; file import (structured/unstructured extract, match, diff). |
