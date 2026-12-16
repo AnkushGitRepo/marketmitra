@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { RISK_PROFILE_IDS } from '@/lib/onboarding/profiles';
 import { validateOverrides } from '@/lib/shortcuts/shortcuts';
 import { REPLY_LANGUAGE_IDS } from '@/lib/mitra-chat/languages';
+import { SPEECH_CHOICES } from '@/lib/speech/select';
 
 // Per-user preferences (ADR 0038). Every field has a default, so an empty stored
 // document, a partial one, or an unknown future one all resolve to something valid.
@@ -19,6 +20,10 @@ export const preferencesSchema = z.object({
     dictationLanguage: z.enum(DICTATION_LANGUAGES).default('auto'),
     /** The language Mitra answers in and Listen speaks (#559, ADR 0102). `auto` mirrors the language the user writes in. */
     replyLanguage: z.enum(REPLY_LANGUAGE_IDS).default('auto'),
+    /** Who speaks Listen (#560, ADR 0103): `auto` = the best voice the user has a key for, `browser` = the device's own voice. */
+    speechProvider: z.enum(SPEECH_CHOICES).default('auto'),
+    /** A voice name for the chosen provider; empty or unknown means that provider's default. */
+    speechVoice: z.string().max(40).default(''),
     /** Let Mitra remember what the user tells it and use it in later chats (#402, ADR 0083). The user can review and delete every memory. */
     memory: z.boolean().default(true),
     /** Let Mitra search the web and read pages (#401). Queries leave the app, so it can be switched off. */

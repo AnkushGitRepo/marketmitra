@@ -22,6 +22,8 @@ describe('resolvePreferences', () => {
       showToolActivity: true,
       dictationLanguage: 'auto',
       replyLanguage: 'auto',
+      speechProvider: 'auto',
+      speechVoice: '',
       memory: true,
       webSearch: true,
       richReplies: false,
@@ -38,6 +40,14 @@ describe('resolvePreferences', () => {
     expect(resolvePreferences({ chat: { replyLanguage: 'klingon' } }).chat).toEqual(DEFAULT_PREFERENCES.chat);
     expect(preferencesPatchSchema.safeParse({ chat: { replyLanguage: 'xx' } }).success).toBe(false);
     expect(preferencesPatchSchema.parse({ chat: { replyLanguage: 'hi' } })).toEqual({ chat: { replyLanguage: 'hi' } });
+  });
+
+  it('keeps a stored voice choice and rejects an unknown provider (#560)', () => {
+    const r = resolvePreferences({ chat: { speechProvider: 'sarvam', speechVoice: 'priya' } });
+    expect(r.chat.speechProvider).toBe('sarvam');
+    expect(r.chat.speechVoice).toBe('priya');
+    expect(preferencesPatchSchema.safeParse({ chat: { speechProvider: 'festival' } }).success).toBe(false);
+    expect(preferencesPatchSchema.parse({ chat: { speechProvider: 'browser' } })).toEqual({ chat: { speechProvider: 'browser' } });
   });
 
   it('accepts the Indian dictation languages (#559)', () => {
