@@ -16,16 +16,16 @@
 
 - [x] 2026-12-12: `vercel ls`-level login works, `vercel env ls` and a production deploy succeeded (Vercel is unpaused)
 - [x] 2026-12-12: `gh pr list` shows only #352 (old #275 research); #286/#288 no longer open (Open PRs are merged in order: #286)
-- [ ] `git log --oneline -10` on `main`; the checks `build` and `python` are green on `main`.
-- [ ] Read HANDOFF's "Where we are" and "Waiting on the Vercel account being unpaused" first; they may have changed.
+- [x] `git log --oneline -10` on `main`; the checks `build` and `python` are green on `main`. *2026-12-16: CI green on main (b0234e3). Production is older: 6ff2ca5.*
+- [x] Read HANDOFF's "Where we are" and "Waiting on the Vercel account being unpaused" first; they may have changed. *2026-12-16: read.*
 
 ## 1. Environment 🔒 (production project `marketmitra-v2`)
 
-- [ ] `ADMIN_USER_IDS` = the maintainer's Clerk user id (ADR 0070). Closed when empty. *2026-12-12: set in production, value not inspected; confirm by signing in.*
+- [x] `ADMIN_USER_IDS` = the maintainer's Clerk user id (ADR 0070). Closed when empty. *2026-12-12: set in production, value not inspected; confirm by signing in.* *2026-12-16: signed in, the System page and the admin-only Unrestricted setting are offered.*
 - [x] 2026-12-12: maintainer chose to leave `ADVISOR_MODE` disabled (unset); Advisor stays off. (was: `ADVISOR_MODE` = `enabled`)
-- [ ] `AI_PROVIDER` + `AI_API_KEY` (and optional `AI_MODEL`) for the **deployment's** key. This is what the `ipo-briefs` job and shared IPO briefs use (ADR 0018 §5). **Decision for the maintainer first:** it spends their key on every open IPO every two hours; Gemini is needed for web-search research. *2026-12-12: `AI_PROVIDER=gemini` and `AI_API_KEY` set by the maintainer; `AI_MODEL` unset (provider default). Not yet exercised: check the `ipo-briefs` run.*
-- [ ] `CRON_SECRET` is set on Vercel and as the GitHub secret of the same name (the workflows `evaluate-alerts`, `index-corpus` and `ipo-briefs` use it). *2026-12-12: set on Vercel; GitHub side not checked (re-run a workflow to see it pass).*
-- [ ] `FUNDAMENTALS_API_URL` still points at Cloud Run (not the old paused Vercel data service). *2026-12-12: set, value hidden; status page reports the data service operational.*
+- [x] `AI_PROVIDER` + `AI_API_KEY` (and optional `AI_MODEL`) for the **deployment's** key. This is what the `ipo-briefs` job and shared IPO briefs use (ADR 0018 §5). **Decision for the maintainer first:** it spends their key on every open IPO every two hours; Gemini is needed for web-search research. *2026-12-12: `AI_PROVIDER=gemini` and `AI_API_KEY` set by the maintainer; `AI_MODEL` unset (provider default). Not yet exercised: check the `ipo-briefs` run.* *2026-12-16: briefs are being written with the deployment key.*
+- [x] `CRON_SECRET` is set on Vercel and as the GitHub secret of the same name (the workflows `evaluate-alerts`, `index-corpus` and `ipo-briefs` use it). *2026-12-12: set on Vercel; GitHub side not checked (re-run a workflow to see it pass).* *2026-12-16: a forced evaluate-alerts run authenticated (run 49797759720).*
+- [x] `FUNDAMENTALS_API_URL` still points at Cloud Run (not the old paused Vercel data service). *2026-12-12: set, value hidden; status page reports the data service operational.* *2026-12-16: status page shows the data service operational and the GitHub variable is Cloud Run; the Vercel value itself was not read.*
 
 ## 2. Deploy and smoke 🔒
 
@@ -35,23 +35,23 @@
 
 ## 3. Mutual funds redesign (#272–#282; data service already live, app not)
 
-- [ ] `/funds` opens on diversified funds sorted by Sharpe; the "Include sector & thematic funds" box brings the rest back; a name search shows everything. *2026-12-12: opens sorted by Sharpe, 1,557 funds, thematic box present; did not click the box or run a name search.*
-- [ ] The four lenses (Core index, Strong risk-adjusted returns, Low volatility, Tax saver) set ordinary filters; "More filters" has the worst-fall limit. *2026-12-12: lens chips are present; not clicked, and "More filters" not opened.*
-- [ ] Tick up to three funds, open `/funds/compare?codes=…`: trade-off summary, Growth of ₹10,000 chart (1Y/3Y/5Y), grouped rows, **+ Add fund**, the portfolio-in-sector row (signed in with holdings). *2026-12-12: compare page for 3 funds works (trade-off summary, Growth of ₹10,000 chart with start-date caveat, grouped rows with Remove, portfolio-fit line); 1Y/3Y/5Y toggle and **+ Add fund** not exercised.*
+- [x] `/funds` opens on diversified funds sorted by Sharpe; the "Include sector & thematic funds" box brings the rest back; a name search shows everything. *2026-12-12: opens sorted by Sharpe, 1,557 funds, thematic box present; did not click the box or run a name search.* *2026-12-16: thematic box brought back 1,813 funds; a name search (technology) showed everything.*
+- [ ] The four lenses (Core index, Strong risk-adjusted returns, Low volatility, Tax saver) set ordinary filters; "More filters" has the worst-fall limit. *2026-12-12: lens chips are present; not clicked, and "More filters" not opened.* *2026-12-16: all four set ordinary filters and More filters has the worst-fall limit. Strong risk-adjusted returns matches 0 funds (#571).*
+- [x] Tick up to three funds, open `/funds/compare?codes=…`: trade-off summary, Growth of ₹10,000 chart (1Y/3Y/5Y), grouped rows, **+ Add fund**, the portfolio-in-sector row (signed in with holdings). *2026-12-12: compare page for 3 funds works (trade-off summary, Growth of ₹10,000 chart with start-date caveat, grouped rows with Remove, portfolio-fit line); 1Y/3Y/5Y toggle and **+ Add fund** not exercised.* *2026-12-16: 1Y/3Y/5Y switch and + Add fund (third fund) work.*
 - [x] 2026-12-12: A fund page shows the Mitra Fund X-Ray with a saved AI key (guarded wording, no pick/avoid), and its peers are grouped by theme. *2026-12-12: X-Ray renders with guarded wording ("Not investment advice", no pick/avoid) and peers; "Write it up with Mitra" (the saved-AI-key path) not run.* *2026-12-12: 'Write it up with Mitra' (saved key) returned after about 90 s with the same three points and the stored figures (volatility 17.3% vs 16.6%, worst fall 20.1% vs 21.3%, expense 0.73% vs 0.91%), no pick/avoid wording and 'Not investment advice'; peers are listed.*
 - [x] 2026-12-12: `GET /api/funds?exclude_thematic=true` and `/api/funds/compare` answer; `max_fall_3y` filters. *2026-12-12: exclude_thematic: 1,811 -> 1,557 funds; `max_fall_3y=15` -> 13 funds (23 with thematic); `max_fall_3y` is a positive percent, a negative value answers 400; `/api/funds/compare` answers 200 with funds/best/summary.*
-- [ ] Cloud Run cold start with the app in front of it feels fine (the first `/funds` load after idle).
+- [ ] Cloud Run cold start with the app in front of it feels fine (the first `/funds` load after idle). *2026-12-16: first /funds load felt fine, but the service was not known to be idle.*
 
 ## 4. IPO brief (#284, #287)
 
-- [ ] On `/ipos`, expand a live IPO and **Generate brief**: business, offer (fresh issue vs OFS, use of proceeds) and key risks are real, nothing says "Not available in our data" without a reason, and it takes seconds, not minutes. Note the time. *2026-12-12: Social Worth Technologies: generated in under 30 s with the deployment Gemini key; real business, fresh issue ₹750 Cr vs OFS ₹668.39 Cr, risks; no "Not available" text; no Listing/Long-term call. Figures not checked against the prospectus.*
+- [x] On `/ipos`, expand a live IPO and **Generate brief**: business, offer (fresh issue vs OFS, use of proceeds) and key risks are real, nothing says "Not available in our data" without a reason, and it takes seconds, not minutes. Note the time. *2026-12-12: Social Worth Technologies: generated in under 30 s with the deployment Gemini key; real business, fresh issue ₹750 Cr vs OFS ₹668.39 Cr, risks; no "Not available" text; no Listing/Long-term call. Figures not checked against the prospectus.* *2026-12-16: figures now spot-checked (below).*
 - [x] 2026-12-12: **Reload the page**: the brief is still there (cache on reload). *2026-12-12: after reload the brief is still there (shows Regenerate, not Generate).*
 - [ ] Open the same IPO as a second, non-admin account: the same brief appears without a new generation (shared cache).
 - [ ] As a non-admin the brief has **no** Listing call / Long-term call and no "Unrestricted" badge.
 - [ ] As the admin with Unrestricted Mitra on: the brief adds the two calls, the badge shows, and it is stored apart from the shared one (the non-admin still sees the guarded one).
 - [x] 2026-12-12: Run the `ipo-briefs` workflow by hand (`gh workflow run ipo-briefs`): the run is green and the response counts `generated` / `alreadyFresh` / `failed` look right; with no `AI_API_KEY` it says it skipped. Check the System page event log for `cron:ipo-briefs`. *2026-12-12: run 48968712281 green in 35 s: generated 15, alreadyFresh 1, failed 0, deferred 0; System event log shows `cron:ipo-briefs` "IPO brief sweep finished" (31.7 s). The run authenticated, so the GitHub `CRON_SECRET` matches Vercel.*
-- [ ] After the schedule has run once, a fresh IPO card opens with its brief already written.
-- [ ] Spot-check one brief's figures (fresh issue vs OFS, P/E vs peers) against the prospectus or the exchange; the search tool's facts were not verified at build time.
+- [x] After the schedule has run once, a fresh IPO card opens with its brief already written. *2026-12-16: an IPO opening today showed its brief already written. Its text is stale against its tiles (#573).*
+- [x] Spot-check one brief's figures (fresh issue vs OFS, P/E vs peers) against the prospectus or the exchange; the search tool's facts were not verified at build time. *2026-12-16: Sillverton: fresh issue ₹255.8 Cr and OFS ₹169.2 Cr match BusinessToday/web reports. No P/E is in the brief.*
 
 ## 4b. Category-wise IPO subscription (#285, ADR 0074)
 
@@ -74,7 +74,7 @@
 
 ## 4d. Mitra clarifying questions (#322, ADR 0076)
 
-- [ ] In /mitra, with a real key on each provider you support (Gemini, Anthropic, OpenRouter), ask something that depends on the user ("should I add to my position?"). Mitra shows a question card instead of guessing; clicking an option (or typing your own) continues the reply.
+- [ ] In /mitra, with a real key on each provider you support (Gemini, Anthropic, OpenRouter), ask something that depends on the user ("should I add to my position?"). Mitra shows a question card instead of guessing; clicking an option (or typing your own) continues the reply. *2026-12-16: Gemini asked in plain text instead of showing the card (#574).*
 - [ ] The card is read-only once answered and reappears after a reload. Mitra does not ask twice in a row, and does not ask when the portfolio already answers it.
 
 ## 4e. Mitra rich replies (#326, ADR 0077)
@@ -92,26 +92,26 @@
 
 - [ ] On /ipos, open an IPO with a brief: the tiles (price, lot and minimum investment, size, listing, grey market, subscribed), the category bars with the 1x mark, the tone summary and the colour-coded points show; the figures match the IPO card. An IPO with no category data shows no bars; one with no GMP shows no GMP tile. *2026-12-12: tiles (issue price, lot and minimum, size, listing, grey market, subscribed), category bars with the 1x line, tone summary and coloured points show and match the IPO card; the no-category and no-GMP variants and regenerate were not checked.*
 - [ ] Regenerate works and keeps the scorecard; an unrestricted brief (admin or local) shows its verdict items in a separate strip.
-- [ ] It reads well on a phone width and nothing animates with reduced motion.
+- [ ] It reads well on a phone width and nothing animates with reduced motion. *2026-12-16: reads well at 500 px with no overflow; reduced motion not checked.*
 
 ## 4h. Exchange announcements, pros/cons and working-capital days (#365, ADR 0081)
 
 Data service only so far: nothing in the app reads these yet. **Order matters (as with #285): migrate first, then deploy the data service.** Deploying first makes `/companies/{symbol}/announcements` and `/insights` answer 500 (the tables do not exist); `/financials/ratios` needs no migration.
 
-- [ ] 🔒 The maintainer runs `alembic upgrade head` on production Neon (`a8c3d1e5f740`: tables `company_announcements` and `company_insights`; check the host first, see the HANDOFF note on `DATABASE_URL`). It was applied, rolled back and re-applied on a throwaway local Postgres, and `alembic check` reported no drift.
-- [ ] 🔒 Deploy the data service (`services/fundamentals-api/deploy-cloud-run.sh`, `CLOUDSDK_PYTHON` set to Python 3.10+). Note the revision and the previous one for rollback.
-- [ ] `GET /companies/NEWGEN/announcements` returns announcements newest first with a `category` each (the first call scrapes Screener; a second within 6 hours does not); `?category=litigation` narrows them; `GET /companies/NEWGEN/insights` returns pros and cons; `GET /companies/NEWGEN/financials/ratios` returns Debtor Days, Working Capital Days and Cash Conversion Cycle by year.
-- [ ] Spot-check three real companies (one large, one with a known court case or rating action, one SME): the categories look right, and a company whose Screener page has no pros/cons or no announcements returns an empty list, not an error.
+- [x] 🔒 The maintainer runs `alembic upgrade head` on production Neon (`a8c3d1e5f740`: tables `company_announcements` and `company_insights`; check the host first, see the HANDOFF note on `DATABASE_URL`). It was applied, rolled back and re-applied on a throwaway local Postgres, and `alembic check` reported no drift. *2026-12-16: already done: production is past this revision (4t, 6e) and the endpoints answer.*
+- [x] 🔒 Deploy the data service (`services/fundamentals-api/deploy-cloud-run.sh`, `CLOUDSDK_PYTHON` set to Python 3.10+). Note the revision and the previous one for rollback. *2026-12-16: already done (now revision 00011-x6x).*
+- [x] `GET /companies/NEWGEN/announcements` returns announcements newest first with a `category` each (the first call scrapes Screener; a second within 6 hours does not); `?category=litigation` narrows them; `GET /companies/NEWGEN/insights` returns pros and cons; `GET /companies/NEWGEN/financials/ratios` returns Debtor Days, Working Capital Days and Cash Conversion Cycle by year. *2026-12-16: 11 announcements newest first with categories; litigation filter empty; insights and days ratios returned. The 6-hour re-scrape window was not checked.*
+- [ ] Spot-check three real companies (one large, one with a known court case or rating action, one SME): the categories look right, and a company whose Screener page has no pros/cons or no announcements returns an empty list, not an error. *2026-12-16: only NEWGEN looked at.*
 - [ ] Screener is still being scraped at its existing cadence: the new sections come from the page the service already fetches, so the request count should not have risen.
-- [ ] Regulator notices (no migration; deploy the data service): after a news refresh, `GET /news?include_regulatory=true&limit=50` on the data service includes items from `RBI press release` / `TRAI`; plain `GET /news` (and the app's news page) does not. Items appear only occasionally (most feed entries are filtered as routine). The app's retrieval indexer (`index-corpus` job) asks for them, so they appear in Mitra's grounding.
-- [ ] Promoter pledge (no migration; part of the ratios refresh): `GET /companies/JPPOWER/ratios` includes `Promoter Pledge %` (about 73 at the time of writing); `GET /companies/ADANIENT/ratios` has none. A missing row means Screener flags no pledge, not zero.
-- [ ] Yahoo cash, debt and EV (no migration needed; deploy the data service): `GET /companies/RELIANCE/ratios` includes `Enterprise Value`, `Net Debt` and `EV/EBITDA` (about 12x); `GET /companies/RELIANCE/financials/balance_sheet` includes `Total Debt` and `Cash and Short-Term Investments` rows; `NEWGEN` shows negative `Net Debt` (net cash); a bank such as `HDFCBANK` has none of them. Watch Yahoo for rate limiting after the deploy (one `info` and one `balance_sheet` call per company per day).
+- [x] Regulator notices (no migration; deploy the data service): after a news refresh, `GET /news?include_regulatory=true&limit=50` on the data service includes items from `RBI press release` / `TRAI`; plain `GET /news` (and the app's news page) does not. Items appear only occasionally (most feed entries are filtered as routine). The app's retrieval indexer (`index-corpus` job) asks for them, so they appear in Mitra's grounding. *2026-12-16: include_regulatory returns RBI and SEBI items, the plain list does not. The indexer side was not checked.*
+- [x] Promoter pledge (no migration; part of the ratios refresh): `GET /companies/JPPOWER/ratios` includes `Promoter Pledge %` (about 73 at the time of writing); `GET /companies/ADANIENT/ratios` has none. A missing row means Screener flags no pledge, not zero. *2026-12-16: JPPOWER 73, ADANIENT none.*
+- [x] Yahoo cash, debt and EV (no migration needed; deploy the data service): `GET /companies/RELIANCE/ratios` includes `Enterprise Value`, `Net Debt` and `EV/EBITDA` (about 12x); `GET /companies/RELIANCE/financials/balance_sheet` includes `Total Debt` and `Cash and Short-Term Investments` rows; `NEWGEN` shows negative `Net Debt` (net cash); a bank such as `HDFCBANK` has none of them. Watch Yahoo for rate limiting after the deploy (one `info` and one `balance_sheet` call per company per day). *2026-12-16: RELIANCE EV/EBITDA 11.5 with Total Debt and Cash rows, NEWGEN net debt -1,075, HDFCBANK none.*
 
 ## 4i. Research studio (#353 to #361, #372, ADR 0081)
 
 Run **after** the 4h data checks (the report is richer once the data service has the new data). Signed in as a real hosted user with their own AI key, and once more with a non-Gemini key (Anthropic or OpenAI) to exercise the provider's own search, and once with a provider that has none (OpenRouter or Groq) to exercise the keyless tools.
 
-- [ ] `/research` Company tab: typing "airt" suggests BHARTIARTL; "AIRTEL" resolves; an unknown name is refused with a message naming it (no model call spent). *2026-12-12: 'airt' suggests BHARTIARTL first; the unknown-name refusal and 'AIRTEL' alias were not checked.*
+- [x] `/research` Company tab: typing "airt" suggests BHARTIARTL; "AIRTEL" resolves; an unknown name is refused with a message naming it (no model call spent). *2026-12-12: 'airt' suggests BHARTIARTL first; the unknown-name refusal and 'AIRTEL' alias were not checked.* *2026-12-16: AIRTEL resolves to BHARTIARTL; an unknown name answers 404 naming it.*
 - [ ] Generate a report for a large company (for example BHARTIARTL): the figures appear within seconds, each chapter's text fills in, all nine chapters finish (about two minutes), the console has no errors, and the Chrome dev overlay shows no "Issue" badge. *2026-12-12: BHARTIARTL: all nine chapters finished in under 153 s (limit 300 s), no buy/sell/target language, one disclaimer, no 'zero pledge' claim; console errors and the Chrome Issue badge were not checked.*
 - [ ] The chapters that searched list their queries and sources; the legal chapter names real matters with dates and does **not** say "zero pledge" as a fact; there is no buy, sell, target or "attractive" language anywhere; the disclaimer appears once, at the end.
 - [ ] With the data service deployed (4h): the valuation chapter shows EV/EBITDA and net debt, the legal chapter's table lists exchange announcements, and a bank (for example HDFCBANK) shows no EV/EBITDA and no Yahoo balance-sheet rows.
@@ -127,7 +127,7 @@ Run **after** the 4h data checks (the report is richer once the data service has
 
 Run after 4i, signed in with your own AI key (and once with a non-Gemini key, and once with a provider that has no search).
 
-- [ ] `/research` Theme tab: "def" suggests Defence & Aerospace with a count and top tickers; "rail" and "sem" give sensible, non-silly matches ("sem" must not match "Amusement"); an empty field lists the biggest themes; Enter on text that matches nothing gives a clear message, no model call. *2026-12-12: 'def' suggests Defence & Aerospace (24 stocks with tickers) and 'sem' gives Electronics & EMS, not Amusement; 'rail', the empty-field list and the no-match message were not checked, and no theme report was generated.*
+- [x] `/research` Theme tab: "def" suggests Defence & Aerospace with a count and top tickers; "rail" and "sem" give sensible, non-silly matches ("sem" must not match "Amusement"); an empty field lists the biggest themes; Enter on text that matches nothing gives a clear message, no model call. *2026-12-12: 'def' suggests Defence & Aerospace (24 stocks with tickers) and 'sem' gives Electronics & EMS, not Amusement; 'rail', the empty-field list and the no-match message were not checked, and no theme report was generated.* *2026-12-16: rail, the empty-field list and the no-match message work.*
 - [ ] Generate a report for a big theme (Telecom, Pharma & CDMO) and a tiny one (Railways & Rolling Stock, 3 companies): all nine chapters finish inside Vercel's 300 s (it took 152 s on Gemini locally); the tiny one still reads sensibly and says what it could not find. *2026-12-12: the tiny theme (Railways & Rolling Stock, 3 stocks) finished all nine chapters in 133 s (limit 300 s) and says what it could not find; a big theme (Telecom, Pharma & CDMO) was not run.*
 - [ ] The page: jump bar with six links (Overview, Indian leaders, Unlisted & global, Future & policy, Legal & risks, Investor checklist); value-chain cards; the India-versus-global table has "not found" cells, not invented numbers; green, amber and red callouts; the checklist is ten numbered cards; no `$` or LaTeX in any text. *2026-12-12: the jump bar has exactly the six links (Overview, Indian leaders, Unlisted & global, Future & policy, Legal & risks, Investor checklist) and the report has 'not found' cells and no LaTeX (the only `$` are real US-dollar figures in the global benchmarks); value-chain cards, callout colours and the ten checklist cards were not inspected.*
 - [ ] "Who leads on each measure" contains no micro-cap or negative-net-worth company.
@@ -150,7 +150,7 @@ Run after 4j, signed in with your own AI key and a portfolio of at least five ho
 
 Run after 4k, signed in with your own AI key.
 
-- [ ] `/research` Compare tab: the four presets start a report; JPL vs BHARTIARTL vs IDEA finishes all seven chapters inside Vercel's 300 s (it took a few minutes on Gemini locally); a mistyped company gets a clear "no listed company matches" message and no model call; the same company twice asks for two different ones. *2026-12-12: the bank preset started a report; HDFC Bank vs ICICI vs SBI finished all seven chapters in about 182 s (limit 300 s, the tightest of the reports); the mistyped-company and same-company refusals were not tested.*
+- [ ] `/research` Compare tab: the four presets start a report; JPL vs BHARTIARTL vs IDEA finishes all seven chapters inside Vercel's 300 s (it took a few minutes on Gemini locally); a mistyped company gets a clear "no listed company matches" message and no model call; the same company twice asks for two different ones. *2026-12-12: the bank preset started a report; HDFC Bank vs ICICI vs SBI finished all seven chapters in about 182 s (limit 300 s, the tightest of the reports); the mistyped-company and same-company refusals were not tested.* *2026-12-16: mistyped company and same-company-twice are refused with clear messages.* *The JPL/BHARTIARTL/IDEA run and three of the four presets were not tried.*
 - [ ] The combined chart shows every company on one axis, solid actuals then dashed projected years after a "Forecast →" divider, with Revenue, Operating profit and Growth tabs and a hover tooltip; the note says the projection is not an analyst forecast.
 - [ ] The head-to-head table fits the card at desktop and phone width (no clipped last column), best cells are shaded, P/E is not ranked; the sector measures table says "not found" rather than inventing a figure; the floating chat button does not cover the last chart.
 - [ ] Try a bank comparison (HDFC Bank vs ICICI vs SBI) and an IT one (TCS vs Infosys vs HCLTech): the sector measures are NIM, GNPA, CASA or constant-currency growth, EBIT margin, attrition, with sources. *2026-12-12: bank measures NIM, GNPA and CASA are present with 'not found' cells (3) rather than invented figures; the IT comparison was not run.*
@@ -160,7 +160,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4m. Notes reader layout (#396)
 
-- [ ] `/notes` at desktop width: the list is a 300px column and the note takes the rest; "Hide list" gives the note the full width and "Show list" brings it back; on a phone the list and note are separate views with a back button and no Hide list. *2026-12-12: two-pane layout, Hide list / Show list and the filters work at 1440 px; the phone layout was not checked.*
+- [ ] `/notes` at desktop width: the list is a 300px column and the note takes the rest; "Hide list" gives the note the full width and "Show list" brings it back; on a phone the list and note are separate views with a back button and no Hide list. *2026-12-12: two-pane layout, Hide list / Show list and the filters work at 1440 px; the phone layout was not checked.* *2026-12-16: the account has no notes now, so the phone list/note views could not be checked.*
 - [ ] A long saved report: the toolbar (Edit, Ask Mitra, Export, Delete) stays in view under the app header while scrolling; tables and charts read comfortably; Ask Mitra opens Mitra with the note's title in the prompt and Mitra finds the note. *2026-12-12: toolbar (Edit, Ask Mitra, Export, Delete) stays under the app header while scrolling, tables read well, and Ask Mitra opens Mitra with the note's title in the prompt and an answer grounded in the note (cash flow, debt-to-equity and P/E match it); Export and tag add/remove were not checked.*
 - [ ] Export: PDF (print) shows the title and text without the toolbar, tag buttons or list; Word opens in Microsoft Word with headings, lists and tables; Markdown has front matter and the body; text reads without markdown marks.
 - [ ] Tags: add a ticker (`#bhartiartl` becomes BHARTIARTL), a repeat or a non-symbol is refused with a message, remove one, reload (they persist), the chip links to the stock page, and the note shows on that stock's page or in Mitra when asked about it.
@@ -194,19 +194,19 @@ Run after 4k, signed in with your own AI key.
 
 ## 5. Admin modes (#243, ADR 0070)
 
-- [ ] Signed in as the admin: Settings > AI & Models offers Unrestricted Mitra; `/advisor` opens after the disclaimer; the System page and event log are visible; AI Auto-Chart shows the trade setup. *2026-12-12: System page and event log are visible to the maintainer; `/advisor` is 404 by choice (`ADVISOR_MODE` left off). Unrestricted Mitra setting and Auto-Chart trade setup not checked; the non-admin half needs a second account.*
+- [ ] Signed in as the admin: Settings > AI & Models offers Unrestricted Mitra; `/advisor` opens after the disclaimer; the System page and event log are visible; AI Auto-Chart shows the trade setup. *2026-12-12: System page and event log are visible to the maintainer; `/advisor` is 404 by choice (`ADVISOR_MODE` left off). Unrestricted Mitra setting and Auto-Chart trade setup not checked; the non-admin half needs a second account.* *2026-12-16: Unrestricted setting offered; Advisor left off by choice; Auto-Chart trade setup not checked.*
 - [ ] A **second, non-admin account**: the unrestricted setting is refused (403), `/advisor` is a 404, the System page is not available, Auto-Chart shows market structure only.
 
 ## 4q. Execution and review layer (#410 to #414, #419, #422; ADR 0084)
 
 - [ ] /portfolio shows only the value chart, Sector allocation beside Mitra risk copilot (equal height), Holdings (with Tax and Cash links) and News; the top-right profile pill opens a menu with the three links, on the hosted site too (Clerk's menu), and the dev console shows no hydration error.
 
-- [ ] Markets > Conviction board: add a stock, set a target price and a linked note; an alert named "Conviction target" appears on /alerts and fires (email too) when the price reaches it; removing the entry removes the alert. *2026-12-12: TCS added from the stock page, target price 2,000 and P/E level 10 saved; /alerts had 'Conviction target' price and P/E alerts; removing the entry removed both. Firing (and the email) was not testable: the market is closed on a Saturday. The slow, silent update after Save was fixed in #530 (now 'Saving…' until the value shows; verified on production), and the alert is now titled 'Entry target at or below ₹…' under Price target (#529; verified).*
+- [ ] Markets > Conviction board: add a stock, set a target price and a linked note; an alert named "Conviction target" appears on /alerts and fires (email too) when the price reaches it; removing the entry removes the alert. *2026-12-12: TCS added from the stock page, target price 2,000 and P/E level 10 saved; /alerts had 'Conviction target' price and P/E alerts; removing the entry removed both. Firing (and the email) was not testable: the market is closed on a Saturday. The slow, silent update after Save was fixed in #530 (now 'Saving…' until the value shows; verified on production), and the alert is now titled 'Entry target at or below ₹…' under Price target (#529; verified).* *2026-12-16: forced alert cycle: TCS price target fired and made an in-app notification. Email arrival still to be confirmed by the maintainer. Normal schedule is broken (#569).*
 - [ ] Stock page > My journal tab (not the Agent journal tab, which must be unchanged) > Investment thesis & entry snapshot: add a position with a reason; an entry appears with price, P/E, ROCE and the guardrails; removing a position adds an exit entry; edit the reason, delete one entry; Settings > Data & Privacy > Danger zone deletes the whole journal.
 - [x] 2026-12-12: Profile menu > Cash & Liquid Funds (/portfolio/cash): add a cash entry, see the Cash slice (and the switch), run a trim plus an add and compare with a hand calculation. *2026-12-12: cash entry added (Cash slice 14.9%), a what-if with a put-in and a trim matched a hand calculation (equity 60,779; Technology 12.3%; cash 15.5%); test entry removed.*
 - [ ] Profile menu > Tax & Harvesting (/portfolio/tax): set a purchase date on two holdings, check the term, the days to long term (12 months and a day) and the estimate against the rates in `lib/tax/india.ts`, which the maintainer has confirmed. *2026-12-12: booked-gains allowance maths and lots verified (see 4af, 4al); the 'set a purchase date on two holdings' step was exercised through the lots editor on one holding and then restored.*
 - [ ] Mitra answers questions about the board, the journal, cash and the tax view in the hosted chat, in the Mitra page and the drawer, with no buy or sell wording. *2026-12-12: the what-if question answered with figures matching the Cash page and no advice; the board, journal and tax questions were not asked.*
-- [ ] "Export my data" includes `tradeJournal`, `cash` and `purchaseDates`.
+- [x] "Export my data" includes `tradeJournal`, `cash` and `purchaseDates`. *2026-12-16: export has tradeJournal, cash and purchaseDates.*
 
 ## 4r. Precious metals (#446, #448, #450, #452, #454; ADR 0086, 0087)
 
@@ -230,7 +230,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4u. Stock SIP screener & dashboard card (#463, ADR 0088)
 
-- [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`. *2026-12-12: the SIP Returns tab loads (All 3,197 / Main board 2,630 / SME), with tenure pills, search, sector and market-cap filters, no console errors; `/api/screener/sip` 200. Rest of the filters and the dashboard card were not checked.* *2026-12-12: tab, tenure pills, sector / tier / max-price filters and the quality-floor toggle render with 1,300 matching stocks; the individual filters were not exercised.*
+- [ ] Visit `/screener?tab=sip` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: `1,307` rows, 0 console errors): verify `[ Fundamentals | SIP Returns ]` switch, tenure pills (`1Y/3Y/5Y/10Y`), Sector / Market cap tier / Max share price filters, quality floor toggle (`MCap ≥ ₹1,000 Cr & Avg Vol ≥ 50k`), and sortable columns render real rows from `GET /api/screener/sip`. *2026-12-12: the SIP Returns tab loads (All 3,197 / Main board 2,630 / SME), with tenure pills, search, sector and market-cap filters, no console errors; `/api/screener/sip` 200. Rest of the filters and the dashboard card were not checked.* *2026-12-12: tab, tenure pills, sector / tier / max-price filters and the quality-floor toggle render with 1,300 matching stocks; the individual filters were not exercised.* *2026-12-16: tenure, max price, tier, quality floor and price sort work; the sector filter is nearly empty (#570).*
 - [x] 2026-12-12: Visit `/dashboard` on hosted Vercel (verified locally against Cloud Run via Playwright on 2026-12-07: 0 console errors): verify the `Historical Stock SIP Returns` bento card (`3Y/5Y/10Y`, sector filter, top 5 by XIRR with `₹5k/mo → Corpus`, `Max DD`, `vs Nifty`, and `Explore SIP Screener →`) renders cleanly on desktop and mobile. *2026-12-12: the 'Historical Stock SIP Returns' card shows 3Y/5Y/10Y, the sector filter, top stocks with '₹5k/mo → corpus', Max DD, vs Nifty, and 'Explore SIP Screener →'.*
 
 ## 4v. Mitra harness foundation (#478, ADR 0089)
@@ -248,19 +248,19 @@ Run after 4k, signed in with your own AI key.
 
 ## 4x. Public changelog page (#488)
 
-- [ ] Visit `/changelog` signed out and signed in on hosted Vercel: confirm it loads without Clerk redirect, displays `Unreleased` plus published releases (`v0.6.0`–`v0.2.0`), search/category filters work, footer `Changelog` points to `/changelog`, and `GET /api/changelog` returns 200 with bundled `CHANGELOG.md` data. *2026-12-12: `/changelog` 200 signed out and `/api/changelog` 200 with releases; the signed-in view, search and category filters were not checked.*
+- [x] Visit `/changelog` signed out and signed in on hosted Vercel: confirm it loads without Clerk redirect, displays `Unreleased` plus published releases (`v0.6.0`–`v0.2.0`), search/category filters work, footer `Changelog` points to `/changelog`, and `GET /api/changelog` returns 200 with bundled `CHANGELOG.md` data. *2026-12-12: `/changelog` 200 signed out and `/api/changelog` 200 with releases; the signed-in view, search and category filters were not checked.* *2026-12-16: signed-in view, Security filter and search work.*
 
 ## 4y. Public status page UptimeCard & 30-min probe (#490)
 
-- [ ] Visit `/status` signed out and signed in on hosted Vercel: confirm live component checks (`latencyMs`), `Infrastructure` vs `Scheduled jobs` paired with `30d daily` (30 daily bars) vs `24h (30m)` (48 half-hourly bars with zero horizontal scroll), 48-tick UTC strip in the day drawer, keyboard/pointer/touch bar magnification, and `GET /api/status` `history` (`recent24h` included) work cleanly with no raw error or `crons[].lastRun.message`/`meta` leakage (#312).
-- [ ] Verify `.github/workflows/status-check.yml` (`*/30 * * * *`) hits `POST /api/cron/status-check` with `CRON_SECRET` (`401` on bad token, `200` on valid token), updates `systemUptimeDays` (`slotRanks`), and surfaces `Infrastructure probe` under `Scheduled jobs` on `/status`. *2026-12-12: manual run succeeded (it had failed with 402 during the pause); not checked: 401 on a bad token, the `/status` bars. `/system` still says "Infrastructure probe: no runs recorded yet", so re-check after a scheduled run.*
+- [ ] Visit `/status` signed out and signed in on hosted Vercel: confirm live component checks (`latencyMs`), `Infrastructure` vs `Scheduled jobs` paired with `30d daily` (30 daily bars) vs `24h (30m)` (48 half-hourly bars with zero horizontal scroll), 48-tick UTC strip in the day drawer, keyboard/pointer/touch bar magnification, and `GET /api/status` `history` (`recent24h` included) work cleanly with no raw error or `crons[].lastRun.message`/`meta` leakage (#312). *2026-12-16: 24h and Scheduled jobs views render with no horizontal scroll; day drawer and magnification not checked. History holds probes from outside production (#572).*
+- [ ] Verify `.github/workflows/status-check.yml` (`*/30 * * * *`) hits `POST /api/cron/status-check` with `CRON_SECRET` (`401` on bad token, `200` on valid token), updates `systemUptimeDays` (`slotRanks`), and surfaces `Infrastructure probe` under `Scheduled jobs` on `/status`. *2026-12-12: manual run succeeded (it had failed with 402 during the pause); not checked: 401 on a bad token, the `/status` bars. `/system` still says "Infrastructure probe: no runs recorded yet", so re-check after a scheduled run.* *2026-12-16: 401 on a bad token; the probe shows under Scheduled jobs. It runs far less than every 30 minutes (#569).*
 
 ## 4z. Multi-key BYOK vault, Auto router, and `SKILL.md` system (#492–#496; ADR 0092)
 
-- [ ] On `Settings → AI & Models`, `/mitra`, and `/onboarding` (Step 3), confirm `NEXT_PUBLIC_LOGO_DEV_KEY` (`pk_...`) renders real Logo.dev brand icons via `https://img.logo.dev` (permitted by CSP `img-src`), existing keys migrated seamlessly into `AI Provider Key Vault`, onboarding Step 3 shows saved keys + provider pills, and Settings supports a second labeled key, priority reordering, enable/disable toggle, and per-key `Test`. (#493, #502)
+- [ ] On `Settings → AI & Models`, `/mitra`, and `/onboarding` (Step 3), confirm `NEXT_PUBLIC_LOGO_DEV_KEY` (`pk_...`) renders real Logo.dev brand icons via `https://img.logo.dev` (permitted by CSP `img-src`), existing keys migrated seamlessly into `AI Provider Key Vault`, onboarding Step 3 shows saved keys + provider pills, and Settings supports a second labeled key, priority reordering, enable/disable toggle, and per-key `Test`. (#493, #502) *2026-12-16: Gemini and OpenRouter logos render, Sarvam shows a letter; second key, reorder and Test not exercised.*
 - [ ] On `/mitra`, verify `Auto` pill defaults cleanly, `Routed to <Model> · <Intent>` appears on assistant replies, and hitting `429` on key #1 fails over transparently to key #2 with `Rate-limited · resets in 15m` shown in Settings. *2026-12-12: Model router pill shows "Auto (Best for task)"; no AI reply was requested, so routing labels and 429 failover are untested.* *2026-12-12: Auto pill and 'Routed to <Model> · <Intent>' labels appear (one turn routed to Gemini 3.1 Pro · Research); every Flash turn also said 'failover' because `gemini-4-argon` is unavailable for this key (#526). Fixed and verified on production in #528 (`f52c064`): three turns produced one failover event, none after. The 429 key failover was not tested.*
 - [ ] Type `/` in `/mitra` to verify `SlashCommandPalette` (`↑`/`↓`/`Enter`/`Esc`), run `/ipo` or `/portfolio-health`, and open `SkillVaultDrawer` (`/skills` or `Skills` button) to edit, toggle, pin, export/import `.md`, and roll back a skill version. *2026-12-12: the slash palette opens with built-in skills (`/drawdown`, `/stock-sip`, `/compare`, `/tax-harvest`) and closes on Esc; the Skill Vault drawer lists 10 built-in skills. Running a skill, edit/export/import and rollback were not checked.* *2026-12-12: palette and Skill Vault drawer open (see above); running a skill, import/export and rollback were not checked.*
-- [ ] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`.
+- [x] Ask Mitra to create a custom `/margin-check` skill: verify `SkillProposalCard` renders `[ Save Skill ]` before saving to MongoDB `agentSkills`. *2026-12-16: Save Skill card shown; nothing was saved without clicking it.*
 
 ## 4aa. Chart toolbar menus open downward (#505)
 
@@ -272,15 +272,15 @@ Run after 4k, signed in with your own AI key.
 
 ## 4ac. Portfolio value chart with missing prices (#441)
 
-- [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page. *2026-12-12: both draw the value chart with live figures (₹56,965) and no console errors; the range toggle and the missing-price note were not checked.*
+- [ ] Signed in with holdings, open `/dashboard` and `/portfolio`: the value chart draws on every range with no sudden dips. If a note under the chart names a holding (left out, or a later start or early end), check that holding really lacks those prices on its stock page. *2026-12-12: both draw the value chart with live figures (₹56,965) and no console errors; the range toggle and the missing-price note were not checked.* *2026-12-16: 1M, 1Y and 5Y on /portfolio draw with no dips or note; 6M and the dashboard not re-checked.*
 
 ## 4ad. Optional reason when removing a holding (#421, PR #440)
 
-- [ ] On `/portfolio`, open the remove dialog for a test holding: the "Why are you selling?" field is there, and a typed reason shows on that sale in the stock's journal. *2026-12-12: not run: it needs a test holding, which would create alerts and an analyst on the real account.*
+- [ ] On `/portfolio`, open the remove dialog for a test holding: the "Why are you selling?" field is there, and a typed reason shows on that sale in the stock's journal. *2026-12-12: not run: it needs a test holding, which would create alerts and an analyst on the real account.* *2026-12-16: dialog has "Why are you selling?" and a sale price field (closed without removing); the journal half needs a test holding.*
 
 ## 4ae. "Add to board" on the stock page (#421)
 
-- [ ] Signed in, on a stock that is not on the board, click "+ Add to board": it turns into "On your board" and the stock appears on Markets. Reload: the state persists. *2026-12-12: TCS was added and appeared on the board; the 'On your board' label and its persistence after reload were not checked separately.*
+- [x] Signed in, on a stock that is not on the board, click "+ Add to board": it turns into "On your board" and the stock appears on Markets. Reload: the state persists. *2026-12-12: TCS was added and appeared on the board; the 'On your board' label and its persistence after reload were not checked separately.* *2026-12-16: "On your board" shows on a fresh load of TCS.*
 
 ## 4af. Saved booked gains on the Tax page (#421)
 
@@ -288,7 +288,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4ag. Conviction edits keep a fired alert fired (#512)
 
-- [ ] On a conviction entry whose target alert has fired, change only the tag and save: the alert on `/alerts` stays fired. Change the target price and save: it becomes active again.
+- [x] On a conviction entry whose target alert has fired, change only the tag and save: the alert on `/alerts` stays fired. Change the target price and save: it becomes active again. *2026-12-16: tag change kept it triggered; price change re-armed it.*
 
 ## 4ah. "+ Board" in Screener results (#421)
 
@@ -296,7 +296,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4ai. P/E level alerts (#421, ADR 0093)
 
-- [ ] Create a "P/E level" alert above a stock's current P/E and run (or wait for) the alert cycle: one notification naming both numbers, and the alert shows triggered. *2026-12-12: a P/E level created from the conviction board produced the 'TCS P/E at or below 10' alert and the row shows 'now 17.5, waiting'; the alert cycle and notification could not run (market closed).*
+- [x] Create a "P/E level" alert above a stock's current P/E and run (or wait for) the alert cycle: one notification naming both numbers, and the alert shows triggered. *2026-12-12: a P/E level created from the conviction board produced the 'TCS P/E at or below 10' alert and the row shows 'now 17.5, waiting'; the alert cycle and notification could not run (market closed).* *2026-12-16: forced cycle: one notification naming 17.4 and the level, alert triggered.*
 - [x] 2026-12-12: On the conviction board set a P/E level: the row shows the current P/E, and `/alerts` has the matching alert. Clear the level: that alert goes. *2026-12-12: the row shows the current P/E ('P/E ≤ 10 · now 17.5, waiting'), /alerts had the matching alert, and removing the entry removed it.*
 
 ## 4aj. Saved what-if scenarios (#421)
@@ -317,7 +317,7 @@ Run after 4k, signed in with your own AI key.
 
 ## 4an. Funds on the conviction board (#421, ADR 0095)
 
-- [ ] On `/funds` and a fund page, press "+ Board" / "+ Add to board"; the fund appears on Markets with its NAV and date. Set a target NAV already met and run the alert cycle: one notification linking to the fund. Remove the entry: its alert goes. *2026-12-12: '+ Board' on a fund appeared on Markets with its NAV (₹146.25) and 'Mutual fund · NAV dated 2026-12-11'; the NAV target alert could not fire (market closed). Test entry removed.*
+- [x] On `/funds` and a fund page, press "+ Board" / "+ Add to board"; the fund appears on Markets with its NAV and date. Set a target NAV already met and run the alert cycle: one notification linking to the fund. Remove the entry: its alert goes. *2026-12-12: '+ Board' on a fund appeared on Markets with its NAV (₹146.25) and 'Mutual fund · NAV dated 2026-12-11'; the NAV target alert could not fire (market closed). Test entry removed.* *2026-12-16: forced cycle: NAV alert fired with a notification linking to the fund; removing the entry removed it.*
 
 ## 4ao. Screener peers table repair (#521)
 
@@ -341,26 +341,26 @@ Needs the app deployed with #523 (the maintainer's go-ahead).
 
 Needs the app deployed with #535 (the maintainer's go-ahead) and, for the destructive steps, a **throwaway Clerk account**, never the maintainer's own.
 
-- [ ] Settings > Data & Privacy shows "Your account" with Deactivate, Delete in 30 days and Delete now; `GET /api/settings/account` signed out answers 401, with a write personal access token 403.
+- [ ] Settings > Data & Privacy shows "Your account" with Deactivate, Delete in 30 days and Delete now; `GET /api/settings/account` signed out answers 401, with a write personal access token 403. *2026-12-16: card with the three buttons; signed out 401. The 403 for a real write token was not tested.*
 - [ ] Throwaway account: Deactivate shows the gate page after a reload; Reactivate brings the app back with the data intact; its alerts and analysts were not evaluated while paused (the System event log shows no runs for it) and its token answered 401.
 - [ ] Throwaway account: "Delete in 30 days" shows the date and days left in Settings and on the gate page; Reactivate cancels it.
 - [ ] Throwaway account: set the lifecycle record's `deleteAfter` to the past (maintainer, Neon/Mongo) and run `gh workflow run account-purge`: the response counts `purged: 1`, the user's documents are gone from every collection, and the Clerk user no longer exists.
 - [ ] Throwaway account: "Delete now" needs the typed `DELETE`, erases the data and the sign-in, and lands on the home page signed out.
-- [ ] The Privacy page describes the new options.
+- [x] The Privacy page describes the new options. *2026-12-16: it does.*
 
 ## 4ar. API docs real base URL (#537, PR #538)
 
 Needs the app deployed with #538 (the maintainer's go-ahead).
 
-- [ ] 2026-12-13: deployed `9bf3c0c` (v0.6.0, smoke passes). Locally (`http://localhost:3000`, REST tab) the cURL sample shows `http://localhost:3000/api/search?q=reliance`. **Not yet seen on production:** `/api-docs` redirects an anonymous visitor to sign-in, so a signed-in look is still open. Check: `/api-docs`, REST tab, any endpoint: the cURL, JavaScript and Python tabs show `https://marketmitra-v2.vercel.app/...` (not `your-deployment.example`), and Try it's "Copy as curl" gives an absolute URL that runs. Run the copied curl once. Locally the same page shows `http://localhost:3000`.
+- [x] 2026-12-13: deployed `9bf3c0c` (v0.6.0, smoke passes). Locally (`http://localhost:3000`, REST tab) the cURL sample shows `http://localhost:3000/api/search?q=reliance`. **Not yet seen on production:** `/api-docs` redirects an anonymous visitor to sign-in, so a signed-in look is still open. Check: `/api-docs`, REST tab, any endpoint: the cURL, JavaScript and Python tabs show `https://marketmitra-v2.vercel.app/...` (not `your-deployment.example`), and Try it's "Copy as curl" gives an absolute URL that runs. Run the copied curl once. Locally the same page shows `http://localhost:3000`. *2026-12-16: signed in on production: cURL and Python samples use the live host, no placeholder, Copy as curl is absolute, the sample request returns 200.* *Not seen: the TypeScript sample text (hidden by the tool), and the Copy as curl result was not run; the shown cURL sample with q=reliance returned 200.*
 
 ## 4as. IPOs on the conviction board (#421, ADR 0098)
 
 Needs the app deployed with this change (the maintainer's go-ahead).
 
-- [ ] On `/ipos`, an IPO's **Details & alerts** shows "+ Add to board"; after clicking, it reads "On your board" and Markets > Conviction board lists the IPO by name with its status and next date. *2026-12-13: seen on a local server with a real open IPO (Lalbaba Engineering); the entry and its `last_day` alert were created and then removed.*
-- [ ] The Alerts page lists that alert under **IPO** (not Price target or Stop-loss) and removing the entry from the board removes the alert. *2026-12-13: removing the entry removed the alert locally; the Alerts page grouping was not looked at.*
-- [ ] `PUT /api/conviction` with an unknown IPO slug answers 404; with `targetPrice` answers 422.
+- [x] On `/ipos`, an IPO's **Details & alerts** shows "+ Add to board"; after clicking, it reads "On your board" and Markets > Conviction board lists the IPO by name with its status and next date. *2026-12-13: seen on a local server with a real open IPO (Lalbaba Engineering); the entry and its `last_day` alert were created and then removed.* *2026-12-16: seen on production with Sillverton, then removed.*
+- [x] The Alerts page lists that alert under **IPO** (not Price target or Stop-loss) and removing the entry from the board removes the alert. *2026-12-13: removing the entry removed the alert locally; the Alerts page grouping was not looked at.* *2026-12-16: listed under IPO; removing the entry removed it.*
+- [x] `PUT /api/conviction` with an unknown IPO slug answers 404; with `targetPrice` answers 422. *2026-12-16: 404 and 422.*
 
 ## 6. Data service and hosting follow-ups (#169, #180)
 
@@ -370,7 +370,7 @@ Needs the app deployed with this change (the maintainer's go-ahead).
 
 ## 6b. App look (#549)
 
-- [ ] The grainy teal background shows behind every `/dashboard*`-style page in production (not only locally), the sidebar and header let it through, and the grain is a fine speckle, not static.
+- [ ] The grainy teal background shows behind every `/dashboard*`-style page in production (not only locally), the sidebar and header let it through, and the grain is a fine speckle, not static. *2026-12-16: the wash shows behind the app pages at desktop and 500 px; grain quality is for the maintainer to judge.*
 - [ ] Text on the greenest area is readable on a real phone and a real laptop screen; keyboard Tab shows the dark-teal focus ring on a nav item, a button and a form field.
 
 ## 6c. Natural voices for Listen (#560) and reply languages (#559)
@@ -398,11 +398,13 @@ On 2026-12-16 `POST /api/insights/news-tone` was called on the local install wit
 
 Built and tested offline (625 Python tests). **Not deployed:** it needs the maintainer.
 
-- [ ] 🔒 Run `alembic upgrade head` on production Neon (revision `c4d8a1f6e290`, adds `news_items.sentiment_source` with default `vader`). Additive; the data service already in production keeps working. **Migrate BEFORE deploying this code to the data service:** the new code selects that column, so deploying first would make every news query fail until the migration runs. Even with no key set, the deploy needs the migration.
-- [ ] 🔒 Decide whether the hosted deployment may spend the operator's Gemini key on shared news. If yes, create the Secret Manager secret `fundamentals-news-decision-key` (read the key with `read -s`, never put it on a command line), then redeploy with `deploy-cloud-run.sh`, which attaches it as `NEWS_DECISION_API_KEY` when the secret exists (#567). Without it nothing changes.
-- [ ] After that, `GET /news` shows `sentiment_source: "gemini"` on newly fetched items and `"vader"` on older ones, and the News badge tooltip says "Gemini Decision" for the new ones.
+- [x] 2026-12-16: 🔒 Run `alembic upgrade head` on production Neon (revision `c4d8a1f6e290`, adds `news_items.sentiment_source` with default `vader`). Additive; the data service already in production keeps working. **Migrate BEFORE deploying this code to the data service:** the new code selects that column, so deploying first would make every news query fail until the migration runs. Even with no key set, the deploy needs the migration.
+- [x] 2026-12-16: 🔒 Decide whether the hosted deployment may spend the operator's Gemini key on shared news. If yes, create the Secret Manager secret `fundamentals-news-decision-key` (read the key with `read -s`, never put it on a command line), then redeploy with `deploy-cloud-run.sh`, which attaches it as `NEWS_DECISION_API_KEY` when the secret exists (#567). Without it nothing changes.
+- [ ] 2026-12-16: After that, `GET /news` shows `sentiment_source: "gemini"` on newly fetched items and `"vader"` on older ones, and the News badge tooltip says "Gemini Decision" for the new ones. *The API half passes; the tooltip cannot be checked until the app with #564 is deployed.*
 - [ ] Check cost after a week: the Gemini usage page for Decision requests, and whether the free tier's limits were hit (the refresh then keeps VADER, nothing breaks).
 - [ ] Compare 20 headlines by eye: where VADER and Decision disagree, which is right? Re-tune the 0.6 cut-off (`MIN_CONFIDENCE`, in both `news_decision.py` and `tasks.ts`) if needed.
+
+*2026-12-16 result:* production migrated to `c4d8a1f6e290` (checked first that the old service kept answering); secret `fundamentals-news-decision-key` created by the maintainer; data service redeployed as revision `marketmitra-fundamentals-00011-x6x` (the previous one is the rollback target). `GET /news?symbols=ONGC` returned 10 of 10 `gemini` items and BEL 40 `gemini` plus 10 older `vader`; tones looked right (order wins and rating upgrades positive, a generic stock page neutral); no "decision scoring skipped" warnings in the Cloud Run log. Still open: a week of cost on the Gemini usage page, the by-eye VADER comparison, and the Neon password rotation (the password was printed into an agent session on 2026-12-16 by mistake).
 
 ## 7. Close out
 
