@@ -1,5 +1,6 @@
 'use client';
 
+import { preloadUniverse } from '@/lib/search/client';
 import Link from 'next/link';
 import { useState } from 'react';
 import { isHosted } from '@/lib/deployment-mode';
@@ -49,7 +50,10 @@ export function AppHeader({ onToggleMask }: AppHeaderProps) {
                 onKeyDown={handleKeyDown}
                 aria-label="Search stocks or indices"
                 autoComplete="off"
-                onFocus={() => setFocused(true)}
+                onFocus={() => {
+                  void preloadUniverse();
+                  setFocused(true);
+                }}
                 onBlur={() => setFocused(false)}
                 placeholder="Search stocks, ISIN or indices"
                 className={styles.searchInput}

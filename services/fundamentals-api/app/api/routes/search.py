@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
-from app.services.search_service import ensure_company_master_populated, search
+from app.services.search_service import ensure_company_master_populated, search, universe
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -25,3 +25,9 @@ async def search_symbols(
     await ensure_company_master_populated(session)
     results = await search(session, q)
     return [SearchResultOut(**r) for r in results]
+
+
+@router.get("/universe")
+async def search_universe(session: AsyncSession = Depends(get_db)) -> dict:
+    await ensure_company_master_populated(session)
+    return await universe(session)

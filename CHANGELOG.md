@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The screener and SIP sector filter fills again: Screener stopped showing a sector, so its broad industry is used. (#570)
 - Price, stop-loss, drawdown, big-move and 52-week alert emails now use the designed alert email instead of a plain one.
 
+### Changed
+
+- Stock search now answers as you type: the company list is loaded once and searched in your browser (#597).
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

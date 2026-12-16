@@ -1,5 +1,6 @@
 'use client';
 
+import { searchSymbolsClient } from '@/lib/search/client';
 import { useEffect, useState } from 'react';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 
@@ -16,8 +17,7 @@ export function useTickerSearch(query: string) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : []))
+      searchSymbolsClient(trimmed, controller.signal)
         .then((data: SearchResultOut[]) => setResults(data.filter((r) => r.type === 'company')))
         .catch(() => undefined)
         .finally(() => setLoading(false));

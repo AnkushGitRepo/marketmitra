@@ -1,5 +1,6 @@
 'use client';
 
+import { searchSymbolsClient } from '@/lib/search/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
@@ -58,8 +59,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setSearchLoading(true);
-      fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`, { signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : []))
+      searchSymbolsClient(trimmedQuery, controller.signal)
         .then((data: SearchResultOut[]) => setResults(data.filter((r) => r.type === 'company')))
         .catch(() => {})
         .finally(() => setSearchLoading(false));

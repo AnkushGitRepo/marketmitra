@@ -1,12 +1,12 @@
 'use client';
 
+import { searchSymbolsClient } from '@/lib/search/client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { SearchResultOut } from './fundamentalsApi';
 
-// Search is served from an in-memory index, so a short debounce keeps the
-// dropdown feeling instant without a request per keystroke.
-const DEBOUNCE_MS = 120;
+// Ranking is local once the list is loaded (#597), so the debounce only has to absorb fast typing.
+const DEBOUNCE_MS = 40;
 
 export function useSymbolSearch() {
   const router = useRouter();
@@ -29,8 +29,7 @@ export function useSymbolSearch() {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`, { signal: controller.signal })
-        .then((res) => (res.ok ? res.json() : []))
+      searchSymbolsClient(trimmedQuery, controller.signal)
         .then((data: SearchResultOut[]) => {
           setResults(data);
           setActiveIndex(-1);
