@@ -5638,7 +5638,33 @@
                           "en-IN",
                           "en-US",
                           "en-GB",
-                          "hi-IN"
+                          "hi-IN",
+                          "ta-IN",
+                          "te-IN",
+                          "bn-IN",
+                          "mr-IN",
+                          "gu-IN",
+                          "kn-IN",
+                          "ml-IN",
+                          "pa-IN"
+                        ]
+                      },
+                      "replyLanguage": {
+                        "type": "string",
+                        "description": "The language Mitra answers in and Listen speaks. auto mirrors the language the user writes in; hinglish is Hindi written in Roman letters.",
+                        "enum": [
+                          "auto",
+                          "en",
+                          "hi",
+                          "hinglish",
+                          "ta",
+                          "te",
+                          "bn",
+                          "mr",
+                          "gu",
+                          "kn",
+                          "ml",
+                          "pa"
                         ]
                       }
                     }

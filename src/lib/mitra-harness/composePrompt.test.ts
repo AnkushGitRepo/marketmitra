@@ -114,4 +114,30 @@ describe('composeMitraPrompt', () => {
     expect(out.system.endsWith(GUARDRAIL)).toBe(true);
     expect(out.system.indexOf('REDO INSTRUCTION')).toBeLessThan(out.system.lastIndexOf(GUARDRAIL));
   });
+
+  it('adds the reply-language block before the guardrail, mirroring the user by default (#559)', () => {
+    const base = {
+      surface: 'workspace' as const,
+      promptMode: 'guarded' as const,
+      userText: 'hi',
+      recentUserText: 'hi',
+      hasAttachments: false,
+      hasNotes: false,
+      canSearchWeb: false,
+      platformAccess: false,
+      canShowCards: false,
+      memoryOn: false,
+      canWriteMemory: false,
+      advisorToolsOnly: false,
+    };
+    const auto = composeMitraPrompt(base).system;
+    expect(auto).toContain('--- REPLY LANGUAGE ---');
+    expect(auto).toMatch(/Mirror the language/);
+    expect(auto.endsWith(GUARDRAIL)).toBe(true);
+
+    const tamil = composeMitraPrompt({ ...base, replyLanguage: 'ta' }).system;
+    expect(tamil).toContain('Reply in Tamil');
+    expect(tamil.indexOf('--- REPLY LANGUAGE ---')).toBeLessThan(tamil.lastIndexOf(GUARDRAIL));
+    expect(tamil.endsWith(GUARDRAIL)).toBe(true);
+  });
 });

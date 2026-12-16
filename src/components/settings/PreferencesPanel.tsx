@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useMask } from '@/lib/dashboard/MaskContext';
+import { REPLY_LANGUAGES } from '@/lib/mitra-chat/languages';
 import { DICTATION_LANGUAGES, type Preferences, type PreferencesPatch } from '@/lib/preferences/schema';
 import { OPEN_SHORTCUTS_EVENT } from '@/lib/shortcuts/shortcuts';
 import { ShortcutsEditor } from './ShortcutsEditor';
@@ -15,6 +16,14 @@ const LANGUAGE_LABELS: Record<(typeof DICTATION_LANGUAGES)[number], string> = {
   'en-US': 'English (US)',
   'en-GB': 'English (UK)',
   'hi-IN': 'Hindi',
+  'ta-IN': 'Tamil',
+  'te-IN': 'Telugu',
+  'bn-IN': 'Bengali',
+  'mr-IN': 'Marathi',
+  'gu-IN': 'Gujarati',
+  'kn-IN': 'Kannada',
+  'ml-IN': 'Malayalam',
+  'pa-IN': 'Punjabi',
 };
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (next: boolean) => void; label: string }) {
@@ -83,7 +92,21 @@ export function PreferencesPanel({ prefs, onPrefs, error, saved }: PreferencesPa
           <Row label="Send with Enter" hint="On: Enter sends, Shift+Enter adds a new line. Off: Ctrl/Cmd+Enter sends and Enter adds a new line.">
             <Switch label="Send with Enter" checked={prefs.chat.sendOnEnter} onChange={(v) => onPrefs({ chat: { sendOnEnter: v } })} />
           </Row>
-          <Row label="Dictation language" hint="Language used by the microphone button. Your browser handles the speech recognition.">
+          <Row label="Mitra replies in" hint="The language Mitra answers in and reads aloud. Match what I write follows the language of your question, including Hinglish.">
+            <select
+              className={rowStyles.select}
+              aria-label="Mitra reply language"
+              value={prefs.chat.replyLanguage}
+              onChange={(e) => onPrefs({ chat: { replyLanguage: e.target.value as Preferences['chat']['replyLanguage'] } })}
+            >
+              {REPLY_LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.id === 'auto' || l.native === l.label ? l.label : `${l.label} (${l.native})`}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Dictation language" hint="Language used by the microphone button. Match my browser follows the reply language above when one is set. Your browser handles the speech recognition.">
             <select
               className={rowStyles.select}
               aria-label="Dictation language"

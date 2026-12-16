@@ -171,6 +171,7 @@ async function handlePOST(request: Request) {
     memoryOn,
     canWriteMemory: memoryOn,
     advisorToolsOnly,
+    replyLanguage: chatPrefs?.replyLanguage,
     portfolioContext: context,
     notesContext,
     memoryContext,

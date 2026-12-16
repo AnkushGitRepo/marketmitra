@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Mitra can now answer in English, Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam or Punjabi. Choose one in Settings > Preferences > Mitra replies in, or leave it on "Match what I write" and Mitra follows the language of your question. Dictation follows the same language, and now also offers the eight Indian languages. (#559)
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

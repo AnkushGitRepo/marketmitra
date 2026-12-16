@@ -12,6 +12,7 @@ import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import type { StarterPrompt } from '@/lib/mitra-chat/starters';
 import type { SlashCommandItem } from '@/lib/mitra-skills/slashPalette';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
+import { effectiveDictationLanguage } from '@/lib/mitra-chat/languages';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
 import { stopSpeech } from './useSpeechSynthesis';
@@ -383,7 +384,7 @@ export function ChatThread({
       <Composer
         ref={composer}
         sendOnEnter={chatPrefs.sendOnEnter}
-        dictationLanguage={chatPrefs.dictationLanguage}
+        dictationLanguage={effectiveDictationLanguage(chatPrefs.dictationLanguage, chatPrefs.replyLanguage)}
         busy={busy}
         disabled={false}
         modelSelection={modelSelection}
