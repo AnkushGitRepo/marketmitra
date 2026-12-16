@@ -116,6 +116,12 @@ export function PreferencesPanel({ prefs, onPrefs, error, saved }: PreferencesPa
             </select>
           </Row>
           <Row
+            label="Gemini Decision checks"
+            hint="Uses Google's Gemini Decision model with your own Gemini key to sharpen Auto model routing and to check each reply for advice-giving wording (a warning in the System log, never your text). Your prompts and Mitra's replies are sent to Google, so it is off by default."
+          >
+            <Switch label="Gemini Decision checks" checked={prefs.chat.decisionChecks} onChange={(v) => onPrefs({ chat: { decisionChecks: v } })} />
+          </Row>
+          <Row
             label="Listen voice"
             hint="Who reads Mitra's replies aloud. Gemini, Sarvam and OpenAI voices use your own saved key for that provider and sound natural; Anthropic has no voice service. With no matching key, or on this device's voice, Listen uses your browser's voice."
           >
