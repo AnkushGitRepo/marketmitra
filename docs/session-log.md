@@ -141,3 +141,18 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Verified:** lint, typecheck, `npm test` (4,059 passed), `npm run build` in a scratchpad clone, and the dashboard and a focused control in a browser on the local dev server (desktop width only).
 **Not verified:** phone widths, every other page, production (Vercel is paused; checks added to `docs/POST-PAUSE-CHECKS.md` section 6b).
 
+
+## 2026-12-16 — Reply languages, natural voices and Gemini Decision 2 (#559, #560, #561; ADRs 0102 to 0104)
+
+**What changed:** Three issues, three PRs (#562, #563, #564), all squash-merged. (1) A reply-language setting (English, Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, or mirror the user) in the system prompt and in dictation. (2) Natural voices for Listen through a server route that uses the user's own Gemini, Sarvam or OpenAI key, chunked playback, and a best-installed-voice browser fallback. (3) A typed Gemini Decision 2 client, used for opt-in router intent and a reply advice check, and an on-demand news tone re-read.
+**Decisions:** Decision 2 is a scoring model, not a chat model, so it was not added as a chat provider (the maintainer chose router, guardrail check and news). The router and reply check are opt-in because they send text to Google. News tone is on demand, not in the data service, because ingestion has no user key. Anthropic has no TTS, so no Anthropic voice. Requests capped at 800 characters for Vercel's 4.5 MB response limit.
+**Found by review:** the advisor caught a likely build failure (a non-route export in `route.ts`), the oversized-chunk problem and the Safari audio-gesture risk before the PR; all fixed.
+**Verified:** lint, typecheck, `npm test` (4,203 passed), CI `build` and CodeQL green on each PR. Live on the local install with the maintainer's saved keys: Gemini English speech (WAV), Sarvam Hindi speech (MP3), Decision 2 news tone (4 headlines, 94 to 98% confidence).
+**Not verified:** OpenAI (its models shut down 2027-01-06), long replies, Hinglish, playback in a browser, Safari/iOS, the `noul` advice check, the intent question, production. `.env.local` access was denied, so no key was read; the checks went through the running dev server.
+
+## 2026-12-16 (later) — News tone scored with Decision 2 at ingestion (#565, ADR 0105)
+
+**What changed:** The data service (`app/ingestion/news_decision.py`, wired in `news_service._with_decision_tones`) scores new headlines with `gemini-decision-2` in batches of 30, at most 60 per refresh, when `NEWS_DECISION_API_KEY` is set; otherwise, and on any failure or unsure answer, VADER stays. New column `news_items.sentiment_source` (migration `c4d8a1f6e290`), returned by `GET /news`; the News tooltip names the method.
+**Decisions:** Operator-keyed and off by default; only new items are scored (no backfill); VADER is the fallback; the Decision score is the confidence signed by the label. Cost is about $0.50 a month at 1,000 headlines a day (150 tokens each at $0.10 per 1M).
+**Verified:** 625 Python tests (21 new, offline with a fake HTTP transport), ruff on the changed files, Next lint, typecheck and tests.
+**Not verified / not done:** no live call to the Decision API from Python (the request shape is the one verified live from the Next app in #561), no migration, no secret, no deploy (all need the maintainer), no labelled VADER-versus-Decision comparison.
