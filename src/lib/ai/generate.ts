@@ -2,7 +2,8 @@ import { generateText, hasToolCall, NoObjectGeneratedError, Output, stepCountIs,
 import type { z } from 'zod';
 import { isToolOutputFailure } from '@/lib/mitra-harness/ledger';
 import { recoverObject } from './jsonRecovery';
-import { resolveModel, type AiConfig } from './providers';
+import { type AiConfig } from './providers';
+import { resolveModel } from './models';
 
 /**
  * A log-safe summary of a failed model call: the error type and HTTP status only. The user-facing message (`normalizeAiError`) can embed the

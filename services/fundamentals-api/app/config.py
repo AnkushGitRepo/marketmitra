@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     news_decision_api_key: str = ""
     # At most this many headlines are scored per refresh, which bounds both the cost and the added latency.
     news_decision_max_per_refresh: int = 60
+    # The app's /api/cost-controls/operator-ai URL (#577). When set, scoring runs only if it answers that operator AI is allowed.
+    cost_controls_url: str = ""
     # Regulator notices (RBI, TRAI, SEBI; #365) stay relevant for much longer than a headline.
     regulator_retention_days: int = 180
 

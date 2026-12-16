@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AiUsageNote } from './AiUsageNote';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import { AiKeyVaultCard } from './AiKeyVaultCard';
@@ -29,6 +30,7 @@ export function AiPanel({ initialKeys, encConfigured, prefs, onPrefs, canUnrestr
   return (
     <div className={styles.root}>
       <AiKeyVaultCard initialKeys={initialKeys} encConfigured={encConfigured} />
+      <AiUsageNote />
 
       <section className={styles.card} aria-label="What Mitra can do">
         <h3 className={styles.cardTitle}>Mitra permissions</h3>

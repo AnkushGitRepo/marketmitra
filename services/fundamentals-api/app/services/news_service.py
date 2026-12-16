@@ -125,6 +125,8 @@ async def _with_decision_tones(session: AsyncSession, items: list[dict]) -> list
         return items
     stored = await session.execute(select(NewsItemORM.url).where(NewsItemORM.url.in_([i["url"] for i in items])))
     fresh = news_decision.select_new_items(items, set(stored.scalars()))
+    if not fresh or not await news_decision.operator_ai_allowed(_settings.cost_controls_url):
+        return items
     tones = await news_decision.score_items(fresh, api_key, max_items=_settings.news_decision_max_per_refresh)
     return news_decision.apply_tones(items, tones) if tones else items
 

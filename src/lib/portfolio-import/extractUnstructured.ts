@@ -10,7 +10,8 @@ import { generateObject, type ImagePart, type TextPart } from 'ai';
 import { z } from 'zod';
 import mammoth from 'mammoth';
 import { getDocumentProxy, extractText } from 'unpdf';
-import { resolveModel, type AiConfig } from '@/lib/ai/providers';
+import { type AiConfig } from '@/lib/ai/providers';
+import { resolveModel } from '@/lib/ai/models';
 import { normalizeAiError } from '@/lib/ai/generate';
 import type { ExtractedHolding } from './types';
 

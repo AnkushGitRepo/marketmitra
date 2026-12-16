@@ -411,3 +411,11 @@ Built and tested offline (625 Python tests). **Not deployed:** it needs the main
 - [ ] Close #220 (mutual funds) with a comment pointing at the HANDOFF section, once section 3 passes.
 - [ ] Update HANDOFF "Where we are" and add a session-log entry: what passed, what failed, what was skipped.
 - [ ] Anything that failed has an issue. Then delete this file and the `AGENTS.md` pointers.
+
+## Cost dashboard (#577), after it is deployed
+- [ ] /system/costs loads for the admin, 404 for another account; tiles and free-tier rows show figures or "Not measured".
+- [ ] Stop emails, send the Settings test notification (it must report the switch), resume.
+- [ ] Stop scheduled jobs, run `gh workflow run evaluate-alerts.yml` (it must answer "stopped"), resume.
+- [ ] A Mitra chat turn raises the count in Settings > AI usage.
+- [ ] After a Cloud Run deploy, news scoring stops while operator AI is stopped.
+

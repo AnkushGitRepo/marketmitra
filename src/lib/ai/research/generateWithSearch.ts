@@ -3,7 +3,8 @@
 
 import { generateText, stepCountIs, type ToolSet } from 'ai';
 import { normalizeAiError, type GenerateError } from '../generate';
-import { resolveModel, type AiConfig } from '../providers';
+import { type AiConfig } from '../providers';
+import { resolveModel } from '../models';
 import { UNTRUSTED_NOTICE } from '../untrusted';
 import { nativeSearchTools, withSearchFallback, type SearchMode } from './searchTools';
 import { createWebTools, DEFAULT_BUDGET, LIVE_WEB_DEPS, type SearchBudget, type ToolCallRecord, type WebToolDeps } from './webTools';

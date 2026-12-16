@@ -192,3 +192,5 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | Deactivate or delete account (ADR 0097) | `(app)/settings` (Data & Privacy, `AccountPanel`), the gate in `(app)/layout.tsx` (`AccountGate`) | `settings/account`, `cron/account-purge`; workflow `account-purge.yml` | `lib/account` | `components/account` |
 | Clear cached data (ADR 0096) | `(app)/system` (`CacheControl`) | `system/revalidate`; workflow `clear-data-cache.yml` | `lib/cache/dataCache`; tags set in `lib/dashboard/{fundamentalsApi,iposApi,newsApi,screener,stockSip}` | none |
 | Landing / legal / changelog | `page.tsx`, `changelog`, `privacy`, `terms` | `changelog` | `lib/release` (`changelogView`, `loadChangelog`) | `components/landing`, `components/changelog` |
+
+**Costs, limits and kill switches (#577, ADR 0106):** `src/lib/costs/` (controls, ledger, gates, model metering, report), `src/app/(app)/system/costs/`, `src/app/api/system/costs/`, `src/app/api/settings/usage/`, `src/app/api/cost-controls/operator-ai/`.

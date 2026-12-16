@@ -108,6 +108,22 @@ async def _score_batch(client: httpx.AsyncClient, api_key: str, batch: list[dict
         return {}
 
 
+async def operator_ai_allowed(url: str, *, client: httpx.AsyncClient | None = None) -> bool:
+    """The app's operator AI kill switch (#577). No URL means no switch; with one, anything but a clear yes is a no."""
+    if not url:
+        return True
+    try:
+        if client is not None:
+            res = await client.get(url, timeout=TIMEOUT_SECONDS)
+        else:
+            async with httpx.AsyncClient() as owned:
+                res = await owned.get(url, timeout=TIMEOUT_SECONDS)
+        return res.status_code == 200 and res.json()["data"]["allowed"] is True
+    except Exception as exc:  # noqa: BLE001 - unsure means do not spend
+        logger.warning("cost controls unreadable, skipping decision scoring: %s", type(exc).__name__)
+        return False
+
+
 async def score_items(
     items: list[dict],
     api_key: str,

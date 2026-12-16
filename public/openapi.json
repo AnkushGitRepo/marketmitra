@@ -11563,6 +11563,113 @@
           }
         }
       }
+    },
+    "/api/system/costs": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Operator usage, free-tier room and cost controls",
+        "description": "Admin session only; access tokens are refused.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "503": {
+            "description": "Figures or controls unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Change the kill switches, daily limits or token rates",
+        "description": "Admin session only; access tokens are refused. Send only the fields to change: stopped.{operatorAi,emails,scheduledJobs}, limits.{operatorAiCalls,emails}, rates.{inputPerMillion,outputPerMillion}.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "422": {
+            "description": "Invalid cost controls"
+          },
+          "503": {
+            "description": "Figures or controls unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/usage": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Your own model usage over 30 days",
+        "description": "Calls and tokens counted on your saved keys. Session only.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "503": {
+            "description": "Figures or controls unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/api/cost-controls/operator-ai": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Whether operator-paid AI is allowed",
+        "description": "Public yes or no, asked by the data service before it spends the operator's key. Answers no when the controls cannot be read.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": []
+      }
     }
   }
 }
