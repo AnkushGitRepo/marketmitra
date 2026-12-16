@@ -140,7 +140,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0107) for a real decision. ADRs are never pruned.
+  ADR (next number: 0108) for a real decision. ADRs are never pruned.
 
 ## Commands
 
@@ -148,6 +148,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
 npm install && cp .env.local.example .env.local    # then fill MONGODB_URI etc.
 npm run dev            # Next app on :3000 (self-host mode: no login)
 npm run lint | typecheck | test | build            # exactly what CI runs
+npm run e2e            # Playwright; needs a local mongod (ADR 0107); first: npm run e2e:install
 cd services/fundamentals-api && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/uvicorn app.main:app --reload --port 8420  # fundamentals service
 .venv/bin/python -m pytest -q                        # Python tests
@@ -166,7 +167,7 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
 - `docs/design-system.md` — colors/type/spacing/component patterns (landing page and token rules)
 - [`docs/design-kit.md`](./docs/design-kit.md) — **how the logged-in app must look and behave**: canvas, colour roles, type, shape, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift. Read it before building any `/dashboard*`-style page.
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0106 cost dashboard and kill switches)
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0107 Playwright end-to-end tests)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)
