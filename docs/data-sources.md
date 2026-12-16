@@ -28,6 +28,12 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 - **Model IDs:** change often. `src/lib/ai/providerCatalog.ts` records `MODELS_LAST_REVIEWED` and is reviewed every 8-12 weeks; the live list below covers the gap in between.
 - **Model listing (#333):** `POST /api/settings/ai/models` asks each provider for the models the key can use: Gemini `generativelanguage.googleapis.com/v1beta/models` (key in `x-goog-api-key`), Anthropic `api.anthropic.com/v1/models` (`x-api-key`), OpenAI `api.openai.com/v1/models` and each compatible provider's `<base>/models` (Bearer key), and OpenRouter's public `openrouter.ai/api/v1/models` (no key; carries pricing, so `$0` and `:free` models are marked Free, and `supported_parameters`, so a model without `tools` gets a warning). URLs are fixed in code, the key is sent only to its own provider, results are cached 5 minutes per user and provider (the key is never hashed or stored), and any failure falls back to the curated list. A few extra requests per settings visit; no cost.
 
+### Mutual fund portfolio holdings (candidates, not ingested)
+- **Status:** researched on 2026-11-24 for #275; **nothing is ingested** and no code exists. Full findings, the storage estimate and the proposed pilot are in [ADR 0108](./decisions/0108-fund-portfolio-holdings-sources.md).
+- **Where the data is:** each AMC's own website (statutory monthly disclosure, Excel, SEBI-prescribed columns, layout differs by AMC) and AMFI's hosted copies. AMFI's [terms of use](https://www.amfiindia.com/terms-of-use) limit reuse to personal, non-commercial use and forbid storing a significant portion of the site, so AMFI-hosted files need written permission. AMC terms are per AMC and not yet read.
+- **Third parties seen:** the open-source `fund-disclosures` project (MIT code, a small public API, no stated terms) and `mfdata.in` (not reachable when checked). Neither is a dependency.
+- **Cost:** free to fetch; paid vendors are ruled out. **Storage:** about 6 MB a month for equity Direct-Growth schemes, about 20 MB a month for every disclosed scheme (estimates). The production Neon project measured 163.86 MB on 2026-11-24 against the free plan's 1 GB.
+
 ### NSE (National Stock Exchange) public endpoints
 - **Type:** public API (unofficial — no formal developer program or SLA)
 - **Used for:** quotes, corporate actions, IPO data (`nsepython`), shareholding pattern (direct call to `/api/corporates-holdings`), XBRL quarterly result filings
@@ -55,7 +61,7 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 - **Cost:** free
 - **ToS notes:** unofficial API with no SLA — accepted trade-off per ADR 0011. Verified working live during development.
 
-#### Yahoo Finance: cash, debt and enterprise value (research report, #365, ADR 0081)
+#### Yahoo Finance: cash, debt and enterprise value (research report, #365, ADR 0108)
 
 - **Used for:** the figures the report needs for net debt and EV/EBITDA, which neither Screener's balance sheet nor the stored filings give a cash line for. `Ticker.balance_sheet` gives annual **Total Debt** and **Cash Cash Equivalents And Short Term Investments** (stored as balance-sheet rows `Total Debt` and `Cash and Short-Term Investments`, tier `tier2_yfinance`, ₹ crore); `Ticker.info` gives the current **enterpriseValue, totalCash, totalDebt and ebitda**, stored with the ratios as `Enterprise Value`, `Total Cash`, `Total Debt (latest)`, `Net Debt`, `EBITDA (TTM)` and `EV/EBITDA`.
 - **Cadence:** fetched lazily with the ratios and balance sheet, one `info` plus one `balance_sheet` call per company, cached in memory for the ratios TTL (a failure or a company Yahoo does not know is remembered for an hour, so a Yahoo outage is not retried on every request).
@@ -103,7 +109,7 @@ and are not shown.
 - **ToS notes:** Google News RSS is a public feed Google serves; entries link back to the publishers (via `news.google.com` redirects) and MarketMitra keeps only headline + summary + link + timestamp, no article bodies. Reviewed 2026-09-06.
 - **Also used by the research agent (#364, 2026-11-25):** the keyless `web_search` tool queries the same feed for the freshest headlines about a company, a case or a regulation. The feed's own notice limits it to personal, non-commercial feed-reader use; the agent runs on the signed-in user's own request and keeps only headline, outlet and date. Its links are `news.google.com` redirect pages that need JavaScript, so the page reader refuses them and the agent searches for the headline words to find the publisher's page instead.
 
-### Regulator press-release feeds: RBI, TRAI, SEBI (research report, #365, ADR 0081)
+### Regulator press-release feeds: RBI, TRAI, SEBI (research report, #365, ADR 0108)
 - **Type:** public RSS
 - **Used for:** retrieval material for the report's regulatory chapter. Kept items are stored in `news_items` under their own source labels (`RBI press release`, `TRAI`, `SEBI`), deduplicated by URL, indexed into the retrieval corpus, and left out of the public news feed unless `include_regulatory=true`. Sentiment is neutral (a headline's tone says nothing about a notice). They are not tagged to companies (they are sector-wide), and are kept 180 days instead of 30.
 - **Endpoint(s):** `https://www.rbi.org.in/pressreleases_rss.xml`, `https://www.trai.gov.in/rss.xml`, `https://www.sebi.gov.in/sebirss.xml`
@@ -113,7 +119,7 @@ and are not shown.
 - **Checked and not used (2026-11-25):** PIB and DoT answer HTTP 403 to non-browser clients (not bypassed: see the safety rules), CCI and IRDAI publish no feed (404). SEBI's feed was an empty channel; it is kept in the list so it starts working if SEBI fills it. For anything these feeds do not carry, the research agent searches the web (see below).
 - **ToS notes:** public government RSS feeds meant for syndication; only headline, summary, link and date are kept.
 
-### Web search for the research agent (#364, ADR 0081)
+### Web search for the research agent (#364, ADR 0108)
 - **Type:** provider-run search tools, plus a keyless fallback made of a public HTML search and a page reader
 - **Used for:** facts the stored data does not hold (litigation, regulation, management and sector developments), in the research report's chapters and later in Mitra chat
 - **Provider tools (no extra setup, billed by the provider to the user's own key):** Google Search grounding (Gemini), Anthropic web search (`web_search_20250305`, must be enabled for the account in the Anthropic console), OpenAI web search (`web_search`, Responses models). If a provider's tool fails, the call is repeated with the keyless tools.
