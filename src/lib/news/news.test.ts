@@ -129,4 +129,12 @@ describe('rescored tones (#561)', () => {
     expect(toneTitle('positive', false)).toContain('VADER');
     expect(toneTitle('positive', true)).toContain('Gemini Decision');
   });
+
+  it('knows a tone came from Gemini when the data service or a re-read says so (#565)', async () => {
+    const { isGeminiTone } = await import('./feed');
+    expect(isGeminiTone({ sentiment_source: 'gemini' }, false)).toBe(true);
+    expect(isGeminiTone({ sentiment_source: 'vader' }, false)).toBe(false);
+    expect(isGeminiTone({}, false)).toBe(false);
+    expect(isGeminiTone({ sentiment_source: 'vader' }, true)).toBe(true);
+  });
 });

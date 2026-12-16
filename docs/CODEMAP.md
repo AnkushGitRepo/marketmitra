@@ -143,7 +143,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | `app/main.py` | App entry. |
 | `app/api/routes/` | HTTP routes: companies, documents, embed, financials, funds, indices, ipos, news, pdf_text, prices, quote, screener, search. `app/api/deps.py` = shared deps. |
 | `app/services/` | Query/serving logic: fundamentals, ipo, news, screener, search (+ index); mutual funds: `mf_query` (reads), `mf_ingest` (writes), `mf_metrics` (pure returns/risk maths). |
-| `app/ingestion/` | Data sourcing in three tiers (ADR 0011): `tier1_nse_bse`, `tier2_yfinance`, `tier3_*` scrapers, plus `orchestrator`, `quotes`, `news`, `indices`, `mf_amfi` + `mf_mfapi` (mutual fund master/NAV, ADR 0067), `embeddings`, `pdf_*`, `xbrl_parser`, `filing_discovery`, `company_master`, `rate_limit`. |
+| `app/ingestion/` | Data sourcing in three tiers (ADR 0011): `tier1_nse_bse`, `tier2_yfinance`, `tier3_*` scrapers, plus `orchestrator`, `quotes`, `news` (+ `news_decision`: optional Gemini Decision 2 tone for new headlines, #565, ADR 0105), `indices`, `mf_amfi` + `mf_mfapi` (mutual fund master/NAV, ADR 0067), `embeddings`, `pdf_*`, `xbrl_parser`, `filing_discovery`, `company_master`, `rate_limit`. |
 | `app/db/`, `migrations/versions/` | SQLAlchemy models/session; Alembic migrations. |
 | `app/schemas.py`, `config.py`, `security.py`, `rate_limit.py` | Pydantic schemas, settings, auth tokens, per-IP limiting. |
 | `scripts/` | `refresh_ipos.py`, `refresh_screener_universe.py`, `refresh_funds.py` (mutual funds), `refresh_stock_sips.py` (Stock SIP precomputation). |

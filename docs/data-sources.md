@@ -200,6 +200,13 @@ and are not shown.
 - **Rate limits and cost to us:** none beyond our own default per-user limit; each reply is spoken in pieces of at most 800 characters (the first about 250).
 - **ToS:** the user's own key and account, personal use. Text is sent to the chosen provider only when the user presses Listen; nothing is stored by us.
 
+### Gemini Decision 2 for news tone at ingestion (#565, ADR 0105; amends the news entry, ADR 0015)
+
+- **What:** the data service scores each *new* headline positive, neutral or negative with `gemini-decision-2`, when `NEWS_DECISION_API_KEY` is set. Same endpoint and model as below.
+- **Auth and cost:** the operator's key, a header only, never logged or returned. About 150 input tokens a headline, $0.10 per 1M, no output tokens: roughly $0.50 a month at 1,000 headlines a day. At most 60 headlines per refresh.
+- **Fallback:** VADER (free, local) for everything not scored; `news_items.sentiment_source` says which. Off with no key.
+- **ToS:** headlines and short summaries are public RSS text; only title and the first 200 characters of the summary are sent. Nothing else about a user is involved.
+
 ### Gemini Decision 2 (#561, ADR 0104)
 
 - **What:** a scoring model that answers yes/no, multiple-choice and rubric questions with probabilities; no generated text. Used for Mitra's Auto routing and reply check (opt-in) and for re-reading news tone on request.

@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     news_broad_cache_ttl_minutes: int = 30
     news_symbol_cache_ttl_minutes: int = 60
     news_retention_days: int = 30
+    # Optional Gemini Decision 2 scoring of NEW headlines at ingestion (#565, ADR 0105). Empty = off: every item keeps its VADER tone.
+    # An operator key (set it as a secret, never in the repo); a few cents a month at a thousand headlines a day.
+    news_decision_api_key: str = ""
+    # At most this many headlines are scored per refresh, which bounds both the cost and the added latency.
+    news_decision_max_per_refresh: int = 60
     # Regulator notices (RBI, TRAI, SEBI; #365) stay relevant for much longer than a headline.
     regulator_retention_days: int = 180
 

@@ -273,6 +273,8 @@ class NewsItemORM(Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     sentiment: Mapped[str] = mapped_column(String(16))  # positive | neutral | negative
     sentiment_score: Mapped[float] = mapped_column(Numeric(6, 4))
+    # Which method read the tone (#565): the free VADER word list, or Gemini Decision 2 when the operator set a key.
+    sentiment_source: Mapped[str] = mapped_column(String(16), server_default="vader")
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

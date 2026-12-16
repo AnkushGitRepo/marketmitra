@@ -16,6 +16,8 @@ export interface NewsItem {
   published_at: string;
   sentiment: NewsSentiment;
   sentiment_score: number;
+  /** Which method read the tone: the free VADER word list (also when absent), or Gemini Decision 2 (#565). */
+  sentiment_source?: 'vader' | 'gemini';
   symbols: string[];
 }
 
