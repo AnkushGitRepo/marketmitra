@@ -194,3 +194,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | Landing / legal / changelog | `page.tsx`, `changelog`, `privacy`, `terms` | `changelog` | `lib/release` (`changelogView`, `loadChangelog`) | `components/landing`, `components/changelog` |
 
 **Costs, limits and kill switches (#577, ADR 0106):** `src/lib/costs/` (controls, ledger, gates, model metering, report), `src/app/(app)/system/costs/`, `src/app/api/system/costs/`, `src/app/api/settings/usage/`, `src/app/api/cost-controls/operator-ai/`.
+
+## End-to-end tests
+
+`e2e/` holds the Playwright specs; `playwright.config.ts` is at the root (ADR 0107).
