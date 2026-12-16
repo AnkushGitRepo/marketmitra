@@ -20,6 +20,8 @@ export const preferencesSchema = z.object({
     dictationLanguage: z.enum(DICTATION_LANGUAGES).default('auto'),
     /** The language Mitra answers in and Listen speaks (#559, ADR 0102). `auto` mirrors the language the user writes in. */
     replyLanguage: z.enum(REPLY_LANGUAGE_IDS).default('auto'),
+    /** Let a Gemini Decision model help Mitra (#561, ADR 0104): sharpen the Auto model routing and check each guarded reply for advice-giving wording. Sends your prompts and replies to Google with your own Gemini key, so it is off by default. */
+    decisionChecks: z.boolean().default(false),
     /** Who speaks Listen (#560, ADR 0103): `auto` = the best voice the user has a key for, `browser` = the device's own voice. */
     speechProvider: z.enum(SPEECH_CHOICES).default('auto'),
     /** A voice name for the chosen provider; empty or unknown means that provider's default. */

@@ -5649,6 +5649,10 @@
                           "pa-IN"
                         ]
                       },
+                      "decisionChecks": {
+                        "type": "boolean",
+                        "description": "Let a Gemini Decision model sharpen Auto model routing and check each guarded reply for advice-giving wording, using the user's own Gemini key. Off by default because prompts and replies are sent to Google."
+                      },
                       "replyLanguage": {
                         "type": "string",
                         "description": "The language Mitra answers in and Listen speaks. auto mirrors the language the user writes in; hinglish is Hindi written in Roman letters.",
@@ -6224,6 +6228,83 @@
           },
           "503": {
             "description": "No headlines available."
+          }
+        }
+      }
+    },
+    "/api/insights/news-tone": {
+      "post": {
+        "tags": [
+          "AI insights"
+        ],
+        "summary": "Re-read the tone of news headlines with Gemini Decision 2",
+        "description": "Scores up to 30 headlines (positive, neutral or negative) with the signed-in user's own saved Gemini key and the gemini-decision-2 model, which answers with probabilities instead of writing text. Headlines the model is under 60% confident about are left out so the caller keeps the feed's VADER tone. Headlines are public and nothing is stored. A 422 with error \"no_gemini_key\" means the user has no usable Gemini key.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "title"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "summary": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 2000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ success, data: { tones: [{ id, sentiment, confidence }], requested }, error: null }."
+          },
+          "400": {
+            "description": "Missing or invalid items."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "no_gemini_key: no usable Gemini key is saved."
+          },
+          "429": {
+            "description": "Gemini is rate limiting this key, or the per-user AI limit was hit."
+          },
+          "502": {
+            "description": "Gemini rejected the key, the Decision model is not available to it, or the call failed."
           }
         }
       }

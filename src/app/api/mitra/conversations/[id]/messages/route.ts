@@ -20,6 +20,8 @@ import { getPreferences } from '@/lib/preferences/store';
 import { buildPortfolioContext } from '@/lib/ai/portfolioContext';
 import { prepareAdvisorChat } from '@/lib/advisor/behaviour/chat';
 import { logEvent } from '@/lib/system/eventLog';
+import { checkReplyForAdvice, refineTaskIntent } from '@/lib/ai/decision/use';
+import { extractCopyableResponse } from '@/lib/mitra-chat/responseText';
 import { supportsKind, unsupportedReason } from '@/lib/mitra-chat/attachments';
 import { ASK_USER_TOOL, hasReplyContent } from '@/lib/mitra-chat/askUser';
 import { stopWhenCardShown } from '@/lib/mitra-chat/holdingProposal';
@@ -121,7 +123,15 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const userText = textOf(incoming.message);
   const slashTrigger = extractLeadingSlashCommand(userText);
   const resolvedSlashCommand = slashTrigger?.command ?? activeSlashCommand;
-  const intent = classifyTaskIntent(userText, resolvedSlashCommand);
+  const prefs = await getPreferences(userId);
+  // The rule-based intent, sharpened by a Gemini Decision model when the user opted in (#561, ADR 0104); the same intent otherwise.
+  const intent = await refineTaskIntent({
+    userId,
+    enabled: prefs.chat.decisionChecks,
+    prompt: userText,
+    heuristic: classifyTaskIntent(userText, resolvedSlashCommand),
+    slashCommand: resolvedSlashCommand,
+  });
   const requiresFiles = incoming.kinds.some((k) => k !== 'text');
 
   // The caller's own keys (or self-host env key) — never the hosted operator's (ADR 0018 §2).
@@ -261,7 +271,6 @@ async function handleMessage(request: Request, ctx?: unknown) {
   });
   const hasAttachments = all.slice(keepFrom).some((m) => m.parts.some((p) => p.type === 'file'));
 
-  const prefs = await getPreferences(userId);
   const advisorToolsOnly = Boolean(advisor?.advisorToolsOnly);
   // Web search (#401): off when the user switched it off, in advisor-only mode (fixed tool set), and while a file is attached (a file's text must
   // not be able to steer the model into searching or opening addresses).
@@ -395,6 +404,14 @@ async function handleMessage(request: Request, ctx?: unknown) {
         if (!verification.passed) {
           const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
           void logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` });
+        }
+        if (!isAborted) {
+          void checkReplyForAdvice({
+            userId,
+            enabled: prefs.chat.decisionChecks,
+            promptMode: composed.promptMode,
+            reply: extractCopyableResponse(responseMessage),
+          });
         }
         void recordTurnLedger(
           buildTurnLedgerEntry({
