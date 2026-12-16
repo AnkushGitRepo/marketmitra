@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The cash page has a "Show in allocation" switch to leave cash out of the allocation chart. (#413)
 - The what-if tool can put money into a mutual fund, shown as its own slice because the fund's sectors are not known. (#421)
 - A cost dashboard for the operator at /system/costs, with kill switches for operator AI, emails and scheduled jobs, daily limits, free-tier room and estimated cost from your own token rates; Settings now shows each user their own model usage. (#577)
 - When an operator sets a Gemini key for the data service, new news headlines are read for tone by Google's Gemini Decision 2 as they are fetched, which catches wording the old word-list score missed (such as "Sensex sheds 600 points"); the badge tooltip says which method read each headline. Without the key nothing changes. (#565)

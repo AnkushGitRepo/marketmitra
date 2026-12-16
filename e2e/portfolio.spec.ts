@@ -12,6 +12,10 @@ test('a cash entry can be added, survives a reload and can be removed', async ({
   await expect(page.getByText('E2E savings')).toBeVisible();
   await page.reload();
   await expect(page.getByText('E2E savings')).toBeVisible();
+  const show = page.getByRole('checkbox', { name: 'Show in allocation' });
+  await expect(show).toBeChecked();
+  await show.uncheck();
+  await expect(show).not.toBeChecked();
   await page.getByRole('button', { name: /remove|delete/i }).first().click();
   await expect(page.getByText('E2E savings')).toBeHidden();
 });

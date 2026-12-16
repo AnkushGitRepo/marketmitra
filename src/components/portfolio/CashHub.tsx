@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { AllocationCard } from '@/components/portfolio/AllocationCard';
 import { CashManager } from '@/components/portfolio/CashManager';
 import { RebalanceSandbox } from '@/components/portfolio/RebalanceSandbox';
@@ -21,6 +22,7 @@ interface CashHubProps {
 /** The cash page body: the equity and cash mix, the cash entries, and the what-if sandbox. */
 export function CashHub({ holdings, cash, scenarios }: CashHubProps) {
   const { masked } = useMask();
+  const [includeCash, setIncludeCash] = useState(true);
   const cashTotal = totalCash(cash);
   const summary = cashSummary(portfolioTotals(holdings).totalValue, cashTotal);
   const money = (n: number) => formatInr(n, 0, masked);
@@ -34,8 +36,8 @@ export function CashHub({ holdings, cash, scenarios }: CashHubProps) {
       </dl>
 
       <div className={styles.grid}>
-        <AllocationCard holdings={holdings} cash={cashTotal} includeCash />
-        <CashManager entries={cash} />
+        <AllocationCard holdings={holdings} cash={cashTotal} includeCash={includeCash} />
+        <CashManager entries={cash} includeCash={includeCash} onIncludeCash={setIncludeCash} />
       </div>
 
       <RebalanceSandbox holdings={holdings} cash={cashTotal} scenarios={scenarios} />
