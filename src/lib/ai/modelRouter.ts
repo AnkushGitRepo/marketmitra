@@ -137,9 +137,13 @@ export function buildRoutedMetadata(candidate: RoutedCandidate, failedOverFrom?:
   };
 }
 
-function isPrefixChunk(chunk: UIMessageChunk): boolean {
-  return chunk.type === 'start' || chunk.type === 'start-step';
+/** Something the user will see or act on. Everything else is held back until this arrives, so an empty attempt can be replaced. */
+function isContentChunk(chunk: UIMessageChunk): boolean {
+  if (chunk.type === 'text-delta') return chunk.delta.trim().length > 0;
+  return chunk.type.startsWith('tool-') || chunk.type.startsWith('data-') || chunk.type.startsWith('source-') || chunk.type === 'file' || chunk.type === 'abort';
 }
+
+const EMPTY_REPLY_TEXT = 'The model returned an empty reply. Try again, or pick another model.';
 
 export interface StreamWithFailoverOptions {
   readonly userId: string;
@@ -230,7 +234,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
                 return;
               }
 
-              if (!emittedVisible && isPrefixChunk(chunk)) {
+              if (!emittedVisible && !isContentChunk(chunk)) {
                 bufferedPrefix.push(chunk);
                 continue;
               }
@@ -257,10 +261,12 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
           }
 
           if (!shouldRetry) {
-            if (bufferedPrefix.length > 0 && !emittedVisible) {
-              for (const p of bufferedPrefix) writer.write(p);
-            }
-            return;
+            if (emittedVisible) return;
+            // The attempt finished with nothing to show (#585): try the next model, and say so if there is none.
+            void logEvent({ level: 'warn', source: 'ai:failover', message: `Empty reply from ${candidate.provider}/${candidate.model}` });
+            lastErrorText = EMPTY_REPLY_TEXT;
+            if (hasMore) continue;
+            break;
           }
         } catch (err) {
           const failureKind = classifyProviderFailure(err);
