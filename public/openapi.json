@@ -5666,6 +5666,22 @@
                           "ml",
                           "pa"
                         ]
+                      },
+                      "speechProvider": {
+                        "type": "string",
+                        "description": "Who speaks Listen: auto picks the best voice the user has a key for; browser always uses the device voice.",
+                        "enum": [
+                          "auto",
+                          "gemini",
+                          "sarvam",
+                          "openai",
+                          "browser"
+                        ]
+                      },
+                      "speechVoice": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "description": "A voice name for the chosen provider; empty or unknown means that provider's default."
                       }
                     }
                   },
@@ -10046,7 +10062,7 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 2000
+                    "maxLength": 800
                   }
                 }
               }
@@ -10894,6 +10910,74 @@
           },
           "401": {
             "description": "Not authenticated."
+          }
+        }
+      }
+    },
+    "/api/mitra/speech": {
+      "post": {
+        "tags": [
+          "Mitra"
+        ],
+        "summary": "Speak a piece of a Mitra reply in a natural voice",
+        "description": "Turns up to 800 characters of text into audio with the signed-in user's own saved Gemini, Sarvam or OpenAI key (never a key of ours). The provider and voice come from the user's Listen voice preference, and the language from the reply-language preference, or from the script of the text when that is \"match what I write\". Anthropic has no voice service. A 422 with error \"no_voice\" means no saved key can speak, so the client should use the browser voice. The text is not stored or logged.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Audio bytes. Content-Type is audio/mpeg or audio/wav; the X-Speech-Provider header names who spoke.",
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing, empty or over-long (more than 800 characters) text."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "no_voice: no saved key can speak, or the browser voice is chosen."
+          },
+          "429": {
+            "description": "The voice provider is rate limiting this key."
+          },
+          "502": {
+            "description": "The voice provider rejected the key (invalid_key) or failed (provider_error)."
           }
         }
       }

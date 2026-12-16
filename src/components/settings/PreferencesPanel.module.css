@@ -26,3 +26,16 @@
 .link:hover {
   background: var(--app-pill-bg);
 }
+
+.controlStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .controlStack {
+    align-items: stretch;
+  }
+}

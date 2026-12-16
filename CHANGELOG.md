@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Listen on a Mitra reply can now use a natural voice from Google Gemini, Sarvam or OpenAI instead of the robotic browser voice, using the key you already saved for that provider, with Hindi and the other Indian languages read in the right language. Choose the provider and voice in Settings > Preferences > Listen voice; with no matching key Listen falls back to the best voice your browser has. Anthropic has no voice service, so a Claude key alone cannot speak. (#560)
 - Mitra can now answer in English, Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam or Punjabi. Choose one in Settings > Preferences > Mitra replies in, or leave it on "Match what I write" and Mitra follows the language of your question. Dictation follows the same language, and now also offers the eight Indian languages. (#559)
 
 ## [0.7.0] - 2026-12-15

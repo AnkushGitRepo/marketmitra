@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import { REPLY_LANGUAGES } from '@/lib/mitra-chat/languages';
+import { SPEECH_CHOICES, SPEECH_VOICES, type SpeechChoice } from '@/lib/speech/select';
 import { DICTATION_LANGUAGES, type Preferences, type PreferencesPatch } from '@/lib/preferences/schema';
 import { OPEN_SHORTCUTS_EVENT } from '@/lib/shortcuts/shortcuts';
 import { ShortcutsEditor } from './ShortcutsEditor';
@@ -24,6 +25,14 @@ const LANGUAGE_LABELS: Record<(typeof DICTATION_LANGUAGES)[number], string> = {
   'kn-IN': 'Kannada',
   'ml-IN': 'Malayalam',
   'pa-IN': 'Punjabi',
+};
+
+const SPEECH_LABELS: Record<SpeechChoice, string> = {
+  auto: 'Best available (from your AI keys)',
+  gemini: 'Google Gemini voices',
+  sarvam: 'Sarvam voices (Indian languages)',
+  openai: 'OpenAI voices',
+  browser: "This device's voice",
 };
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (next: boolean) => void; label: string }) {
@@ -105,6 +114,40 @@ export function PreferencesPanel({ prefs, onPrefs, error, saved }: PreferencesPa
                 </option>
               ))}
             </select>
+          </Row>
+          <Row
+            label="Listen voice"
+            hint="Who reads Mitra's replies aloud. Gemini, Sarvam and OpenAI voices use your own saved key for that provider and sound natural; Anthropic has no voice service. With no matching key, or on this device's voice, Listen uses your browser's voice."
+          >
+            <div className={styles.controlStack}>
+              <select
+                className={rowStyles.select}
+                aria-label="Listen voice provider"
+                value={prefs.chat.speechProvider}
+                onChange={(e) => onPrefs({ chat: { speechProvider: e.target.value as SpeechChoice, speechVoice: '' } })}
+              >
+                {SPEECH_CHOICES.map((c) => (
+                  <option key={c} value={c}>
+                    {SPEECH_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+              {prefs.chat.speechProvider !== 'auto' && prefs.chat.speechProvider !== 'browser' ? (
+                <select
+                  className={rowStyles.select}
+                  aria-label="Listen voice name"
+                  value={prefs.chat.speechVoice}
+                  onChange={(e) => onPrefs({ chat: { speechVoice: e.target.value } })}
+                >
+                  <option value="">Default ({SPEECH_VOICES[prefs.chat.speechProvider].default})</option>
+                  {SPEECH_VOICES[prefs.chat.speechProvider].voices.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+            </div>
           </Row>
           <Row label="Dictation language" hint="Language used by the microphone button. Match my browser follows the reply language above when one is set. Your browser handles the speech recognition.">
             <select
