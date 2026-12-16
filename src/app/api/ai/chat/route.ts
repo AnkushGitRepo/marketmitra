@@ -124,7 +124,7 @@ async function handlePOST(request: Request) {
       { status: 400 }
     );
   }
-  const primaryConfig = candidateToAiConfig(candidates[0]);
+  const primaryConfig = candidateToAiConfig(candidates[0], userId);
 
   const context = await buildPortfolioContext(userId);
   const pageContextLine = formatPageContext(parsed.data.pageContext ?? null);
@@ -209,7 +209,7 @@ async function handlePOST(request: Request) {
         finalSteps = 1;
         finalFinishReason = undefined;
         finalToolCalls = [];
-        return streamChat(candidateToAiConfig(candidate), composed.system, modelMessages, {
+        return streamChat(candidateToAiConfig(candidate, userId), composed.system, modelMessages, {
           tools: toolSurface.tools,
           maxSteps: MAX_TOOL_STEPS,
           onFinish: ({ text, stepsCount, finishReason, toolCalls }) => {
@@ -271,7 +271,7 @@ async function handlePOST(request: Request) {
           await reflectContrastiveTurn(
             {
               userId,
-              aiConfig: candidateToAiConfig(usedCandidate),
+              aiConfig: candidateToAiConfig(usedCandidate, userId),
               adaptiveLearningEnabled: adaptiveLearningOn,
               advisorToolsOnly,
               hasAttachments: false,

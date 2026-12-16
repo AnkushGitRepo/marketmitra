@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { isHosted } from '@/lib/deployment-mode';
 import { runStockAnalystSweep } from '@/lib/analysts/sweep';
@@ -14,6 +15,8 @@ export const maxDuration = 300;
 async function handle(request: Request) {
   const auth = authorizeCron(request, process.env.CRON_SECRET);
   if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const paused = await pausedJob('cron:stock-analysts');
+  if (paused) return paused;
 
   // Only the hosted deployment serves many users. A self-hosted or local instance has the single user 'local' (ADR 0010), and it can be
   // pointed at a database that also holds other users' data, so it must never touch anyone else's records or keys.

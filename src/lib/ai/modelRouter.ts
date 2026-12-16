@@ -115,8 +115,9 @@ export async function getAvailableModelsForUser(userId: string): Promise<{
   return { hasKeys: false, groups: [] };
 }
 
-export function candidateToAiConfig(candidate: RoutedCandidate): AiConfig {
+export function candidateToAiConfig(candidate: RoutedCandidate, billTo?: string): AiConfig {
   return {
+    ...(billTo ? { billTo } : {}),
     provider: candidate.provider,
     apiKey: candidate.apiKey,
     model: candidate.model,

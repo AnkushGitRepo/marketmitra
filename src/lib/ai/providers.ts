@@ -4,6 +4,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel, ToolSet } from 'ai';
+import { meteredModel } from '@/lib/costs/meter';
 import { AI_PROVIDER_IDS, MODELS_LAST_REVIEWED, PROVIDERS, type AiProvider, type ModelTier } from './providerCatalog';
 
 // The provider and model lists live in providerCatalog.ts (#332, ADR 0079); this file builds models from them and keeps the
@@ -47,10 +48,17 @@ export interface AiConfig {
   provider: AiProvider;
   apiKey: string;
   model: string | null;
+  /** Who the call is counted against: a user id, or 'operator' for the deployment's key. */
+  billTo?: string;
 }
 
-/** Build a LanguageModel from a resolved BYO config. */
+/** Build a LanguageModel from a resolved config, metered when it says who pays. */
 export function resolveModel(config: AiConfig): LanguageModel {
+  const built = buildModel(config);
+  return config.billTo ? meteredModel(built, config.billTo) : built;
+}
+
+function buildModel(config: AiConfig): LanguageModel {
   const model = config.model?.trim() || DEFAULT_MODELS[config.provider];
   const info = PROVIDERS[config.provider];
   switch (info.sdk) {

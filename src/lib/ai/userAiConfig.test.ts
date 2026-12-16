@@ -58,14 +58,13 @@ describe('getAiConfig', () => {
     expect(await getAiConfig('u1')).toEqual({
       provider: 'anthropic',
       apiKey: 'vault-key',
-      model: 'claude-sonnet-5-5',
-    });
+      model: 'claude-sonnet-5-5', billTo: 'u1' });
     expect(getAiSettings).not.toHaveBeenCalled();
   });
 
   it('returns the user stored key when present', async () => {
     getAiSettings.mockResolvedValue(stored);
-    expect(await getAiConfig('u1')).toEqual({ provider: 'gemini', apiKey: 'user-key', model: null });
+    expect(await getAiConfig('u1')).toEqual({ provider: 'gemini', apiKey: 'user-key', model: null, billTo: 'u1' });
   });
 
   it('returns null when the user genuinely has no stored key', async () => {
@@ -78,7 +77,7 @@ describe('getAiConfig', () => {
       .mockRejectedValueOnce(new Error('server selection timed out'))
       .mockRejectedValueOnce(new Error('server selection timed out'))
       .mockResolvedValueOnce(stored);
-    expect(await getAiConfig('u1')).toEqual({ provider: 'gemini', apiKey: 'user-key', model: null });
+    expect(await getAiConfig('u1')).toEqual({ provider: 'gemini', apiKey: 'user-key', model: null, billTo: 'u1' });
     expect(getAiSettings).toHaveBeenCalledTimes(3);
   });
 
@@ -95,8 +94,7 @@ describe('getAiConfig', () => {
     expect(await getAiConfig('u1', { allowEnv: true })).toEqual({
       provider: 'anthropic',
       apiKey: 'env-key',
-      model: null,
-    });
+      model: null, billTo: 'operator' });
   });
 
   it('reads any of the supported providers from the env, and ignores an unknown one', async () => {
@@ -104,7 +102,7 @@ describe('getAiConfig', () => {
     process.env.AI_API_KEY = 'env-key';
     process.env.AI_PROVIDER = 'sarvam';
     process.env.AI_MODEL = 'sarvam-105b';
-    expect(await getAiConfig('u1', { allowEnv: true })).toEqual({ provider: 'sarvam', apiKey: 'env-key', model: 'sarvam-105b' });
+    expect(await getAiConfig('u1', { allowEnv: true })).toEqual({ provider: 'sarvam', apiKey: 'env-key', model: 'sarvam-105b', billTo: 'operator' });
     process.env.AI_PROVIDER = 'not-a-provider';
     expect(await getAiConfig('u1', { allowEnv: true })).toBeNull();
     delete process.env.AI_MODEL;
@@ -123,8 +121,7 @@ describe('getAiConfig', () => {
     expect(await getAiConfig(null, { allowEnv: true })).toEqual({
       provider: 'gemini',
       apiKey: 'env-key',
-      model: null,
-    });
+      model: null, billTo: 'operator' });
     expect(getAiSettings).not.toHaveBeenCalled();
   });
 });
@@ -160,7 +157,6 @@ describe('getUserAiConfig', () => {
     expect(await getUserAiConfig('u1')).toEqual({
       provider: 'anthropic',
       apiKey: 'env-key',
-      model: null,
-    });
+      model: null, billTo: 'operator' });
   });
 });

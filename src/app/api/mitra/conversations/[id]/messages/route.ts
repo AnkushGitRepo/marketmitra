@@ -154,7 +154,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
     }
     return err('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
   }
-  const primaryConfig = candidateToAiConfig(candidates[0]);
+  const primaryConfig = candidateToAiConfig(candidates[0], userId);
 
   const history = await loadMessages(userId, id);
   let all: UIMessage[];
@@ -376,7 +376,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
       },
       run: (candidate) => {
         stepsCompleted = 0;
-        return streamChat(candidateToAiConfig(candidate), composed.system, modelMessages, {
+        return streamChat(candidateToAiConfig(candidate, userId), composed.system, modelMessages, {
           tools: toolSurface.tools,
           maxSteps: MAX_TOOL_STEPS,
           ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown, stopWhenSkillProposed] } : {}),
@@ -453,7 +453,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
           await reflectContrastiveTurn(
             {
               userId,
-              aiConfig: candidateToAiConfig(usedCandidate),
+              aiConfig: candidateToAiConfig(usedCandidate, userId),
               adaptiveLearningEnabled: adaptiveLearningOn,
               advisorToolsOnly,
               hasAttachments,

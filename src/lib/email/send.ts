@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { claimEmail } from '@/lib/costs/gate';
 import { DEFAULT_SENDER } from './diagnosis';
 import { replyToFromEnv } from './replyTo';
 
@@ -24,6 +25,8 @@ const MAX_ERROR_CHARS = 400;
 export async function sendHtmlEmail(email: OutgoingEmail): Promise<SendResult> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { ok: false, error: 'RESEND_API_KEY is not set' };
+  const gate = await claimEmail();
+  if (!gate.ok) return { ok: false, error: gate.reason };
   try {
     const { data, error } = await new Resend(apiKey).emails.send({
       from: process.env.ALERT_EMAIL_FROM || DEFAULT_SENDER,
