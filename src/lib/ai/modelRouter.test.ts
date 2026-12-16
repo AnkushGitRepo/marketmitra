@@ -325,4 +325,52 @@ describe('createFailoverUIMessageStream: a model the provider reports unavailabl
     expect(secondMeta.messageMetadata.routed.failedOverFrom).toBeUndefined();
     expect(second.some((c) => c.type === 'error')).toBe(false);
   });
+
+  describe('a reply with nothing in it (#585)', () => {
+    const candidate = (model: string) => ({
+      keyId: '', provider: 'gemini' as const, model, modelLabel: model, keyLabel: 'k', apiKey: 'secret', isAuto: true, intent: 'quick_lookup' as const,
+    });
+    const reply = (text: string | null) =>
+      ({
+        toUIMessageStream: () =>
+          new ReadableStream<UIMessageChunk>({
+            start(controller) {
+              controller.enqueue({ type: 'start' });
+              controller.enqueue({ type: 'start-step' });
+              if (text !== null) {
+                controller.enqueue({ type: 'text-start', id: 't' });
+                controller.enqueue({ type: 'text-delta', id: 't', delta: text });
+                controller.enqueue({ type: 'text-end', id: 't' });
+              }
+              controller.enqueue({ type: 'finish-step' });
+              controller.enqueue({ type: 'finish', finishReason: 'stop' });
+              controller.close();
+            },
+          }),
+      }) as never;
+    const collect = async (replies: Record<string, string | null>) => {
+      const { createFailoverUIMessageStream } = await import('./modelRouter');
+      const stream = createFailoverUIMessageStream({
+        userId: 'u1',
+        candidates: Object.keys(replies).map(candidate),
+        run: (c) => reply(replies[c.model]),
+      });
+      const chunks: UIMessageChunk[] = [];
+      const reader = stream.getReader();
+      for (let r = await reader.read(); !r.done; r = await reader.read()) chunks.push(r.value);
+      return chunks;
+    };
+
+    it('tries the next model', async () => {
+      const chunks = await collect({ 'empty-a': null, 'full-b': 'ok' });
+      expect(chunks.filter((c) => c.type === 'text-delta')).toHaveLength(1);
+      expect(chunks.filter((c) => c.type === 'start')).toHaveLength(1);
+      expect(chunks.some((c) => c.type === 'error')).toBe(false);
+    });
+
+    it('says so when no model replies', async () => {
+      const chunks = await collect({ 'empty-c': null });
+      expect(chunks.find((c) => c.type === 'error')).toMatchObject({ errorText: expect.stringContaining('empty reply') });
+    });
+  });
 });
