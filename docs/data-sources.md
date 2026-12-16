@@ -232,3 +232,18 @@ Template for a new entry:
 - **Cost:** <free tier limits, paid tier cost>
 - **ToS notes:** <only for scraping — link/summary of terms reviewed, date reviewed>
 -->
+
+### Fund portfolio pilot: AMC terms read on 2026-12-16 (#595, ADR 0108)
+
+Not ingested. A first pass over ten large AMCs with automated page fetches; nothing here is legal advice, and "silent" is not permission.
+
+| AMC | Terms | What they say |
+|---|---|---|
+| HDFC | [disclaimer](https://www.hdfcfund.com/disclaimer) | Restricts reproduction and republishing; personal or non-commercial download only. **Excluded.** |
+| Nippon India | [terms of use](https://mf.nipponindiaim.com/Pages/rules-and-regulations.aspx) | No copying, reuse or display without written consent. **Excluded.** |
+| Aditya Birla Sun Life | [terms](https://mutualfund.adityabirlacapital.com/terms-and-conditions) | Appears to restrict copying, storing and automated access (from a summary of the long page). **Excluded** unless a full reading says otherwise. |
+| SBI | [disclaimer](https://www.sbimf.com/disclaimer) | Silent on reuse. The file list loads by script. |
+| Kotak | not read | The disclosure page answered with a bot check. **Excluded.** |
+| ICICI Prudential | not read | The site returned an empty page. |
+| UTI | [disclaimer](https://www.utimf.com/disclaimer) | Found, not yet read. |
+| Axis, Mirae Asset, DSP | not found | No website terms page found. |
