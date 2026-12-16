@@ -1,6 +1,8 @@
 import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { isHosted } from '@/lib/deployment-mode';
+import { servesUser } from '@/lib/system/sharedData';
 import type { Alert, AlertParams, AlertSource, AlertStatus } from './types';
 
 interface AlertDocument {
@@ -88,7 +90,9 @@ export async function listActiveAlerts(): Promise<Alert[]> {
   const col = await collection();
   // Deactivated and pending-deletion accounts are paused (#535): their alerts are kept but not evaluated.
   const docs = await col.find({ status: 'active', ...(await pausedUsersExcluded()) }).toArray();
-  return docs.map(toAlert);
+  // The database can be shared by the live site and a local instance; each evaluates only its own users (#572).
+  const hosted = isHosted();
+  return docs.filter((d) => servesUser(d.userId, hosted)).map(toAlert);
 }
 
 export async function createAlert(userId: string, input: CreateAlertInput): Promise<Alert> {

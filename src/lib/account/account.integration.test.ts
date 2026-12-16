@@ -25,6 +25,7 @@ describe.skipIf(!URI)('account lifecycle against a real MongoDB', () => {
   beforeAll(async () => {
     process.env.MONGODB_URI = URI!;
     process.env.MONGODB_DB = DB_NAME;
+    process.env.NEXT_PUBLIC_DEPLOYMENT_MODE = 'hosted';
     vi.resetModules();
     client = new MongoClient(URI!);
     await client.connect();
