@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { RISK_PROFILE_IDS } from '@/lib/onboarding/profiles';
 import { validateOverrides } from '@/lib/shortcuts/shortcuts';
+import { REPLY_LANGUAGE_IDS } from '@/lib/mitra-chat/languages';
 
 // Per-user preferences (ADR 0038). Every field has a default, so an empty stored
 // document, a partial one, or an unknown future one all resolve to something valid.
 
-export const DICTATION_LANGUAGES = ['auto', 'en-IN', 'en-US', 'en-GB', 'hi-IN'] as const;
+export const DICTATION_LANGUAGES = ['auto', 'en-IN', 'en-US', 'en-GB', 'hi-IN', 'ta-IN', 'te-IN', 'bn-IN', 'mr-IN', 'gu-IN', 'kn-IN', 'ml-IN', 'pa-IN'] as const;
 
 export const preferencesSchema = z.object({
   chat: z.object({
@@ -16,6 +17,8 @@ export const preferencesSchema = z.object({
     /** Show "Searched your knowledge base"-style chips under replies. */
     showToolActivity: z.boolean().default(true),
     dictationLanguage: z.enum(DICTATION_LANGUAGES).default('auto'),
+    /** The language Mitra answers in and Listen speaks (#559, ADR 0102). `auto` mirrors the language the user writes in. */
+    replyLanguage: z.enum(REPLY_LANGUAGE_IDS).default('auto'),
     /** Let Mitra remember what the user tells it and use it in later chats (#402, ADR 0083). The user can review and delete every memory. */
     memory: z.boolean().default(true),
     /** Let Mitra search the web and read pages (#401). Queries leave the app, so it can be switched off. */

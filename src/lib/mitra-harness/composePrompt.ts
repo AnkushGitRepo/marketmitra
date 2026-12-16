@@ -4,6 +4,7 @@
 import { GUARDRAIL } from '@/lib/ai/prompts';
 import { promptForMode, type PromptMode } from '@/lib/ai/promptMode';
 import { selectPlaybooks } from './playbooks/select';
+import { languageInstruction, type ReplyLanguage } from '@/lib/mitra-chat/languages';
 import type { MitraSurface } from './types';
 
 const PLAIN_FORMULAS =
@@ -52,6 +53,8 @@ export interface ComposeMitraPromptInput {
   readonly withheldReasons?: readonly string[];
   readonly sessionFeedbackHint?: string;
   readonly redoContext?: string;
+  /** The user's reply-language setting (#559). Missing means `auto`: mirror the language the user writes in. */
+  readonly replyLanguage?: ReplyLanguage;
 }
 
 export interface ComposedMitraPrompt {
@@ -122,6 +125,8 @@ export function composeMitraPrompt(input: ComposeMitraPromptInput): ComposedMitr
   if (input.redoContext?.trim()) {
     blocks.push(input.redoContext.trim());
   }
+
+  blocks.push(languageInstruction(input.replyLanguage ?? 'auto'));
 
   // H_inv compliance footer is always appended last so no context block or playbook can override it.
   blocks.push(promptForMode(GUARDRAIL, input.promptMode));

@@ -336,6 +336,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
     canWriteMemory,
     advisorToolsOnly,
     platformCatalogText: PLATFORM_CATALOG_TEXT,
+    replyLanguage: prefs.chat.replyLanguage,
     portfolioContext: context,
     notesContext,
     memoryContext,

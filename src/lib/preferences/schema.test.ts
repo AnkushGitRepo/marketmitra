@@ -21,6 +21,7 @@ describe('resolvePreferences', () => {
       sendOnEnter: true,
       showToolActivity: true,
       dictationLanguage: 'auto',
+      replyLanguage: 'auto',
       memory: true,
       webSearch: true,
       richReplies: false,
@@ -29,6 +30,18 @@ describe('resolvePreferences', () => {
     });
     expect(DEFAULT_PREFERENCES.display.hideValuesByDefault).toBe(false);
     expect(DEFAULT_PREFERENCES.shortcuts.enabled).toBe(true);
+  });
+
+  it('keeps a stored reply language and falls back to auto for an unknown one (#559)', () => {
+    expect(resolvePreferences({ chat: { replyLanguage: 'hinglish' } }).chat.replyLanguage).toBe('hinglish');
+    expect(resolvePreferences({ chat: { replyLanguage: 'ta' } }).chat.replyLanguage).toBe('ta');
+    expect(resolvePreferences({ chat: { replyLanguage: 'klingon' } }).chat).toEqual(DEFAULT_PREFERENCES.chat);
+    expect(preferencesPatchSchema.safeParse({ chat: { replyLanguage: 'xx' } }).success).toBe(false);
+    expect(preferencesPatchSchema.parse({ chat: { replyLanguage: 'hi' } })).toEqual({ chat: { replyLanguage: 'hi' } });
+  });
+
+  it('accepts the Indian dictation languages (#559)', () => {
+    expect(resolvePreferences({ chat: { dictationLanguage: 'ta-IN' } }).chat.dictationLanguage).toBe('ta-IN');
   });
 
   it('keeps a stored choice to turn web search off', () => {
