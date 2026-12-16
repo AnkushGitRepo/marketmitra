@@ -2,6 +2,7 @@ import { getAiSettings, type AiSettings } from '@/lib/userSettings';
 import { getPrimaryActiveKey, type UserAiKeySecret } from './keyVault';
 import { isAiProvider } from './providerCatalog';
 import { isHosted } from '@/lib/deployment-mode';
+import { OPERATOR } from '@/lib/costs/ledger';
 import type { AiConfig } from './providers';
 
 async function retryColdStart<T>(load: () => Promise<T>): Promise<T> {
@@ -58,7 +59,7 @@ export async function getAiConfig(
   if (userId) {
     const stored = await loadStoredVaultOrLegacy(userId);
     if (stored) {
-      return { provider: stored.provider, apiKey: stored.apiKey, model: stored.model };
+      return { provider: stored.provider, apiKey: stored.apiKey, model: stored.model, billTo: userId };
     }
   }
 
@@ -66,7 +67,7 @@ export async function getAiConfig(
     const provider = process.env.AI_PROVIDER;
     const apiKey = process.env.AI_API_KEY;
     if (isAiProvider(provider) && apiKey) {
-      return { provider, apiKey, model: process.env.AI_MODEL || null };
+      return { provider, apiKey, model: process.env.AI_MODEL || null, billTo: OPERATOR };
     }
   }
 

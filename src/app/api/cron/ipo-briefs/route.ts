@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { getOrGenerateIpoBrief } from '@/lib/ai/ipoBrief';
 import { sweepIpoBriefs } from '@/lib/ai/ipoBriefSweep';
@@ -23,6 +24,8 @@ const BUDGET_MS = 200_000;
 async function handle(request: Request) {
   const auth = authorizeCron(request, process.env.CRON_SECRET);
   if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const paused = await pausedJob('cron:ipo-briefs');
+  if (paused) return paused;
 
   const aiConfig = await getAiConfig(isHosted() ? null : 'local', { allowEnv: true });
   if (!aiConfig) {

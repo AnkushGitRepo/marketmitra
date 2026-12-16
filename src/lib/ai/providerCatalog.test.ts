@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AI_PROVIDER_IDS, PROVIDERS, groupedModels, isAiProvider } from './providerCatalog';
-import { MODEL_OPTIONS, isValidModelId, resolveModel } from './providers';
+import { MODEL_OPTIONS, isValidModelId } from './providers';
+import { resolveModel } from './models';
 
 describe('provider catalog', () => {
   it('offers eleven providers, each keyed by its own id', () => {

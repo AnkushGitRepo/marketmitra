@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const generateText = vi.fn();
 vi.mock('ai', async (importOriginal) => ({ ...(await importOriginal<typeof import('ai')>()), generateText: (...a: unknown[]) => generateText(...a) }));
-vi.mock('./providers', async (importOriginal) => ({ ...(await importOriginal<typeof import('./providers')>()), resolveModel: () => ({}) }));
+vi.mock('./models', async (importOriginal) => ({ ...(await importOriginal<typeof import('./providers')>()), resolveModel: () => ({}) }));
 
 import { NoObjectGeneratedError } from 'ai';
 import { generateInsightObject } from './generate';

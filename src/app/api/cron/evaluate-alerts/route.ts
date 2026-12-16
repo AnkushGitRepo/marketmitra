@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { bearerMatches } from '@/lib/security/secrets';
 import { evaluateAlerts } from '@/lib/alerts/evaluate';
@@ -38,6 +39,8 @@ async function handle(request: Request) {
   if (!auth.ok) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
+  const paused = await pausedJob('cron:evaluate-alerts');
+  if (paused) return paused;
 
   const url = new URL(request.url);
   const force = url.searchParams.get('force') === '1' || url.searchParams.get('force') === 'true';

@@ -1,5 +1,6 @@
 """Offline tests for Gemini Decision 2 news scoring (#565, ADR 0105). httpx is faked with MockTransport; no network, no DB."""
 
+import asyncio
 import json
 
 import httpx
@@ -199,3 +200,38 @@ async def test_service_keeps_vader_when_scoring_returns_nothing(monkeypatch):
     monkeypatch.setattr(svc._settings, "news_decision_api_key", "KEY")
     items = [_item("new", "fresh headline")]
     assert await svc._with_decision_tones(_FakeSession([]), items) is items
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected"),
+    [(200, {"data": {"allowed": True}}, True), (200, {"data": {"allowed": False}}, False), (500, {}, False), (200, {"odd": 1}, False)],
+)
+def test_operator_ai_allowed_needs_a_clear_yes(status, body, expected):
+    async def run() -> bool:
+        transport = httpx.MockTransport(lambda _req: httpx.Response(status, json=body))
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await nd.operator_ai_allowed("https://app.example/switch", client=client)
+
+    nd._switch_cache.clear()
+    assert asyncio.run(run()) is expected
+
+
+def test_operator_ai_allowed_without_a_url():
+    assert asyncio.run(nd.operator_ai_allowed("")) is True
+
+
+def test_operator_ai_switch_answer_is_cached_and_a_429_is_a_no(caplog):
+    calls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(str(req.url))
+        return httpx.Response(429)
+
+    async def run() -> list[bool]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return [await nd.operator_ai_allowed("https://app.example/switch", client=client) for _ in range(2)]
+
+    nd._switch_cache.clear()
+    assert asyncio.run(run()) == [False, False]
+    assert len(calls) == 1
+    assert len([r for r in caplog.records if "429" in r.getMessage()]) == 1

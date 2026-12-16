@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { runAnalystDispatch } from '@/lib/analysts/dispatchJob';
 import { isHosted } from '@/lib/deployment-mode';
@@ -14,6 +15,8 @@ export const maxDuration = 300;
 async function handle(request: Request) {
   const auth = authorizeCron(request, process.env.CRON_SECRET);
   if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const paused = await pausedJob('cron:analyst-dispatch');
+  if (paused) return paused;
 
   // A non-hosted instance only ever serves the user 'local', even if its database also holds other users (see the stock-analysts worker).
   const only = isHosted() ? undefined : 'local';

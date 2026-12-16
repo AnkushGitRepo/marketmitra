@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -106,6 +107,38 @@ async def _score_batch(client: httpx.AsyncClient, api_key: str, batch: list[dict
     except Exception as exc:  # noqa: BLE001 - scoring is best-effort; VADER stays
         logger.warning("decision scoring skipped a batch: %s", type(exc).__name__)
         return {}
+
+
+SWITCH_TTL_SECONDS = 60.0
+_switch_cache: dict[str, tuple[float, bool]] = {}
+
+
+async def operator_ai_allowed(url: str, *, client: httpx.AsyncClient | None = None) -> bool:
+    """The app's operator AI kill switch (#577). No URL means no switch; with one, anything but a clear yes is a no."""
+    if not url:
+        return True
+    cached = _switch_cache.get(url)
+    if cached and time.monotonic() - cached[0] < SWITCH_TTL_SECONDS:
+        return cached[1]
+    allowed = await _ask_switch(url, client)
+    _switch_cache[url] = (time.monotonic(), allowed)
+    return allowed
+
+
+async def _ask_switch(url: str, client: httpx.AsyncClient | None) -> bool:
+    try:
+        if client is not None:
+            res = await client.get(url, timeout=TIMEOUT_SECONDS)
+        else:
+            async with httpx.AsyncClient() as owned:
+                res = await owned.get(url, timeout=TIMEOUT_SECONDS)
+        if res.status_code != 200:
+            logger.warning("cost controls answered HTTP %s, skipping decision scoring", res.status_code)
+            return False
+        return res.json()["data"]["allowed"] is True
+    except Exception as exc:  # noqa: BLE001 - unsure means do not spend
+        logger.warning("cost controls unreadable, skipping decision scoring: %s", type(exc).__name__)
+        return False
 
 
 async def score_items(

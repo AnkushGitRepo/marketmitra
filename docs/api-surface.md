@@ -674,4 +674,9 @@ Browser-session only (blocked for personal access tokens under `/api/settings/*`
 
 - **`GET /api/changelog`** *(public, no auth)* — parses root `CHANGELOG.md` (Keep a Changelog 1.1.0) into `{ currentVersion, totalReleases, totalEntries, unreleasedCount, releases }` inside the standard `{ success, data, error }` envelope. Optional query params: `version` (e.g. `0.6.0`, `v0.6.0`, or `unreleased`; `404` if missing), `category` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`, case-insensitive; `400` if invalid), and `q` (case-insensitive substring match over descriptions, categories, versions, dates, and issue/PR refs). Backs the public `/changelog` page.
 
+## Costs and limits (#577)
+
+- `GET` / `PATCH /api/system/costs`: admin session only.
+- `GET /api/settings/usage`: your own model calls and tokens over 30 days.
+- `GET /api/cost-controls/operator-ai`: public `{ allowed }`, asked by the data service.
 

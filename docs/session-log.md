@@ -91,3 +91,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** No code. Ran `docs/POST-PAUSE-CHECKS.md` against production (`6ff2ca5`) and recorded each result in it. Filed #569 to #574 under a new milestone "Post-pause fixes".
 **Verified:** smoke test; data-service endpoints on Cloud Run; signed-in checks of funds, IPOs, conviction board, alerts (one forced cycle), API docs, settings, research refusals, screener, changelog, status, portfolio dialogs; two Mitra turns. All test entries and the test chat were removed; the forced cycle's notifications remain.
 **Not verified / not done:** nothing deployed; alert emails not checked in an inbox; second-account, throwaway-account, real phone, Safari, Word and cost-dashboard items are still open. The oldest entries were moved to the archive.
+
+## 2026-12-16 (evening) — Alert email design, deploy, cost dashboard
+
+- #576: alert emails use the designed template; merged and deployed (`9f4b777`, v0.7.0). No designed email has been seen in an inbox yet.
+- Checked on production: news tone badges and re-read, advice refusal, Hindi replies, Gemini and Sarvam voices.
+- #578 (#577, ADR 0106): cost dashboard, kill switches, daily limits, usage view. Unit tests, build and a read-only local look; switches not exercised; not deployed.

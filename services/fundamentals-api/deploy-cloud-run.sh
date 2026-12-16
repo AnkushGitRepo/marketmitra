@@ -69,7 +69,7 @@ gcloud run deploy "$SERVICE" \
   --concurrency 20 \
   --timeout 120 \
   --cpu-boost \
-  --set-env-vars "NSE_REQUESTS_PER_SECOND=3.0,TIER3_ENABLED=true,FINANCIALS_TIER1_ENABLED=true,LOG_LEVEL=INFO,RATE_LIMIT_PER_MINUTE=120" \
+  --set-env-vars "NSE_REQUESTS_PER_SECOND=3.0,TIER3_ENABLED=true,FINANCIALS_TIER1_ENABLED=true,LOG_LEVEL=INFO,RATE_LIMIT_PER_MINUTE=120,COST_CONTROLS_URL=${COST_CONTROLS_URL:-https://marketmitra-v2.vercel.app/api/cost-controls/operator-ai}" \
   --set-secrets "$SET_SECRETS"
 
 gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)'

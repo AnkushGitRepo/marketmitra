@@ -47,10 +47,12 @@ export interface AiConfig {
   provider: AiProvider;
   apiKey: string;
   model: string | null;
+  /** Who the call is counted against: a user id, or 'operator' for the deployment's key. */
+  billTo?: string;
 }
 
-/** Build a LanguageModel from a resolved BYO config. */
-export function resolveModel(config: AiConfig): LanguageModel {
+/** Builds the bare model. Server code calls `resolveModel` in ./models, which also meters it; this file is used in the browser too. */
+export function buildModel(config: AiConfig): LanguageModel {
   const model = config.model?.trim() || DEFAULT_MODELS[config.provider];
   const info = PROVIDERS[config.provider];
   switch (info.sdk) {
