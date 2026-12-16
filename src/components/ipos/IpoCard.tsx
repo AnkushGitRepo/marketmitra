@@ -1,5 +1,6 @@
 'use client';
 
+import type { CachedIpoBrief } from '@/lib/ai/ipoBriefCache';
 import { useState } from 'react';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import { ipoPhase } from '@/lib/dashboard/ipoFilters';
@@ -14,7 +15,7 @@ interface IpoCardProps {
   readonly today: string;
   readonly aiKeyAvailable: boolean;
   /** The stored brief content for this IPO, if one was generated before. */
-  readonly brief?: string | null;
+  readonly brief?: CachedIpoBrief | null;
 }
 
 /** One IPO with the numbers a retail investor decides on visible at once: GMP, status, price, lot, size, subscription, timeline. */

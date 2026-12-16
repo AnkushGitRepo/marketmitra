@@ -66,6 +66,25 @@ export async function sanitizeUserMessage(
   return { ok: true, message: { id: parsed.data.id, role: 'user', parts }, fileIds, kinds };
 }
 
+export const MESSAGE_TURN_MODES = ['send', 'edit', 'redo'] as const;
+export type MessageTurnMode = (typeof MESSAGE_TURN_MODES)[number];
+
+const turnActionSchema = z.object({
+  mode: z.enum(MESSAGE_TURN_MODES).optional().default('send'),
+  targetMessageId: z.string().trim().min(1).max(120).optional(),
+});
+
+export function parseMessageTurnAction(raw: { mode?: unknown; targetMessageId?: unknown }):
+  | { readonly ok: true; readonly mode: MessageTurnMode; readonly targetMessageId?: string }
+  | { readonly ok: false; readonly error: string } {
+  const parsed = turnActionSchema.safeParse({
+    mode: raw.mode === undefined ? undefined : raw.mode,
+    targetMessageId: raw.targetMessageId === undefined ? undefined : raw.targetMessageId,
+  });
+  if (!parsed.success) return { ok: false, error: 'Invalid turn mode or target message id.' };
+  return { ok: true, mode: parsed.data.mode, targetMessageId: parsed.data.targetMessageId };
+}
+
 /**
  * True when `message` is the user turn already stored as the conversation's last
  * message — i.e. the client is retrying after a provider error. The server then

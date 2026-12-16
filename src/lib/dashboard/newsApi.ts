@@ -2,6 +2,8 @@
 // from Server Components, same as the rest of fundamentalsApi.ts. Returns
 // an empty page on failure — callers render an honest empty state.
 
+import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
 export type NewsSentiment = 'positive' | 'neutral' | 'negative';
@@ -14,6 +16,8 @@ export interface NewsItem {
   published_at: string;
   sentiment: NewsSentiment;
   sentiment_score: number;
+  /** Which method read the tone: the free VADER word list (also when absent), or Gemini Decision 2 (#565). */
+  sentiment_source?: 'vader' | 'gemini';
   symbols: string[];
 }
 
@@ -28,18 +32,20 @@ export async function getNews(opts: {
   symbols?: string[];
   limit?: number;
   cursor?: string | null;
+  /** Also return regulator notices (RBI, TRAI, SEBI). Off for the news page; on for the retrieval indexer (#365). */
+  includeRegulatory?: boolean;
 } = {}): Promise<NewsPage> {
   const params = new URLSearchParams();
   if (opts.symbols?.length) params.set('symbols', opts.symbols.join(','));
   if (opts.limit) params.set('limit', String(opts.limit));
   if (opts.cursor) params.set('cursor', opts.cursor);
+  if (opts.includeRegulatory) params.set('include_regulatory', 'true');
 
   try {
-    const response = await fetch(`${BASE_URL}/news?${params.toString()}`, {
-      // News is refreshed server-side by the Python service's own TTL; a
-      // short Next cache keeps repeated dashboard loads cheap.
-      next: { revalidate: 300 },
-    });
+    // News is refreshed server-side by the Python service's own TTL; a
+    // short Next cache keeps repeated dashboard loads cheap.
+    const path = `/news?${params.toString()}`;
+    const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 300));
     if (!response.ok) return EMPTY;
     return (await response.json()) as NewsPage;
   } catch {

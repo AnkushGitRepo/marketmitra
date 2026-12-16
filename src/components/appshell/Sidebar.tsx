@@ -5,59 +5,37 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { buildNavSections, isNavActive } from './navItems';
 import { NAV_ICONS, ResearchIcon } from './NavIcons';
-import { shortcutHintFor } from '@/lib/shortcuts/shortcuts';
+import { DEFAULT_BINDINGS, shortcutHintFor, type ResolvedShortcut } from '@/lib/shortcuts/shortcuts';
+import { getServerSidebarCollapsed, getSidebarCollapsed, subscribeSidebarCollapsed, toggleSidebarCollapsed } from './sidebarState';
 import { Logo } from '@/components/landing/Logo';
 import { useFloatingTip } from './useFloatingTip';
 import styles from './Sidebar.module.css';
 
-const COLLAPSE_KEY = 'mm-sidebar-collapsed';
-// useSyncExternalStore (not useState+useEffect) so reading localStorage
-// can't produce a hydration-mismatch flash — same pattern as CookieNotice.
-function subscribe(onStoreChange: () => void) {
-  window.addEventListener('storage', onStoreChange);
-  return () => window.removeEventListener('storage', onStoreChange);
-}
-function getSnapshot() {
-  try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function getServerSnapshot() {
-  return false;
-}
-
-function ChevronIcon() {
+/** The same panel glyph as the Mitra chat list toggle; the left panel is shaded while the sidebar is open. */
+function PanelIcon({ open }: { open: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M10 3 5 8l5 5"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 3.5v13" stroke="currentColor" strokeWidth="1.6" />
+      {open && <rect x="3.6" y="4.6" width="3.3" height="10.8" rx="1.4" fill="currentColor" opacity="0.25" />}
     </svg>
   );
 }
 
-export function Sidebar({ advisorEnabled = false }: { advisorEnabled?: boolean }) {
+interface SidebarProps {
+  readonly advisorEnabled?: boolean;
+  /** Shortcuts in force (the user's own keys), so the hints match what they pressed. */
+  readonly shortcuts?: readonly ResolvedShortcut[];
+}
+
+export function Sidebar({ advisorEnabled = false, shortcuts = DEFAULT_BINDINGS }: SidebarProps) {
   const pathname = usePathname();
   const sections = buildNavSections(advisorEnabled);
-  const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const collapsed = useSyncExternalStore(subscribeSidebarCollapsed, getSidebarCollapsed, getServerSidebarCollapsed);
   // A collapsed sidebar shows only icons, so each gets a tip with its name (#269).
   const { tip, tipProps: tipHandlers } = useFloatingTip({ place: 'right', enabled: collapsed });
 
-  const toggleCollapsed = () => {
-    try {
-      const next = !collapsed;
-      localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
-      window.dispatchEvent(new StorageEvent('storage', { key: COLLAPSE_KEY }));
-    } catch {
-      // Best-effort persistence only.
-    }
-  };
+  const toggleCollapsed = toggleSidebarCollapsed;
 
   return (
     <aside
@@ -66,26 +44,40 @@ export function Sidebar({ advisorEnabled = false }: { advisorEnabled?: boolean }
       aria-label="Main navigation"
     >
       <div className={styles.top}>
-        <Link
-          href="/dashboard"
-          className={styles.brand}
-          {...tipHandlers('MarketMitra', 'Go to the dashboard')}
-        >
-          <Logo size={26} showWordmark={false} />
-          {!collapsed && <span className={styles.brandName}>MarketMitra</span>}
-        </Link>
-        <button
-          onClick={toggleCollapsed}
-          className={styles.collapseToggle}
-          type="button"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          {...tipHandlers('Expand sidebar')}
-        >
-          <span className={collapsed ? styles.chevronFlipped : ''}>
-            <ChevronIcon />
-          </span>
-        </button>
+        {collapsed ? (
+          // Collapsed: the logo is the expand button. Hovering or focusing it swaps the logo for the panel icon (Gemini-style).
+          <button
+            onClick={toggleCollapsed}
+            className={styles.expandSlot}
+            type="button"
+            aria-expanded={false}
+            aria-label="Expand sidebar"
+            {...tipHandlers('Expand sidebar')}
+          >
+            <span className={styles.expandLogo}>
+              <Logo size={26} showWordmark={false} />
+            </span>
+            <span className={styles.expandIcon}>
+              <PanelIcon open={false} />
+            </span>
+          </button>
+        ) : (
+          <>
+            <Link href="/dashboard" className={styles.brand} {...tipHandlers('MarketMitra', 'Go to the dashboard')}>
+              <Logo size={26} showWordmark={false} />
+              <span className={styles.brandName}>MarketMitra</span>
+            </Link>
+            <button
+              onClick={toggleCollapsed}
+              className={styles.collapseToggle}
+              type="button"
+              aria-expanded
+              aria-label="Collapse sidebar"
+            >
+              <PanelIcon open />
+            </button>
+          </>
+        )}
       </div>
 
       <nav className={styles.nav}>
@@ -105,7 +97,7 @@ export function Sidebar({ advisorEnabled = false }: { advisorEnabled?: boolean }
             {section.items.map((item) => {
               const Icon = NAV_ICONS[item.href as keyof typeof NAV_ICONS] ?? ResearchIcon;
               const active = isNavActive(pathname, item.href);
-              const hint = shortcutHintFor(item.href);
+              const hint = shortcutHintFor(item.href, shortcuts);
               // Expanded, the label is on screen already: only the shortcut is worth a (native) tooltip.
               const tooltip = !collapsed && hint ? `${item.label} — ${hint}` : undefined;
               return (

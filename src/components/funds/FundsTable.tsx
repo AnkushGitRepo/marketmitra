@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { visibleColumns } from '@/lib/funds/columns';
 import { SORT_LABELS } from '@/lib/funds/columns';
 import { useCompareSelection, type CompareSelection } from './useCompareSelection';
+import { BoardToggle } from '@/components/screener/BoardToggle';
+import { useBoard } from '@/components/screener/useBoard';
 import type { FundSortKey } from '@/lib/funds/params';
 import type { FundSummary } from '@/lib/funds/types';
 import styles from './FundsTable.module.css';
@@ -54,6 +56,7 @@ function fundSubtitle(fund: FundSummary): string {
 
 export function FundsTable({ funds, sort, loading, onSort, onClear }: FundsTableProps) {
   const compare = useCompareSelection();
+  const board = useBoard();
   if (funds.length === 0 && !loading) {
     return (
       <div className={styles.scroll}>
@@ -77,6 +80,7 @@ export function FundsTable({ funds, sort, loading, onSort, onClear }: FundsTable
 
   return (
     <>
+      {board.error ? <p role="alert">{board.error}</p> : null}
       {/* Phones: a card per fund, because a wide table hides every figure behind a sideways scroll. */}
       <div className={`${styles.cards} ${loading ? styles.loading : ''}`} aria-busy={loading}>
         <div className={styles.sortBar}>
@@ -113,6 +117,7 @@ export function FundsTable({ funds, sort, loading, onSort, onClear }: FundsTable
                 <PickBox fund={fund} compare={compare} />
               </div>
               <span className={styles.sub}>{fundSubtitle(fund)}</span>
+              <BoardToggle kind="fund" symbol={String(fund.scheme_code)} label={fund.base_name} board={board} />
               <dl className={styles.metrics}>
                 {columns.map((column) => {
                   const { text, tone } = column.render(fund);
@@ -209,6 +214,7 @@ export function FundsTable({ funds, sort, loading, onSort, onClear }: FundsTable
                     {fund.base_name}
                   </Link>
                   <span className={styles.sub}>{fundSubtitle(fund)}</span>
+                  <BoardToggle kind="fund" symbol={String(fund.scheme_code)} label={fund.base_name} board={board} />
                 </td>
                 {columns.map((column) => {
                   const { text, tone } = column.render(fund);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AI_PROVIDER_IDS } from './providerCatalog';
-import { DEFAULT_MODELS, MAX_MODEL_ID_LENGTH, MODEL_OPTIONS, PROVIDER_LABELS, isValidModelId, resolveModel } from './providers';
+import { DEFAULT_MODELS, MAX_MODEL_ID_LENGTH, MODEL_OPTIONS, PROVIDER_LABELS, isValidModelId } from './providers';
+import { resolveModel } from './models';
 
 describe('providers', () => {
   it('has a default model + label for each provider', () => {

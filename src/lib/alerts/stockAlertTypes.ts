@@ -7,6 +7,7 @@ export const ALL_ALERT_TYPES: readonly AlertType[] = [
   'portfolio_pnl',
   'trailing_stop',
   'cumulative_drawdown',
+  'valuation_pe',
 ];
 
 /** Alert types that make sense for one stock. `portfolio_pnl` watches the whole portfolio, so it is left out of a stock-page modal. */

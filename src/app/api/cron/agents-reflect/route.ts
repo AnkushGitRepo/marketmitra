@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { bearerMatches } from '@/lib/security/secrets';
 import { reflectOnRun } from '@/lib/agents/reflect';
@@ -41,6 +42,8 @@ async function handle(request: Request) {
   if (!auth.ok) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
+  const paused = await pausedJob('cron:agents-reflect');
+  if (paused) return paused;
   const started = Date.now();
 
   try {

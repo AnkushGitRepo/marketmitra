@@ -25,8 +25,8 @@ export const LENSES: readonly Lens[] = [
   {
     id: 'quality',
     label: 'Strong risk-adjusted returns',
-    rule: 'Diversified funds (no sector or thematic funds) with a Sharpe ratio above 1.1 and a 3-year return above 18% a year, best Sharpe first.',
-    filters: { min_sharpe_3y: 1.1, min_ret_3y: 18, exclude_thematic: true, sort: 'sharpe_3y', order: 'desc' },
+    rule: 'Diversified funds (no sector or thematic funds) with a Sharpe ratio above 0.8 and a 3-year return above 15% a year, best Sharpe first.',
+    filters: { min_sharpe_3y: 0.8, min_ret_3y: 15, exclude_thematic: true, sort: 'sharpe_3y', order: 'desc' },
   },
   {
     id: 'steady',

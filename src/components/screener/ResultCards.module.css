@@ -32,6 +32,12 @@
   text-decoration: none;
 }
 
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 14px 12px;
+}
+
 .top {
   display: flex;
   align-items: flex-start;

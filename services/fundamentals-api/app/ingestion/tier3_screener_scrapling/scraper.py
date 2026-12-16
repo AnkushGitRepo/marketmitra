@@ -11,6 +11,8 @@ should import from this module):
 - fetch_about(symbol)
 - fetch_peers(symbol)
 - fetch_annual_reports(symbol)
+- fetch_announcements(symbol) — recent exchange announcements and credit-rating links (#365)
+- fetch_insights(symbol) — Screener's machine-generated pros and cons (#365)
 - fetch_screener_snapshot(symbol) — the Screener feature's bulk-ingestion
   entry point (ADR 0025). One page fetch, reusing _parse_ratios and
   _parse_financial_statement on the same page object rather than the
@@ -66,6 +68,7 @@ _STATEMENT_SECTION_IDS = {
     StatementType.PROFIT_AND_LOSS: "profit-loss",
     StatementType.BALANCE_SHEET: "balance-sheet",
     StatementType.CASH_FLOW: "cash-flow",
+    StatementType.RATIOS: "ratios",
 }
 
 _MONTH_ABBR = {
@@ -164,7 +167,26 @@ def _parse_ratios(page) -> list[dict]:
         elif "₹" in text_blob:
             unit = "INR"
         ratios.append({"name": name, "value": value, "unit": unit})
+    pledge = _parse_pledge(page)
+    if pledge is not None:
+        ratios.append({"name": "Promoter Pledge %", "value": pledge, "unit": "%"})
     return ratios
+
+
+_PLEDGE_RE = re.compile(r"pledged\s+(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
+
+
+def _parse_pledge(page) -> Decimal | None:
+    """The share of the promoters' holding that is pledged, as a percentage, or None.
+
+    Screener has no pledge table: it states a pledge only in its generated Cons ("Promoters have pledged 73.0% of their
+    holding."). So None means Screener flags no pledge, not that the pledge is a confirmed zero. Only the Cons are read: a
+    pledge is never a pro."""
+    for item in page.css("#analysis .cons ul li"):
+        match = _PLEDGE_RE.search(" ".join(item.get_all_text().split()))
+        if match:
+            return Decimal(match.group(1))
+    return None
 
 
 def _parse_financial_statement(page, statement_type: StatementType) -> list[dict]:
@@ -215,7 +237,8 @@ def _parse_sector_industry(page) -> tuple[str | None, str | None]:
     markup, not the peer-comparison table itself (which fetch_peers's own
     docstring notes is sometimes AJAX-loaded) — confirmed present in the
     saved fixture regardless of whether the table rows below it are."""
-    sector_nodes = page.css('#peers a[title="Sector"]')
+    # Public pages now carry only Broad Industry and Industry (#570), so Broad Industry stands in for the missing Sector.
+    sector_nodes = page.css('#peers a[title="Sector"]') or page.css('#peers a[title="Broad Industry"]')
     industry_nodes = page.css('#peers a[title="Industry"]')
     sector = sector_nodes[0].get_all_text().strip() if sector_nodes else None
     industry = industry_nodes[0].get_all_text().strip() if industry_nodes else None
@@ -393,44 +416,85 @@ def _parse_about(page) -> str | None:
 _PEER_LINK_RE = re.compile(r"/company/([^/]+)/")
 
 
+# Screener's peers table has a different column set per sector (TCS's carries seven IT-services KPI columns before the
+# standard ones), so a column is found by its header, never by its position (#521). A header names a standard column
+# when it *starts with* the label below once a leading unit ("Rs.", "Rs.Cr.") is dropped: "Rs. CMP Current Price" and
+# "CMP Rs." are both CMP, but a KPI that merely contains "P/E" somewhere is not.
+_PEER_HEADER_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("cmp", "cmp"),
+    ("p/e", "pe"),
+    ("mar cap", "market_cap"),
+    ("div yld", "div_yield"),
+    ("np qtr", "net_profit_qtr"),
+    ("qtr profit var", "qtr_profit_var_pct"),
+    ("sales qtr", "sales_qtr"),
+    ("qtr sales var", "qtr_sales_var_pct"),
+    ("roce", "roce_pct"),
+)
+# Without these a table is not usable: store nothing rather than guess.
+_PEER_CORE_FIELDS = frozenset({"cmp", "pe", "market_cap"})
+_PEER_UNIT_PREFIX_RE = re.compile(r"^(?:rs\.?\s*cr\.?|rs\.?)\s*")
+_PEER_SOURCE_LINK_TEXT = "source"
+
+
+def _peer_field_for_header(header_text: str) -> str | None:
+    label = _PEER_UNIT_PREFIX_RE.sub("", " ".join(header_text.lower().split()))
+    return next((field for prefix, field in _PEER_HEADER_PREFIXES if label.startswith(prefix)), None)
+
+
+def _peer_column_map(table) -> tuple[int, dict[int, str]]:
+    """(number of header cells, {column index: field name}) from the table's header row; the standard columns only."""
+    for row in table.css("tr"):
+        if row.attrib.get("data-row-company-id") or not row.css("th"):
+            continue
+        headers = row.css("th")
+        fields = {i: _peer_field_for_header(th.get_all_text()) for i, th in enumerate(headers)}
+        return len(headers), {i: f for i, f in fields.items() if f is not None}
+    return 0, {}
+
+
+def _peer_identity(cells) -> tuple[str, str] | None:
+    """(symbol, name) for a peer row, from its company link. The page's own company has no name link (only a
+    "Source" link to itself), so its name is the first line of the first cell."""
+    links = [a for a in (link for cell in cells for link in cell.css("a")) if _PEER_LINK_RE.search(a.attrib.get("href", ""))]
+    if not links:
+        return None
+    symbol = _PEER_LINK_RE.search(links[0].attrib["href"]).group(1).upper()  # type: ignore[union-attr]
+    named = next((" ".join(a.get_all_text().split()) for a in links if a.get_all_text().strip().lower() != _PEER_SOURCE_LINK_TEXT), "")
+    name = named or _first_line(cells[0].get_all_text())
+    return symbol, name
+
+
 def _parse_peer_rows(table_container, target_symbol: str) -> list[dict]:
     """Shared row-parsing logic for a `#peers table` — used both for the
     inline server-rendered case and the AJAX fragment fetched separately
-    for companies where Screener lazy-loads this table (see fetch_peers)."""
+    for companies where Screener lazy-loads this table (see fetch_peers).
+
+    Columns are read by header name (see _PEER_HEADER_PREFIXES). A table
+    without cmp / P/E / market cap, or a row whose cell count differs from
+    the header's, is dropped with a warning instead of stored shifted."""
     tables = table_container.css("table")
     if not tables:
         return []
 
-    rows = tables[0].css("tbody tr[data-row-company-id]")
+    header_count, columns = _peer_column_map(tables[0])
+    if not _PEER_CORE_FIELDS <= set(columns.values()):
+        logger.warning("screener.in peers table lacks a required column (found %s) — layout may have changed", sorted(columns.values()))
+        return []
+
     peers: list[dict] = []
-    for row in rows:
+    for row in tables[0].css("tbody tr[data-row-company-id], tr[data-row-company-id]"):
         cells = row.css("td")
-        if len(cells) < 11:
+        identity = _peer_identity(cells) if len(cells) == header_count else None
+        if identity is None:
+            logger.warning("screener.in peers row skipped: %d cells for %d headers", len(cells), header_count)
             continue
-        links = cells[1].css("a")
-        if not links:
-            continue
-        href = links[0].attrib.get("href", "")
-        match = _PEER_LINK_RE.search(href)
-        if not match:
-            continue
-        symbol = match.group(1).upper()
-        name = links[0].get_all_text().strip()
-        values = [_parse_number(c.get_all_text().strip()) for c in cells[2:11]]
-        peers.append({
-            "symbol": symbol,
-            "name": name,
-            "is_target": symbol == target_symbol.upper(),
-            "cmp": values[0],
-            "pe": values[1],
-            "market_cap": values[2],
-            "div_yield": values[3],
-            "net_profit_qtr": values[4],
-            "qtr_profit_var_pct": values[5],
-            "sales_qtr": values[6],
-            "qtr_sales_var_pct": values[7],
-            "roce_pct": values[8],
-        })
+        symbol, name = identity
+        values = {field: _parse_number(cells[i].get_all_text().strip()) for i, field in columns.items()}
+        peers.append(
+            {"symbol": symbol, "name": name, "is_target": symbol == target_symbol.upper()}
+            | {field: values.get(field) for _, field in _PEER_HEADER_PREFIXES}
+        )
     return peers
 
 
@@ -574,3 +638,103 @@ async def fetch_annual_reports(symbol: str) -> list[dict]:
     if not reports:
         logger.warning("screener.in annual reports for %s parsed to zero entries — markup may have changed", symbol)
     return reports
+
+
+_ANNOUNCEMENT_TIME_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
+_RATING_DATE_RE = re.compile(r"(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})")
+_RATING_AGENCY_RE = re.compile(r"\bfrom\s+([A-Za-z][A-Za-z .&-]*)$")
+_MAX_TITLE_LENGTH = 512
+_MAX_SUMMARY_LENGTH = 1000
+
+
+def _first_line(raw: str) -> str:
+    return next((line.strip() for line in raw.replace("\xa0", " ").splitlines() if line.strip()), "")
+
+
+def _parse_announcements(page) -> list[dict]:
+    """Returns [{"announced_on", "title", "summary", "url", "category"}, ...] from Screener's Documents →
+    Announcements (the company's recent stock-exchange filings, newest first) and its Credit ratings list.
+
+    An announcement's date is the `datetime` attribute of its `<time>` tag (the visible text is relative, "1d" or
+    "31 Aug"); its summary is the text after the first " - " in the line under the title. A credit-rating link has
+    only a relative or short date, so it is dated only when it carries a full day-month-year."""
+    from app.ingestion.announcements import categorise_announcement
+
+    entries: list[dict] = []
+    for link in page.css("#company-announcements-tab ul.list-links li a"):
+        href = link.attrib.get("href")
+        title = _first_line(link.get_all_text())[:_MAX_TITLE_LENGTH]
+        if not href or not title:
+            continue
+        announced_on = None
+        times = link.css("time")
+        if times:
+            match = _ANNOUNCEMENT_TIME_RE.match(times[0].attrib.get("datetime", ""))
+            if match:
+                announced_on = date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        summary = None
+        notes = link.css("div")
+        if notes:
+            text = " ".join(notes[0].get_all_text().split())
+            _, _, after = text.partition(" - ")
+            summary = (after or None) and after[:_MAX_SUMMARY_LENGTH]
+        entries.append(
+            {
+                "announced_on": announced_on,
+                "title": title,
+                "summary": summary,
+                "url": href,
+                "category": categorise_announcement(title, summary),
+            }
+        )
+
+    for link in page.css(".credit-ratings ul.list-links li a"):
+        href = link.attrib.get("href")
+        if not href:
+            continue
+        note = " ".join(link.css("div")[0].get_all_text().split()) if link.css("div") else ""
+        day = _RATING_DATE_RE.search(note)
+        announced_on = (
+            date(int(day.group(3)), _MONTH_ABBR[day.group(2)], int(day.group(1))) if day else None
+        )
+        agency = _RATING_AGENCY_RE.search(note)
+        title = _first_line(link.get_all_text())[:_MAX_TITLE_LENGTH] or "Rating update"
+        entries.append(
+            {
+                "announced_on": announced_on,
+                "title": f"Credit rating: {title}",
+                "summary": f"From {agency.group(1).strip()}" if agency else None,
+                "url": href,
+                "category": "credit_rating",
+            }
+        )
+    return entries
+
+
+def _parse_insights(page) -> list[dict]:
+    """Returns [{"kind": "pro" | "con", "text": str}, ...] from Screener's Pros / Cons box. Screener generates
+    these from a checklist (debt, growth, payout, debtor days and so on); they are flags to look into, not analysis."""
+    insights: list[dict] = []
+    for kind, selector in (("pro", "#analysis .pros ul li"), ("con", "#analysis .cons ul li")):
+        for item in page.css(selector):
+            text = " ".join(item.get_all_text().split())
+            if text:
+                insights.append({"kind": kind, "text": text[:_MAX_SUMMARY_LENGTH]})
+    return insights
+
+
+async def fetch_announcements(symbol: str) -> list[dict]:
+    page = await _fetch_with_retry(symbol)
+    if page is None:
+        return []
+    entries = _parse_announcements(page)
+    if not entries:
+        logger.warning("screener.in announcements for %s parsed to zero entries — markup may have changed", symbol)
+    return entries
+
+
+async def fetch_insights(symbol: str) -> list[dict]:
+    page = await _fetch_with_retry(symbol)
+    if page is None:
+        return []
+    return _parse_insights(page)

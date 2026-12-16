@@ -1,6 +1,6 @@
-# 0081 — Mutual fund portfolio holdings: sources researched
+# 0108 — Mutual fund portfolio holdings: sources researched
 
-Status: proposed (research only; no ingestion code until the maintainer approves) · Date: 2026-11-24 · Issue: #275 · Builds on [0067](./0067-mutual-funds-data-sourcing.md), [0011](./0011-three-tier-fundamentals-data-sourcing.md)
+Status: accepted on 2026-12-16 (the maintainer approved the pilot; each AMC's terms are read before any code for it) · Researched: 2026-11-24 · Issue: #275 · Builds on [0067](./0067-mutual-funds-data-sourcing.md), [0011](./0011-three-tier-fundamentals-data-sourcing.md)
 
 ## Context
 
@@ -49,7 +49,7 @@ so about 145,000 rows a month. A narrow row (scheme id, ISIN, weight, quantity, 
 On top of the 164 MB already stored, equity-only with a year of history would bring the project to about 235 MB (23%), and every scheme with a year of
 history to about 415 MB (41%). Both fit in the free 1 GB, with the second leaving much less room for everything else. The holdings figures are estimates; the 164 MB is measured.
 
-## Decision (proposed)
+## Decision
 
 1. **Recommend AMC-direct (row 1), as a pilot, and only after the maintainer approves.** Scope: the ten or so largest AMCs, equity schemes in the
    Direct-Growth set, monthly, storing only `(scheme, ISIN, weight, quantity, value, as_of)` with `source` and `as_of` on every row, like `mf_factsheet`.

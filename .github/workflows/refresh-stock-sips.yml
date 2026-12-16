@@ -1,0 +1,51 @@
+name: Refresh Stock SIP Metrics
+
+on:
+  schedule:
+    # Mon-Fri 11:15 UTC = 16:45 IST, after NSE close and screener quote sync.
+    - cron: "15 11 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Optional symbol cap for a quick smoke run"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-stock-sips
+  cancel-in-progress: true
+
+jobs:
+  refresh-stock-sips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install job dependencies
+        working-directory: services/fundamentals-api
+        run: pip install --quiet httpx "yfinance>=0.2.44" pandas
+
+      - name: Compute and ingest Stock SIP metrics
+        working-directory: services/fundamentals-api
+        env:
+          FUNDAMENTALS_API_URL: ${{ vars.FUNDAMENTALS_API_URL }}
+          SCREENER_INGEST_TOKEN: ${{ secrets.SCREENER_INGEST_TOKEN }}
+          LIMIT: ${{ github.event.inputs.limit }}
+        run: |
+          if [ -z "$FUNDAMENTALS_API_URL" ] || [ -z "$SCREENER_INGEST_TOKEN" ]; then
+            echo "::error::FUNDAMENTALS_API_URL var and SCREENER_INGEST_TOKEN secret are required."
+            exit 1
+          fi
+          if [ -n "$LIMIT" ]; then
+            PYTHONPATH=. python scripts/refresh_stock_sips.py --board all --limit "$LIMIT"
+          else
+            PYTHONPATH=. python scripts/refresh_stock_sips.py --board all
+          fi

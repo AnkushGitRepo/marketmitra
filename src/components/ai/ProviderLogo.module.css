@@ -1,0 +1,75 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: var(--app-pill-bg);
+  color: var(--app-ink);
+}
+
+.plain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--app-ink);
+}
+
+.gemini {
+  color: #1a73e8;
+}
+
+.openai {
+  color: #10a37f;
+}
+
+.anthropic {
+  color: #c96442;
+}
+
+.openrouter {
+  color: #6466f1;
+}
+
+.groq {
+  color: #e05d25;
+}
+
+.mistral {
+  color: #e07016;
+}
+
+.deepseek {
+  color: #365ee8;
+}
+
+.xai {
+  color: var(--app-ink);
+}
+
+.together {
+  color: #0b6ef2;
+}
+
+.cerebras {
+  color: #d9483b;
+}
+
+.sarvam {
+  color: var(--app-teal-strong, #0f6b3f);
+}
+
+.auto {
+  color: var(--color-violet-text, #40389c);
+}
+
+.mono {
+  color: currentColor;
+}
+
+.img {
+  display: block;
+  object-fit: contain;
+  border-radius: 4px;
+}

@@ -2,9 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getCurrentUserId = vi.fn();
 const getUserAiConfig = vi.fn();
+const getUserAiKeySecretById = vi.fn();
+const listUserAiKeySecrets = vi.fn();
 const listModels = vi.fn();
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: (...a: unknown[]) => getCurrentUserId(...a) }));
+vi.mock('@/lib/ai/keyVault', () => ({
+  getUserAiKeySecretById: (...a: unknown[]) => getUserAiKeySecretById(...a),
+  listUserAiKeySecrets: (...a: unknown[]) => listUserAiKeySecrets(...a),
+}));
 vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: (...a: unknown[]) => getUserAiConfig(...a) }));
 vi.mock('@/lib/ai/modelList', async (orig) => ({ ...(await orig<typeof import('@/lib/ai/modelList')>()), listModels: (...a: unknown[]) => listModels(...a) }));
 
@@ -16,6 +22,8 @@ describe('POST /api/settings/ai/models', () => {
   beforeEach(() => {
     getCurrentUserId.mockReset().mockResolvedValue('u1');
     getUserAiConfig.mockReset().mockResolvedValue({ provider: 'groq', apiKey: 'SAVED', model: null });
+    getUserAiKeySecretById.mockReset().mockResolvedValue(null);
+    listUserAiKeySecrets.mockReset().mockResolvedValue([]);
     listModels.mockReset().mockResolvedValue({ source: 'live', models: [] });
   });
 

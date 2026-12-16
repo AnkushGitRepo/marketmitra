@@ -8,9 +8,9 @@ import { Logo } from './Logo';
 import styles from './Navbar.module.css';
 
 const ALL_SCROLL_LINKS = [
-  { href: '#features', label: 'Features' },
-  { href: '#how', label: 'How it works' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '/#features', label: 'Features' },
+  { href: '/#how', label: 'How it works' },
+  { href: '/#faq', label: 'FAQ' },
 ];
 
 const GITHUB_REPO_URL = 'https://github.com/AnkushGitRepo/marketmitra';
@@ -50,7 +50,7 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const hosted = isHosted();
-  const scrollLinks = hosted ? ALL_SCROLL_LINKS : ALL_SCROLL_LINKS.filter((link) => link.href !== '#faq');
+  const scrollLinks = hosted ? ALL_SCROLL_LINKS : ALL_SCROLL_LINKS.filter((link) => link.href !== '/#faq');
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -66,9 +66,9 @@ export function Navbar() {
         <div className={styles.links}>
           <Link href="/dashboard">Dashboard</Link>
           {scrollLinks.map((link) => (
-            <a key={link.href} href={link.href}>
+            <Link key={link.href} href={link.href}>
               {link.label}
-            </a>
+            </Link>
           ))}
         </div>
         <div className={styles.actions}>
@@ -107,9 +107,9 @@ export function Navbar() {
           Dashboard
         </Link>
         {scrollLinks.map((link) => (
-          <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
+          <Link key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
             {link.label}
-          </a>
+          </Link>
         ))}
       </div>
     </div>

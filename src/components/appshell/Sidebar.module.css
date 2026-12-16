@@ -7,9 +7,9 @@
   width: 240px;
   display: flex;
   flex-direction: column;
-  background: rgba(251, 248, 241, 0.82);
+  background: rgba(251, 248, 241, 0.3);
   backdrop-filter: blur(14px);
-  border-right: 1px solid rgba(231, 227, 217, 0.9);
+  border-right: 1px solid rgba(231, 227, 217, 0.5);
   padding: 18px 14px 20px;
   transition: width var(--duration-base) ease;
   overflow-x: hidden;
@@ -42,9 +42,6 @@
   padding: 0 0 16px;
 }
 
-.sidebarCollapsed .brand {
-  justify-content: center;
-}
 
 .brand {
   display: flex;
@@ -63,30 +60,92 @@
   white-space: nowrap;
 }
 
+/* Same look as the Mitra chat list toggle: a borderless round icon button. */
 .collapseToggle {
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 1px solid var(--app-border);
-  background: var(--color-surface);
+  border: none;
+  background: transparent;
   color: var(--app-text-muted);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .collapseToggle:hover {
-    box-shadow: 0 6px 14px rgba(22, 25, 28, 0.08);
+    background: var(--app-pill-bg);
+    color: var(--app-ink);
   }
 }
 
-.chevronFlipped {
+/* Collapsed: the logo is the expand button, and hover or keyboard focus swaps it for the panel icon. */
+.expandSlot {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--app-ink);
+  cursor: pointer;
   display: inline-flex;
-  transform: rotate(180deg);
+  align-items: center;
+  justify-content: center;
+  transition: background var(--duration-fast) ease;
+}
+
+.expandLogo,
+.expandIcon {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity var(--duration-fast) ease;
+}
+
+.expandIcon {
+  opacity: 0;
+}
+
+.expandSlot:focus-visible {
+  background: var(--app-pill-bg);
+}
+
+.expandSlot:focus-visible .expandLogo {
+  opacity: 0;
+}
+
+.expandSlot:focus-visible .expandIcon {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .expandSlot:hover {
+    background: var(--app-pill-bg);
+  }
+
+  .expandSlot:hover .expandLogo {
+    opacity: 0;
+  }
+
+  .expandSlot:hover .expandIcon {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expandSlot,
+  .expandLogo,
+  .expandIcon,
+  .collapseToggle {
+    transition: none;
+  }
 }
 
 .nav {
@@ -152,6 +211,15 @@
 }
 
 .sectionTitleCollapsed .sectionTitleText {
+  display: none;
+}
+
+/* The header already draws a divider under the logo, so the first group does not add a second bar or extra space. */
+.sidebarCollapsed .section:first-child {
+  margin-top: 8px;
+}
+
+.sidebarCollapsed .section:first-child .sectionTitleCollapsed {
   display: none;
 }
 

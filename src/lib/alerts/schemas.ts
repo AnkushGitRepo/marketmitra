@@ -52,6 +52,27 @@ export const ipoAlertParamsSchema = z.object({
   gmpThresholdAbs: z.number().optional(),
 });
 
+export const valuationPeParamsSchema = z.object({
+  maxPe: z.number().positive().max(1000),
+});
+
+export const navThresholdParamsSchema = z.object({
+  schemeCode: z.number().int().positive().max(2_147_483_647),
+  fundName: z.string().trim().min(1).max(160),
+  direction: z.enum(['above', 'below']),
+  threshold: z.number().positive(),
+});
+
+const levelList = z.array(z.number().positive().max(10_000)).max(6);
+
+export const portfolioRulesParamsSchema = z.object({
+  profitMilestonesPct: levelList,
+  // A loss can be at most 100% below cost.
+  costDrawdownPct: z.array(z.number().positive().max(100)).max(6),
+  maxPositionWeightPct: z.number().positive().max(100).nullable(),
+  week52High: z.boolean(),
+});
+
 /** The params validator for a given alert type — used by POST (via the
  * discriminated union below) and by PATCH (which knows the type only after
  * loading the existing alert). */
@@ -73,6 +94,12 @@ export function paramsSchemaForType(type: AlertType) {
       return ipoWatchParamsSchema;
     case 'ipo':
       return ipoAlertParamsSchema;
+    case 'portfolio_rules':
+      return portfolioRulesParamsSchema;
+    case 'valuation_pe':
+      return valuationPeParamsSchema;
+    case 'nav_threshold':
+      return navThresholdParamsSchema;
   }
 }
 
@@ -131,6 +158,21 @@ export const createAlertSchema = z
       type: z.literal('ipo'),
       symbol: z.null().optional(),
       params: ipoAlertParamsSchema,
+    }),
+    z.object({
+      type: z.literal('valuation_pe'),
+      symbol: symbolSchema,
+      params: valuationPeParamsSchema,
+    }),
+    z.object({
+      type: z.literal('nav_threshold'),
+      symbol: z.null().optional(),
+      params: navThresholdParamsSchema,
+    }),
+    z.object({
+      type: z.literal('portfolio_rules'),
+      symbol: z.null().optional(),
+      params: portfolioRulesParamsSchema,
     }),
   ])
   .and(commonCreateFields);

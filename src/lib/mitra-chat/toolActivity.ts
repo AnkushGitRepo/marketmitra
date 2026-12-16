@@ -3,6 +3,13 @@
 
 import { ASK_USER_TOOL } from './askUser';
 import { HOLDING_PROPOSAL_TOOL } from './holdingProposal';
+import { FORGET_TOOL, REMEMBER_TOOL } from './memory/names';
+import {
+  LIST_SKILLS_TOOL,
+  LOAD_SKILL_TOOL,
+  SKILL_CREATE_TOOL,
+  SKILL_UPDATE_TOOL,
+} from '@/lib/mitra-skills/skillProposal';
 
 export type ActivityStage = 'thinking' | 'researching' | 'tool' | 'writing';
 
@@ -29,14 +36,27 @@ export interface ToolGroup {
 
 const TOOL_LABELS: Record<string, string> = {
   search_context: 'Searched your knowledge base',
+  web_search: 'Searched the web',
+  fetch_page: 'Read a web page',
+  find_ipo_pages: 'Looked for IPO pages',
+  list_notes: 'Listed your notes',
+  get_note: 'Read one of your notes',
   run_screener: 'Ran the screener',
   get_screener_options: 'Checked screener options',
+  validate_ipo_metrics: 'Checked the IPO maths',
   call_platform_api: 'Read your platform data',
+  [LOAD_SKILL_TOOL]: 'Loaded workflow skill',
+  [LIST_SKILLS_TOOL]: 'Listed saved skills',
 };
 
 /** Tools that read outside data, so the user sees "looking things up" rather than a generic "working". */
 const RESEARCH_TOOLS: ReadonlySet<string> = new Set([
   'search_context',
+  'list_notes',
+  'get_note',
+  'web_search',
+  'fetch_page',
+  'find_ipo_pages',
   'search_symbols',
   'get_quote',
   'get_company_fundamentals',
@@ -51,6 +71,11 @@ const RESEARCH_TOOLS: ReadonlySet<string> = new Set([
 /** What the live line says while this tool runs. */
 const RUNNING_PHRASES: Record<string, string> = {
   search_context: 'Searching filings, news and your notes…',
+  web_search: 'Searching the web…',
+  fetch_page: 'Reading the page…',
+  find_ipo_pages: 'Looking for the IPO pages…',
+  list_notes: 'Listing your notes…',
+  get_note: 'Reading your note…',
   search_symbols: 'Finding the stock…',
   get_quote: 'Fetching the live quote…',
   get_company_fundamentals: 'Fetching fundamentals…',
@@ -75,11 +100,19 @@ export function toolLabel(name: string): string {
   return TOOL_LABELS[name] ?? name.replace(/_/g, ' ');
 }
 
-/** True for a tool part that belongs in the activity list (not a question, a card or a holding proposal). */
+/** True for a tool part that belongs in the activity list (not a question, a card, a holding proposal or a memory chip). */
 export function isActivityPart(type: string, isCard: (type: string) => boolean): boolean {
   if (!type.startsWith('tool-')) return false;
   const name = toolName(type);
-  return name !== ASK_USER_TOOL && name !== HOLDING_PROPOSAL_TOOL && !isCard(type);
+  return (
+    name !== ASK_USER_TOOL &&
+    name !== HOLDING_PROPOSAL_TOOL &&
+    name !== SKILL_CREATE_TOOL &&
+    name !== SKILL_UPDATE_TOOL &&
+    name !== REMEMBER_TOOL &&
+    name !== FORGET_TOOL &&
+    !isCard(type)
+  );
 }
 
 const finished = (state: string | undefined) => state === 'output-available' || state === 'output-error';

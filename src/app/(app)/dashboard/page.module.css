@@ -136,6 +136,7 @@
 .moverGrid { order: 3; }
 .briefSlot { order: 4; }
 .ipoSlot { order: 5; }
+.sipSlot { order: 6; min-width: 0; }
 
 .moverGrid {
   display: grid;

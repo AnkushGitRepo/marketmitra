@@ -1,12 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { UIMessage } from 'ai';
 import { useSearchParams } from 'next/navigation';
 import { ChatThread } from './ChatThread';
 import { ConversationRail } from './ConversationRail';
-import { mitraApi, type ConversationDto } from './api';
+import { SkillVaultDrawer } from './SkillVaultDrawer';
+import { mitraApi, type ConversationDto, type MessageFeedbackDto } from './api';
 import type { Preferences } from '@/lib/preferences/schema';
+import type { MitraSkillView } from '@/lib/mitra-skills/skillFormat';
+import {
+  DEFAULT_PINNED_COMMANDS,
+  MAX_PINNED_COMMANDS,
+  buildSlashCommandItems,
+  resolvePinnedSlashItems,
+} from '@/lib/mitra-skills/slashPalette';
 import { useConversations } from './useConversations';
 import { useChatContext } from './useChatContext';
 import { usePersistedFlag } from './usePersistedFlag';
@@ -15,7 +23,7 @@ import styles from './MitraChat.module.css';
 type View =
   | { readonly kind: 'new'; readonly nonce: number }
   | { readonly kind: 'loading'; readonly id: string }
-  | { readonly kind: 'ready'; readonly id: string; readonly messages: readonly UIMessage[] }
+  | { readonly kind: 'ready'; readonly id: string; readonly messages: readonly UIMessage[]; readonly feedback: readonly MessageFeedbackDto[] }
   | { readonly kind: 'missing' };
 
 /** Keeps `?c=<id>` in the address bar without a Next navigation (which would remount the live thread). */
@@ -40,6 +48,65 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
   // Bumped on every navigation so a slow response for an earlier choice cannot overwrite the current view.
   const navTicket = useRef(0);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [skills, setSkills] = useState<readonly MitraSkillView[]>([]);
+  const [skillsDrawerOpen, setSkillsDrawerOpen] = useState(false);
+  const [pinnedCommands, setPinnedCommands] = useState<readonly string[]>(DEFAULT_PINNED_COMMANDS);
+  const [injectedCommand, setInjectedCommand] = useState<{ readonly command: string; readonly nonce: number } | null>(null);
+
+  const refreshSkills = useCallback(async () => {
+    try {
+      const next = await mitraApi.skills();
+      setSkills(next);
+    } catch {
+      // ignore background fetch errors
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    mitraApi
+      .skills()
+      .then((next) => {
+        if (active) setSkills(next);
+      })
+      .catch(() => undefined);
+    try {
+      const raw = window.localStorage.getItem('mm-mitra-pinned-commands');
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.every((x) => typeof x === 'string')) {
+          void Promise.resolve().then(() => {
+            if (active) setPinnedCommands(parsed.slice(0, MAX_PINNED_COMMANDS));
+          });
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const togglePinCommand = useCallback((cmd: string) => {
+    setPinnedCommands((prev) => {
+      const exists = prev.some((c) => c.toLowerCase() === cmd.toLowerCase());
+      const next = exists
+        ? prev.filter((c) => c.toLowerCase() !== cmd.toLowerCase())
+        : prev.length < MAX_PINNED_COMMANDS
+          ? [...prev, cmd]
+          : prev;
+      try {
+        window.localStorage.setItem('mm-mitra-pinned-commands', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const slashItems = useMemo(() => buildSlashCommandItems(skills), [skills]);
+  const pinnedItems = useMemo(() => resolvePinnedSlashItems(slashItems, pinnedCommands), [slashItems, pinnedCommands]);
 
   // Promise chain (not async/await) so the state updates happen in callbacks, which is
   // what the effect below needs to stay free of synchronous setState.
@@ -47,9 +114,9 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
     const ticket = ++navTicket.current;
     return mitraApi
       .get(id)
-      .then(({ messages }) => {
+      .then(({ messages, feedback }) => {
         if (ticket !== navTicket.current) return;
-        setView({ kind: 'ready', id, messages });
+        setView({ kind: 'ready', id, messages, feedback: feedback ?? [] });
         syncUrl(id);
       })
       .catch(() => {
@@ -171,6 +238,15 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             </svg>
           </button>
           <span className={styles.barTitle}>{activeTitle}</span>
+          <button
+            type="button"
+            className={styles.skillsBtn}
+            onClick={() => setSkillsDrawerOpen(true)}
+            aria-label="Open Skill Vault"
+          >
+            <span>Skills</span>
+            <span>({skills.filter((s) => s.enabled).length})</span>
+          </button>
         </header>
         {view.kind === 'loading' && <p className={styles.status}>Loading conversation…</p>}
         {view.kind === 'missing' && (
@@ -191,6 +267,11 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             onActivity={handleActivity}
             chatPrefs={chatPrefs}
             contextState={contextState}
+            slashItems={slashItems}
+            pinnedItems={pinnedItems}
+            injectedCommand={injectedCommand}
+            onOpenSkillsVault={() => setSkillsDrawerOpen(true)}
+            onSkillsRefresh={() => void refreshSkills()}
           />
         )}
         {view.kind === 'ready' && (
@@ -198,13 +279,29 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             key={view.id}
             initialConversationId={view.id}
             initialMessages={view.messages}
+            initialFeedback={view.feedback}
             onConversationCreated={handleCreated}
             onActivity={handleActivity}
             chatPrefs={chatPrefs}
             contextState={contextState}
+            slashItems={slashItems}
+            pinnedItems={pinnedItems}
+            injectedCommand={injectedCommand}
+            onOpenSkillsVault={() => setSkillsDrawerOpen(true)}
+            onSkillsRefresh={() => void refreshSkills()}
           />
         )}
       </div>
+
+      <SkillVaultDrawer
+        open={skillsDrawerOpen}
+        skills={skills}
+        pinnedCommands={pinnedCommands}
+        onClose={() => setSkillsDrawerOpen(false)}
+        onSkillsChange={refreshSkills}
+        onTogglePin={togglePinCommand}
+        onUseCommand={(command) => setInjectedCommand({ command, nonce: Date.now() })}
+      />
     </div>
   );
 }

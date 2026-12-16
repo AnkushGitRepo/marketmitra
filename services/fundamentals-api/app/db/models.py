@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -78,6 +79,12 @@ class CompanyORM(Base):
         back_populates="company", cascade="all, delete-orphan"
     )
     documents: Mapped[list[DocumentReferenceORM]] = relationship(
+        back_populates="company", cascade="all, delete-orphan"
+    )
+    announcements: Mapped[list[CompanyAnnouncementORM]] = relationship(
+        back_populates="company", cascade="all, delete-orphan"
+    )
+    insights: Mapped[list[CompanyInsightORM]] = relationship(
         back_populates="company", cascade="all, delete-orphan"
     )
 
@@ -266,6 +273,8 @@ class NewsItemORM(Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     sentiment: Mapped[str] = mapped_column(String(16))  # positive | neutral | negative
     sentiment_score: Mapped[float] = mapped_column(Numeric(6, 4))
+    # Which method read the tone (#565): the free VADER word list, or Gemini Decision 2 when the operator set a key.
+    sentiment_source: Mapped[str] = mapped_column(String(16), server_default="vader")
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -312,6 +321,53 @@ class DocumentReferenceORM(Base):
     )
 
     company: Mapped[CompanyORM] = relationship(back_populates="documents")
+
+
+class CompanyAnnouncementORM(Base):
+    """A stock-exchange announcement or credit-rating link for a company (#365), read from Screener's Documents
+    section. Kept as history (a refresh adds new ones and never rewrites old ones); `category` comes from
+    `app.ingestion.announcements.categorise_announcement`."""
+
+    __tablename__ = "company_announcements"
+    __table_args__ = (
+        UniqueConstraint("company_id", "url", "title", name="uq_company_announcement"),
+        Index("ix_company_announcements_company_date", "company_id", "announced_on"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    announced_on: Mapped[date | None] = mapped_column(Date)
+    title: Mapped[str] = mapped_column(String(512))
+    summary: Mapped[str | None] = mapped_column(String(1000))
+    category: Mapped[str] = mapped_column(String(32))
+    url: Mapped[str] = mapped_column(String(1024))
+    source_tier: Mapped[str] = mapped_column(String(32))
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    company: Mapped[CompanyORM] = relationship(back_populates="announcements")
+
+
+class CompanyInsightORM(Base):
+    """One machine-generated pro or con from Screener's checklist (#365). A current snapshot: a refresh replaces
+    the company's whole set."""
+
+    __tablename__ = "company_insights"
+    __table_args__ = (
+        UniqueConstraint("company_id", "kind", "text", name="uq_company_insight"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(String(1000))
+    source_tier: Mapped[str] = mapped_column(String(32))
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    company: Mapped[CompanyORM] = relationship(back_populates="insights")
 
 
 class ScreenerMetricsORM(Base):
@@ -451,6 +507,43 @@ class MfFactsheetORM(Base):
     launch_date: Mapped[date | None] = mapped_column(Date)
     as_of: Mapped[date | None] = mapped_column(Date)
     source: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class StockSipMetricsORM(Base):
+    """Precomputed whole-share historical Stock SIP metrics per NSE symbol
+    (issue #462, ADR 0088). Populated nightly after market close by
+    `scripts/refresh_stock_sips.py` assuming a ₹5,000/month split-adjusted baseline.
+    """
+
+    __tablename__ = "stock_sip_metrics"
+
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True)
+    company_name: Mapped[str | None] = mapped_column(String(200))
+    sector: Mapped[str | None] = mapped_column(String(100), index=True)
+    market_cap: Mapped[float | None] = mapped_column(Numeric(16, 2), index=True)
+    market_cap_tier: Mapped[str | None] = mapped_column(String(16), index=True)
+    current_price: Mapped[float | None] = mapped_column(Numeric(14, 2), index=True)
+    avg_daily_volume: Mapped[int | None] = mapped_column(BigInteger, index=True)
+
+    sip_xirr_1y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+    sip_xirr_3y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+    sip_xirr_5y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+    sip_xirr_10y: Mapped[float | None] = mapped_column(Numeric(10, 2), index=True)
+
+    total_invested_5y: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    corpus_1y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+    corpus_3y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+    corpus_5y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+    corpus_10y: Mapped[float | None] = mapped_column(Numeric(16, 2))
+
+    max_sip_drawdown_5y: Mapped[float | None] = mapped_column(Numeric(8, 2))
+    nifty50_sip_alpha_5y: Mapped[float | None] = mapped_column(Numeric(10, 2))
+    rolling_3y_consistency_pct: Mapped[float | None] = mapped_column(Numeric(6, 2))
+    min_single_share_sip: Mapped[float | None] = mapped_column(Numeric(14, 2))
+
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

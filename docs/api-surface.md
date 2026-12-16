@@ -29,14 +29,14 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `PATCH /api/holdings/[id]`
 - **Purpose:** Update a holding's quantity/average price.
 - **Auth:** required; only the owning user's holding can be updated (matched by `userId` + `_id`).
-- **Request:** body `{ quantity: number > 0, avgPrice: number > 0 }`.
+- **Request:** body `{ quantity: number > 0, avgPrice: number > 0, reason?: string, salePrice?: number > 0 }`. `salePrice` is kept on the journal entry when the quantity goes down.
 - **Response:** `data`: the updated holding.
 - **Errors:** `401` unauthenticated, `404` if the holding doesn't exist or belongs to someone else, `422` on invalid input.
 
 ### `DELETE /api/holdings/[id]`
 - **Purpose:** Remove a holding.
 - **Auth:** required; scoped to the owning user, same as `PATCH`.
-- **Request:** none.
+- **Request:** optional body `{ reason?: string, salePrice?: number > 0 }`, saved on the journal's exit entry; a bad body answers `422` and removes nothing.
 - **Response:** `data: null` on success.
 - **Errors:** `401` unauthenticated, `404` if not found/not owned.
 
@@ -127,6 +127,13 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 ### `GET /api/screener/export`
 - **Purpose:** download the screen as CSV. Same filter/sort params as `/api/screener`; `limit`/`offset` are ignored and **every** matching row is exported (cap 5,000). UTF-8 with BOM, CRLF, units in the headers; text cells beginning `= + - @` are apostrophe-prefixed to defuse spreadsheet formula injection. `400` on an invalid filter.
 
+### `GET /api/screener/sip`
+- **Purpose:** query precomputed whole-share historical Stock SIP metrics (`stock_sip_metrics`, [ADR 0088](./decisions/0088-stock-sip-simulator-and-metrics.md)) for `/screener?tab=sip` and the `/dashboard` Historical Stock SIP Returns card.
+- **Auth:** public, read-only.
+- **Request:** `tenure` (`1Y|3Y|5Y|10Y`, default `5Y`), `sector`, `market_cap_tier` (`Large|Mid|Small`), `min_market_cap` (default `1000` INR Cr; `0` opts out), `min_avg_volume` (default `50000` shares/day; `0` opts out), `max_price`, `search` (or `q`), `board` (`mainboard|sme|all`), `sort_by`, `order` (`asc|desc`), `limit` (`1..500`, default `50`), `offset`.
+- **Response:** `{ success: true, data: { rows, total, appliedFilters, note }, error: null }`, plus `X-Total-Count` and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`.
+- **Errors:** `400` on an invalid query parameter.
+
 ### `GET /api/stock/{ticker}`  _(ADR 0024)_
 - **Purpose:** Screener.in-style "everything about this ticker" in one call — company profile, a live quote, ratios, shareholding pattern, peer comparison, document links, and financial statements. Replaces having to stitch together `GET /api/search` (name/symbol only) plus several separate fundamentals-api calls.
 - **Auth:** public — no session required (same as `GET /api/search`/`GET /api/news`).
@@ -149,8 +156,11 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
   - `price_threshold` — `{ type, symbol, params: { direction: "above"|"below", threshold: number>0 } }`
   - `percent_move` — `{ type, symbol, params: { direction: "up"|"down"|"either", pct: number (0,100] } }`
   - `week52_breach` — `{ type, symbol, params: { edge: "high"|"low", withinPct?: number [0,50] } }`
+  - `valuation_pe` — `{ type, symbol, params: { maxPe: number (0,1000] } }`: fires when the trailing P/E from the company ratios is at or below `maxPe`; a missing or negative P/E is skipped (#421, ADR 0093). Not offered to Mitra's alert tools.
+  - `nav_threshold` — `{ type, params: { schemeCode, fundName, direction: "above"|"below", threshold > 0 } }`, no `symbol`: fires on the stored daily NAV (#421, ADR 0095).
   - `portfolio_pnl` — `{ type, symbol?: string|null, params: { metric: "total_value"|"unrealized_pnl"|"unrealized_pnl_pct", direction: "above"|"below", threshold: number } }` (`symbol` present = scoped to that one holding; absent = whole book)
   - `ipo_watch` — `{ type, params: { triggers: { opens: bool, lastDay: bool, allotmentListing: bool }, gmpThresholdPct?: number, ipoType: "all"|"mainboard" } }` (ADR 0017). **One per user** — POSTing this upserts the user's IPO-watch subscription (returns `200`, not `201`).
+  - `portfolio_rules` — `{ type, params: { profitMilestonesPct: number[], costDrawdownPct: number[], maxPositionWeightPct: number|null, week52High: bool } }` (ADR 0085). **One per user**, upserted like `ipo_watch` (returns `200`). Empty list / null / false switches a rule off. Announces a rule once per crossing, as one grouped factual notification per cycle.
   - `ipo` — `{ type, params: { ipoSlug: string, trigger: "opens"|"last_day"|"allotment_listing"|"gmp_threshold", gmpThresholdPct?: number, gmpThresholdAbs?: number } }` — a per-IPO alert set from a row on `/ipos`.
   - `trailing_stop` — `{ type, symbol, params: { trailPct: number (0,50] } }` (ADR 0030). Fires when the price falls `trailPct`% below the highest price observed since the alert was created — the floor ratchets up with the stock, unlike `price_threshold`.
   - `cumulative_drawdown` — `{ type, symbol, params: { windowSessions: int [2,20], pct: number (0,100] } }` (ADR 0030). Fires when the price is down `pct`%+ versus its close `windowSessions` trading sessions ago — catches a slow multi-day slide that a single day's `percent_move` can miss.
@@ -219,6 +229,88 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 - **Response:** `data`: the updated wishlist.
 - **Errors:** `401` unauthenticated, `404` not found/not owned.
 
+### `GET /api/tax`
+- **Purpose:** Tax view of the holdings (#414): per holding short or long term (long = held more than 12 months), days until long term and unrealised gain; an estimate of tax on gains already booked and the extra tax if everything were sold today; and loss positions with what a realised loss would save against gains booked this financial year. **An estimate, not tax advice.** Rates and the exemption are constants in `lib/tax/india.ts` with an as-of date.
+- **Auth:** required; scoped to the owning user.
+- **Query:** `bookedShort`, `bookedLong` (numbers, default 0): gains already booked this financial year; a loss is negative.
+- **Response:** `data`: `{ today, financialYear, rules, lots, summary, harvest, note }`. A holding without a purchase date (or a price) has `term: null`; it is never guessed and is excluded from the totals (`summary.unknownLots`).
+- **Errors:** `401`, `422`.
+
+### `POST /api/what-if/simulate`
+- **Purpose:** Before and after mix for hypothetical legs `{ legs }` on the user's current holdings and cash (#413): `data` is `{ before, after, warnings }`. Nothing is traded or saved. Mitra has the same through `run_what_if`.
+
+### `GET` / `PUT /api/what-if/scenarios`, `DELETE /api/what-if/scenarios/{id}`
+- **Purpose:** Saved what-if rebalance scenarios (#421): `{ name, legs }`, at most 10 per user, the same name replacing the earlier one. Only the typed legs are stored; the before and after figures are recomputed from current holdings. Nothing is traded.
+
+### `PUT /api/holdings/{id}/lots`
+- **Purpose:** Purchase lots of one holding for the tax view (#414), body `{ lots: [{ quantity, price, purchaseDate }] }`. They must add up to the holding's quantity and average price (within 1%); `[]` goes back to one lot. `GET /api/tax` returns one row per lot, oldest first, with `behindOlder` (a loss that cannot be sold alone) and `excluded: before_2018`.
+
+### `PUT /api/tax`
+- **Purpose:** Save the gains already booked in the current financial year (#421), body `{ bookedShort, bookedLong }` (a loss is negative). `GET /api/tax` uses the saved figures unless the query passes its own; each year is stored separately (`bookedGains` collection).
+
+### `PUT /api/holdings/[id]/purchase-date`
+- **Purpose:** Set the date a holding was bought, or clear it with `null`. One date per holding, so a position bought in several tranches is treated as one lot.
+- **Request:** `{ purchaseDate: "YYYY-MM-DD" | null }`, a real date, not in the future.
+- **Errors:** `401`, `404` holding not found, `422`.
+### `GET /api/cash`
+- **Purpose:** Cash and liquid funds kept outside the stock holdings (#413), oldest first. Shown as a slice in the Portfolio allocation and used by the what-if rebalance sandbox.
+- **Auth:** required; scoped to the owning user.
+- **Response:** `data`: `[{ id, label, amount }]`.
+
+### `POST /api/cash`
+- **Request:** `{ label: string(1–60), amount: number(≥0) }`.
+- **Response:** `201`, `data`: the entry. **Errors:** `401`, `409` at 20 entries, `422`.
+
+### `PATCH /api/cash/[id]` and `DELETE /api/cash/[id]`
+- **Request (PATCH):** `{ label?, amount? }`, at least one. **Errors:** `401`, `404` not found/not owned, `422`.
+### `GET /api/bullion`
+- **Purpose:** The user's physical gold, silver and platinum (#454, ADR 0087), valued at the **estimated** Indian price (ADR 0086: international price in rupees plus the import duty; not IBJA or MCX).
+- **Auth:** required; scoped to the owning user.
+- **Response:** `data`: `{ rows: [{ entry: { id, metal, purity, grams, buyPricePerGram, note }, label, value, cost, gain, gainPct }], totalValue, unpriced, trackedCost, trackedGain, estimate: true, assumptions }`. `value` is `null` (never zero) when no price is available; `gain` only when a buy price was given.
+
+### `POST /api/bullion`
+- **Request:** `{ metal: "gold"|"silver"|"platinum", purity?: "24k"|"22k" (gold only, default 24k), grams: number(>0, ≤1,000,000), buyPricePerGram?: number|null, note?: string(≤60) }`.
+- **Response:** `201`, `data`: the entry. **Errors:** `401`, `409` at 30 entries, `422`.
+
+### `PATCH /api/bullion/[id]` and `DELETE /api/bullion/[id]`
+- **Request (PATCH):** `{ grams?, buyPricePerGram?, purity?, note? }`, at least one (`buyPricePerGram: null` clears it). **Errors:** `401`, `404` not found/not owned, `422`.
+
+### `GET /api/journal`
+- **Purpose:** The decision journal (#412): a snapshot saved whenever a holding is added, changed or removed from any path (Portfolio form, CSV import, Mitra confirm card, API). Newest first; `?symbol=` narrows it. The user can edit their own words on an entry and delete any entry or the whole journal.
+- **Auth:** required; scoped to the owning user.
+- **Response:** `data`: `[{ id, symbol, event: buy|add_more|trim|edit|exit, at, before, after, marketPrice, pe, roce, thesis: { noteId, title, body }|null, reason, guardrails: string[], postMortem }]`. A field the data did not have at that moment is `null`. For `exit`, `marketPrice` is the live quote at removal, not a recorded sale price.
+- **Errors:** `401` unauthenticated.
+
+### `PATCH /api/journal/[id]`
+- **Purpose:** Edit the user's own words on an entry: `reason` and/or `postMortem`. What the app recorded (price, P/E, ROCE, thesis copy, guardrails) is not editable, so an entry cannot say something the data did not.
+- **Request:** `{ reason?: string(≤280)|null, postMortem?: string(≤2000)|null }`, at least one.
+- **Errors:** `401`, `404` not found/not owned, `422` invalid input.
+
+### `DELETE /api/journal/[id]`
+- **Purpose:** Delete one entry. The holding is not affected.
+- **Errors:** `401`, `404`.
+
+### `DELETE /api/journal`
+- **Purpose:** Delete the user's whole journal (Settings → Data & Privacy → Danger zone, behind a typed `DELETE`).
+- **Response:** `data: { removed: number }`.
+### `GET /api/conviction`
+- **Purpose:** The conviction board: one entry per symbol (#411).
+- **Auth:** required; scoped to the owning user.
+- **Response:** `data`: `[{ id, symbol, tag: high|tracking|wait, waitFor, targetPrice, targetDirection: at_or_below|at_or_above, noteId, maxPe }]`. `maxPe` is a P/E level kept as its own `valuation_pe` alert (ADR 0093); `PUT` accepts it too, and `null` clears it. Entries have a `kind` (`stock` or `fund`, ADR 0095): for a fund `symbol` is the scheme code, `targetPrice` is a NAV kept as a `nav_threshold` alert, and `DELETE` takes `?kind=fund`. An IPO is `kind: ipo` (ADR 0098): `symbol` is its lower-case slug from `GET /api/ipos`, the name comes from the data service, there is no `targetPrice` or `maxPe`, one `ipo` alert is kept for its next date (opens, last day to apply, or allotment/listing; none once listed), `PUT` answers `404` for a slug that is not listed and not already on the board, and `DELETE` takes `?kind=ipo`.
+- **Errors:** `401` unauthenticated.
+
+### `PUT /api/conviction`
+- **Purpose:** Create or update the entry for a symbol; only the fields sent change. A `targetPrice` keeps one ordinary price alert in step with it (visible on the Alerts page); `null` removes that alert.
+- **Auth:** required; scoped to the owning user.
+- **Request:** `{ symbol, tag?, waitFor?(tag=wait only, ≤60), targetPrice?(>0|null), targetDirection?, noteId?|null }`.
+- **Response:** `data`: the saved entry.
+- **Errors:** `401` unauthenticated, `409` board full (200 entries), `422` invalid input.
+
+### `DELETE /api/conviction/[symbol]`
+- **Purpose:** Remove the entry and its target price alert.
+- **Auth:** required; scoped to the owning user.
+- **Errors:** `401` unauthenticated, `404` no entry for that symbol.
+
 ### `GET /api/notifications`
 - **Purpose:** The in-app notification centre — the current user's notifications, newest first, plus an unread count. Alerts are the first producer; Phase 7/8 reuse this.
 - **Auth:** required.
@@ -245,6 +337,11 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 
 - **Auth:** public. **Purpose:** NIFTY 50 breadth and NSE sectoral index moves for the Markets page.
 - **Response:** `{ success, data: { breadth, sectors, asOf } }`. `breadth` is `{ advances, declines, unchanged, total, advancePct, ratio }` or `null` (fewer than 25 of the 50 constituents priced); `sectors` is `[{ label, changePct }]` best first, empty when the source is down. NIFTY 50 only, not the whole exchange. FII/DII is not offered (no free permitted source).
+
+### `GET /api/commodities`
+
+- **Auth:** public. **Purpose:** Indian gold, silver and platinum prices and the NSE gold and silver ETFs (ADR 0086).
+- **Response:** `{ success, data: { metals, goldSilverRatio, etfs, assumptions, asOf } }`. `metals` is `[{ id, label, unit, priceInr, changePct, week52HighInr, week52LowInr, estimate: true, note }]` for `gold-24k` (per 10 g), `gold-22k` (per 10 g), `silver-999` (per kg), `platinum-999` (per g). **Estimates, not the IBJA or MCX rate:** the international futures price (Yahoo `GC=F`, `SI=F`, `PL=F`) converted at USD/INR with the Indian import duty (`assumptions.importDutyPct`, 15% from 13 May 2026); no GST, making charges or local premium. On the day checked gold tracked IBJA within 0.1%, silver ran about 2.6% under and platinum about 5.5% under. `assumptions` carries `dutyCheckedOn` (the day a person last confirmed the duty) and `dutyStale` (true after 45 days without a confirmation; a monthly reminder issue asks for it). `changePct` is the futures contract's own day change. 22K is 916/999 of 24K. Any figure is `null` when its source is down; cached about five minutes.
 
 ### `POST /api/insights/market`
 
@@ -288,7 +385,7 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 - **Purpose:** Same-origin thin proxy to `services/fundamentals-api`'s `GET /news` (ADR 0015), so `/news` can "load more" and toggle its holdings filter client-side without exposing `FUNDAMENTALS_API_URL` to the browser. Same narrow, deliberate exception as `/api/search`.
 - **Auth:** public — news is public market data. (The holdings filter's symbol list is computed server-side in `/news/page.tsx` and passed to the client, which forwards it here as `?symbols=`.)
 - **Request:** `symbols` (optional, comma-separated), `limit` (1–50, default 20), `cursor` (opaque, from a previous response's `next_cursor`).
-- **Response:** pass-through of the Python service's shape — `{ items: [{ url, title, summary, source, published_at, sentiment, sentiment_score, symbols[] }], next_cursor: string | null }`. Not the `{success,data,error}` envelope (same rationale as `/api/search`).
+- **Response:** pass-through of the Python service's shape — `{ items: [{ url, title, summary, source, published_at, sentiment, sentiment_score, sentiment_source ("vader" | "gemini"), symbols[] }], next_cursor: string | null }`. Not the `{success,data,error}` envelope (same rationale as `/api/search`).
 - **Errors:** upstream failure yields `{ items: [], next_cursor: null }`, not a 5xx.
 
 ### `GET|PUT|DELETE /api/settings/ai`
@@ -349,11 +446,12 @@ All routes: auth required, envelope `{ success, data, error }` except the stream
 
 - **`GET /api/mitra/conversations?q=`** — the caller's conversations, newest first; `q` filters titles (literal match). On a first visit with none, the widget's old single thread is migrated into "Earlier chat".
 - **`POST /api/mitra/conversations`** — `{ title? }` (≤80 chars) → `201` conversation; `409` at the 200-conversation cap.
-- **`GET /api/mitra/conversations/{id}`** — `{ conversation, messages }` (stored AI SDK `UIMessage`s, oldest first). `404` if not found or not yours.
+- **`GET /api/mitra/conversations/{id}`** — `{ conversation, messages, feedback }` (stored AI SDK `UIMessage`s oldest first, plus any user feedback records for the conversation). `404` if not found or not yours.
 - **`PATCH /api/mitra/conversations/{id}`** — `{ title }` rename.
 - **`POST /api/mitra/conversations/{id}/title`** — writes a 3 to 7 word title from the first question and answer with the caller's own AI key (`titleSource` becomes `generated`). Changes nothing, and returns the conversation as it is, if the title was typed by the user or is already generated, there is no answer yet, the chat is longer than 8 messages, or the model call fails. `404` if not found or not yours.
-- **`DELETE /api/mitra/conversations/{id}`** — deletes the conversation, its messages and its stored files.
-- **`POST /api/mitra/conversations/{id}/messages`** — send one message; the **AI SDK UI-message stream** comes back. Request `{ message: { id, role: 'user', parts: [{type:'text', text} | {type:'file', url:'/api/mitra/files/<id>'}] } }` (text ≤8000 chars, ≤6 files, each file must be your own upload for this conversation). History is loaded server-side. Same `getUserAiConfig` key rules as the widget (`400 no_ai_key`); `422 attachment_unsupported` when the model cannot read an attachment (e.g. audio on a Claude key); `409` when the conversation is full; `429` (ai tier).
+- **`GET` / `POST /api/mitra/conversations/{id}/feedback`** — list or upsert per-message feedback (`{ messageId, rating: 'up' | 'down', tags?: [...], note? }` ≤240 chars) for a conversation owned by the caller. `422` on invalid input, `404` if not found or not yours. (#478)
+- **`DELETE /api/mitra/conversations/{id}`** — deletes the conversation, its messages, feedback and its stored files.
+- **`POST /api/mitra/conversations/{id}/messages`** — send, edit, or redo a message; the **AI SDK UI-message stream** comes back. Request `{ message: { id, role: 'user', parts: [{type:'text', text} | {type:'file', url:'/api/mitra/files/<id>'}] }, mode?: 'send' | 'edit' | 'redo', targetMessageId?: string, modelSelection?: string, activeSlashCommand?: string }` (text ≤8000 chars, ≤6 files, each file must be your own upload for this conversation). `mode: 'edit'` updates the last user message and truncates any subsequent reply; `mode: 'redo'` regenerates the latest assistant reply with an anti-repetition prompt context + higher sampling temperature while recording negative/contrastive feedback signals. History is loaded server-side. Same `getUserAiConfig` key rules as the widget (`400 no_ai_key`); `422 attachment_unsupported` when the model cannot read an attachment (e.g. audio on a Claude key); `409` when the conversation is full or `edit`/`redo` targets a non-latest turn; `429` (ai tier).
 - **Platform data for the model:** the messages route gives Mitra a read-only `call_platform_api` tool over every documented GET endpoint except settings, cron, advisor, `/api/mitra/*`, logs and exports (ADR 0036). Writes are never reachable through it.
 - **`POST /api/mitra/files`** — `multipart/form-data` `file` + `conversationId` → `201 { id, url, filename, mediaType, kind, size }`. Images (PNG/JPEG/GIF/WebP), PDF, audio (MP3/WAV/OGG/FLAC/M4A/WebM), `.txt/.csv/.md`; type decided from the bytes; ≤4 MB per file, 50 MB per user. `413`/`415`/`422`/`404` on rejection.
 - **`GET /api/mitra/files/{id}`** — the file (owner only), `Range` supported (`206`/`416`), `nosniff` + sandbox CSP.
@@ -362,10 +460,10 @@ All routes: auth required, envelope `{ success, data, error }` except the stream
 ### Settings: preferences, export, bulk chat delete  _(ADR 0038, #37)_
 All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform_api` tool.
 
-- **`GET /api/settings/preferences`** — `{ chat: { platformAccess, sendOnEnter, showToolActivity, dictationLanguage, richReplies }, display: { hideValuesByDefault }, shortcuts: { enabled } }`, always complete (defaults fill anything unset).
+- **`GET /api/settings/preferences`** — `{ chat: { platformAccess, sendOnEnter, showToolActivity, dictationLanguage, memory, adaptiveLearning, webSearch, richReplies }, display: { hideValuesByDefault }, shortcuts: { enabled } }`, always complete (defaults fill anything unset; `adaptiveLearning` defaults to `false`).
 - **`PATCH /api/settings/preferences`** — send any subset; unknown groups/fields or wrong types → `422`. The `onboarding` group (`riskProfile`, `completed`, `dismissed`) is part of it.
 - **`POST /api/onboarding`** _(ADR 0075, #306)_ — body `{ riskProfile?: 'conservative'|'balanced'|'aggressive', status?: 'completed'|'dismissed' }` (at least one; extra keys → `422`). Saves it and answers `{ riskProfile, completed, dismissed, holdings, hasAiKey, analystsQueued }`; `analystsQueued` is 0 without a saved AI key or with automatic analysts off.
-- **`GET /api/settings/export`** — a JSON attachment of your holdings, notes, alerts, wishlists, Mitra conversations (attachments by reference) and preferences. Never includes API keys or notification secrets.
+- **`GET /api/settings/export`** — a JSON attachment of your holdings, notes, alerts, wishlists, Mitra conversations (attachments by reference), learned Mitra experience habits (`experience`), and preferences. Never includes API keys or notification secrets.
 - **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages and files → `{ removed }`.
 
 ### `POST /api/portfolio-import/extract`  _(ADR 0022)_
@@ -428,10 +526,15 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Errors:** `401` bad token, `503` `CRON_SECRET` unconfigured in production, `500` if the run throws.
 - **Note:** `vectorIndex: 'unavailable'` (non-Atlas MongoDB) is reported as a non-fatal error — writes still succeed; retrieval simply falls back until an Atlas cluster is used.
 
+### `GET|POST /api/cron/status-check`  _(system status probe — machine-to-machine)_
+- **Purpose:** Run real live probes against MarketMitra's dependencies (`getSystemStatus()`), updating today's UTC snapshot in `systemUptimeDays` and recording one `cron:status-check` event in `systemEvents`. Driven every 30 minutes by `.github/workflows/status-check.yml` (`48` real checks/day; no synthetic data).
+- **Auth:** `CRON_SECRET` bearer required in every environment (`503` if unset, `401` on invalid bearer).
+- **Response:** `data`: `{ checkedAt, overall, components[] }`.
+
 ### `GET /api/status`  _(system status/logs feature)_
-- **Purpose:** Live health snapshot for MongoDB Atlas, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration — checked in real time on each request (no persisted history for these), plus the most recent event-log entry for each of the 3 crons. Backs both the public `/status` page and the admin `/system` page.
-- **Auth:** public. `detail` on a failing component is a fixed generic phrase ("Not responding") or a bare HTTP status, never the underlying error text (#312); the real error goes to the server log.
-- **Response:** `data`: `{ checkedAt, overall: 'operational'|'degraded'|'down', components: [{ id, label, status, detail?, latencyMs? }], crons: [{ id, label, lastRun: SystemEvent|null }] }`. `overall` is the worst of MongoDB / fundamentals-api / MCP (the rate limiter and Clerk report `not_configured` in self-host without affecting `overall`).
+- **Purpose:** Live health snapshot for MongoDB Atlas, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration — checked in real time on each request, recorded into 30-day sanitized daily snapshots (`systemUptimeDays`), and returned alongside the sanitized latest event-log entry and 30-day `systemEvents` run history for each of the 4 crons (`status-check`, `evaluate-alerts`, `index-corpus`, `agents-reflect`). Backs both the public `/status` page and the admin `/system` page.
+- **Auth:** public. `detail` on a failing component and `history` incident notes use fixed generic phrases ("Not responding", HTTP status, or generic run failure), never underlying error text (#312); real errors go to the server log.
+- **Response:** `data`: `{ checkedAt, overall: 'operational'|'degraded'|'down', components: [{ id, label, status, detail?, latencyMs? }], crons: [{ id, label, lastRun: PublicCronRun|null }], history: { days, endDate, components: UptimeService[], crons: UptimeService[], recent24h: { slots: 48, endSlotMs, components: UptimeService[], crons: UptimeService[] } }, version }`, where `PublicCronRun` projects `{ id, ts, level, source, durationMs? }` and omits raw `message`/`meta` (`#312`), and each daily bucket aggregates up to `48` half-hourly UTC probe slots. `overall` is the worst of MongoDB / fundamentals-api / MCP (the rate limiter and Clerk report `not_configured` in self-host without affecting `overall`).
 
 ### `GET /api/system/logs`
 - **Purpose:** Paginated read of the `systemEvents` collection (30-day TTL) — currently populated by the 3 cron routes (`evaluate-alerts`, `index-corpus`, `agents-reflect`), each logging one `info`/`warn`/`error` entry per run with a duration and a small `meta` summary.
@@ -439,6 +542,25 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Request:** `?level=info|warn|error`, `?source=<string>` (e.g. `cron:evaluate-alerts`), `?limit=<1-200>` (default 50), `?before=<ISO timestamp>` (pagination cursor — strictly-before).
 - **Response:** `data`: `SystemEvent[]` — `{ id, ts, level, source, message, durationMs?, meta? }`, newest first.
 - **Errors:** `401` unauthenticated.
+
+### `GET|POST /api/settings/account`
+- **Purpose:** Deactivate, schedule deletion of, or delete the signed-in user's account (ADR 0097, #535). `GET` returns `{ status: 'active'|'deactivated'|'pending_deletion', hosted, daysUntilDeletion, deleteAfter }`.
+- **Auth:** the signed-in session only. The account acted on is always the session user; a body that names a user is a `400`. A personal access token is rejected (`403`, the path is under `/api/settings`).
+- **Request (POST):** `{ "action": "deactivate" }`, `{ "action": "reactivate" }`, `{ "action": "schedule_deletion", "confirm": "DELETE" }` or `{ "action": "delete_now", "confirm": "DELETE" }`. Both deletions need the typed phrase.
+- **Behaviour:** `deactivate` pauses the account and keeps all data (background work and tokens stop; the app shows a Reactivate page). `schedule_deletion` pauses it and erases it permanently after 30 days unless `reactivate` cancels. `delete_now` erases the user's documents in every per-user collection, then the sign-in account, and returns `{ status: 'deleted', erased }`. Self-hosted: only `delete_now`.
+- **Errors:** `400` invalid body, wrong or missing confirmation, or an action not offered when self-hosted; `401` not signed in; `409` the change does not apply; `500` the deletion could not be completed (a retry is queued automatically).
+
+### `POST /api/cron/account-purge`
+- **Purpose:** Erase accounts whose 30-day deletion grace period has passed. Called daily by `.github/workflows/account-purge.yml`; returns counts `{ due, purged, failed }`.
+- **Auth:** bearer `CRON_SECRET` (`503` if unset, `401` on a bad bearer). GET and POST both accepted.
+
+### `POST /api/system/revalidate`
+- **Purpose:** Clear the app's cache of data-service responses on demand (ADR 0096, #523), so a data fix shows without waiting for the 5-minute to 24-hour `revalidate` window. Expires tags with `revalidateTag(tag, { expire: 0 })`; the next request fetches fresh data.
+- **Auth:** a signed-in **admin** (hosted: `ADMIN_USER_IDS`; self-host: the local user) **or** `Authorization: Bearer <CRON_SECRET>` (the `clear-data-cache` workflow: `gh workflow run clear-data-cache -f symbol=TCS`). Personal access tokens are rejected (`403`).
+- **Request:** JSON, exactly one of `{ "symbol": "TCS" }` (preferred: every section of that company, nothing else) or `{ "tag": "<fundamentals|indices|ipos|news|funds|screener|sip>" }` (`fundamentals` = every data-service response; use sparingly). Anything else is `400`.
+- **Response:** `{ success: true, data: { cleared: ["fundamentals:TCS"], note } }`. Each clear is logged as `system:revalidate` in the event log.
+- **Errors:** `400` bad body, `401` not signed in or bad bearer, `403` not an admin or a PAT, `503` bearer call while `CRON_SECRET` is unset.
+- **Limits:** clears the app cache only; it does not make the data service re-scrape, and it cannot read, write or delete data. Recipe: HANDOFF "Checking a data fix without waiting for the cache".
 
 **Note:** the dashboard's stock/ratios/financials/shareholding/price/indices/quote/news data comes from `services/fundamentals-api` (a separate service, documented in its own `README.md` — see ADR 0011), consumed directly by Next.js Server Components rather than proxied through a `/api/*` route, since it's an already-documented service being consumed, not a new one MarketMitra is shipping. `/api/search` above is the one deliberate exception.
 
@@ -468,6 +590,7 @@ stateless Streamable HTTP MCP server mounted in the Next app
 | `get_market_indices` | `{}` | `{ count, indices: IndexQuoteOut[], note }` — NIFTY 50, SENSEX, NIFTY BANK, INDIA VIX |
 | `run_screener` | `ScreenerFilters` (see [ADR 0025](./decisions/0025-screener-bulk-ingestion-and-shared-filter-schema.md), [0033](./decisions/0033-screener-hybrid-refresh-and-ranked-search.md)) — `<field>_min`/`<field>_max` for market cap/P-E/P-B/ROE/ROCE/dividend yield/debt-equity/sales & profit growth CAGR, plus `sector`/`industry`/`q`/`sort_by`/`order`/`limit`/`offset` | `{ count, results: CompactRow[≤20], truncated, appliedFilters, coverage?, hint?, note }` — `count` is the true total match count; compact rows use `market_cap_cr`, `roe_pct`, …; `coverage` appears when the screen uses scraped fundamentals |
 | `get_screener_options` | `{ sector?: string }` | `{ sectors: {name, companies}[] }`, or with `sector` `{ industries: {name, companies}[] }` — the exact names `run_screener` accepts; a misspelled name silently matches nothing |
+| `validate_ipo_metrics` | `{ subscription?: { qib, nii, retail, total, categories_as_of, total_as_of }, valuation?: { upper_price, post_issue_shares_cr, stated_market_cap_cr, revenue_cr, pat_cr, borrowings_cr, cash_cr, net_worth_cr, contingent_liabilities_cr } }` (numbers nullable) | `{ subscription: { status, min, max, reportable_total, flags } \| null, valuation: { post_issue_market_cap_cr, enterprise_value_cr, price_to_sales, ev_to_sales, pe, pe_label, contingent_liability_to_net_worth_pct } \| null, note }` — pure arithmetic for the `/ipo` skill: a Total outside the QIB/NII/Retail range or read on another day comes back as `reportable_total: null`; uncomputable cells are null, never guessed (#540) |
 
 Field shapes (`QuoteOut`, `PricePointOut`, `NewsItem`, `Ipo`, `IndexQuoteOut`, …) are defined in `src/lib/dashboard/{fundamentalsApi,newsApi,iposApi}.ts` and documented in `services/fundamentals-api/README.md`. Any field can be null/empty when the free source chain came up short; every record carries `source_tier`.
 
@@ -494,12 +617,13 @@ endpoints below. A token is shown once at creation and only its SHA-256 hash is 
 - `DELETE /api/settings/tokens/{id}` — revoke, effective immediately. Session only.
 
 Using a token: `Authorization: Bearer <token>`. `read` allows GET/HEAD/OPTIONS, `write` allows all methods. Tokens are rejected (403) on
-`/api/settings/*`, `/api/cron`, `/api/advisor`, `/api/system/logs` and on any non-`/api` path, and are rate limited per token.
+`/api/settings/*`, `/api/cron`, `/api/advisor`, `/api/system/logs`, `/api/system/revalidate` and on any non-`/api` path, and are rate limited per token.
 
 
 ## Stock brief (ADR 0054, ADR 0056)
 
 - `GET /api/stock/{ticker}/candles?interval=1m|5m|15m|30m|1h|1d|1w|1mo[&last=N]` — candles for one timeframe (ADR 0069), oldest first; `last` (1 to 50) returns only the newest bars for live polling. Intraday `time` is epoch seconds shifted to IST as a string, daily, weekly and monthly `time` is the date. Response `data: { symbol, interval, bars[], pollMs, marketOpen }`. Public, read-only, Yahoo (delayed, unofficial).
+- `GET /api/stock/{ticker}/sip-history` — 10-year daily split/bonus-adjusted closing prices (excluding dividend deflation) for `{ticker}` (with NSE SME `-SM`/`-ST` fallback) alongside Nifty 50 (`^NSEI`) closes for whole-share Stock SIP simulation (#461, ADR 0088). Public, read-only, TTL-cached; returns `{ symbol, resolvedSymbol, points: [{ date, close }], benchmark: [{ date, close }] }`.
 - `GET /api/stock/{ticker}/live` — one live quote for the page header: `data: { symbol, price, prevClose, changePct, asOf, pollMs, marketOpen }`.
 - `GET /api/insights/chart-overlay?symbol&interval` — the signed-in user's saved AI Auto-Charts for that stock and timeframe, newest first (`data: { runs[] }`, ADR 0071). A saved trade setup is returned only while the caller is in unrestricted mode now. `POST /api/insights/chart-overlay` — body `{ symbol, interval? }` (`interval` 1m, 5m, 15m, 1h or 1d, default 1d). Generates a new AI Auto-Chart with the caller's own AI key (`no_ai_key` 400 if none), saves it beside the earlier ones (latest 10 kept) and returns it as `data: { run, saved? }`; `run` is `{ id, symbol, interval, mode, overlay: { levels[{kind,price,label}], trendlines[{a,b}], indicators[], setup?, setupNote? }, model, lastClose, createdAt }`. `setup` (direction, entry, stop, target, riskReward, stopPct, targetPct, entryType `now|pullback|retest`, lastClose) is planned by the server, not taken from the model, and exists only in unrestricted mode (a local install or a hosted admin, ADR 0068, 0070). `DELETE /api/insights/chart-overlay/{id}` — removes one of your saved runs (404 for anyone else's).
 - `POST /api/insights/stock-brief` — body `{ symbol, force? }`. Up to five points (`quality`, `growth`, `valuation`, `ownership`, `risk`), each `{ key, signal: strength|neutral|concern, text }`, written from computed figures (ROCE/ROE, debt/equity, free cash flow, CAGRs, peer-median P/E, promoter/FII/DII change, headline tone, distance from the 52-week high and 200-day average) with the caller's own AI key (`no_ai_key` 400 if none). Cached 12 h per user, symbol and mode. Response `data: { brief: { points[], valuation?, entry? }, mode, generatedAt }`; `valuation` / `entry` appear only in unrestricted mode, which exists only on local / self-host instances and for hosted admins (`ADMIN_USER_IDS`, ADR 0070), and is off by default. The figures themselves are shown on the stock page without calling this endpoint.
@@ -507,3 +631,52 @@ Using a token: `Authorization: Bearer <token>`. `read` allows GET/HEAD/OPTIONS, 
 ## Structured widget briefs (ADR 0057)
 
 `POST /api/insights/portfolio` (dashboard), `/api/insights/market`, `/api/insights/news` and `/api/insights/ipo` now return `data.content` as JSON, `{ "items": [{ "key", "tone", "text" }] }`, instead of a paragraph. Keys: dashboard `return` / `exposure` / `risk`; market `breadth` / `leaders` / `catalyst`; news `earnings` / `macro` / `sector`; IPO `listing` / `offer` / `business` / `risk` (plus `listingcall` / `longterm`, only in an unrestricted brief, [0073](./decisions/0073-ipo-brief-research-and-unrestricted-verdict.md)). `tone` is `positive`, `neutral` or `warning`. The figures are computed on the server and given to the model; a `[TICKER]` tag appears only for a ticker present in the data. Older cached prose briefs are ignored and regenerated on request.
+
+### Mitra memory (#402, ADR 0083)
+
+- **`GET /api/mitra/memories`** - what Mitra remembers about the caller, newest first.
+- **`POST /api/mitra/memories`** `{ text, kind? }` - add a memory the user writes (4 to 300 characters; identity, bank and login details are refused with 422; 409 when 100 are stored).
+- **`DELETE /api/mitra/memories`** - forget everything.
+- **`PATCH /api/mitra/memories/{id}`** `{ text, kind? }` and **`DELETE /api/mitra/memories/{id}`** - edit or forget one.
+
+### Mitra adaptive experience (#480, ADR 0090)
+
+Blocked from Mitra's `call_platform_api` under `/api/mitra/*`. Auth required (`401` anonymously).
+
+- **`GET /api/mitra/experience`** — `{ items, reflectionsToday, dailyCap }` (`dailyCap = 5`) listing up to `25` learned workflow/tool/formatting habits for the caller plus today's UTC reflection call count.
+- **`POST /api/mitra/experience`** `{ scope?: "workflow"|"tool"|"format", trigger, rule }` — add or merge a manual rule (`422` when safety-screened/invalid, `409` at 25 rules; `201` new / `200` merged duplicate).
+- **`DELETE /api/mitra/experience`** — reset (`{ removed }`) all learned habits for the caller.
+- **`PATCH /api/mitra/experience/{id}`** `{ scope?, trigger?, rule?, status?: "active"|"paused" }` and **`DELETE /api/mitra/experience/{id}`** — pause, resume, edit, or delete one habit (`404` if missing/not owned, `422` if invalid/unsafe).
+
+## Multi-key AI provider vault (#493)
+
+Browser-session only (blocked for personal access tokens under `/api/settings/*`). Keys are encrypted at rest with `SETTINGS_ENC_KEY` (AES-256-GCM) and never returned in responses or exports.
+
+- `GET /api/settings/ai/keys` — list all saved credentials (`id, provider, label, maskedKey, model, priority, isEnabled, status, cooldownUntil, lastError, requestCountToday, lastUsedAt`), ordered by priority, transparently migrating any legacy single key from `userSettings`.
+- `POST /api/settings/ai/keys` — `{ provider, label?, apiKey, model? }`; validates with a live call before storing (`201` with masked key view, `400` if rejected, `503` without `SETTINGS_ENC_KEY`).
+- `PATCH /api/settings/ai/keys` — `{ orderedIds: string[] }`; reorders key priorities `1..N`.
+- `PATCH /api/settings/ai/keys/{id}` — updates `label`, `model`, `isEnabled`, `priority`, `clearCooldown`, or replaces `apiKey` (validated live before saving).
+- `DELETE /api/settings/ai/keys/{id}` — removes a single credential from the vault.
+- `POST /api/settings/ai/keys/{id}/test` — runs a minimal live check for one stored credential, updates its health flags, and returns `{ provider, model, latencyMs, view }`.
+- `POST /api/insights/news-tone` — `{ items: [{ id, title, summary? }] }` (1 to 30) in; `{ tones: [{ id, sentiment, confidence }], requested }` out, scored with `gemini-decision-2` and the signed-in user's own Gemini key; unsure headlines are left out; `422 no_gemini_key` without a key (#561, ADR 0104).
+- `POST /api/mitra/speech` — `{ text }` (1 to 800 characters; the client sends a reply in pieces) in, audio bytes out (`audio/mpeg` or `audio/wav`, `X-Speech-Provider` header) using the signed-in user's saved Gemini, Sarvam or OpenAI key and their Listen voice and reply-language preferences; `422 no_voice` when no saved key can speak (#560, ADR 0103).
+- `GET /api/mitra/models` — returns `{ hasKeys, groups }` across the signed-in user's enabled, non-invalid BYO API keys for the Mitra Chat `Auto` + manual model selector pill (#494).
+
+### Mitra skills (`SKILL.md` engine, #495)
+
+- `GET /api/mitra/skills` — returns all 10 built-in financial skills merged with the user's custom skills, overrides, enabled states, and version histories.
+- `POST /api/mitra/skills` — creates or imports a custom `SKILL.md` skill (`{ markdown }` or structured fields), enforcing schema and SEBI/security safety checks (`201`, `422` on safety/format rejection).
+- `PATCH /api/mitra/skills/{name}` — updates skill instructions/metadata (archiving the prior version in `versions[]`) or toggles `enabled`.
+- `DELETE /api/mitra/skills/{name}` — deletes a custom skill or resets a customized built-in skill back to default.
+- `POST /api/mitra/skills/{name}/rollback` — rolls back a skill to a previous version snapshot (`{ version? }`).
+
+## Public changelog (#488, ADR 0061)
+
+- **`GET /api/changelog`** *(public, no auth)* — parses root `CHANGELOG.md` (Keep a Changelog 1.1.0) into `{ currentVersion, totalReleases, totalEntries, unreleasedCount, releases }` inside the standard `{ success, data, error }` envelope. Optional query params: `version` (e.g. `0.6.0`, `v0.6.0`, or `unreleased`; `404` if missing), `category` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security`, case-insensitive; `400` if invalid), and `q` (case-insensitive substring match over descriptions, categories, versions, dates, and issue/PR refs). Backs the public `/changelog` page.
+
+## Costs and limits (#577)
+
+- `GET` / `PATCH /api/system/costs`: admin session only.
+- `GET /api/settings/usage`: your own model calls and tokens over 30 days.
+- `GET /api/cost-controls/operator-ai`: public `{ allowed }`, asked by the data service.
+

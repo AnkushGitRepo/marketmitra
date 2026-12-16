@@ -23,11 +23,23 @@ vi.mock('@/lib/mcp/tools', () => ({
   tools: [{ name: 'search_symbols' }, { name: 'get_quote' }],
 }));
 
-const latestEventPerSource = vi.fn(async (sources: string[]) =>
-  Object.fromEntries(sources.map((s) => [s, null]))
+import type { SystemEvent } from './eventLog';
+
+const latestEventPerSource = vi.fn(
+  async (sources: string[]): Promise<Record<string, SystemEvent | null>> =>
+    Object.fromEntries(sources.map((s) => [s, null]))
 );
+const listEventsForSourcesSince = vi.fn(async () => []);
 vi.mock('./eventLog', () => ({
-  latestEventPerSource: (...args: [string[]]) => latestEventPerSource(...args),
+  latestEventPerSource: (sources: string[]) => latestEventPerSource(sources),
+  listEventsForSourcesSince: () => listEventsForSourcesSince(),
+}));
+
+const recordComponentSnapshots = vi.fn(async () => true);
+const listComponentSnapshotsSince = vi.fn(async () => []);
+vi.mock('./uptimeStore', () => ({
+  recordComponentSnapshots: () => recordComponentSnapshots(),
+  listComponentSnapshotsSince: () => listComponentSnapshotsSince(),
 }));
 
 const fetchMock = vi.fn();
@@ -102,8 +114,16 @@ describe('getSystemStatus', () => {
     expect(byId.mcp.status).toBe('operational');
     expect(byId['rate-limit'].status).toBe('operational');
     expect(byId.auth.status).toBe('operational');
-    expect(status.crons).toHaveLength(3);
+    expect(status.crons).toHaveLength(4);
+    expect(status.crons.map((c) => c.id)).toContain('cron:status-check');
     expect(status.crons.every((c) => c.lastRun === null)).toBe(true);
+    expect(status.history.days).toBe(30);
+    expect(status.history.components).toHaveLength(5);
+    expect(status.history.crons).toHaveLength(4);
+    expect(status.history.recent24h?.slots).toBe(48);
+    expect(status.history.recent24h?.components).toHaveLength(5);
+    expect(status.history.recent24h?.crons).toHaveLength(4);
+    expect(recordComponentSnapshots).toHaveBeenCalledTimes(1);
   });
 
   it('reports rate-limit and auth as not_configured in self-host mode', async () => {
@@ -134,8 +154,41 @@ describe('getSystemStatus', () => {
 
   it('does not fail the whole status when the event log lookup throws', async () => {
     latestEventPerSource.mockRejectedValueOnce(new Error('collection unavailable'));
+    listEventsForSourcesSince.mockRejectedValueOnce(new Error('collection unavailable'));
+    listComponentSnapshotsSince.mockRejectedValueOnce(new Error('collection unavailable'));
     const status = await getSystemStatus();
-    expect(status.crons).toHaveLength(3);
+    expect(status.crons).toHaveLength(4);
     expect(status.crons.every((c) => c.lastRun === null)).toBe(true);
+    expect(status.history.components).toHaveLength(5);
+  });
+
+  it('strips raw SystemEvent message and meta from crons[].lastRun (#312)', async () => {
+    latestEventPerSource.mockResolvedValueOnce({
+      'cron:status-check': null,
+      'cron:evaluate-alerts': {
+        id: 'evt-1',
+        ts: new Date('2026-12-08T12:00:00Z'),
+        level: 'error',
+        source: 'cron:evaluate-alerts',
+        message: 'ECONNREFUSED mongodb://admin:secret@10.0.1.5:27017/prod',
+        durationMs: 500,
+        meta: { internalHost: '10.0.1.5', stack: 'secret-stack' },
+      },
+      'cron:index-corpus': null,
+      'cron:agents-reflect': null,
+    });
+
+    const status = await getSystemStatus();
+    const alerts = status.crons.find((c) => c.id === 'cron:evaluate-alerts')!;
+    expect(alerts.lastRun).toEqual({
+      id: 'evt-1',
+      ts: new Date('2026-12-08T12:00:00Z'),
+      level: 'error',
+      source: 'cron:evaluate-alerts',
+      durationMs: 500,
+    });
+    expect(JSON.stringify(status)).not.toContain('10.0.1.5');
+    expect(JSON.stringify(status)).not.toContain('secret-stack');
+    expect(JSON.stringify(status)).not.toContain('ECONNREFUSED');
   });
 });

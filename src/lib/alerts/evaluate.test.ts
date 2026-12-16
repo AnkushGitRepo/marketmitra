@@ -8,6 +8,8 @@ const {
   applyAlertTransition,
   getQuotes,
   getPrices,
+  getRatios,
+  getFund,
   getIpos,
   listHoldings,
   deliverNotification,
@@ -17,6 +19,8 @@ const {
   applyAlertTransition: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   getQuotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
   getPrices: vi.fn<(...args: unknown[]) => Promise<unknown[] | null>>(async () => null),
+  getRatios: vi.fn<(symbol: string) => Promise<unknown[] | null>>(async () => null),
+  getFund: vi.fn<(code: number) => Promise<unknown>>(async () => null),
   getIpos: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(async () => []),
   listHoldings: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
   deliverNotification: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
@@ -24,7 +28,8 @@ const {
 }));
 
 vi.mock('./store', () => ({ listActiveAlerts, applyAlertTransition }));
-vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getPrices }));
+vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getPrices, getRatios }));
+vi.mock('@/lib/funds/api', () => ({ getFund }));
 vi.mock('@/lib/dashboard/iposApi', () => ({ getIpos }));
 vi.mock('@/lib/holdings', () => ({ listHoldings }));
 vi.mock('@/lib/notifications/deliver', () => ({ deliverNotification, resolveChannels }));
@@ -282,5 +287,80 @@ describe('evaluateAlerts', () => {
     expect(summary.errors).toBe(1);
     expect(summary.notified).toBe(1); // the second one still delivered
     expect(applyAlertTransition).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('valuation_pe alerts', () => {
+  const peAlert = alert({ type: 'valuation_pe', symbol: 'TCS', params: { maxPe: 20 } });
+  const peRatios = (value: string) => [{ name: 'Stock P/E', value }];
+
+  beforeEach(() => {
+    listActiveAlerts.mockResolvedValue([peAlert]);
+    getQuotes.mockResolvedValue([quote('TCS', 3000)]);
+  });
+
+  it('fires when the P/E is at the level, naming both numbers', async () => {
+    getRatios.mockResolvedValue(peRatios('20'));
+    const summary = await evaluateAlerts(NOW);
+    expect(summary.notified).toBe(1);
+    expect(deliverNotification).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ title: 'TCS P/E is 20.0', body: expect.stringContaining('at or below 20') }),
+      expect.anything()
+    );
+  });
+
+  it('does not fire above the level', async () => {
+    getRatios.mockResolvedValue(peRatios('20.1'));
+    expect((await evaluateAlerts(NOW)).notified).toBe(0);
+  });
+
+  it('skips a loss-making or unknown P/E instead of calling it cheap', async () => {
+    for (const ratios of [peRatios('-5'), null]) {
+      getRatios.mockResolvedValue(ratios);
+      const summary = await evaluateAlerts(NOW);
+      expect(summary).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+    }
+  });
+
+  it('reads each symbol once however many alerts watch it', async () => {
+    listActiveAlerts.mockResolvedValue([peAlert, { ...peAlert, id: 'a2', userId: 'u2' }]);
+    getRatios.mockResolvedValue(peRatios('30'));
+    await evaluateAlerts(NOW);
+    expect(getRatios).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('nav_threshold alerts', () => {
+  const navAlert = alert({ type: 'nav_threshold', symbol: null, params: { schemeCode: 120503, fundName: 'Axis ELSS', direction: 'below', threshold: 100 } });
+
+  beforeEach(() => {
+    listActiveAlerts.mockResolvedValue([navAlert]);
+    getQuotes.mockResolvedValue([]);
+  });
+
+  it('fires on the stored NAV, naming the fund and the NAV date', async () => {
+    getFund.mockResolvedValue({ nav: 99.5, nav_date: '2026-09-04' });
+    expect((await evaluateAlerts(NOW)).notified).toBe(1);
+    expect(deliverNotification).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ title: expect.stringContaining('Axis ELSS'), body: expect.stringContaining('2026-09-04'), href: '/funds/120503' }),
+      expect.anything()
+    );
+  });
+
+  it('does not fire on the other side, and skips an unknown NAV', async () => {
+    getFund.mockResolvedValue({ nav: 101, nav_date: '2026-09-04' });
+    expect((await evaluateAlerts(NOW)).notified).toBe(0);
+    getFund.mockResolvedValue(null);
+    expect(await evaluateAlerts(NOW)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+  });
+
+  it('reads each scheme once, and asks for no stock quote', async () => {
+    listActiveAlerts.mockResolvedValue([navAlert, { ...navAlert, id: 'a2' }]);
+    getFund.mockResolvedValue({ nav: 200, nav_date: null });
+    await evaluateAlerts(NOW);
+    expect(getFund).toHaveBeenCalledTimes(1);
+    expect(getQuotes).toHaveBeenCalledWith([]);
   });
 });

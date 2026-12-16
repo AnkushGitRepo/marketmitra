@@ -102,3 +102,39 @@ describe('tone', () => {
     expect(TONE_VIEW.positive.label).toBe('Positive');
   });
 });
+
+describe('rescored tones (#561)', () => {
+  const base = (url: string, sentiment: 'positive' | 'neutral' | 'negative') => ({
+    url,
+    title: url,
+    summary: null,
+    source: 's',
+    published_at: '2026-12-16T00:00:00Z',
+    sentiment,
+    sentiment_score: 0,
+    symbols: [],
+  });
+
+  it('replaces only the tones that were re-read and does not mutate the input', async () => {
+    const { applyRescoredTones } = await import('./feed');
+    const items = [base('a', 'neutral'), base('b', 'positive')];
+    const out = applyRescoredTones(items, { a: 'negative' });
+    expect(out.map((i) => i.sentiment)).toEqual(['negative', 'positive']);
+    expect(items[0].sentiment).toBe('neutral');
+    expect(out[1]).toBe(items[1]);
+  });
+
+  it('names the method in the badge tooltip', async () => {
+    const { toneTitle } = await import('./feed');
+    expect(toneTitle('positive', false)).toContain('VADER');
+    expect(toneTitle('positive', true)).toContain('Gemini Decision');
+  });
+
+  it('knows a tone came from Gemini when the data service or a re-read says so (#565)', async () => {
+    const { isGeminiTone } = await import('./feed');
+    expect(isGeminiTone({ sentiment_source: 'gemini' }, false)).toBe(true);
+    expect(isGeminiTone({ sentiment_source: 'vader' }, false)).toBe(false);
+    expect(isGeminiTone({}, false)).toBe(false);
+    expect(isGeminiTone({ sentiment_source: 'vader' }, true)).toBe(true);
+  });
+});

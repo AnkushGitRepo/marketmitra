@@ -2,6 +2,8 @@
 // are an unofficial grey-market estimate — surface them with that caveat.
 // Returns [] on failure; callers render an honest empty state.
 
+import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
 export type IpoStatus = 'upcoming' | 'open' | 'closed' | 'listed';
@@ -43,7 +45,8 @@ export interface Ipo {
 export async function getIpos(status?: IpoStatus): Promise<Ipo[]> {
   const qs = status ? `?status=${status}` : '';
   try {
-    const response = await fetch(`${BASE_URL}/ipos${qs}`, { next: { revalidate: 600 } });
+    const path = `/ipos${qs}`;
+    const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 600));
     if (!response.ok) return [];
     return (await response.json()) as Ipo[];
   } catch {

@@ -14,8 +14,9 @@ import { MitraBrief, type BriefData } from '@/components/stock/MitraBrief';
 import type { PromptMode } from '@/lib/ai/promptMode';
 import type { StockSignals } from '@/lib/stock/signals';
 import { RangeBar } from '@/components/stock/RangeBar';
-import { StockChart } from '@/components/stock/StockChart';
+import { StockChartPanel } from '@/components/stock/StockChartPanel';
 import { WatchlistButton } from '@/components/stock/WatchlistButton';
+import { ConvictionButton } from '@/components/stock/ConvictionButton';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import { usePageContext } from '@/lib/dashboard/PageContext';
 import { formatInr } from '@/lib/dashboard/format';
@@ -178,6 +179,7 @@ export function StockPageClient({
         </div>
         <div className={styles.actions}>
           <WatchlistButton symbol={symbol} />
+          <ConvictionButton symbol={symbol} />
           <button type="button" className={styles.setAlertButton} onClick={() => {
               setAlertCreated(false);
               setAlertOpen(true);
@@ -204,7 +206,7 @@ export function StockPageClient({
       </Suspense>
 
       <div className={styles.chartRow}>
-        <StockChart symbol={symbol} bars={bars} alertHref={alertHref} onAlert={() => { setAlertCreated(false); setAlertOpen(true); }} onRangeChange={(r) => setRange(CONTEXT_PERIOD[r])} />
+        <StockChartPanel symbol={symbol} bars={bars} alertHref={alertHref} onAlert={() => { setAlertCreated(false); setAlertOpen(true); }} onRangeChange={(r) => setRange(CONTEXT_PERIOD[r])} />
       </div>
 
       <div className={styles.insightRow}>

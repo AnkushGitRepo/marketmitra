@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { RISK_PROFILE_IDS } from '@/lib/onboarding/profiles';
+import { validateOverrides } from '@/lib/shortcuts/shortcuts';
+import { REPLY_LANGUAGE_IDS } from '@/lib/mitra-chat/languages';
+import { SPEECH_CHOICES } from '@/lib/speech/select';
 
 // Per-user preferences (ADR 0038). Every field has a default, so an empty stored
 // document, a partial one, or an unknown future one all resolve to something valid.
 
-export const DICTATION_LANGUAGES = ['auto', 'en-IN', 'en-US', 'en-GB', 'hi-IN'] as const;
+export const DICTATION_LANGUAGES = ['auto', 'en-IN', 'en-US', 'en-GB', 'hi-IN', 'ta-IN', 'te-IN', 'bn-IN', 'mr-IN', 'gu-IN', 'kn-IN', 'ml-IN', 'pa-IN'] as const;
 
 export const preferencesSchema = z.object({
   chat: z.object({
@@ -15,10 +18,24 @@ export const preferencesSchema = z.object({
     /** Show "Searched your knowledge base"-style chips under replies. */
     showToolActivity: z.boolean().default(true),
     dictationLanguage: z.enum(DICTATION_LANGUAGES).default('auto'),
+    /** The language Mitra answers in and Listen speaks (#559, ADR 0102). `auto` mirrors the language the user writes in. */
+    replyLanguage: z.enum(REPLY_LANGUAGE_IDS).default('auto'),
+    /** Let a Gemini Decision model help Mitra (#561, ADR 0104): sharpen the Auto model routing and check each guarded reply for advice-giving wording. Sends your prompts and replies to Google with your own Gemini key, so it is off by default. */
+    decisionChecks: z.boolean().default(false),
+    /** Who speaks Listen (#560, ADR 0103): `auto` = the best voice the user has a key for, `browser` = the device's own voice. */
+    speechProvider: z.enum(SPEECH_CHOICES).default('auto'),
+    /** A voice name for the chosen provider; empty or unknown means that provider's default. */
+    speechVoice: z.string().max(40).default(''),
+    /** Let Mitra remember what the user tells it and use it in later chats (#402, ADR 0083). The user can review and delete every memory. */
+    memory: z.boolean().default(true),
+    /** Let Mitra search the web and read pages (#401). Queries leave the app, so it can be switched off. */
+    webSearch: z.boolean().default(true),
     /** Let Mitra answer with visual cards (A2UI, ADR 0077) built from the user's own data. Off by default. */
     richReplies: z.boolean().default(false),
     /** Local / self-host only (ADR 0054): lets Mitra give valuation verdicts. Ignored on the hosted site. */
     unrestricted: z.boolean().default(false),
+    /** Opt-in online contrastive workflow learning (#480, ADR 0090): off by default; capped at 5 reflections/day on user's BYO key. */
+    adaptiveLearning: z.boolean().default(false),
   }),
   display: z.object({
     /** Start every session with portfolio values hidden (the ₹ toggle). */
@@ -26,6 +43,15 @@ export const preferencesSchema = z.object({
   }),
   shortcuts: z.object({
     enabled: z.boolean().default(true),
+    /** Keys the user chose instead of the defaults: shortcut id -> single key (see `lib/shortcuts`). A clashing or unknown set is refused on save and ignored on read. */
+    bindings: z
+      .record(z.string(), z.string())
+      .superRefine((bindings, ctx) => {
+        const problem = validateOverrides(bindings);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+      })
+      .catch({})
+      .default({}),
   }),
   agents: z.object({
     /** Automatic stock analysts (Analyst Desk, ADR 0058): one per holding, checked daily with the user's own AI key. The master switch. */

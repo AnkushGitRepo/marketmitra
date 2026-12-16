@@ -17,7 +17,7 @@ describe('LENSES', () => {
 
   it('uses the thresholds written in the issue', () => {
     expect(byId('core').filters).toMatchObject({ q: 'index', max_expense_ratio: 0.5 });
-    expect(byId('quality').filters).toMatchObject({ min_sharpe_3y: 1.1, min_ret_3y: 18 });
+    expect(byId('quality').filters).toMatchObject({ min_sharpe_3y: 0.8, min_ret_3y: 15 });
     expect(byId('steady').filters).toMatchObject({ max_std_dev_3y: 14, max_fall_3y: 15 });
   });
 
@@ -42,7 +42,7 @@ describe('lensFilters', () => {
     expect(out.category).toBeUndefined();
     expect(out.min_ret_1y).toBeUndefined();
     expect(out.offset).toBeUndefined();
-    expect(out.min_sharpe_3y).toBe(1.1);
+    expect(out.min_sharpe_3y).toBe(0.8);
   });
 
   it('defaults to the direct plan', () => {

@@ -1,5 +1,18 @@
 import type { UIMessage } from 'ai';
+import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import type { AttachmentKind } from '@/lib/mitra-chat/attachments';
+import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
+import type { MitraSkillView, SkillCategory } from '@/lib/mitra-skills/skillFormat';
+
+export interface MessageFeedbackDto {
+  readonly id: string;
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly rating: FeedbackRating;
+  readonly tags: readonly FeedbackTag[];
+  readonly note: string | null;
+  readonly updatedAt: string;
+}
 
 export interface ConversationDto {
   readonly id: string;
@@ -48,12 +61,46 @@ const jsonInit = (method: string, body: unknown): RequestInit => ({
 });
 
 export const mitraApi = {
+  models: () => request<{ hasKeys: boolean; groups: AvailableProviderGroup[] }>('/api/mitra/models'),
+  skills: () => request<MitraSkillView[]>('/api/mitra/skills'),
+  createSkill: (payload: {
+    name: string;
+    description: string;
+    slashCommand?: string | null;
+    category?: SkillCategory;
+    markdownBody: string;
+  }) => request<MitraSkillView>('/api/mitra/skills', jsonInit('POST', payload)),
+  importSkillMarkdown: (markdown: string) =>
+    request<MitraSkillView>('/api/mitra/skills', jsonInit('POST', { markdown })),
+  updateSkill: (
+    name: string,
+    patch: {
+      description?: string;
+      slashCommand?: string | null;
+      category?: SkillCategory;
+      markdownBody?: string;
+      enabled?: boolean;
+      changeSummary?: string;
+    }
+  ) => request<MitraSkillView>(`/api/mitra/skills/${encodeURIComponent(name)}`, jsonInit('PATCH', patch)),
+  rollbackSkill: (name: string, version?: number) =>
+    request<MitraSkillView>(
+      `/api/mitra/skills/${encodeURIComponent(name)}/rollback`,
+      jsonInit('POST', version !== undefined ? { version } : {})
+    ),
+  deleteSkill: (name: string) =>
+    request<{ name: string }>(`/api/mitra/skills/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   list: (q?: string) => request<ConversationDto[]>(`/api/mitra/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   create: (title?: string) => request<ConversationDto>('/api/mitra/conversations', jsonInit('POST', title ? { title } : {})),
-  get: (id: string) => request<{ conversation: ConversationDto; messages: UIMessage[] }>(`/api/mitra/conversations/${id}`),
+  get: (id: string) =>
+    request<{ conversation: ConversationDto; messages: UIMessage[]; feedback?: MessageFeedbackDto[] }>(`/api/mitra/conversations/${id}`),
   rename: (id: string, title: string) => request<ConversationDto>(`/api/mitra/conversations/${id}`, jsonInit('PATCH', { title })),
   generateTitle: (id: string) => request<ConversationDto>(`/api/mitra/conversations/${id}/title`, { method: 'POST' }),
   remove: (id: string) => request<{ removed: boolean }>(`/api/mitra/conversations/${id}`, { method: 'DELETE' }),
+  sendFeedback: (
+    conversationId: string,
+    payload: { messageId: string; rating: FeedbackRating; tags?: readonly FeedbackTag[]; note?: string }
+  ) => request<MessageFeedbackDto>(`/api/mitra/conversations/${conversationId}/feedback`, jsonInit('POST', payload)),
   upload: (conversationId: string, file: File) => {
     const form = new FormData();
     form.set('file', file);

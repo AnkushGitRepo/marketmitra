@@ -1,5 +1,6 @@
 .pageRoot {
-  padding-bottom: 34px;
+  /* Room under the last block, so the floating chat button never sits over a chart. */
+  padding-bottom: 96px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -43,6 +44,20 @@
   }
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 10px;
+}
+
 .introNote {
   margin: 8px 0 22px;
   font-size: 13px;
@@ -56,6 +71,12 @@
   border-radius: var(--radius-xl);
   padding: 24px;
   box-shadow: 0 6px 20px rgba(22, 25, 28, 0.04);
+}
+
+.searchCard {
+  /* Its own stacking context above the report card below it, so the pickers' dropdowns paint over the sticky jump bar (10), under the app header (40). */
+  position: relative;
+  z-index: 30;
 }
 
 .tabs {
@@ -94,7 +115,7 @@
 }
 
 .input {
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-border-control);
   border-radius: var(--radius-pill);
   padding: 10px 16px;
   font-size: 13.5px;
@@ -106,8 +127,8 @@
 
 .input:focus {
   outline: none;
-  border-color: var(--app-teal-bg-strong);
-  box-shadow: 0 4px 14px rgba(12, 138, 108, 0.1);
+  border-color: var(--focus-ring);
+  box-shadow: var(--focus-glow);
 }
 
 .compareRow {
@@ -220,4 +241,45 @@
   margin-top: 20px;
   font-size: 13px;
   color: var(--app-text-muted);
+}
+
+.reportStack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.presetLabel {
+  font-size: 12px;
+  color: var(--app-text-faint);
+}
+
+.preset {
+  padding: 5px 12px;
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.preset:hover:not(:disabled),
+.preset:focus-visible {
+  border-color: var(--app-ink);
+  color: var(--app-ink);
+}
+
+.preset:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

@@ -31,7 +31,7 @@ open-source; maintainer: `AnkushGitRepo`.
 ## Stack (non-negotiable constraints)
 
 - Next.js, App Router, TypeScript ([0002](./docs/decisions/0002-nextjs-app-router.md)); Node 24
-- CSS Modules + `styles/tokens.css` — **no Tailwind, no Bootstrap, no hand-rolled utility framework** ([0003](./docs/decisions/0003-css-modules-no-framework.md)); build every page against [`docs/design-system.md`](./docs/design-system.md), not the last page you saw
+- CSS Modules + `styles/tokens.css` — **no Tailwind, no Bootstrap, no hand-rolled utility framework** ([0003](./docs/decisions/0003-css-modules-no-framework.md)); build every page against [`docs/design-system.md`](./docs/design-system.md) (landing) or [`docs/design-kit.md`](./docs/design-kit.md) (the app), not the last page you saw
 - Backend = Next.js API route handlers only, **no separate Express server** ([0004](./docs/decisions/0004-nextjs-api-routes-as-backend.md)) — **scoped exception:** `services/fundamentals-api/` is a standalone Python/FastAPI service for data ingestion/serving ([0011](./docs/decisions/0011-three-tier-fundamentals-data-sourcing.md), [0013](./docs/decisions/0013-fundamentals-api-vercel-hosting.md))
 - **No paid tier, no billing, no trial limits — ever.** Free libraries/sources only, identical in hosted and self-hosted mode ([0011](./docs/decisions/0011-three-tier-fundamentals-data-sourcing.md), [0016](./docs/decisions/0016-landing-page-no-paid-tier-reconciliation.md))
 - Auth = Clerk, **hosted mode only** ([0005](./docs/decisions/0005-clerk-auth.md)); DB = MongoDB Atlas (native driver) + Neon Postgres for the fundamentals service; hosting = Vercel
@@ -57,8 +57,17 @@ issue already exists, work from it — never create a duplicate. Trivial doc typ
 long-lived branch and is protected (PR required; checks `build`, `python` and the three CodeQL
 `Analyze` jobs must pass; no force-push). Never commit to `main` directly.
 
-**3. Commits** use Conventional Commits — `type: description` with `feat fix refactor docs test
-chore perf ci` — and reference the issue (`#N`) in the body. One logical change per commit.
+**3. Commits** use Conventional Commits — concise imperative subject `type: description` (`feat`,
+`fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`) — **one logical change per commit**
+(split distinct layers such as core logic/math, backend/migration, and UI/docs instead of lumping
+them into one commit). Every commit **must have a substantive multi-line body** wrapped at ~72
+characters explaining what changed structurally, the *why* / key trade-offs or defaults, any
+relevant ADR (`ADR NNNN`), and `#N` (`Closes #N` or `#N`) — never a bare `Ref #N` stub or lazy
+one-liner. Match the repository's commit quality (`git log --no-merges -n 10`). End every commit
+authored or edited by an AI coding agent with its `Co-authored-by:` trailer (e.g.,
+`Co-authored-by: Antigravity <noreply@google.com>`, `Co-authored-by: Cursor <cursoragent@cursor.com>`,
+`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, or
+`Co-authored-by: Codex <noreply@openai.com>` — using the tool's own trailer if it injects one).
 
 **4. Pull request** from `.github/PULL_REQUEST_TEMPLATE.md` (fill the headings and checklist for
 real): `Closes #N`, the same labels, milestone and assignee as the issue. Run the checks first:
@@ -131,7 +140,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0082) for a real decision. ADRs are never pruned.
+  ADR (next number: 0109) for a real decision. ADRs are never pruned.
 
 ## Commands
 
@@ -139,6 +148,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
 npm install && cp .env.local.example .env.local    # then fill MONGODB_URI etc.
 npm run dev            # Next app on :3000 (self-host mode: no login)
 npm run lint | typecheck | test | build            # exactly what CI runs
+npm run e2e            # Playwright; needs a local mongod (ADR 0107); first: npm run e2e:install
 cd services/fundamentals-api && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/uvicorn app.main:app --reload --port 8420  # fundamentals service
 .venv/bin/python -m pytest -q                        # Python tests
@@ -153,10 +163,11 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 - [`docs/CODEMAP.md`](./docs/CODEMAP.md) — **where things live**: directory map and feature → files table (update it when you add a folder, page or workflow)
 - [`docs/agent-setup.md`](./docs/agent-setup.md) — the agent folders (`.claude`, `.cursor`, `.agent`, `.agents`), their shared skills and how to keep them in sync
 - [`docs/POST-PAUSE-CHECKS.md`](./docs/POST-PAUSE-CHECKS.md) — *temporary:* production checks to run when Vercel is unpaused; delete when done
-- [`docs/HANDOFF.md`](./docs/HANDOFF.md) — **current state**, open work, environment, deploy, gotchas
+- [`docs/HANDOFF.md`](./docs/HANDOFF.md) — **current state**, open work, environment, deploy, gotchas, and **how to check a data fix without waiting for the cache** (clear it with `gh workflow run clear-data-cache -f symbol=TCS`)
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
-- `docs/design-system.md` — colors/type/spacing/component patterns
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0081 fund portfolio holdings sources)
+- `docs/design-system.md` — colors/type/spacing/component patterns (landing page and token rules)
+- [`docs/design-kit.md`](./docs/design-kit.md) — **how the logged-in app must look and behave**: canvas, colour roles, type, shape, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift. Read it before building any `/dashboard*`-style page.
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0108 fund portfolio holdings pilot)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)
@@ -188,3 +199,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

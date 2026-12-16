@@ -29,7 +29,7 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 - **Model listing (#333):** `POST /api/settings/ai/models` asks each provider for the models the key can use: Gemini `generativelanguage.googleapis.com/v1beta/models` (key in `x-goog-api-key`), Anthropic `api.anthropic.com/v1/models` (`x-api-key`), OpenAI `api.openai.com/v1/models` and each compatible provider's `<base>/models` (Bearer key), and OpenRouter's public `openrouter.ai/api/v1/models` (no key; carries pricing, so `$0` and `:free` models are marked Free, and `supported_parameters`, so a model without `tools` gets a warning). URLs are fixed in code, the key is sent only to its own provider, results are cached 5 minutes per user and provider (the key is never hashed or stored), and any failure falls back to the curated list. A few extra requests per settings visit; no cost.
 
 ### Mutual fund portfolio holdings (candidates, not ingested)
-- **Status:** researched on 2026-11-24 for #275; **nothing is ingested** and no code exists. Full findings, the storage estimate and the proposed pilot are in [ADR 0081](./decisions/0081-fund-portfolio-holdings-sources.md).
+- **Status:** researched on 2026-11-24 for #275; **nothing is ingested** and no code exists. Full findings, the storage estimate and the proposed pilot are in [ADR 0108](./decisions/0108-fund-portfolio-holdings-sources.md).
 - **Where the data is:** each AMC's own website (statutory monthly disclosure, Excel, SEBI-prescribed columns, layout differs by AMC) and AMFI's hosted copies. AMFI's [terms of use](https://www.amfiindia.com/terms-of-use) limit reuse to personal, non-commercial use and forbid storing a significant portion of the site, so AMFI-hosted files need written permission. AMC terms are per AMC and not yet read.
 - **Third parties seen:** the open-source `fund-disclosures` project (MIT code, a small public API, no stated terms) and `mfdata.in` (not reachable when checked). Neither is a dependency.
 - **Cost:** free to fetch; paid vendors are ruled out. **Storage:** about 6 MB a month for equity Direct-Growth schemes, about 20 MB a month for every disclosed scheme (estimates). The production Neon project measured 163.86 MB on 2026-11-24 against the free plan's 1 GB.
@@ -61,6 +61,14 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 - **Cost:** free
 - **ToS notes:** unofficial API with no SLA — accepted trade-off per ADR 0011. Verified working live during development.
 
+#### Yahoo Finance: cash, debt and enterprise value (research report, #365, ADR 0108)
+
+- **Used for:** the figures the report needs for net debt and EV/EBITDA, which neither Screener's balance sheet nor the stored filings give a cash line for. `Ticker.balance_sheet` gives annual **Total Debt** and **Cash Cash Equivalents And Short Term Investments** (stored as balance-sheet rows `Total Debt` and `Cash and Short-Term Investments`, tier `tier2_yfinance`, ₹ crore); `Ticker.info` gives the current **enterpriseValue, totalCash, totalDebt and ebitda**, stored with the ratios as `Enterprise Value`, `Total Cash`, `Total Debt (latest)`, `Net Debt`, `EBITDA (TTM)` and `EV/EBITDA`.
+- **Cadence:** fetched lazily with the ratios and balance sheet, one `info` plus one `balance_sheet` call per company, cached in memory for the ratios TTL (a failure or a company Yahoo does not know is remembered for an hour, so a Yahoo outage is not retried on every request).
+- **Units:** Yahoo reports in rupees; stored in ₹ crore to the paisa. A report in any other currency is refused, not relabelled.
+- **Lenders are excluded:** banks, NBFCs and insurers (sector `Financial Services`) get no enterprise figures and no Yahoo balance-sheet rows, because debt and cash are their business and EV/EBITDA would mislead.
+- **Checked live 2026-11-25** on Reliance (EV/EBITDA 12.1x, net debt ₹2.42L Cr), Newgen (net cash ₹1,075 Cr), TCS (net cash ₹39,216 Cr) and HDFC Bank (none, as intended). Yahoo's FY26 total debt for Reliance (₹3.98L Cr) is close to Screener's borrowings (₹4.03L Cr); the definitions differ slightly (Yahoo includes lease obligations), which is why the report computes net debt from Yahoo's two lines only. `Total Debt (latest)` is the latest quarter and can differ from the last fiscal year's row.
+
 #### Yahoo Finance: sector indices and NIFTY 50 breadth (Markets page, ADR 0044)
 
 Read from the Next app via `yahoo-finance2` (not the fundamentals service). Sector performance uses the NSE sectoral indices
@@ -74,9 +82,11 @@ and are not shown.
 - **Used for:** named/computed ratios (P/E, ROCE, ROE, etc.) not available as raw data from Tiers 1–2; also a fallback for shareholding pattern and financial statement line items — **and**, via a second, independent access pattern, the entire NSE universe's screener_metrics table (market cap, P/E, P/B, ROE, ROCE, dividend yield, debt/equity, 3y sales/profit growth CAGR, sector/industry)
 - **Endpoint(s):** `https://www.screener.in/company/<symbol>/consolidated/`, via `scrapling`'s static `Fetcher` — same URL pattern for both access patterns, just at very different scale and cadence (one page per user request vs. ~2,570 pages once daily)
 - **Auth:** none
+- **Peers table (#521):** the `#peers` table (inline, or the lazy `/api/company/<warehouse id>/peers/` fragment) differs by sector, so `_parse_peer_rows` finds CMP, P/E, market cap, dividend yield, quarterly profit and sales (and their growth) and ROCE by **header name**, ignores any other column, and returns nothing when cmp, P/E or market cap is absent. Never map these by position.
 - **Rate limits:** none published. The per-company lazy path retries with backoff on failure (`app/ingestion/tier3_screener_scrapling/scraper.py`); the bulk path (`scripts/refresh_screener_universe.py`) self-imposes 2 req/s — deliberately more conservative than NSE's own ~3 req/s community rate, since this is a much larger sustained burst than any single lazy fetch generates.
 - **Cost:** free
 - **ToS notes:** Screener.in is a community/personal site, not a documented API, and its terms don't contemplate automated scraping. Reviewed and accepted as a known trade-off in [ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md) — kept in an isolated, swappable module specifically because of this risk. Selectors verified against two independent real companies' pages (Reliance via live fetch, Newgen Software via a maintainer-saved page used as a permanent test fixture). The bulk path was live-tested against 5 real companies (see ADR 0025) — a full ~2,570-company run has not yet happened, so its behavior under that sustained load is a tracked, not assumed-solid, risk.
+- **Also read from the same page since #365 (2026-11-25), no extra request:** the **Ratios** section (debtor, inventory and payable days, cash conversion cycle, working-capital days, ROCE history) is stored as the `ratios` statement type in `financial_line_items`; the **Documents → Announcements** list (the company's recent stock-exchange filings: Regulation 30 disclosures, credit ratings, "clarification sought", auditor and director changes, litigation and penalty notices) and its **Credit ratings** links go to `company_announcements`, each given a category by rules (`app/ingestion/announcements.py`); the **Pros / Cons** box goes to `company_insights`. Served by `GET /companies/{symbol}/announcements?category=`, `/insights` and `/financials/ratios`. The announcement list is refreshed lazily at most every 6 hours (litigation and rating notices are time-sensitive), the rest on the existing cadence. Screener labels pros and cons "machine generated": they are flags to look into, not analysis. **Promoter pledge** is read from them: Screener has no pledge table and states a pledge only in its Cons ("Promoters have pledged 73.0% of their holding", seen on JP Power), so a `Promoter Pledge %` ratio is stored when that line exists. **No such row means Screener flags no pledge, not a confirmed zero** (Adani Enterprises, for one, has none); the report must say it that way. The exact figure by quarter lives in the NSE/BSE shareholding-pattern filings, which block automated access, so it is not used. Parsers are tested on the saved Newgen page; the new tables were migrated and tested on a throwaway local Postgres, and **the production migration (`a8c3d1e5f740`) is run by the maintainer**.
 - **SME list (ADR 0066):** NSE's `SME_EQUITY_L.csv` when reachable, else the bundled `SME_SYMBOLS.csv` (symbol, name, series). **Yahoo quotes for SME use the series-suffixed ticker (`SYMBOL-SM.NS` / `-ST.NS`)**: the plain `SYMBOL.NS` is mostly a dead line. It gives a price, no market cap or P/E (Screener.in supplies those).
 - **Universe list for the bulk path:** `GET /companies/master` (a new fundamentals-api endpoint) reuses the existing `company_master` table populated from NSE's own `EQUITY_L.csv`, rather than the bulk script re-fetching NSE independently — see ADR 0025.
 
@@ -97,6 +107,31 @@ and are not shown.
 - **Rate limits:** none published; one request per tracked/held symbol, at most every `news_symbol_cache_ttl_minutes` (~60 min) via lazy refresh
 - **Cost:** free
 - **ToS notes:** Google News RSS is a public feed Google serves; entries link back to the publishers (via `news.google.com` redirects) and MarketMitra keeps only headline + summary + link + timestamp, no article bodies. Reviewed 2026-09-06.
+- **Also used by the research agent (#364, 2026-11-25):** the keyless `web_search` tool queries the same feed for the freshest headlines about a company, a case or a regulation. The feed's own notice limits it to personal, non-commercial feed-reader use; the agent runs on the signed-in user's own request and keeps only headline, outlet and date. Its links are `news.google.com` redirect pages that need JavaScript, so the page reader refuses them and the agent searches for the headline words to find the publisher's page instead.
+
+### Regulator press-release feeds: RBI, TRAI, SEBI (research report, #365, ADR 0108)
+- **Type:** public RSS
+- **Used for:** retrieval material for the report's regulatory chapter. Kept items are stored in `news_items` under their own source labels (`RBI press release`, `TRAI`, `SEBI`), deduplicated by URL, indexed into the retrieval corpus, and left out of the public news feed unless `include_regulatory=true`. Sentiment is neutral (a headline's tone says nothing about a notice). They are not tagged to companies (they are sector-wide), and are kept 180 days instead of 30.
+- **Endpoint(s):** `https://www.rbi.org.in/pressreleases_rss.xml`, `https://www.trai.gov.in/rss.xml`, `https://www.sebi.gov.in/sebirss.xml`
+- **Auth:** none. **Cost:** free. **Rate limits:** none published; fetched with the news broad-feed refresh (at most every 30 minutes, on read), one request per feed.
+- **Filter:** the feeds are mostly routine, so each source has a filter for its routine items. On 2026-11-25 RBI's 10 items were 8 auction results and money-market operations and 2 Governor meetings (2 kept); TRAI's 10 were 6 consumer-awareness workshops and administrative notices and 4 others (about 1 kept after tuning). Expect a low volume of items: the value is the occasional penalty, direction, order or consultation, not a stream.
+- **Downloaded with httpx, not feedparser:** feedparser's own downloader fails TLS verification on TRAI's server (missing intermediate certificate), httpx with the certifi bundle does not. The request carries an honest `User-Agent`.
+- **Checked and not used (2026-11-25):** PIB and DoT answer HTTP 403 to non-browser clients (not bypassed: see the safety rules), CCI and IRDAI publish no feed (404). SEBI's feed was an empty channel; it is kept in the list so it starts working if SEBI fills it. For anything these feeds do not carry, the research agent searches the web (see below).
+- **ToS notes:** public government RSS feeds meant for syndication; only headline, summary, link and date are kept.
+
+### Web search for the research agent (#364, ADR 0108)
+- **Type:** provider-run search tools, plus a keyless fallback made of a public HTML search and a page reader
+- **Used for:** facts the stored data does not hold (litigation, regulation, management and sector developments), in the research report's chapters and later in Mitra chat
+- **Provider tools (no extra setup, billed by the provider to the user's own key):** Google Search grounding (Gemini), Anthropic web search (`web_search_20250305`, must be enabled for the account in the Anthropic console), OpenAI web search (`web_search`, Responses models). If a provider's tool fails, the call is repeated with the keyless tools.
+- **Keyless fallback, for every other provider** (OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, Cerebras, Sarvam): `web_search` queries **DuckDuckGo's HTML results** (`https://html.duckduckgo.com/html/?q=...`, direct publisher links) and Google News RSS (above); `fetch_page` reads one public page or PDF (text only).
+- **Auth:** none. **Cost:** free.
+- **Rate limits:** none published. Per report section the agent gets at most 6 searches and 4 page reads, an 8 s search timeout and a 10 s page timeout, so the load is small and bounded.
+- **What leaves the app:** the search query only. The agent is told to use public names (companies, sectors, regulators, cases) and never the investor's holdings, amounts or notes.
+- **Safety:** pages are fetched through the SSRF-safe outbound client (https only, public addresses only, every redirect hop validated again), at most 6 MB, HTML and PDF only, no cookies or logins. Titles, snippets and page text are sanitised and fenced as `<untrusted>` data, and the model is told never to follow instructions found in it. A bot-check or challenge page is not bypassed: that source is skipped and the search reports it could not be reached.
+- **Also used by the Mitra chat** (#401, ADR 0082) for every provider: `web_search` and `fetch_page` with 3 searches and 2 pages per reply, behind the user's Web search switch.
+- **ToS notes:** DuckDuckGo's HTML endpoint is a public page, not a documented API, so this source is best-effort and may be rate-limited or changed; the tool degrades to Google News headlines, then to an error the model can act on. The request carries an honest `User-Agent` naming MarketMitra. Reviewed 2026-11-25 against live responses (parsers are tested on recorded real samples).
+- **IPO broker pages, for `find_ipo_pages` (#544, ADR 0099):** public IPO pages of Groww, Angel One, HDFC Sky, Kotak Neo, 5paisa, INDmoney and Bajaj Broking, at addresses built from the company name (`lib/ai/research/ipoPages.ts`). Used because the keyless search currently returns only unopenable Google News links (DuckDuckGo's HTML endpoint answers with an anti-bot challenge, which we do not bypass). Auth none, cost free. Per reply at most 2 lookups of about 7 pages each, an honest user agent, text only for the analysis, nothing republished. ToS: not reviewed site by site; it is the same low-volume read of a public page as `fetch_page` on a search result. The maintainer should confirm before this is relied on at scale. Chittorgarh and InvestorGain are deliberately not on the list.
+- **Also checked, not yet used:** the RBI press-release feed (`https://www.rbi.org.in/pressreleases_rss.xml`) and the TRAI feed (`https://www.trai.gov.in/rss.xml`) answer with real items; SEBI's feed (`https://www.sebi.gov.in/sebirss.xml`) answered with an empty channel on 2026-11-25. They are the sources for the regulatory feed ingestion in #365.
 
 ### Chittorgarh (IPO calendar + subscription + grey-market premium)
 - **Type:** scraper (Tier 3, last resort — Phase 7, [ADR 0017](./decisions/0017-ipo-tracker-gmp-scope.md))
@@ -137,6 +172,53 @@ and are not shown.
 - **Rate limits:** 60 requests per hour per IP without a token; 5,000 per hour with one. The app caches the three calls for one hour.
 - **Cost:** free
 - **ToS notes:** official public API for a public repository. A failed or missing field stays null and the page shows an em dash.
+
+### Yahoo Finance: metal futures, USD/INR and NSE gold and silver ETFs (chosen, #446)
+- **Type:** public API through the `yahoo-finance2` library already in the app (ADR 0024)
+- **Used for:** *not wired yet.* Chosen source (ADR 0086) for gold, silver and platinum prices in INR, and for the NSE gold and silver ETFs.
+- **Endpoint(s):** `quote` and `chart` for `GC=F` (gold, USD per troy ounce), `SI=F` (silver, USD per ounce), `PL=F` (platinum, USD per ounce), `USDINR=X`, and the ETFs `GOLDBEES.NS`, `GOLDIETF.NS`, `HDFCGOLD.NS`, `SILVERIETF.NS`, `HDFCSILVER.NS`, `SBISILVER.NS`, `TATSILV.NS`, `SILVERBEES.NS`. Checked 2026-11-27: all returned a price, 52-week range and a time; `GC=F` returned 262 weekly bars over five years. `SETFGOLD.NS` returned nothing.
+- **Auth:** none
+- **Rate limits:** unofficial; the same per-request caching as the existing quotes applies
+- **Cost:** free
+- **ToS notes:** unofficial endpoint, the same standing as the existing quote use (ADR 0024). Prices are **international futures converted at the USD/INR rate**: they are not the Indian retail or IBJA price, which adds import duty, GST and local premium. Any use must say so. For India the converted price gets the statutory import duty (15% since 13 May 2026, a dated constant confirmed by the maintainer on 2026-11-28 and re-checked monthly by a reminder issue); no local premium or GST is added. Checked against IBJA on one day: gold within 0.1%, silver about 2.6% under, platinum about 5.5% under.
+
+### IBJA (India Bullion and Jewellers Association) benchmark rates (rejected, #446)
+- **Type:** web page and a subscription API
+- **Used for:** nothing. Considered for the Indian spot benchmark (gold 999/916 per 10 g, silver 999 per kg, platinum, AM and PM fixings).
+- **Endpoint(s):** `https://ibjarates.com` (page); the official API is advertised at `indiagoldratesapi.com`.
+- **Auth:** the API is subscription-only (contact addresses are on the IBJA site).
+- **Cost:** the API is a paid subscription, which the project rules out (ADR 0011, 0016).
+- **ToS notes:** reviewed 2026-11-27. The page says "© India Bullion and Jewellers Association Ltd. All Rights Reserved", that use beyond fair use needs the owner's permission, that rates are "for general information purposes only", and that anyone using them for valuation or financial products should use the official API. Reading the page would be copying a copyrighted benchmark without a licence, so it is not used. If the maintainer obtains written permission or a free licence, revisit.
+
+### Yahoo Finance: Stock SIP historical close series (#461, #462, ADR 0088)
+- **Type:** public API via `yahoo-finance2` (Next.js `/api/stock/[ticker]/sip-history`) and `yfinance` (`services/fundamentals-api/scripts/refresh_stock_sips.py`)
+- **Used for:** interactive whole-share Stock SIP simulator on `/stock/[ticker]` and nightly precomputation of `stock_sip_metrics` (mainboard `.NS` plus SME `-SM.NS` / `-ST.NS` fallbacks, benchmarked against `^NSEI`)
+- **Endpoint(s):** 10+ year daily `chart()` / `yf.download(..., auto_adjust=False)` reading split- and bonus-adjusted `Close` excluding dividend deflation, plus daily `Volume` for trailing 30-day liquidity filtering
+- **Auth:** none. **Rate limits:** unofficial; cached 12 h in-process on the Next.js simulator route and fetched in paced batches in the Mon–Fri 16:45 IST workflow. **Cost:** free
+- **ToS notes:** unofficial endpoint, same standing as existing quote/price-history usage (ADR 0024). Historical simulations are captioned as split-adjusted price-return approximations excluding dividends, brokerage, STT, and taxes.
+
+### Voice APIs for Listen: Gemini, Sarvam, OpenAI (#560, ADR 0103)
+
+- **What:** text to speech for Mitra replies. Called server-side from `POST /api/mitra/speech` with the signed-in user's **own** saved key; we hold no key of ours.
+- **Gemini:** `POST https://generativelanguage.googleapis.com/v1beta/interactions`, header `x-goog-api-key`, model `gemini-3.8-flash-tts` (30 voices, 130+ languages auto-detected). Free tier on AI Studio keys; paid use bills the user.
+- **Sarvam:** `POST https://api.sarvam.ai/text-to-speech`, header `api-subscription-key`, model `bulbul:v3`, 11 Indian language codes, 2,500 characters per request. Billed to the user's Sarvam account.
+- **OpenAI:** `POST https://api.openai.com/v1/audio/speech`, bearer key, model `gpt-4o-mini-tts`. Billed to the user's account. **Deprecated: scheduled to shut down on 6 January 2027.** Shape read from the docs, not exercised live.
+- **Rate limits and cost to us:** none beyond our own default per-user limit; each reply is spoken in pieces of at most 800 characters (the first about 250).
+- **ToS:** the user's own key and account, personal use. Text is sent to the chosen provider only when the user presses Listen; nothing is stored by us.
+
+### Gemini Decision 2 for news tone at ingestion (#565, ADR 0105; amends the news entry, ADR 0015)
+
+- **What:** the data service scores each *new* headline positive, neutral or negative with `gemini-decision-2`, when `NEWS_DECISION_API_KEY` is set. Same endpoint and model as below.
+- **Auth and cost:** the operator's key, a header only, never logged or returned. About 150 input tokens a headline, $0.10 per 1M, no output tokens: roughly $0.50 a month at 1,000 headlines a day. At most 60 headlines per refresh.
+- **Fallback:** VADER (free, local) for everything not scored; `news_items.sentiment_source` says which. Off with no key.
+- **ToS:** headlines and short summaries are public RSS text; only title and the first 200 characters of the summary are sent. Nothing else about a user is involved.
+
+### Gemini Decision 2 (#561, ADR 0104)
+
+- **What:** a scoring model that answers yes/no, multiple-choice and rubric questions with probabilities; no generated text. Used for Mitra's Auto routing and reply check (opt-in) and for re-reading news tone on request.
+- **Endpoint:** `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-2`. Input up to 262,144 tokens, 1 to 1,000 questions per request.
+- **Auth and cost:** the user's own Gemini key (we hold none). $0.10 per 1M input tokens, no output tokens. Early-access API; no context caching, Batch API or Flex inference.
+- **ToS:** the user's own key and account. Prompts and replies are sent only when the user switched on Gemini Decision checks; news headlines (public) only when they press the button. Nothing is stored by us.
 
 <!--
 Template for a new entry:

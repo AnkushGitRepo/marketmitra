@@ -6,6 +6,9 @@ import type {
   IpoWatchParams,
   PercentMoveParams,
   PortfolioPnlParams,
+  ValuationPeParams,
+  NavThresholdParams,
+  PortfolioRulesParams,
   PriceThresholdParams,
   TrailingStopParams,
   Week52BreachParams,
@@ -20,6 +23,9 @@ const ALERT_TYPE_LABELS: Record<Alert['type'], string> = {
   cumulative_drawdown: 'Drawdown watch',
   ipo_watch: 'IPO watch',
   ipo: 'IPO',
+  portfolio_rules: 'Portfolio rules',
+  valuation_pe: 'P/E level',
+  nav_threshold: 'Fund NAV',
 };
 
 const IPO_TRIGGER_TEXT: Record<IpoAlertParams['trigger'], string> = {
@@ -59,6 +65,14 @@ export function describeAlert(alert: Alert): string {
       }
       return `${alert.symbol} hits a 52-week ${p.edge}`;
     }
+    case 'nav_threshold': {
+      const p = alert.params as NavThresholdParams;
+      return `${p.fundName} NAV ${p.direction} ₹${p.threshold.toLocaleString('en-IN')}`;
+    }
+    case 'valuation_pe': {
+      const p = alert.params as ValuationPeParams;
+      return `${alert.symbol} P/E at or below ${p.maxPe}`;
+    }
     case 'portfolio_pnl': {
       const p = alert.params as PortfolioPnlParams;
       const subject = alert.symbol ? `${alert.symbol} P&L` : `Portfolio ${PNL_METRIC_LABELS[p.metric]}`;
@@ -93,6 +107,16 @@ export function describeAlert(alert: Alert): string {
           ? ` (±${p.gmpThresholdPct}%)`
           : '';
       return `${p.ipoSlug.replace(/-ipo$/, '').replace(/-/g, ' ')} — ${IPO_TRIGGER_TEXT[p.trigger]}${extra}`;
+    }
+    case 'portfolio_rules': {
+      const p = alert.params as PortfolioRulesParams;
+      const on = [
+        p.profitMilestonesPct.length > 0 && `gain ${p.profitMilestonesPct.map((l) => `+${l}%`).join(' / ')}`,
+        p.costDrawdownPct.length > 0 && `below cost ${p.costDrawdownPct.map((l) => `-${l}%`).join(' / ')}`,
+        p.maxPositionWeightPct !== null && `one stock over ${p.maxPositionWeightPct}% of the book`,
+        p.week52High && '52-week high',
+      ].filter(Boolean);
+      return `Your rules — ${on.length ? on.join(', ') : 'none switched on'}`;
     }
   }
 }

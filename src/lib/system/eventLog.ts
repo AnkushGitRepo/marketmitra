@@ -110,3 +110,26 @@ export async function latestEventPerSource(sources: string[]): Promise<Record<st
   }
   return out;
 }
+
+/** Recent events across `sources` since `since`, used for public 30-day job health summaries. */
+export async function listEventsForSourcesSince(
+  sources: string[],
+  since: Date
+): Promise<SystemEvent[]> {
+  if (sources.length === 0) return [];
+  const col = await collection();
+  // Query each source individually with a projection excluding `message`/`meta` so
+  // high-frequency crons cannot crowd out daily crons or ship raw error strings (#312).
+  const perSource = await Promise.all(
+    sources.map((source) =>
+      col
+        .find({ source, ts: { $gte: since } }, { projection: { message: 0, meta: 0 } })
+        .sort({ ts: -1 })
+        .limit(2000)
+        .toArray()
+    )
+  );
+  return perSource
+    .flat()
+    .map((doc) => toEvent({ ...doc, message: doc.message ?? '' }));
+}

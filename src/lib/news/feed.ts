@@ -17,6 +17,22 @@ export const TONE_VIEW: Record<NewsSentiment, ToneView> = {
   neutral: { label: 'Neutral', arrow: '–', title: 'Neutral headline tone (VADER). A read of the wording, not a signal.' },
 };
 
+/** Items with the tone a Gemini Decision re-read gave them (keyed by url); items without one keep their VADER tone. Never mutates the input. */
+export function applyRescoredTones(items: readonly NewsItem[], tones: Readonly<Record<string, NewsSentiment>>): NewsItem[] {
+  return items.map((item) => (tones[item.url] ? { ...item, sentiment: tones[item.url] } : item));
+}
+
+/** True when Gemini Decision read this headline: at ingestion (`sentiment_source`) or on request (`rescored`). */
+export function isGeminiTone(item: Pick<NewsItem, 'sentiment_source'>, rescored: boolean): boolean {
+  return rescored || item.sentiment_source === 'gemini';
+}
+
+/** The tone badge's tooltip: says which method read the headline. */
+export function toneTitle(sentiment: NewsSentiment, gemini: boolean): string {
+  if (!gemini) return TONE_VIEW[sentiment].title;
+  return `${TONE_VIEW[sentiment].label} headline tone (Gemini Decision). A read of the wording, not a signal.`;
+}
+
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&nbsp;': ' ', '&quot;': '"', '&#39;': "'", '&apos;': "'", '&lt;': '<', '&gt;': '>' };
 const MAX_EXCERPT_CHARS = 200;
 

@@ -16,9 +16,54 @@ describe('resolvePreferences', () => {
 
   it('gives sensible defaults for nothing stored', () => {
     expect(resolvePreferences(undefined)).toEqual(DEFAULT_PREFERENCES);
-    expect(DEFAULT_PREFERENCES.chat).toEqual({ platformAccess: true, sendOnEnter: true, showToolActivity: true, dictationLanguage: 'auto', richReplies: false, unrestricted: false });
+    expect(DEFAULT_PREFERENCES.chat).toEqual({
+      platformAccess: true,
+      sendOnEnter: true,
+      showToolActivity: true,
+      dictationLanguage: 'auto',
+      replyLanguage: 'auto',
+      decisionChecks: false,
+      speechProvider: 'auto',
+      speechVoice: '',
+      memory: true,
+      webSearch: true,
+      richReplies: false,
+      unrestricted: false,
+      adaptiveLearning: false,
+    });
     expect(DEFAULT_PREFERENCES.display.hideValuesByDefault).toBe(false);
     expect(DEFAULT_PREFERENCES.shortcuts.enabled).toBe(true);
+  });
+
+  it('keeps a stored reply language and falls back to auto for an unknown one (#559)', () => {
+    expect(resolvePreferences({ chat: { replyLanguage: 'hinglish' } }).chat.replyLanguage).toBe('hinglish');
+    expect(resolvePreferences({ chat: { replyLanguage: 'ta' } }).chat.replyLanguage).toBe('ta');
+    expect(resolvePreferences({ chat: { replyLanguage: 'klingon' } }).chat).toEqual(DEFAULT_PREFERENCES.chat);
+    expect(preferencesPatchSchema.safeParse({ chat: { replyLanguage: 'xx' } }).success).toBe(false);
+    expect(preferencesPatchSchema.parse({ chat: { replyLanguage: 'hi' } })).toEqual({ chat: { replyLanguage: 'hi' } });
+  });
+
+  it('keeps a stored voice choice and rejects an unknown provider (#560)', () => {
+    const r = resolvePreferences({ chat: { speechProvider: 'sarvam', speechVoice: 'priya' } });
+    expect(r.chat.speechProvider).toBe('sarvam');
+    expect(r.chat.speechVoice).toBe('priya');
+    expect(preferencesPatchSchema.safeParse({ chat: { speechProvider: 'festival' } }).success).toBe(false);
+    expect(preferencesPatchSchema.parse({ chat: { speechProvider: 'browser' } })).toEqual({ chat: { speechProvider: 'browser' } });
+  });
+
+  it('keeps Gemini Decision checks off unless explicitly stored as true (#561)', () => {
+    expect(resolvePreferences(undefined).chat.decisionChecks).toBe(false);
+    expect(resolvePreferences({ chat: { decisionChecks: 'yes' } }).chat.decisionChecks).toBe(false);
+    expect(resolvePreferences({ chat: { decisionChecks: true } }).chat.decisionChecks).toBe(true);
+  });
+
+  it('accepts the Indian dictation languages (#559)', () => {
+    expect(resolvePreferences({ chat: { dictationLanguage: 'ta-IN' } }).chat.dictationLanguage).toBe('ta-IN');
+  });
+
+  it('keeps a stored choice to turn web search off', () => {
+    expect(resolvePreferences({ chat: { webSearch: false } }).chat.webSearch).toBe(false);
+    expect(resolvePreferences({ chat: {} }).chat.webSearch).toBe(true);
   });
 
   it('fills missing fields and keeps stored ones', () => {
@@ -89,5 +134,33 @@ describe('onboarding preferences', () => {
     expect(preferencesPatchSchema.safeParse({ onboarding: { dismissed: true } }).success).toBe(true);
     expect(preferencesPatchSchema.safeParse({ onboarding: { nope: 1 } }).success).toBe(false);
     expect(applyPatch(DEFAULT_PREFERENCES, { onboarding: { riskProfile: 'aggressive' } }).onboarding.riskProfile).toBe('aggressive');
+  });
+});
+
+describe('shortcut bindings', () => {
+  it('defaults to no overrides, and a bad stored value falls back without losing the master switch', () => {
+    expect(DEFAULT_PREFERENCES.shortcuts).toEqual({ enabled: true, bindings: {} });
+    const r = resolvePreferences({ shortcuts: { enabled: false, bindings: 'nope' } });
+    expect(r.shortcuts).toEqual({ enabled: false, bindings: {} });
+  });
+
+  it('keeps stored overrides that are valid, and drops unknown or clashing ones when read', () => {
+    expect(resolvePreferences({ shortcuts: { bindings: { 'goto.news': 'w' } } }).shortcuts.bindings).toEqual({ 'goto.news': 'w' });
+    expect(resolvePreferences({ shortcuts: { bindings: { 'goto.news': 'd' } } }).shortcuts.bindings).toEqual({});
+    expect(resolvePreferences({ shortcuts: { bindings: { 'goto.nope': 'w' } } }).shortcuts.bindings).toEqual({});
+  });
+
+  it('accepts a patch that sets overrides without touching the master switch', () => {
+    const p = preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'w' } } });
+    expect(p.success).toBe(true);
+    const next = applyPatch(DEFAULT_PREFERENCES, p.success ? p.data : {});
+    expect(next.shortcuts).toEqual({ enabled: true, bindings: { 'goto.news': 'w' } });
+  });
+
+  it('rejects a patch with a clashing, reserved or unknown binding', () => {
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'd' } } }).success).toBe(false);
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'g' } } }).success).toBe(false);
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.nope': 'w' } } }).success).toBe(false);
+    expect(preferencesPatchSchema.safeParse({ shortcuts: { bindings: { 'goto.news': 'ww' } } }).success).toBe(false);
   });
 });

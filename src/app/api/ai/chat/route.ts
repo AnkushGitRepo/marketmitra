@@ -9,27 +9,46 @@ import {
   type UIMessage,
 } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getUserAiConfig } from '@/lib/ai/userAiConfig';
-import { streamChat } from '@/lib/ai/generate';
-import { CHAT_SYSTEM_AGENTIC } from '@/lib/ai/prompts';
-import { promptForMode } from '@/lib/ai/promptMode';
+import {
+  candidateToAiConfig,
+  classifyTaskIntent,
+  createFailoverUIMessageStream,
+  resolveModelCandidates,
+  type RoutedCandidate,
+} from '@/lib/ai/modelRouter';
+import { streamChat, type StreamChatToolOutcome } from '@/lib/ai/generate';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { buildChatTools } from '@/lib/ai/chatTools';
 import { formatPageContext } from '@/lib/ai/chatContext';
 import { buildPortfolioContext } from '@/lib/ai/portfolioContext';
+import { buildNotesContext } from '@/lib/mitra-chat/notesContext';
+import { buildChatWebTools } from '@/lib/mitra-chat/webTools';
+import { buildMemoryContext } from '@/lib/mitra-chat/memory/context';
+import { buildMemoryTools } from '@/lib/mitra-chat/memory/tools';
+import { getPreferences } from '@/lib/preferences/store';
 import { appendTurn, clearHistory, recentUserQuestions } from '@/lib/chat/chatHistory';
 import { syncRecentChat } from '@/lib/rag/userSync';
 import { logEvent } from '@/lib/system/eventLog';
+import { checkReplyForAdvice, refineTaskIntent } from '@/lib/ai/decision/use';
 import { prepareAdvisorChat } from '@/lib/advisor/behaviour/chat';
+import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
+import { buildExperienceContext } from '@/lib/mitra-harness/experience/context';
+import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector';
+import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
+import { buildTurnLedgerEntry, recordTurnLedger } from '@/lib/mitra-harness/ledger';
+import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
+import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
+import { resolveToolSurface } from '@/lib/mitra-harness/toolSurface';
+import { verifyMitraTurn } from '@/lib/mitra-harness/verify';
 import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
 
 export const dynamic = 'force-dynamic';
 // A tool-calling turn can take several round-trips (retrieval embed +
 // fundamentals-api calls); give it more room than a plain completion.
-export const maxDuration = 120;
-// Room for a screening conversation: a few tuning `run_screener` calls, the
-// final `open_screener`, then the written answer (ADR 0034).
-const MAX_TOOL_STEPS = 9;
+export const maxDuration = 300;
+// Room for a screening conversation (a few tuning `run_screener` calls, the
+// final `open_screener`, then the written answer, ADR 0034) and for a research
+// skill that searches, reads pages, verifies, then writes (#542); the cap is shared, see mitra-chat/limits.ts.
 
 const MAX_TURNS = 12;
 
@@ -86,55 +105,190 @@ async function handlePOST(request: Request) {
   if (!validated.success) return NextResponse.json({ error: 'Invalid request' }, { status: 422 });
   const uiMessages = validated.data;
 
-  // Mitra is a per-user surface — the caller's own key (or, in self-host,
+  const lastUserMessage = lastUserText(uiMessages);
+  const chatPrefs = (await getPreferences(userId).catch(() => null))?.chat;
+  // The rule-based intent, sharpened by a Gemini Decision model when the user opted in (#561, ADR 0104); the same intent otherwise.
+  const intent = await refineTaskIntent({
+    userId,
+    enabled: chatPrefs?.decisionChecks === true,
+    prompt: lastUserMessage,
+    heuristic: classifyTaskIntent(lastUserMessage),
+  });
+
+  // Mitra is a per-user surface — the caller's own keys (or, in self-host,
   // the deployment env key). Never the hosted operator's key (ADR 0018 §2).
-  const aiConfig = await getUserAiConfig(userId);
-  if (!aiConfig) {
+  const candidates = await resolveModelCandidates(userId, { selection: 'auto', intent });
+  if (candidates.length === 0) {
     return NextResponse.json(
       { error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' },
       { status: 400 }
     );
   }
+  const primaryConfig = candidateToAiConfig(candidates[0], userId);
 
   const context = await buildPortfolioContext(userId);
   const pageContextLine = formatPageContext(parsed.data.pageContext ?? null);
-  const lastUserMessage = lastUserText(uiMessages);
 
   // Mitra Advisor (ADR 0035, 0070): null unless the flag is on and a
   // policy exists, in which case chat is exactly what it was before.
-  const advisor = await prepareAdvisorChat(userId, lastUserMessage, new Date(), aiConfig).catch(() => null);
+  const advisor = await prepareAdvisorChat(userId, lastUserMessage, new Date(), primaryConfig).catch(() => null);
   if (advisor?.blockedReply) return textReply(advisor.blockedReply);
 
   // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
   const promptMode = await resolvePromptMode(userId);
-  const system = `${promptForMode(CHAT_SYSTEM_AGENTIC, promptMode)}\n\n--- PORTFOLIO CONTEXT ---\n${context}\n\n--- CURRENT PAGE ---\n${pageContextLine}${advisor ? `\n\n${advisor.systemAddendum}` : ''}`;
-  const tools = advisor
-    ? advisor.advisorToolsOnly
-      ? advisor.tools
-      : { ...buildChatTools(userId), ...advisor.tools }
-    : buildChatTools(userId);
+  const advisorToolsOnly = Boolean(advisor?.advisorToolsOnly);
+  // The user's notes are read on every question, not only when the model decides to search (#400); the page's stock counts as named.
+  const recentUserText = [...uiMessages.filter((m) => m.role === 'user').slice(-3).map(textFromParts), parsed.data.pageContext?.ticker ?? ''].join('\n');
+  const notesContext = await buildNotesContext({ userId, query: lastUserMessage, recentText: recentUserText });
+  // Web search (#401), unless the user switched it off or the advisor-only mode (a fixed tool set) is on.
+  const canSearchWeb = chatPrefs?.webSearch !== false && !advisorToolsOnly;
+  // Memory (#402): the chat drawer has no attachments, so Mitra can both use and save memories unless the user switched it off.
+  const memoryOn = chatPrefs?.memory !== false && !advisorToolsOnly;
+  const adaptiveLearningOn = chatPrefs?.adaptiveLearning === true && !advisorToolsOnly;
+  const [memoryContext, experienceContext] = await Promise.all([
+    memoryOn ? buildMemoryContext(userId) : Promise.resolve(''),
+    adaptiveLearningOn ? buildExperienceContext(userId, lastUserMessage) : Promise.resolve(''),
+  ]);
+  const userTexts = uiMessages.filter((m) => m.role === 'user').slice(-5).map(textFromParts);
+
+  const toolSurface = resolveToolSurface({
+    surface: 'drawer',
+    hasAttachments: false,
+    advisorToolsOnly,
+    platformAccess: false,
+    canSearchWeb,
+    canWriteMemory: memoryOn,
+    canShowCards: false,
+    baseTools: buildChatTools(userId),
+    webTools: canSearchWeb ? buildChatWebTools({ userText: lastUserMessage }) : undefined,
+    memoryTools: memoryOn ? buildMemoryTools({ userId, userTexts }) : undefined,
+    advisorTools: advisor?.tools,
+  });
+
+  const composed = composeMitraPrompt({
+    surface: 'drawer',
+    promptMode,
+    userText: lastUserMessage,
+    recentUserText,
+    hasAttachments: false,
+    hasNotes: notesContext.length > 0,
+    canSearchWeb,
+    platformAccess: false,
+    canShowCards: false,
+    memoryOn,
+    canWriteMemory: memoryOn,
+    advisorToolsOnly,
+    replyLanguage: chatPrefs?.replyLanguage,
+    portfolioContext: context,
+    notesContext,
+    memoryContext,
+    experienceContext,
+    pageContextLine,
+    advisorAddendum: advisor?.systemAddendum,
+    withheldReasons: toolSurface.withheldReasons,
+  });
+
   const modelMessages = await convertToModelMessages(uiMessages);
+  const turnStartedAt = Date.now();
+  let usedCandidate: RoutedCandidate = candidates[0];
+  let finalText = '';
+  let finalSteps = 1;
+  let finalFinishReason: string | undefined;
+  let finalToolCalls: readonly StreamChatToolOutcome[] = [];
 
   try {
-    const result = streamChat(aiConfig, system, modelMessages, {
-      tools,
-      maxSteps: MAX_TOOL_STEPS,
-      onFinish: async ({ text }) => {
-        if (!text.trim() || !lastUserMessage) return;
-        await appendTurn(userId, lastUserMessage, text);
+    const stream = createFailoverUIMessageStream({
+      userId,
+      candidates,
+      onCandidateUsed: (c) => {
+        usedCandidate = c;
+      },
+      errorText: 'The AI provider returned an error. Check your key and model in Settings, then try again.',
+      run: (candidate) => {
+        finalText = '';
+        finalSteps = 1;
+        finalFinishReason = undefined;
+        finalToolCalls = [];
+        return streamChat(candidateToAiConfig(candidate, userId), composed.system, modelMessages, {
+          tools: toolSurface.tools,
+          maxSteps: MAX_TOOL_STEPS,
+          onFinish: ({ text, stepsCount, finishReason, toolCalls }) => {
+            finalText = text;
+            finalSteps = stepsCount ?? 1;
+            finalFinishReason = finishReason;
+            finalToolCalls = [...(toolCalls ?? [])];
+          },
+        });
+      },
+      onEnd: async ({ isAborted }) => {
+        const outcomes = [...finalToolCalls];
+        const verification = verifyMitraTurn({
+          promptMode: composed.promptMode,
+          rawText: finalText,
+          toolCalls: outcomes,
+          stepsCount: finalSteps,
+          maxSteps: MAX_TOOL_STEPS,
+          askUserCalled: false,
+          holdingProposalCalled: false,
+          aborted: isAborted,
+        });
+        if (!verification.passed) {
+          const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
+          void logEvent({ level: 'warn', source: 'mitra:verify', message: `Drawer post-turn check flagged (${failedChecks})` });
+        }
+        if (!isAborted) {
+          void checkReplyForAdvice({ userId, enabled: chatPrefs?.decisionChecks === true, promptMode: composed.promptMode, reply: finalText });
+        }
+        void recordTurnLedger(
+          buildTurnLedgerEntry({
+            userId,
+            surface: 'drawer',
+            conversationId: null,
+            messageId: null,
+            provider: usedCandidate.provider,
+            model: usedCandidate.model,
+            promptMode: composed.promptMode,
+            hasAttachments: false,
+            matchedPlaybooks: composed.matchedPlaybooks,
+            enabledToolGroups: toolSurface.enabledGroups,
+            stepsCount: finalSteps,
+            maxSteps: MAX_TOOL_STEPS,
+            toolCalls: outcomes,
+            retried: false,
+            aborted: isAborted,
+            finishReason: finalFinishReason ?? null,
+            latencyMs: Date.now() - turnStartedAt,
+            verification,
+          }),
+          liveTurnLedgerStore
+        );
+        if (!finalText.trim() || !lastUserMessage) return;
+        await appendTurn(userId, lastUserMessage, finalText);
         void syncRecentChat(userId, await recentUserQuestions(userId));
+
+        const toolErrorCount = outcomes.reduce((sum, t) => sum + t.failed, 0);
+        if (adaptiveLearningOn && !isAborted && finalFinishReason !== 'error' && (toolErrorCount > 0 || finalSteps >= MAX_TOOL_STEPS)) {
+          await reflectContrastiveTurn(
+            {
+              userId,
+              aiConfig: candidateToAiConfig(usedCandidate, userId),
+              adaptiveLearningEnabled: adaptiveLearningOn,
+              advisorToolsOnly,
+              hasAttachments: false,
+              evidence: 'tool_failure',
+              userQuestion: lastUserMessage,
+              toolCalls: outcomes,
+              stepsCount: finalSteps,
+              maxSteps: MAX_TOOL_STEPS,
+              verification,
+              matchedPlaybooks: composed.matchedPlaybooks,
+            },
+            { store: liveExperienceStore }
+          );
+        }
       },
     });
-    return result.toUIMessageStreamResponse({
-      // Without this the client only ever sees "An error occurred." and the
-      // cause (bad key, provider rejecting a tool schema, quota) is lost.
-      // Log it for the operator; show the user something actionable.
-      onError: (error) => {
-        const detail = error instanceof Error ? error.message : String(error);
-        void logEvent({ level: 'error', source: 'api:ai/chat', message: `Chat stream failed: ${detail.slice(0, 400)}` });
-        return 'The AI provider returned an error. Check your key and model in Settings, then try again.';
-      },
-    });
+    return createUIMessageStreamResponse({ stream });
   } catch {
     return NextResponse.json({ error: 'The AI request failed. Please try again.' }, { status: 502 });
   }

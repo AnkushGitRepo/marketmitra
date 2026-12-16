@@ -42,9 +42,9 @@ export async function getOrGenerateIpoBrief(args: IpoBriefArgs): Promise<GetOrGe
   return getOrGenerate({
     scope: 'ipo',
     ...ipoBriefCacheKey(ipo.slug, userId),
-    // The version marker retires older briefs (v3: researched, #284).
+    // The version marker retires older briefs (v3: researched, #284; v4: no live figures in the text, #573).
     inputHash: hashInput({
-      v: 3,
+      v: 4,
       mode,
       ipo: [
         ipo.price,

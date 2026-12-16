@@ -9,6 +9,7 @@ import {
 } from '@/lib/mitra-chat/conversations';
 import { getFileStore } from '@/lib/mitra-chat/gridFsFileStore';
 import { TITLE_MAX } from '@/lib/mitra-chat/limits';
+import { liveFeedbackStore } from '@/lib/mitra-harness/feedbackStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,8 +25,11 @@ export async function GET(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const conversation = await getConversation(userId, id);
   if (!conversation) return err('Conversation not found', 404);
-  const messages = await loadMessages(userId, id);
-  return NextResponse.json({ success: true, data: { conversation, messages }, error: null });
+  const [messages, feedback] = await Promise.all([
+    loadMessages(userId, id),
+    liveFeedbackStore.listByConversation(userId, id).catch(() => []),
+  ]);
+  return NextResponse.json({ success: true, data: { conversation, messages, feedback }, error: null });
 }
 
 export async function PATCH(request: Request, { params }: Ctx) {
@@ -45,7 +49,10 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const removed = await deleteConversation(userId, id);
   if (!removed) return err('Conversation not found', 404);
-  // Best-effort: an orphaned file only costs quota, so don't fail the delete over it.
-  const files = await getFileStore().removeByConversation(userId, id).catch(() => 0);
+  // Best-effort: an orphaned file or feedback row only costs quota, so don't fail the delete over it.
+  const [files] = await Promise.all([
+    getFileStore().removeByConversation(userId, id).catch(() => 0),
+    liveFeedbackStore.deleteByConversation(userId, id).catch(() => 0),
+  ]);
   return NextResponse.json({ success: true, data: { removed: true, files }, error: null });
 }

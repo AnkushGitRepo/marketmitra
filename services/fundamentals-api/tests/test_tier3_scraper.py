@@ -238,3 +238,127 @@ def test_clean_label_strips_nbsp_and_expander_plus():
 
 def test_clean_label_caps_length_to_the_column_width():
     assert len(_clean_label("x" * 500)) == 128
+
+
+# --- #365: ratios history, announcements, credit ratings and pros/cons from the same saved page ---
+
+
+def test_parse_ratios_section_gives_working_capital_days_history(newgen_page):
+    items = _parse_financial_statement(newgen_page, StatementType.RATIOS)
+    labels = {i["label"] for i in items}
+    assert {"Debtor Days", "Cash Conversion Cycle", "Working Capital Days", "ROCE %"} <= labels
+
+    debtor = {i["period_end"]: i["value"] for i in items if i["label"] == "Debtor Days"}
+    assert debtor[date(2026, 3, 31)] == Decimal(164)
+    assert debtor[date(2015, 3, 31)] == Decimal(208)
+    # A row Screener leaves blank (Inventory Days for a software company) produces no items, not zeros.
+    assert "Inventory Days" not in labels
+
+
+def test_parse_announcements_reads_title_date_summary_and_link(newgen_page):
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_announcements
+
+    entries = [e for e in _parse_announcements(newgen_page) if not e["title"].startswith("Credit rating:")]
+    assert len(entries) >= 5
+    first = entries[0]
+    assert first["title"] == "Announcement under Regulation 30 (LODR)-Credit Rating"
+    assert first["announced_on"] == date(2026, 9, 3)
+    assert first["summary"].startswith("CRISIL reaffirmed Newgen's short-term A1 rating")
+    assert first["url"].startswith("https://www.bseindia.com/")
+    assert first["category"] == "credit_rating"
+
+    clarification = next(e for e in entries if e["title"].startswith("Clarification Sought On Increase In Volume"))
+    assert clarification["announced_on"] == date(2026, 8, 31)
+    assert clarification["category"] == "clarification"
+
+
+def test_parse_announcements_includes_credit_rating_links(newgen_page):
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_announcements
+
+    ratings = [e for e in _parse_announcements(newgen_page) if e["title"].startswith("Credit rating:")]
+    assert len(ratings) >= 2
+    assert all(r["category"] == "credit_rating" for r in ratings)
+    dated = next(r for r in ratings if r["announced_on"] == date(2025, 6, 5))
+    assert dated["summary"] == "From crisil"
+    assert dated["url"].startswith("https://www.crisil.com/")
+
+
+def test_parse_insights_reads_pros_and_cons(newgen_page):
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_insights
+
+    insights = _parse_insights(newgen_page)
+    pros = [i["text"] for i in insights if i["kind"] == "pro"]
+    cons = [i["text"] for i in insights if i["kind"] == "con"]
+    assert "Company is almost debt free." in pros
+    assert cons == ["Company has high debtors of 164 days."]
+
+
+def test_parsers_return_nothing_for_a_page_without_those_sections():
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_announcements, _parse_insights
+
+    empty = Selector("<html><body><p>nothing here</p></body></html>")
+    assert _parse_announcements(empty) == []
+    assert _parse_insights(empty) == []
+    assert _parse_financial_statement(empty, StatementType.RATIOS) == []
+
+
+# --- #365: promoter pledge, from the one place Screener states it (the generated Cons text) ---
+
+_PLEDGE_PAGE = (
+    '<html><body><section id="analysis"><div class="pros"><ul><li>Company has reduced debt.</li></ul></div>'
+    '<div class="cons"><ul><li>Company has a low return on equity of 7.56% over last 3 years.</li>'
+    "<li>Promoters have pledged 73.0% of their holding.</li></ul></div></section></body></html>"
+)
+
+
+def test_parse_pledge_reads_the_percentage_from_the_cons_text():
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_pledge
+
+    assert _parse_pledge(Selector(_PLEDGE_PAGE)) == Decimal("73.0")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Promoters have pledged 0.5% of their holding.",
+        "Promoters have pledged 100% of their holding.",
+        "Promoters have pledged 12.75% of their holding",
+    ],
+)
+def test_parse_pledge_handles_the_range_of_wordings(text):
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_pledge
+
+    page = Selector(f'<section id="analysis"><div class="cons"><ul><li>{text}</li></ul></div></section>')
+    assert _parse_pledge(page) is not None
+
+
+def test_no_pledge_flag_means_none_not_zero(newgen_page):
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_pledge
+
+    # Newgen's page has cons, but none about a pledge: Screener flagging nothing is not the same as a confirmed zero.
+    assert _parse_pledge(newgen_page) is None
+    assert _parse_pledge(Selector("<html><body></body></html>")) is None
+
+
+def test_a_pledge_in_the_pros_is_not_read_as_a_pledge():
+    from app.ingestion.tier3_screener_scrapling.scraper import _parse_pledge
+
+    page = Selector('<section id="analysis"><div class="pros"><ul><li>Promoters have pledged 5.0% of their holding.</li></ul></div></section>')
+    assert _parse_pledge(page) is None
+
+
+def test_ratios_gain_a_promoter_pledge_row_only_when_screener_flags_one(newgen_page):
+    plain = {r["name"] for r in _parse_ratios(newgen_page)}
+    assert "Promoter Pledge %" not in plain
+
+    flagged = _parse_ratios(Selector(_PLEDGE_PAGE))
+    pledge = next(r for r in flagged if r["name"] == "Promoter Pledge %")
+    assert pledge == {"name": "Promoter Pledge %", "value": Decimal("73.0"), "unit": "%"}
+
+
+def test_sector_falls_back_to_broad_industry_when_screener_omits_it():
+    page = Selector(
+        '<section id="peers"><a title="Broad Industry">IT - Software</a>'
+        '<a title="Industry">Computers - Software &amp; Consulting</a></section>'
+    )
+    assert _parse_sector_industry(page) == ("IT - Software", "Computers - Software & Consulting")

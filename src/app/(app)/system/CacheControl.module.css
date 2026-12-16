@@ -1,0 +1,109 @@
+.card {
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-md);
+  background: var(--app-bg-top);
+  padding: 16px 18px;
+  margin-bottom: 28px;
+}
+
+.title {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--app-ink);
+  margin: 0 0 6px;
+}
+
+.note {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--app-text-muted);
+  max-width: 72ch;
+  line-height: 1.6;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 180px) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-text-muted);
+}
+
+.input,
+.select {
+  border: 1px solid var(--app-border-control);
+  border-radius: var(--radius-pill);
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-family: var(--font-sans);
+  color: var(--app-ink);
+  background: var(--color-surface);
+  width: 100%;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: var(--focus-glow);
+}
+
+.button {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-ink);
+  background: var(--app-cream);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-md);
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--app-teal-bg);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.status {
+  margin: 12px 0 0;
+  font-size: 13px;
+  min-height: 1.4em;
+}
+
+.statusOk {
+  color: var(--app-teal-strong);
+}
+
+.statusError {
+  color: var(--app-loss);
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

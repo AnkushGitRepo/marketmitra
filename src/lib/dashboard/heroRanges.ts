@@ -15,7 +15,9 @@ export const WEEK_POINTS = 6;
 
 export function lastPoints(series: RangeSeries, count: number): RangeSeries {
   if (count <= 0) return { v: [], l: [] };
-  return { v: series.v.slice(-count), l: series.l.slice(-count) };
+  // A late start in the longer range says nothing about the last few days; a left-out holding still does.
+  const missing = series.gaps?.missing ?? [];
+  return { v: series.v.slice(-count), l: series.l.slice(-count), ...(missing.length > 0 ? { gaps: { missing } } : {}) };
 }
 
 export function seriesForRange(history: Record<PricePeriod, RangeSeries>, range: HeroRange): RangeSeries {

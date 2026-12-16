@@ -1,0 +1,530 @@
+/* The list is a selector, not the workspace: a fixed column, and the reader takes the rest. */
+.layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 861px) {
+  /* A long report keeps its actions in reach: the bar stays under the app header while the note scrolls. */
+  .readerBar {
+    position: sticky;
+    top: 70px;
+    z-index: 5;
+    margin-top: -12px;
+    padding-top: 12px;
+    background: var(--color-surface);
+  }
+
+  /* "Hide list": the note takes the full width. (On a phone the list and the note are already separate views.) */
+  .layout[data-list-hidden='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout[data-list-hidden='true'] .listPane {
+    display: none;
+  }
+}
+
+.pane {
+  background: var(--color-surface);
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 6px 20px rgba(22, 25, 28, 0.04);
+  min-width: 0;
+}
+
+.listPane {
+  position: sticky;
+  top: 76px;
+  padding: 8px;
+  max-height: calc(100vh - 100px);
+  min-height: 240px;
+  overflow-y: auto;
+}
+
+.readerPane {
+  padding: 22px 32px 32px;
+  min-height: 320px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.itemRow {
+  position: relative;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 36px 9px 12px;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: none;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--app-cream);
+}
+
+.item[data-selected='true'] {
+  background: var(--app-cream);
+  border-left-color: var(--app-ink);
+}
+
+.itemTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Quick delete: out of the way until the row is hovered or focused (always faintly there on a touch screen). */
+.itemDelete {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--app-text-faint);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.itemRow:hover .itemDelete,
+.itemRow:focus-within .itemDelete {
+  opacity: 1;
+}
+
+.itemDelete:hover,
+.itemDelete:focus-visible {
+  background: var(--app-loss-bg);
+  color: var(--app-danger, #b4413c);
+}
+
+@media (hover: none) {
+  .itemDelete {
+    opacity: 0.6;
+  }
+}
+
+.itemPreview {
+  font-size: 12.5px;
+  color: var(--app-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-cream);
+  color: var(--app-text-muted);
+  border: 1px solid var(--app-border-soft);
+}
+
+.badge[data-kind='research'] {
+  background: var(--app-teal-bg);
+  color: var(--app-teal-strong);
+  border-color: var(--app-teal-bg-strong);
+}
+
+.ticker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--app-ink);
+  border: 1px solid var(--app-border);
+  text-decoration: none;
+}
+
+.time {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--app-text-faint);
+}
+
+.reader {
+  display: block;
+}
+
+.back {
+  display: none;
+  margin-bottom: 12px;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--app-teal-strong);
+  cursor: pointer;
+}
+
+.readerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--app-border-softer);
+}
+
+.listToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px 6px 9px;
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.listToggle:hover,
+.listToggle:focus-visible {
+  border-color: var(--app-ink);
+  color: var(--app-ink);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btnDanger:hover:not(:disabled),
+.btnDanger:focus-visible {
+  border-color: var(--app-loss-border);
+  background: var(--app-loss-bg);
+  color: var(--app-danger, #b4413c);
+}
+
+/* The export menu is at the right edge of the card, so it opens to the left. */
+.exportWrap [role='menu'] {
+  left: auto;
+  right: 0;
+}
+
+.tags {
+  margin: 0 0 18px;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.tagLink {
+  padding: 2px 4px 2px 10px;
+  color: var(--app-ink);
+  text-decoration: none;
+}
+
+.tagRemove {
+  padding: 2px 8px 2px 2px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--app-text-faint);
+  cursor: pointer;
+}
+
+.tagRemove:hover:not(:disabled),
+.tagRemove:focus-visible {
+  color: var(--app-danger, #b4413c);
+}
+
+.tagAdd {
+  padding: 2px 10px;
+  border: 1px dashed var(--app-border);
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.tagAdd:hover:not(:disabled),
+.tagAdd:focus-visible {
+  border-color: var(--app-ink);
+  color: var(--app-ink);
+}
+
+.tagAdd:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tagForm {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.tagInput {
+  width: 140px;
+  padding: 2px 10px;
+  border: 1px solid var(--app-border-control);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  background: var(--color-surface);
+  color: var(--app-ink);
+}
+
+.readerKind {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--app-text-faint);
+}
+
+.readerTitle {
+  margin: 0 0 10px;
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--app-ink);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+
+.body {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--app-text-muted);
+}
+
+.body h2,
+.body h3 {
+  font-family: var(--font-sans);
+  color: var(--app-ink);
+  margin: 20px 0 8px;
+}
+
+.body h2 {
+  font-size: 16px;
+}
+
+.body h3 {
+  font-size: 13.5px;
+}
+
+.body p {
+  margin: 0 0 12px;
+  max-width: 80ch;
+}
+
+.body ul,
+.body ol {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  max-width: 80ch;
+}
+
+.body table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin: 0 0 14px;
+}
+
+.body th,
+.body td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--app-border-softer);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border-softer);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.btn,
+.btnPrimary {
+  border-radius: var(--radius-pill);
+  padding: 8px 16px;
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn {
+  border: 1px solid var(--app-border);
+  background: var(--color-surface);
+  color: var(--app-ink);
+}
+
+.btnPrimary {
+  border: none;
+  background: var(--app-ink);
+  color: var(--app-cream);
+}
+
+.btn:disabled,
+.btnPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  color: var(--app-text-muted);
+  margin-top: 6px;
+}
+
+.input,
+.textarea {
+  border: 1px solid var(--app-border-control);
+  border-radius: var(--radius-pill);
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-family: var(--font-sans);
+  color: var(--app-ink);
+  background: var(--color-surface);
+  width: 100%;
+}
+
+.textarea {
+  border-radius: var(--radius-lg);
+  min-height: 280px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: var(--focus-glow);
+}
+
+.symbolInput {
+  max-width: 180px;
+}
+
+.error {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--app-danger, #b4413c);
+}
+
+.empty {
+  margin: 0;
+  padding: 24px;
+  font-size: 13.5px;
+  color: var(--app-text-muted);
+}
+
+.empty a {
+  color: var(--app-teal-strong);
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout[data-view='list'] .readerPane,
+  .layout[data-view='reader'] .listPane {
+    display: none;
+  }
+
+  .listPane {
+    position: static;
+    max-height: none;
+  }
+
+  .readerPane {
+    padding: 20px 18px;
+  }
+
+  .back {
+    display: inline-block;
+  }
+
+  .listToggle {
+    display: none;
+  }
+}

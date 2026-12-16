@@ -115,3 +115,32 @@
     gap: 20px;
   }
 }
+
+.toneBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+
+.toneButton {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--app-border-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toneButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.toneNote {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}

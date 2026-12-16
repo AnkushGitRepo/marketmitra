@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { getOrGenerateIpoBrief } from '@/lib/ai/ipoBrief';
 import { sweepIpoBriefs } from '@/lib/ai/ipoBriefSweep';
@@ -8,7 +9,7 @@ import { authorizeCron } from '@/lib/security/cronAuth';
 import { logEvent } from '@/lib/system/eventLog';
 
 // Pre-generates the shared (guarded) IPO brief for every open and upcoming IPO (#287), so a visitor opens one that is already written.
-// Machine-to-machine: bearer CRON_SECRET, driven by `.github/workflows/ipo-briefs.yml` after each IPO refresh. A brief that is still fresh
+// Machine-to-machine: bearer CRON_SECRET, driven by Cloud Scheduler after each IPO refresh (#569). A brief that is still fresh
 // costs nothing (the cache answers), so running it often is cheap. Uses the deployment's key (ADR 0018 §5); a self-host with no env key
 // falls back to the local user's saved key. With no key at all it does nothing.
 
@@ -23,6 +24,8 @@ const BUDGET_MS = 200_000;
 async function handle(request: Request) {
   const auth = authorizeCron(request, process.env.CRON_SECRET);
   if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  const paused = await pausedJob('cron:ipo-briefs');
+  if (paused) return paused;
 
   const aiConfig = await getAiConfig(isHosted() ? null : 'local', { allowEnv: true });
   if (!aiConfig) {

@@ -111,6 +111,8 @@ Large bespoke multi-stop gradients (page/section backgrounds) and one-off pixel 
 
 ## Second palette: the dashboard app shell
 
+> **The full rulebook for the app is [`design-kit.md`](./design-kit.md)** (canvas, colour roles, components and their states, data states, accessibility, voice, known drift). The paragraph below is the short version.
+
 `/dashboard*` (Dashboard, Portfolio, Markets, Stock detail) uses a second, denser color palette — `--app-*` tokens in `tokens.css` (teal accents, warmer neutrals) — distinct from the marketing landing page's `--color-mint*` tokens above, since it's a separately-designed, separately-approved product surface (imported from a Claude Design project, 2026-09-05). **Fonts are shared, not forked**: Manrope/JetBrains Mono (`--font-sans`/`--font-mono`) are used across both surfaces — only the source design's own fonts (Bricolage Grotesque/Instrument Sans/IBM Plex Mono) were swapped out, per explicit instruction, everything else in that design was kept as approved. See `/docs/architecture.md` → "Dashboard app shell" for the component breakdown.
 
 ## Provenance

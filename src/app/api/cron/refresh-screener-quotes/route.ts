@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { bearerMatches } from '@/lib/security/secrets';
 import { refreshScreenerQuotes } from '@/lib/screener/bulkQuotes';
@@ -24,6 +25,8 @@ async function handle(request: Request) {
   } else if (!bearerMatches(request.headers.get('authorization'), secret)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
+  const paused = await pausedJob('cron:refresh-screener-quotes');
+  if (paused) return paused;
 
   const token = process.env.SCREENER_INGEST_TOKEN;
   if (!token) {

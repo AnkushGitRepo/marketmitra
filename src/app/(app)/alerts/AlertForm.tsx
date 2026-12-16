@@ -42,6 +42,10 @@ interface Draft {
   // cumulative_drawdown
   cdWindowSessions: string;
   cdPct: string;
+  // nav_threshold (edited here, created from the conviction board)
+  fund: { schemeCode: number; fundName: string } | null;
+  // valuation_pe
+  peMax: string;
   // shared
   note: string;
   rearm: boolean;
@@ -64,6 +68,8 @@ function draftFromAlert(alert: Alert | undefined, initialSymbol: string | undefi
     tsTrailPct: '10',
     cdWindowSessions: '4',
     cdPct: '15',
+    fund: null,
+    peMax: '',
     note: '',
     rearm: false,
     cooldownMinutes: '60',
@@ -76,7 +82,8 @@ function draftFromAlert(alert: Alert | undefined, initialSymbol: string | undefi
     type: alert.type,
     symbol: alert.symbol ?? '',
     ptDirection: (p.direction as Draft['ptDirection']) ?? 'above',
-    ptThreshold: alert.type === 'price_threshold' ? String(p.threshold ?? '') : base.ptThreshold,
+    ptThreshold: alert.type === 'price_threshold' || alert.type === 'nav_threshold' ? String(p.threshold ?? '') : base.ptThreshold,
+    fund: alert.type === 'nav_threshold' ? { schemeCode: Number(p.schemeCode), fundName: String(p.fundName) } : null,
     pmDirection: (p.direction as Draft['pmDirection']) ?? 'up',
     pmPct: alert.type === 'percent_move' ? String(p.pct ?? '5') : base.pmPct,
     wkEdge: (p.edge as Draft['wkEdge']) ?? 'high',
@@ -87,6 +94,7 @@ function draftFromAlert(alert: Alert | undefined, initialSymbol: string | undefi
     tsTrailPct: alert.type === 'trailing_stop' ? String(p.trailPct ?? '10') : base.tsTrailPct,
     cdWindowSessions: alert.type === 'cumulative_drawdown' ? String(p.windowSessions ?? '4') : base.cdWindowSessions,
     cdPct: alert.type === 'cumulative_drawdown' ? String(p.pct ?? '15') : base.cdPct,
+    peMax: alert.type === 'valuation_pe' ? String(p.maxPe ?? '') : base.peMax,
     note: alert.note ?? '',
     rearm: alert.rearm,
     cooldownMinutes: String(alert.cooldownMinutes ?? 60),
@@ -103,6 +111,11 @@ function buildParams(d: Draft): BuiltParams {
       const threshold = Number(d.ptThreshold);
       if (!(threshold > 0)) return { ok: false, error: 'Enter a price above 0.' };
       return { ok: true, params: { direction: d.ptDirection, threshold } };
+    }
+    case 'nav_threshold': {
+      const threshold = Number(d.ptThreshold);
+      if (!d.fund || !(threshold > 0)) return { ok: false, error: 'Enter a NAV above 0.' };
+      return { ok: true, params: { ...d.fund, direction: d.ptDirection, threshold } };
     }
     case 'percent_move': {
       const pct = Number(d.pmPct);
@@ -133,6 +146,11 @@ function buildParams(d: Draft): BuiltParams {
       if (!(pct > 0) || pct > 100) return { ok: false, error: 'Enter a percentage between 0 and 100.' };
       return { ok: true, params: { windowSessions, pct } };
     }
+    case 'valuation_pe': {
+      const maxPe = Number(d.peMax);
+      if (!(maxPe > 0) || maxPe > 1000) return { ok: false, error: 'Enter a P/E between 0 and 1000.' };
+      return { ok: true, params: { maxPe } };
+    }
     default:
       // IPO alerts are created from the IPO page, not this form.
       return { ok: false, error: 'Unsupported alert type.' };
@@ -148,7 +166,7 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((prev) => ({ ...prev, [key]: value }));
 
-  const needsSymbol = d.type !== 'portfolio_pnl';
+  const needsSymbol = d.type !== 'portfolio_pnl' && d.type !== 'nav_threshold';
   const symbolOptional = d.type === 'portfolio_pnl';
 
 
@@ -221,7 +239,8 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
           </select>
         </label>
 
-        <label className={styles.field}>
+        {d.fund ? <p className={styles.fieldLabel}>{d.fund.fundName}</p> : null}
+        <label className={styles.field} hidden={d.type === 'nav_threshold'}>
           <span className={styles.fieldLabel}>
             Symbol{symbolOptional ? ' — blank = whole portfolio' : ''}
           </span>
@@ -234,7 +253,7 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
           />
         </label>
 
-        {d.type === 'price_threshold' && (
+        {(d.type === 'price_threshold' || d.type === 'nav_threshold') && (
           <>
             <label className={styles.field}>
               <span className={styles.fieldLabel}>Condition</span>
@@ -244,7 +263,7 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
               </select>
             </label>
             <label className={styles.field}>
-              <span className={styles.fieldLabel}>Price (₹)</span>
+              <span className={styles.fieldLabel}>{d.type === 'nav_threshold' ? 'NAV (₹)' : 'Price (₹)'}</span>
               <input className={styles.input} type="number" min="0" step="any" value={d.ptThreshold} onChange={(e) => set('ptThreshold', e.target.value)} placeholder="1400" />
             </label>
           </>
@@ -301,6 +320,13 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
               <input className={styles.input} type="number" min="0" max="100" step="any" value={d.cdPct} onChange={(e) => set('cdPct', e.target.value)} placeholder="15" />
             </label>
           </>
+        )}
+
+        {d.type === 'valuation_pe' && (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>P/E at or below</span>
+            <input className={styles.input} type="number" min="0" max="1000" step="any" value={d.peMax} onChange={(e) => set('peMax', e.target.value)} placeholder="20" />
+          </label>
         )}
 
         {d.type === 'portfolio_pnl' && (

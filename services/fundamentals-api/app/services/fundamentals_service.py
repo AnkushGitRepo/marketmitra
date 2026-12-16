@@ -32,13 +32,15 @@ from __future__ import annotations
 import logging
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db.models import (
+    CompanyAnnouncementORM,
+    CompanyInsightORM,
     CompanyORM,
     DocumentReferenceORM,
     FinancialLineItemORM,
@@ -47,7 +49,7 @@ from app.db.models import (
     RatioORM,
     ShareholdingEntryORM,
 )
-from app.ingestion import filing_discovery, tier1_nse_bse, tier2_yfinance
+from app.ingestion import filing_discovery, tier1_nse_bse, tier2_yfinance, yahoo_enterprise
 from app.ingestion.orchestrator import TieredResolver, resolve_with_fallback
 from app.ingestion.tier3_screener_scrapling import scraper as tier3
 from app.schemas import DocumentType, SourceTier, StatementType
@@ -166,6 +168,24 @@ async def _latest_snapshot(session: AsyncSession, model: type, company_id: int, 
     return list((await session.execute(stmt)).scalars())
 
 
+# One Yahoo fetch serves both the enterprise ratios and the balance-sheet cash/debt rows. Kept in memory per company so a
+# failure (or a company Yahoo does not know) is not retried on every request: a hit lasts the ratios TTL, a miss an hour.
+_ENTERPRISE_MISS_RETRY = timedelta(hours=1)
+_enterprise_cache: dict[int, tuple[datetime, dict | None]] = {}
+
+
+async def _enterprise_data(company: CompanyORM) -> dict | None:
+    cached = _enterprise_cache.get(company.id)
+    if cached is not None:
+        fetched, data = cached
+        ttl = timedelta(hours=_settings.ratios_cache_ttl_hours) if data is not None else _ENTERPRISE_MISS_RETRY
+        if datetime.now(UTC) - fetched < ttl:
+            return data
+    data = await tier2_yfinance.get_enterprise_data(company.nse_symbol, company.bse_code)
+    _enterprise_cache[company.id] = (datetime.now(UTC), data)
+    return data
+
+
 async def get_ratios(session: AsyncSession, company: CompanyORM) -> list[RatioORM]:
     existing = await _latest_snapshot(session, RatioORM, company.id, RatioORM.name)
     most_recent_fetch = existing[0].fetched_at if existing else None
@@ -195,6 +215,25 @@ async def get_ratios(session: AsyncSession, company: CompanyORM) -> list[RatioOR
             )
         )
         await session.execute(stmt)
+
+    # Enterprise value, cash, debt, net debt and EV/EBITDA (#365), best-effort from Yahoo: a miss leaves the Screener ratios as they are.
+    enterprise = await _enterprise_data(company)
+    for item in yahoo_enterprise.enterprise_ratios(enterprise["info"], company.sector) if enterprise else []:
+        await session.execute(
+            insert(RatioORM)
+            .values(
+                company_id=company.id,
+                name=item["name"],
+                value=item["value"],
+                unit=item["unit"],
+                as_of=today,
+                source_tier=SourceTier.TIER2_YFINANCE.value,
+            )
+            .on_conflict_do_update(
+                index_elements=["company_id", "name", "as_of"],
+                set_={"value": item["value"], "unit": item["unit"], "fetched_at": func.now()},
+            )
+        )
     await session.commit()
 
     return await _latest_snapshot(session, RatioORM, company.id, RatioORM.name)
@@ -310,6 +349,56 @@ async def _upsert_financial_items(
 async def get_financial_statement(
     session: AsyncSession, company: CompanyORM, statement_type: StatementType
 ) -> list[FinancialLineItemORM]:
+    items = await _get_financial_statement_base(session, company, statement_type)
+    if statement_type is not StatementType.BALANCE_SHEET or not company.nse_symbol:
+        return items
+    return await _with_yahoo_cash_and_debt(session, company, items)
+
+
+def _yahoo_rows_are_fresh(items: list[FinancialLineItemORM]) -> bool:
+    ours = [
+        i
+        for i in items
+        if i.source_tier == SourceTier.TIER2_YFINANCE.value
+        and i.label in (yahoo_enterprise.DEBT_LABEL, yahoo_enterprise.CASH_LABEL)
+    ]
+    return bool(ours) and not _is_stale(max(i.fetched_at for i in ours), _settings.financials_cache_ttl_hours)
+
+
+async def _with_yahoo_cash_and_debt(
+    session: AsyncSession, company: CompanyORM, items: list[FinancialLineItemORM]
+) -> list[FinancialLineItemORM]:
+    """The balance sheet with Yahoo's annual ``Total Debt`` and ``Cash and Short-Term Investments`` added (#365), which
+    Screener's balance sheet has no cash line for. Best-effort: when Yahoo has nothing, the statement is returned as it was.
+    Lenders get none (their debt and cash are the business, so net debt would mislead)."""
+    if yahoo_enterprise.is_lender(company.sector) or _yahoo_rows_are_fresh(items):
+        return items
+    enterprise = await _enterprise_data(company)
+    rows = yahoo_enterprise.balance_sheet_items(enterprise["balance_sheet"]) if enterprise else []
+    if not rows:
+        return items
+    await _upsert_financial_items(session, company, StatementType.BALANCE_SHEET, rows, SourceTier.TIER2_YFINANCE)
+    await session.commit()
+    return await _read_statement(session, company, StatementType.BALANCE_SHEET)
+
+
+async def _read_statement(
+    session: AsyncSession, company: CompanyORM, statement_type: StatementType
+) -> list[FinancialLineItemORM]:
+    stmt = (
+        select(FinancialLineItemORM)
+        .where(
+            FinancialLineItemORM.company_id == company.id,
+            FinancialLineItemORM.statement_type == statement_type.value,
+        )
+        .order_by(FinancialLineItemORM.period_end.desc())
+    )
+    return list((await session.execute(stmt)).scalars())
+
+
+async def _get_financial_statement_base(
+    session: AsyncSession, company: CompanyORM, statement_type: StatementType
+) -> list[FinancialLineItemORM]:
     stmt = (
         select(FinancialLineItemORM)
         .where(
@@ -340,8 +429,13 @@ async def get_financial_statement(
     # mostly-empty "extra" column.
     _MIN_USEFUL_TIER1_ITEMS = 4
 
-    filing = await filing_discovery.discover_latest_financial_filing(
-        company.nse_symbol, company.bse_code
+    # The Ratios section (working-capital days and similar) is a Screener-only table with no filing behind it.
+    filing = (
+        None
+        if statement_type is StatementType.RATIOS
+        else await filing_discovery.discover_latest_financial_filing(
+            company.nse_symbol, company.bse_code
+        )
     )
     tier1_items = (
         await filing_discovery.extract_tier1_line_items(filing, statement_type) if filing else []
@@ -551,4 +645,87 @@ async def get_documents(session: AsyncSession, company: CompanyORM) -> list[Docu
         .where(DocumentReferenceORM.company_id == company.id)
         .order_by(DocumentReferenceORM.period_end.desc().nullslast())
     )
+    return list((await session.execute(stmt)).scalars())
+
+
+async def _announcements_for(
+    session: AsyncSession, company: CompanyORM, limit: int
+) -> list[CompanyAnnouncementORM]:
+    stmt = (
+        select(CompanyAnnouncementORM)
+        .where(CompanyAnnouncementORM.company_id == company.id)
+        .order_by(
+            CompanyAnnouncementORM.announced_on.desc().nullslast(),
+            CompanyAnnouncementORM.id.desc(),
+        )
+        .limit(limit)
+    )
+    return list((await session.execute(stmt)).scalars())
+
+
+async def get_announcements(
+    session: AsyncSession, company: CompanyORM, limit: int = 50
+) -> list[CompanyAnnouncementORM]:
+    """The company's recent exchange announcements (#365), newest first. Lazy refresh like the statements: when
+    nothing is stored, or the newest row is older than the TTL, Screener's list is read again and any new
+    announcements are added (existing ones are kept as history)."""
+    existing = await _announcements_for(session, company, limit)
+    newest_fetch = max((a.fetched_at for a in existing), default=None)
+    if existing and not _is_stale(newest_fetch, _settings.announcements_cache_ttl_hours):
+        return existing
+    if not company.nse_symbol:
+        return existing
+
+    scraped = await tier3.fetch_announcements(company.nse_symbol)
+    if not scraped:
+        return existing
+    for entry in scraped:
+        await session.execute(
+            insert(CompanyAnnouncementORM)
+            .values(
+                company_id=company.id,
+                announced_on=entry["announced_on"],
+                title=entry["title"],
+                summary=entry["summary"],
+                category=entry["category"],
+                url=entry["url"],
+                source_tier=SourceTier.TIER3_SCREENER.value,
+            )
+            .on_conflict_do_update(
+                index_elements=["company_id", "url", "title"],
+                set_={"fetched_at": func.now()},
+            )
+        )
+    await session.commit()
+    return await _announcements_for(session, company, limit)
+
+
+async def get_insights(session: AsyncSession, company: CompanyORM) -> list[CompanyInsightORM]:
+    """Screener's machine-generated pros and cons (#365). A current snapshot: when stale, the set is replaced."""
+    stmt = select(CompanyInsightORM).where(CompanyInsightORM.company_id == company.id).order_by(
+        CompanyInsightORM.kind.desc(), CompanyInsightORM.id
+    )
+    existing = list((await session.execute(stmt)).scalars())
+    newest_fetch = max((i.fetched_at for i in existing), default=None)
+    if existing and not _is_stale(newest_fetch, _settings.ratios_cache_ttl_hours):
+        return existing
+    if not company.nse_symbol:
+        return existing
+
+    scraped = await tier3.fetch_insights(company.nse_symbol)
+    if not scraped:
+        return existing
+    await session.execute(delete(CompanyInsightORM).where(CompanyInsightORM.company_id == company.id))
+    for entry in scraped:
+        await session.execute(
+            insert(CompanyInsightORM)
+            .values(
+                company_id=company.id,
+                kind=entry["kind"],
+                text=entry["text"],
+                source_tier=SourceTier.TIER3_SCREENER.value,
+            )
+            .on_conflict_do_nothing(index_elements=["company_id", "kind", "text"])
+        )
+    await session.commit()
     return list((await session.execute(stmt)).scalars())

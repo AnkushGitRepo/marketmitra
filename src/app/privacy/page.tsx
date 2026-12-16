@@ -70,8 +70,12 @@ export default function PrivacyPage() {
       an Upstash Redis store purely to enforce fair-use limits; this isn&apos;t used for tracking
       and expires on its own short window.</p>
       <p><strong>Data retention and deletion.</strong> Your data is retained while your account
-      exists. To request deletion of your account and associated data, contact us via the channel
-      in §5.</p>
+      exists. You can deactivate your account (everything is paused and kept), delete it with a
+      30-day grace period (you can cancel any time before then), or delete it immediately, all in
+      Settings &gt; Data &amp; Privacy. Deleting permanently erases your holdings, notes, alerts,
+      analysts, Mitra conversations and memory, saved AI keys, access tokens and settings, and
+      your sign-in account. It cannot be undone. Operational logs record only counts, never your
+      content.</p>
 
       <h2>2. If you self-host MarketMitra</h2>
       <p>
@@ -106,7 +110,8 @@ export default function PrivacyPage() {
 
       <h2>4. Your rights</h2>
       <p>Depending on your jurisdiction, you may have rights to access, correct, export, or delete
-      your personal data. For the hosted version, contact us (§5) to exercise these. For
+      your personal data. For the hosted version, you can export and delete your data yourself in
+      Settings &gt; Data &amp; Privacy; contact us (§5) for anything else. For
       self-hosted instances, you already have direct control over your own database.</p>
 
       <h2>5. Contact</h2>

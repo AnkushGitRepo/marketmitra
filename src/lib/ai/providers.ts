@@ -4,7 +4,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { LanguageModel, ToolSet } from 'ai';
-import { AI_PROVIDER_IDS, MODELS_LAST_REVIEWED, PROVIDERS, type AiProvider, type ModelTier } from './providerCatalog';
+import { AI_PROVIDER_IDS, MODELS_LAST_REVIEWED, PROVIDERS, type AiProvider, type ModelTier, currentModelId } from './providerCatalog';
 
 // The provider and model lists live in providerCatalog.ts (#332, ADR 0079); this file builds models from them and keeps the
 // long-standing exports (defaults, labels, dropdown options) as views of that one list. Review policy and sources are in the catalog.
@@ -47,11 +47,13 @@ export interface AiConfig {
   provider: AiProvider;
   apiKey: string;
   model: string | null;
+  /** Who the call is counted against: a user id, or 'operator' for the deployment's key. */
+  billTo?: string;
 }
 
-/** Build a LanguageModel from a resolved BYO config. */
-export function resolveModel(config: AiConfig): LanguageModel {
-  const model = config.model?.trim() || DEFAULT_MODELS[config.provider];
+/** Builds the bare model. Server code calls `resolveModel` in ./models, which also meters it; this file is used in the browser too. */
+export function buildModel(config: AiConfig): LanguageModel {
+  const model = currentModelId(config.provider, config.model?.trim() || DEFAULT_MODELS[config.provider]);
   const info = PROVIDERS[config.provider];
   switch (info.sdk) {
     case 'gemini':

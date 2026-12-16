@@ -23,6 +23,9 @@
 # misc
 .DS_Store
 *.pem
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # debug
 npm-debug.log*
@@ -58,3 +61,7 @@ Live IPO GMP Today *
 * [2-9]
 *\ copy
 *\ copy.*
+
+# end-to-end tests
+/test-results/
+/playwright-report/

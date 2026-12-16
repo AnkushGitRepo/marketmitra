@@ -138,7 +138,14 @@ export function primaryResponse(op: Operation): [string, ResponseObj] | null {
 // --- static example request builders (used by the Overview code samples —
 // deliberately independent of the Try It Out tab's live, editable state) ---
 
+/** Placeholder shown only until the page knows its real origin (SSR / first paint). */
 export const DOC_HOST = 'https://your-deployment.example';
+
+/** The base URL samples should use: the page's real origin, else the placeholder. */
+export function resolveHost(origin?: string | null): string {
+  const trimmed = (origin ?? '').trim().replace(/\/+$/, '');
+  return trimmed || DOC_HOST;
+}
 
 export function exampleValueFor(p: Param): string {
   if (p.example != null) return String(p.example);
@@ -146,7 +153,8 @@ export function exampleValueFor(p: Param): string {
   return p.name;
 }
 
-export function exampleUrl(path: string, op: Operation, absolute: boolean): string {
+/** `host` null gives a relative URL; otherwise an absolute one on that host. */
+export function exampleUrl(path: string, op: Operation, host: string | null): string {
   let p = path;
   for (const pp of (op.parameters ?? []).filter((x) => x.in === 'path')) {
     p = p.replace(`{${pp.name}}`, encodeURIComponent(exampleValueFor(pp)));
@@ -156,11 +164,11 @@ export function exampleUrl(path: string, op: Operation, absolute: boolean): stri
   for (const q of qp) qs.set(q.name, exampleValueFor(q));
   const query = qs.toString();
   const full = query ? `${p}?${query}` : p;
-  return absolute ? `${DOC_HOST}${full}` : full;
+  return host === null ? full : `${host}${full}`;
 }
 
-export function curlSample(path: string, method: Method, op: Operation): string {
-  const url = exampleUrl(path, op, true);
+export function curlSample(path: string, method: Method, op: Operation, host: string = DOC_HOST): string {
+  const url = exampleUrl(path, op, host);
   const isMcp = path === '/api/mcp';
   const parts = [`curl -X ${method.toUpperCase()} '${url}'`];
   if (isMcp) parts.push(`-H 'Accept: application/json, text/event-stream'`);
@@ -173,8 +181,8 @@ export function curlSample(path: string, method: Method, op: Operation): string 
   return parts.join(' \\\n  ');
 }
 
-export function jsSample(path: string, method: Method, op: Operation): string {
-  const url = exampleUrl(path, op, true);
+export function jsSample(path: string, method: Method, op: Operation, host: string = DOC_HOST): string {
+  const url = exampleUrl(path, op, host);
   const body = jsonExample(op);
   const lines = [`const res = await fetch('${url}', {`, `  method: '${method.toUpperCase()}',`];
   if (!isPublic(op)) lines.push(`  credentials: 'include', // sends your Clerk session cookie`);
@@ -186,8 +194,8 @@ export function jsSample(path: string, method: Method, op: Operation): string {
   return lines.join('\n');
 }
 
-export function pySample(path: string, method: Method, op: Operation): string {
-  const url = `${DOC_HOST}${path.replace(/\{[^}]+\}/g, (m) => {
+export function pySample(path: string, method: Method, op: Operation, host: string = DOC_HOST): string {
+  const url = `${host}${path.replace(/\{[^}]+\}/g, (m) => {
     const name = m.slice(1, -1);
     const p = (op.parameters ?? []).find((x) => x.in === 'path' && x.name === name);
     return p ? exampleValueFor(p) : name;

@@ -95,6 +95,14 @@
 
 .answerInner {
   overflow: hidden;
+  /* Closed answers leave the accessibility tree and the tab order once the collapse finishes. */
+  visibility: hidden;
+  transition: visibility 0s linear var(--duration-base);
+}
+
+.answerRow.open .answerInner {
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .answerText {

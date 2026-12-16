@@ -10,6 +10,7 @@ function matches(row: Row, filter: Record<string, unknown>): boolean {
       const op = v as Record<string, unknown>;
       if ('$regex' in op) return new RegExp(op.$regex as string, op.$options as string).test(String(actual));
       if ('$lte' in op) return (actual as number) <= (op.$lte as number);
+      if ('$gte' in op) return (actual as number) >= (op.$gte as number);
       if ('$in' in op) return (op.$in as unknown[]).includes(actual);
     }
     return String(actual) === String(v);
@@ -190,6 +191,32 @@ describe('messages', () => {
     const got = await repo.getConversation('u1', c.id);
     expect(got?.summary.length).toBeLessThanOrEqual(3000);
     expect(got?.summarizedThrough).toBe(12);
+  });
+
+  it('truncates from the last assistant or last user message and updates messageCount + summarizedThrough', async () => {
+    const c = (await repo.createConversation('u1'))!;
+    await repo.appendMessages('u1', c.id, [userMsg('u1'), botMsg('a1'), userMsg('u2'), botMsg('a2')]);
+    await repo.saveSummary('u1', c.id, 'summary', 3);
+
+    // Rejects truncating an older user message when mustBeLastOfRole is true.
+    expect(await repo.truncateFromMessage('u1', c.id, 'u1', { expectedRole: 'user', mustBeLastOfRole: true })).toBeNull();
+    // Rejects mismatched expectedRole.
+    expect(await repo.truncateFromMessage('u1', c.id, 'u2', { expectedRole: 'assistant' })).toBeNull();
+
+    // Redo: truncate last assistant reply.
+    const redoRes = await repo.truncateFromMessage('u1', c.id, 'a-a2', { expectedRole: 'assistant', mustBeLastOfRole: true });
+    expect(redoRes?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1', 'u2']);
+    expect(redoRes?.truncated.map((m) => m.id)).toEqual(['a-a2']);
+    expect((await repo.getConversation('u1', c.id))?.messageCount).toBe(3);
+
+    // Edit: truncate last user message and append replacement cleanly.
+    const editRes = await repo.truncateFromMessage('u1', c.id, 'u2', { expectedRole: 'user', mustBeLastOfRole: true });
+    expect(editRes?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1']);
+    expect((await repo.getConversation('u1', c.id))?.summarizedThrough).toBe(2);
+
+    await repo.appendMessages('u1', c.id, [userMsg('u2-edited'), botMsg('a2-new')]);
+    expect((await repo.loadMessages('u1', c.id)).map((m) => m.id)).toEqual(['u1', 'a-a1', 'u2-edited', 'a-a2-new']);
+    expect((await repo.getConversation('u1', c.id))?.messageCount).toBe(4);
   });
 });
 

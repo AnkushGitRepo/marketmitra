@@ -4,15 +4,13 @@
 # Uses the deployment's own AI key (AI_PROVIDER / AI_API_KEY on the Vercel project; ADR 0018 §5). With none configured the route
 # answers 200 and says it skipped.
 #
-# ACTIVATION: GitHub only runs `schedule:` triggers from the default branch (`main`); `workflow_dispatch` works from any branch.
+# SCHEDULE: Cloud Scheduler calls the route (scripts/setup-cloud-scheduler.sh), because GitHub's cron ran far less often than
+# asked (#569). This workflow is the manual trigger: `gh workflow run ipo-briefs`.
 # Needs the repo secret CRON_SECRET (same value as on the Vercel project). Optional repo variable IPO_BRIEFS_URL overrides the target.
 
 name: ipo-briefs
 
 on:
-  schedule:
-    # Half an hour after each refresh-ipos run (every 2 hours, 03:00-15:00 UTC), so new listings and GMP moves are already in.
-    - cron: "30 3-15/2 * * *"
   workflow_dispatch:
 
 concurrency:

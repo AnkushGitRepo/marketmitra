@@ -18,9 +18,9 @@ const COLUMNS = [
     label: 'Product',
     links: [
       { href: '/dashboard', label: 'Dashboard' },
-      { href: '#features', label: 'Features' },
-      { href: '#pricing', label: 'Hosted or self-host' },
-      { href: `${REPO}/commits/main`, label: 'Changelog', external: true },
+      { href: '/#features', label: 'Features' },
+      { href: '/#pricing', label: 'Hosted or self-host' },
+      { href: '/changelog', label: 'Changelog' },
     ],
   },
   {
@@ -37,7 +37,7 @@ const COLUMNS = [
       { href: `${REPO}/tree/main/docs`, label: 'Docs', external: true },
       { href: '/api-docs', label: 'API reference' },
       { href: '/status', label: 'System status' },
-      { href: '#faq', label: 'FAQ' },
+      { href: '/#faq', label: 'FAQ' },
       { href: `${REPO}/issues`, label: 'Support', external: true },
     ],
   },
@@ -45,7 +45,7 @@ const COLUMNS = [
     label: 'Open source',
     links: [
       { href: REPO, label: 'GitHub repo', external: true },
-      { href: '#pricing', label: 'Self-host it free' },
+      { href: '/#pricing', label: 'Self-host it free' },
       { href: `${REPO}/issues`, label: 'Issues', external: true },
       { href: `${REPO}/blob/main/CONTRIBUTING.md`, label: 'Contributing', external: true },
       { href: `${REPO}/blob/main/LICENSE`, label: 'Licence', external: true },
@@ -57,13 +57,13 @@ const COLUMNS = [
 export function Footer() {
   const year = new Date().getFullYear();
   const hosted = isHosted();
-  // #pricing and #faq only exist on the page in hosted mode — drop links to
+  // /#pricing and /#faq only exist on the landing page in hosted mode — drop links to
   // them here rather than shipping dead anchors in selfhost mode.
   const columns = hosted
     ? COLUMNS
     : COLUMNS.map((col) => ({
         ...col,
-        links: col.links.filter((link) => link.href !== '#pricing' && link.href !== '#faq'),
+        links: col.links.filter((link) => link.href !== '/#pricing' && link.href !== '/#faq'),
       }));
 
   return (

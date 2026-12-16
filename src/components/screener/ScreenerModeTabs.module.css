@@ -1,0 +1,32 @@
+.wrap {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  margin-bottom: 16px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-pill);
+  background: var(--app-pill-bg);
+}
+
+.tab {
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 8px 18px;
+  background: transparent;
+  color: var(--app-text-muted);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.tab:hover {
+  color: var(--app-ink);
+}
+
+.active {
+  background: var(--app-ink);
+  color: var(--color-surface);
+}

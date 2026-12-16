@@ -1,3 +1,4 @@
+import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { isAdvisorEnabled } from '@/lib/advisor/flag';
 import { runKillReview } from '@/lib/advisor/journal/review';
@@ -17,6 +18,8 @@ async function handle(request: Request) {
   if (secret && !bearerMatches(request.headers.get('authorization'), secret)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
+  const paused = await pausedJob('cron:advisor-review');
+  if (paused) return paused;
   const summary = await runKillReview(new Date().toISOString().slice(0, 10));
   return NextResponse.json({ success: true, data: summary });
 }

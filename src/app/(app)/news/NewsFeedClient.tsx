@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NewsFilters, type NewsView } from '@/components/news/NewsFilters';
 import { StoryCard } from '@/components/news/StoryCard';
-import type { NewsItem, NewsPage } from '@/lib/dashboard/newsApi';
-import { filterByTopic, pickHero } from '@/lib/news/feed';
+import type { NewsItem, NewsPage, NewsSentiment } from '@/lib/dashboard/newsApi';
+import { applyRescoredTones, filterByTopic, pickHero } from '@/lib/news/feed';
 import type { NewsTopic } from '@/lib/news/topics';
 import styles from './page.module.css';
 
@@ -16,6 +16,21 @@ interface NewsFeedClientProps {
 const PAGE_SIZE = 50;
 /** Stories revealed at a time; more are shown from what is already loaded before another request is made. */
 const REVEAL = 20;
+/** The most headlines one re-read covers (the route's limit). */
+const RESCORE_MAX = 30;
+
+interface RescoreResponse {
+  readonly success: boolean;
+  readonly error: string | null;
+  readonly data: { readonly tones: ReadonlyArray<{ readonly id: string; readonly sentiment: NewsSentiment }>; readonly requested: number } | null;
+}
+
+const RESCORE_ERRORS: Readonly<Record<string, string>> = {
+  no_gemini_key: 'Add a Google Gemini key in Settings to re-read the tone with Gemini.',
+  rate_limited: 'Gemini is rate limiting your key. Try again in a minute.',
+  invalid_key: 'Gemini rejected your key. Check it in Settings.',
+  unavailable: 'Your Gemini key cannot use the Decision model yet.',
+};
 
 async function fetchPage(view: NewsView, symbols: string[], cursor: string | null): Promise<NewsPage> {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
@@ -34,6 +49,9 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
   const [loading, setLoading] = useState(false);
   const [visible, setVisible] = useState(REVEAL);
   const [error, setError] = useState<string | null>(null);
+  const [rescored, setRescored] = useState<Readonly<Record<string, NewsSentiment>>>({});
+  const [rescoring, setRescoring] = useState(false);
+  const [rescoreNote, setRescoreNote] = useState<string | null>(null);
 
   const held = useMemo(() => new Set(holdingSymbols.map((s) => s.toUpperCase())), [holdingSymbols]);
 
@@ -65,7 +83,8 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
   }, [view, load]);
 
   const matching = filterByTopic(items, topic);
-  const shown = matching.slice(0, visible);
+  const visibleItems = matching.slice(0, visible);
+  const shown = applyRescoredTones(visibleItems, rescored);
   const hero = pickHero(shown);
   const rest = hero ? shown.filter((i) => i.url !== hero.url) : shown;
   const hasMoreLoaded = matching.length > visible;
@@ -75,9 +94,41 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
     else void load(view, cursor, false).then(() => setVisible((v) => v + REVEAL));
   };
 
+  const rescore = async () => {
+    setRescoring(true);
+    setRescoreNote(null);
+    try {
+      const batch = visibleItems.slice(0, RESCORE_MAX).map((i) => ({ id: i.url, title: i.title, summary: i.summary }));
+      const res = await fetch('/api/insights/news-tone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: batch }) });
+      const json = (await res.json().catch(() => null)) as RescoreResponse | null;
+      if (!res.ok || !json?.success || !json.data) {
+        setRescoreNote(RESCORE_ERRORS[json?.error ?? ''] ?? 'Could not re-read the tone right now. Try again in a moment.');
+        return;
+      }
+      const next = Object.fromEntries(json.data.tones.map((t) => [t.id, t.sentiment]));
+      setRescored((prev) => ({ ...prev, ...next }));
+      setRescoreNote(`Re-read ${json.data.requested} headlines with Gemini. ${json.data.tones.length} got a confident reading; the rest keep the feed's tone.`);
+    } catch {
+      setRescoreNote('Could not re-read the tone. Check your connection and try again.');
+    } finally {
+      setRescoring(false);
+    }
+  };
+
   return (
     <>
       <NewsFilters view={view} topic={topic} holdingsCount={holdingSymbols.length} onView={(v) => { setView(v); setVisible(REVEAL); }} onTopic={(t) => { setTopic(t); setVisible(REVEAL); }} />
+
+      {shown.length > 0 && (
+        <div className={styles.toneBar}>
+          <button type="button" className={styles.toneButton} onClick={() => void rescore()} disabled={rescoring}>
+            {rescoring ? 'Reading…' : 'Re-read tone with Gemini'}
+          </button>
+          <span className={styles.toneNote} role="status">
+            {rescoreNote ?? 'Tone badges come from a word-based score. Gemini can re-read the headlines on screen with your own key.'}
+          </span>
+        </div>
+      )}
 
       {error && (
         <p className={styles.error} role="alert">
@@ -97,9 +148,9 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
         </p>
       ) : (
         <ul className={styles.stories}>
-          {hero && <StoryCard key={hero.url} item={hero} heldSymbols={held} hero />}
+          {hero && <StoryCard key={hero.url} item={hero} heldSymbols={held} hero rescored={hero.url in rescored} />}
           {rest.map((item) => (
-            <StoryCard key={item.url} item={item} heldSymbols={held} />
+            <StoryCard key={item.url} item={item} heldSymbols={held} rescored={item.url in rescored} />
           ))}
         </ul>
       )}

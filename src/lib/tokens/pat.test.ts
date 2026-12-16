@@ -73,6 +73,10 @@ describe('isPatBlockedPath', () => {
     for (const p of ['/api/settings', '/api/settings/tokens', '/api/settings/ai', '/api/settings/export', '/api/cron/evaluate-alerts', '/api/advisor/plan', '/api/system/logs'])
       expect(isPatBlockedPath(p), p).toBe(true);
   });
+  it('blocks the cache-clearing route and its case, slash and encoding variants (#523)', () => {
+    for (const p of ['/api/system/revalidate', '/API/system/Revalidate', '/api/system//revalidate/', '/api/system/%72evalidate'])
+      expect(isPatBlockedPath(p), p).toBe(true);
+  });
   it('allows the data API and does not match on string prefixes alone', () => {
     for (const p of ['/api/watchlists', '/api/holdings', '/api/stock/TCS', '/api/alerts/abc', '/api/settingsx', '/api/system/status'])
       expect(isPatBlockedPath(p), p).toBe(false);

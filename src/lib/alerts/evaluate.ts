@@ -1,10 +1,14 @@
 // The alert-evaluation cycle (ADR 0014 §3). Pulled out of the cron route
 // handler so it can be invoked directly (tests, a manual admin trigger).
 
-import { getPrices, getQuotes, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
+import { getCompany, getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
 import { getIpos, type Ipo } from '@/lib/dashboard/iposApi';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { formatInr } from '@/lib/dashboard/format';
+import { getFund } from '@/lib/funds/api';
+import { alertEmailData } from './emailModel';
+import type { FundDetail } from '@/lib/funds/types';
+import { peFromRatios } from '@/lib/stock/pe';
 import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import {
@@ -12,10 +16,12 @@ import {
   decideAlertTransition,
   evaluate52WeekBreach,
   evaluateCumulativeDrawdown,
+  evaluateNavThreshold,
   evaluatePercentMove,
   evaluatePortfolioPnl,
   evaluatePriceThreshold,
   evaluateTrailingStop,
+  evaluateValuationPe,
   snapshotFromQuote,
 } from './evaluators';
 import {
@@ -25,6 +31,7 @@ import {
   istToday,
   type IpoWatchHit,
 } from './ipoAlerts';
+import { evaluatePortfolioRules, type RuleHolding } from './portfolioRules';
 import { computeHoldingMetrics, computePortfolioMetrics, type PriceLookup } from './portfolioMetrics';
 import { applyAlertTransition, listActiveAlerts } from './store';
 import type {
@@ -33,10 +40,13 @@ import type {
   EvalResult,
   IpoAlertParams,
   IpoWatchParams,
+  NavThresholdParams,
   PercentMoveParams,
   PortfolioPnlParams,
+  PortfolioRulesParams,
   PriceThresholdParams,
   TrailingStopParams,
+  ValuationPeParams,
   Week52BreachParams,
 } from './types';
 
@@ -64,7 +74,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
 
   // Holdings for every user with a portfolio alert (loaded once per user).
   const portfolioUserIds = [
-    ...new Set(alerts.filter((a) => a.type === 'portfolio_pnl').map((a) => a.userId)),
+    ...new Set(alerts.filter((a) => a.type === 'portfolio_pnl' || a.type === 'portfolio_rules').map((a) => a.userId)),
   ];
   const holdingsByUser = new Map<string, Holding[]>();
   await Promise.all(
@@ -113,6 +123,18 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     })
   );
 
+  // valuation_pe reads the company ratios (a quote has no P/E), once per distinct symbol.
+  const peSymbols = [...new Set(alerts.filter((a) => a.type === 'valuation_pe' && a.symbol).map((a) => a.symbol!.toUpperCase()))];
+  const peBySymbol = new Map(
+    await Promise.all(peSymbols.map(async (sym) => [sym, peFromRatios(await getRatios(sym))] as const))
+  );
+
+  // nav_threshold reads the stored daily NAV, once per distinct scheme.
+  const schemes = [...new Set(alerts.filter((a) => a.type === 'nav_threshold').map((a) => (a.params as NavThresholdParams).schemeCode))];
+  const fundByScheme = new Map<number, FundDetail | null>(
+    await Promise.all(schemes.map(async (code) => [code, await getFund(code)] as const))
+  );
+
   const summary: EvaluateSummary = {
     ...EMPTY,
     activeAlerts: alerts.length,
@@ -124,6 +146,10 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     try {
       if (alert.type === 'ipo_watch') {
         summary.notified += await evaluateWatchAlert(alert, ipos, today);
+        continue;
+      }
+      if (alert.type === 'portfolio_rules') {
+        summary.notified += await evaluateRulesAlert(alert, holdingsByUser.get(alert.userId) ?? [], quoteBySymbol, now);
         continue;
       }
       if (alert.type === 'ipo') {
@@ -155,14 +181,32 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         continue;
       }
 
-      const result = evaluateOne(alert, quoteBySymbol, prices, holdingsByUser);
+      if (alert.type === 'nav_threshold') {
+        const p = alert.params as NavThresholdParams;
+        const fund = fundByScheme.get(p.schemeCode);
+        const navResult = evaluateNavThreshold(p, fund?.nav ?? null);
+        if (navResult === null) summary.skippedNoData += 1;
+        const decision = decideAlertTransition(alert, navResult, now);
+        await applyAlertTransition(alert.id, decision.patch);
+        if (decision.notify && navResult) {
+          const channels = await resolveChannels(alert.userId);
+          await deliverNotification(alert.userId, buildNavPayload(alert, p, navResult.observedValue, fund?.nav_date ?? null), channels);
+          summary.notified += 1;
+        }
+        continue;
+      }
+
+      const result =
+        alert.type === 'valuation_pe'
+          ? evaluateValuationPe(alert.params as ValuationPeParams, peBySymbol.get(alert.symbol?.toUpperCase() ?? '') ?? null)
+          : evaluateOne(alert, quoteBySymbol, prices, holdingsByUser);
       if (result === null) summary.skippedNoData += 1;
 
       const { notify, patch } = decideAlertTransition(alert, result, now);
       await applyAlertTransition(alert.id, patch);
 
       if (notify && result) {
-        const payload = buildPayload(alert, result);
+        const payload = await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now);
         const channels = await resolveChannels(alert.userId);
         await deliverNotification(alert.userId, payload, channels);
         summary.notified += 1;
@@ -192,6 +236,39 @@ async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string): Pro
     updatedAt: new Date(),
   });
   return hits.length;
+}
+
+/** The user's portfolio rules (#442): one grouped, factual notification per cycle, so a rule that is already true on
+ * the first run is one message and not one per holding. */
+async function evaluateRulesAlert(
+  alert: Alert,
+  holdings: Holding[],
+  quoteBySymbol: QuoteBySymbol,
+  now: Date
+): Promise<number> {
+  const rows: RuleHolding[] = holdings.map((h) => {
+    const quote = quoteBySymbol.get(h.symbol.toUpperCase());
+    const snap = quote ? snapshotFromQuote(quote) : null;
+    return { symbol: h.symbol, quantity: h.quantity, avgPrice: h.avgPrice, price: snap?.price ?? null, week52High: snap?.week52High ?? null };
+  });
+  const { hits, keptKeys } = evaluatePortfolioRules(alert.params as PortfolioRulesParams, rows, alert.sentKeys ?? []);
+  await applyAlertTransition(alert.id, { sentKeys: [...keptKeys], lastEvaluatedAt: now, updatedAt: now });
+  if (hits.length === 0) return 0;
+
+  const channels = await resolveChannels(alert.userId);
+  const single = hits.length === 1 ? hits[0] : null;
+  await deliverNotification(
+    alert.userId,
+    {
+      kind: 'alert',
+      title: single ? single.line.replace(/\.$/, '') : `${hits.length} of your portfolio rules were crossed`,
+      body: hits.map((hit) => hit.line).join('\n'),
+      href: single ? `/stock/${single.symbol}` : '/portfolio',
+      meta: { alertId: alert.id, alertType: alert.type, symbols: hits.map((hit) => hit.symbol), source: alert.source },
+    },
+    channels
+  );
+  return 1;
 }
 
 function buildIpoWatchPayload(hit: IpoWatchHit): NotificationPayload {
@@ -235,6 +312,38 @@ type QuoteBySymbol = Map<
   { price: string | null; prev_close: string | null; change_pct: string | null; week52_high: string | null; week52_low: string | null }
 >;
 
+/** Adds what the designed alert email needs. Looked up only when an alert fires; any failure leaves
+ * the payload as it was, which sends the plain email. */
+async function withEmailData(
+  payload: NotificationPayload,
+  alert: Alert,
+  result: EvalResult,
+  quoteBySymbol: QuoteBySymbol,
+  now: Date
+): Promise<NotificationPayload> {
+  const symbol = alert.symbol?.toUpperCase();
+  if (!symbol) return payload;
+  try {
+    const [company, holdings] = await Promise.all([
+      getCompany(symbol).catch(() => null),
+      listHoldings(alert.userId).catch((): Holding[] => []),
+    ]);
+    const held = holdings.find((h) => h.symbol.toUpperCase() === symbol);
+    const email = alertEmailData({
+      alert,
+      quote: quoteBySymbol.get(symbol),
+      companyName: company?.name ?? null,
+      holding: held ? { quantity: held.quantity } : null,
+      observedValue: result.observedValue,
+      now,
+    });
+    return email ? { ...payload, meta: { ...payload.meta, email } } : payload;
+  } catch (err) {
+    console.error('[alert-email] could not prepare the email data', err);
+    return payload;
+  }
+}
+
 /** `trailing_stop` needs its own branch (not `evaluateOne`) because the peak
  * price has to be persisted every cycle regardless of whether the alert
  * fires — `decideAlertTransition`'s generic patch doesn't carry it. */
@@ -262,7 +371,8 @@ async function evaluateTrailingStopAlert(
   await applyAlertTransition(alert.id, patch);
 
   if (!notify) return 0;
-  const payload = buildPayload(alert, result);
+  // The stored peak is the one the stop was judged against.
+  const payload = await withEmailData(buildPayload(alert, result), { ...alert, peakPrice }, result, quoteBySymbol, now);
   const channels = await resolveChannels(alert.userId);
   await deliverNotification(alert.userId, payload, channels);
   return 1;
@@ -294,7 +404,7 @@ async function evaluateCumulativeDrawdownAlert(
   await applyAlertTransition(alert.id, patch);
 
   if (!notify || !result) return 0;
-  const payload = buildPayload(alert, result);
+  const payload = await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now);
   const channels = await resolveChannels(alert.userId);
   await deliverNotification(alert.userId, payload, channels);
   return 1;
@@ -336,6 +446,17 @@ function evaluateOne(
     default:
       return null; // ipo / ipo_watch handled before this function
   }
+}
+
+function buildNavPayload(alert: Alert, p: NavThresholdParams, nav: number, navDate: string | null): NotificationPayload {
+  const shown = `₹${nav.toLocaleString('en-IN', { maximumFractionDigits: 4 })}`;
+  return {
+    kind: 'alert',
+    title: `${p.fundName}: NAV ${shown}`,
+    body: `The NAV of ${p.fundName}${navDate ? ` dated ${navDate}` : ''} is ${shown}, ${p.direction === 'above' ? 'at or above' : 'at or below'} the ₹${p.threshold.toLocaleString('en-IN')} you set.`,
+    href: `/funds/${p.schemeCode}`,
+    meta: { alertId: alert.id, alertType: alert.type, observedValue: nav, source: alert.source },
+  };
 }
 
 function buildPayload(alert: Alert, result: EvalResult): NotificationPayload {
@@ -395,6 +516,17 @@ function buildPayload(alert: Alert, result: EvalResult): NotificationPayload {
         kind: 'alert',
         title: `${sym} down ${Math.abs(move).toFixed(1)}% over ${p.windowSessions} sessions`,
         body: `${sym} has fallen ${Math.abs(move).toFixed(2)}% over the last ${p.windowSessions} trading sessions — past your ${p.pct}% drawdown threshold. A single day's move can look tame while a slide like this adds up.`,
+        href,
+        meta,
+      };
+    }
+    case 'valuation_pe': {
+      const p = alert.params as ValuationPeParams;
+      const pe = result.observedValue.toFixed(1);
+      return {
+        kind: 'alert',
+        title: `${sym} P/E is ${pe}`,
+        body: `${sym} trades at a P/E of ${pe}, at or below ${p.maxPe} as you asked to be told. The P/E is on the last reported earnings.`,
         href,
         meta,
       };
