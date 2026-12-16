@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { formatInr } from '@/lib/dashboard/format';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
-import { OTHER_SECTOR, simulateWhatIf, type Snapshot, type WhatIfLeg } from '@/lib/portfolio/rebalance';
+import { FUND_SECTOR, OTHER_SECTOR, simulateWhatIf, type Snapshot, type WhatIfLeg } from '@/lib/portfolio/rebalance';
 import { MAX_LEGS, draftToLeg, legToDraft, type LegDraft, type Scenario } from '@/lib/portfolio/scenarios';
 import { ScenarioBar } from './ScenarioBar';
 import styles from './RebalanceSandbox.module.css';
@@ -30,6 +30,7 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
   const update = (id: number, patch: Partial<LegDraft>) => setDrafts((all) => all.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   const addLeg = (kind: 'add' | 'trim') =>
     setDrafts((all) => [...all, { id: nextId, kind, symbol: holdings[0]?.symbol ?? '', value: '', sector: '', fromCash: false }]);
+  const addFundLeg = () => setDrafts((all) => [...all, { id: nextId, kind: 'add', symbol: '', value: '', sector: FUND_SECTOR, fromCash: false }]);
 
   return (
     <section className={styles.panel} aria-labelledby="whatif-title">
@@ -44,12 +45,13 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
           <ul className={styles.legs}>
             {drafts.map((d) => {
               const held = holdings.some((h) => h.symbol.toUpperCase() === d.symbol.trim().toUpperCase());
+              const isFund = d.sector === FUND_SECTOR;
               return (
                 <li key={d.id} className={styles.leg}>
-                  <span className={styles.kind}>{d.kind === 'add' ? 'Put in ₹' : 'Trim shares'}</span>
-                  <input className={styles.input} list="whatif-symbols" value={d.symbol} onChange={(e) => update(d.id, { symbol: e.target.value })} aria-label="Symbol" placeholder="Symbol" />
+                  <span className={styles.kind}>{isFund ? 'Into a fund ₹' : d.kind === 'add' ? 'Put in ₹' : 'Trim shares'}</span>
+                  <input className={styles.input} list={isFund ? undefined : 'whatif-symbols'} value={d.symbol} onChange={(e) => update(d.id, { symbol: e.target.value })} aria-label={isFund ? 'Fund name' : 'Symbol'} placeholder={isFund ? 'Fund name' : 'Symbol'} />
                   <input className={styles.input} inputMode="decimal" value={d.value} onChange={(e) => update(d.id, { value: e.target.value })} aria-label={d.kind === 'add' ? 'Amount in rupees' : 'Number of shares'} placeholder={d.kind === 'add' ? 'Amount (₹)' : 'Shares'} />
-                  {d.kind === 'add' && !held && d.symbol.trim() ? (
+                  {d.kind === 'add' && !isFund && !held && d.symbol.trim() ? (
                     <select className={styles.input} value={d.sector} onChange={(e) => update(d.id, { sector: e.target.value })} aria-label="Sector of the new position">
                       <option value="">Sector…</option>
                       {sectors.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -66,6 +68,7 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
           <datalist id="whatif-symbols">{holdings.map((h) => <option key={h.symbol} value={h.symbol} />)}</datalist>
           <div className={styles.buttons}>
             <button type="button" className={styles.secondary} disabled={drafts.length >= MAX_LEGS} onClick={() => addLeg('add')}>+ Put money in</button>
+            <button type="button" className={styles.secondary} disabled={drafts.length >= MAX_LEGS} onClick={addFundLeg}>+ Put money in a fund</button>
             <button type="button" className={styles.secondary} disabled={drafts.length >= MAX_LEGS} onClick={() => addLeg('trim')}>+ Trim a holding</button>
             {drafts.length > 0 ? <button type="button" className={styles.link} onClick={() => setDrafts([])}>Clear</button> : null}
           </div>
@@ -88,7 +91,7 @@ function Comparison({ before, after, masked }: { readonly before: Snapshot; read
     { label: 'Top 3 holdings', before: pct(before.top3Pct), after: pct(after.top3Pct) },
     { label: 'Largest position', before: before.largest ? `${before.largest.symbol} ${pct(before.largest.pct)}` : '—', after: after.largest ? `${after.largest.symbol} ${pct(after.largest.pct)}` : '—' },
     { label: 'Cash share', before: pct(before.cashPct), after: pct(after.cashPct) },
-    { label: 'Equity value', before: formatInr(before.equity, 0, masked), after: formatInr(after.equity, 0, masked) },
+    { label: 'Invested value', before: formatInr(before.equity, 0, masked), after: formatInr(after.equity, 0, masked) },
   ];
   const names = [...new Set([...before.sectors, ...after.sectors].map((s) => s.name))];
   const share = (snap: Snapshot, name: string) => snap.sectors.find((s) => s.name === name)?.pct ?? 0;
@@ -101,7 +104,7 @@ function Comparison({ before, after, masked }: { readonly before: Snapshot; read
         </tbody>
       </table>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Sector (share of stocks)</th><th scope="col">Now</th><th scope="col">After</th></tr></thead>
+        <thead><tr><th scope="col">Sector (share of holdings)</th><th scope="col">Now</th><th scope="col">After</th></tr></thead>
         <tbody>
           {names.map((n) => <tr key={n}><th scope="row">{n}</th><td>{pct(share(before, n))}</td><td>{pct(share(after, n))}</td></tr>)}
         </tbody>

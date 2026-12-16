@@ -7,7 +7,7 @@ export const MAX_LEGS = 6;
 export const MAX_SCENARIOS = 10;
 export const MAX_SCENARIO_NAME = 40;
 
-const SYMBOL = z.string().trim().min(1).max(30).transform((s) => s.toUpperCase());
+const SYMBOL = z.string().trim().min(1).max(120).transform((s) => s.toUpperCase());
 const FIGURE = z.number().positive().finite().max(1_000_000_000_000);
 
 const legSchema = z.discriminatedUnion('kind', [
