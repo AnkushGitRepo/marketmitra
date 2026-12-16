@@ -215,6 +215,8 @@ A deploy does **not** imply a new version ([ADR 0059](./decisions/0059-deploys-d
   Locally, `alembic upgrade head` uses `.env`; check `alembic current` first.
 - Prefer verifying data-affecting changes against production afterwards (e.g. `GET /ipos`, `GET /screener/stats`).
 
+**GitHub schedules are throttled (#569).** `GCP_PROJECT=<id> ./scripts/setup-cloud-scheduler.sh` (maintainer runs it) makes Cloud Scheduler call `evaluate-alerts` and `ipo-briefs` on time. Once both jobs are seen working, remove the `schedule:` block from those two workflows: two callers at the same second could send an alert twice.
+
 **Scheduled jobs** (GitHub Actions, run from `main`; secrets `CRON_SECRET`, `IPO_INGEST_TOKEN`, `SCREENER_INGEST_TOKEN`, `MF_INGEST_TOKEN`):
 `evaluate-alerts` (every 10 min, market hours), `refresh-ipos` (every 2 h, 03–15 UTC), `refresh-funds` (daily 19:00 UTC; `backfill` stage by hand, ADR 0067), `refresh-screener-quotes`
 (weekdays 11:00 UTC), `refresh-screener` (daily 20:30 UTC), `index-corpus` (every 2 h), `agents-tick` (every 5 min),
