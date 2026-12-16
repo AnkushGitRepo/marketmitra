@@ -141,6 +141,8 @@ export interface StreamChatOptions {
   maxSteps?: number;
   /** Ends the turn as soon as the model calls this tool (e.g. `ask_user`, which waits for the user's answer). */
   stopAfterTool?: string;
+  /** The model must call this tool instead of replying in text. */
+  forceTool?: string;
   /** Further conditions that end the loop, for a tool whose result decides (e.g. a card that is now waiting for the user). */
   stopWhen?: readonly StopCondition<ToolSet>[];
   /** Overrides the default output cap (long-form surfaces such as the Mitra workspace). */
@@ -200,6 +202,7 @@ export function streamChat(
     ...(hasTools
       ? {
           tools: opts.tools,
+          ...(opts.forceTool ? { toolChoice: { type: 'tool' as const, toolName: opts.forceTool } } : {}),
           stopWhen: [stepCountIs(opts.maxSteps ?? 5), ...(opts.stopAfterTool ? [hasToolCall(opts.stopAfterTool)] : []), ...(opts.stopWhen ?? [])],
         }
       : {}),

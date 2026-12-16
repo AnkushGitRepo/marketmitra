@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { mustAskWhichHolding } from '@/lib/mitra-chat/mustAsk';
+import { listHoldings } from '@/lib/holdings';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId, type UIMessage } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
@@ -359,6 +361,19 @@ async function handleMessage(request: Request, ctx?: unknown) {
     redoContext,
   });
 
+  // "Should I add to my position?" with several holdings: the model tends to ask back in text, so the card is forced (#574).
+  const forceAsk =
+    canAsk &&
+    !hasAttachments &&
+    mustAskWhichHolding({
+      text: userText,
+      userTurns: all.filter((m) => m.role === 'user').length,
+      holdings: (await listHoldings(userId).catch(() => [])).length,
+    });
+  const askTool = toolSurface.tools[ASK_USER_TOOL];
+  // Only the question tool on a forced turn: provider search tools cannot be mixed with a forced function call.
+  const turnTools = forceAsk && askTool ? { [ASK_USER_TOOL]: askTool } : toolSurface.tools;
+
   // With the tools, a card from an earlier turn reaches the model as its text summary, not as the full layout.
   const modelMessages = await convertToModelMessages(prepared, { tools: toolSurface.tools });
   const turnStartedAt = Date.now();
@@ -377,7 +392,8 @@ async function handleMessage(request: Request, ctx?: unknown) {
       run: (candidate) => {
         stepsCompleted = 0;
         return streamChat(candidateToAiConfig(candidate, userId), composed.system, modelMessages, {
-          tools: toolSurface.tools,
+          tools: turnTools,
+          ...(forceAsk && askTool ? { forceTool: ASK_USER_TOOL } : {}),
           maxSteps: MAX_TOOL_STEPS,
           ...(canAsk ? { stopAfterTool: ASK_USER_TOOL, stopWhen: [stopWhenCardShown, stopWhenSkillProposed] } : {}),
           maxOutputTokens: MAX_OUTPUT_TOKENS,
