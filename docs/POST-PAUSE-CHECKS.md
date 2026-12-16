@@ -373,6 +373,16 @@ Needs the app deployed with this change (the maintainer's go-ahead).
 - [ ] The grainy teal background shows behind every `/dashboard*`-style page in production (not only locally), the sidebar and header let it through, and the grain is a fine speckle, not static.
 - [ ] Text on the greenest area is readable on a real phone and a real laptop screen; keyboard Tab shows the dark-teal focus ring on a nav item, a button and a form field.
 
+## 6c. Natural voices for Listen (#560) and reply languages (#559)
+
+Not exercised against the live voice APIs when built (no key was available to the author). Run this with real keys.
+
+- [ ] Settings > Preferences > Listen voice = Google Gemini voices, with a Gemini key saved: Listen on an English reply speaks in a natural voice (not the browser voice). If it falls back to the browser voice, read the network call to `/api/mitra/speech`: a `502 provider_error` means the Gemini request shape in `lib/speech/providers.ts` needs fixing against the live API.
+- [ ] Same with Sarvam (Hindi reply, then a Tamil reply) and OpenAI (English). OpenAI's request shape is the least verified.
+- [ ] Reply language = Hindi, then Hinglish, then Tamil: the replies are in that language, tickers and ₹ figures are unchanged, and the no-advice wording still holds.
+- [ ] A reply longer than about 1,500 characters plays through in one go with no gap, and Stop works mid-way.
+- [ ] With no voice key saved, Listen still works with the browser voice and the first click is not noticeably delayed.
+
 ## 7. Close out
 
 - [ ] Close #220 (mutual funds) with a comment pointing at the HANDOFF section, once section 3 passes.

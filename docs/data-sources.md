@@ -191,6 +191,15 @@ and are not shown.
 - **Auth:** none. **Rate limits:** unofficial; cached 12 h in-process on the Next.js simulator route and fetched in paced batches in the Mon–Fri 16:45 IST workflow. **Cost:** free
 - **ToS notes:** unofficial endpoint, same standing as existing quote/price-history usage (ADR 0024). Historical simulations are captioned as split-adjusted price-return approximations excluding dividends, brokerage, STT, and taxes.
 
+### Voice APIs for Listen: Gemini, Sarvam, OpenAI (#560, ADR 0103)
+
+- **What:** text to speech for Mitra replies. Called server-side from `POST /api/mitra/speech` with the signed-in user's **own** saved key; we hold no key of ours.
+- **Gemini:** `POST https://generativelanguage.googleapis.com/v1beta/interactions`, header `x-goog-api-key`, model `gemini-3.8-flash-tts` (30 voices, 130+ languages auto-detected). Free tier on AI Studio keys; paid use bills the user.
+- **Sarvam:** `POST https://api.sarvam.ai/text-to-speech`, header `api-subscription-key`, model `bulbul:v3`, 11 Indian language codes, 2,500 characters per request. Billed to the user's Sarvam account.
+- **OpenAI:** `POST https://api.openai.com/v1/audio/speech`, bearer key, model `gpt-4o-mini-tts`. Billed to the user's account. Request shape not verified against live docs.
+- **Rate limits and cost to us:** none beyond our own default per-user limit; each reply is spoken in chunks of at most 1,500 characters.
+- **ToS:** the user's own key and account, personal use. Text is sent to the chosen provider only when the user presses Listen; nothing is stored by us.
+
 <!--
 Template for a new entry:
 
