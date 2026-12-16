@@ -10062,7 +10062,7 @@
                       "string",
                       "null"
                     ],
-                    "maxLength": 2000
+                    "maxLength": 800
                   }
                 }
               }
@@ -10920,7 +10920,7 @@
           "Mitra"
         ],
         "summary": "Speak a piece of a Mitra reply in a natural voice",
-        "description": "Turns up to 2000 characters of text into audio with the signed-in user's own saved Gemini, Sarvam or OpenAI key (never a key of ours). The provider and voice come from the user's Listen voice preference, and the language from the reply-language preference, or from the script of the text when that is \"match what I write\". Anthropic has no voice service. A 422 with error \"no_voice\" means no saved key can speak, so the client should use the browser voice. The text is not stored or logged.",
+        "description": "Turns up to 800 characters of text into audio with the signed-in user's own saved Gemini, Sarvam or OpenAI key (never a key of ours). The provider and voice come from the user's Listen voice preference, and the language from the reply-language preference, or from the script of the text when that is \"match what I write\". Anthropic has no voice service. A 422 with error \"no_voice\" means no saved key can speak, so the client should use the browser voice. The text is not stored or logged.",
         "security": [
           {
             "cookieAuth": []
@@ -10965,7 +10965,7 @@
             }
           },
           "400": {
-            "description": "Missing, empty or over-long text."
+            "description": "Missing, empty or over-long (more than 800 characters) text."
           },
           "401": {
             "description": "Not authenticated."

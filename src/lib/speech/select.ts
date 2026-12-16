@@ -18,7 +18,7 @@ export interface ProviderVoices {
 export const SPEECH_VOICES: Readonly<Record<SpeechProviderId, ProviderVoices>> = {
   gemini: { label: 'Google Gemini', default: 'Kore', voices: ['Kore', 'Puck', 'Charon', 'Sulafat', 'Achird', 'Zephyr', 'Aoede', 'Fenrir'] },
   sarvam: { label: 'Sarvam Bulbul', default: 'shubh', voices: ['shubh', 'priya', 'ritu', 'aditya', 'neha', 'rahul', 'kabir', 'simran'] },
-  openai: { label: 'OpenAI', default: 'nova', voices: ['nova', 'alloy', 'shimmer', 'onyx', 'echo', 'fable'] },
+  openai: { label: 'OpenAI', default: 'marin', voices: ['marin', 'cedar', 'nova', 'alloy', 'shimmer', 'onyx', 'echo', 'fable'] },
 };
 
 /** The chosen voice if it is one we list for that provider, otherwise the provider's default. */

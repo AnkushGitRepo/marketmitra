@@ -107,7 +107,9 @@ export async function parseSpeechResponse(provider: SpeechProviderId, res: Respo
   if (provider === 'openai') {
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length === 0) return FAILED;
-    return { ok: true, bytes, mime: res.headers.get('content-type') || 'audio/mpeg' };
+    // OpenAI documents a generic octet-stream; the audio element needs an audio type, and we always ask for mp3.
+    const type = res.headers.get('content-type') ?? '';
+    return { ok: true, bytes, mime: type.startsWith('audio/') ? type : 'audio/mpeg' };
   }
   const json = await readJson(res);
   if (provider === 'gemini') {

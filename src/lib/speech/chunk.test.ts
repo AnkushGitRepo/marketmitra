@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunkForSpeech, detectSpeechLanguage } from './chunk';
+import { chunkForPlayback, chunkForSpeech, detectSpeechLanguage } from './chunk';
 
 describe('chunkForSpeech', () => {
   it('keeps short text as one chunk', () => {
@@ -34,6 +34,23 @@ describe('chunkForSpeech', () => {
   it('returns nothing for blank text and drops empty chunks', () => {
     expect(chunkForSpeech('   \n  ', 100)).toEqual([]);
     expect(chunkForSpeech('', 100)).toEqual([]);
+  });
+});
+
+describe('chunkForPlayback', () => {
+  it('starts with a small chunk, then packs larger ones', () => {
+    const sentence = 'This is one sentence of about forty chars.';
+    const text = Array.from({ length: 12 }, () => sentence).join(' ');
+    const chunks = chunkForPlayback(text, 100, 200);
+    expect(chunks[0].length).toBeLessThanOrEqual(100);
+    expect(chunks.slice(1).every((c) => c.length <= 200)).toBe(true);
+    expect(chunks.join(' ')).toBe(text);
+    expect(chunks.length).toBeGreaterThan(2);
+  });
+
+  it('keeps a short reply as a single chunk and returns nothing for blank text', () => {
+    expect(chunkForPlayback('Hello there.', 100, 200)).toEqual(['Hello there.']);
+    expect(chunkForPlayback('  ', 100, 200)).toEqual([]);
   });
 });
 

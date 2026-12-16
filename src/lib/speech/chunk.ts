@@ -54,6 +54,13 @@ export function chunkForSpeech(text: string, max: number): string[] {
   return chunks;
 }
 
+/** A small first chunk so speech starts fast, then larger ones, all at sentence ends where possible. */
+export function chunkForPlayback(text: string, firstMax: number, max: number): string[] {
+  const [first, ...smallRest] = chunkForSpeech(text, firstMax);
+  if (first === undefined) return [];
+  return [first, ...chunkForSpeech(smallRest.join(' '), max)];
+}
+
 const SCRIPTS: ReadonlyArray<{ readonly pattern: RegExp; readonly language: ReplyLanguage }> = [
   { pattern: /\p{Script=Devanagari}/gu, language: 'hi' },
   { pattern: /\p{Script=Bengali}/gu, language: 'bn' },

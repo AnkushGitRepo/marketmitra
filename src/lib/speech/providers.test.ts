@@ -55,6 +55,11 @@ describe('parseSpeechResponse', () => {
     expect(await parseSpeechResponse('openai', res)).toEqual({ ok: true, bytes: new TextEncoder().encode('RAW'), mime: 'audio/mpeg' });
   });
 
+  it('labels OpenAI audio as mpeg when the server only says octet-stream', async () => {
+    const res = new Response(new TextEncoder().encode('RAW'), { headers: { 'content-type': 'application/octet-stream' } });
+    expect(await parseSpeechResponse('openai', res)).toMatchObject({ ok: true, mime: 'audio/mpeg' });
+  });
+
   it('reports a missing audio payload instead of returning empty audio', async () => {
     const gem = await parseSpeechResponse('gemini', new Response(JSON.stringify({ steps: [] })));
     expect(gem).toEqual({ ok: false, error: 'provider_error' });

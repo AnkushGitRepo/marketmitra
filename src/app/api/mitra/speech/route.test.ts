@@ -37,7 +37,7 @@ describe('POST /api/mitra/speech', () => {
 
   it('rejects empty, oversized and malformed bodies', async () => {
     expect((await post({ text: '' })).status).toBe(400);
-    expect((await post({ text: 'x'.repeat(2001) })).status).toBe(400);
+    expect((await post({ text: 'x'.repeat(801) })).status).toBe(400);
     expect((await post({})).status).toBe(400);
     expect((await POST(new Request('http://x', { method: 'POST', body: 'nope' }))).status).toBe(400);
   });
