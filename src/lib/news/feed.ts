@@ -22,10 +22,15 @@ export function applyRescoredTones(items: readonly NewsItem[], tones: Readonly<R
   return items.map((item) => (tones[item.url] ? { ...item, sentiment: tones[item.url] } : item));
 }
 
+/** True when Gemini Decision read this headline: at ingestion (`sentiment_source`) or on request (`rescored`). */
+export function isGeminiTone(item: Pick<NewsItem, 'sentiment_source'>, rescored: boolean): boolean {
+  return rescored || item.sentiment_source === 'gemini';
+}
+
 /** The tone badge's tooltip: says which method read the headline. */
-export function toneTitle(sentiment: NewsSentiment, rescored: boolean): string {
-  if (!rescored) return TONE_VIEW[sentiment].title;
-  return `${TONE_VIEW[sentiment].label} headline tone (Gemini Decision, re-read on request). A read of the wording, not a signal.`;
+export function toneTitle(sentiment: NewsSentiment, gemini: boolean): string {
+  if (!gemini) return TONE_VIEW[sentiment].title;
+  return `${TONE_VIEW[sentiment].label} headline tone (Gemini Decision). A read of the wording, not a signal.`;
 }
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&nbsp;': ' ', '&quot;': '"', '&#39;': "'", '&apos;': "'", '&lt;': '<', '&gt;': '>' };
