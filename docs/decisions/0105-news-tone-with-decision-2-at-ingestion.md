@@ -27,4 +27,5 @@ for a user with their own Gemini key. Ingestion in the data service is unattende
 - A refresh that scores waits for the call (up to 20 seconds in the worst case, normally a second or two) before storing. The reads that trigger refreshes are lazy, so a slow Google call
   would slow one request per TTL, not every request.
 - Quality has been checked only on four headlines through the on-demand route (all four right). There is no labelled comparison with VADER yet.
+- **Order matters:** the new data-service code reads `sentiment_source`, so the migration must run on production **before** that code is deployed, even with no key set (the old code keeps working after the migration). 
 - **Not done by the agent, needs the maintainer:** run the migration on production Neon, set `NEWS_DECISION_API_KEY` as a Cloud Run secret, deploy the data service (`docs/POST-PAUSE-CHECKS.md`).
