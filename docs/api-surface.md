@@ -658,7 +658,7 @@ Browser-session only (blocked for personal access tokens under `/api/settings/*`
 - `PATCH /api/settings/ai/keys/{id}` — updates `label`, `model`, `isEnabled`, `priority`, `clearCooldown`, or replaces `apiKey` (validated live before saving).
 - `DELETE /api/settings/ai/keys/{id}` — removes a single credential from the vault.
 - `POST /api/settings/ai/keys/{id}/test` — runs a minimal live check for one stored credential, updates its health flags, and returns `{ provider, model, latencyMs, view }`.
-- `POST /api/mitra/speech` — `{ text }` (1 to 2,000 characters) in, audio bytes out (`audio/mpeg` or `audio/wav`, `X-Speech-Provider` header) using the signed-in user's saved Gemini, Sarvam or OpenAI key and their Listen voice and reply-language preferences; `422 no_voice` when no saved key can speak (#560, ADR 0103).
+- `POST /api/mitra/speech` — `{ text }` (1 to 800 characters; the client sends a reply in pieces) in, audio bytes out (`audio/mpeg` or `audio/wav`, `X-Speech-Provider` header) using the signed-in user's saved Gemini, Sarvam or OpenAI key and their Listen voice and reply-language preferences; `422 no_voice` when no saved key can speak (#560, ADR 0103).
 - `GET /api/mitra/models` — returns `{ hasKeys, groups }` across the signed-in user's enabled, non-invalid BYO API keys for the Mitra Chat `Auto` + manual model selector pill (#494).
 
 ### Mitra skills (`SKILL.md` engine, #495)

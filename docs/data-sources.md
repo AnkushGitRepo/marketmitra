@@ -196,8 +196,8 @@ and are not shown.
 - **What:** text to speech for Mitra replies. Called server-side from `POST /api/mitra/speech` with the signed-in user's **own** saved key; we hold no key of ours.
 - **Gemini:** `POST https://generativelanguage.googleapis.com/v1beta/interactions`, header `x-goog-api-key`, model `gemini-3.8-flash-tts` (30 voices, 130+ languages auto-detected). Free tier on AI Studio keys; paid use bills the user.
 - **Sarvam:** `POST https://api.sarvam.ai/text-to-speech`, header `api-subscription-key`, model `bulbul:v3`, 11 Indian language codes, 2,500 characters per request. Billed to the user's Sarvam account.
-- **OpenAI:** `POST https://api.openai.com/v1/audio/speech`, bearer key, model `gpt-4o-mini-tts`. Billed to the user's account. Request shape not verified against live docs.
-- **Rate limits and cost to us:** none beyond our own default per-user limit; each reply is spoken in chunks of at most 1,500 characters.
+- **OpenAI:** `POST https://api.openai.com/v1/audio/speech`, bearer key, model `gpt-4o-mini-tts`. Billed to the user's account. **Deprecated: scheduled to shut down on 6 January 2027.** Shape read from the docs, not exercised live.
+- **Rate limits and cost to us:** none beyond our own default per-user limit; each reply is spoken in pieces of at most 800 characters (the first about 250).
 - **ToS:** the user's own key and account, personal use. Text is sent to the chosen provider only when the user presses Listen; nothing is stored by us.
 
 <!--

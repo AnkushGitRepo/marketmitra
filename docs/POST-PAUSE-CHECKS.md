@@ -375,12 +375,14 @@ Needs the app deployed with this change (the maintainer's go-ahead).
 
 ## 6c. Natural voices for Listen (#560) and reply languages (#559)
 
-Not exercised against the live voice APIs when built (no key was available to the author). Run this with real keys.
+On 2026-12-16 the route was called on the local self-host install with the maintainer's saved keys: English came back from Gemini (WAV) and Hindi from Sarvam (MP3). Not yet checked: playback in a browser, OpenAI, a long reply, Hinglish, and Safari/iOS. Run these with real keys.
 
 - [ ] Settings > Preferences > Listen voice = Google Gemini voices, with a Gemini key saved: Listen on an English reply speaks in a natural voice (not the browser voice). If it falls back to the browser voice, read the network call to `/api/mitra/speech`: a `502 provider_error` means the Gemini request shape in `lib/speech/providers.ts` needs fixing against the live API.
 - [ ] Same with Sarvam (Hindi reply, then a Tamil reply) and OpenAI (English). OpenAI's request shape is the least verified.
 - [ ] Reply language = Hindi, then Hinglish, then Tamil: the replies are in that language, tickers and ₹ figures are unchanged, and the no-advice wording still holds.
-- [ ] A reply longer than about 1,500 characters plays through in one go with no gap, and Stop works mid-way.
+- [ ] A reply longer than about 800 characters (several pieces) plays through in one go with no gap, and Stop works mid-way.
+- [ ] On a real iPhone (Safari), Listen speaks on the first tap, both with a voice key (natural voice) and without one (browser voice). If it is silent, the audio unlock in `useSpeechSynthesis.ts` does not work and needs a different approach.
+- [ ] OpenAI voices stop working on 6 January 2027 (the provider shuts down its TTS models): decide to remove them or move to the Realtime API.
 - [ ] With no voice key saved, Listen still works with the browser voice and the first click is not noticeably delayed.
 
 ## 7. Close out
