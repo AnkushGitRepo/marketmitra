@@ -1,11 +1,12 @@
 // The alert-evaluation cycle (ADR 0014 §3). Pulled out of the cron route
 // handler so it can be invoked directly (tests, a manual admin trigger).
 
-import { getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
+import { getCompany, getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
 import { getIpos, type Ipo } from '@/lib/dashboard/iposApi';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { formatInr } from '@/lib/dashboard/format';
 import { getFund } from '@/lib/funds/api';
+import { alertEmailData } from './emailModel';
 import type { FundDetail } from '@/lib/funds/types';
 import { peFromRatios } from '@/lib/stock/pe';
 import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
@@ -205,7 +206,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
       await applyAlertTransition(alert.id, patch);
 
       if (notify && result) {
-        const payload = buildPayload(alert, result);
+        const payload = await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now);
         const channels = await resolveChannels(alert.userId);
         await deliverNotification(alert.userId, payload, channels);
         summary.notified += 1;
@@ -311,6 +312,38 @@ type QuoteBySymbol = Map<
   { price: string | null; prev_close: string | null; change_pct: string | null; week52_high: string | null; week52_low: string | null }
 >;
 
+/** Adds what the designed alert email needs. Looked up only when an alert fires; any failure leaves
+ * the payload as it was, which sends the plain email. */
+async function withEmailData(
+  payload: NotificationPayload,
+  alert: Alert,
+  result: EvalResult,
+  quoteBySymbol: QuoteBySymbol,
+  now: Date
+): Promise<NotificationPayload> {
+  const symbol = alert.symbol?.toUpperCase();
+  if (!symbol) return payload;
+  try {
+    const [company, holdings] = await Promise.all([
+      getCompany(symbol).catch(() => null),
+      listHoldings(alert.userId).catch((): Holding[] => []),
+    ]);
+    const held = holdings.find((h) => h.symbol.toUpperCase() === symbol);
+    const email = alertEmailData({
+      alert,
+      quote: quoteBySymbol.get(symbol),
+      companyName: company?.name ?? null,
+      holding: held ? { quantity: held.quantity } : null,
+      observedValue: result.observedValue,
+      now,
+    });
+    return email ? { ...payload, meta: { ...payload.meta, email } } : payload;
+  } catch (err) {
+    console.error('[alert-email] could not prepare the email data', err);
+    return payload;
+  }
+}
+
 /** `trailing_stop` needs its own branch (not `evaluateOne`) because the peak
  * price has to be persisted every cycle regardless of whether the alert
  * fires — `decideAlertTransition`'s generic patch doesn't carry it. */
@@ -338,7 +371,8 @@ async function evaluateTrailingStopAlert(
   await applyAlertTransition(alert.id, patch);
 
   if (!notify) return 0;
-  const payload = buildPayload(alert, result);
+  // The stored peak is the one the stop was judged against.
+  const payload = await withEmailData(buildPayload(alert, result), { ...alert, peakPrice }, result, quoteBySymbol, now);
   const channels = await resolveChannels(alert.userId);
   await deliverNotification(alert.userId, payload, channels);
   return 1;
@@ -370,7 +404,7 @@ async function evaluateCumulativeDrawdownAlert(
   await applyAlertTransition(alert.id, patch);
 
   if (!notify || !result) return 0;
-  const payload = buildPayload(alert, result);
+  const payload = await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now);
   const channels = await resolveChannels(alert.userId);
   await deliverNotification(alert.userId, payload, channels);
   return 1;

@@ -5,6 +5,7 @@ import { EMAIL_ATTEMPTS, EMAIL_RETRY_DELAYS_MS, isTransientEmailError } from './
 import { isHosted } from '@/lib/deployment-mode';
 import { describeOutboundError, safeOutboundFetch, type OutboundOptions } from '@/lib/security/outbound';
 import type { ChannelResult, NotificationPayload } from './types';
+import { renderDesignedAlert } from './alertEmail';
 
 const WEBHOOK_TIMEOUT_MS = 5_000;
 
@@ -202,7 +203,7 @@ export async function sendEmail(
     return { channel: 'email', status: 'skipped', detail: 'no email provider configured' };
   }
 
-  const { subject, html, text } = renderEmail(payload);
+  const { subject, html, text } = renderDesignedAlert(payload, APP_URL, process.env.EMAIL_CONTACT_LINE) ?? renderEmail(payload);
   const resend = new Resend(apiKey);
   try {
     await retryWithBackoff(
