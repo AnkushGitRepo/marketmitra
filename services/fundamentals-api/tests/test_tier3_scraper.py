@@ -354,3 +354,11 @@ def test_ratios_gain_a_promoter_pledge_row_only_when_screener_flags_one(newgen_p
     flagged = _parse_ratios(Selector(_PLEDGE_PAGE))
     pledge = next(r for r in flagged if r["name"] == "Promoter Pledge %")
     assert pledge == {"name": "Promoter Pledge %", "value": Decimal("73.0"), "unit": "%"}
+
+
+def test_sector_falls_back_to_broad_industry_when_screener_omits_it():
+    page = Selector(
+        '<section id="peers"><a title="Broad Industry">IT - Software</a>'
+        '<a title="Industry">Computers - Software &amp; Consulting</a></section>'
+    )
+    assert _parse_sector_industry(page) == ("IT - Software", "Computers - Software & Consulting")

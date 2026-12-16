@@ -237,7 +237,8 @@ def _parse_sector_industry(page) -> tuple[str | None, str | None]:
     markup, not the peer-comparison table itself (which fetch_peers's own
     docstring notes is sometimes AJAX-loaded) — confirmed present in the
     saved fixture regardless of whether the table rows below it are."""
-    sector_nodes = page.css('#peers a[title="Sector"]')
+    # Public pages now carry only Broad Industry and Industry (#570), so Broad Industry stands in for the missing Sector.
+    sector_nodes = page.css('#peers a[title="Sector"]') or page.css('#peers a[title="Broad Industry"]')
     industry_nodes = page.css('#peers a[title="Industry"]')
     sector = sector_nodes[0].get_all_text().strip() if sector_nodes else None
     industry = industry_nodes[0].get_all_text().strip() if industry_nodes else None

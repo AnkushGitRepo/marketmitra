@@ -419,3 +419,4 @@ Built and tested offline (625 Python tests). **Not deployed:** it needs the main
 - [ ] A Mitra chat turn raises the count in Settings > AI usage.
 - [ ] After a Cloud Run deploy, news scoring stops while operator AI is stopped.
 
+- [ ] #570: after a Cloud Run deploy and a screener refresh, `/screener/facets` lists many sectors.
