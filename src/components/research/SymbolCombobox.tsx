@@ -1,5 +1,6 @@
 'use client';
 
+import { searchSymbolsClient } from '@/lib/search/client';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import styles from './SymbolCombobox.module.css';
@@ -36,9 +37,7 @@ export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubm
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-        if (!res.ok) return;
-        const rows = (await res.json()) as SearchResultOut[];
+        const rows = await searchSymbolsClient(query, controller.signal);
         setOptions(rows.filter((r) => r.type === 'company').slice(0, MAX_OPTIONS));
         setActive(-1);
       } catch {

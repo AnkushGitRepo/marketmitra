@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Listen on a Mitra reply can now use a natural voice from Google Gemini, Sarvam or OpenAI instead of the robotic browser voice, using the key you already saved for that provider, with Hindi and the other Indian languages read in the right language. Choose the provider and voice in Settings > Preferences > Listen voice; with no matching key Listen falls back to the best voice your browser has. Anthropic has no voice service, so a Claude key alone cannot speak. (#560)
 - Mitra can now answer in English, Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam or Punjabi. Choose one in Settings > Preferences > Mitra replies in, or leave it on "Match what I write" and Mitra follows the language of your question. Dictation follows the same language, and now also offers the eight Indian languages. (#559)
 
+### Changed
+
+- Stock search now answers as you type: the company list is loaded once and searched in your browser. (#597)
+
 ### Fixed
 
 - An IPO brief no longer writes grey-market or demand figures into its text, where they went out of date next to the live tiles. (#573)

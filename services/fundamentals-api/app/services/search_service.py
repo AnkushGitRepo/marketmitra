@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import asdict
 
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -186,3 +187,12 @@ async def search(session: AsyncSession, query: str, limit: int = 15) -> list[dic
             }
         )
     return results[:limit]
+
+
+async def universe(session: AsyncSession) -> dict:
+    """The whole search list, for ranking in the browser (#597)."""
+    entries = await _load_entries(session)
+    return {
+        "indices": [{"name": name, "symbol": symbol} for name, symbol in TRACKED_INDICES.items()],
+        "companies": [asdict(entry) for entry in entries],
+    }

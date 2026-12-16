@@ -144,6 +144,45 @@
         }
       }
     },
+    "/api/search/universe": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "The whole search list",
+        "description": "Every company and tracked index the search knows, for ranking on the client. Cached for an hour. Returns the object directly (not the standard envelope).",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Companies and indices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "indices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "companies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The data service could not be reached."
+          }
+        }
+      }
+    },
     "/api/stock/{ticker}": {
       "get": {
         "tags": [
