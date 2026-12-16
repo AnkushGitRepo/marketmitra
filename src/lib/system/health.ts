@@ -17,6 +17,7 @@ import {
   utcDayKey,
   type UptimeHistory,
 } from './uptime';
+import { recordsStatusHistory } from './sharedData';
 import { listComponentSnapshotsSince, recordComponentSnapshots } from './uptimeStore';
 
 export type ComponentStatus = 'operational' | 'degraded' | 'down' | 'not_configured';
@@ -188,7 +189,7 @@ export async function getSystemStatus(): Promise<SystemStatus> {
   let todayAlreadyPersisted = false;
 
   if (mongo.status === 'operational') {
-    const persisted = await recordComponentSnapshots(components, now);
+    const persisted = recordsStatusHistory() ? await recordComponentSnapshots(components, now) : false;
     const [latestRes, recentRes, snapsRes] = await Promise.allSettled([
       latestEventPerSource(cronIds),
       listEventsForSourcesSince(cronIds, windowStart),
