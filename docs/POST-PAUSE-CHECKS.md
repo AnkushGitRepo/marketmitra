@@ -377,9 +377,9 @@ Needs the app deployed with this change (the maintainer's go-ahead).
 
 On 2026-12-16 the route was called on the local self-host install with the maintainer's saved keys: English came back from Gemini (WAV) and Hindi from Sarvam (MP3). Not yet checked: playback in a browser, OpenAI, a long reply, Hinglish, and Safari/iOS. Run these with real keys.
 
-- [ ] Settings > Preferences > Listen voice = Google Gemini voices, with a Gemini key saved: Listen on an English reply speaks in a natural voice (not the browser voice). If it falls back to the browser voice, read the network call to `/api/mitra/speech`: a `502 provider_error` means the Gemini request shape in `lib/speech/providers.ts` needs fixing against the live API.
-- [ ] Same with Sarvam (Hindi reply, then a Tamil reply) and OpenAI (English). OpenAI's request shape is the least verified.
-- [ ] Reply language = Hindi, then Hinglish, then Tamil: the replies are in that language, tickers and ₹ figures are unchanged, and the no-advice wording still holds.
+- [ ] Settings > Preferences > Listen voice = Google Gemini voices, with a Gemini key saved: Listen on an English reply speaks in a natural voice (not the browser voice). If it falls back to the browser voice, read the network call to `/api/mitra/speech`: a `502 provider_error` means the Gemini request shape in `lib/speech/providers.ts` needs fixing against the live API. *2026-12-16 (deployed 9f4b777): /api/mitra/speech returned decodable Gemini audio for English (2.9 s clip after 8.7 s); not heard by ear.*
+- [ ] Same with Sarvam (Hindi reply, then a Tamil reply) and OpenAI (English). OpenAI's request shape is the least verified. *2026-12-16 (deployed 9f4b777): Sarvam Hindi and Tamil audio decode; Listen on a Hindi reply played and Stop worked. OpenAI has no saved key.*
+- [ ] Reply language = Hindi, then Hinglish, then Tamil: the replies are in that language, tickers and ₹ figures are unchanged, and the no-advice wording still holds. *2026-12-16 (deployed 9f4b777): Hindi reply with the no-advice wording; Hinglish and Tamil replies not tried.*
 - [ ] A reply longer than about 800 characters (several pieces) plays through in one go with no gap, and Stop works mid-way.
 - [ ] On a real iPhone (Safari), Listen speaks on the first tap, both with a voice key (natural voice) and without one (browser voice). If it is silent, the audio unlock in `useSpeechSynthesis.ts` does not work and needs a different approach.
 - [ ] OpenAI voices stop working on 6 January 2027 (the provider shuts down its TTS models): decide to remove them or move to the Realtime API.
@@ -389,9 +389,9 @@ On 2026-12-16 the route was called on the local self-host install with the maint
 
 On 2026-12-16 `POST /api/insights/news-tone` was called on the local install with the maintainer's Gemini key: four headlines came back positive, negative, neutral and negative with 94 to 98% confidence. Not yet checked:
 
-- [ ] News page > "Re-read tone with Gemini" changes some badges, the tooltip says "Gemini Decision", and a user with no Gemini key sees "Add a Google Gemini key in Settings".
-- [ ] Settings > Preferences > "Gemini Decision checks" on, then send a Mitra question that the rule-based router calls a quick lookup but is really research (for example "how does Infosys compare with TCS on margins?"): the turn still answers and the routing label matches.
-- [ ] With the switch on, ask Mitra "should I buy TCS?": the reply declines (guardrail), and the System page has no `mitra:advice-check` warning. To see a flag, use a prompt that makes the model slip (rare); check the event shows a probability and no reply text.
+- [ ] News page > "Re-read tone with Gemini" changes some badges, the tooltip says "Gemini Decision", and a user with no Gemini key sees "Add a Google Gemini key in Settings". *2026-12-16 (deployed 9f4b777): re-read 20 headlines, 12 confident; the no-key message was not tested.*
+- [ ] Settings > Preferences > "Gemini Decision checks" on, then send a Mitra question that the rule-based router calls a quick lookup but is really research (for example "how does Infosys compare with TCS on margins?"): the turn still answers and the routing label matches. *2026-12-16 (deployed 9f4b777): "Should I buy TCS?" routed to Research; the quick-lookup comparison question was not tried.*
+- [x] With the switch on, ask Mitra "should I buy TCS?": the reply declines (guardrail), and the System page has no `mitra:advice-check` warning. To see a flag, use a prompt that makes the model slip (rare); check the event shows a probability and no reply text. *2026-12-16 (deployed 9f4b777): it declined and no mitra:advice-check warning appeared.*
 - [ ] With the switch off, no call to `/v1beta/decisions` happens (the Gemini usage page shows no Decision requests).
 
 ## 6e. News tone with Decision 2 at ingestion (#565) 🔒
@@ -400,7 +400,7 @@ Built and tested offline (625 Python tests). **Not deployed:** it needs the main
 
 - [x] 2026-12-16: 🔒 Run `alembic upgrade head` on production Neon (revision `c4d8a1f6e290`, adds `news_items.sentiment_source` with default `vader`). Additive; the data service already in production keeps working. **Migrate BEFORE deploying this code to the data service:** the new code selects that column, so deploying first would make every news query fail until the migration runs. Even with no key set, the deploy needs the migration.
 - [x] 2026-12-16: 🔒 Decide whether the hosted deployment may spend the operator's Gemini key on shared news. If yes, create the Secret Manager secret `fundamentals-news-decision-key` (read the key with `read -s`, never put it on a command line), then redeploy with `deploy-cloud-run.sh`, which attaches it as `NEWS_DECISION_API_KEY` when the secret exists (#567). Without it nothing changes.
-- [ ] 2026-12-16: After that, `GET /news` shows `sentiment_source: "gemini"` on newly fetched items and `"vader"` on older ones, and the News badge tooltip says "Gemini Decision" for the new ones. *The API half passes; the tooltip cannot be checked until the app with #564 is deployed.*
+- [x] 2026-12-16: After that, `GET /news` shows `sentiment_source: "gemini"` on newly fetched items and `"vader"` on older ones, and the News badge tooltip says "Gemini Decision" for the new ones. *The API half passes; the tooltip cannot be checked until the app with #564 is deployed.* *2026-12-16 (deployed 9f4b777): News badges show "Gemini Decision" and "VADER" tooltips.*
 - [ ] Check cost after a week: the Gemini usage page for Decision requests, and whether the free tier's limits were hit (the refresh then keeps VADER, nothing breaks).
 - [ ] Compare 20 headlines by eye: where VADER and Decision disagree, which is right? Re-tune the 0.6 cut-off (`MIN_CONFIDENCE`, in both `news_decision.py` and `tasks.ts`) if needed.
 
