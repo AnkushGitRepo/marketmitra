@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An IPO brief no longer writes grey-market or demand figures into its text, where they went out of date next to the live tiles. (#573)
 - Gemini 4 Argon, which Google withdrew on 15 December, is replaced: saved settings move to Gemini 4 Hydrogen, and Gemini models are no longer all treated as fast ones. (#588)
 - A Mitra reply that comes back empty now moves to the next model, or says so, instead of showing nothing. (#585)
 - Asking about "my position" without naming a stock now always shows the question card with your holdings to pick from. (#574)
