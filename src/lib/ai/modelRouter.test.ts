@@ -87,13 +87,13 @@ describe('buildRouterCandidates', () => {
     const o1 = makeSecret({ id: 'o1', provider: 'openai', priority: 3 });
 
     const candidates = buildRouterCandidates([g1, g2, o1], {
-      selection: 'provider:gemini:gemini-4-argon',
+      selection: 'provider:gemini:gemini-4-carbon',
       intent: 'quick_lookup',
       now,
     });
     expect(candidates.map((c) => [c.keyId, c.model, c.isAuto])).toEqual([
-      ['g1', 'gemini-4-argon', false],
-      ['g2', 'gemini-4-argon', false],
+      ['g1', 'gemini-4-carbon', false],
+      ['g2', 'gemini-4-carbon', false],
     ]);
   });
 });

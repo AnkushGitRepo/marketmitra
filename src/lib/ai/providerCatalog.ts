@@ -31,6 +31,8 @@ export interface CatalogModel {
   readonly value: string;
   readonly label: string;
   readonly tier: ModelTier;
+  /** Offered in the pickers but never chosen by Auto, e.g. a model free keys cannot call. */
+  readonly manualOnly?: boolean;
 }
 
 export interface ProviderInfo {
@@ -59,7 +61,8 @@ export const PROVIDERS: Readonly<Record<AiProvider, ProviderInfo>> = {
     keyUrl: 'https://aistudio.google.com/apikey',
     files: true,
     models: [
-      { value: 'gemini-4-argon', label: 'Gemini 4 Argon — most capable, flagship reasoning', tier: 'latest' },
+      { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen — newest, fast and capable', tier: 'latest' },
+      { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon — strongest reasoning, paid keys only', tier: 'latest', manualOnly: true },
       { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash — flagship, agentic/coding', tier: 'latest' },
       { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite — fastest, cheapest', tier: 'free' },
       { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (preview) — deep reasoning', tier: 'other' },
@@ -258,4 +261,13 @@ export function isAiProvider(value: unknown): value is AiProvider {
 export function groupedModels(provider: AiProvider): { readonly tier: ModelTier; readonly label: string; readonly models: readonly CatalogModel[] }[] {
   const { models } = PROVIDERS[provider];
   return TIER_ORDER.map((tier) => ({ tier, label: TIER_LABELS[tier], models: models.filter((m) => m.tier === tier) })).filter((g) => g.models.length > 0);
+}
+
+/** Ids a provider has withdrawn, so keys and selections saved with them keep working. */
+const RETIRED_MODELS: Partial<Record<AiProvider, Readonly<Record<string, string>>>> = {
+  gemini: { 'gemini-4-argon': 'gemini-4-hydrogen' },
+};
+
+export function currentModelId(provider: AiProvider, model: string): string {
+  return RETIRED_MODELS[provider]?.[model] ?? model;
 }
