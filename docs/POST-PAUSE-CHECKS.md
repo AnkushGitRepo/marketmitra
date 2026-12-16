@@ -385,6 +385,15 @@ On 2026-12-16 the route was called on the local self-host install with the maint
 - [ ] OpenAI voices stop working on 6 January 2027 (the provider shuts down its TTS models): decide to remove them or move to the Realtime API.
 - [ ] With no voice key saved, Listen still works with the browser voice and the first click is not noticeably delayed.
 
+## 6d. Gemini Decision 2 (#561)
+
+On 2026-12-16 `POST /api/insights/news-tone` was called on the local install with the maintainer's Gemini key: four headlines came back positive, negative, neutral and negative with 94 to 98% confidence. Not yet checked:
+
+- [ ] News page > "Re-read tone with Gemini" changes some badges, the tooltip says "Gemini Decision", and a user with no Gemini key sees "Add a Google Gemini key in Settings".
+- [ ] Settings > Preferences > "Gemini Decision checks" on, then send a Mitra question that the rule-based router calls a quick lookup but is really research (for example "how does Infosys compare with TCS on margins?"): the turn still answers and the routing label matches.
+- [ ] With the switch on, ask Mitra "should I buy TCS?": the reply declines (guardrail), and the System page has no `mitra:advice-check` warning. To see a flag, use a prompt that makes the model slip (rare); check the event shows a probability and no reply text.
+- [ ] With the switch off, no call to `/v1beta/decisions` happens (the Gemini usage page shows no Decision requests).
+
 ## 7. Close out
 
 - [ ] Close #220 (mutual funds) with a comment pointing at the HANDOFF section, once section 3 passes.
