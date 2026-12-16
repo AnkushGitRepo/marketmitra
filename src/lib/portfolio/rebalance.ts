@@ -6,6 +6,8 @@ import type { HoldingLike } from './portfolioMetrics';
 
 export const OTHER_SECTOR = 'Other';
 export const CASH_NAME = 'Cash';
+/** A fund leg's slice: we do not hold the fund's portfolio, so its sectors are unknown. */
+export const FUND_SECTOR = 'Mutual funds';
 
 export type WhatIfLeg =
   /** Put `amount` rupees into a stock. A symbol not held needs a `sector` (else it counts as Other). */
