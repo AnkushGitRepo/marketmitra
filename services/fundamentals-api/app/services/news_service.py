@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db.models import CompanyMasterORM, NewsItemORM, NewsItemSymbolORM
 from app.ingestion import news as ingest
-from app.ingestion import regulators
+from app.ingestion import news_decision, regulators
 from app.services.search_service import ensure_company_master_populated
 
 logger = logging.getLogger("fundamentals.news_service")
@@ -117,6 +117,18 @@ async def _build_name_index(session: AsyncSession) -> list[tuple[str, object]]:
     return index
 
 
+async def _with_decision_tones(session: AsyncSession, items: list[dict]) -> list[dict]:
+    """Gemini Decision 2 tones for the headlines that are new (#565, ADR 0105). With no operator key, or on any failure, the items
+    come back unchanged and keep their VADER tone."""
+    api_key = _settings.news_decision_api_key
+    if not api_key or not items:
+        return items
+    stored = await session.execute(select(NewsItemORM.url).where(NewsItemORM.url.in_([i["url"] for i in items])))
+    fresh = news_decision.select_new_items(items, set(stored.scalars()))
+    tones = await news_decision.score_items(fresh, api_key, max_items=_settings.news_decision_max_per_refresh)
+    return news_decision.apply_tones(items, tones) if tones else items
+
+
 async def _refresh_broad(session: AsyncSession) -> None:
     await ensure_company_master_populated(session)
     items = await ingest.fetch_broad_items()
@@ -125,6 +137,7 @@ async def _refresh_broad(session: AsyncSession) -> None:
         for item in items:
             text = f"{item['title']} {item.get('summary') or ''}"
             item["_symbols"] = ingest.tag_symbols(text, name_index)
+        items = await _with_decision_tones(session, items)
         await _store(session, items, symbols=[])
     # Regulator notices (#365) are sector-wide, so they are not tagged to companies.
     notices = await regulators.fetch_regulator_items()
@@ -142,6 +155,7 @@ async def _refresh_symbol(session: AsyncSession, symbol: str) -> None:
         return
     items = await ingest.fetch_symbol_items(name)
     if items:
+        items = await _with_decision_tones(session, items)
         await _store(session, items, symbols=[symbol])
 
 
@@ -203,6 +217,7 @@ async def get_news(
             "published_at": r.published_at,
             "sentiment": r.sentiment,
             "sentiment_score": float(r.sentiment_score),
+            "sentiment_source": r.sentiment_source,
             "symbols": symbol_map.get(r.id, []),
         }
         for r in rows

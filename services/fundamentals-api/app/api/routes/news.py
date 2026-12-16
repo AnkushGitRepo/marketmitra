@@ -18,6 +18,8 @@ class NewsItemOut(BaseModel):
     published_at: datetime
     sentiment: str  # positive | neutral | negative (headline tone, not a signal)
     sentiment_score: float
+    # Which method read the tone: vader (free word list) or gemini (Gemini Decision 2, when the operator set a key).
+    sentiment_source: str = "vader"
     symbols: list[str]
 
 
