@@ -2,7 +2,7 @@
 
 import { MongoServerError } from 'mongodb';
 
-export type Metric = 'aiCall' | 'email';
+export type Metric = 'aiCall' | 'email' | 'jobRun';
 /** The owner of spend the deployment pays for; otherwise a user id. */
 export const OPERATOR = 'operator';
 

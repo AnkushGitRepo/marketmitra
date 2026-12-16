@@ -23,7 +23,8 @@ export interface CostReport {
   today: { ai: UsageTotals; email: UsageTotals };
   last30Days: { ai: UsageTotals; email: UsageTotals };
   estimatedRupees30Days: number | null;
-  days: { day: string; aiCalls: number; tokens: number; emails: number }[];
+  days: { day: string; aiCalls: number; tokens: number; emails: number; jobRuns: number }[];
+  jobRunsToday: number;
   headroom: Headroom[];
 }
 
@@ -71,10 +72,11 @@ export async function buildCostReport(now: Date = new Date()): Promise<CostRepor
     today: { ai: sumUsage(of('aiCall', todays)), email: sumUsage(of('email', todays)) },
     last30Days: last30,
     estimatedRupees30Days: estimateRupees(last30.ai, controls.rates),
+    jobRunsToday: sumUsage(of('jobRun', todays)).calls,
     days: days.map((day) => {
       const rows = everyone.filter((r) => r.day === day);
       const ai = sumUsage(of('aiCall', rows));
-      return { day, aiCalls: ai.calls, tokens: ai.inputTokens + ai.outputTokens, emails: sumUsage(of('email', rows)).calls };
+      return { day, aiCalls: ai.calls, tokens: ai.inputTokens + ai.outputTokens, emails: sumUsage(of('email', rows)).calls, jobRuns: sumUsage(of('jobRun', rows)).calls };
     }),
     headroom: [
       { service: 'Resend emails today', used: dayEmails, allowance: 100, unit: 'emails', note: 'Free plan figure; confirm it on your Resend page.' },

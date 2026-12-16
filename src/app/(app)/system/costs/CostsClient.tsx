@@ -70,6 +70,7 @@ export function CostsClient({ initial }: { initial: CostReport }) {
     { label: 'Tokens, 30 days', value: count(last30Days.ai.inputTokens + last30Days.ai.outputTokens) },
     { label: 'Estimated cost, 30 days', value: report.estimatedRupees30Days === null ? 'Set rates' : `₹${count(report.estimatedRupees30Days)}` },
     { label: 'Emails today', value: count(today.email.calls) },
+    { label: 'Scheduled job runs today', value: count(report.jobRunsToday) },
   ];
 
   return (
@@ -141,17 +142,19 @@ export function CostsClient({ initial }: { initial: CostReport }) {
       </div>
 
       <h2 className={shared.sectionTitle}>By day</h2>
+      <p className={shared.introNote}>Job runs exclude the status check and account deletion.</p>
       <div className={shared.tableWrap}>
         <table className={shared.table}>
-          <thead><tr><th>Day</th><th>AI calls</th><th>Tokens</th><th>Emails</th></tr></thead>
+          <thead><tr><th>Day</th><th>AI calls</th><th>Tokens</th><th>Emails</th><th>Job runs</th></tr></thead>
           <tbody>
-            {report.days.length === 0 && <tr><td colSpan={4} className={shared.emptyRow}>Nothing counted yet.</td></tr>}
+            {report.days.length === 0 && <tr><td colSpan={5} className={shared.emptyRow}>Nothing counted yet.</td></tr>}
             {report.days.map((d) => (
               <tr key={d.day}>
                 <td className={shared.mono}>{d.day}</td>
                 <td>{count(d.aiCalls)}</td>
                 <td>{count(d.tokens)}</td>
                 <td>{count(d.emails)}</td>
+                <td>{count(d.jobRuns)}</td>
               </tr>
             ))}
           </tbody>
