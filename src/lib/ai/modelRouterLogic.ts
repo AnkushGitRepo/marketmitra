@@ -1,5 +1,5 @@
 import type { UserAiKeySecret, UserAiKeyView } from './keyVaultLogic';
-import { PROVIDERS, type AiProvider } from './providerCatalog';
+import { PROVIDERS, type AiProvider, currentModelId } from './providerCatalog';
 
 export type TaskIntent = 'quick_lookup' | 'deep_research' | 'portfolio_math' | 'skill_authoring';
 
@@ -90,10 +90,10 @@ export function classifyTaskIntent(prompt: string, activeSlashCommand?: string |
 /** Classifies a model id into reasoning / balanced / fast for capability-aware Auto routing. */
 export function classifyModelTier(modelId: string): ModelCapabilityTier {
   const m = modelId.toLowerCase();
-  if (/(flash-lite|haiku|mini|luna|instant|small|8b|20b|conversations|flash\b)/i.test(m) && !/pro|ultra|max/i.test(m)) {
+  if (/(flash-lite|haiku|(?<!ge)mini|luna|instant|small|8b|20b|conversations|flash\b)/i.test(m) && !/pro|ultra|max/i.test(m)) {
     return 'fast';
   }
-  if (/(argon|pro|fable|opus|astra|reasoning|large|120b|550b|max|v4-pro|sarvam-105b$)/i.test(m)) {
+  if (/(argon|carbon|pro|fable|opus|astra|reasoning|large|120b|550b|max|v4-pro|sarvam-105b$)/i.test(m)) {
     return 'reasoning';
   }
   return 'balanced';
@@ -118,7 +118,8 @@ export function formatModelLabel(provider: AiProvider, modelId: string): string 
 /** Selects the best model id on a given key for the requested intent in Auto mode. */
 export function pickAutoModelForKey(key: Pick<UserAiKeySecret, 'provider' | 'model'>, intent: TaskIntent): string {
   const info = PROVIDERS[key.provider];
-  const configured = key.model?.trim() || null;
+  const saved = key.model?.trim();
+  const configured = saved ? currentModelId(key.provider, saved) : null;
 
   // If the user explicitly pinned a model on this key and it already matches the tier, respect it.
   if (configured) {
@@ -127,7 +128,7 @@ export function pickAutoModelForKey(key: Pick<UserAiKeySecret, 'provider' | 'mod
     if (intent !== 'quick_lookup' && configuredTier !== 'fast') return configured;
   }
 
-  const catalogModels = info.models;
+  const catalogModels = info.models.filter((m) => !m.manualOnly);
   if (intent === 'deep_research' || intent === 'portfolio_math' || intent === 'skill_authoring') {
     const reasoning = catalogModels.find((m) => classifyModelTier(m.value) === 'reasoning');
     if (reasoning) return reasoning.value;
@@ -175,7 +176,7 @@ function parseManualSelection(selection: string): { provider: AiProvider; model:
     const sep = rest.indexOf(':');
     if (sep <= 0) return null;
     const prov = rest.slice(0, sep) as AiProvider;
-    const model = rest.slice(sep + 1).trim();
+    const model = currentModelId(prov, rest.slice(sep + 1).trim());
     if (prov in PROVIDERS && model) return { provider: prov, model };
   }
   return null;
