@@ -1,5 +1,6 @@
 'use client';
 
+import type { CachedIpoBrief } from '@/lib/ai/ipoBriefCache';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { StructuredBriefCard } from '@/components/dashboard-charts/StructuredBriefCard';
@@ -23,7 +24,7 @@ const TRIGGER_LABELS: Record<IpoTrigger, string> = {
 };
 
 /** The extra detail behind a card: GMP range, anchor, rating, the AI brief and a per-IPO alert. */
-export function IpoDetails({ ipo, aiKeyAvailable, brief = null }: { readonly ipo: Ipo; readonly aiKeyAvailable: boolean; readonly brief?: string | null }) {
+export function IpoDetails({ ipo, aiKeyAvailable, brief = null }: { readonly ipo: Ipo; readonly aiKeyAvailable: boolean; readonly brief?: CachedIpoBrief | null }) {
   const router = useRouter();
   const [trigger, setTrigger] = useState<IpoTrigger>('opens');
   const [gmpPct, setGmpPct] = useState('20');
@@ -101,7 +102,8 @@ export function IpoDetails({ ipo, aiKeyAvailable, brief = null }: { readonly ipo
             title="IPO brief"
             endpoint="/api/insights/ipo"
             body={{ slug: ipo.slug }}
-            initial={brief}
+            initial={brief?.content ?? null}
+            generatedAt={brief?.generatedAt ?? null}
             hasKey={aiKeyAvailable}
             emptyText="No brief yet. Ask Mitra for the listing signal, offer structure, business and key risk."
             noKeyText="to get a four-point IPO scorecard. MarketMitra charges nothing for it."

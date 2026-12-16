@@ -1,5 +1,6 @@
 'use client';
 
+import type { CachedIpoBrief } from '@/lib/ai/ipoBriefCache';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { InfoPopover } from '@/components/common/InfoPopover';
@@ -27,7 +28,7 @@ interface IposPageClientProps {
   initialWatch: IpoWatchParams | null;
   aiKeyAvailable: boolean;
   /** Latest stored brief content per IPO slug. */
-  briefs: Readonly<Record<string, string>>;
+  briefs: Readonly<Record<string, CachedIpoBrief>>;
 }
 
 const DEFAULT_WATCH: IpoWatchParams = {
