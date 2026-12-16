@@ -399,7 +399,7 @@ On 2026-12-16 `POST /api/insights/news-tone` was called on the local install wit
 Built and tested offline (625 Python tests). **Not deployed:** it needs the maintainer.
 
 - [ ] 🔒 Run `alembic upgrade head` on production Neon (revision `c4d8a1f6e290`, adds `news_items.sentiment_source` with default `vader`). Additive; the data service already in production keeps working. **Migrate BEFORE deploying this code to the data service:** the new code selects that column, so deploying first would make every news query fail until the migration runs. Even with no key set, the deploy needs the migration.
-- [ ] 🔒 Decide whether the hosted deployment may spend the operator's Gemini key on shared news. If yes, set `NEWS_DECISION_API_KEY` as a Cloud Run secret and redeploy the data service. Without it nothing changes.
+- [ ] 🔒 Decide whether the hosted deployment may spend the operator's Gemini key on shared news. If yes, create the Secret Manager secret `fundamentals-news-decision-key` (read the key with `read -s`, never put it on a command line), then redeploy with `deploy-cloud-run.sh`, which attaches it as `NEWS_DECISION_API_KEY` when the secret exists (#567). Without it nothing changes.
 - [ ] After that, `GET /news` shows `sentiment_source: "gemini"` on newly fetched items and `"vader"` on older ones, and the News badge tooltip says "Gemini Decision" for the new ones.
 - [ ] Check cost after a week: the Gemini usage page for Decision requests, and whether the free tier's limits were hit (the refresh then keeps VADER, nothing breaks).
 - [ ] Compare 20 headlines by eye: where VADER and Decision disagree, which is right? Re-tune the 0.6 cut-off (`MIN_CONFIDENCE`, in both `news_decision.py` and `tasks.ts`) if needed.
