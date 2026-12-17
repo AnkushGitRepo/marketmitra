@@ -143,6 +143,13 @@ and are not shown.
 - **Cost:** free
 - **ToS notes:** Reviewed 2026-09-06. Chittorgarh's Disclaimer & Privacy Statement (`chittorgarh.com/article/disclaimer-and-privacy-statement/238/`) states *"no user may distribute, modify, transmit, or use the contents in any manner for public or commercial purposes without prior written permission"*, and the site returns `403` to non-browser clients. This is **not a sanctioned integration** — it is an accepted known risk on the same terms as Screener.in (ADR 0011): kept in one isolated, swappable module; GMP shown only with an "unofficial grey-market estimate, not from any exchange" caveat and degrading to "unavailable" on any scrape failure; alerts on GMP skip rather than fire on missing data. If the source becomes unworkable, the module is swapped or GMP is dropped, without touching the rest of the IPO tracker.
 
+### ipomarket.in (grey-market premium)
+- **Type:** scraper (Tier 3, [ADR 0109](./decisions/0109-ipo-gmp-from-ipomarket.md))
+- **Used for:** GMP, GMP percent and its update time for open and upcoming IPOs. InvestorGain (above) removed its GMP column and still supplies everything else.
+- **Endpoint(s):** `https://www.ipomarket.in/gmp` (server-rendered; the "Mainboard IPO GMP" and "SME IPO GMP" tables), parsed by `tier3_ipo_scraper/gmp.py`
+- **Auth:** none. **Rate limits:** none published; one request per IPO refresh. **Cost:** free
+- **ToS notes:** Reviewed 2026-12-17. Terms of Service section 3(a) forbids scraping or systematic copying without written permission, and section 9 allows personal, non-commercial use only. `robots.txt` allows `/gmp`. This is **not a sanctioned integration**: an accepted known risk at the maintainer's direction, on the same terms as InvestorGain.
+
 ### AMFI NAVAll (mutual fund schemes + daily NAV)
 - **Type:** official public file (Phase 11 — [ADR 0067](./decisions/0067-mutual-funds-data-sourcing.md))
 - **Used for:** the scheme master (code, ISINs, fund house, category, plan, option) and every scheme's latest NAV
