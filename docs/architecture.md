@@ -258,13 +258,14 @@ No `isHosted()` gating. No news notifications in v1 (the subsystem is ready for 
 Full detail: [archive/ipo-tracker.md](./archive/ipo-tracker.md); rationale in
 [ADR 0017](./decisions/0017-ipo-tracker-gmp-scope.md).
 
-IPO calendar + subscription + **grey-market premium** (scraped from InvestorGain's "Live IPO
-GMP" report, heavily caveated as an unofficial estimate, degrades to "unavailable"; ToS
+IPO calendar + subscription (scraped from InvestorGain's "Live IPO GMP" report) and
+**grey-market premium** (from ipomarket.in, joined on name and upper price,
+[ADR 0109](./decisions/0109-ipo-gmp-from-ipomarket.md); heavily caveated as an unofficial estimate, degrades to "unavailable"; ToS
 accepted on the same terms as the Screener scraper). Postgres `ipos` table (migration
 `2796fbd6805c`), lazy TTL refresh, update-first upsert on slug, 10-day post-listing prune.
-**Fetch is out of band** — the report is a client-rendered SPA, so
-`scripts/refresh_ipos.py` renders it with Playwright Chromium and `POST`s to `/ipos/ingest`
-(`IPO_INGEST_TOKEN` bearer); the serverless `GET /ipos` only reads Postgres. Alerts **reuse
+**Fetch:** the service's lazy refresh reads both pages with plain GETs; the scheduled
+`scripts/refresh_ipos.py` renders the report with Playwright Chromium and `POST`s to `/ipos/ingest`
+(`IPO_INGEST_TOKEN` bearer). Alerts **reuse
 Phase 5's engine** — `ipo_watch` (one per user) + per-IPO `ipo` variants in the same
 `alerts` collection / `evaluateAlerts()` loop, four triggers (opens / last day /
 allotment+listing / GMP threshold), pure logic in `src/lib/alerts/ipoAlerts.ts`. UI:

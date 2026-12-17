@@ -77,9 +77,6 @@ class TestParser:
         r = _by_name(rows, "Veegaland Developers")
         assert r["status"] == "upcoming"
         assert r["slug"] == "veegaland-developers-ipo"
-        assert r["gmp"] == 30.0
-        assert r["gmp_pct"] == 21.43
-        assert (r["gmp_low"], r["gmp_high"]) == (18.0, 30.0)
         assert r["rating"] == 4
         assert r["price"] == 140.0
         assert r["ipo_size_cr"] == 210.0
@@ -97,20 +94,6 @@ class TestParser:
         assert r["status"] == "listed"
         assert r["subscription_times"] == 75.08
         assert r["listing_date"] < REF
-
-    def test_missing_gmp_is_none_not_zero(self, rows):
-        r = _by_name(rows, "Manika Plastech")
-        assert r["gmp"] is None  # shown as "--" on the page
-
-    def test_negative_gmp(self, rows):
-        r = _by_name(rows, "Purple Style Labs")
-        assert r["gmp"] == -10.0
-        assert r["gmp_pct"] == -1.74
-
-    def test_updated_on_is_tz_aware(self, rows):
-        r = _by_name(rows, "Rentomojo")
-        assert isinstance(r["updated_on"], datetime)
-        assert r["updated_on"].tzinfo is not None
 
 
 class TestParseDmon:
@@ -216,14 +199,14 @@ class TestRowToValues:
                 "name": "Acme",
                 "open_date": "2026-09-10",
                 "listing_date": "2026-09-18T00:00:00",
-                "updated_on": "2026-09-06T14:30:00+05:30",
+                "gmp_updated_at": "2026-09-06T14:30:00+05:30",
                 "gmp": 30.0,
             }
         )
         assert v is not None
         assert v["open_date"] == date(2026, 9, 10)
         assert v["listing_date"] == date(2026, 9, 18)
-        assert isinstance(v["gmp_updated_at"], datetime)  # remapped from updated_on
+        assert isinstance(v["gmp_updated_at"], datetime)
         assert v["gmp"] == 30.0
 
     def test_native_types_pass_through(self):

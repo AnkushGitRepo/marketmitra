@@ -16,7 +16,8 @@ Where MarketMitra's data comes from. The authoritative registry — with endpoin
 | **BSE** public endpoints (`bsedata`) | quotes, annual-report PDFs | unofficial API | Same caveat as NSE; verified working when NSE was blocked. |
 | **Yahoo Finance** (`yfinance`, `yahoo-finance2`) | live quotes, price history, indices; the daily bulk quotes for the screener | unofficial API | The only viable source for index-level and intraday data. |
 | **Screener.in** | ratios, statements, shareholding fallback, screener fundamentals | scraper (Tier 3) | Terms don't sanction automated collection; accepted risk, isolated module. |
-| **Chittorgarh** | IPO calendar, subscription, grey-market premium | scraper (Tier 3) | Not a sanctioned integration; GMP is always labelled an unofficial estimate. |
+| **InvestorGain** (Chittorgarh) | IPO calendar, subscription | scraper (Tier 3) | Not a sanctioned integration. |
+| **ipomarket.in** | IPO grey-market premium | scraper (Tier 3) | Not a sanctioned integration; GMP is always labelled an unofficial estimate. |
 | **News RSS** (ET Markets, LiveMint, BusinessLine, Moneycontrol) | the markets news stream | RSS | Only headline, short summary, time and link are stored — never article bodies. |
 | **Google News RSS** | per-company news | RSS | One query per tracked company; same storage rule. |
 | **`bge-small-en-v1.5`** (via `fastembed`) | retrieval embeddings | open-weights model | Served from the data service's `/embed`; not a third-party runtime data source. |

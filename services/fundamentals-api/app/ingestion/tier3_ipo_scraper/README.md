@@ -1,9 +1,10 @@
 # Tier 3 — IPO calendar + subscription + GMP
 
-Isolated, swappable scraper for IPO data — **including grey-market premium
-(GMP)**, which has no official or free-API source anywhere. Source:
-InvestorGain's "Live IPO GMP" report
-(`investorgain.com/report/ipo-gmp-live/331/`).
+Isolated, swappable scrapers for IPO data. The calendar, rating and subscription come from InvestorGain's "Live IPO GMP" report
+(`investorgain.com/report/ipo-gmp-live/331/`), which **no longer has a GMP column**. **Grey-market premium (GMP)**, which has no
+official or free-API source, comes from `ipomarket.in/gmp` (`gmp.py`, #599,
+[ADR 0109](../../../../../docs/decisions/0109-ipo-gmp-from-ipomarket.md)). Its terms also forbid scraping: the same accepted risk as
+below. Rows are joined on company name and upper price; a miss or a failed fetch leaves the stored GMP alone.
 
 **Category-wise subscription (#285, [ADR 0074](../../../../../docs/decisions/0074-ipo-category-subscription-and-odds.md)):** each dashboard row
 links to `/gmp/<slug>/<id>/`; the same slug and id under `/subscription/` is the subscription page, whose `bid-table` has one row per bidding
@@ -31,31 +32,21 @@ same terms as the Screener.in scraper (ADR 0011):
 - Polite pacing, a browser-like `User-Agent`, a wide cache TTL
   (`ipo_cache_ttl_minutes`).
 
-## Fetching — why it's out of band
+## Fetching
 
-The aggregator's report page is a client-rendered SPA: a plain HTTP GET
-returns the shell, and the table rows load afterward from a private XHR.
-`scrapling`'s browser fetcher would work but drags in Playwright's ~130 MB
-driver, which doesn't fit the Vercel serverless function (ADR 0013).
+The report used to be a client-rendered SPA. As of #599 its server response carries the rows, so the service's lazy refresh
+(`fetch_ipo_list`, on `GET /ipos` once `ipo_cache_ttl_minutes` has passed) reads it with a plain GET and merges GMP.
 
-So live ingestion runs **out of band**: `scripts/refresh_ipos.py`
-(run from `.github/workflows/refresh-ipos.yml`, every ~2h) renders the
-page with Playwright Chromium, runs `_parse_ipo_rows` (this module), and
-`POST`s the rows to `/ipos/ingest` (guarded by `ipo_ingest_token`). The
-serverless `GET /ipos` only reads Postgres. Because that POST crosses a
-JSON boundary, dates arrive as ISO strings and `ipo_service._coerce`
-turns them back into `date`/`datetime`.
-
-`fetch_ipo_list()` here is a best-effort direct attempt for the fixture /
-if the page ever server-renders; it returns `[]` (never raises) when the
-rows aren't in the response.
+`scripts/refresh_ipos.py` (run from `.github/workflows/refresh-ipos.yml`) still renders the page with Playwright Chromium, parses it
+with `_parse_ipo_rows`, adds GMP and category subscription, and `POST`s to `/ipos/ingest` (guarded by `ipo_ingest_token`). Dates
+cross that JSON boundary as ISO strings; `ipo_service._coerce` turns them back.
 
 ## Parsing
 
 `_parse_ipo_rows(html, ref)` is pure and tested against a maintainer-saved
 page (`tests/fixtures/investorgain_ipo_gmp.html`) — see
 `tests/test_ipos.py`. It reads the `<td data-label="...">` report table:
-Name (→ slug + category + status), GMP (value / % / low–high range),
+Name (→ slug + category + status),
 Rating, Sub, Price, IPO Size, Lot, Open / Close / BoA Dt / Listing,
-Updated-On, Anchor. `status` is derived from the dates vs `ref` (IST
+Anchor. `status` is derived from the dates vs `ref` (IST
 today), cross-checked with the row's badges.

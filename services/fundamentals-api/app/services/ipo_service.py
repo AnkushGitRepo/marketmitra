@@ -1,6 +1,6 @@
 """IPO tracker service (ADR 0017): serve from Postgres, lazy TTL refresh on
-read (best-effort — the aggregator is a SPA), and an `ingest_ipos` entry
-point the out-of-band headless-browser job calls via POST /ipos/ingest.
+read, and an `ingest_ipos` entry
+point the scheduled headless-browser job calls via POST /ipos/ingest.
 """
 
 from __future__ import annotations
@@ -22,8 +22,6 @@ _settings = get_settings()
 
 _STATUS_ORDER = {"open": 0, "upcoming": 1, "closed": 2, "listed": 3}
 
-# scraper dict -> ORM column (identical names except this remap)
-_REMAP = {"updated_on": "gmp_updated_at"}
 _DATE_FIELDS = {"open_date", "close_date", "allotment_date", "listing_date"}
 _DATETIME_FIELDS = {"gmp_updated_at", "sub_as_of"}
 _ORM_FIELDS = {
@@ -54,9 +52,8 @@ def _coerce(col: str, val: object) -> object:
 def _row_to_values(row: dict) -> dict | None:
     values = {}
     for key, val in row.items():
-        col = _REMAP.get(key, key)
-        if col in _ORM_FIELDS:
-            values[col] = _coerce(col, val)
+        if key in _ORM_FIELDS:
+            values[key] = _coerce(key, val)
     if not values.get("slug") or not values.get("name"):
         return None
     values.setdefault("source_tier", "tier3_ipo_aggregator")
