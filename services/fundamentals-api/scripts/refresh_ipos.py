@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Out-of-band IPO refresh (ADR 0017).
 
-The InvestorGain "Live IPO GMP" report is a client-rendered SPA, so a plain
-HTTP GET can't see the table and the serverless `fundamentals-api` function
-can't bundle a headless browser (ADR 0013). This script — meant to run from
-CI (see `.github/workflows/refresh-ipos.yml`) — renders the page with
-Playwright Chromium, parses it with the same `_parse_ipo_rows` the tests
-use, and POSTs the rows to `POST /ipos/ingest`.
+Meant to run from CI (see `.github/workflows/refresh-ipos.yml`): renders the
+InvestorGain report with Playwright Chromium, parses it with the same
+`_parse_ipo_rows` the tests use, adds GMP from ipomarket.in (`gmp.py`) and
+category-wise subscription, and POSTs the rows to `POST /ipos/ingest`.
 
 Env:
   FUNDAMENTALS_API_URL   base URL of the deployed service (required unless --dry-run)
@@ -20,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import sys
@@ -29,6 +28,7 @@ import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from app.ingestion.tier3_ipo_scraper.gmp import fetch_gmp_entries, merge_gmp
 from app.ingestion.tier3_ipo_scraper.scraper import REPORT_URL, _parse_ipo_rows
 from app.ingestion.tier3_ipo_scraper.subscription import parse_subscription, subscription_url
 
@@ -105,6 +105,9 @@ def main() -> int:
         print("no rows — aborting (nothing to ingest)", file=sys.stderr)
         return 1
 
+    rows = merge_gmp(rows, asyncio.run(fetch_gmp_entries()))
+    print(f"GMP matched for {sum(1 for r in rows if r.get('gmp') is not None)} IPOs", flush=True)
+
     rows = add_category_subscription(rows)
     with_cats = sum(1 for r in rows if r.get("sub_retail") is not None)
     print(f"category-wise subscription read for {with_cats} IPOs", flush=True)
@@ -113,7 +116,7 @@ def main() -> int:
 
     if args.dry_run:
         for r in rows:
-            print(f"  {r['name'][:30]:30} {r['status']:9} GMP={r['gmp']} retail={r.get('sub_retail')} sNII={r.get('sub_snii')} bNII={r.get('sub_bnii')}")
+            print(f"  {r['name'][:30]:30} {r['status']:9} GMP={r.get('gmp')} retail={r.get('sub_retail')} sNII={r.get('sub_snii')} bNII={r.get('sub_bnii')}")
         return 0
 
     base = os.environ["FUNDAMENTALS_API_URL"].rstrip("/")
