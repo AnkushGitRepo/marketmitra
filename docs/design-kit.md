@@ -384,6 +384,37 @@ Rules:
 - **Editable in Settings > Preferences > Keyboard shortcuts**: press the new key; a key already used (same kind) or a reserved key is refused with the name of what holds it; per-row Reset and Reset all. Only differences from the defaults are stored (`shortcuts.bindings` in preferences).
 - **Robust key detection**: `?` is accepted as `key === "?"` or as the physical Shift + `/`.
 
+### 8.14 The Mitra mascot
+
+Mitra's face is **one component, `MitraOrb`** (`src/components/mitra/MitraOrb.tsx`, [ADR 0110](./decisions/0110-mitra-orb-single-mascot.md)). It is the same character on every page because every page renders it from there. **Never redraw it, copy its CSS, or build a lookalike** (no gradient circle with two dots). A change to the character is an edit to that one component.
+
+**Anatomy.** A teal gradient sphere (`--app-teal-strong` core to `--app-teal-bg` rim) with a high highlight and a faint grain, two cream pill eyes with a soft shadow, and a glow. Everything is sized in `em` from the single `size` prop.
+
+**Poses** (`orbState.ts` is the only list; `idle` is the default):
+
+| State | Reads as | Used for today |
+| --- | --- | --- |
+| `idle` | Resting, breathing, blinking | Default; floating assistant; empty AI card |
+| `focus` | Flat-topped, slightly tilted eyes, tight glow | Reserved |
+| `thinking` | Looks up, glowing thought bubble | Waiting for a reply or an insight |
+| `writing` | Looks down, three typing dots inside | Reply or insight text streaming |
+| `searching` | Radar sweep across the face plus an outer ring | Web or research tools running |
+| `listening` | Leans in, strong teal ripples | Reserved (dictation) |
+| `working` | Squinting eyes, spinning arc | Other tools running |
+| `done` | Chunky smile, one pop and sparks | An AI insight that finished |
+| `sleeping` | Closed lids, rising "z" | Reserved |
+| `alert` | Same character in amber, wide eyes, thin pulse ring | A failed request. The only place amber appears on the mascot |
+
+**Choosing a pose.** Never pick one ad hoc. Use `orbStateForStage` / `orbStateForChat` (chat, from the reply's activity stage) or `orbStateForInsight` (AI cards). A new surface that needs a new meaning adds a mapper there, with a test.
+
+**Sizes.** 26-30px beside text (headers, chat avatar), 44px launcher, 76px as the hero of an empty card. Below 28px the glow, grain and shading are dropped for a crisp edge; do not go under 16px.
+
+**Behaviour.** The eyes follow the pointer and the body leans a few pixels toward it (`track={false}` turns it off). It is decorative: `aria-hidden` unless you pass `label` because the orb is the only thing saying what state Mitra is in. Under `prefers-reduced-motion` every loop and the pointer tracking stop and each pose shows as a still.
+
+**Motion exception.** §10 bans auto-playing loops on data screens; the mascot's breathing, blinking and per-pose loops are the one allowed exception, because they carry state and stay inside a 26-76px avatar. Do not add loops anywhere else.
+
+---
+
 ---
 
 ## 9. States: loading, empty, error, stale
