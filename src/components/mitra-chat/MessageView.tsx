@@ -5,7 +5,8 @@ import dynamic from 'next/dynamic';
 import type { UIMessage } from 'ai';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ProviderLogo } from '@/components/ai/ProviderLogo';
-import { MitraCharacter } from '@/components/mitra/MitraCharacter';
+import { MitraOrb } from '@/components/mitra/MitraOrb';
+import { orbStateForChat, orbStateForStage } from '@/components/mitra/orbState';
 import type { RoutedTurnMetadata } from '@/lib/ai/modelRouterLogic';
 import { ASK_USER_TOOL, parseAskUserInput, visibleAnswer } from '@/lib/mitra-chat/askUser';
 import { isCardToolPart, type CardToolOutput } from '@/lib/ai/a2uiToolTypes';
@@ -256,7 +257,7 @@ export function MessageView({
   return (
     <article className={`${styles.message} ${styles.messageAssistant}`} aria-label="Mitra">
       <span className={styles.avatar} aria-hidden="true">
-        <MitraCharacter phase={streaming ? 'thinking' : 'idle'} size={28} />
+        <MitraOrb state={orbStateForChat(streaming, streaming ? stageOf(message.parts, isCardToolPart) : null)} size={28} />
       </span>
       <div className={styles.bubble}>
         {routed && (
@@ -307,7 +308,7 @@ export function PendingReply() {
   return (
     <article className={`${styles.message} ${styles.messageAssistant}`} aria-label="Mitra">
       <span className={styles.avatar} aria-hidden="true">
-        <MitraCharacter phase="thinking" size={28} />
+        <MitraOrb state={orbStateForStage('thinking')} size={28} />
       </span>
       <div className={styles.bubble}>
         <StageLine text={stageText('thinking', [], isCardToolPart)} />

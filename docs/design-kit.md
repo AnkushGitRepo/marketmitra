@@ -384,6 +384,39 @@ Rules:
 - **Editable in Settings > Preferences > Keyboard shortcuts**: press the new key; a key already used (same kind) or a reserved key is refused with the name of what holds it; per-row Reset and Reset all. Only differences from the defaults are stored (`shortcuts.bindings` in preferences).
 - **Robust key detection**: `?` is accepted as `key === "?"` or as the physical Shift + `/`.
 
+### 8.14 The Mitra mascot
+
+Mitra's face is **one component, `MitraOrb`** (`src/components/mitra/MitraOrb.tsx`, [ADR 0110](./decisions/0110-mitra-orb-single-mascot.md)). It is the same character on every page because every page renders it from there. **Never redraw it, copy its CSS, or build a lookalike** (no gradient circle with two dots). A change to the character is an edit to that one component.
+
+**Anatomy.** A teal gradient sphere (`--app-teal-strong` core to `--app-teal-bg` rim) with a high highlight and a faint grain, two cream pill eyes with a soft shadow, and a glow. Everything is sized in `em` from the single `size` prop.
+
+**Poses** (`orbState.ts` is the only list; `idle` is the default):
+
+| State | Reads as | Used for today |
+| --- | --- | --- |
+| `idle` | Resting, breathing, blinking | Default; floating assistant; empty AI card |
+| `focus` | Flat-topped, slightly tilted eyes, tight glow | The user is composing: the message box is focused with text in it |
+| `thinking` | Looks up, glowing thought bubble | Waiting for a reply or an insight |
+| `writing` | Looks down, three typing dots inside | Reply or insight text streaming |
+| `searching` | Radar sweep across the face plus an outer ring | Web or research tools running |
+| `listening` | Leans in, strong teal ripples | The dictation mic is on |
+| `working` | Squinting eyes, spinning arc | Other tools running |
+| `done` | Chunky smile, one pop and sparks | A reply just finished (holds about 2.6s, then settles to `idle`) |
+| `sleeping` | Closed lids, rising "z" | No pointer, key or touch for 2 minutes, or the tab is hidden; any activity wakes it |
+| `alert` | Same character in amber, wide eyes, thin pulse ring | The last request failed (it clears on the next send). The only place amber appears on the mascot |
+
+**Choosing a pose.** Never pick one ad hoc. A conversation takes its pose from `useMitraPresence`, which feeds `presenceState` with what it knows (the reply's activity stage, a failure, the mic, whether the user is composing) and owns the two timers (the `done` hold, and sleep). The priority is alert, listening, the work stages, done, focus, sleeping, idle. Per-reply avatars use `orbStateForChat`, AI cards `orbStateForInsight`. A new surface that needs a new meaning extends `orbState.ts`, with a test.
+
+**Where it shows.** Mitra chat has one always-visible orb in the page header that follows the whole conversation (so every pose is reachable, not only the ones a message avatar can show); each assistant message also carries its own avatar for the reply it belongs to. The floating assistant's panel header uses the same hook, and its launcher rests and sleeps.
+
+**Sizes.** 26-30px beside text (headers, chat avatar), 44px launcher, 76px as the hero of an empty card. Below 28px the glow, grain and shading are dropped for a crisp edge; do not go under 16px.
+
+**Behaviour.** The eyes follow the pointer and the body leans a few pixels toward it (`track={false}` turns it off). It is decorative: `aria-hidden` unless you pass `label` because the orb is the only thing saying what state Mitra is in. Under `prefers-reduced-motion` every loop and the pointer tracking stop and each pose shows as a still.
+
+**Motion exception.** §10 bans auto-playing loops on data screens; the mascot's breathing, blinking and per-pose loops are the one allowed exception, because they carry state and stay inside a 26-76px avatar. Do not add loops anywhere else.
+
+---
+
 ---
 
 ## 9. States: loading, empty, error, stale

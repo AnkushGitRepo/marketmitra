@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { UIMessage } from 'ai';
 import { useSearchParams } from 'next/navigation';
+import { MitraOrb } from '@/components/mitra/MitraOrb';
+import type { MitraOrbState } from '@/components/mitra/orbState';
 import { ChatThread } from './ChatThread';
 import { ConversationRail } from './ConversationRail';
 import { SkillVaultDrawer } from './SkillVaultDrawer';
@@ -43,6 +45,7 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
   const [railOpen, setRailOpen] = useState(false);
   const conversations = useConversations();
   const contextState = useChatContext();
+  const [orbState, setOrbState] = useState<MitraOrbState>('idle');
   const [railCollapsed, setRailCollapsed] = usePersistedFlag('mm-mitra-rail-collapsed');
   const nonce = useRef(1);
   // Bumped on every navigation so a slow response for an earlier choice cannot overwrite the current view.
@@ -237,6 +240,9 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
               {!railCollapsed && <rect x="3.6" y="4.6" width="3.3" height="10.8" rx="1.4" fill="currentColor" opacity="0.25" />}
             </svg>
           </button>
+          <span className={styles.barOrb}>
+            <MitraOrb state={orbState} size={30} />
+          </span>
           <span className={styles.barTitle}>{activeTitle}</span>
           <button
             type="button"
@@ -272,6 +278,7 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             injectedCommand={injectedCommand}
             onOpenSkillsVault={() => setSkillsDrawerOpen(true)}
             onSkillsRefresh={() => void refreshSkills()}
+            onOrbState={setOrbState}
           />
         )}
         {view.kind === 'ready' && (
@@ -289,6 +296,7 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             injectedCommand={injectedCommand}
             onOpenSkillsVault={() => setSkillsDrawerOpen(true)}
             onSkillsRefresh={() => void refreshSkills()}
+            onOrbState={setOrbState}
           />
         )}
       </div>

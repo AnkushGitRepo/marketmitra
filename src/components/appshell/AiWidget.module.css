@@ -315,7 +315,7 @@
   opacity: 0.45;
 }
 
-/* The character itself (MitraCharacter) now carries the idle breathing
+/* The character itself (MitraOrb) carries the idle breathing
    motion and its own glow — this button is just a plain circular backing
    plate + drop shadow, not a second colored orb underneath it. */
 .launcher {
