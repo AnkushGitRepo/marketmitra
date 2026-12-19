@@ -97,3 +97,19 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - #576: alert emails use the designed template; merged and deployed (`9f4b777`, v0.7.0). No designed email has been seen in an inbox yet.
 - Checked on production: news tone badges and re-read, advice refusal, Hindi replies, Gemini and Sarvam voices.
 - #578 (#577, ADR 0106): cost dashboard, kill switches, daily limits, usage view. Unit tests, build and a read-only local look; switches not exercised; not deployed.
+- Then #579 to #584: Cloud Scheduler script (#569, not run), sector fallback (#570), quality lens (#571), shared-database separation (#572), brief age (#573), question-card prompt (#574). Merged, not deployed.
+- Deployed both (app `0cdc7e2`, Cloud Run 00012). #574 re-tried: still no question card. One empty Mitra reply after a model failover; issue filed.
+- Rotated CRON_SECRET (maintainer ran it), created two Cloud Scheduler jobs, redeployed; both triggered OK. Sector filter verified: 46 sectors.
+
+## 2026-12-16 (evening): open issues
+
+Merged #586 to #594 (question card, empty replies, Gemini 4 Argon retired, IPO brief figures, fund what-if, Playwright, cash switch, IPO schedule). Closed #412 and #414. **Not deployed**; see POST-PAUSE-CHECKS for what to check after the next deploy.
+
+Later: deployed `6c086c3`; checked on production: question card, rewritten IPO briefs, fund what-if. Closed #410, #413, #573. Not checked: a research turn on the new model list.
+
+## 2026-12-17 — IPO GMP from ipomarket.in (#599)
+
+**What changed:** InvestorGain removed its GMP column, so GMP now comes from ipomarket.in (PR #600, ADR 0109); rating parses again. Merged; data service deployed (`00014-hg7`).
+**Decisions:** ipomarket's terms forbid scraping: accepted at the maintainer's direction. Joined on name and upper price; a miss keeps the stored value.
+**Verified:** lint, typecheck, tests, build, CI; after deploy, a `refresh-ipos` run matched 16 IPOs and live `GET /ipos` shows them; smoke passes.
+**Not verified:** the signed-in IPO page, ipomarket's answer to Cloud Run addresses, `refresh-ipos` often times out (separate, not filed).
