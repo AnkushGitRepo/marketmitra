@@ -6,7 +6,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { usePageContext } from '@/lib/dashboard/PageContext';
-import { MitraCharacter } from '@/components/mitra/MitraCharacter';
+import { MitraOrb } from '@/components/mitra/MitraOrb';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ImportPreviewCard } from './ImportPreviewCard';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
@@ -98,7 +98,7 @@ export function AiWidget({ section }: { section: Section }) {
       {open && <AiPanelBody section={section} onClose={() => setOpen(false)} />}
 
       <button onClick={() => setOpen((o) => !o)} className={styles.launcher} type="button" aria-label="Toggle Mitra assistant">
-        <MitraCharacter phase="idle" size={44} />
+        <MitraOrb state="idle" size={44} />
       </button>
     </div>
   );
@@ -238,7 +238,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
       <div className={styles.panelContent}>
         <div className={styles.panelHeader}>
           <div className={styles.mitraBrand}>
-            <MitraCharacter phase={busy ? 'thinking' : 'idle'} size={26} />
+            <MitraOrb state={busy ? 'thinking' : 'idle'} size={26} />
             <span className={styles.mitraName}>Mitra</span>
           </div>
           <div className={styles.headerActions}>

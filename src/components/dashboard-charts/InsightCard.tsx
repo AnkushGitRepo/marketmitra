@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { MitraCharacter } from '@/components/mitra/MitraCharacter';
+import { MitraOrb } from '@/components/mitra/MitraOrb';
+import { orbStateForInsight, type InsightPhase } from '@/components/mitra/orbState';
 import styles from './InsightCard.module.css';
 
 interface InsightData {
@@ -20,7 +21,7 @@ interface InsightCardProps {
   hasKey: boolean;
 }
 
-type Phase = 'idle' | 'thinking' | 'writing' | 'done';
+type Phase = InsightPhase;
 
 const PHASE_LABEL: Record<Phase, string> = {
   idle: '',
@@ -58,7 +59,6 @@ export function InsightCard({ label, endpoint, body, initial, hasKey }: InsightC
   // already-read, not freshly generated — show it complete immediately
   // rather than replaying the reveal on every page load.
   const [revealed, setRevealed] = useState(initial?.content.length ?? 0);
-  const [hovered, setHovered] = useState(false);
   const revealTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(
@@ -124,14 +124,10 @@ export function InsightCard({ label, endpoint, body, initial, hasKey }: InsightC
   return (
     <div
       className={`${styles.card} ${styles[`phase_${phase}`]}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setHovered(true)}
-      onBlur={() => setHovered(false)}
     >
       {isBlankSlate ? (
         <div className={styles.hero}>
-          <MitraCharacter phase="idle" active={hovered} size={76} />
+          <MitraOrb state="idle" size={76} />
           <span className={styles.heroLabel}>{label}</span>
           {!hasKey || error === 'no_ai_key' ? (
             <p className={styles.empty} style={{ textAlign: 'center' }}>
@@ -150,7 +146,7 @@ export function InsightCard({ label, endpoint, body, initial, hasKey }: InsightC
         <>
           <div className={styles.head}>
             <div className={styles.brand}>
-              <MitraCharacter phase={phase} active={hovered} />
+              <MitraOrb state={orbStateForInsight(phase, error !== null && error !== 'no_ai_key')} size={30} />
               <span className={styles.label}>{label}</span>
               {PHASE_LABEL[phase] && <span className={styles.phaseLabel}>{PHASE_LABEL[phase]}</span>}
             </div>
