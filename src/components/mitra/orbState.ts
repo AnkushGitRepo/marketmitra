@@ -43,3 +43,31 @@ export type InsightPhase = 'idle' | 'thinking' | 'writing' | 'done';
 export function orbStateForInsight(phase: InsightPhase, failed: boolean): MitraOrbState {
   return failed ? 'alert' : phase;
 }
+
+/** Everything the mascot can know about right now. The caller supplies the facts; this decides the pose. */
+export interface PresenceInput {
+  /** What a reply in flight is doing, or null when nothing is being answered. */
+  readonly stage: ActivityStage | null;
+  /** The last request failed and has not been retried or cleared. */
+  readonly failed: boolean;
+  /** The microphone is on (dictation). */
+  readonly listening: boolean;
+  /** A reply finished a moment ago. */
+  readonly justDone: boolean;
+  /** The user is actively composing a message. */
+  readonly focused: boolean;
+  /** The user has been away for a while. */
+  readonly asleep: boolean;
+}
+
+/** The one pose for a whole conversation, by priority: a failure outranks the mic, the mic outranks Mitra's own
+ * work, work outranks the "done" moment after it, then the user's typing, then sleep, then rest. */
+export function presenceState(i: PresenceInput): MitraOrbState {
+  if (i.failed) return 'alert';
+  if (i.listening) return 'listening';
+  if (i.stage !== null) return orbStateForStage(i.stage);
+  if (i.justDone) return 'done';
+  if (i.focused) return 'focus';
+  if (i.asleep) return 'sleeping';
+  return 'idle';
+}
