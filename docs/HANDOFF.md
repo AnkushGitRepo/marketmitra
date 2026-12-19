@@ -5,6 +5,8 @@
 > fell into. Rules and workflow live in [`AGENTS.md`](../AGENTS.md); this file is the *state*.
 > **Keep "Where we are" current** — update it at the end of every session (see AGENTS.md).
 
+> **2026-12-19:** the Mitra orb mascot (#601, PR #602, ADR 0110) and the removal of the unused `InsightCard` (#603, PR #604, `docs/archive/insight-card.md`) are merged and **deployed**: production runs `e5c0b8b` (v0.7.0), deployed with the maintainer's go-ahead, smoke passes 6/6. The mascot is one component, `MitraOrb`, with ten poses driven by `useMitraPresence`; see design kit 8.14. Not checked on production: the signed-in pages (the orb in the assistant and the chat header); the list is in `POST-PAUSE-CHECKS.md`. `POST /api/insights/stock` has no UI caller by design (ADR 0056); checked and kept in #605, now documented in `api-surface.md` and in the route.
+>
 > **2026-12-17:** #599 (no GMP: InvestorGain dropped the column) fixed by PR #600 (ADR 0109), merged and **deployed** to the data service (`00014-hg7`, rollback `00013-7mt`); GMP seen in live `GET /ipos`, #599 closed. Not yet seen: the service's own refresh reaching ipomarket (the data came from the `refresh-ipos` job).
 >
 > **2026-12-16, evening:** production runs `6c086c3` (deployed with the maintainer's go-ahead; smoke passes on the second run). #410, #412, #413, #414, #535, #573 and #574 are closed. Open: #569 (remove the `evaluate-alerts` GitHub schedule once a scheduled Cloud Scheduler run is seen), #421, #275 (PR #352), #220, #180.

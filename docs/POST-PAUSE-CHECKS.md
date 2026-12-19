@@ -441,9 +441,9 @@ Built and tested offline (625 Python tests). **Not deployed:** it needs the main
 
 ## Mitra orb mascot (#601, #602)
 
-Merged to `main` on 2026-12-19 and checked only on a local dev server; not yet deployed. After the next deploy (🔒 needs the maintainer's go-ahead):
+Merged to `main` on 2026-12-19 and **deployed the same day** (`e5c0b8b`, smoke 6/6 passes). The maintainer then checked each item below on production (signed in); I did not run them myself:
 
-- [ ] The floating assistant launcher and panel header show the teal orb (not the old mint visor), and the eyes follow the pointer.
-- [ ] Mitra chat shows one orb in the header: it turns to focus while a message is being typed, listening while dictation is on (the maintainer confirmed the mic locally), and sleeping after about 2 minutes with no activity or when the tab is hidden.
-- [ ] A real reply goes thinking, then searching or working when tools run, then writing, then done for about 2.6s, then idle; a failed request (for example no AI key) shows alert and clears on the next send.
-- [ ] No console errors on `/dashboard` and `/mitra`, and `prefers-reduced-motion` leaves a still orb with no pointer tracking.
+- [x] 2026-12-19, checked by the maintainer on production: The floating assistant launcher and panel header show the teal orb (not the old mint visor), and the eyes follow the pointer.
+- [x] 2026-12-19, checked by the maintainer on production: Mitra chat shows one orb in the header: it turns to focus while a message is being typed, listening while dictation is on (the maintainer confirmed the mic locally), and sleeping after about 2 minutes with no activity or when the tab is hidden.
+- [x] 2026-12-19, checked by the maintainer on production: A real reply goes thinking, then searching or working when tools run, then writing, then done for about 2.6s, then idle; a failed request (for example no AI key) shows alert and clears on the next send.
+- [x] 2026-12-19, checked by the maintainer on production: No console errors on `/dashboard` and `/mitra`, and `prefers-reduced-motion` leaves a still orb with no pointer tracking.

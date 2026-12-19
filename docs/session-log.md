@@ -113,3 +113,10 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Decisions:** ipomarket's terms forbid scraping: accepted at the maintainer's direction. Joined on name and upper price; a miss keeps the stored value.
 **Verified:** lint, typecheck, tests, build, CI; after deploy, a `refresh-ipos` run matched 16 IPOs and live `GET /ipos` shows them; smoke passes.
 **Not verified:** the signed-in IPO page, ipomarket's answer to Cloud Run addresses, `refresh-ipos` often times out (separate, not filed).
+
+## 2026-12-19 — Mitra orb mascot (#601) and InsightCard removal (#603)
+
+**What changed:** Mitra's face is now one component, `MitraOrb` (teal orb, ten poses, eyes follow the pointer, crisp below 28px, reduced-motion safe), replacing the mint visor character everywhere (PR #602, ADR 0110, design kit 8.14). Poses are driven by `presenceState` / `useMitraPresence`: reply stages, typing, dictation, failure, a 2.6s `done` hold and sleep after 2 minutes idle; Mitra chat has one header orb for the whole conversation. The unused `InsightCard` and its mapper were deleted and archived (PR #604). Deployed `e5c0b8b` with the maintainer's go-ahead.
+**Decisions:** one component, never redrawn; poses chosen only through the tested mappers; amber only for `alert`; `/api/insights/*` routes left alone. `POST /api/insights/stock` looked dead but is an intentional REST-only endpoint (ADR 0056, #152): kept, and documented so it is not mistaken for dead code again (#605). It is not an MCP tool.
+**Verified:** lint, typecheck, 4283 tests, build, CI on both PRs; in a local dev server with the chat request faked (no model call, no writes): focus, thinking, done, alert, sleeping; the maintainer confirmed dictation shows listening; after deploy, production reports `e5c0b8b` and smoke passes 6/6.
+**Not verified:** the signed-in production UI, the 2-minute sleep timer itself, the writing pose inside the app.
