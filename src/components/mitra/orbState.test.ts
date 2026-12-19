@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MITRA_ORB_STATES, orbStateForChat, orbStateForInsight, orbStateForStage, presenceState } from './orbState';
+import { MITRA_ORB_STATES, orbStateForChat, orbStateForStage, presenceState } from './orbState';
 
 describe('orbStateForStage', () => {
   it('maps every chat activity stage to its own pose', () => {
@@ -18,19 +18,6 @@ describe('orbStateForChat', () => {
   it('follows the stage while streaming, and thinks when there is none yet', () => {
     expect(orbStateForChat(true, 'researching')).toBe('searching');
     expect(orbStateForChat(true, null)).toBe('thinking');
-  });
-});
-
-describe('orbStateForInsight', () => {
-  it('passes the card phases through', () => {
-    expect(orbStateForInsight('idle', false)).toBe('idle');
-    expect(orbStateForInsight('thinking', false)).toBe('thinking');
-    expect(orbStateForInsight('writing', false)).toBe('writing');
-    expect(orbStateForInsight('done', false)).toBe('done');
-  });
-  it('shows alert when the request failed, over any phase', () => {
-    expect(orbStateForInsight('idle', true)).toBe('alert');
-    expect(orbStateForInsight('thinking', true)).toBe('alert');
   });
 });
 
