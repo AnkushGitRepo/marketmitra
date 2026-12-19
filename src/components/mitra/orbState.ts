@@ -37,13 +37,6 @@ export function orbStateForChat(streaming: boolean, stage: ActivityStage | null)
   return stage === null ? 'thinking' : orbStateForStage(stage);
 }
 
-export type InsightPhase = 'idle' | 'thinking' | 'writing' | 'done';
-
-/** The pose for an AI insight card: its phase, or `alert` when the request failed. */
-export function orbStateForInsight(phase: InsightPhase, failed: boolean): MitraOrbState {
-  return failed ? 'alert' : phase;
-}
-
 /** Everything the mascot can know about right now. The caller supplies the facts; this decides the pose. */
 export interface PresenceInput {
   /** What a reply in flight is doing, or null when nothing is being answered. */

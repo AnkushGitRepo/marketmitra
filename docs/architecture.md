@@ -158,7 +158,7 @@ implemented natively with fonts swapped to Manrope / JetBrains Mono.
   content reserves `calc(4.5rem + env(safe-area-inset-bottom))` (the root layout sets `viewport-fit=cover` so the
   safe-area insets are real on iOS). The sidebar is tablet/desktop-only by design.
 - **Shared pieces:** `src/components/dashboard-charts/` (`LineChart`, `PillTabs`, `IndexCard`,
-  `MoverPanel`, `CompanyLogo`, `NewsList`, `InsightCard`, `IpoOpenCard`) and
+  `MoverPanel`, `CompanyLogo`, `NewsList`, `IpoOpenCard`; the old `InsightCard` was removed in #603, see [archive](./archive/insight-card.md)) and
   `src/lib/dashboard/` (`fundamentalsApi.ts`, `newsApi.ts`, `iposApi.ts`, `transforms.ts`,
   `quotes.ts`, `portfolioHistory.ts`, `enrichedHoldings.ts`, `watchlist.ts`, `chartMath.ts`,
   `format.ts`, `MaskContext.tsx`). The "Mitra" widget (`src/components/appshell/AiWidget.tsx`)

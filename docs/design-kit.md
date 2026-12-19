@@ -405,7 +405,7 @@ Mitra's face is **one component, `MitraOrb`** (`src/components/mitra/MitraOrb.ts
 | `sleeping` | Closed lids, rising "z" | No pointer, key or touch for 2 minutes, or the tab is hidden; any activity wakes it |
 | `alert` | Same character in amber, wide eyes, thin pulse ring | The last request failed (it clears on the next send). The only place amber appears on the mascot |
 
-**Choosing a pose.** Never pick one ad hoc. A conversation takes its pose from `useMitraPresence`, which feeds `presenceState` with what it knows (the reply's activity stage, a failure, the mic, whether the user is composing) and owns the two timers (the `done` hold, and sleep). The priority is alert, listening, the work stages, done, focus, sleeping, idle. Per-reply avatars use `orbStateForChat`, AI cards `orbStateForInsight`. A new surface that needs a new meaning extends `orbState.ts`, with a test.
+**Choosing a pose.** Never pick one ad hoc. A conversation takes its pose from `useMitraPresence`, which feeds `presenceState` with what it knows (the reply's activity stage, a failure, the mic, whether the user is composing) and owns the two timers (the `done` hold, and sleep). The priority is alert, listening, the work stages, done, focus, sleeping, idle. Per-reply avatars use `orbStateForChat`. A new surface that needs a new meaning extends `orbState.ts`, with a test.
 
 **Where it shows.** Mitra chat has one always-visible orb in the page header that follows the whole conversation (so every pose is reachable, not only the ones a message avatar can show); each assistant message also carries its own avatar for the reply it belongs to. The floating assistant's panel header uses the same hook, and its launcher rests and sleeps.
 

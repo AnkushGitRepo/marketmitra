@@ -5,7 +5,7 @@
 
 ## Context
 
-Mitra had a small illustrated character with four poses (idle, thinking, writing, done). It was used by the floating assistant, the chat avatar and `InsightCard`, had no
+Mitra had a small illustrated character with four poses (idle, thinking, writing, done). It was used by the floating assistant, the chat avatar and the unused `InsightCard`, had no
 listening, searching or error pose, and did not match the softer, brand-teal look the maintainer approved after several design
 rounds (reviewed as a standalone gallery before any code reached the app).
 
@@ -18,7 +18,7 @@ own version, and a change to the character must be one edit.
   two eyes. It is pure CSS (no animation library, no Tailwind), sized from one `size` prop in `em`.
 - It has ten poses, defined once in `orbState.ts`: idle, focus, thinking, writing, searching, listening, working, done,
   sleeping, alert. Pages choose a pose only through the mappers there (`orbStateForStage`, `orbStateForChat`,
-  `orbStateForInsight`), which are unit-tested. Chat poses come from the existing `ActivityStage`, so the avatar shows what Mitra
+  `presenceState`), which are unit-tested. Chat poses come from the existing `ActivityStage`, so the avatar shows what Mitra
   is really doing.
 - The eyes follow the pointer (`useOrbGaze`): one shared listener for the whole page, written straight to CSS variables, skipping
   orbs that are off screen. Under `prefers-reduced-motion` all motion and tracking stop and each pose stays as a still.
@@ -29,7 +29,8 @@ own version, and a change to the character must be one edit.
 ## Consequences
 
 - The floating assistant (launcher and panel header) and the chat (message avatar and typing placeholder) changed look together.
-  `InsightCard` was moved to the orb too, but is not mounted on any page today, so nothing visible changed there.
+  `InsightCard` was moved to the orb too but is mounted on no page; it was deleted afterwards (#603,
+  [archive](../archive/insight-card.md)) together with its `orbStateForInsight` mapper.
 - The old "react harder on card hover" behaviour is gone; the orb reacts to the pointer wherever it is instead.
 - Every pose has a real trigger. `useMitraPresence` turns a conversation's signals into one pose by a fixed priority (alert,
   listening, work stages, done, focus, sleeping, idle) and owns the two timers: `done` holds for 2.6s after a reply, and Mitra

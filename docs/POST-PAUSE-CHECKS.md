@@ -342,11 +342,13 @@ Needs the app deployed with #523 (the maintainer's go-ahead).
 Needs the app deployed with #535 (the maintainer's go-ahead) and, for the destructive steps, a **throwaway Clerk account**, never the maintainer's own.
 
 - [ ] Settings > Data & Privacy shows "Your account" with Deactivate, Delete in 30 days and Delete now; `GET /api/settings/account` signed out answers 401, with a write personal access token 403. *2026-12-16: card with the three buttons; signed out 401. The 403 for a real write token was not tested.*
-- [ ] Throwaway account: Deactivate shows the gate page after a reload; Reactivate brings the app back with the data intact; its alerts and analysts were not evaluated while paused (the System event log shows no runs for it) and its token answered 401.
-- [ ] Throwaway account: "Delete in 30 days" shows the date and days left in Settings and on the gate page; Reactivate cancels it.
+- [ ] Throwaway account: Deactivate shows the gate page after a reload; Reactivate brings the app back with the data intact; its alerts and analysts were not evaluated while paused (the System event log shows no runs for it) and its token answered 401. *2026-12-16: gate page and reactivation with data intact passed; job pause and token 401 not checked.*
+- [x] Throwaway account: "Delete in 30 days" shows the date and days left in Settings and on the gate page; Reactivate cancels it. *2026-12-16: passed on production.*
 - [ ] Throwaway account: set the lifecycle record's `deleteAfter` to the past (maintainer, Neon/Mongo) and run `gh workflow run account-purge`: the response counts `purged: 1`, the user's documents are gone from every collection, and the Clerk user no longer exists.
 - [ ] Throwaway account: "Delete now" needs the typed `DELETE`, erases the data and the sign-in, and lands on the home page signed out.
 - [x] The Privacy page describes the new options. *2026-12-16: it does.*
+
+*2026-12-16: Delete now passed on production ('Account deleted: 9 documents erased'; new sign-up starts clean). #535 closed. Token 401 while paused not checked live.*
 
 ## 4ar. API docs real base URL (#537, PR #538)
 
@@ -419,8 +421,29 @@ Built and tested offline (625 Python tests). **Not deployed:** it needs the main
 - [ ] A Mitra chat turn raises the count in Settings > AI usage.
 - [ ] After a Cloud Run deploy, news scoring stops while operator AI is stopped.
 
-- [ ] #570: after a Cloud Run deploy and a screener refresh, `/screener/facets` lists many sectors.
-- [ ] #573: IPO cards show "Generated ... ago" on the brief.
-- [ ] #574: "Should I add to my position?" shows the question card.
+- [x] #570: after a Cloud Run deploy and a screener refresh, `/screener/facets` lists many sectors. *2026-12-16: 46 sectors.*
+- [x] #573: IPO cards show "Generated ... ago" on the brief.
+- [x] #574: "Should I add to my position?" shows the question card.
 - [ ] #572: after a local visit to /status, production history gains no local entries.
 - [ ] #571: the quality lens on /funds lists funds.
+
+## After the 2026-12-16 fixes are deployed (#586 to #590)
+
+- [x] #574: in a new Mitra chat, "Should I add to my position?" shows the question card.
+- [x] #573: read a newly written brief for an open IPO; it states no grey-market, subscription or odds figure. Then close #573. *2026-12-16: all three done on production (6c086c3).*
+- [ ] #588: a Mitra turn and a research turn answer; no 404 for `gemini-4-argon` in the logs.
+- [ ] #569: after 15:30 UTC on 2026-12-16 and 03:00 UTC on a weekday, both Cloud Scheduler jobs have run on schedule; then remove the GitHub `schedule:` blocks.
+- [x] #421: on /portfolio/cash, 'Put money in a fund' shows a Mutual funds slice (#591).
+
+## Faster search (#597)
+
+- [x] PASS 2026-12-16. After deploying the data service and app: `/api/search/universe` answers 200, header search shows results as you type, and no `/api/search?q=` request is made per keystroke.
+
+## Mitra orb mascot (#601, #602)
+
+Merged to `main` on 2026-12-19 and checked only on a local dev server; not yet deployed. After the next deploy (🔒 needs the maintainer's go-ahead):
+
+- [ ] The floating assistant launcher and panel header show the teal orb (not the old mint visor), and the eyes follow the pointer.
+- [ ] Mitra chat shows one orb in the header: it turns to focus while a message is being typed, listening while dictation is on (the maintainer confirmed the mic locally), and sleeping after about 2 minutes with no activity or when the tab is hidden.
+- [ ] A real reply goes thinking, then searching or working when tools run, then writing, then done for about 2.6s, then idle; a failed request (for example no AI key) shows alert and clears on the next send.
+- [ ] No console errors on `/dashboard` and `/mitra`, and `prefers-reduced-motion` leaves a still orb with no pointer tracking.
