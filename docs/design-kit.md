@@ -395,17 +395,19 @@ Mitra's face is **one component, `MitraOrb`** (`src/components/mitra/MitraOrb.ts
 | State | Reads as | Used for today |
 | --- | --- | --- |
 | `idle` | Resting, breathing, blinking | Default; floating assistant; empty AI card |
-| `focus` | Flat-topped, slightly tilted eyes, tight glow | Reserved |
+| `focus` | Flat-topped, slightly tilted eyes, tight glow | The user is composing: the message box is focused with text in it |
 | `thinking` | Looks up, glowing thought bubble | Waiting for a reply or an insight |
 | `writing` | Looks down, three typing dots inside | Reply or insight text streaming |
 | `searching` | Radar sweep across the face plus an outer ring | Web or research tools running |
-| `listening` | Leans in, strong teal ripples | Reserved (dictation) |
+| `listening` | Leans in, strong teal ripples | The dictation mic is on |
 | `working` | Squinting eyes, spinning arc | Other tools running |
-| `done` | Chunky smile, one pop and sparks | An AI insight that finished |
-| `sleeping` | Closed lids, rising "z" | Reserved |
-| `alert` | Same character in amber, wide eyes, thin pulse ring | A failed request. The only place amber appears on the mascot |
+| `done` | Chunky smile, one pop and sparks | A reply just finished (holds about 2.6s, then settles to `idle`) |
+| `sleeping` | Closed lids, rising "z" | No pointer, key or touch for 2 minutes, or the tab is hidden; any activity wakes it |
+| `alert` | Same character in amber, wide eyes, thin pulse ring | The last request failed (it clears on the next send). The only place amber appears on the mascot |
 
-**Choosing a pose.** Never pick one ad hoc. Use `orbStateForStage` / `orbStateForChat` (chat, from the reply's activity stage) or `orbStateForInsight` (AI cards). A new surface that needs a new meaning adds a mapper there, with a test.
+**Choosing a pose.** Never pick one ad hoc. A conversation takes its pose from `useMitraPresence`, which feeds `presenceState` with what it knows (the reply's activity stage, a failure, the mic, whether the user is composing) and owns the two timers (the `done` hold, and sleep). The priority is alert, listening, the work stages, done, focus, sleeping, idle. Per-reply avatars use `orbStateForChat`, AI cards `orbStateForInsight`. A new surface that needs a new meaning extends `orbState.ts`, with a test.
+
+**Where it shows.** Mitra chat has one always-visible orb in the page header that follows the whole conversation (so every pose is reachable, not only the ones a message avatar can show); each assistant message also carries its own avatar for the reply it belongs to. The floating assistant's panel header uses the same hook, and its launcher rests and sleeps.
 
 **Sizes.** 26-30px beside text (headers, chat avatar), 44px launcher, 76px as the hero of an empty card. Below 28px the glow, grain and shading are dropped for a crisp edge; do not go under 16px.
 

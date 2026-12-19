@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Mitra has a new face: a soft teal orb that shows what it is doing (thinking, searching the web, using a tool, writing, done, or a warning when something failed) and whose eyes follow your cursor. It looks the same in the floating assistant and in the chat. (#601)
+- Mitra has a new face: a soft teal orb that shows what it is doing (thinking, searching the web, using a tool, writing, done, or a warning when something failed) and whose eyes follow your cursor; it also reacts to you, getting focused while you type, listening while you dictate, celebrating a finished reply, showing a warning when a request fails, and falling asleep when you are away. It looks the same in the floating assistant and in the chat. (#601)
 - The cash page has a "Show in allocation" switch to leave cash out of the allocation chart. (#413)
 - The what-if tool can put money into a mutual fund, shown as its own slice because the fund's sectors are not known. (#421)
 - A cost dashboard for the operator at /system/costs, with kill switches for operator AI, emails and scheduled jobs, daily limits, free-tier room and estimated cost from your own token rates; Settings now shows each user their own model usage. (#577)

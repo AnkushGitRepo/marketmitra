@@ -31,6 +31,9 @@ own version, and a change to the character must be one edit.
 - The floating assistant (launcher and panel header) and the chat (message avatar and typing placeholder) changed look together.
   `InsightCard` was moved to the orb too, but is not mounted on any page today, so nothing visible changed there.
 - The old "react harder on card hover" behaviour is gone; the orb reacts to the pointer wherever it is instead.
-- `listening` and `focus` exist but nothing sends them yet. Dictation and focus mode can adopt them without new art.
+- Every pose has a real trigger. `useMitraPresence` turns a conversation's signals into one pose by a fixed priority (alert,
+  listening, work stages, done, focus, sleeping, idle) and owns the two timers: `done` holds for 2.6s after a reply, and Mitra
+  sleeps after 2 minutes without pointer, key or touch (or at once when the tab is hidden). Mitra chat shows it as one orb in
+  the page header, because a message avatar scrolls away and can only ever show its own reply.
 - Ten looping poses are a deliberate exception to the "no auto-playing loops on data screens" motion rule in the design kit,
   limited to the mascot itself (design kit §8.14).
