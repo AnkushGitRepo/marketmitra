@@ -1,3 +1,9 @@
+// POST /api/insights/stock — a longer, neutral prose read of one company, for API consumers.
+//
+// No page calls this on purpose. The stock page's "Longer AI read" was dropped in #152 because it repeated the brief's numbers
+// and cost a second model call (ADR 0056); the page uses `POST /api/insights/stock-brief` instead. The route stays because it is
+// documented in public/openapi.json (docs/api-surface.md). It is not an MCP tool, and Mitra chat cannot reach it (chat only
+// issues GETs, ADR 0036). Do not delete it as "unused": that would be a breaking API change.
 import { NextResponse } from 'next/server';
 import { withRateLimit } from '@/lib/rateLimit';
 import { z } from 'zod';

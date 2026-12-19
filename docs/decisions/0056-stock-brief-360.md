@@ -44,3 +44,4 @@ The separate collapsed "Longer AI read" is gone from the stock page: it repeated
 - Figures in point text are bold; the data gaps our free data cannot fill (concall commentary, management and board profiles, pledged shares, analyst reports, 5-year median multiples) are listed rather than implied to be ingested.
 - The brief is cached per user, symbol and input for **24 hours** (was 12), so reopening the page never calls the model.
 
+**Clarification (2026-12-19, #605):** the amendment above says `POST /api/insights/stock` "stays for API and MCP consumers". It is a documented REST endpoint (`public/openapi.json`, `docs/api-surface.md`), but the MCP layer (`src/lib/mcp/tools.ts`) has no tool for it and Mitra chat cannot call it (GET-only, ADR 0036). So it is REST-only. The decision to keep it stands.
