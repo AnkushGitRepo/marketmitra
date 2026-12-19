@@ -5,7 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Composer, type ComposerHandle } from './Composer';
+import { Composer, type ComposerHandle, type ComposerPresence } from './Composer';
+import type { MitraOrbState } from '@/components/mitra/orbState';
+import { useMitraPresence } from '@/components/mitra/useMitraPresence';
+import { isCardToolPart } from '@/lib/ai/a2uiToolTypes';
+import { stageOf, type ActivityStage } from '@/lib/mitra-chat/toolActivity';
 import { EmptyState } from './EmptyState';
 import type { ChatContextState } from './useChatContext';
 import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
@@ -38,6 +42,8 @@ interface ChatThreadProps {
   readonly injectedCommand?: { readonly command: string; readonly nonce: number } | null;
   readonly onOpenSkillsVault: () => void;
   readonly onSkillsRefresh: () => void;
+  /** Mitra's current pose for the whole conversation, for the always-visible mascot in the page header. */
+  readonly onOrbState?: (state: MitraOrbState) => void;
 }
 
 function readStoredModelSelection(): string {
@@ -62,6 +68,7 @@ export function ChatThread({
   injectedCommand,
   onOpenSkillsVault,
   onSkillsRefresh,
+  onOrbState,
 }: ChatThreadProps) {
   // The id can appear mid-thread (a new chat creates its conversation on first send/attach),
   // so it lives on the session state object read at request time rather than in the URL.
@@ -138,6 +145,22 @@ export function ChatThread({
     },
   });
   const busy = status === 'submitted' || status === 'streaming';
+
+  // The mascot's pose for this conversation: what Mitra is doing, whether the user is typing or dictating,
+  // a failure, the moment a reply finishes, and sleep when left alone.
+  const [compose, setCompose] = useState<ComposerPresence>({ composing: false, listening: false });
+  const lastMessage = messages.at(-1);
+  const stage: ActivityStage | null = !busy
+    ? null
+    : lastMessage?.role === 'assistant'
+      ? stageOf(lastMessage.parts, isCardToolPart)
+      : 'thinking';
+  const orbState = useMitraPresence({ stage, failed: error != null, listening: compose.listening, composing: compose.composing });
+  useEffect(() => {
+    onOrbState?.(orbState);
+  }, [orbState, onOrbState]);
+  useEffect(() => () => onOrbState?.('idle'), [onOrbState]);
+
   const router = useRouter();
   // A button on the notes card: Open goes to the note; Ask sends the question, but not while Mitra is already answering.
   const onCardAction = useCallback(
@@ -397,6 +420,7 @@ export function ChatThread({
         ensureConversation={ensureConversation}
         onSend={(t, f) => void send(t, f)}
         onStop={stop}
+        onPresenceChange={setCompose}
       />
       <p className={styles.disclaimer}>Mitra synthesises data; it is not investment advice.</p>
     </section>

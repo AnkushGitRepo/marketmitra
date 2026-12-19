@@ -33,6 +33,15 @@
   border-bottom: 1px solid var(--app-border-soft);
 }
 
+.barOrb {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+}
+
 .barTitle {
   min-width: 0;
   flex: 1;

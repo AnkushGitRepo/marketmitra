@@ -7,6 +7,9 @@ import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { usePageContext } from '@/lib/dashboard/PageContext';
 import { MitraOrb } from '@/components/mitra/MitraOrb';
+import { useMitraPresence } from '@/components/mitra/useMitraPresence';
+import { isCardToolPart } from '@/lib/ai/a2uiToolTypes';
+import { stageOf } from '@/lib/mitra-chat/toolActivity';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ImportPreviewCard } from './ImportPreviewCard';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
@@ -92,13 +95,15 @@ function parseErrorBody(error: Error): { error?: string; hint?: string } | null 
 // prompts and the placeholder, and each message carries its own page context.
 export function AiWidget({ section }: { section: Section }) {
   const [open, setOpen] = useState(false);
+  // Closed or open, the launcher rests, and falls asleep when the page is left alone.
+  const launcherState = useMitraPresence({ stage: null, failed: false, listening: false, composing: false });
 
   return (
     <div className={styles.wrap}>
       {open && <AiPanelBody section={section} onClose={() => setOpen(false)} />}
 
       <button onClick={() => setOpen((o) => !o)} className={styles.launcher} type="button" aria-label="Toggle Mitra assistant">
-        <MitraOrb state="idle" size={44} />
+        <MitraOrb state={launcherState} size={44} />
       </button>
     </div>
   );
@@ -133,6 +138,15 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
     },
   });
   const busy = status === 'submitted' || status === 'streaming';
+
+  // The panel header's pose: what Mitra is doing, a failure, the moment a reply lands, the user typing, or sleep.
+  const lastMessage = messages.at(-1);
+  const orbState = useMitraPresence({
+    stage: !busy ? null : lastMessage?.role === 'assistant' ? stageOf(lastMessage.parts, isCardToolPart) : 'thinking',
+    failed: errorText !== null && !busy,
+    listening: false,
+    composing: draft.trim().length > 0,
+  });
 
   // Whether an AI provider key is configured — controls the composer hint.
   useEffect(() => {
@@ -238,7 +252,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
       <div className={styles.panelContent}>
         <div className={styles.panelHeader}>
           <div className={styles.mitraBrand}>
-            <MitraOrb state={busy ? 'thinking' : 'idle'} size={26} />
+            <MitraOrb state={orbState} size={26} />
             <span className={styles.mitraName}>Mitra</span>
           </div>
           <div className={styles.headerActions}>

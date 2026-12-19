@@ -32,6 +32,12 @@ export interface ComposerHandle {
   readonly focus: () => void;
 }
 
+/** What the user is doing in the composer, as far as the mascot cares. */
+export interface ComposerPresence {
+  readonly composing: boolean;
+  readonly listening: boolean;
+}
+
 interface ComposerProps {
   readonly ref?: Ref<ComposerHandle>;
   /** Enter sends (default) or, when false, Cmd/Ctrl+Enter sends and Enter adds a new line. */
@@ -50,6 +56,8 @@ interface ComposerProps {
   readonly ensureConversation: () => Promise<string>;
   readonly onSend: (text: string, files: readonly UploadedFile[]) => void;
   readonly onStop: () => void;
+  /** Tells the thread when the user is composing (box focused, text in it) or dictating, for Mitra's mascot. */
+  readonly onPresenceChange?: (presence: ComposerPresence) => void;
 }
 
 export function Composer({
@@ -68,8 +76,10 @@ export function Composer({
   ensureConversation,
   onSend,
   onStop,
+  onPresenceChange,
 }: ComposerProps) {
   const [draft, setDraft] = useState('');
+  const [focused, setFocused] = useState(false);
   const [pending, setPending] = useState<readonly Pending[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [slashDismissed, setSlashDismissed] = useState(false);
@@ -150,6 +160,12 @@ export function Composer({
   const ready = pending.filter((p): p is Extract<Pending, { status: 'ready' }> => p.status === 'ready');
   const uploading = pending.some((p) => p.status === 'uploading');
   const canSend = !disabled && !busy && !uploading && (draft.trim().length > 0 || ready.length > 0);
+
+  const composing = focused && draft.trim().length > 0;
+  const listening = dictation.listening;
+  useEffect(() => {
+    onPresenceChange?.({ composing, listening });
+  }, [composing, listening, onPresenceChange]);
 
   useImperativeHandle(
     ref,
@@ -300,6 +316,8 @@ export function Composer({
           }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           rows={1}
           maxLength={MAX_MESSAGE_CHARS}
           placeholder="Ask about a stock, your portfolio, or type / for skills…"
