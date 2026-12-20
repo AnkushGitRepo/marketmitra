@@ -23,8 +23,8 @@ IPO pages but slowest, LangSearch weakest.
 - **Search:** providers in order (default TinyFish, Tavily, Firecrawl, LangSearch; `WEB_SEARCH_ORDER`), then the keyless path. **Reading:** our own plain fetch first;
   providers (default TinyFish, Tavily, Firecrawl; `WEB_PAGE_ORDER`) only when it was refused (401/403/406/429/451/5xx), found no text (JavaScript page, scanned PDF) or
   almost none (a block page); never for a 404. One provider at a time, never in parallel, so a call spends credits at one provider.
-- **Running out is read from the provider's answer, not a local count** (Vercel instances do not share memory): 402/432/433 or a quota message means *exhausted* (rested 24 h, or its
-  `Retry-After`, then one call probes again, because providers reset on their own billing day); a plain 429 means *rate limited* (rested 60 s or its `Retry-After`; this is Firecrawl's
+- **Running out is read from the provider's answer, not a local count** (Vercel instances do not share memory): 402/432/433 or a message about credits, a quota or a daily allowance means *exhausted* (rested 24 h, or its
+  `Retry-After`, then one call probes again, because Tavily and Firecrawl reset on their own billing day; TinyFish and LangSearch reset daily at 00:00 UTC, so they rest until then); a plain 429 means *rate limited* (rested 60 s or its `Retry-After`; this is Firecrawl's
   free 10 requests a minute); 401/403 means our key was refused (rested 6 h); a timeout, 5xx or unreadable answer only moves that call on. A soft monthly counter rests Tavily and
   Firecrawl at 950 credits so we stop just before the hard limit; it only adds to the provider's signal.
 - A good answer with **nothing useful** (no results, or a page under 500 characters) counts as a failure and moves on, because a 402-character page from a news site is not a read.
@@ -45,5 +45,6 @@ IPO pages but slowest, LangSearch weakest.
 - Queries and the addresses to read are sent to third parties (TinyFish, Tavily, Firecrawl, LangSearch). The agent is already told to search public names only; this is stated in
   `docs/data-sources.md`. The research agent shares the same quota.
 - The free quotas are shared by every hosted user, which is why there is a per-user cap and why the chain ends at the keyless path.
-- TinyFish's free terms could not be confirmed from an official page; the chain is why it is not a single point of failure. The maintainer should confirm each plan stays free.
+- The free terms are confirmed on each service's own pages (see `data-sources.md`): TinyFish Hobby (search and fetch free, daily allowance), Tavily Researcher (1,000 credits a month), Firecrawl Free (1,000 credits, no pay-as-you-go), LangSearch Free (daily token allowance). Tavily's pay-as-you-go and TinyFish's Builder wallet are opt-in plans that bill, so those accounts must stay on their free plans. The chain still keeps any one service from being a single point of failure.
+- TinyFish's terms let it use inputs and outputs to improve its own models, so queries sent to it may be used that way.
 - Adding the four keys to Vercel production is a maintainer action; until then the hosted site behaves as before.
