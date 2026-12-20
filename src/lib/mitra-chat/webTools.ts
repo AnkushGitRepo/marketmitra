@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { CHAT_WEB_BUDGET } from './limits';
 import { untrusted } from '@/lib/ai/untrusted';
 import { ipoPageCandidates, slugifyCompany } from '@/lib/ai/research/ipoPages';
-import { createWebTools, LIVE_WEB_DEPS, type SearchBudget, type WebToolDeps } from '@/lib/ai/research/webTools';
+import { createWebTools, liveWebDeps, type SearchBudget, type WebToolDeps } from '@/lib/ai/research/webTools';
 
 export { CHAT_WEB_BUDGET };
 
@@ -45,22 +45,36 @@ export function urlsIn(text: string): string[] {
 export interface ChatWebOptions {
   /** What the user wrote this turn: an address in it may be opened. */
   readonly userText: string;
+  /** The signed-in user, so provider calls count toward their daily share (#607). */
+  readonly userId?: string | null;
   readonly deps?: WebToolDeps;
   readonly budget?: SearchBudget;
 }
 
 /** `web_search` and `fetch_page` for one reply. The returned set is built fresh for each request, so the budget and the allowed addresses are this reply's. */
-export function buildChatWebTools({ userText, deps = LIVE_WEB_DEPS, budget = CHAT_WEB_BUDGET }: ChatWebOptions): ToolSet {
+export function buildChatWebTools({ userText, userId = null, deps = liveWebDeps(userId), budget = CHAT_WEB_BUDGET }: ChatWebOptions): ToolSet {
   const allowed = new Set(urlsIn(userText));
+  const allow = (hits: readonly { url: string }[]): void => {
+    for (const h of hits) {
+      const n = normalizeUrl(h.url);
+      if (n) allowed.add(n);
+    }
+  };
+  const { searchDetailed } = deps;
   const guarded: WebToolDeps = {
     search: async (query) => {
       const hits = await deps.search(query);
-      for (const h of hits) {
-        const n = normalizeUrl(h.url);
-        if (n) allowed.add(n);
-      }
+      allow(hits);
       return hits;
     },
+    // Whatever a provider finds may be opened later in this reply, exactly like a keyless result; an address the model makes up still may not.
+    searchDetailed: searchDetailed
+      ? async (query) => {
+          const found = await searchDetailed(query);
+          allow(found.hits);
+          return found;
+        }
+      : undefined,
     fetchPage: async (url, maxChars) => {
       const n = normalizeUrl(url);
       if (!n || !allowed.has(n)) return { ok: false, reason: 'that address did not come from a search result or from the user, so it was not opened' };

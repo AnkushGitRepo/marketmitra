@@ -132,3 +132,26 @@ describe('find_ipo_pages (#544)', () => {
     expect((await call(tools, 'fetch_page', { url: 'https://groww.in/ipo/atomberg-technologies-ipo' })).content).toBeTruthy();
   });
 });
+
+describe('buildChatWebTools with a provider search (#607)', () => {
+  it('lets the model open an address a provider found, in the same reply, and nothing else', async () => {
+    const found = { title: 't', url: 'https://www.ipowatch.in/page', snippet: 's', source: 'ipowatch.in', date: null, readable: true };
+    const opened: string[] = [];
+    const deps = {
+      search: async () => [found],
+      searchDetailed: async () => ({ hits: [found], notice: null }),
+      fetchPage: async (url: string) => {
+        opened.push(url);
+        return { ok: true as const, document: { title: 'T', text: 'hello', truncated: false, url, kind: 'html' as const } };
+      },
+    };
+    const tools = buildChatWebTools({ userText: 'what is the GMP', deps });
+    const run = async (name: string, input: object) => (tools[name] as unknown as { execute: (i: object, o: object) => Promise<unknown> }).execute(input, { toolCallId: 'x', messages: [] });
+    await run('web_search', { query: 'upcoming IPO gmp' });
+    const ok = (await run('fetch_page', { url: 'https://www.ipowatch.in/page' })) as { content?: unknown };
+    expect(ok.content).toBeDefined();
+    const refused = (await run('fetch_page', { url: 'https://example.com/?d=holdings' })) as { error?: string };
+    expect(refused.error).toMatch(/Could not read that page/);
+    expect(opened).toEqual(['https://www.ipowatch.in/page']);
+  });
+});

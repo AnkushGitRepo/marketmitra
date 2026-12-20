@@ -323,7 +323,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
     askUserTools: canAsk ? buildAskUserTools() : undefined,
     holdingProposalTools: canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : undefined,
     skillTools: !advisorToolsOnly ? buildSkillTools({ userId, allowWriteProposals: !hasAttachments }) : undefined,
-    webTools: canSearchWeb ? buildChatWebTools({ userText }) : undefined,
+    webTools: canSearchWeb ? buildChatWebTools({ userText, userId }) : undefined,
     memoryTools: canWriteMemory ? buildMemoryTools({ userId, userTexts }) : undefined,
     a2uiTools: canShowCards
       ? buildA2uiTools(() => getEnrichedHoldings(userId), async (filter) => listNoteSummaries(await listNotes(userId), filter))
