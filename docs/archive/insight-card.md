@@ -32,7 +32,8 @@ Phase 8 part 2.
 ## What was left alone
 
 The `/api/insights/*` routes stay. They are documented in `public/openapi.json` for agent consumers. `POST /api/insights/stock`
-currently has no UI caller (the stock page uses `stock-brief`); nobody has decided whether to remove it.
+has no UI caller (the stock page uses `stock-brief`), and that is deliberate: ADR 0056 (#152) decided to keep it as a REST
+endpoint, so it was checked in #605 and kept, now with a comment in the route and an entry in `docs/api-surface.md`.
 
 ## Getting it back
 
