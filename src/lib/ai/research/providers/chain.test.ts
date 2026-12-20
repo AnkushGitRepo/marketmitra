@@ -153,6 +153,13 @@ describe('runChain', () => {
     expect(r.attempts.at(-1)).toEqual({ provider: null, outcome: 'deadline' });
   });
 
+  it('tells onEvent when the soft cap rests a provider, without counting it as a failed attempt', async () => {
+    const events: unknown[] = [];
+    const r = await runChain([cand('tavily', async () => ok('A', 2))], useful, options({ softCaps: { tavily: 2 }, onEvent: (e) => events.push(e) }));
+    expect(r.attempts).toEqual([{ provider: 'tavily', outcome: 'ok' }]);
+    expect(events).toEqual([{ provider: 'tavily', outcome: 'soft_cap' }]);
+  });
+
   it('reports every non-ok outcome to onEvent without any query or address', async () => {
     const events: unknown[] = [];
     await runChain([cand('tinyfish', async () => fail('exhausted')), cand('tavily', async () => ok('B'))], useful, options({ onEvent: (e) => events.push(e) }));

@@ -38,6 +38,8 @@ IPO pages but slowest, LangSearch weakest.
   added the same way), the per-reply budget, and the fencing of all returned text as untrusted. Provider text is size-capped; keys are only ever request headers and are never logged;
   events record the provider and outcome only, never the query or an address.
 
+- **Told, not silent:** a provider running out, hitting a rate limit, reaching its soft cap or refusing our key is written to the `/system` Logs feed on the hosted site (`source: web-access`; elsewhere to the server console, so a local run never writes to the shared database). The message names the provider and the outcome only, never a query, an address, a user or a key. Routine skips and empty answers stay quiet.
+
 ## Consequences
 
 - Queries and the addresses to read are sent to third parties (TinyFish, Tavily, Firecrawl, LangSearch). The agent is already told to search public names only; this is stated in

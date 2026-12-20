@@ -22,7 +22,7 @@ export interface Candidate<T> {
   readonly call: (signal: AbortSignal) => Promise<ProviderResult<T>>;
 }
 
-export type AttemptOutcome = 'ok' | FailureKind | 'resting' | 'user_cap' | 'deadline';
+export type AttemptOutcome = 'ok' | FailureKind | 'resting' | 'user_cap' | 'deadline' | 'soft_cap';
 export interface Attempt {
   readonly provider: ProviderId | null;
   readonly outcome: AttemptOutcome;
@@ -103,7 +103,10 @@ export async function runChain<T>(candidates: readonly Candidate<T>[], isUseful:
     // The call was answered and spent credits whether or not the answer was any use.
     const total = await options.store.addCredits(candidate.id, result.credits, options.now());
     const cap = options.softCaps[candidate.id];
-    if (cap !== undefined && total >= cap) await options.store.rest(candidate.id, nextMonthStart(options.now()), 'soft_cap');
+    if (cap !== undefined && total >= cap) {
+      await options.store.rest(candidate.id, nextMonthStart(options.now()), 'soft_cap');
+      options.onEvent?.({ provider: candidate.id, outcome: 'soft_cap' }); // told, but not an attempt: this call was answered
+    }
 
     if (!isUseful(result.value)) {
       note({ provider: candidate.id, outcome: 'empty' });

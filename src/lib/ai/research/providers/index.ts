@@ -19,6 +19,7 @@ import { createFirecrawlPage, createFirecrawlSearch } from './firecrawl';
 import { createLangSearch } from './langsearch';
 import { createTavilyPage, createTavilySearch } from './tavily';
 import { createTinyFishPage, createTinyFishSearch } from './tinyfish';
+import { reportProviderEvent } from './events';
 import { isNoProviderHost, NO_PROVIDER_REASON } from './hosts';
 import type { Fetch } from './http';
 import type { HealthStore } from './health';
@@ -105,7 +106,7 @@ export function createLiveWebDeps(options: LiveWebOptions): WebToolDeps & { sear
   const searchProviders = options.providers?.search ?? buildSearch(env, f);
   const pageProviders = options.providers?.page ?? buildPage(env, f);
   const chain = (kind: 'search' | 'page') =>
-    chainOptions({ env, userId: options.userId ?? null, store: options.store, now: options.now, kind, onEvent: (a) => options.onEvent?.({ provider: a.provider, outcome: a.outcome, kind }) });
+    chainOptions({ env, userId: options.userId ?? null, store: options.store, now: options.now, kind, onEvent: (a) => (options.onEvent ? options.onEvent({ provider: a.provider, outcome: a.outcome, kind }) : reportProviderEvent(a)) });
 
   async function searchDetailed(query: string): Promise<SearchOutcome> {
     if (searchProviders.length === 0) return { hits: await options.keyless.search(query), notice: null };
