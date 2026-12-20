@@ -9,7 +9,7 @@
 //   - The soft counter rests a provider just before its known monthly limit; the provider's own answer stays the real signal.
 
 import type { HealthStore, RestReason } from './health';
-import { nextMonthStart } from './health';
+import { nextDayStart, nextMonthStart } from './health';
 import type { FailureKind, ProviderId, ProviderResult } from './types';
 
 const HOUR_MS = 3_600_000;
@@ -35,6 +35,8 @@ export interface ChainOptions {
   readonly userId: string | null;
   /** Provider calls one user may make per day; 0 turns the cap off. */
   readonly userDailyCap: number;
+  /** Providers whose free allowance resets at 00:00 UTC every day: when one is spent it rests until then, not for a flat 24 hours. */
+  readonly dailyReset?: ReadonlySet<ProviderId>;
   /** Credits after which a provider is rested until the next month (a little under its real limit); absent means no soft cap. */
   readonly softCaps: Readonly<Partial<Record<ProviderId, number>>>;
   readonly deadlineMs: number;
@@ -49,10 +51,15 @@ export interface ChainResult<T> {
   readonly attempts: readonly Attempt[];
 }
 
-function restFor(kind: FailureKind, retryAfterMs: number | undefined): { ms: number; reason: RestReason } | null {
-  if (kind === 'exhausted') return { ms: retryAfterMs ?? EXHAUSTED_REST_MS, reason: 'exhausted' };
-  if (kind === 'rate_limited') return { ms: retryAfterMs ?? RATE_LIMITED_REST_MS, reason: 'rate_limited' };
-  if (kind === 'bad_key') return { ms: BAD_KEY_REST_MS, reason: 'bad_key' };
+/** Until when a failed provider is left alone, and why; null when nothing should be remembered. */
+function restFor(kind: FailureKind, retryAfterMs: number | undefined, id: ProviderId, options: ChainOptions): { until: number; reason: RestReason } | null {
+  const now = options.now();
+  if (kind === 'exhausted') {
+    if (retryAfterMs === undefined && options.dailyReset?.has(id)) return { until: nextDayStart(now), reason: 'exhausted' };
+    return { until: now + (retryAfterMs ?? EXHAUSTED_REST_MS), reason: 'exhausted' };
+  }
+  if (kind === 'rate_limited') return { until: now + (retryAfterMs ?? RATE_LIMITED_REST_MS), reason: 'rate_limited' };
+  if (kind === 'bad_key') return { until: now + BAD_KEY_REST_MS, reason: 'bad_key' };
   return null;
 }
 
@@ -95,8 +102,8 @@ export async function runChain<T>(candidates: readonly Candidate<T>[], isUseful:
 
     if (!result.ok) {
       note({ provider: candidate.id, outcome: result.failure.kind });
-      const rest = restFor(result.failure.kind, result.failure.retryAfterMs);
-      if (rest) await options.store.rest(candidate.id, options.now() + rest.ms, rest.reason);
+      const rest = restFor(result.failure.kind, result.failure.retryAfterMs, candidate.id, options);
+      if (rest) await options.store.rest(candidate.id, rest.until, rest.reason);
       continue;
     }
 

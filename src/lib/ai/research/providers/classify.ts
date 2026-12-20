@@ -4,7 +4,8 @@
 import type { ProviderFailure } from './types';
 
 const ONE_HOUR_MS = 3_600_000;
-const QUOTA_WORDS = /credit|quota|usage limit|plan('|’)?s? (set )?(usage )?limit|monthly|exceeded your|insufficient/i;
+// Credits, a quota, a month, or a daily allowance (TinyFish: `free_allowance_exhausted`; LangSearch: "daily token allowance"). A per-minute limit says none of these.
+const QUOTA_WORDS = /credit|quota|usage limit|plan('|’)?s? (set )?(usage )?limit|monthly|exceeded your|insufficient|allowance|exhausted|daily/i;
 
 /** A `Retry-After` header as milliseconds: seconds, or an HTTP date. Null when absent or unreadable. */
 export function parseRetryAfter(value: string | null, now: number): number | null {

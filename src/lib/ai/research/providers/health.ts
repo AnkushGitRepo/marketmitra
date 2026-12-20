@@ -29,6 +29,11 @@ export const monthKey = (now: number): string => {
 };
 export const dayKey = (now: number): string => new Date(now).toISOString().slice(0, 10);
 /** The first moment of the next calendar month (UTC). Providers reset on their own billing day, so this is only the soft counter's edge. */
+/** The next 00:00 UTC. TinyFish's and LangSearch's free allowances reset then, not 24 hours after the first call. */
+export const nextDayStart = (now: number): number => {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+};
 export const nextMonthStart = (now: number): number => {
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);

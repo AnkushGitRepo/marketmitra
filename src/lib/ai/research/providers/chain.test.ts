@@ -48,6 +48,18 @@ describe('runChain', () => {
     expect((await runChain([a, b], useful, options({ store, clock }))).provider).toBe('tinyfish');
   });
 
+  it('rests a spent daily-allowance provider until 00:00 UTC, and a monthly one for 24 hours', async () => {
+    const store = createMemoryStore();
+    const o = options({ store, dailyReset: new Set<ProviderId>(['tinyfish']) });
+    await runChain([cand('tinyfish', async () => fail('exhausted')), cand('tavily', async () => fail('exhausted'))], useful, o);
+    expect((await store.state('tinyfish')).restingUntil).toBe(Date.UTC(2026, 11, 21)); // T0 is 2026-12-20 10:00 UTC
+    expect((await store.state('tavily')).restingUntil).toBe(T0 + EXHAUSTED_REST_MS);
+  });
+  it('still honours a Retry-After from a daily-allowance provider', async () => {
+    const store = createMemoryStore();
+    await runChain([cand('tinyfish', async () => fail('exhausted', 3_600_000))], useful, options({ store, dailyReset: new Set<ProviderId>(['tinyfish']) }));
+    expect((await store.state('tinyfish')).restingUntil).toBe(T0 + 3_600_000);
+  });
   it('uses the provider’s Retry-After for the rest, and a short default for a rate limit', async () => {
     const store = createMemoryStore();
     await runChain([cand('firecrawl', async () => fail('rate_limited', 12_000))], useful, options({ store }));

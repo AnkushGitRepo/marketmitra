@@ -3,7 +3,7 @@
 
 import { isHosted } from '@/lib/deployment-mode';
 import type { Attempt, ChainOptions } from './chain';
-import { PAGE_CALL_MS, PAGE_DEADLINE_MS, SEARCH_CALL_MS, SEARCH_DEADLINE_MS, SOFT_CAPS, userDailyCap, type Env } from './config';
+import { DAILY_RESET_PROVIDERS, PAGE_CALL_MS, PAGE_DEADLINE_MS, SEARCH_CALL_MS, SEARCH_DEADLINE_MS, SOFT_CAPS, userDailyCap, type Env } from './config';
 import { processStore, type HealthStore } from './health';
 
 let hostedStore: HealthStore | null = null;
@@ -42,6 +42,7 @@ export function chainOptions({ env, userId, store, now, kind, onEvent }: Input):
     userId,
     userDailyCap: userDailyCap(env),
     softCaps: SOFT_CAPS,
+    dailyReset: DAILY_RESET_PROVIDERS,
     deadlineMs: kind === 'search' ? SEARCH_DEADLINE_MS : PAGE_DEADLINE_MS,
     perCallMs: kind === 'search' ? SEARCH_CALL_MS : PAGE_CALL_MS,
     onEvent,

@@ -22,6 +22,13 @@ describe('classifyStatus', () => {
     expect(classifyStatus(429, null, 'You have run out of credits', NOW)?.kind).toBe('exhausted');
     expect(classifyStatus(429, null, 'Monthly quota reached', NOW)?.kind).toBe('exhausted');
   });
+  it('treats a spent daily allowance as exhausted, but a per-minute limit as a rate limit', () => {
+    // TinyFish: `details.reason` is free_allowance_exhausted for the daily allowance, `details.limit` for the per-minute limit
+    expect(classifyStatus(429, null, '{"error":{"code":"RATE_LIMIT_EXCEEDED","details":{"reason":"free_allowance_exhausted"}}}', NOW)?.kind).toBe('exhausted');
+    expect(classifyStatus(429, '20', '{"error":{"code":"RATE_LIMIT_EXCEEDED","details":{"limit":"30 requests per minute"}}}', NOW)).toEqual({ kind: 'rate_limited', retryAfterMs: 20_000 });
+    // LangSearch: "Rate or daily token allowance exceeded"
+    expect(classifyStatus(429, null, 'Daily token allowance exceeded', NOW)?.kind).toBe('exhausted');
+  });
   it('treats a 429 asking us to wait an hour or more as exhausted', () => {
     expect(classifyStatus(429, '86400', '', NOW)).toEqual({ kind: 'exhausted', retryAfterMs: 86_400_000 });
   });

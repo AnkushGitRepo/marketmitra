@@ -21,6 +21,9 @@ export const DEFAULT_PAGE_ORDER: readonly ProviderId[] = ['tinyfish', 'tavily', 
 /** Credits at which a provider is rested until next month: a little under its real free allowance (Tavily and Firecrawl: 1,000). */
 export const SOFT_CAPS: Readonly<Partial<Record<ProviderId, number>>> = { tavily: 950, firecrawl: 950 };
 
+/** Free allowances that reset at 00:00 UTC every day (TinyFish Search/Fetch on Hobby, LangSearch's daily token allowance). Tavily and Firecrawl reset on a billing day we cannot know. */
+export const DAILY_RESET_PROVIDERS: ReadonlySet<ProviderId> = new Set<ProviderId>(['tinyfish', 'langsearch']);
+
 export const DEFAULT_USER_DAILY_CAP = 30;
 export const SEARCH_DEADLINE_MS = 25_000;
 export const PAGE_DEADLINE_MS = 45_000;
