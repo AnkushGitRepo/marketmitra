@@ -55,6 +55,8 @@ export const ERASABLE_COLLECTIONS: readonly string[] = [
   'welcomeEmails',
   // Usage counters (the operator's rows carry userId 'operator' and are never matched by a user's erase)
   'costDaily',
+  // The user's daily count of web-search service calls (#607, ADR 0111); the rows also expire by themselves after 3 days
+  'web_provider_user_usage',
 ];
 
 /** Collections that hold no per-user documents, each with the reason it is left alone. */
@@ -62,6 +64,7 @@ export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
   costControls: 'One document of deployment-wide kill switches, limits and token rates.',
   systemEvents: 'Operational event log (30-day TTL); lines carry counts and source names, never user content.',
   systemUptimeDays: 'Public uptime history for the whole deployment, not tied to any user.',
+  web_provider_state: 'Which web-search services are resting and the credits used this month, for the whole deployment (45-day TTL on the counters); holds no user id.',
   accountLifecycle: 'The record of a deactivation or pending deletion. It must outlive the data erase so a failed sign-in deletion can be retried; the account service removes it last.',
 };
 
