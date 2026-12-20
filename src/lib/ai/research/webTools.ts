@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { untrusted, wrapUntrusted } from '../untrusted';
 import { fetchDocument, USER_AGENT, type FetchResult } from './fetchDocument';
 import { dedupeHits, hostOf, parseDuckDuckGo, parseGoogleNews, type SearchHit } from './searchHits';
+import { createLiveWebDeps } from './providers';
 
 export interface SearchBudget {
   readonly maxSearches: number;
@@ -26,6 +27,8 @@ export interface ToolCallRecord {
 
 export interface WebToolDeps {
   readonly search: (query: string) => Promise<SearchHit[]>;
+  /** Like `search`, plus a notice for the model when the better services could not answer (#607). Preferred over `search` when present. */
+  readonly searchDetailed?: (query: string) => Promise<{ readonly hits: SearchHit[]; readonly notice: string | null }>;
   readonly fetchPage: (url: string, maxChars: number) => Promise<FetchResult>;
 }
 
@@ -61,8 +64,10 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
         }
         searches += 1;
         let hits: SearchHit[];
+        let notice: string | null = null;
         try {
-          hits = await deps.search(query);
+          if (deps.searchDetailed) ({ hits, notice } = await deps.searchDetailed(query));
+          else hits = await deps.search(query);
         } catch {
           calls.push({ tool: 'web_search', input: query, ok: false, note: 'search failed' });
           return { error: 'The search service could not be reached. Try a different query, or continue with what you have.' };
@@ -74,11 +79,16 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
           openable,
           searches_left: budget.maxSearches - searches,
           note:
-            hits.length === 0
-              ? 'No results. Try different words.'
-              : openable === 0
-                ? 'None of these can be opened (headlines only). Do not search again for the same fact: use any tool you have that finds pages, or tell the user plainly and ask them to paste a link, which can be opened.'
-                : undefined,
+            [
+              notice,
+              hits.length === 0
+                ? 'No results. Try different words.'
+                : openable === 0
+                  ? 'None of these can be opened (headlines only). Do not search again for the same fact: use any tool you have that finds pages, or tell the user plainly and ask them to paste a link, which can be opened.'
+                  : null,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined,
         };
       },
     }),
@@ -131,4 +141,12 @@ export async function searchWeb(query: string): Promise<SearchHit[]> {
   return dedupeHits([web.status === 'fulfilled' ? parseDuckDuckGo(web.value) : [], news.status === 'fulfilled' ? parseGoogleNews(news.value).slice(0, 5) : []], RESULTS);
 }
 
-export const LIVE_WEB_DEPS: WebToolDeps = { search: searchWeb, fetchPage: (url, max) => fetchDocument(url, max) };
+/** The keyless path: Google News RSS (DuckDuckGo now answers with a challenge page) and our own plain fetch. The last step of the provider chain. */
+export const KEYLESS_WEB_DEPS: Pick<WebToolDeps, 'search' | 'fetchPage'> = { search: searchWeb, fetchPage: (url, max) => fetchDocument(url, max) };
+
+/** Search and page reading through the provider chain (#607); the user, when known, is held to a daily share of the free quotas. */
+export function liveWebDeps(userId: string | null = null): WebToolDeps {
+  return createLiveWebDeps({ keyless: KEYLESS_WEB_DEPS, userId });
+}
+
+export const LIVE_WEB_DEPS: WebToolDeps = liveWebDeps();

@@ -160,7 +160,7 @@ async function handlePOST(request: Request) {
     canWriteMemory: memoryOn,
     canShowCards: false,
     baseTools: buildChatTools(userId),
-    webTools: canSearchWeb ? buildChatWebTools({ userText: lastUserMessage }) : undefined,
+    webTools: canSearchWeb ? buildChatWebTools({ userText: lastUserMessage, userId }) : undefined,
     memoryTools: memoryOn ? buildMemoryTools({ userId, userTexts }) : undefined,
     advisorTools: advisor?.tools,
   });
