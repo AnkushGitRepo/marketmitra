@@ -473,7 +473,7 @@ Four analyst agents (fundamentals / news+sentiment+retrieval / technical / macro
 uncertainties / what would change it / where the evidence currently leans) — ports the
 analytical half of TradingAgents as our own TS code, stopping before any trade decision.
 Async, checkpointed runs (`agentRuns` collection is the checkpoint) via
-`/api/agents/run` → `/api/agents/tick` → `/agents`; a daily reflection loop
+`/api/agents/run` → `/api/agents/tick`; a daily reflection loop (since #611 the `/agents` page is the Analyst Desk only and has no button for starting a run; the API is unchanged)
 writes hindsight lessons per user. Merged to `main`/`v2`, tested, verified with a real
 live run, and deployed to production. Full detail: [archive/multi-agent-analysis.md](./archive/multi-agent-analysis.md).
 

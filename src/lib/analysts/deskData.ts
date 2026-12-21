@@ -4,7 +4,10 @@ import { getQuotes } from '@/lib/dashboard/quotes';
 import { getPreferences } from '@/lib/preferences/store';
 import { dailyAiCap } from './capConfig';
 import type { DeskData, RosterQuote } from './desk';
-import { countEvents, getUsage, latestEntries, listAnalysts } from './store';
+import { listHoldings } from '@/lib/holdings';
+import { DISPATCH_WINDOW_MS, portfolioWeights } from './dispatch';
+import type { JournalEntry } from './types';
+import { countEvents, getUsage, latestEntries, listAnalysts, recentEntries } from './store';
 
 /** Live prices are a nicety: if the quote source is down the cards simply show no price. */
 async function quotesBySymbol(symbols: readonly string[]): Promise<Record<string, RosterQuote>> {
@@ -17,10 +20,32 @@ async function quotesBySymbol(symbols: readonly string[]): Promise<Record<string
   }
 }
 
+/** Each holding's share of the portfolio, from the quotes already fetched for the cards. Empty when holdings or prices cannot be read. */
+async function weightsOf(userId: string, quotes: Readonly<Record<string, RosterQuote>>): Promise<Record<string, number>> {
+  try {
+    const holdings = await listHoldings(userId);
+    return portfolioWeights(holdings, Object.fromEntries(Object.entries(quotes).map(([symbol, q]) => [symbol, q.price])));
+  } catch {
+    return {};
+  }
+}
+
 export async function loadDeskData(userId: string): Promise<DeskData> {
   const records = await listAnalysts(userId);
   const symbols = records.map((r) => r.symbol);
-  const [latest, counts, usage, prefs, quotes] = await Promise.all([latestEntries(userId, symbols), countEvents(userId, symbols), getUsage(userId), getPreferences(userId), quotesBySymbol(symbols)]);
+  const now = new Date();
+  const [latest, counts, usage, prefs, quotes, entries] = await Promise.all([
+    latestEntries(userId, symbols),
+    countEvents(userId, symbols),
+    getUsage(userId),
+    getPreferences(userId),
+    quotesBySymbol(symbols),
+    recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)),
+  ]);
+  const weights = await weightsOf(userId, quotes);
+  // The same entries the morning brief reads, grouped by holding, so the desk and the brief count alike.
+  const recent = new Map<string, JournalEntry[]>();
+  for (const e of entries) if (e.kind !== 'initiation') recent.set(e.symbol, [...(recent.get(e.symbol) ?? []), e]);
   return {
     auto: prefs.agents.auto,
     usage: { used: usage.count, cap: dailyAiCap() },
@@ -36,6 +61,8 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
       latest: latest[r.symbol] ?? null,
       eventCount: counts[r.symbol] ?? 0,
       quote: quotes[r.symbol] ?? null,
+      recent: recent.get(r.symbol) ?? [],
+      weightPct: weights[r.symbol] ?? null,
     })),
   };
 }

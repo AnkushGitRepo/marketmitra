@@ -94,7 +94,7 @@ describe('previewDispatch and sendTestDispatch', () => {
   });
   it('sends a [Test] email of the preview, or a short test note when nothing is material', async () => {
     await sendTestDispatch('u1', NOW);
-    expect(state.delivered[0].title).toMatch(/^\[Test\] Morning brief: 1 item needs a look/);
+    expect(state.delivered[0].title).toMatch(/^\[Test\] Morning brief: 1 holding needs a look/);
     state.entries = [];
     await sendTestDispatch('u1', NOW);
     expect(state.delivered[1].title).toBe('[Test] Morning brief');

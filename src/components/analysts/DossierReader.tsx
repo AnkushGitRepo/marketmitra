@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { agoLabel, kindLabel } from '@/lib/analysts/format';
 import { describeCriterion, type CriterionAction } from '@/lib/analysts/criteria';
+import { classifyEntry } from '@/lib/analysts/dispatch';
 import type { Dossier, JournalEntry, ThesisCriterion } from '@/lib/analysts/types';
 import styles from './DossierReader.module.css';
 
@@ -15,12 +16,16 @@ interface AnalystDetail {
   journal: JournalEntry[];
 }
 
-type Tab = 'thesis' | 'journal' | 'governance';
+type Tab = 'thesis' | 'journal' | 'knows' | 'governance';
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
-  { id: 'thesis', label: 'Investment thesis' },
-  { id: 'journal', label: 'Living journal' },
-  { id: 'governance', label: 'Governance & management' },
+  { id: 'thesis', label: 'Thesis & change' },
+  { id: 'journal', label: 'Event timeline' },
+  { id: 'knows', label: 'What it knows' },
+  { id: 'governance', label: 'Governance' },
 ];
+const RECENT_DAYS = 7;
+const RECENT_MAX = 3;
+const TAG: Record<ReturnType<typeof classifyEntry>, string> = { attention: 'Risk', catalyst: 'Catalyst', routine: 'Routine' };
 
 type Load = { state: 'loading' } | { state: 'none' } | { state: 'error' } | { state: 'ready'; detail: AnalystDetail };
 
@@ -159,6 +164,7 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
             <li key={e.id} className={styles.entry} data-alert={e.alert}>
               <div className={styles.entryHead}>
                 <span className={styles.kind}>{kindLabel(e.kind)}</span>
+                {e.kind !== 'initiation' && <span className={styles.tag} data-tag={classifyEntry(e)}>{TAG[classifyEntry(e)]}</span>}
                 {e.impact && <span className={`${styles.impact} ${styles[`impact_${e.impact}`]}`}>{e.impact}</span>}
                 <span className={styles.when}>{agoLabel(e.ts, now)}</span>
               </div>
@@ -171,9 +177,78 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
     </section>
   );
 
+  const recentChanges = journal.filter((e) => e.kind !== 'initiation' && now.getTime() - new Date(e.ts).getTime() <= RECENT_DAYS * 86_400_000).slice(0, RECENT_MAX);
+  const changed = (
+    <section>
+      <h3 className={styles.h}>What changed recently</h3>
+      {recentChanges.length === 0 ? (
+        <p className={styles.note}>Nothing material in the last {RECENT_DAYS} days.</p>
+      ) : (
+        <ul className={styles.list}>
+          {recentChanges.map((e) => (
+            <li key={e.id} className={styles.entry} data-alert={e.alert}>
+              <div className={styles.entryHead}>
+                <span className={styles.kind}>{kindLabel(e.kind)}</span>
+                <span className={styles.tag} data-tag={classifyEntry(e)}>{TAG[classifyEntry(e)]}</span>
+                <span className={styles.when}>{agoLabel(e.ts, now)}</span>
+              </div>
+              <p className={styles.entryTitle}>{e.title}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  const baselines = (criteria ?? []).filter((c) => c.baseline !== null);
+  const knows = (
+    <>
+      <section>
+        <h3 className={styles.h}>What the analyst holds on this stock</h3>
+        {dossier ? (
+          <ul className={styles.list}>
+            <li className={styles.entry}>Dossier written {agoLabel(dossier.generatedAt, now)}{dossier.model ? ` by ${dossier.model}` : ''}; {journal.filter((e) => e.kind !== 'initiation').length} logged events.</li>
+            {baselines.map((c) => (
+              <li key={c.id} className={styles.entry}>
+                Figure when watching began: {describeCriterion(c)} (then {c.baseline}).
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.note}>Nothing yet: the dossier has not been built.</p>
+        )}
+      </section>
+      <section>
+        <h3 className={styles.h}>Open questions: what it could not assess</h3>
+        {dossier && dossier.notAvailable.length > 0 ? (
+          <ul className={styles.list}>
+            {dossier.notAvailable.map((n) => (
+              <li key={n} className={styles.entry}>
+                {n}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.note}>No gaps recorded.</p>
+        )}
+      </section>
+      <p className={styles.note}>This is read-only for now. Facts the analyst learns from web search, and the option to correct them, are planned in #612.</p>
+    </>
+  );
+
+  const promoter = baselines.filter((c) => c.metric === 'promoterHolding' || c.metric === 'promoterChange4q');
   const governance = (
     <section>
       <h3 className={styles.h}>Governance &amp; management</h3>
+      {promoter.length > 0 && (
+        <ul className={styles.list}>
+          {promoter.map((c) => (
+            <li key={c.id} className={styles.entry}>
+              Promoter holding, when watching began: {describeCriterion(c)} (then {c.baseline}).
+            </li>
+          ))}
+        </ul>
+      )}
       <p className={styles.note}>
         Not available in our data. We do not have structured information on management track record, board composition, related-party dealings or promoter pledging, so the analyst does
         not assess them and will not guess.
@@ -194,7 +269,7 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
   }
   return (
     <div className={styles.root}>
-      <p className={styles.banner}>This dossier is maintained autonomously by the analyst. It updates when something material happens, and you cannot edit it.</p>
+      <p className={styles.banner}>This dossier is maintained by the analyst and updates when something material happens. You cannot edit it yet.</p>
       <div className={styles.tabs} role="tablist" aria-label="Dossier sections">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" id={`dossier-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="dossier-panel" className={styles.tab} onClick={() => setTab(t.id)}>
@@ -203,8 +278,14 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
         ))}
       </div>
       <div id="dossier-panel" role="tabpanel" aria-labelledby={`dossier-tab-${tab}`} className={styles.panel}>
-        {tab === 'thesis' && thesis}
+        {tab === 'thesis' && (
+          <>
+            {dossier && changed}
+            {thesis}
+          </>
+        )}
         {tab === 'journal' && journalSection}
+        {tab === 'knows' && knows}
         {tab === 'governance' && governance}
       </div>
       {disclaimer}

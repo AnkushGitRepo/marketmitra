@@ -4,6 +4,7 @@
 // analysts with nothing material are listed last, collapsed in the UI.
 
 import { istDay } from './caps';
+import { openQuestion } from './format';
 import { clip } from './memo';
 import type { AlertLevel, AnalystStatus, Impact, JournalEntry, JournalKind } from './types';
 
@@ -30,6 +31,12 @@ export interface DispatchItem {
   impact: Impact | null;
   /** Share of the portfolio this holding is, or null for a watcher or when prices were unavailable. */
   weightPct: number | null;
+  /** When the analyst logged it. Absent on items saved before the detailed memo (#611). */
+  ts?: string;
+  /** The analyst's own reading of the event, with its figures. Absent when the entry was a plain recorded fact or an older brief. */
+  body?: string | null;
+  /** A neutral thing to check next, chosen by the kind of event. Never a buy or sell prompt. */
+  question?: string;
 }
 
 export interface QuietLine {
@@ -65,9 +72,10 @@ export interface LegacyDispatch {
 /** The analysts write "Routine ..." on entries they themselves consider no news; honour that over the alert level. */
 const ROUTINE_TITLE = /^\s*routine\b/i;
 
-type Bucket = 'attention' | 'catalyst' | 'routine';
+export type Bucket = 'attention' | 'catalyst' | 'routine';
 
-function classify(e: JournalEntry): Bucket {
+/** The one rule for what an entry means. The morning brief and the desk's counts both use it, so they cannot disagree (#611). */
+export function classifyEntry(e: JournalEntry): Bucket {
   if (e.kind === 'thesis') return 'attention';
   if (ROUTINE_TITLE.test(e.title)) return 'routine';
   if (ATTENTION_ALERTS.includes(e.alert)) return e.impact === 'positive' ? 'catalyst' : 'attention';
@@ -78,7 +86,7 @@ function classify(e: JournalEntry): Bucket {
 const rank: Record<AlertLevel, number> = { high: 0, medium: 1, low: 2 };
 const weightOf = (i: DispatchItem): number => i.weightPct ?? -1;
 
-const toItem = (e: JournalEntry, weights: Readonly<Record<string, number>>): DispatchItem => ({ symbol: e.symbol, kind: e.kind, alert: e.alert, title: e.title, impact: e.impact, weightPct: weights[e.symbol] ?? null });
+const toItem = (e: JournalEntry, weights: Readonly<Record<string, number>>): DispatchItem => ({ symbol: e.symbol, kind: e.kind, alert: e.alert, title: e.title, impact: e.impact, weightPct: weights[e.symbol] ?? null, ts: e.ts, body: e.body, question: openQuestion(e.kind) });
 const byUrgency = (a: DispatchItem, b: DispatchItem): number => rank[a.alert] - rank[b.alert] || weightOf(b) - weightOf(a);
 
 /** The first sentence of a dossier summary, clipped: a one-line reminder of the thesis. */
@@ -115,7 +123,7 @@ export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: rea
   const recent = entries
     .filter((e) => e.kind !== 'initiation' && activeSymbols.has(e.symbol) && new Date(e.ts).getTime() >= since && new Date(e.ts).getTime() <= now.getTime())
     .sort((a, b) => b.ts.localeCompare(a.ts));
-  const all = recent.map((e) => ({ bucket: classify(e), item: toItem(e, weights) }));
+  const all = recent.map((e) => ({ bucket: classifyEntry(e), item: toItem(e, weights) }));
   const attentionAll = all.filter((x) => x.bucket === 'attention').map((x) => x.item).sort(byUrgency);
   const catalystAll = all.filter((x) => x.bucket === 'catalyst').map((x) => x.item).sort(byUrgency);
   if (attentionAll.length === 0 && catalystAll.length === 0) return null;
@@ -123,8 +131,9 @@ export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: rea
   const catalysts = catalystAll.slice(0, MAX_ITEMS_PER_SECTION);
   const loud = new Set([...symbolsOf(attentionAll), ...symbolsOf(catalystAll)]);
   const quiet = active.filter((a) => !loud.has(a.symbol)).map((a) => ({ symbol: a.symbol, text: a.summary ? highlight(a.summary) : '' }));
-  const n = attention.length;
-  const title = n > 0 ? `Morning brief: ${n} ${n === 1 ? 'item needs' : 'items need'} a look` : 'Morning brief: overnight developments on your holdings';
+  // Counted by holding, like the desk's own count, so one holding with two entries is still one.
+  const n = symbolsOf(attentionAll).size;
+  const title = n > 0 ? `Morning brief: ${n} ${n === 1 ? 'holding needs' : 'holdings need'} a look` : 'Morning brief: overnight developments on your holdings';
   return { day: istDay(now), title, pulse: buildPulse(attentionAll, catalystAll, quiet.length, active.length), attention, catalysts, quiet, analystCount: active.length };
 }
 

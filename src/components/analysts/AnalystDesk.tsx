@@ -2,13 +2,17 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DESK_FILTERS, filterAnalysts, filterCounts, summarizeDesk, tomorrowCount, type DeskData, type DeskFilter } from '@/lib/analysts/desk';
+import { DESK_FILTERS, filterAnalysts, filterCounts, sortRoster, summarizeDesk, tomorrowCount, type DeskData, type DeskFilter } from '@/lib/analysts/desk';
+import { ActivityStream } from './ActivityStream';
 import { AnalystCard } from './AnalystCard';
 import { AnalystDrawer, type DrawerPanel } from './AnalystDrawer';
+import { MorningBrief } from './MorningBrief';
 import { RootDeck } from './RootDeck';
 import styles from './AnalystDesk.module.css';
 
-const FILTER_LABEL: Record<DeskFilter, string> = { all: 'All', attention: 'Needs attention', vigilant: 'Vigilant', waiting: 'Waiting' };
+const FILTER_LABEL: Record<DeskFilter, string> = { all: 'All', attention: 'Needs attention', catalyst: 'Catalysts', quiet: 'Quiet', problem: 'Needs a fix', waiting: 'Building' };
+/** Always shown, even at zero, so the user sees that nothing needs attention; the rest appear only when there is something in them. */
+const ALWAYS_SHOWN: readonly DeskFilter[] = ['all', 'attention', 'catalyst', 'quiet'];
 const REFRESH_MS = 20_000;
 const WARM_MS = 3 * 60 * 1000;
 
@@ -105,11 +109,19 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
 
   const summary = summarizeDesk(initial.analysts, now);
   const counts = filterCounts(initial.analysts, now);
-  const visible = filterAnalysts(initial.analysts, filter, now);
+  const visible = sortRoster(filterAnalysts(initial.analysts, filter, now), now);
 
   return (
     <section className={styles.desk} aria-label="Analyst desk">
         <RootDeck summary={summary} now={now} used={initial.usage.used} cap={initial.usage.cap} waitingTomorrow={tomorrowCount(initial.analysts, initial.usage, auto)} busy={busy === 'retry-all'} onRetryAll={() => void retryAll()} onChat={() => setPanel({ kind: 'chat', symbol: null })} onBrief={() => setPanel({ kind: 'brief' })} />
+
+      {initial.analysts.length > 0 && (
+        <section className={styles.memo} aria-label="Morning memo">
+          <h2 className={styles.sectionTitle}>Morning memo</h2>
+          <MorningBrief embedded onAsk={(sym, prompt) => setPanel({ kind: 'chat', symbol: sym, prompt })} onDossier={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onDiscuss={() => setPanel({ kind: 'chat', symbol: null })} />
+        </section>
+      )}
+      <ActivityStream roster={initial.analysts} now={now} />
 
       <div className={styles.autonomy}>
         <p className={styles.autonomyText}>
@@ -144,7 +156,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
       ) : (
         <>
           <div className={styles.filters} role="group" aria-label="Filter analysts">
-            {DESK_FILTERS.map((f) => (
+            {DESK_FILTERS.filter((f) => ALWAYS_SHOWN.includes(f) || counts[f] > 0 || filter === f).map((f) => (
               <button key={f} type="button" className={styles.chip} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {FILTER_LABEL[f]} <span className={styles.chipCount}>{counts[f]}</span>
               </button>

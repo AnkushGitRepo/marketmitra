@@ -7801,7 +7801,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success, data: { auto, usage: { used, cap }, analysts: [{ symbol, source, status, statusNote, hasDossier, summary, createdAt, lastCheckedAt, latest, eventCount, quote: { price, changePct } | null }] } }",
+            "description": "{ success, data: { auto, usage: { used, cap }, analysts: [{ symbol, source, status, statusNote, hasDossier, summary, createdAt, lastCheckedAt, latest, eventCount, quote: { price, changePct } | null, recent: journal entries of the last 24 hours (the morning brief's window), weightPct: share of the portfolio or null }] } }",
             "content": {
               "application/json": {
                 "schema": {

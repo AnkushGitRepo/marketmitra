@@ -59,7 +59,7 @@ export function RootDeck({ summary, now, used, cap, waitingTomorrow, busy, onCha
           Chat with Root Agent
         </button>
         <button type="button" className={styles.secondary} onClick={onBrief}>
-          Read morning brief
+          Open full memo
         </button>
         {summary.stalled > 0 && (
           <button type="button" className={styles.secondary} disabled={busy} onClick={onRetryAll}>

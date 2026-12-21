@@ -197,20 +197,9 @@
 }
 
 .checked {
-  margin-left: auto;
+  margin: 0;
   font-size: 11.5px;
   color: var(--app-text-faint);
-}
-
-.summaryText {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--app-ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .latest {
@@ -218,15 +207,6 @@
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--app-text-muted);
-}
-
-.latestLabel {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--app-text-faint);
-  margin-right: 4px;
 }
 
 .actions {
@@ -354,6 +334,7 @@
 }
 
 .price {
+  flex-basis: 100%;
   font-family: var(--font-mono);
   font-weight: 600;
   color: var(--app-ink);
@@ -386,4 +367,87 @@
   background: var(--app-pill-bg);
   color: var(--app-ink);
   font-size: 12.5px;
+}
+
+.weight {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-pill-bg);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.memo {
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  padding: 16px;
+}
+
+.sectionTitle {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--app-text-faint);
+  font-weight: 500;
+}
+
+.activity {
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+}
+
+.activitySummary {
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--app-ink);
+  cursor: pointer;
+}
+
+.activityList {
+  margin: 0;
+  padding: 0 16px 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.activityItem {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 2px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--app-text-muted);
+}
+
+.activityWhen {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--app-text-faint);
+}
+
+.activityItem strong {
+  color: var(--app-ink);
+}
+
+@media (max-width: 520px) {
+  .activityItem {
+    grid-template-columns: 1fr;
+  }
 }

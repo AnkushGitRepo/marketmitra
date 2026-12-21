@@ -42,3 +42,17 @@ export const kindLabel = (kind: JournalKind): string => KIND_LABEL[kind];
 
 /** The question the brief's "Ask the analyst" button puts in the chat box: the item in the user's own words, ready to send. */
 export const briefAskPrompt = (title: string): string => `This was in my morning brief: "${title}". Based on your dossier and recent journal, what is driving it, and does it affect the thesis?`;
+
+const OPEN_QUESTION: Record<JournalKind, string> = {
+  initiation: 'What does the first dossier say the thesis rests on?',
+  price: 'Was the move driven by news about the company, or by the market as a whole?',
+  volume: 'Did a filing, deal or news item explain the unusual volume?',
+  range: 'Is the move at the 52-week range backed by results or news, or by price alone?',
+  news: 'Is the report confirmed by the company or an exchange filing?',
+  filing: 'Which point in the dossier does this filing confirm or challenge?',
+  earnings: 'Is this quarter\u2019s change in sales and profit a one-off, or does it continue a trend?',
+  thesis: 'Has the figure that crossed its limit recovered, and does the dossier still hold?',
+};
+
+/** A neutral question to check next for an event of this kind. Factual, never a prompt to buy, sell or hold. */
+export const openQuestion = (kind: JournalKind): string => OPEN_QUESTION[kind];

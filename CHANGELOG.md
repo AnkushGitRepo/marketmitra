@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Analyst Desk now counts alike everywhere: the header, the filters and the morning brief use one rule, so "Needs attention" can no longer say 0 while the brief says 2. The morning memo shows each item's time, the analyst's reading, your weight in the holding and a neutral point to check; quiet holdings are chips; a recent-activity list shows what the analysts did; the roster is sorted by what needs a look and no longer repeats the dossier summary; the dossier has four tabs. The "Deep dive on any stock" section is gone from this page. (#611)
 - Stock search now answers as you type: the company list is loaded once and searched in your browser. (#597)
 
 ### Fixed
