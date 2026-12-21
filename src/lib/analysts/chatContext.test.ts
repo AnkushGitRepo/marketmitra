@@ -55,3 +55,16 @@ describe('rootChatContext', () => {
     expect(rootChatContext([], 'p')).toContain('(no analysts yet)');
   });
 });
+
+describe('gap line with web search (#612)', () => {
+  it('points to the search instead of saying the answer is out of reach', () => {
+    const c = analystChatContext({ symbol: 'ACC', dossier, journal: [], facts: null, web: true });
+    expect(c).toMatch(/search the web for these before saying they are unknown/);
+    expect(c).not.toMatch(/you cannot answer from it/);
+    expect(rootChatContext([], 'p', true)).toMatch(/search the web/);
+  });
+  it('keeps the old wording when search is off', () => {
+    expect(analystChatContext({ symbol: 'ACC', dossier, journal: [], facts: null })).toMatch(/you cannot answer from it/);
+    expect(rootChatContext([], 'p')).toMatch(/you cannot answer from it/);
+  });
+});

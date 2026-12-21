@@ -78,7 +78,7 @@ export function AnalystChat({ symbol, initialPrompt }: AnalystChatProps) {
             </div>
           </div>
         ) : (
-          messages.map((m, i) => <MessageView key={m.id} message={m} streaming={busy && i === messages.length - 1} showToolActivity={false} />)
+          messages.map((m, i) => <MessageView key={m.id} message={m} streaming={busy && i === messages.length - 1} showToolActivity />)
         )}
         {showPendingReply(status, messages.at(-1)?.role) && <PendingReply />}
         {err && (
