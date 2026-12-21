@@ -121,7 +121,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
           <MorningBrief embedded onAsk={(sym, prompt) => setPanel({ kind: 'chat', symbol: sym, prompt })} onDossier={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onDiscuss={() => setPanel({ kind: 'chat', symbol: null })} />
         </section>
       )}
-      <ActivityStream roster={initial.analysts} now={now} />
+      <ActivityStream roster={initial.analysts} now={now} stored={initial.activity} />
 
       <div className={styles.autonomy}>
         <p className={styles.autonomyText}>

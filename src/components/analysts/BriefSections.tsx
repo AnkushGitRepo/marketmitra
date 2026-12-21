@@ -30,6 +30,13 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
             </div>
             <p className={styles.itemTitle}>{i.title}</p>
             {i.body && <p className={styles.itemBody}>{i.body}</p>}
+            {i.change && (
+              <p className={styles.itemBody}>
+                <strong>Was:</strong> {i.change.was}
+                <br />
+                <strong>Now:</strong> {i.change.now}
+              </p>
+            )}
             <dl className={styles.facts}>
               {i.ts && (
                 <div>
@@ -51,6 +58,11 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
               )}
             </dl>
             <div className={styles.itemActions}>
+              {i.sourceUrl && (
+                <a className={styles.link} href={i.sourceUrl} target="_blank" rel="noopener noreferrer">
+                  Source: {new URL(i.sourceUrl).host.replace(/^www\./, '')}
+                </a>
+              )}
               <button type="button" className={styles.link} onClick={() => onAsk(i.symbol, i.title)}>
                 Ask {i.symbol} analyst
               </button>

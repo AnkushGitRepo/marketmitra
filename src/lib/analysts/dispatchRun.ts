@@ -7,7 +7,7 @@ import { deliverNotification, resolveEmailRoute } from '@/lib/notifications/deli
 import { buildDispatch, DISPATCH_WINDOW_MS, portfolioWeights, renderDispatchText, type Dispatch } from './dispatch';
 import { saveDispatch, setDispatchOutcome, type DispatchEmail } from './dispatchStore';
 import { istDay } from './caps';
-import { listAnalysts, recentEntries } from './store';
+import { getMemories, listAnalysts, recentEntries } from './store';
 
 export const DISPATCH_HREF = '/agents';
 
@@ -26,11 +26,17 @@ async function loadWeights(userId: string): Promise<Record<string, number>> {
 /** Today's dispatch for the user, computed from their analysts and journal. Null when there is nothing worth sending. */
 export async function previewDispatch(userId: string, now: Date): Promise<Dispatch | null> {
   const [analysts, entries, weights] = await Promise.all([listAnalysts(userId), recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)), loadWeights(userId)]);
+  // What each analyst noticed changing (#612). Best effort: without it the brief simply has no was/now lines.
+  const memories = await Promise.resolve()
+    .then(() => getMemories(userId, [...new Set(entries.map((e) => e.symbol))]))
+    .catch(() => ({}));
+  const changes = Object.fromEntries(Object.entries(memories).map(([symbol, m]) => [symbol, m.deltas]));
   return buildDispatch(
     analysts.map((a) => ({ symbol: a.symbol, status: a.status, summary: a.dossier?.summary ?? null })),
     entries,
     now,
-    weights
+    weights,
+    changes
   );
 }
 

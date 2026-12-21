@@ -1,11 +1,12 @@
 import { buildActivity } from '@/lib/analysts/activity';
 import type { RosterAnalyst } from '@/lib/analysts/desk';
+import type { ActivityEntry } from '@/lib/analysts/types';
 import { agoLabel } from '@/lib/analysts/format';
 import styles from './AnalystDesk.module.css';
 
 /** What the analysts did in the last day, from their journals and last-check times. A check with nothing to log says so. No AI call. */
-export function ActivityStream({ roster, now }: { readonly roster: readonly RosterAnalyst[]; readonly now: Date }) {
-  const items = buildActivity(roster, now);
+export function ActivityStream({ roster, now, stored }: { readonly roster: readonly RosterAnalyst[]; readonly now: Date; readonly stored: readonly ActivityEntry[] }) {
+  const items = buildActivity(roster, now, stored);
   if (items.length === 0) return null;
   return (
     <details className={styles.activity}>
