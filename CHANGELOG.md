@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In the Analyst Desk, chatting with an analyst or the CIO now shows the Mitra orb thinking as soon as you send, instead of nothing until the first words of the reply, so it no longer looks stuck. (#614)
 - Mitra's web search no longer depends on DuckDuckGo, which had started blocking it so that it found only news headlines. It now tries several free search and page-reading services one after another, moves to the next when one runs out or fails, and tells you when it could only find headlines. (#607)
 - IPO grey-market premium (GMP) shows again for open and upcoming IPOs: InvestorGain stopped publishing it, so it now comes from ipomarket.in. The IPO rating, which had also stopped showing, is back. (#599)
 - An IPO brief no longer writes grey-market or demand figures into its text, where they went out of date next to the live tiles. (#573)

@@ -4,9 +4,10 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { MessageView } from '@/components/mitra-chat/MessageView';
+import { MessageView, PendingReply } from '@/components/mitra-chat/MessageView';
 import { chatErrorMessage } from '@/components/mitra-chat/api';
 import { ROOT_STARTERS, analystStarters } from '@/lib/analysts/chatPrompts';
+import { showPendingReply } from '@/lib/analysts/chatPending';
 import styles from './AnalystChat.module.css';
 
 interface AnalystChatProps {
@@ -79,6 +80,7 @@ export function AnalystChat({ symbol, initialPrompt }: AnalystChatProps) {
         ) : (
           messages.map((m, i) => <MessageView key={m.id} message={m} streaming={busy && i === messages.length - 1} showToolActivity={false} />)
         )}
+        {showPendingReply(status, messages.at(-1)?.role) && <PendingReply />}
         {err && (
           <p className={styles.error} role="alert">
             {err.text} {err.needsKey && <Link href="/settings">Open Settings</Link>}
