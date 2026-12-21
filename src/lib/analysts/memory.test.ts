@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addUserFact, applyFindings, editFact, emptyMemory, MAX_FACTS, parseFindings, removeDelta, removeFact, removeQuestion } from './memory';
+import { addUserFact, applyFindings, applyMemoryAction, editFact, emptyMemory, MAX_FACTS, parseFindings, removeDelta, removeFact, removeQuestion } from './memory';
 
 const NOW = new Date('2026-12-21T08:00:00Z');
 const allowed = new Set(['https://www.bseindia.com/a', 'https://news.example/b']);
@@ -76,5 +76,17 @@ describe('parseFindings', () => {
     expect(f.delta).toEqual({ was: 'x', now: 'y', source: null });
     expect(f.openQuestions).toEqual(['Q?']);
     expect(parseFindings('not json')).toEqual({ facts: [], delta: null, openQuestions: [] });
+  });
+});
+
+describe('applyMemoryAction', () => {
+  it('routes each user edit and leaves the memory alone for a blank or unknown one', () => {
+    const base = addUserFact(emptyMemory(), 'Mine.', NOW);
+    const id = base.facts[0].id;
+    expect(applyMemoryAction(base, { action: 'add', text: 'Another.' }, NOW).facts).toHaveLength(2);
+    expect(applyMemoryAction(base, { action: 'edit', id, text: 'Changed.' }, NOW).facts[0].fact).toBe('Changed.');
+    expect(applyMemoryAction(base, { action: 'edit', id, text: '   ' }, NOW)).toEqual(base);
+    expect(applyMemoryAction(base, { action: 'remove', id }, NOW).facts).toEqual([]);
+    expect(applyMemoryAction(base, { action: 'removeQuestion', index: 4 }, NOW)).toEqual(base);
   });
 });

@@ -118,3 +118,26 @@ export function editFact(memory: AnalystMemory, id: string, text: string, now: D
 export const removeFact = (memory: AnalystMemory, id: string): AnalystMemory => (memory.facts.some((f) => f.id === id) ? { ...memory, facts: memory.facts.filter((f) => f.id !== id) } : memory);
 export const removeQuestion = (memory: AnalystMemory, index: number): AnalystMemory => (index >= 0 && index < memory.openQuestions.length ? { ...memory, openQuestions: memory.openQuestions.filter((_, i) => i !== index) } : memory);
 export const removeDelta = (memory: AnalystMemory, id: string): AnalystMemory => (memory.deltas.some((d) => d.id === id) ? { ...memory, deltas: memory.deltas.filter((d) => d.id !== id) } : memory);
+
+export type MemoryAction =
+  | { action: 'add'; text: string }
+  | { action: 'edit'; id: string; text: string }
+  | { action: 'remove'; id: string }
+  | { action: 'removeQuestion'; index: number }
+  | { action: 'removeDelta'; id: string };
+
+/** One user edit applied to a memory. Unknown ids and blank text change nothing. */
+export function applyMemoryAction(memory: AnalystMemory, a: MemoryAction, now: Date): AnalystMemory {
+  switch (a.action) {
+    case 'add':
+      return addUserFact(memory, a.text, now);
+    case 'edit':
+      return editFact(memory, a.id, a.text, now);
+    case 'remove':
+      return removeFact(memory, a.id);
+    case 'removeQuestion':
+      return removeQuestion(memory, a.index);
+    case 'removeDelta':
+      return removeDelta(memory, a.id);
+  }
+}
