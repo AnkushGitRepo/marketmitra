@@ -5,6 +5,7 @@ import { getPreferences } from '@/lib/preferences/store';
 import { dailyAiCap } from './capConfig';
 import type { DeskData, RosterQuote } from './desk';
 import { listHoldings } from '@/lib/holdings';
+import { describeCriterion } from './criteria';
 import { DISPATCH_WINDOW_MS, portfolioWeights } from './dispatch';
 import type { JournalEntry } from './types';
 import { countEvents, getUsage, latestEntries, listAnalysts, recentActivity, recentEntries } from './store';
@@ -65,6 +66,7 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
       quote: quotes[r.symbol] ?? null,
       recent: recent.get(r.symbol) ?? [],
       weightPct: weights[r.symbol] ?? null,
+      breaches: (r.criteria ?? []).filter((c) => c.enabled && c.breached).map(describeCriterion),
     })),
   };
 }

@@ -1,4 +1,4 @@
-import { kindLabel } from '@/lib/analysts/format';
+import { kindLabel, withoutSymbol } from '@/lib/analysts/format';
 import type { Dispatch, DispatchItem } from '@/lib/analysts/dispatch';
 import styles from './MorningBrief.module.css';
 
@@ -28,7 +28,7 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
               <span className={styles.kind}>{kindLabel(i.kind)}</span>
               {i.weightPct !== null && <span className={styles.weight}>{i.weightPct}%</span>}
             </div>
-            <p className={styles.itemTitle}>{i.title}</p>
+            <p className={styles.itemTitle}>{withoutSymbol(i.title, i.symbol)}</p>
             {i.body && <p className={styles.itemBody}>{i.body}</p>}
             {i.change && (
               <p className={styles.itemBody}>
@@ -79,23 +79,27 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
   );
 }
 
-function Pulse({ d }: { readonly d: Dispatch }) {
+function Pulse({ d, showCounts }: { readonly d: Dispatch; readonly showCounts: boolean }) {
   const needs = new Set(d.attention.map((i) => i.symbol)).size;
-  const good = new Set(d.catalysts.map((i) => i.symbol).filter((s) => !d.attention.some((a) => a.symbol === s))).size;
+  const good = new Set(
+    d.catalysts.map((i) => i.symbol).filter((s) => !d.attention.some((a) => a.symbol === s)),
+  ).size;
   return (
     <section className={styles.pulse} aria-label="Summary">
       <p className={styles.pulseText}>{d.pulse}</p>
-      <div className={styles.pills}>
-        <span className={styles.pill} data-tone="attention">
-          {needs} attention
-        </span>
-        <span className={styles.pill} data-tone="catalyst">
-          {good} {good === 1 ? 'catalyst' : 'catalysts'}
-        </span>
-        <span className={styles.pill} data-tone="quiet">
-          {d.quiet.length} quiet
-        </span>
-      </div>
+      {showCounts && (
+        <div className={styles.pills}>
+          <span className={styles.pill} data-tone="attention">
+            {needs} attention
+          </span>
+          <span className={styles.pill} data-tone="catalyst">
+            {good} {good === 1 ? 'catalyst' : 'catalysts'}
+          </span>
+          <span className={styles.pill} data-tone="quiet">
+            {d.quiet.length} quiet
+          </span>
+        </div>
+      )}
     </section>
   );
 }
@@ -117,12 +121,31 @@ function Quiet({ d }: { readonly d: Dispatch }) {
 }
 
 /** One brief, top to bottom: the pulse, what needs a look, good news, then the quiet holdings folded away. */
-export function BriefSections({ d, onAsk, onDossier }: { readonly d: Dispatch } & BriefActions) {
+export function BriefSections({
+  d,
+  onAsk,
+  onDossier,
+  showCounts = true,
+}: { readonly d: Dispatch; readonly showCounts?: boolean } & BriefActions) {
   return (
     <div className={styles.view}>
-      <Pulse d={d} />
-      <ItemList heading="Requires attention" tone="attention" items={d.attention} withDossier onAsk={onAsk} onDossier={onDossier} />
-      <ItemList heading="Catalysts and tailwinds" tone="catalyst" items={d.catalysts} withDossier={false} onAsk={onAsk} onDossier={onDossier} />
+      <Pulse d={d} showCounts={showCounts} />
+      <ItemList
+        heading="Requires attention"
+        tone="attention"
+        items={d.attention}
+        withDossier
+        onAsk={onAsk}
+        onDossier={onDossier}
+      />
+      <ItemList
+        heading="Catalysts and tailwinds"
+        tone="catalyst"
+        items={d.catalysts}
+        withDossier={false}
+        onAsk={onAsk}
+        onDossier={onDossier}
+      />
       <Quiet d={d} />
     </div>
   );

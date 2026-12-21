@@ -7925,7 +7925,7 @@
           "AI"
         ],
         "summary": "Read an analyst's dossier and journal",
-        "description": "The baseline dossier (summary, business, three strengths, up to two vulnerabilities, what was not available) and the journal, newest first. Browser session only. Also returns `criteria`: the thesis invalidation criteria (null until set at the next evening check).",
+        "description": "The baseline dossier (summary, business, three strengths, up to two vulnerabilities, what was not available) and the journal, newest first. Browser session only. Also returns `criteria`: the thesis invalidation criteria (null until set at the next evening check). And `breachEvidence`: for each breached enabled criterion (keyed by metric), `{ summary, headlines: [{ title, source, url }] }`, the figure against its limit and, for the negative-headlines criterion, the newest negative headlines behind it; empty when the live figures cannot be read.",
         "security": [
           {
             "cookieAuth": []

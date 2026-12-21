@@ -17,6 +17,7 @@ interface AnalystDetail {
   criteria: ThesisCriterion[] | null;
   journal: JournalEntry[];
   memory?: AnalystMemory;
+  breachEvidence?: Record<string, { summary: string; headlines: Array<{ title: string; source: string; url: string }> }>;
 }
 
 type Tab = 'thesis' | 'journal' | 'knows' | 'governance';
@@ -29,6 +30,30 @@ const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
 const RECENT_DAYS = 7;
 const RECENT_MAX = 3;
 const TAG: Record<ReturnType<typeof classifyEntry>, string> = { attention: 'Risk', catalyst: 'Catalyst', routine: 'Routine' };
+
+type EvidenceData = NonNullable<AnalystDetail['breachEvidence']>[string];
+
+/** The figure against its limit and, for negative headlines, the headlines behind a breach. */
+function Evidence({ evidence }: { readonly evidence: EvidenceData | undefined }) {
+  if (!evidence) return null;
+  return (
+    <div>
+      <p className={styles.note}>{evidence.summary}</p>
+      {evidence.headlines.length > 0 && (
+        <ul className={styles.list}>
+          {evidence.headlines.map((h) => (
+            <li key={h.url} className={styles.entry}>
+              <a className={styles.linkBtn} href={h.url} target="_blank" rel="noopener noreferrer">
+                {h.title}
+              </a>{' '}
+              <span className={styles.when}>{h.source}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 type Load = { state: 'loading' } | { state: 'none' } | { state: 'error' } | { state: 'ready'; detail: AnalystDetail };
 
@@ -65,6 +90,8 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
   if (load.state === 'error') return <p className={styles.note}>Could not load this analyst right now.</p>;
 
   const { dossier, journal, statusNote, criteria } = load.detail;
+  const evidence = load.detail.breachEvidence;
+  const breachedCriteria = (criteria ?? []).filter((c) => c.enabled && c.breached);
 
   // Switch a criterion on or off, or remove it; the server answers with the new list.
   const changeCriterion = (id: ThesisCriterion['id'], action: CriterionAction) => {
@@ -108,6 +135,7 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
                 <span className={styles.criterionState}>{!c.enabled ? 'Off' : c.breached ? 'Breached' : 'Watching'}</span>
               </div>
               {c.why && <p className={styles.note}>{c.why}</p>}
+              {c.enabled && c.breached && <Evidence evidence={evidence?.[c.metric]} />}
               <div className={styles.criterionActions}>
                 <button type="button" className={styles.linkBtn} onClick={() => changeCriterion(c.id, c.enabled ? 'disable' : 'enable')}>
                   {c.enabled ? 'Turn off' : 'Turn on'}
@@ -279,6 +307,20 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
       <div id="dossier-panel" role="tabpanel" aria-labelledby={`dossier-tab-${tab}`} className={styles.panel}>
         {tab === 'thesis' && (
           <>
+            {breachedCriteria.length > 0 && (
+              <section className={styles.breachBox} aria-label="Thesis breach">
+                <h3 className={styles.h}>Thesis breach</h3>
+                <ul className={styles.list}>
+                  {breachedCriteria.map((c) => (
+                    <li key={c.id}>
+                      <strong>{describeCriterion(c)}</strong>
+                      <Evidence evidence={evidence?.[c.metric]} />
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.note}>A point to review the thesis, never a recommendation.</p>
+              </section>
+            )}
             {dossier && changed}
             {thesis}
           </>

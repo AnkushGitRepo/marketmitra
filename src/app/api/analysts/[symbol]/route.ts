@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { CRITERION_METRICS } from '@/lib/analysts/criteria';
 import { realDeps } from '@/lib/analysts/deps';
+import { breachEvidence } from '@/lib/analysts/evidence';
+import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { initiate } from '@/lib/analysts/engine';
 import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
 import { applyMemoryAction } from '@/lib/analysts/memory';
@@ -40,6 +42,10 @@ export async function GET(_request: Request, { params }: Ctx) {
   const analyst = await getAnalyst(userId, symbol);
   if (!analyst) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });
   const [journal, memory] = await Promise.all([listJournal(userId, symbol), getMemory(userId, symbol)]);
+  // What caused each breached criterion (#617). Best effort: without the live figures the dossier simply shows no evidence.
+  const breached = (analyst.criteria ?? []).filter((c) => c.enabled && c.breached);
+  const bundle = breached.length > 0 ? await loadSignalBundle(analyst.symbol).catch(() => null) : null;
+  const evidence = bundle ? Object.fromEntries(breached.map((c) => [c.metric, breachEvidence(c, bundle.signals, bundle.raw.news)])) : {};
   return NextResponse.json({
     success: true,
     data: {
@@ -52,6 +58,7 @@ export async function GET(_request: Request, { params }: Ctx) {
       lastCheckedAt: analyst.lastCheckedAt?.toISOString() ?? null,
       journal,
       memory,
+      breachEvidence: evidence,
     },
   });
 }

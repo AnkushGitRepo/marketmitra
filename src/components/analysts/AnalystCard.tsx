@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { attentionReason, deskTone, menuActions, primaryAction, problemReason, queueLabel, queueState, type DeskTone, type RosterAnalyst } from '@/lib/analysts/desk';
-import { agoLabel } from '@/lib/analysts/format';
+import { agoLabel, withoutSymbol } from '@/lib/analysts/format';
 import { CardMenu } from './CardMenu';
 import styles from './AnalystDesk.module.css';
 
@@ -37,7 +37,7 @@ export function AnalystCard({ analyst: a, all, usage, now, busy, auto, onRead, o
   // A waiting analyst says where it is in the queue; everything else uses the one shared tone.
   const view = tone === 'waiting' && queue ? { label: queue, style: needsKey ? ('bad' as const) : queue.startsWith('Scheduled') || queue.startsWith('Daily') ? ('warn' as const) : ('wait' as const) } : TONE_VIEW[tone];
   // One line of what changed, never the dossier summary again: the headline that put it here, or an honest "nothing new".
-  const headline = attentionReason(a, now) ?? problemReason(a) ?? a.recent[0]?.title ?? (a.hasDossier ? 'No material change in the last 24 hours.' : (a.statusNote ?? 'No journal entries yet.'));
+  const headline = withoutSymbol(attentionReason(a, now) ?? problemReason(a) ?? a.recent[0]?.title ?? '', a.symbol) || (a.hasDossier ? 'No material change in the last 24 hours.' : (a.statusNote ?? 'No journal entries yet.'));
   const primary = primaryAction(a, auto);
   const primaryBusy = busy === `analyze-${a.symbol}` || (primary.kind === 'resume' && busy === `status-${a.symbol}`);
   const runPrimary = () => {
@@ -53,6 +53,11 @@ export function AnalystCard({ analyst: a, all, usage, now, busy, auto, onRead, o
         {a.weightPct !== null && <span className={styles.weight}>{a.weightPct}%</span>}
         {a.source === 'watcher' && <span className={styles.source}>Watcher</span>}
         <span className={`${styles.status} ${styles[`tone_${view.style}`]}`}>{view.label}</span>
+        {a.breaches.length > 0 && (
+          <span className={styles.thesisBadge} title={a.breaches.join('; ')}>
+            Thesis breach
+          </span>
+        )}
         {a.quote && (
           <span className={styles.price}>
             {formatPrice(a.quote.price)}

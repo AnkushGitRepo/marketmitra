@@ -4,7 +4,7 @@
 // analysts with nothing material are listed last, collapsed in the UI.
 
 import { istDay } from './caps';
-import { openQuestion } from './format';
+import { openQuestion, withoutSymbol } from './format';
 import { clip } from './memo';
 import type { AlertLevel, AnalystStatus, Impact, JournalEntry, JournalKind, MemoryDelta } from './types';
 
@@ -116,7 +116,7 @@ export function buildPulse(attention: readonly DispatchItem[], catalysts: readon
   const good = [...symbolsOf(catalysts)].filter((s) => !symbolsOf(attention).has(s)).length;
   const parts = [needs > 0 ? `${needs} of your ${analystCount} analysts ${needs === 1 ? 'needs' : 'need'} attention today.` : 'Nothing needs attention today.'];
   const top = attention[0];
-  if (top) parts.push(`Start with ${top.symbol}${top.weightPct === null ? '' : ` (${top.weightPct}% of your portfolio)`}: ${top.title}.`);
+  if (top) parts.push(`Start with ${top.symbol}${top.weightPct === null ? '' : ` (${top.weightPct}% of your portfolio)`}: ${withoutSymbol(top.title, top.symbol)}.`);
   if (good > 0) parts.push(`${good} ${good === 1 ? 'has' : 'have'} a positive or neutral development.`);
   if (quietCount > 0) parts.push(`${quietCount} logged nothing material.`);
   return parts.join(' ');
@@ -175,7 +175,7 @@ export function upgradeDispatch(d: Dispatch | LegacyDispatch): Dispatch {
   return { day: d.day, title: d.title, pulse: buildPulse(attention, catalysts, d.highlights.length, d.analystCount), attention, catalysts, quiet: d.highlights, analystCount: d.analystCount };
 }
 
-const line = (i: DispatchItem): string => `- ${i.symbol}${weightLabel(i)}: ${i.title}`;
+const line = (i: DispatchItem): string => `- ${i.symbol}${weightLabel(i)}: ${withoutSymbol(i.title, i.symbol)}`;
 
 /** Plain text for the in-app record and the email body. The pulse comes first so the bell preview shows it. */
 export function renderDispatchText(d: Dispatch): string {

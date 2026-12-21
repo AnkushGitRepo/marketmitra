@@ -6,7 +6,7 @@ import type { JournalEntry } from './types';
 const NOW = new Date('2026-11-11T12:00:00Z');
 const entry = (over: Partial<JournalEntry> = {}): JournalEntry => ({ id: 'e', symbol: 'X', ts: '2026-11-11T06:00:00Z', kind: 'earnings', title: 'Profit fell', body: null, impact: null, alert: 'medium', ...over });
 const analyst = (symbol: string, over: Partial<RosterAnalyst> = {}): RosterAnalyst => ({
-  symbol, source: 'holding', status: 'active', statusNote: null, hasDossier: true, summary: null, createdAt: '2026-11-01T00:00:00Z', lastCheckedAt: null, latest: null, eventCount: 0, quote: null, recent: [], weightPct: null, ...over,
+  symbol, source: 'holding', status: 'active', statusNote: null, hasDossier: true, summary: null, createdAt: '2026-11-01T00:00:00Z', lastCheckedAt: null, latest: null, eventCount: 0, quote: null, recent: [], weightPct: null, breaches: [], ...over,
 });
 
 describe('buildActivity', () => {

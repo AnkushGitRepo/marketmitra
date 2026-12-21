@@ -56,3 +56,15 @@ const OPEN_QUESTION: Record<JournalKind, string> = {
 
 /** A neutral question to check next for an event of this kind. Factual, never a prompt to buy, sell or hold. */
 export const openQuestion = (kind: JournalKind): string => OPEN_QUESTION[kind];
+
+/**
+ * A headline without its leading ticker, for places that already print the ticker beside it ("PNB" then "PNB Drops 4.5%" read as "PNB PNB Drops 4.5%").
+ * Stored titles are never changed. A title that is only the ticker, or whose first word merely starts with it, is kept.
+ */
+export function withoutSymbol(title: string, symbol: string): string {
+  const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(`^\\s*${escaped}\\b[\\s:,\\-\u2013\u2014]+(?=\\S)`, 'i').exec(title);
+  if (!m) return title;
+  const rest = title.slice(m[0].length);
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}

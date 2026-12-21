@@ -119,7 +119,7 @@ describe('weights and the pulse', () => {
       NOW,
       { LAURUSLABS: 22.4 }
     )!;
-    expect(d.pulse).toBe('1 of your 3 analysts needs attention today. Start with LAURUSLABS (22.4% of your portfolio): LAURUSLABS moved -8.4% to ₹812. 1 has a positive or neutral development. 1 logged nothing material.');
+    expect(d.pulse).toBe('1 of your 3 analysts needs attention today. Start with LAURUSLABS (22.4% of your portfolio): Moved -8.4% to ₹812. 1 has a positive or neutral development. 1 logged nothing material.');
   });
 
   it('says so when nothing needs attention', () => {

@@ -1,7 +1,7 @@
 // What the analysts did lately, for the desk's activity stream (#611). Built only from records that exist: journal entries and the time of
 // the last check. A check that found nothing says so; nothing here is invented, and no AI is called. Pure; the clock is passed in.
 
-import { kindLabel } from './format';
+import { kindLabel, withoutSymbol } from './format';
 import type { RosterAnalyst } from './desk';
 import type { ActivityAction, ActivityEntry } from './types';
 
@@ -26,7 +26,7 @@ export function buildActivity(roster: readonly RosterAnalyst[], now: Date, store
   const recorded = new Set(stored.filter((s) => new Date(s.ts).getTime() >= since).map((s) => s.symbol));
   for (const a of roster) {
     for (const e of a.recent) {
-      if (new Date(e.ts).getTime() >= since) items.push({ kind: 'event', symbol: a.symbol, ts: e.ts, text: `Logged ${kindLabel(e.kind).toLowerCase()}: ${e.title}` });
+      if (new Date(e.ts).getTime() >= since) items.push({ kind: 'event', symbol: a.symbol, ts: e.ts, text: `Logged ${kindLabel(e.kind).toLowerCase()}: ${withoutSymbol(e.title, a.symbol)}` });
     }
     if (recorded.has(a.symbol) || a.status !== 'active' || !a.lastCheckedAt || new Date(a.lastCheckedAt).getTime() < since) continue;
     const newest = a.recent[0]?.ts;
