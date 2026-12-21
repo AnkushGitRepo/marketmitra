@@ -16,10 +16,12 @@ interface SymbolComboboxProps {
   readonly label: string;
   readonly onChange: (value: string) => void;
   readonly onSubmit?: () => void;
+  /** Called with the chosen company right after a pick, for callers that act on the choice at once. */
+  readonly onPick?: (option: SearchResultOut) => void;
 }
 
 /** A text field that suggests listed companies as you type. Free text still works: the server resolves aliases and names. */
-export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubmit }: SymbolComboboxProps) {
+export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubmit, onPick }: SymbolComboboxProps) {
   const listId = useId();
   const [options, setOptions] = useState<readonly SearchResultOut[]>([]);
   const [open, setOpen] = useState(false);
@@ -55,6 +57,7 @@ export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubm
     onChange(option.symbol);
     setOpen(false);
     setOptions([]);
+    onPick?.(option);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -116,6 +119,7 @@ export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubm
             >
               <span className={styles.symbol}>{o.symbol}</span>
               <span className={styles.name}>{o.name}</span>
+              {o.sector && <span className={styles.sector}>{o.sector}</span>}
             </li>
           ))}
         </ul>
