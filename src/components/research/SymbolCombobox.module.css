@@ -63,3 +63,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.sector {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-pill-bg);
+  font-size: 11px;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+}

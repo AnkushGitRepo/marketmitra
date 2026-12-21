@@ -2,6 +2,7 @@ import {
   buildAlertEmail,
   buildDigestEmail,
   buildMitraSummaryEmail,
+  buildMorningBriefEmail,
   buildPasswordResetEmail,
   buildPromoEmail,
   buildVerifyEmail,
@@ -168,6 +169,27 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
             { text: 'Compare two banks on margins', askedAt: 'Wed', url: `${appUrl}/mitra` },
             { text: 'What should I check before an IPO?', askedAt: 'Fri', url: `${appUrl}/mitra` },
           ],
+        },
+        opts
+      ),
+  },
+  {
+    id: 'morning-brief',
+    label: 'Morning brief',
+    group: 'Updates',
+    note: 'Sent at 08:30 AM IST when an analyst logged something material. Sample names and figures only.',
+    build: (appUrl, opts) =>
+      buildMorningBriefEmail(
+        {
+          appUrl,
+          dateLabel: '21 Dec 2026',
+          summary: '2 of your 14 analysts need attention today. Start with SAMPLEBANK (10.1% of your portfolio): dropped 4.5% to ₹142. 1 has a positive development. 11 logged nothing material.',
+          attention: [
+            { symbol: 'SAMPLEBANK', kind: 'Price move', headline: 'Dropped 4.5% to ₹142', narrative: 'Sample text: closed at ₹142 from ₹148.7 the day before, on twice the usual volume. Sample text only.', weight: '10.1%', position: 'average cost ₹120.50, 17.8% above', question: 'Was the move driven by news about the company, or by the market as a whole?', sourceUrl: 'https://example.com/sample-news' },
+            { symbol: 'SAMPLECEMENT', kind: '52-week range', headline: 'Touches near its 52-week low', narrative: 'Sample text: ₹1,054.8 against a 52-week low of ₹1,048.5.', weight: '1.9%', question: 'Is the move at the 52-week range backed by results or news, or by price alone?' },
+          ],
+          catalysts: [{ symbol: 'SAMPLETECH', kind: 'Filing', headline: 'New contract wins in India and Ghana', narrative: 'Sample text: a ₹17.46 Cr order and a $2.3 million contract.', weight: '4.1%' }],
+          quiet: ['ALPHA', 'BETA', 'GAMMA', 'DELTA'],
         },
         opts
       ),

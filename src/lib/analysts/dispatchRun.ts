@@ -4,28 +4,35 @@
 import { getQuotes } from '@/lib/dashboard/quotes';
 import { listHoldings } from '@/lib/holdings';
 import { deliverNotification, resolveEmailRoute } from '@/lib/notifications/deliver';
-import { buildDispatch, DISPATCH_WINDOW_MS, portfolioWeights, renderDispatchText, type Dispatch } from './dispatch';
+import { dispatchToEmailData } from './briefEmail';
+import { buildDispatch, DISPATCH_WINDOW_MS, portfolioPositions, portfolioWeights, renderDispatchText, type Dispatch, type PositionsBySymbol } from './dispatch';
 import { saveDispatch, setDispatchOutcome, type DispatchEmail } from './dispatchStore';
 import { istDay } from './caps';
 import { getMemories, listAnalysts, recentEntries } from './store';
 
 export const DISPATCH_HREF = '/agents';
 
-/** Each holding's share of the portfolio. Weights are a nicety: when holdings or live prices cannot be read the brief simply has none. */
-async function loadWeights(userId: string): Promise<Record<string, number>> {
+interface PortfolioFigures {
+  weights: Record<string, number>;
+  positions: PositionsBySymbol;
+}
+
+/** Each holding's share of the portfolio and its cost and gain. Nicetys: when holdings or live prices cannot be read the brief simply has none. */
+async function loadPortfolio(userId: string): Promise<PortfolioFigures> {
   try {
     const holdings = await listHoldings(userId);
-    if (holdings.length === 0) return {};
+    if (holdings.length === 0) return { weights: {}, positions: {} };
     const quotes = await getQuotes([...new Set(holdings.map((h) => h.symbol))]);
-    return portfolioWeights(holdings, Object.fromEntries(quotes.map((q) => [q.symbol.toUpperCase(), q.price])));
+    const prices = Object.fromEntries(quotes.map((q) => [q.symbol.toUpperCase(), q.price]));
+    return { weights: portfolioWeights(holdings, prices), positions: portfolioPositions(holdings, prices) };
   } catch {
-    return {};
+    return { weights: {}, positions: {} };
   }
 }
 
 /** Today's dispatch for the user, computed from their analysts and journal. Null when there is nothing worth sending. */
 export async function previewDispatch(userId: string, now: Date): Promise<Dispatch | null> {
-  const [analysts, entries, weights] = await Promise.all([listAnalysts(userId), recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)), loadWeights(userId)]);
+  const [analysts, entries, figures] = await Promise.all([listAnalysts(userId), recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)), loadPortfolio(userId)]);
   // What each analyst noticed changing (#612). Best effort: without it the brief simply has no was/now lines.
   const memories = await Promise.resolve()
     .then(() => getMemories(userId, [...new Set(entries.map((e) => e.symbol))]))
@@ -35,8 +42,9 @@ export async function previewDispatch(userId: string, now: Date): Promise<Dispat
     analysts.map((a) => ({ symbol: a.symbol, status: a.status, summary: a.dossier?.summary ?? null })),
     entries,
     now,
-    weights,
-    changes
+    figures.weights,
+    changes,
+    figures.positions
   );
 }
 
@@ -45,9 +53,9 @@ export interface DeliveryReport {
   detail: string | null;
 }
 
-async function deliver(userId: string, title: string, body: string): Promise<DeliveryReport> {
+async function deliver(userId: string, title: string, body: string, brief?: Dispatch): Promise<DeliveryReport> {
   const route = await resolveEmailRoute(userId);
-  const { results } = await deliverNotification(userId, { kind: 'insight', title, body, href: DISPATCH_HREF, meta: { source: 'morning-dispatch' } }, route.kind === 'send' ? { email: route.to } : { email: false, emailSkipped: route.reason });
+  const { results } = await deliverNotification(userId, { kind: 'insight', title, body, href: DISPATCH_HREF, meta: { source: 'morning-dispatch', ...(brief ? { morningBrief: dispatchToEmailData(brief) } : {}) } }, route.kind === 'send' ? { email: route.to } : { email: false, emailSkipped: route.reason });
   const email = results.find((r) => r.channel === 'email');
   if (!email) return { email: 'skipped', detail: route.kind === 'skip' ? route.reason : null };
   return { email: email.status === 'sent' ? 'sent' : email.status === 'skipped' ? 'skipped' : 'failed', detail: email.detail ?? null };
@@ -63,7 +71,7 @@ export async function runDispatch(userId: string, now: Date): Promise<RunResult>
   // Claim the day first, so two overlapping runs cannot both send.
   const claimed = await saveDispatch(userId, { day: istDay(now), title: d.title, body, dispatch: d, email: 'skipped', emailDetail: 'pending' }, now);
   if (!claimed) return { kind: 'already' };
-  const report = await deliver(userId, d.title, body);
+  const report = await deliver(userId, d.title, body, d);
   await setDispatchOutcome(userId, istDay(now), report.email, report.detail);
   return { kind: 'sent', report };
 }
@@ -71,6 +79,6 @@ export async function runDispatch(userId: string, now: Date): Promise<RunResult>
 /** "Send test": delivers today's preview (or a short test message when nothing is material) without saving a brief or claiming the day. */
 export async function sendTestDispatch(userId: string, now: Date): Promise<DeliveryReport> {
   const d = await previewDispatch(userId, now);
-  if (d) return deliver(userId, `[Test] ${d.title}`, renderDispatchText(d));
+  if (d) return deliver(userId, `[Test] ${d.title}`, renderDispatchText(d), d);
   return deliver(userId, '[Test] Morning brief', 'This is a test of your morning brief. Your analysts logged nothing material in the last 24 hours, so a real brief would not be sent today.\n\nNot investment advice.');
 }
