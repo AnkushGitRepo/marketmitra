@@ -13,8 +13,8 @@ describe('selectSamples', () => {
     expect(selectSamples('nope')).toEqual([]);
   });
 
-  it('covers every kind of email in the design system (welcome, 3 alerts, digest, summary, what’s new, promo, verify, reset)', () => {
-    expect(SAMPLE_EMAILS).toHaveLength(10);
+  it('covers every kind of email in the design system (welcome, 3 alerts, digest, summary, morning brief, what’s new, promo, verify, reset)', () => {
+    expect(SAMPLE_EMAILS).toHaveLength(11);
     expect(new Set(SAMPLE_EMAILS.map((e) => e.group))).toEqual(new Set(['Onboarding', 'Alerts', 'Updates', 'Account']));
   });
 });

@@ -37,7 +37,19 @@ export interface DispatchItem {
   body?: string | null;
   /** A neutral thing to check next, chosen by the kind of event. Never a buy or sell prompt. */
   question?: string;
+  /** The user's cost and gain on this holding, from their holdings and the latest price. Absent for a watcher. */
+  position?: Position;
+  /** A page the analyst's reading is based on, when it searched the web. */
+  sourceUrl?: string;
 }
+
+export interface Position {
+  avgPrice: number;
+  /** Gain (positive) or loss (negative) against the average cost, in percent. */
+  pnlPct: number;
+}
+
+export type PositionsBySymbol = Readonly<Record<string, Position>>;
 
 export interface QuietLine {
   symbol: string;
@@ -86,7 +98,7 @@ export function classifyEntry(e: JournalEntry): Bucket {
 const rank: Record<AlertLevel, number> = { high: 0, medium: 1, low: 2 };
 const weightOf = (i: DispatchItem): number => i.weightPct ?? -1;
 
-const toItem = (e: JournalEntry, weights: Readonly<Record<string, number>>): DispatchItem => ({ symbol: e.symbol, kind: e.kind, alert: e.alert, title: e.title, impact: e.impact, weightPct: weights[e.symbol] ?? null, ts: e.ts, body: e.body, question: openQuestion(e.kind) });
+const toItem = (e: JournalEntry, weights: Readonly<Record<string, number>>, positions: PositionsBySymbol): DispatchItem => ({ symbol: e.symbol, kind: e.kind, alert: e.alert, title: e.title, impact: e.impact, weightPct: weights[e.symbol] ?? null, ts: e.ts, body: e.body, question: openQuestion(e.kind), ...(positions[e.symbol] ? { position: positions[e.symbol] } : {}) });
 const byUrgency = (a: DispatchItem, b: DispatchItem): number => rank[a.alert] - rank[b.alert] || weightOf(b) - weightOf(a);
 
 /** The first sentence of a dossier summary, clipped: a one-line reminder of the thesis. */
@@ -115,7 +127,7 @@ export function buildPulse(attention: readonly DispatchItem[], catalysts: readon
  * (routine price and volume logs and dossier highlights alone never justify an email). `weights` maps a symbol to its
  * share of the portfolio in percent; leave it empty when quotes are unavailable.
  */
-export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: readonly JournalEntry[], now: Date, weights: Readonly<Record<string, number>> = {}): Dispatch | null {
+export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: readonly JournalEntry[], now: Date, weights: Readonly<Record<string, number>> = {}, positions: PositionsBySymbol = {}): Dispatch | null {
   const active = analysts.filter((a) => a.status === 'active');
   if (active.length === 0) return null;
   const activeSymbols = new Set(active.map((a) => a.symbol));
@@ -123,7 +135,7 @@ export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: rea
   const recent = entries
     .filter((e) => e.kind !== 'initiation' && activeSymbols.has(e.symbol) && new Date(e.ts).getTime() >= since && new Date(e.ts).getTime() <= now.getTime())
     .sort((a, b) => b.ts.localeCompare(a.ts));
-  const all = recent.map((e) => ({ bucket: classifyEntry(e), item: toItem(e, weights) }));
+  const all = recent.map((e) => ({ bucket: classifyEntry(e), item: toItem(e, weights, positions) }));
   const attentionAll = all.filter((x) => x.bucket === 'attention').map((x) => x.item).sort(byUrgency);
   const catalystAll = all.filter((x) => x.bucket === 'catalyst').map((x) => x.item).sort(byUrgency);
   if (attentionAll.length === 0 && catalystAll.length === 0) return null;
@@ -150,6 +162,24 @@ export function portfolioWeights(holdings: ReadonlyArray<{ symbol: string; quant
   const total = [...values.values()].reduce((s, v) => s + v, 0);
   if (total <= 0) return {};
   return Object.fromEntries([...values].map(([symbol, v]) => [symbol, Math.round((v / total) * 100 * ROUND) / ROUND]));
+}
+
+/** Each holding's average cost across lots and its gain against the latest price. Holdings with no usable price or cost are left out. */
+export function portfolioPositions(holdings: ReadonlyArray<{ symbol: string; quantity: number; avgPrice: number }>, prices: Readonly<Record<string, number>>): PositionsBySymbol {
+  const lots = new Map<string, { qty: number; cost: number }>();
+  for (const h of holdings) {
+    if (!(h.quantity > 0) || !(h.avgPrice > 0)) continue;
+    const cur = lots.get(h.symbol) ?? { qty: 0, cost: 0 };
+    lots.set(h.symbol, { qty: cur.qty + h.quantity, cost: cur.cost + h.quantity * h.avgPrice });
+  }
+  const out: Record<string, Position> = {};
+  for (const [symbol, { qty, cost }] of lots) {
+    const price = prices[symbol];
+    if (!Number.isFinite(price) || !(price > 0)) continue;
+    const avg = cost / qty;
+    out[symbol] = { avgPrice: Math.round(avg * 100) / 100, pnlPct: Math.round(((price - avg) / avg) * 100 * ROUND) / ROUND };
+  }
+  return out;
 }
 
 const isLegacy = (d: Dispatch | LegacyDispatch): d is LegacyDispatch => !('attention' in d);

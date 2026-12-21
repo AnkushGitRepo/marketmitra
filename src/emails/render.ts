@@ -15,6 +15,7 @@ export const TEMPLATE_NAMES = [
   'verify-email',
   'password-reset',
   'mitra-summary',
+  'morning-brief',
 ] as const;
 
 export type TemplateName = (typeof TEMPLATE_NAMES)[number];
