@@ -47,8 +47,12 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+// Public code for the Google Search Console HTML-tag check (it is served in the page, so it is not a secret).
+const GOOGLE_SITE_VERIFICATION = 'smJ9Gv80k8IEIIcfFyvjFanA6IxbDVqR3WKkx6d6Pw0';
+
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
+  verification: { google: GOOGLE_SITE_VERIFICATION },
   title: { default: DEFAULT_TITLE, template: '%s — MarketMitra' },
   description: DESCRIPTION,
   keywords: ['Indian stock market', 'NSE', 'BSE', 'Nifty', 'Sensex', 'portfolio tracker', 'stock screener', 'IPO tracker', 'stock alerts', 'market news', 'open source', 'self-hosted'],
