@@ -2,12 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DESK_FILTERS, filterAnalysts, filterCounts, sortRoster, summarizeDesk, tomorrowCount, type DeskData, type DeskFilter } from '@/lib/analysts/desk';
-import { ActivityStream } from './ActivityStream';
+import { DESK_FILTERS, deskTone, filterAnalysts, filterCounts, sortRoster, summarizeDesk, tomorrowCount, type DeskData, type DeskFilter } from '@/lib/analysts/desk';
+import { ActivityList } from './ActivityList';
+import { buildActivity } from '@/lib/analysts/activity';
 import { AnalystCard } from './AnalystCard';
 import { AnalystDrawer, type DrawerPanel } from './AnalystDrawer';
 import { MorningBrief } from './MorningBrief';
-import { RootDeck } from './RootDeck';
+import { DeskHeader } from './DeskHeader';
+import { QuietTable } from './QuietTable';
 import styles from './AnalystDesk.module.css';
 
 const FILTER_LABEL: Record<DeskFilter, string> = { all: 'All', attention: 'Needs attention', catalyst: 'Catalysts', quiet: 'Quiet', problem: 'Needs a fix', waiting: 'Building' };
@@ -110,36 +112,29 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
   const summary = summarizeDesk(initial.analysts, now);
   const counts = filterCounts(initial.analysts, now);
   const visible = sortRoster(filterAnalysts(initial.analysts, filter, now), now);
+  // Quiet holdings are a one-row table; everything else is a full card.
+  const quiet = visible.filter((a) => deskTone(a, now) === 'quiet');
+  const cards = visible.filter((a) => deskTone(a, now) !== 'quiet');
+  const activityCount = buildActivity(initial.analysts, now).length;
+  const dateLabel = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
   return (
     <section className={styles.desk} aria-label="Analyst desk">
-        <RootDeck summary={summary} now={now} used={initial.usage.used} cap={initial.usage.cap} waitingTomorrow={tomorrowCount(initial.analysts, initial.usage, auto)} busy={busy === 'retry-all'} onRetryAll={() => void retryAll()} onChat={() => setPanel({ kind: 'chat', symbol: null })} onBrief={() => setPanel({ kind: 'brief' })} />
+      <DeskHeader
+        summary={summary}
+        dateLabel={dateLabel}
+        usage={initial.usage}
+        auto={auto}
+        waitingTomorrow={tomorrowCount(initial.analysts, initial.usage, auto)}
+        retrying={busy === 'retry-all'}
+        onToggleAuto={() => void toggleAuto()}
+        onRetryAll={() => void retryAll()}
+        onChat={() => setPanel({ kind: 'chat', symbol: null })}
+        onOpenMemo={() => setPanel({ kind: 'brief' })}
+      >
+        {initial.analysts.length > 0 && <MorningBrief embedded onAsk={(sym, prompt) => setPanel({ kind: 'chat', symbol: sym, prompt })} onDossier={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onDiscuss={() => setPanel({ kind: 'chat', symbol: null })} />}
+      </DeskHeader>
 
-      {initial.analysts.length > 0 && (
-        <section className={styles.memo} aria-label="Morning memo">
-          <h2 className={styles.sectionTitle}>Morning memo</h2>
-          <MorningBrief embedded onAsk={(sym, prompt) => setPanel({ kind: 'chat', symbol: sym, prompt })} onDossier={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onDiscuss={() => setPanel({ kind: 'chat', symbol: null })} />
-        </section>
-      )}
-      <ActivityStream roster={initial.analysts} now={now} />
-
-      <div className={styles.autonomy}>
-        <p className={styles.autonomyText}>
-          Analysts run on their own, with no prompting needed. They use your own AI key, at most {initial.usage.cap} calls a day, and only when something material happens.
-        </p>
-        <label className={styles.switchRow}>
-          <span>Automatic analysts</span>
-          <button type="button" role="switch" aria-checked={auto} aria-label="Automatic analysts" className={styles.switch} onClick={() => void toggleAuto()} />
-        </label>
-      </div>
-      {!auto && <p className={styles.off}>Automatic analysts are off, so nothing runs on a schedule. Use Generate dossier on a card to build the one you want. Cards that already have a dossier are unchanged.</p>}
-
-      <div className={styles.deploy}>
-        <input className={styles.input} value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Watch another stock, e.g. RELIANCE" aria-label="Symbol to watch" maxLength={20} />
-        <button type="button" className={styles.btn} disabled={busy === 'deploy' || symbol.trim() === ''} onClick={() => void deploy()}>
-          + Deploy watcher
-        </button>
-      </div>
       {notice && (
         <p className={styles.notice} role="status">
           {notice}
@@ -152,29 +147,67 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
       )}
 
       {initial.analysts.length === 0 ? (
-        <p className={styles.empty}>No analysts yet. Add a holding on the Portfolio page and its analyst appears here, or deploy a watcher for any other stock.</p>
+        <>
+          <p className={styles.empty}>No analysts yet. Add a holding on the Portfolio page and its analyst appears here, or watch any other stock.</p>
+          <WatchStock symbol={symbol} busy={busy === 'deploy'} onChange={setSymbol} onDeploy={() => void deploy()} />
+        </>
       ) : (
         <>
-          <div className={styles.filters} role="group" aria-label="Filter analysts">
-            {DESK_FILTERS.filter((f) => ALWAYS_SHOWN.includes(f) || counts[f] > 0 || filter === f).map((f) => (
-              <button key={f} type="button" className={styles.chip} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {FILTER_LABEL[f]} <span className={styles.chipCount}>{counts[f]}</span>
+          <div className={styles.toolbar}>
+            <div className={styles.filters} role="group" aria-label="Filter analysts">
+              {DESK_FILTERS.filter((f) => ALWAYS_SHOWN.includes(f) || counts[f] > 0 || filter === f).map((f) => (
+                <button key={f} type="button" className={styles.chip} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {FILTER_LABEL[f]} <span className={styles.chipCount}>{counts[f]}</span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.toolbarRight}>
+              <WatchStock symbol={symbol} busy={busy === 'deploy'} onChange={setSymbol} onDeploy={() => void deploy()} />
+              <button type="button" className={styles.chip} onClick={() => setPanel({ kind: 'activity' })}>
+                Activity <span className={styles.chipCount}>{activityCount}</span>
               </button>
-            ))}
+            </div>
           </div>
           {visible.length === 0 ? (
             <p className={styles.empty}>No analysts match this filter.</p>
           ) : (
-            <ul className={styles.roster}>
-              {visible.map((a) => (
-                <AnalystCard key={a.symbol} analyst={a} all={initial.analysts} usage={initial.usage} now={now} busy={busy} auto={auto} onRead={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onChat={(sym) => setPanel({ kind: 'chat', symbol: sym })} onAnalyze={(sym) => void analyze(sym)} onSetStatus={(s, st) => void setStatus(s, st)} onRemove={(s) => void remove(s)} />
-              ))}
-            </ul>
+            <>
+              {cards.length > 0 && (
+                <ul className={styles.roster}>
+                  {cards.map((a) => (
+                    <AnalystCard key={a.symbol} analyst={a} all={initial.analysts} usage={initial.usage} now={now} busy={busy} auto={auto} onRead={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onChat={(sym) => setPanel({ kind: 'chat', symbol: sym })} onAnalyze={(sym) => void analyze(sym)} onSetStatus={(s, st) => void setStatus(s, st)} onRemove={(s) => void remove(s)} />
+                  ))}
+                </ul>
+              )}
+              <QuietTable analysts={quiet} now={now} busy={busy} onRead={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onChat={(sym) => setPanel({ kind: 'chat', symbol: sym })} onSetStatus={(s, st) => void setStatus(s, st)} onRemove={(s) => void remove(s)} />
+            </>
           )}
         </>
       )}
 
-      <AnalystDrawer panel={panel} onChange={setPanel} onClose={() => setPanel(null)} />
+      <AnalystDrawer panel={panel} onChange={setPanel} onClose={() => setPanel(null)} activity={<ActivityList roster={initial.analysts} now={now} />} />
     </section>
+  );
+}
+
+interface WatchStockProps {
+  readonly symbol: string;
+  readonly busy: boolean;
+  readonly onChange: (s: string) => void;
+  readonly onDeploy: () => void;
+}
+
+/** "+ Watch stock": a small popover with the symbol box, instead of a full-width bar. */
+function WatchStock({ symbol, busy, onChange, onDeploy }: WatchStockProps) {
+  return (
+    <details className={styles.watch}>
+      <summary className={styles.chip}>+ Watch stock</summary>
+      <div className={styles.watchPanel}>
+        <input className={styles.input} value={symbol} onChange={(e) => onChange(e.target.value.toUpperCase())} placeholder="e.g. RELIANCE" aria-label="Symbol to watch" maxLength={20} />
+        <button type="button" className={styles.btn} disabled={busy || symbol.trim() === ''} onClick={onDeploy}>
+          Deploy watcher
+        </button>
+      </div>
+    </details>
   );
 }

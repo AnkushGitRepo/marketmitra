@@ -243,3 +243,11 @@
   background: var(--app-teal-bg);
   color: var(--app-teal-strong);
 }
+
+.breachBox {
+  padding: 12px 14px;
+  border: 1px solid var(--app-loss-bg);
+  border-left: 3px solid var(--app-loss);
+  border-radius: var(--radius-lg);
+  background: var(--app-loss-bg);
+}

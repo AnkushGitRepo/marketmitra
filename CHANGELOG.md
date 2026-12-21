@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A breached thesis criterion now shows what caused it: the Thesis tab opens with a "Thesis breach" box giving the figure against its limit and, for the negative-headlines rule, the headlines behind it with their source and link, and the analyst's card carries a "Thesis breach" badge and sorts first. (#617)
 - Mitra has a new face: a soft teal orb that shows what it is doing (thinking, searching the web, using a tool, writing, done, or a warning when something failed) and whose eyes follow your cursor; it also reacts to you, getting focused while you type, listening while you dictate, celebrating a finished reply, showing a warning when a request fails, and falling asleep when you are away. It looks the same in the floating assistant and in the chat. (#601)
 - The cash page has a "Show in allocation" switch to leave cash out of the allocation chart. (#413)
 - The what-if tool can put money into a mutual fund, shown as its own slice because the fund's sectors are not known. (#421)
@@ -20,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Analyst Desk is one header (the morning brief with the counts, the memo and a settings popover for automatic analysts and the test email) above one toolbar (filters, Watch stock, Activity), with quiet holdings as a one-row table instead of a card each. (#617)
+- The Analyst Desk is one header (morning brief with the counts, the memo and a settings popover for automatic analysts and the test email) above one toolbar (filters, Watch stock, Activity), with quiet holdings as a one-row table instead of a card each. (#617)
 - The Analyst Desk now counts alike everywhere: the header, the filters and the morning brief use one rule, so "Needs attention" can no longer say 0 while the brief says 2. The morning memo shows each item's time, the analyst's reading, your weight in the holding and a neutral point to check; quiet holdings are chips; a recent-activity list shows what the analysts did; the roster is sorted by what needs a look and no longer repeats the dossier summary; the dossier has four tabs. The "Deep dive on any stock" section is gone from this page. (#611)
 - Stock search now answers as you type: the company list is loaded once and searched in your browser. (#597)
 

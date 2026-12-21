@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { agoLabel, briefAskPrompt } from '@/lib/analysts/format';
 import type { Dispatch } from '@/lib/analysts/dispatch';
 import { BriefSections } from './BriefSections';
+import { useTestEmail } from './useTestEmail';
 import styles from './MorningBrief.module.css';
 
 type EmailOutcome = 'sent' | 'skipped' | 'failed';
@@ -32,15 +33,14 @@ interface MorningBriefProps {
   readonly onDossier: (symbol: string) => void;
   /** Opens the chat with the Root Agent (the CIO). */
   readonly onDiscuss: () => void;
-  /** Shown inline on the page instead of in the drawer: the footer scrolls with the page. */
+  /** Shown inline on the page under the desk header: only the memo itself, no title, counts or footer. */
   readonly embedded?: boolean;
 }
 
 /** Today's morning brief in one view: what the last 24 hours would produce right now, or else the last saved brief. Plus a test email. */
 export function MorningBrief({ onAsk, onDossier, onDiscuss, embedded = false }: MorningBriefProps) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [sending, setSending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const test = useTestEmail();
   // Captured once so server and client render the same relative times.
   const [now] = useState(() => new Date());
 
@@ -60,25 +60,16 @@ export function MorningBrief({ onAsk, onDossier, onDiscuss, embedded = false }: 
     };
   }, []);
 
-  const sendTest = async () => {
-    setSending(true);
-    setMessage(null);
-    try {
-      const res = await fetch('/api/analysts/dispatch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test' }) });
-      const json = (await res.json().catch(() => null)) as { data?: { message?: string }; error?: string } | null;
-      setMessage(json?.data?.message ?? json?.error ?? 'Could not send the test.');
-    } catch {
-      setMessage('Could not reach the server. Try again.');
-    } finally {
-      setSending(false);
-    }
-  };
-
   if (load.state === 'loading') return <p className={styles.note}>Loading the morning brief…</p>;
   if (load.state === 'error') return <p className={styles.note}>Could not load the morning brief right now.</p>;
   const { latest, preview } = load.data;
   const shown = preview ?? latest?.dispatch ?? null;
   const sameDay = latest !== null && preview !== null && latest.day === preview.day;
+
+  if (embedded) {
+    // Inline on the page: the header already carries the title, the counts and the buttons, so only the memo itself is drawn here.
+    return shown ? <BriefSections d={shown} showCounts={false} onAsk={(symbol, title) => onAsk(symbol, briefAskPrompt(title))} onDossier={onDossier} /> : <p className={styles.note}>No brief yet. The first one arrives after 08:30 AM IST on a day when an analyst logs something that needs a look or a positive development.</p>;
+  }
 
   return (
     <div className={styles.root}>
@@ -96,16 +87,16 @@ export function MorningBrief({ onAsk, onDossier, onDiscuss, embedded = false }: 
           <p className={styles.note}>No brief yet. The first one arrives after 08:30 AM IST on a day when an analyst logs something that needs a look or a positive development.</p>
         )}
       </section>
-      <div className={embedded ? styles.footerInline : styles.footer}>
+      <div className={styles.footer}>
         <button type="button" className={styles.btn} onClick={onDiscuss}>
           Discuss with the CIO
         </button>
-        <button type="button" className={styles.btnGhost} disabled={sending} onClick={() => void sendTest()}>
-          {sending ? 'Sending…' : 'Send test email'}
+        <button type="button" className={styles.btnGhost} disabled={test.sending} onClick={() => void test.send()}>
+          {test.sending ? 'Sending…' : 'Send test email'}
         </button>
-        {message && (
+        {test.message && (
           <span className={styles.message} role="status">
-            {message}
+            {test.message}
           </span>
         )}
         <p className={styles.disclaimer}>Not investment advice.</p>

@@ -451,3 +451,61 @@
     grid-template-columns: 1fr;
   }
 }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.toolbarRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.watch {
+  position: relative;
+}
+
+.watch > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.watch > summary::-webkit-details-marker {
+  display: none;
+}
+
+.watchPanel {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+  width: min(360px, 86vw);
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 12%);
+}
+
+.thesisBadge {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--app-loss-bg);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--app-loss-text);
+}
+
+.empty {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--app-text-muted);
+}
