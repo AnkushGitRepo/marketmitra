@@ -268,7 +268,7 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
   }
   return (
     <div className={styles.root}>
-      <p className={styles.banner}>This dossier is maintained by the analyst and updates when something material happens. You cannot edit it yet.</p>
+      <p className={styles.banner}>The analyst writes and updates the thesis when something material happens. You can correct or add to what it remembers on the What it knows tab.</p>
       <div className={styles.tabs} role="tablist" aria-label="Dossier sections">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" id={`dossier-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="dossier-panel" className={styles.tab} onClick={() => setTab(t.id)}>
