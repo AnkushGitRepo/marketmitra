@@ -352,3 +352,67 @@ export function buildMitraSummaryEmail(input: MitraSummaryEmailInput, opts?: { s
     opts
   );
 }
+
+// ---- Morning brief (Analyst Desk) ----------------------------------------------------------------------------
+
+export interface BriefEmailItem {
+  readonly symbol: string;
+  /** e.g. "Price move", "Filing". */
+  readonly kind: string;
+  readonly headline: string;
+  /** The analyst's own reading, with its figures. */
+  readonly narrative?: string | null;
+  /** e.g. "10.1% of your portfolio". */
+  readonly weight?: string | null;
+  /** e.g. "average cost ₹120.50, 17.8% above". */
+  readonly position?: string | null;
+  readonly question?: string | null;
+  readonly sourceUrl?: string | null;
+}
+
+export interface MorningBriefEmailInput extends EmailContext {
+  /** e.g. "21 Dec 2026" */
+  readonly dateLabel: string;
+  readonly summary: string;
+  readonly attention: readonly BriefEmailItem[];
+  readonly catalysts: readonly BriefEmailItem[];
+  /** Tickers with nothing material. */
+  readonly quiet: readonly string[];
+}
+
+const httpUrl = (u: string | null | undefined): string => (u && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : '');
+const sourceLabel = (u: string): string => {
+  try {
+    return `Source: ${new URL(u).hostname.replace(/^www\./, '')}`;
+  } catch {
+    return 'Source';
+  }
+};
+
+function briefItem(i: BriefEmailItem): Record<string, string> {
+  const source = httpUrl(i.sourceUrl);
+  return { symbol: i.symbol, kind: i.kind, headline: i.headline, narrative: i.narrative ?? '', weight: i.weight ?? '', position: i.position ?? '', question: i.question ?? '', source_url: source, source_label: source ? sourceLabel(source) : '' };
+}
+
+export function buildMorningBriefEmail(input: MorningBriefEmailInput, opts?: { strict?: boolean }): RenderedEmail {
+  const base = normaliseAppUrl(input.appUrl);
+  return build(
+    'morning-brief',
+    {
+      ...commonVars(input),
+      date_label: input.dateLabel,
+      summary: input.summary,
+      attention_count: input.attention.length,
+      catalyst_count: input.catalysts.length,
+      catalyst_word: input.catalysts.length === 1 ? 'catalyst' : 'catalysts',
+      quiet_count: input.quiet.length,
+      attention_heading: 'Requires attention',
+      catalysts_heading: 'Catalysts and tailwinds',
+      attention: input.attention.map(briefItem),
+      catalysts: input.catalysts.map(briefItem),
+      quiet_list: input.quiet.join(', '),
+      agents_url: `${base}/agents`,
+    },
+    opts
+  );
+}
