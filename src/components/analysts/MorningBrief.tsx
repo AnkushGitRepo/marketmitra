@@ -68,7 +68,7 @@ export function MorningBrief({ onAsk, onDossier, onDiscuss, embedded = false }: 
 
   if (embedded) {
     // Inline on the page: the header already carries the title, the counts and the buttons, so only the memo itself is drawn here.
-    return shown ? <BriefSections d={shown} showCounts={false} onAsk={(symbol, title) => onAsk(symbol, briefAskPrompt(title))} onDossier={onDossier} /> : <p className={styles.note}>No brief yet. The first one arrives after 08:30 AM IST on a day when an analyst logs something that needs a look or a positive development.</p>;
+    return shown ? <BriefSections d={shown} showCounts={false} compact onAsk={(symbol, title) => onAsk(symbol, briefAskPrompt(title))} onDossier={onDossier} /> : <p className={styles.note}>No brief yet. The first one arrives after 08:30 AM IST on a day when an analyst logs something that needs a look or a positive development.</p>;
   }
 
   return (
