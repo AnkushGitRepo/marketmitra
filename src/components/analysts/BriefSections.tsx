@@ -26,9 +26,30 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
             <div className={styles.itemHead}>
               <strong>{i.symbol}</strong>
               <span className={styles.kind}>{kindLabel(i.kind)}</span>
-              {i.weightPct !== null && <span className={styles.weight}>{i.weightPct}% of portfolio</span>}
+              {i.weightPct !== null && <span className={styles.weight}>{i.weightPct}%</span>}
             </div>
             <p className={styles.itemTitle}>{i.title}</p>
+            {i.body && <p className={styles.itemBody}>{i.body}</p>}
+            <dl className={styles.facts}>
+              {i.ts && (
+                <div>
+                  <dt>When</dt>
+                  <dd>{i.ts.slice(0, 10)}</dd>
+                </div>
+              )}
+              {i.weightPct !== null && (
+                <div>
+                  <dt>Your position</dt>
+                  <dd>{i.weightPct}% of your portfolio</dd>
+                </div>
+              )}
+              {i.question && (
+                <div>
+                  <dt>To check next</dt>
+                  <dd>{i.question}</dd>
+                </div>
+              )}
+            </dl>
             <div className={styles.itemActions}>
               <button type="button" className={styles.link} onClick={() => onAsk(i.symbol, i.title)}>
                 Ask {i.symbol} analyst
@@ -70,18 +91,16 @@ function Pulse({ d }: { readonly d: Dispatch }) {
 function Quiet({ d }: { readonly d: Dispatch }) {
   if (d.quiet.length === 0) return null;
   return (
-    <details className={styles.quiet}>
-      <summary className={styles.quietSummary}>
-        Quiet holdings ({d.quiet.length} {d.quiet.length === 1 ? 'analyst' : 'analysts'} · no material changes)
-      </summary>
-      <ul className={styles.quietList}>
+    <section aria-label="Quiet holdings">
+      <h3 className={styles.h}>Quiet holdings · nothing material in 24 hours</h3>
+      <ul className={styles.chips}>
         {d.quiet.map((q) => (
-          <li key={q.symbol}>
-            <strong>{q.symbol}</strong> {q.text}
+          <li key={q.symbol} className={styles.chip}>
+            {q.symbol}
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   );
 }
 

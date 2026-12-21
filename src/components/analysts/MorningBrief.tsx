@@ -32,10 +32,12 @@ interface MorningBriefProps {
   readonly onDossier: (symbol: string) => void;
   /** Opens the chat with the Root Agent (the CIO). */
   readonly onDiscuss: () => void;
+  /** Shown inline on the page instead of in the drawer: the footer scrolls with the page. */
+  readonly embedded?: boolean;
 }
 
 /** Today's morning brief in one view: what the last 24 hours would produce right now, or else the last saved brief. Plus a test email. */
-export function MorningBrief({ onAsk, onDossier, onDiscuss }: MorningBriefProps) {
+export function MorningBrief({ onAsk, onDossier, onDiscuss, embedded = false }: MorningBriefProps) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export function MorningBrief({ onAsk, onDossier, onDiscuss }: MorningBriefProps)
 
   return (
     <div className={styles.root}>
-      <p className={styles.banner}>Sent every day at 08:30 AM IST when your analysts logged something material in the last 24 hours. Built from their journals, so it costs no AI calls.</p>
+      <p className={styles.banner}>Sent every day at 08:30 AM IST when your analysts logged something material in the last 24 hours. Built from their journals, so it costs no AI calls. Each item shows the analyst’s own reading, your weight in the holding and a neutral point to check.</p>
       <section>
         {shown ? (
           <>
@@ -94,7 +96,7 @@ export function MorningBrief({ onAsk, onDossier, onDiscuss }: MorningBriefProps)
           <p className={styles.note}>No brief yet. The first one arrives after 08:30 AM IST on a day when an analyst logs something that needs a look or a positive development.</p>
         )}
       </section>
-      <div className={styles.footer}>
+      <div className={embedded ? styles.footerInline : styles.footer}>
         <button type="button" className={styles.btn} onClick={onDiscuss}>
           Discuss with the CIO
         </button>

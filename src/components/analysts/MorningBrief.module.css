@@ -159,29 +159,6 @@
   text-decoration: underline;
 }
 
-.quiet {
-  border: 1px solid var(--app-border-soft);
-  border-radius: var(--radius-lg);
-  font-size: 13px;
-}
-
-.quietSummary {
-  padding: 10px 12px;
-  font-weight: 600;
-  color: var(--app-text-muted);
-  cursor: pointer;
-}
-
-.quietList {
-  margin: 0;
-  padding: 0 12px 10px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  line-height: 1.5;
-  color: var(--app-text-muted);
-}
-
 /* Sticks to the bottom of the scrolling drawer body. The drawer body has 20px side and 28px bottom padding: the negative offset and margins carry the footer to the drawer edges. */
 .footer {
   position: sticky;
@@ -233,4 +210,64 @@
   margin: 0;
   font-size: 11.5px;
   color: var(--app-text-faint);
+}
+
+.itemBody {
+  margin: 0 0 8px;
+  color: var(--app-text-muted);
+}
+
+.facts {
+  margin: 0 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+}
+
+.facts dt {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-faint);
+  padding-top: 2px;
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--app-ink);
+}
+
+.chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--app-pill-bg);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-text-muted);
+}
+
+.footerInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border-soft);
 }
