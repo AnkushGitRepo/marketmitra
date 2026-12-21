@@ -7,7 +7,8 @@ import { istDay, isHeartbeatDue, type Usage } from './caps';
 import { applyCriterionAction, type CriterionAction } from './criteria';
 import { afterFailure, isAutoRetryable, MAX_AUTO_RETRIES } from './retry';
 import type { AnalystRecord } from './engine';
-import { EMPTY_WATCH, type AnalystSource, type AnalystStatus, type Dossier, type CriterionMetric, type JournalEntry, type ThesisCriterion, type WatchState } from './types';
+import { emptyMemory } from './memory';
+import { EMPTY_WATCH, type ActivityAction, type ActivityEntry, type AnalystMemory, type AnalystSource, type AnalystStatus, type Dossier, type CriterionMetric, type JournalEntry, type ThesisCriterion, type WatchState } from './types';
 
 interface AnalystDoc {
   _id: ObjectId;
@@ -40,11 +41,31 @@ interface UsageDoc {
   count: number;
 }
 
+interface MemoryDoc extends AnalystMemory {
+  _id: ObjectId;
+  userId: string;
+  symbol: string;
+}
+
+interface ActivityDoc {
+  _id: ObjectId;
+  userId: string;
+  symbol: string;
+  ts: Date;
+  action: ActivityAction;
+  summary: string;
+  callsUsed: number;
+}
+
+/** Activity rows expire by themselves: it is a recent-work log, not a record. */
+export const ACTIVITY_TTL_SECONDS = 30 * 24 * 60 * 60;
 export const MAX_ANALYSTS_PER_USER = 40;
 const MAX_JOURNAL_RETURNED = 100;
 
 const analysts = async () => (await getDb()).collection<AnalystDoc>('stockAnalysts');
 const journal = async () => (await getDb()).collection<JournalDoc>('analystJournal');
+const memoryCol = async () => (await getDb()).collection<MemoryDoc>('analystMemory');
+const activityCol = async () => (await getDb()).collection<ActivityDoc>('analystActivity');
 const usageCol = async () => (await getDb()).collection<UsageDoc>('analystUsage');
 
 export async function ensureAnalystIndexes(): Promise<void> {
@@ -53,6 +74,12 @@ export async function ensureAnalystIndexes(): Promise<void> {
     { key: { status: 1, lastCheckedAt: 1 }, name: 'status_checked' },
   ]);
   await (await journal()).createIndexes([{ key: { userId: 1, symbol: 1, ts: -1 }, name: 'user_symbol_ts' }]);
+  await (await memoryCol()).createIndexes([{ key: { userId: 1, symbol: 1 }, name: 'user_symbol_unique', unique: true }]);
+  await (await activityCol()).createIndexes([
+    { key: { userId: 1, ts: -1 }, name: 'user_ts' },
+    { key: { userId: 1, symbol: 1, ts: -1 }, name: 'user_symbol_ts' },
+    { key: { ts: 1 }, name: 'ts_ttl', expireAfterSeconds: ACTIVITY_TTL_SECONDS },
+  ]);
   await (await usageCol()).createIndexes([{ key: { userId: 1, day: 1 }, name: 'user_day_unique', unique: true }]);
 }
 
@@ -241,6 +268,8 @@ export async function deleteAnalyst(userId: string, symbol: string): Promise<boo
   const s = symbol.toUpperCase();
   const res = await (await analysts()).deleteOne({ userId, symbol: s });
   await (await journal()).deleteMany({ userId, symbol: s });
+  await (await memoryCol()).deleteMany({ userId, symbol: s });
+  await (await activityCol()).deleteMany({ userId, symbol: s });
   return (res.deletedCount ?? 0) > 0;
 }
 
@@ -248,4 +277,35 @@ export async function deleteAnalyst(userId: string, symbol: string): Promise<boo
 export async function listHoldingPairs(limit: number, onlyUserId?: string): Promise<Array<{ userId: string; symbol: string }>> {
   const docs = await (await getDb()).collection<{ userId: string; symbol: string }>('holdings').find(onlyUserId ? { userId: onlyUserId } : {}, { projection: { userId: 1, symbol: 1 } }).limit(limit).toArray();
   return docs.map((d) => ({ userId: d.userId, symbol: String(d.symbol).toUpperCase() }));
+}
+
+/** What the analyst remembers about the stock; an empty memory when it has none yet. */
+export async function getMemory(userId: string, symbol: string): Promise<AnalystMemory> {
+  const d = await (await memoryCol()).findOne({ userId, symbol: symbol.toUpperCase() });
+  return d ? { facts: d.facts ?? [], openQuestions: d.openQuestions ?? [], deltas: d.deltas ?? [], updatedAt: d.updatedAt ?? null } : emptyMemory();
+}
+
+export async function saveMemory(userId: string, symbol: string, memory: AnalystMemory): Promise<void> {
+  const sym = symbol.toUpperCase();
+  await (await memoryCol()).updateOne({ userId, symbol: sym }, { $set: { ...memory }, $setOnInsert: { _id: new ObjectId(), userId, symbol: sym } }, { upsert: true });
+}
+
+/** Memory for several analysts at once, for the desk's morning memo. */
+export async function getMemories(userId: string, symbols: readonly string[]): Promise<Record<string, AnalystMemory>> {
+  if (symbols.length === 0) return {};
+  const docs = await (await memoryCol()).find({ userId, symbol: { $in: symbols.map((s) => s.toUpperCase()) } }).toArray();
+  return Object.fromEntries(docs.map((d) => [d.symbol, { facts: d.facts ?? [], openQuestions: d.openQuestions ?? [], deltas: d.deltas ?? [], updatedAt: d.updatedAt ?? null }]));
+}
+
+export async function appendActivity(entry: Omit<ActivityEntry, 'id'> & { userId: string }): Promise<void> {
+  const { ts, ...rest } = entry;
+  await (await activityCol()).insertOne({ _id: new ObjectId(), ...rest, symbol: entry.symbol.toUpperCase(), ts: new Date(ts) });
+}
+
+const toActivity = (d: ActivityDoc): ActivityEntry => ({ id: d._id.toString(), symbol: d.symbol, ts: d.ts.toISOString(), action: d.action, summary: d.summary, callsUsed: d.callsUsed });
+
+/** What the user's analysts did since `since`, newest first. */
+export async function recentActivity(userId: string, since: Date, limit = 100): Promise<ActivityEntry[]> {
+  const docs = await (await activityCol()).find({ userId, ts: { $gte: since } }).sort({ ts: -1 }).limit(limit).toArray();
+  return docs.map(toActivity);
 }
