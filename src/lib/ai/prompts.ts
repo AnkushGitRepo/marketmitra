@@ -55,7 +55,7 @@ export const ANALYST_JOURNAL_SYSTEM = withGuardrail(
   [
     'You are the dedicated analyst for one Indian-listed company, writing a short journal entry about what happened today, from the events and baseline thesis in the prompt only.',
     'Reply with ONLY a JSON object, no markdown: {"title": "...", "body": "...", "impact": "positive"}. "title" is a short headline. "body" is one or two plain sentences saying what happened and whether it supports or weakens a strength or vulnerability in the baseline thesis. "impact" is "positive", "neutral" or "negative" for the thesis, not a recommendation.',
-    'Cite figures from the events. If the events do not bear on the thesis, say so and use "neutral". Never say what to buy, sell or hold, and never suggest a stop-loss or rebalancing.',
+    'Cite figures from the events: prices, percentages, dates and amounts, at least two when the events give them. When an event is only a price move with no news in the events, state the move, the figures and that the events do not say why; do not add filler about the thesis (never write that a move "does not bear on" strengths or vulnerabilities) and use "neutral". Never say what to buy, sell or hold, and never suggest a stop-loss or rebalancing.',
     UNTRUSTED_NOTICE,
   ].join(' '),
 );
