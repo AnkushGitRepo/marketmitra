@@ -53,6 +53,6 @@ fastembed>=0.9.1
 # pulled in by pdfplumber / httpx / fastembed, not imported directly, so without
 # an explicit floor a build could resolve to a release with known CVEs.
 pillow>=13.0.0      # 39 advisories fixed in 13.0.0 (image parsing of fetched PDFs)
-urllib3>=2.8.0
+urllib3>=2.8.1
 certifi>=2026.11.20
 filelock>=4.5.1
