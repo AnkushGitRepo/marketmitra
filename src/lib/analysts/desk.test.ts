@@ -1,25 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { attentionReason, canAnalyzeNow, deskHeadline, isStalled, menuActions, primaryAction, stalledCount, tomorrowCount, filterAnalysts, filterCounts, queueLabel, queueState, summarizeDesk, type RosterAnalyst } from './desk';
+import { attentionReason, canAnalyzeNow, deskHeadline, deskTone, problemReason, sortRoster, isStalled, menuActions, primaryAction, stalledCount, tomorrowCount, filterAnalysts, filterCounts, queueLabel, queueState, summarizeDesk, type RosterAnalyst } from './desk';
+import { buildDispatch } from './dispatch';
 import type { JournalEntry } from './types';
 
 const NOW = new Date('2026-11-11T12:00:00Z');
 const entry = (over: Partial<JournalEntry> = {}): JournalEntry => ({ id: 'e', symbol: 'X', ts: '2026-11-11T06:00:00Z', kind: 'price', title: 'Fell 5%', body: null, impact: null, alert: 'high', ...over });
 const analyst = (symbol: string, over: Partial<RosterAnalyst> = {}): RosterAnalyst => ({
-  symbol, source: 'holding', status: 'active', statusNote: null, hasDossier: true, summary: null, createdAt: '2026-11-01T00:00:00Z', lastCheckedAt: null, latest: null, eventCount: 0, quote: null, ...over,
+  symbol, source: 'holding', status: 'active', statusNote: null, hasDossier: true, summary: null, createdAt: '2026-11-01T00:00:00Z', lastCheckedAt: null, latest: null, eventCount: 0, quote: null, recent: [], weightPct: null, ...over,
 });
 
 describe('attentionReason', () => {
-  it('flags a medium or high alert in the last 48 hours', () => {
-    expect(attentionReason(analyst('A', { latest: entry({ alert: 'high' }) }), NOW)).toBe('Fell 5%');
-    expect(attentionReason(analyst('A', { latest: entry({ alert: 'medium' }) }), NOW)).toBe('Fell 5%');
+  it('flags a medium or high alert logged in the last 24 hours', () => {
+    expect(attentionReason(analyst('A', { recent: [entry({ alert: 'high' })] }), NOW)).toBe('Fell 5%');
+    expect(attentionReason(analyst('A', { recent: [entry({ alert: 'medium' })] }), NOW)).toBe('Fell 5%');
   });
-  it('ignores a low alert and an old alert', () => {
-    expect(attentionReason(analyst('A', { latest: entry({ alert: 'low' }) }), NOW)).toBeNull();
-    expect(attentionReason(analyst('A', { latest: entry({ ts: '2026-11-08T12:00:00Z' }) }), NOW)).toBeNull();
+  it('looks at every entry in the window, not only the latest one', () => {
+    const recent = [entry({ title: 'Routine note', alert: 'low', kind: 'news', ts: '2026-11-11T09:00:00Z' }), entry({ title: 'Promoter sold', alert: 'high', ts: '2026-11-11T05:00:00Z' })];
+    expect(attentionReason(analyst('A', { recent }), NOW)).toBe('Promoter sold');
   });
-  it('flags an analyst in error, with its own note', () => {
-    expect(attentionReason(analyst('A', { status: 'error', statusNote: 'Resume it.' }), NOW)).toBe('Resume it.');
-    expect(attentionReason(analyst('A', { status: 'error' }), NOW)).toMatch(/error/i);
+  it('ignores a low alert and an entry older than the brief window', () => {
+    expect(attentionReason(analyst('A', { recent: [entry({ alert: 'low', kind: 'news' })] }), NOW)).toBeNull();
+    expect(attentionReason(analyst('A', { recent: [entry({ ts: '2026-11-10T06:00:00Z' })] }), NOW)).toBeNull();
+  });
+  it('is not about failures: an analyst in error is a problem, not news', () => {
+    expect(attentionReason(analyst('A', { status: 'error', statusNote: 'Resume it.' }), NOW)).toBeNull();
+    expect(problemReason(analyst('A', { status: 'error', statusNote: 'Resume it.' }))).toBe('Resume it.');
+    expect(problemReason(analyst('A', { status: 'error' }))).toMatch(/error/i);
   });
 });
 
@@ -78,29 +84,58 @@ describe('queueState', () => {
 
 describe('filters and summary', () => {
   const list = [
-    analyst('HOT', { latest: entry() }),
+    analyst('HOT', { recent: [entry()] }),
+    analyst('GOOD', { recent: [entry({ kind: 'earnings', title: 'Results out', alert: 'medium', impact: 'positive' })] }),
     analyst('CALM'),
     analyst('NEW', { status: 'initializing', hasDossier: false }),
     analyst('OFF', { status: 'paused' }),
     analyst('BAD', { status: 'error', statusNote: 'Failed.' }),
   ];
-  it('keeps the filters disjoint where it matters: attention analysts are not also "vigilant"', () => {
-    expect(filterAnalysts(list, 'attention', NOW).map((a) => a.symbol)).toEqual(['HOT', 'BAD']);
-    expect(filterAnalysts(list, 'vigilant', NOW).map((a) => a.symbol)).toEqual(['CALM']);
+  it('puts every analyst in exactly one group, so the counts add up', () => {
+    expect(filterAnalysts(list, 'attention', NOW).map((a) => a.symbol)).toEqual(['HOT']);
+    expect(filterAnalysts(list, 'catalyst', NOW).map((a) => a.symbol)).toEqual(['GOOD']);
+    expect(filterAnalysts(list, 'quiet', NOW).map((a) => a.symbol)).toEqual(['CALM']);
+    expect(filterAnalysts(list, 'problem', NOW).map((a) => a.symbol)).toEqual(['BAD']);
     expect(filterAnalysts(list, 'waiting', NOW).map((a) => a.symbol)).toEqual(['NEW']);
-    expect(filterAnalysts(list, 'all', NOW)).toHaveLength(5);
-    expect(filterCounts(list, NOW)).toEqual({ all: 5, attention: 2, vigilant: 1, waiting: 1 });
+    expect(filterAnalysts(list, 'all', NOW)).toHaveLength(6);
+    expect(filterCounts(list, NOW)).toEqual({ all: 6, attention: 1, catalyst: 1, quiet: 1, problem: 1, waiting: 1 });
+  });
+  it('gives the header, the filters and the morning brief the same count of holdings needing attention (the #611 screenshots)', () => {
+    const entries = [entry({ symbol: 'LAURUSLABS', title: 'Promoter share sales clarified', kind: 'filing', alert: 'medium', id: 'a' }), entry({ symbol: 'NYKAA', title: 'Fell 5%', alert: 'high', id: 'b' })];
+    const roster = ['LAURUSLABS', 'NYKAA', 'ACC'].map((s) => analyst(s, { recent: entries.filter((e) => e.symbol === s), latest: entries.find((e) => e.symbol === s) ?? null }));
+    const brief = buildDispatch(roster.map((a) => ({ symbol: a.symbol, status: a.status, summary: null })), entries, NOW)!;
+    expect(brief.attention.map((i) => i.symbol).sort()).toEqual(['LAURUSLABS', 'NYKAA']);
+    expect(filterCounts(roster, NOW).attention).toBe(2);
+    expect(summarizeDesk(roster, NOW).attention).toHaveLength(2);
+    expect(brief.quiet.map((q) => q.symbol)).toEqual(['ACC']);
+    expect(filterCounts(roster, NOW).quiet).toBe(1);
   });
   it('summarises the desk and names the most recent note', () => {
     const s = summarizeDesk([...list, analyst('LATE', { latest: entry({ title: 'Newest', ts: '2026-11-11T09:00:00Z', alert: 'low' }) })], NOW);
-    expect(s).toMatchObject({ total: 6, vigilant: 2, waiting: 1, paused: 1 });
-    expect(s.attention.map((a) => a.symbol)).toEqual(['HOT', 'BAD']);
+    expect(s).toMatchObject({ total: 7, attention: [{ symbol: 'HOT', reason: 'Fell 5%' }], catalysts: 1, quiet: 2, waiting: 1, paused: 1, problems: 1 });
     expect(s.latest).toEqual({ symbol: 'LATE', title: 'Newest', ts: '2026-11-11T09:00:00Z' });
   });
   it('writes one honest headline, including the empty desk', () => {
-    expect(deskHeadline(summarizeDesk(list, NOW))).toBe('5 analysts: 1 vigilant, 2 need attention, 1 building, 1 paused.');
-    expect(deskHeadline(summarizeDesk([analyst('A'), analyst('B', { latest: entry() })], NOW))).toBe('2 analysts: 1 vigilant, 1 needs attention.');
+    expect(deskHeadline(summarizeDesk(list, NOW))).toBe('6 analysts: 1 needs attention, 1 catalyst, 1 quiet, 1 building, 1 paused, 1 needs a fix.');
+    expect(deskHeadline(summarizeDesk([analyst('A'), analyst('B', { recent: [entry()] })], NOW))).toBe('2 analysts: 1 needs attention, 1 quiet.');
     expect(deskHeadline(summarizeDesk([], NOW))).toBe('No analysts yet.');
+  });
+});
+
+describe('roster order', () => {
+  it('sorts attention, problems, catalysts, quiet with news, quiet, waiting, paused; bigger positions first within a group', () => {
+    const roster = [
+      analyst('QUIET'),
+      analyst('PAUSED', { status: 'paused' }),
+      analyst('WAIT', { status: 'initializing', hasDossier: false }),
+      analyst('ROUTINE', { recent: [entry({ kind: 'price', alert: 'low', title: 'Up 1%' })] }),
+      analyst('GOOD', { recent: [entry({ kind: 'earnings', alert: 'medium', impact: 'positive' })] }),
+      analyst('BAD', { status: 'error' }),
+      analyst('SMALL', { weightPct: 2, recent: [entry()] }),
+      analyst('BIG', { weightPct: 20, recent: [entry()] }),
+    ];
+    expect(sortRoster(roster, NOW).map((a) => a.symbol)).toEqual(['BIG', 'SMALL', 'BAD', 'GOOD', 'ROUTINE', 'QUIET', 'WAIT', 'PAUSED']);
+    expect(deskTone(roster[3], NOW)).toBe('quiet');
   });
 });
 
@@ -132,6 +167,6 @@ describe('card actions (#149)', () => {
     const list = [analyst('A'), stalled, analyst('T', { status: 'error', hasDossier: false })];
     expect(stalledCount(list)).toBe(2);
     expect(summarizeDesk(list, NOW).stalled).toBe(2);
-    expect(attentionReason(stalled, NOW)).toBe('Dossier stalled. Retry it from its card.');
+    expect(problemReason(stalled)).toBe('Dossier stalled. Retry it from its card.');
   });
 });

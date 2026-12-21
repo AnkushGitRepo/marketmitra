@@ -19,7 +19,7 @@ describe('buildDispatch grouping', () => {
     )!;
     expect(d.attention.map((i) => i.title)).toEqual(['Big drop', 'Profit fell', 'ROCE below floor']);
     expect(d.catalysts).toEqual([]);
-    expect(d.title).toBe('Morning brief: 3 items need a look');
+    expect(d.title).toBe('Morning brief: 3 holdings need a look');
     expect(d.day).toBe('2026-11-12');
   });
 

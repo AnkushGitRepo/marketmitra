@@ -1,6 +1,7 @@
 // Pure helpers for the Analyst Desk UI (#133): which analysts need attention, where a pending dossier is in the queue, the Root Agent's
 // summary, and the roster filters. Nothing here calls an AI; the clock is passed in so it tests without mocks.
 
+import { classifyEntry, DISPATCH_WINDOW_MS } from './dispatch';
 import type { AlertLevel, AnalystSource, AnalystStatus, JournalEntry } from './types';
 
 export interface RosterQuote {
@@ -21,6 +22,10 @@ export interface RosterAnalyst {
   /** Journal entries about events (the initiation entry is not an event). */
   eventCount: number;
   quote: RosterQuote | null;
+  /** What the analyst logged in the last 24 hours (the morning brief's window), newest first, without the initiation entry. */
+  recent: readonly JournalEntry[];
+  /** Share of the portfolio in percent, or null for a watcher or when prices were unavailable. */
+  weightPct: number | null;
 }
 
 export interface DeskData {
@@ -29,22 +34,47 @@ export interface DeskData {
   analysts: RosterAnalyst[];
 }
 
-export type DeskFilter = 'all' | 'attention' | 'vigilant' | 'waiting';
-export const DESK_FILTERS: readonly DeskFilter[] = ['all', 'attention', 'vigilant', 'waiting'];
+/** Where an analyst stands on the desk. One rule for the header, the filters, the roster order and the morning brief (#611). */
+export type DeskTone = 'attention' | 'problem' | 'catalyst' | 'quiet' | 'waiting' | 'paused';
 
-const ATTENTION_WINDOW_MS = 48 * 60 * 60 * 1000;
-const ATTENTION_LEVELS: readonly AlertLevel[] = ['medium', 'high'];
+export type DeskFilter = 'all' | 'attention' | 'catalyst' | 'quiet' | 'problem' | 'waiting';
+export const DESK_FILTERS: readonly DeskFilter[] = ['all', 'attention', 'catalyst', 'quiet', 'problem', 'waiting'];
 
-/** Why an analyst needs a look, or null. A medium or high alert in the last 48 hours, or an analyst in error. */
+const ALERT_RANK: Record<AlertLevel, number> = { high: 0, medium: 1, low: 2 };
+
+/** The entries of the brief's window that fall in one bucket, most urgent first. */
+function recentIn(a: RosterAnalyst, now: Date, bucket: 'attention' | 'catalyst'): JournalEntry[] {
+  const since = now.getTime() - DISPATCH_WINDOW_MS;
+  return a.recent
+    .filter((e) => e.kind !== 'initiation' && new Date(e.ts).getTime() >= since && new Date(e.ts).getTime() <= now.getTime() && classifyEntry(e) === bucket)
+    .sort((x, y) => ALERT_RANK[x.alert] - ALERT_RANK[y.alert] || y.ts.localeCompare(x.ts));
+}
+
+/**
+ * Why an active analyst needs a look, or null: the same entries, window and rule as the morning brief's "Requires attention" section.
+ * An analyst that failed is a different matter, see `problemReason`.
+ */
 export function attentionReason(a: RosterAnalyst, now: Date): string | null {
+  if (a.status !== 'active') return null;
+  return recentIn(a, now, 'attention')[0]?.title ?? null;
+}
+
+/** Why an analyst needs fixing rather than reading: a stalled dossier or an error. */
+export function problemReason(a: RosterAnalyst): string | null {
   if (isStalled(a)) return 'Dossier stalled. Retry it from its card.';
   if (a.status === 'error') return a.statusNote ?? 'The analyst hit an error.';
-  const e = a.latest;
-  if (e && ATTENTION_LEVELS.includes(e.alert) && now.getTime() - new Date(e.ts).getTime() <= ATTENTION_WINDOW_MS) return e.title;
   return null;
 }
 
 export const needsAttention = (a: RosterAnalyst, now: Date): boolean => attentionReason(a, now) !== null;
+
+export function deskTone(a: RosterAnalyst, now: Date): DeskTone {
+  if (problemReason(a)) return 'problem';
+  if (a.status === 'initializing') return 'waiting';
+  if (a.status === 'paused') return 'paused';
+  if (needsAttention(a, now)) return 'attention';
+  return recentIn(a, now, 'catalyst').length > 0 ? 'catalyst' : 'quiet';
+}
 
 export type QueueState =
   | { kind: 'needs_key' }
@@ -144,16 +174,8 @@ export function menuActions(a: RosterAnalyst): MenuAction[] {
 }
 
 export function matchesFilter(a: RosterAnalyst, filter: DeskFilter, now: Date): boolean {
-  switch (filter) {
-    case 'all':
-      return true;
-    case 'attention':
-      return needsAttention(a, now);
-    case 'vigilant':
-      return a.status === 'active' && !needsAttention(a, now);
-    case 'waiting':
-      return a.status === 'initializing';
-  }
+  if (filter === 'all') return true;
+  return deskTone(a, now) === filter;
 }
 
 export const filterAnalysts = (list: readonly RosterAnalyst[], filter: DeskFilter, now: Date): RosterAnalyst[] => list.filter((a) => matchesFilter(a, filter, now));
@@ -162,17 +184,35 @@ export function filterCounts(list: readonly RosterAnalyst[], now: Date): Record<
   return {
     all: list.length,
     attention: filterAnalysts(list, 'attention', now).length,
-    vigilant: filterAnalysts(list, 'vigilant', now).length,
+    catalyst: filterAnalysts(list, 'catalyst', now).length,
+    quiet: filterAnalysts(list, 'quiet', now).length,
+    problem: filterAnalysts(list, 'problem', now).length,
     waiting: filterAnalysts(list, 'waiting', now).length,
   };
 }
 
+const TONE_ORDER: Record<DeskTone, number> = { attention: 0, problem: 1, catalyst: 2, quiet: 3, waiting: 4, paused: 5 };
+
+/** The roster order: what needs a look first, then problems, catalysts, quiet holdings that logged something, quiet ones, waiting, paused. Larger positions first within a group. */
+export function sortRoster(list: readonly RosterAnalyst[], now: Date): RosterAnalyst[] {
+  const rank = (a: RosterAnalyst): number => {
+    const tone = deskTone(a, now);
+    // A quiet analyst that logged a routine entry today sits above one that logged nothing.
+    return TONE_ORDER[tone] * 2 + (tone === 'quiet' && a.recent.length === 0 ? 1 : 0);
+  };
+  return [...list].sort((x, y) => rank(x) - rank(y) || (y.weightPct ?? -1) - (x.weightPct ?? -1) || x.symbol.localeCompare(y.symbol));
+}
+
 export interface DeskSummary {
   total: number;
-  vigilant: number;
+  /** Holdings with a medium or high alert, a thesis breach or a negative reading: the brief's "Requires attention". */
   attention: Array<{ symbol: string; reason: string }>;
+  catalysts: number;
+  quiet: number;
   waiting: number;
   paused: number;
+  /** Analysts that failed, so the deck can say so apart from news. */
+  problems: number;
   /** Analysts whose dossier build failed, so the deck can offer Retry all. */
   stalled: number;
   /** The most recent journal entry across the desk, if any. */
@@ -181,30 +221,34 @@ export interface DeskSummary {
 
 /** The Root Agent's read of the desk, built from the roster alone. */
 export function summarizeDesk(list: readonly RosterAnalyst[], now: Date): DeskSummary {
-  const attention = list.flatMap((a) => {
-    const reason = attentionReason(a, now);
-    return reason ? [{ symbol: a.symbol, reason }] : [];
-  });
+  const tones = list.map((a) => ({ a, tone: deskTone(a, now) }));
+  const attention = tones.flatMap(({ a, tone }) => (tone === 'attention' ? [{ symbol: a.symbol, reason: attentionReason(a, now) ?? '' }] : []));
+  const count = (t: DeskTone): number => tones.filter((x) => x.tone === t).length;
   const newest = list
     .flatMap((a) => (a.latest ? [{ symbol: a.symbol, title: a.latest.title, ts: a.latest.ts }] : []))
     .sort((x, y) => new Date(y.ts).getTime() - new Date(x.ts).getTime())[0];
   return {
     total: list.length,
-    vigilant: filterAnalysts(list, 'vigilant', now).length,
     attention,
-    waiting: list.filter((a) => a.status === 'initializing').length,
-    paused: list.filter((a) => a.status === 'paused').length,
+    catalysts: count('catalyst'),
+    quiet: count('quiet'),
+    waiting: count('waiting'),
+    paused: count('paused'),
+    problems: count('problem'),
     stalled: stalledCount(list),
     latest: newest ?? null,
   };
 }
 
-/** One plain sentence describing the desk, for the Root Agent deck. */
+/** One plain sentence describing the desk, for the Root Agent deck. The numbers are the filter counts, so the two always agree. */
 export function deskHeadline(s: DeskSummary): string {
   if (s.total === 0) return 'No analysts yet.';
-  const parts = [`${s.vigilant} vigilant`];
-  if (s.attention.length > 0) parts.push(`${s.attention.length} need${s.attention.length === 1 ? 's' : ''} attention`);
+  const parts: string[] = [];
+  if (s.attention.length > 0) parts.push(`${s.attention.length} ${s.attention.length === 1 ? 'needs' : 'need'} attention`);
+  if (s.catalysts > 0) parts.push(`${s.catalysts} ${s.catalysts === 1 ? 'catalyst' : 'catalysts'}`);
+  parts.push(`${s.quiet} quiet`);
   if (s.waiting > 0) parts.push(`${s.waiting} building`);
   if (s.paused > 0) parts.push(`${s.paused} paused`);
+  if (s.problems > 0) parts.push(`${s.problems} ${s.problems === 1 ? 'needs' : 'need'} a fix`);
   return `${s.total} ${s.total === 1 ? 'analyst' : 'analysts'}: ${parts.join(', ')}.`;
 }
