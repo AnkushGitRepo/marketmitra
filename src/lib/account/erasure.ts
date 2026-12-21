@@ -23,6 +23,9 @@ export const ERASABLE_COLLECTIONS: readonly string[] = [
   'stockAnalysts',
   'analystJournal',
   'analystUsage',
+  // What each analyst remembers and a log of what it did (#612, ADR 0113); the activity rows also expire by themselves
+  'analystMemory',
+  'analystActivity',
   'analystDispatches',
   'agentRuns',
   'chart_overlay_runs',

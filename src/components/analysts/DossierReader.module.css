@@ -244,6 +244,29 @@
   color: var(--app-teal-strong);
 }
 
+.memoryEdit,
+.memoryAdd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.memoryAdd {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.memoryInput {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--app-ink);
 .breachBox {
   padding: 12px 14px;
   border: 1px solid var(--app-loss-bg);

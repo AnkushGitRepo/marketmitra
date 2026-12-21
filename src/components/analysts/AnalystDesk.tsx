@@ -115,7 +115,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
   // Quiet holdings are a one-row table; everything else is a full card.
   const quiet = visible.filter((a) => deskTone(a, now) === 'quiet');
   const cards = visible.filter((a) => deskTone(a, now) !== 'quiet');
-  const activityCount = buildActivity(initial.analysts, now).length;
+  const activityCount = buildActivity(initial.analysts, now, initial.activity).length;
   const dateLabel = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
   return (
@@ -185,7 +185,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
         </>
       )}
 
-      <AnalystDrawer panel={panel} onChange={setPanel} onClose={() => setPanel(null)} activity={<ActivityList roster={initial.analysts} now={now} />} />
+      <AnalystDrawer panel={panel} onChange={setPanel} onClose={() => setPanel(null)} activity={<ActivityList roster={initial.analysts} now={now} stored={initial.activity} />} />
     </section>
   );
 }

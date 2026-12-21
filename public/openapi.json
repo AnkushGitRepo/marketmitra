@@ -7943,7 +7943,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success, data: { symbol, source, status, statusNote, dossier, lastCheckedAt, journal: [{ id, ts, kind, title, body, impact, alert }] } }"
+            "description": "{ success, data: { symbol, source, status, statusNote, dossier, lastCheckedAt, criteria, journal: [{ id, ts, kind, title, body, impact, alert, sourceUrl }], memory: { facts: [{ id, fact, source, updatedAt, origin }], openQuestions, deltas: [{ id, was, now, source, detectedAt }], updatedAt } } }"
           },
           "401": {
             "description": "Not authenticated."
@@ -7958,7 +7958,7 @@
           "AI"
         ],
         "summary": "Pause or resume an analyst",
-        "description": "Pause or resume the analyst (`{ status }`), or switch one of its thesis criteria on or off or remove it (`{ criterion: { id, action } }`, where `id` is a metric: roce, roe, debtToEquity, promoterHolding, promoterChange4q, qtrSalesYoyPct, qtrProfitYoyPct, negativeNewsPct and `action` is enable, disable or remove). A criterion change returns the new `criteria` list; 404 when there is no such criterion. Browser session only.",
+        "description": "Pause or resume the analyst (`{ status }`), or switch one of its thesis criteria on or off or remove it (`{ criterion: { id, action } }`, where `id` is a metric: roce, roe, debtToEquity, promoterHolding, promoterChange4q, qtrSalesYoyPct, qtrProfitYoyPct, negativeNewsPct and `action` is enable, disable or remove). A criterion change returns the new `criteria` list; 404 when there is no such criterion. Or edit what the analyst remembers (`{ memory: { action, ... } }`): `add` (text), `edit` (id, text; the fact then counts as yours and the analyst will not overwrite it), `remove` (id), `removeQuestion` (index), `removeDelta` (id). A memory change returns the new `memory`. Browser session only.",
         "security": [
           {
             "cookieAuth": []
@@ -8028,6 +8028,43 @@
                               "disable",
                               "remove"
                             ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "memory"
+                    ],
+                    "properties": {
+                      "memory": {
+                        "type": "object",
+                        "required": [
+                          "action"
+                        ],
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "edit",
+                              "remove",
+                              "removeQuestion",
+                              "removeDelta"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 600
+                          },
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
                           }
                         }
                       }

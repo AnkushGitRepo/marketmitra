@@ -140,7 +140,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0113) for a real decision. ADRs are never pruned.
+  ADR (next number: 0114) for a real decision. ADRs are never pruned.
 
 ## Commands
 
@@ -167,7 +167,7 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
 - `docs/design-system.md` — colors/type/spacing/component patterns (landing page and token rules)
 - [`docs/design-kit.md`](./docs/design-kit.md) — **how the logged-in app must look and behave**: canvas, colour roles, type, shape, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift. Read it before building any `/dashboard*`-style page.
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0112 analyst desk status rule)
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0113 analyst memory, activity and search)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)

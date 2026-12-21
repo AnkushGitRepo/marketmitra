@@ -178,3 +178,17 @@ describe('renderDispatchText', () => {
     expect(t).toMatch(/From 2 analysts, built from public data\. Not investment advice\.$/);
   });
 });
+
+describe('buildDispatch with what an analyst noticed changing (#612)', () => {
+  it('attaches the was/now change from the same check and the source link to the item', () => {
+    const e = entry('ACC', { kind: 'filing', title: 'Promoter sold 1.2%', alert: 'high', ts: '2026-11-11T14:00:00Z', sourceUrl: 'https://www.bseindia.com/a' });
+    const changes = { ACC: [{ id: 'd', was: 'Held 56.7%.', now: 'Holds 55.5%.', source: 'https://www.bseindia.com/a', detectedAt: '2026-11-11T14:00:00Z' }] };
+    const d = buildDispatch([analyst('ACC')], [e], NOW, {}, changes)!;
+    expect(d.attention[0]).toMatchObject({ sourceUrl: 'https://www.bseindia.com/a', change: { was: 'Held 56.7%.', now: 'Holds 55.5%.' } });
+  });
+  it('does not attach a change noticed by a different check', () => {
+    const e = entry('ACC', { kind: 'filing', alert: 'high', ts: '2026-11-11T14:00:00Z' });
+    const changes = { ACC: [{ id: 'd', was: 'a', now: 'b', source: null, detectedAt: '2026-11-11T03:00:00Z' }] };
+    expect(buildDispatch([analyst('ACC')], [e], NOW, {}, changes)!.attention[0].change).toBeUndefined();
+  });
+});

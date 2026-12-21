@@ -6,7 +6,7 @@
 import { istDay } from './caps';
 import { openQuestion, withoutSymbol } from './format';
 import { clip } from './memo';
-import type { AlertLevel, AnalystStatus, Impact, JournalEntry, JournalKind } from './types';
+import type { AlertLevel, AnalystStatus, Impact, JournalEntry, JournalKind, MemoryDelta } from './types';
 
 export const DISPATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_ITEMS_PER_SECTION = 8;
@@ -37,6 +37,10 @@ export interface DispatchItem {
   body?: string | null;
   /** A neutral thing to check next, chosen by the kind of event. Never a buy or sell prompt. */
   question?: string;
+  /** A page the analyst read for this event. */
+  sourceUrl?: string | null;
+  /** What the analyst knew and what it found, when this check noticed a change (#612). */
+  change?: { was: string; now: string; source: string | null };
 }
 
 export interface QuietLine {
@@ -86,7 +90,15 @@ export function classifyEntry(e: JournalEntry): Bucket {
 const rank: Record<AlertLevel, number> = { high: 0, medium: 1, low: 2 };
 const weightOf = (i: DispatchItem): number => i.weightPct ?? -1;
 
-const toItem = (e: JournalEntry, weights: Readonly<Record<string, number>>): DispatchItem => ({ symbol: e.symbol, kind: e.kind, alert: e.alert, title: e.title, impact: e.impact, weightPct: weights[e.symbol] ?? null, ts: e.ts, body: e.body, question: openQuestion(e.kind) });
+/** The change noticed by the same check as this entry: the journal entry and the memory change carry the same instant. */
+const SAME_CHECK_MS = 60_000;
+export type ChangesBySymbol = Readonly<Record<string, readonly MemoryDelta[]>>;
+const changeFor = (e: JournalEntry, changes: ChangesBySymbol): DispatchItem['change'] => {
+  const d = (changes[e.symbol] ?? []).find((x) => Math.abs(new Date(x.detectedAt).getTime() - new Date(e.ts).getTime()) <= SAME_CHECK_MS);
+  return d ? { was: d.was, now: d.now, source: d.source } : undefined;
+};
+
+const toItem = (e: JournalEntry, weights: Readonly<Record<string, number>>, changes: ChangesBySymbol): DispatchItem => ({ symbol: e.symbol, kind: e.kind, alert: e.alert, title: e.title, impact: e.impact, weightPct: weights[e.symbol] ?? null, ts: e.ts, body: e.body, question: openQuestion(e.kind), sourceUrl: e.sourceUrl ?? null, change: changeFor(e, changes) });
 const byUrgency = (a: DispatchItem, b: DispatchItem): number => rank[a.alert] - rank[b.alert] || weightOf(b) - weightOf(a);
 
 /** The first sentence of a dossier summary, clipped: a one-line reminder of the thesis. */
@@ -115,7 +127,7 @@ export function buildPulse(attention: readonly DispatchItem[], catalysts: readon
  * (routine price and volume logs and dossier highlights alone never justify an email). `weights` maps a symbol to its
  * share of the portfolio in percent; leave it empty when quotes are unavailable.
  */
-export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: readonly JournalEntry[], now: Date, weights: Readonly<Record<string, number>> = {}): Dispatch | null {
+export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: readonly JournalEntry[], now: Date, weights: Readonly<Record<string, number>> = {}, changes: ChangesBySymbol = {}): Dispatch | null {
   const active = analysts.filter((a) => a.status === 'active');
   if (active.length === 0) return null;
   const activeSymbols = new Set(active.map((a) => a.symbol));
@@ -123,7 +135,7 @@ export function buildDispatch(analysts: readonly DispatchAnalyst[], entries: rea
   const recent = entries
     .filter((e) => e.kind !== 'initiation' && activeSymbols.has(e.symbol) && new Date(e.ts).getTime() >= since && new Date(e.ts).getTime() <= now.getTime())
     .sort((a, b) => b.ts.localeCompare(a.ts));
-  const all = recent.map((e) => ({ bucket: classifyEntry(e), item: toItem(e, weights) }));
+  const all = recent.map((e) => ({ bucket: classifyEntry(e), item: toItem(e, weights, changes) }));
   const attentionAll = all.filter((x) => x.bucket === 'attention').map((x) => x.item).sort(byUrgency);
   const catalystAll = all.filter((x) => x.bucket === 'catalyst').map((x) => x.item).sort(byUrgency);
   if (attentionAll.length === 0 && catalystAll.length === 0) return null;

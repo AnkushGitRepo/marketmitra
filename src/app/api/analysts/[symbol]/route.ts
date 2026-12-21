@@ -6,7 +6,8 @@ import { breachEvidence } from '@/lib/analysts/evidence';
 import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { initiate } from '@/lib/analysts/engine';
 import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
-import { deleteAnalyst, getAnalyst, listJournal, setStatus, updateCriterion } from '@/lib/analysts/store';
+import { applyMemoryAction } from '@/lib/analysts/memory';
+import { deleteAnalyst, getAnalyst, getMemory, listJournal, saveMemory, setStatus, updateCriterion } from '@/lib/analysts/store';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
 
@@ -18,6 +19,16 @@ type Ctx = { params: Promise<{ symbol: string }> };
 const patchSchema = z.union([
   z.object({ status: z.enum(['active', 'paused']) }),
   z.object({ criterion: z.object({ id: z.enum(CRITERION_METRICS), action: z.enum(['enable', 'disable', 'remove']) }) }),
+  // The user's own edits to what the analyst remembers (#612). Text is clipped and cleaned again in the memory module.
+  z.object({
+    memory: z.discriminatedUnion('action', [
+      z.object({ action: z.literal('add'), text: z.string().trim().min(1).max(600) }),
+      z.object({ action: z.literal('edit'), id: z.string().min(1).max(64), text: z.string().trim().min(1).max(600) }),
+      z.object({ action: z.literal('remove'), id: z.string().min(1).max(64) }),
+      z.object({ action: z.literal('removeQuestion'), index: z.number().int().min(0).max(100) }),
+      z.object({ action: z.literal('removeDelta'), id: z.string().min(1).max(64) }),
+    ]),
+  }),
 ]);
 
 const analyzeSchema = z.object({ action: z.literal('analyze') });
@@ -30,7 +41,7 @@ export async function GET(_request: Request, { params }: Ctx) {
   const { symbol } = await params;
   const analyst = await getAnalyst(userId, symbol);
   if (!analyst) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });
-  const journal = await listJournal(userId, symbol);
+  const [journal, memory] = await Promise.all([listJournal(userId, symbol), getMemory(userId, symbol)]);
   // What caused each breached criterion (#617). Best effort: without the live figures the dossier simply shows no evidence.
   const breached = (analyst.criteria ?? []).filter((c) => c.enabled && c.breached);
   const bundle = breached.length > 0 ? await loadSignalBundle(analyst.symbol).catch(() => null) : null;
@@ -46,18 +57,26 @@ export async function GET(_request: Request, { params }: Ctx) {
       criteria: analyst.criteria,
       lastCheckedAt: analyst.lastCheckedAt?.toISOString() ?? null,
       journal,
+      memory,
       breachEvidence: evidence,
     },
   });
 }
 
-// Pause or resume, or switch one of the thesis criteria on or off or remove it. Resuming an analyst that never built its dossier sends it back to initializing.
+// Pause or resume, switch one of the thesis criteria on or off or remove it, or edit what the analyst remembers. Resuming an analyst that never built its dossier sends it back to initializing.
 export async function PATCH(request: Request, { params }: Ctx) {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return unauthorized();
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
   const { symbol } = await params;
+  if ('memory' in parsed.data) {
+    if (!(await getAnalyst(userId, symbol))) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });
+    const current = await getMemory(userId, symbol);
+    const next = applyMemoryAction(current, parsed.data.memory, new Date());
+    if (next !== current) await saveMemory(userId, symbol, next);
+    return NextResponse.json({ success: true, data: { symbol: symbol.toUpperCase(), memory: next } });
+  }
   if ('criterion' in parsed.data) {
     const { id, action } = parsed.data.criterion;
     const criteria = await updateCriterion(userId, symbol, id, action);

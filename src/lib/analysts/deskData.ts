@@ -8,7 +8,7 @@ import { listHoldings } from '@/lib/holdings';
 import { describeCriterion } from './criteria';
 import { DISPATCH_WINDOW_MS, portfolioWeights } from './dispatch';
 import type { JournalEntry } from './types';
-import { countEvents, getUsage, latestEntries, listAnalysts, recentEntries } from './store';
+import { countEvents, getUsage, latestEntries, listAnalysts, recentActivity, recentEntries } from './store';
 
 /** Live prices are a nicety: if the quote source is down the cards simply show no price. */
 async function quotesBySymbol(symbols: readonly string[]): Promise<Record<string, RosterQuote>> {
@@ -43,6 +43,7 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
     quotesBySymbol(symbols),
     recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)),
   ]);
+  const activity = await recentActivity(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)).catch(() => []);
   const weights = await weightsOf(userId, quotes);
   // The same entries the morning brief reads, grouped by holding, so the desk and the brief count alike.
   const recent = new Map<string, JournalEntry[]>();
@@ -50,6 +51,7 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
   return {
     auto: prefs.agents.auto,
     usage: { used: usage.count, cap: dailyAiCap() },
+    activity,
     analysts: records.map((r) => ({
       symbol: r.symbol,
       source: r.source,

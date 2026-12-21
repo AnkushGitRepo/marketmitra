@@ -22,8 +22,21 @@ describe('buildActivity', () => {
     const roster = [analyst('OLD', { lastCheckedAt: '2026-11-09T07:00:00Z' }), analyst('OFF', { status: 'paused', lastCheckedAt: '2026-11-11T07:00:00Z' })];
     expect(buildActivity(roster, NOW)).toEqual([]);
   });
-  it('keeps at most eight lines', () => {
-    const roster = Array.from({ length: 12 }, (_, i) => analyst(`S${i}`, { lastCheckedAt: `2026-11-11T0${(i % 9) + 1}:00:00Z` }));
-    expect(buildActivity(roster, NOW)).toHaveLength(8);
+  it('keeps at most ten lines', () => {
+    const roster = Array.from({ length: 14 }, (_, i) => analyst(`S${i}`, { lastCheckedAt: `2026-11-11T0${(i % 9) + 1}:00:00Z` }));
+    expect(buildActivity(roster, NOW)).toHaveLength(10);
+  });
+});
+
+describe('buildActivity with stored records (#612)', () => {
+  const rec = (over = {}) => ({ id: 'r', symbol: 'ACC', ts: '2026-11-11T07:30:00Z', action: 'web_search' as const, summary: 'Searched the web for: Profit fell', callsUsed: 3, ...over });
+  it('lists what the analyst recorded, and drops the derived "checked" line for that analyst', () => {
+    const roster = [analyst('ACC', { lastCheckedAt: '2026-11-11T08:00:00Z' }), analyst('IGL', { lastCheckedAt: '2026-11-11T06:00:00Z' })];
+    const items = buildActivity(roster, NOW, [rec()]);
+    expect(items.map((i) => [i.symbol, i.kind])).toEqual([['ACC', 'web_search'], ['IGL', 'checked']]);
+    expect(items[0].text).toBe('Searched the web for: Profit fell');
+  });
+  it('ignores records older than a day', () => {
+    expect(buildActivity([], NOW, [rec({ ts: '2026-11-09T07:30:00Z' })])).toEqual([]);
   });
 });
