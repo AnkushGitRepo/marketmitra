@@ -6,3 +6,6 @@ export const MAX_INITIATIONS = 4;
 export const MAX_HEARTBEATS = 12;
 /** Catch-up passes after the app starts, so a long queue cannot spin forever. */
 export const MAX_CATCHUP_PASSES = 15;
+
+/** A sweep stops starting new checks after this long, so searching analysts cannot run the route past its 300 s limit. The rest are still due next time. */
+export const SWEEP_CHECK_DEADLINE_MS = 200_000;

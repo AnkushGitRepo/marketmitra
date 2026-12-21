@@ -9,3 +9,9 @@ export type ChatStatus = 'submitted' | 'streaming' | 'ready' | 'error';
 export function showPendingReply(status: ChatStatus, lastRole: 'user' | 'assistant' | 'system' | undefined): boolean {
   return (status === 'submitted' || status === 'streaming') && lastRole === 'user';
 }
+
+/** The text of the newest user message, so an address the user typed may be opened by the web tools. */
+export function lastUserText(messages: ReadonlyArray<{ role: string; parts: ReadonlyArray<{ type: string; text?: string }> }>): string {
+  const last = [...messages].reverse().find((m) => m.role === 'user');
+  return last ? last.parts.flatMap((p) => (p.type === 'text' && typeof p.text === 'string' ? [p.text] : [])).join('\n') : '';
+}

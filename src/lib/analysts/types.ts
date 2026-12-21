@@ -45,6 +45,8 @@ export interface JournalEntry {
   body: string | null;
   impact: Impact | null;
   alert: AlertLevel;
+  /** A page the analyst read for this entry (it came back from a search in that check). Absent on older entries and on plain recorded facts. */
+  sourceUrl?: string | null;
 }
 
 export interface MaterialEvent {
@@ -77,4 +79,45 @@ export interface ThesisCriterion {
   enabled: boolean;
   /** Whether the metric is currently past the threshold, so a breach is reported once and re-arms when it recovers. */
   breached: boolean;
+}
+
+// What an analyst remembers and what it did (#612, ADR 0113).
+
+export type ActivityAction = 'web_search' | 'filing_check' | 'memory_updated' | 'no_change';
+
+/** One thing an analyst did, so the desk can show proof of work. A quiet day is one `no_change` record. */
+export interface ActivityEntry {
+  id: string;
+  symbol: string;
+  ts: string;
+  action: ActivityAction;
+  summary: string;
+  /** AI and search calls this action used. */
+  callsUsed: number;
+}
+
+/** A fact the analyst holds about the stock, with where it came from. */
+export interface MemoryFact {
+  id: string;
+  fact: string;
+  /** A page address that really came back from a search in that run, or null for a fact the user wrote. */
+  source: string | null;
+  updatedAt: string;
+  origin: 'agent' | 'user';
+}
+
+/** A change found by a check: what the analyst knew, and what it found. */
+export interface MemoryDelta {
+  id: string;
+  was: string;
+  now: string;
+  source: string | null;
+  detectedAt: string;
+}
+
+export interface AnalystMemory {
+  facts: MemoryFact[];
+  openQuestions: string[];
+  deltas: MemoryDelta[];
+  updatedAt: string | null;
 }

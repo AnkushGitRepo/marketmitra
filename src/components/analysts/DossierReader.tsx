@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { agoLabel, kindLabel } from '@/lib/analysts/format';
 import { describeCriterion, type CriterionAction } from '@/lib/analysts/criteria';
 import { classifyEntry } from '@/lib/analysts/dispatch';
-import type { Dossier, JournalEntry, ThesisCriterion } from '@/lib/analysts/types';
+import type { MemoryAction } from '@/lib/analysts/memory';
+import type { AnalystMemory, Dossier, JournalEntry, ThesisCriterion } from '@/lib/analysts/types';
+import { MemoryPanel } from './MemoryPanel';
 import styles from './DossierReader.module.css';
 
 interface AnalystDetail {
@@ -14,6 +16,7 @@ interface AnalystDetail {
   dossier: Dossier | null;
   criteria: ThesisCriterion[] | null;
   journal: JournalEntry[];
+  memory?: AnalystMemory;
 }
 
 type Tab = 'thesis' | 'journal' | 'knows' | 'governance';
@@ -33,6 +36,7 @@ type Load = { state: 'loading' } | { state: 'none' } | { state: 'error' } | { st
 export function DossierReader({ symbol, tabbed = false }: { readonly symbol: string; readonly tabbed?: boolean }) {
   const [tab, setTab] = useState<Tab>('thesis');
   const [criteriaError, setCriteriaError] = useState<string | null>(null);
+  const [memoryError, setMemoryError] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   // Captured once so server and client render the same relative times.
   const [now] = useState(() => new Date());
@@ -73,6 +77,19 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
         setLoad((cur) => (cur.state === 'ready' ? { state: 'ready', detail: { ...cur.detail, criteria: next } } : cur));
       })
       .catch(() => setCriteriaError('Could not update that criterion. Try again.'));
+  };
+
+  // Saves one edit to what the analyst remembers; the server answers with the new memory.
+  const changeMemory = (action: MemoryAction) => {
+    setMemoryError(null);
+    void fetch(`/api/analysts/${encodeURIComponent(symbol)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memory: action }) })
+      .then(async (res) => {
+        const json = (await res.json()) as { success: boolean; data?: { memory: AnalystMemory } };
+        if (!res.ok || !json.success || !json.data) throw new Error();
+        const next = json.data.memory;
+        setLoad((cur) => (cur.state === 'ready' ? { state: 'ready', detail: { ...cur.detail, memory: next } } : cur));
+      })
+      .catch(() => setMemoryError('Could not save that change. Try again.'));
   };
 
   const criteriaSection = dossier && (
@@ -170,6 +187,11 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
               </div>
               <p className={styles.entryTitle}>{e.title}</p>
               {e.body && <p className={styles.text}>{e.body}</p>}
+              {e.sourceUrl && (
+                <a className={styles.linkBtn} href={e.sourceUrl} target="_blank" rel="noopener noreferrer">
+                  Source: {new URL(e.sourceUrl).host.replace(/^www\./, '')}
+                </a>
+              )}
             </li>
           ))}
         </ol>
@@ -203,36 +225,13 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
   const baselines = (criteria ?? []).filter((c) => c.baseline !== null);
   const knows = (
     <>
-      <section>
-        <h3 className={styles.h}>What the analyst holds on this stock</h3>
-        {dossier ? (
-          <ul className={styles.list}>
-            <li className={styles.entry}>Dossier written {agoLabel(dossier.generatedAt, now)}{dossier.model ? ` by ${dossier.model}` : ''}; {journal.filter((e) => e.kind !== 'initiation').length} logged events.</li>
-            {baselines.map((c) => (
-              <li key={c.id} className={styles.entry}>
-                Figure when watching began: {describeCriterion(c)} (then {c.baseline}).
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.note}>Nothing yet: the dossier has not been built.</p>
-        )}
-      </section>
-      <section>
-        <h3 className={styles.h}>Open questions: what it could not assess</h3>
-        {dossier && dossier.notAvailable.length > 0 ? (
-          <ul className={styles.list}>
-            {dossier.notAvailable.map((n) => (
-              <li key={n} className={styles.entry}>
-                {n}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={styles.note}>No gaps recorded.</p>
-        )}
-      </section>
-      <p className={styles.note}>This is read-only for now. Facts the analyst learns from web search, and the option to correct them, are planned in #612.</p>
+      {dossier && (
+        <p className={styles.note}>
+          Dossier written {agoLabel(dossier.generatedAt, now)}
+          {dossier.model ? ` by ${dossier.model}` : ''}; {journal.filter((e) => e.kind !== 'initiation').length} logged events.
+        </p>
+      )}
+      <MemoryPanel memory={load.detail.memory ?? { facts: [], openQuestions: [], deltas: [], updatedAt: null }} now={now} gaps={dossier?.notAvailable ?? []} error={memoryError} onChange={changeMemory} />
     </>
   );
 
@@ -269,7 +268,7 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
   }
   return (
     <div className={styles.root}>
-      <p className={styles.banner}>This dossier is maintained by the analyst and updates when something material happens. You cannot edit it yet.</p>
+      <p className={styles.banner}>The analyst writes and updates the thesis when something material happens. You can correct or add to what it remembers on the What it knows tab.</p>
       <div className={styles.tabs} role="tablist" aria-label="Dossier sections">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" id={`dossier-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="dossier-panel" className={styles.tab} onClick={() => setTab(t.id)}>

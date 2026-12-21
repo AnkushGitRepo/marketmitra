@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildSignals } from '@/lib/stock/signals';
 import { DAILY_AI_CAP } from './caps';
-import { heartbeat, initiate, type EngineDeps } from './engine';
-import { EMPTY_WATCH, type Dossier, type JournalEntry, type ThesisCriterion } from './types';
+import { heartbeat, initiate, type EngineDeps, type Researched } from './engine';
+import { emptyMemory } from './memory';
+import { EMPTY_WATCH, type AnalystMemory, type Dossier, type JournalEntry, type ThesisCriterion } from './types';
 
 const NOW = new Date('2026-11-11T11:00:00Z'); // 16:30 IST
 const signals = buildSignals({ sector: null, industry: null, ratios: [], peers: [], price: 100, bars: [], range52: null, profitAndLoss: [], balanceSheet: [], cashFlow: [], shareholding: [], news: [] });
@@ -29,6 +30,11 @@ let liveSignals: typeof signals;
 let savedCriteria: ThesisCriterion[] | undefined;
 let notices: Array<{ title: string; body: string; href: string }>;
 let notifyFails: boolean;
+let memory: AnalystMemory;
+let savedMemory: AnalystMemory | null;
+let activity: Array<{ action: string; summary: string; callsUsed: number }>;
+let researchCalls: number;
+let researchReply: Researched;
 
 const analyst = (over: Record<string, unknown> = {}) => ({ userId: 'u1', symbol: 'ACC', source: 'holding' as const, status: 'active' as const, statusNote: null, dossier: { summary: 's', business: 'b', strengths: [], vulnerabilities: [], notAvailable: [], generatedAt: '', model: '' } as Dossier, watch: EMPTY_WATCH, lastCheckedAt: null as Date | null, createdAt: new Date('2026-11-01T00:00:00Z'), criteria: null as ThesisCriterion[] | null, retryCount: 0, ...over });
 
@@ -43,6 +49,13 @@ const deps = (): EngineDeps => ({
     seenSchemas.push(schema);
     return reply.ok ? { ok: true as const, text: reply.text ?? '', model: 'm', finishReason: finish } : { ok: false as const, error: reply.error ?? 'boom' };
   },
+  research: async () => {
+    researchCalls += 1;
+    return researchReply;
+  },
+  getMemory: async () => memory,
+  saveMemory: async (_u, _s, m) => void (savedMemory = m),
+  appendActivity: async (e) => void activity.push({ action: e.action, summary: e.summary, callsUsed: e.callsUsed }),
   dailyCap: () => DAILY_AI_CAP,
   getUsage: async () => usage,
   bumpUsage: async () => {
@@ -61,6 +74,12 @@ const deps = (): EngineDeps => ({
 });
 
 beforeEach(() => {
+  memory = emptyMemory();
+  savedMemory = null;
+  activity = [];
+  researchCalls = 0;
+  // Unless a test sets one, web search is "off": no call is made or counted.
+  researchReply = { ok: false, error: 'off', spent: false };
   journal = [];
   logs = [];
   seenSystem = [];
@@ -248,5 +267,74 @@ describe('thesis criteria (#130)', () => {
     liveSignals = withRoce(8);
     expect(await heartbeat(analyst({ criteria: [{ ...roceBelow10, enabled: false }] }), deps())).toBe('quiet');
     expect(journal).toHaveLength(0);
+  });
+});
+
+describe('heartbeat with web search (#612)', () => {
+  const found = (over: Partial<Extract<Researched, { ok: true }>> = {}, body: Record<string, unknown> = {}): Researched => ({
+    ok: true,
+    model: 'm',
+    searches: 2,
+    urls: ['https://www.bseindia.com/a'],
+    text: JSON.stringify({ title: 'Promoter sold 1.2%', body: 'A block deal sold 1.2% at Rs 1,050.', impact: 'negative', facts: [{ fact: 'Promoter sold 1.2% via block deal.', source: 'https://www.bseindia.com/a' }], delta: { was: 'Promoter held 56.7%.', now: 'Promoter holds 55.5%.', source: 'https://www.bseindia.com/a' }, openQuestions: ['Was the price disclosed?'], ...body }),
+    ...over,
+  });
+
+  it('a quiet day writes one no_change record and makes no model and no search call', async () => {
+    expect(await heartbeat(analyst(), deps())).toBe('quiet');
+    expect(calls).toBe(0);
+    expect(researchCalls).toBe(0);
+    expect(usage.count).toBe(0);
+    expect(activity).toEqual([{ action: 'no_change', summary: expect.stringMatching(/nothing material/), callsUsed: 0 }]);
+    expect(savedMemory).toBeNull();
+  });
+  it('searches for a material event, keeps the sourced facts and the change, and logs what it did', async () => {
+    bars = spike;
+    researchReply = found();
+    expect(await heartbeat(analyst(), deps())).toBe('journaled');
+    expect(researchCalls).toBe(1);
+    expect(calls).toBe(0);
+    expect(usage.count).toBe(1);
+    expect(journal[0]).toMatchObject({ title: 'Promoter sold 1.2%', body: expect.stringContaining('1.2%'), impact: 'negative', sourceUrl: 'https://www.bseindia.com/a' });
+    expect(savedMemory?.facts[0]).toMatchObject({ source: 'https://www.bseindia.com/a', origin: 'agent' });
+    expect(savedMemory?.deltas[0]).toMatchObject({ was: 'Promoter held 56.7%.', now: 'Promoter holds 55.5%.' });
+    expect(activity.map((a) => a.action)).toEqual(['web_search', 'memory_updated']);
+    expect(activity[0].callsUsed).toBe(3);
+  });
+  it('drops a fact whose address the search did not return, and gives the entry no source link', async () => {
+    bars = spike;
+    researchReply = found({ urls: ['https://news.example/other'] }, { openQuestions: [] });
+    await heartbeat(analyst(), deps());
+    expect(savedMemory).toBeNull();
+    expect(journal[0]).toMatchObject({ body: expect.any(String), sourceUrl: null });
+    expect(activity.map((a) => a.action)).toEqual(['web_search']);
+  });
+  it('falls back to the plain journal call when the search fails, and never loses the event', async () => {
+    bars = spike;
+    researchReply = { ok: false, error: 'providers down' };
+    reply = { ok: true, text: entryJson };
+    await heartbeat(analyst(), deps());
+    expect(calls).toBe(1);
+    expect(usage.count).toBe(2);
+    expect(journal[0]).toMatchObject({ title: 'Price jump' });
+  });
+  it('counts no call and falls back quietly when web search is switched off', async () => {
+    bars = spike;
+    researchReply = { ok: false, error: 'off', spent: false };
+    reply = { ok: true, text: entryJson };
+    await heartbeat(analyst(), deps());
+    expect(usage.count).toBe(1);
+    expect(journal[0]).toMatchObject({ title: 'Price jump' });
+  });
+  it('does not search, and records a plain fact, when the cap is reached or there is no key', async () => {
+    bars = spike;
+    usage = { day: '2026-11-11', count: DAILY_AI_CAP };
+    await heartbeat(analyst(), deps());
+    expect(researchCalls).toBe(0);
+    aiKey = null;
+    usage = { day: '2026-11-11', count: 0 };
+    await heartbeat(analyst(), deps());
+    expect(researchCalls).toBe(0);
+    expect(journal.every((j) => j.body === null)).toBe(true);
   });
 });

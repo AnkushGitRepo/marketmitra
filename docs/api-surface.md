@@ -504,7 +504,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Response:** `data` = `{ picked: false }` when nothing to do, else `{ id, phase, status, done }`.
 
 ### `GET|POST /api/cron/stock-analysts`  _(Analyst Desk, ADR 0058 / 0062 — machine-to-machine)_
-- **Purpose:** Gives every holding an analyst, builds pending dossiers (at most 4) and runs due end-of-day checks (at most 12). AI is called only for a new dossier or a material event, under the daily cap. On the hosted site, `.github/workflows/stock-analysts.yml` calls this every 20 minutes. A non-hosted process runs the same sweep for the user `local` when the app is up, including a catch-up after it was off. `LOCAL_AI_SCHEDULE=off` disables that runner.
+- **Purpose:** Gives every holding an analyst, builds pending dossiers (at most 4) and runs due end-of-day checks (at most 12). AI is called only for a new dossier or a material event, under the daily cap; a material event (news, filing, results, or a medium or high price move) also runs up to three web searches through the provider chain when Web search is on, and updates the analyst's memory (ADR 0113). A quiet check writes one activity record and calls nothing. On the hosted site, `.github/workflows/stock-analysts.yml` calls this every 20 minutes. A non-hosted process runs the same sweep for the user `local` when the app is up, including a catch-up after it was off. `LOCAL_AI_SCHEDULE=off` disables that runner.
 - **Auth:** `CRON_SECRET` bearer, required in every environment (503 when unset). A non-hosted call only touches the user `local`.
 - **Response:** `data` = `{ initiated, deferred, needsKey, checked, journaled, quiet, skippedOff, requeued, errors[] }`.
 

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The analyst and CIO chat on the Analyst Desk can now search the web (the same Web search setting as Mitra chat), so they no longer answer "not in our data" for a later quarter, a promoter deal or a new filing; the chat shows the searches it ran. When an analyst's daily check finds a news item, filing or result, it searches for it, writes the entry with exact figures and a source link, and remembers the facts and changes it can source. A new "What it knows" tab lets you read, correct, add or remove those facts, and the morning memo shows what changed (was and now) with the source. A quiet day costs no AI or search call. (#612)
 - Mitra has a new face: a soft teal orb that shows what it is doing (thinking, searching the web, using a tool, writing, done, or a warning when something failed) and whose eyes follow your cursor; it also reacts to you, getting focused while you type, listening while you dictate, celebrating a finished reply, showing a warning when a request fails, and falling asleep when you are away. It looks the same in the floating assistant and in the chat. (#601)
 - The cash page has a "Show in allocation" switch to leave cash out of the allocation chart. (#413)
 - The what-if tool can put money into a mutual fund, shown as its own slice because the fund's sectors are not known. (#421)

@@ -2,7 +2,7 @@
 // summary, and the roster filters. Nothing here calls an AI; the clock is passed in so it tests without mocks.
 
 import { classifyEntry, DISPATCH_WINDOW_MS } from './dispatch';
-import type { AlertLevel, AnalystSource, AnalystStatus, JournalEntry } from './types';
+import type { ActivityEntry, AlertLevel, AnalystSource, AnalystStatus, JournalEntry } from './types';
 
 export interface RosterQuote {
   price: number;
@@ -32,6 +32,8 @@ export interface DeskData {
   auto: boolean;
   usage: { used: number; cap: number };
   analysts: RosterAnalyst[];
+  /** What the analysts recorded doing in the last 24 hours (searches, memory updates, quiet checks). */
+  activity: ActivityEntry[];
 }
 
 /** Where an analyst stands on the desk. One rule for the header, the filters, the roster order and the morning brief (#611). */

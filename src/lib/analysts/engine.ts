@@ -6,12 +6,14 @@
 import type { SignalBundle } from '@/lib/ai/stockSignalsServer';
 import type { AiConfig } from '@/lib/ai/providers';
 import type { z } from 'zod';
-import { ANALYST_JOURNAL_SYSTEM, ANALYST_MEMO_SYSTEM } from '@/lib/ai/prompts';
+import { ANALYST_JOURNAL_SYSTEM, ANALYST_MEMO_SYSTEM, ANALYST_RESEARCH_SYSTEM } from '@/lib/ai/prompts';
 import { canSpend, type Usage } from './caps';
 import { detectEvents } from './events';
-import { buildJournalPrompt, buildMemoPrompt, entrySchema, memoSchema, parseCriteria, parseJournalEntry, parseMemo } from './memo';
+import { applyFindings, parseFindings } from './memory';
+import { buildJournalPrompt, buildMemoPrompt, buildResearchPrompt, entrySchema, memoSchema, parseCriteria, parseJournalEntry, parseMemo } from './memo';
 import { breachEntry, chooseCriteria, defaultCriteria, evaluateCriteria, validateProposed } from './criteria';
-import type { AlertLevel, AnalystSource, AnalystStatus, Dossier, JournalEntry, MaterialEvent, ThesisCriterion, WatchState } from './types';
+import { normalizeUrl } from '@/lib/mitra-chat/webTools';
+import type { ActivityAction, ActivityEntry, AlertLevel, AnalystMemory, AnalystSource, AnalystStatus, Dossier, JournalEntry, MaterialEvent, ThesisCriterion, WatchState } from './types';
 
 export interface AnalystRecord {
   userId: string;
@@ -31,6 +33,9 @@ export interface AnalystRecord {
 
 type Generated = { ok: true; text: string; model: string; finishReason?: string } | { ok: false; error: string };
 
+/** A search-grounded check: the reply text, and the page addresses that really came back from the searches and page reads in that run. */
+export type Researched = { ok: true; text: string; model: string; urls: string[]; searches: number } | { ok: false; error: string; /** False when no AI call was made (web search is switched off), so nothing is counted. */ spent?: boolean };
+
 export interface EngineDeps {
   now: () => Date;
   getAiConfig: (userId: string) => Promise<AiConfig | null>;
@@ -38,6 +43,15 @@ export interface EngineDeps {
   loadDocuments: (symbol: string) => Promise<Array<{ title: string; url: string }>>;
   /** Asks for output matching `schema` where the provider supports it. The reply comes back as JSON text either way. */
   generate: (config: AiConfig, system: string, prompt: string, schema: z.ZodTypeAny) => Promise<Generated>;
+  /**
+   * Searches the web for an event and answers in the same shape as `generate`. Absent when web search is not wired (tests, or a switched-off
+   * deployment); the check then runs as before without searching.
+   */
+  research?: (config: AiConfig, system: string, prompt: string, userId: string) => Promise<Researched>;
+  getMemory: (userId: string, symbol: string) => Promise<AnalystMemory>;
+  saveMemory: (userId: string, symbol: string, memory: AnalystMemory) => Promise<void>;
+  /** The record of what an analyst did, shown on the desk. */
+  appendActivity: (entry: Omit<ActivityEntry, 'id'> & { userId: string }) => Promise<void>;
   /** The day's cap on AI calls for one user: small when hosted, high locally. */
   dailyCap: () => number;
   getUsage: (userId: string) => Promise<Usage>;
@@ -127,6 +141,46 @@ async function checkCriteria(a: AnalystRecord, bundle: SignalBundle, now: Date, 
   return breaches.length;
 }
 
+/** Events worth a search: news, filings and results always, and a price, volume or range event only when the heartbeat rated it medium or high. */
+const SEARCH_KINDS: readonly string[] = ['news', 'filing', 'earnings'];
+const searchWorthy = (events: readonly MaterialEvent[]): boolean => events.some((e) => SEARCH_KINDS.includes(e.kind)) || ALERT_ORDER[maxAlert(events)] >= ALERT_ORDER.medium;
+
+/** Writing the activity record must never lose the check itself. */
+async function record(a: AnalystRecord, now: Date, action: ActivityAction, summary: string, callsUsed: number, deps: EngineDeps): Promise<void> {
+  await deps.appendActivity({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), action, summary: summary.slice(0, 240), callsUsed }).catch(() => undefined);
+}
+
+interface Researching {
+  entry: { title: string; body: string; impact: JournalEntry['impact']; sourceUrl: string | null };
+  memoryChanged: boolean;
+  searches: number;
+  facts: number;
+}
+
+/**
+ * One search-grounded look at the events (one AI call plus its searches). The entry is the model's reading; memory changes only through
+ * `applyFindings`, which keeps just the facts whose source address really came back from this run's searches. Null when it could not be
+ * used, so the caller falls back to the plain path.
+ */
+async function researchEvents(a: AnalystRecord, events: readonly MaterialEvent[], bundle: SignalBundle, config: AiConfig, now: Date, deps: EngineDeps): Promise<Researching | null> {
+  if (!deps.research || !a.dossier) return null;
+  const memory = await deps.getMemory(a.userId, a.symbol).catch(() => null);
+  if (!memory) return null;
+  const run = await deps.research(config, ANALYST_RESEARCH_SYSTEM, buildResearchPrompt(events, bundle.signals, a.dossier, memory), a.userId);
+  if (!run.ok && run.spent === false) return null;
+  await deps.bumpUsage(a.userId, now);
+  if (!run.ok) return null;
+  const entry = parseJournalEntry(run.text);
+  if (!entry) return null;
+  const allowed = new Set(run.urls.flatMap((u) => normalizeUrl(u) ?? []));
+  const findings = parseFindings(run.text);
+  const next = applyFindings(memory, findings, allowed, now);
+  const memoryChanged = next !== memory;
+  if (memoryChanged) await deps.saveMemory(a.userId, a.symbol, next);
+  const firstSource = next.deltas[0]?.source ?? next.facts.filter((f) => f.origin === 'agent').at(-1)?.source ?? null;
+  return { entry: { ...entry, sourceUrl: memoryChanged ? firstSource : null }, memoryChanged, searches: run.searches, facts: next.facts.length - memory.facts.length };
+}
+
 export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<HeartbeatResult> {
   if (a.status !== 'active' || !a.dossier) return 'skipped';
   const now = deps.now();
@@ -139,21 +193,36 @@ export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<Hea
   const { events, nextWatch } = detectEvents({ symbol: a.symbol, bars: bundle.raw.bars, range52: bundle.raw.range52, news: bundle.raw.news, documents: docs, results: resultsOf(bundle), watch: a.watch });
   if (events.length === 0) {
     await deps.saveCheck(a.userId, a.symbol, nextWatch, now);
+    // A quiet day is one honest line and no AI or search call.
+    if (breached === 0) await record(a, now, 'no_change', 'Checked price, volume, news, filings and results: nothing material', 0, deps);
     return breached > 0 ? 'journaled' : 'quiet';
   }
 
+  const filings = events.filter((e) => e.kind === 'filing');
+  if (filings.length > 0) await record(a, now, 'filing_check', `Found ${filings.length === 1 ? 'a new filing' : `${filings.length} new filings`}: ${filings[0].title}`, 0, deps);
+
   const plain = { title: events.map((e) => e.title).join('; ').slice(0, 200), body: null, impact: null };
-  let entry: { title: string; body: string | null; impact: JournalEntry['impact'] } = plain;
+  let entry: { title: string; body: string | null; impact: JournalEntry['impact']; sourceUrl?: string | null } = plain;
   // AI only when a key exists and the day's cap allows; otherwise the event is still recorded as a plain fact.
   const config = canSpend(await deps.getUsage(a.userId), now, deps.dailyCap()) ? await deps.getAiConfig(a.userId) : null;
-  if (config) {
+  let answered = false;
+  if (config && deps.research && searchWorthy(events)) {
+    const r = await researchEvents(a, events, bundle, config, now, deps).catch(() => null);
+    if (r) {
+      entry = { title: r.entry.title || plain.title, body: r.entry.body, impact: r.entry.impact, sourceUrl: r.entry.sourceUrl };
+      answered = true;
+      await record(a, now, 'web_search', `Searched the web for: ${events[0].title}`, 1 + r.searches, deps);
+      if (r.memoryChanged) await record(a, now, 'memory_updated', r.facts > 0 ? `Remembered ${r.facts} new ${r.facts === 1 ? 'fact' : 'facts'} with sources` : 'Noted what changed since the last check', 0, deps);
+    }
+  }
+  if (config && !answered && canSpend(await deps.getUsage(a.userId), now, deps.dailyCap())) {
     const gen = await deps.generate(config, ANALYST_JOURNAL_SYSTEM, buildJournalPrompt(events, bundle.signals, a.dossier), entrySchema);
     await deps.bumpUsage(a.userId, now);
     const parsed = gen.ok ? parseJournalEntry(gen.text) : null;
     if (parsed) entry = { title: parsed.title || plain.title, body: parsed.body, impact: parsed.impact };
   }
 
-  await deps.appendJournal({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), kind: events[0].kind, title: entry.title, body: entry.body, impact: entry.impact, alert: maxAlert(events) });
+  await deps.appendJournal({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), kind: events[0].kind, title: entry.title, body: entry.body, impact: entry.impact, alert: maxAlert(events), sourceUrl: entry.sourceUrl ?? null });
   await deps.saveCheck(a.userId, a.symbol, nextWatch, now);
   return 'journaled';
 }
