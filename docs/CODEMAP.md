@@ -103,7 +103,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `commodities/` | Precious metals (ADR 0086): `view` (GST toggle, ETF sort), `convert` (parity price, duty constant), `rates` (view builder, ETF list), `getCommodities` (server fetch + cache). |
 | `bullion/` | Physical gold, silver and platinum (#454, ADR 0087): `schema`, `store` (`bullionEntries`), `value` (estimated valuation). |
 | `alerts/` | Alert evaluation: `evaluate`, `evaluators`, `guardrails`, `ipoAlerts`, `marketHours`, `mitraBounds`, `portfolioMetrics`, `portfolioRules` (user rules, #442), `rulesForm`. |
-| `analysts/` | Per-stock analyst desk: `engine`, `dispatch*`, `sweep*`, `caps*`, `criteria`, `evidence` (what a breached criterion rests on), `memo`, `retry`, `store`, `desk*`, chat prompts/context. |
+| `analysts/` | Per-stock analyst desk: `engine`, `dispatch*`, `sweep*`, `caps*`, `criteria`, `evidence` (what a breached criterion rests on), `briefEmail` (brief → designed email), `memo`, `retry`, `store`, `desk*`, chat prompts/context. |
 | `api-docs/` | Data behind the `/api-docs` page: categories, checks, MCP clients/tools. |
 | `auth/` | `accounts` (Clerk account helpers), `admin`, `clientSession`. |
 | `chart/` | Pro chart logic: `bars`, `drawings`, `indicators`, `fallback`. |

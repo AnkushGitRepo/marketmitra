@@ -8,6 +8,7 @@ import { buildActivity } from '@/lib/analysts/activity';
 import { AnalystCard } from './AnalystCard';
 import { AnalystDrawer, type DrawerPanel } from './AnalystDrawer';
 import { MorningBrief } from './MorningBrief';
+import { SymbolCombobox } from '@/components/research/SymbolCombobox';
 import { DeskHeader } from './DeskHeader';
 import { QuietTable } from './QuietTable';
 import styles from './AnalystDesk.module.css';
@@ -77,8 +78,9 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
     }
   };
 
-  const deploy = () =>
-    act('deploy', () => fetch('/api/analysts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol }) }), 'Could not deploy the analyst.').then(() => setSymbol(''));
+  // A pick from the suggestions deploys that company at once; Enter or the button deploys what is typed.
+  const deploy = (chosen?: string) =>
+    act('deploy', () => fetch('/api/analysts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol: chosen ?? symbol }) }), 'Could not deploy the analyst.').then(() => setSymbol(''));
 
   const setStatus = (s: string, status: 'active' | 'paused') =>
     act(`status-${s}`, () => fetch(`/api/analysts/${s}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }), 'Could not update the analyst.');
@@ -149,7 +151,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
       {initial.analysts.length === 0 ? (
         <>
           <p className={styles.empty}>No analysts yet. Add a holding on the Portfolio page and its analyst appears here, or watch any other stock.</p>
-          <WatchStock symbol={symbol} busy={busy === 'deploy'} onChange={setSymbol} onDeploy={() => void deploy()} />
+          <WatchStock symbol={symbol} busy={busy === 'deploy'} onChange={setSymbol} onDeploy={(chosen) => void deploy(chosen)} />
         </>
       ) : (
         <>
@@ -162,7 +164,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
               ))}
             </div>
             <div className={styles.toolbarRight}>
-              <WatchStock symbol={symbol} busy={busy === 'deploy'} onChange={setSymbol} onDeploy={() => void deploy()} />
+              <WatchStock symbol={symbol} busy={busy === 'deploy'} onChange={setSymbol} onDeploy={(chosen) => void deploy(chosen)} />
               <button type="button" className={styles.chip} onClick={() => setPanel({ kind: 'activity' })}>
                 Activity <span className={styles.chipCount}>{activityCount}</span>
               </button>
@@ -194,7 +196,7 @@ interface WatchStockProps {
   readonly symbol: string;
   readonly busy: boolean;
   readonly onChange: (s: string) => void;
-  readonly onDeploy: () => void;
+  readonly onDeploy: (chosen?: string) => void;
 }
 
 /** "+ Watch stock": a small popover with the symbol box, instead of a full-width bar. */
@@ -203,8 +205,8 @@ function WatchStock({ symbol, busy, onChange, onDeploy }: WatchStockProps) {
     <details className={styles.watch}>
       <summary className={styles.chip}>+ Watch stock</summary>
       <div className={styles.watchPanel}>
-        <input className={styles.input} value={symbol} onChange={(e) => onChange(e.target.value.toUpperCase())} placeholder="e.g. RELIANCE" aria-label="Symbol to watch" maxLength={20} />
-        <button type="button" className={styles.btn} disabled={busy || symbol.trim() === ''} onClick={onDeploy}>
+        <SymbolCombobox id="watch-symbol" value={symbol} onChange={(v) => onChange(v.toUpperCase())} onSubmit={() => onDeploy()} onPick={(o) => onDeploy(o.symbol)} placeholder="Search a company or symbol, e.g. rel" label="Symbol to watch" />
+        <button type="button" className={styles.btn} disabled={busy || symbol.trim() === ''} onClick={() => onDeploy()}>
           Deploy watcher
         </button>
       </div>

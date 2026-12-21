@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The morning brief email has its own design, matching the other emails: the date, the counts, the summary, a card for each item that needs a look or has good news (what happened, your weight and average cost, what to check next, a source link when the analyst used one) and the quiet holdings, with a button to the Analyst Desk. It can be previewed on `/system/emails`. (#619)
+- Watch stock on the Analyst Desk suggests companies as you type, with their sector where known, and deploys the one you pick. (#619)
 - A breached thesis criterion now shows what caused it: the Thesis tab opens with a "Thesis breach" box giving the figure against its limit and, for the negative-headlines rule, the headlines behind it with their source and link, and the analyst's card carries a "Thesis breach" badge and sorts first. (#617)
 - Mitra has a new face: a soft teal orb that shows what it is doing (thinking, searching the web, using a tool, writing, done, or a warning when something failed) and whose eyes follow your cursor; it also reacts to you, getting focused while you type, listening while you dictate, celebrating a finished reply, showing a warning when a request fails, and falling asleep when you are away. It looks the same in the floating assistant and in the chat. (#601)
 - The cash page has a "Show in allocation" switch to leave cash out of the allocation chart. (#413)
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- On the Analyst Desk the morning memo is a short summary with one row per item, and Open full memo shows each item in full with your weight, cost and gain; the analyst's journal prompt no longer pads a price-only move with a line about the thesis, and the cards share the row evenly. (#619)
 - The Analyst Desk is one header (the morning brief with the counts, the memo and a settings popover for automatic analysts and the test email) above one toolbar (filters, Watch stock, Activity), with quiet holdings as a one-row table instead of a card each. (#617)
 - The Analyst Desk is one header (morning brief with the counts, the memo and a settings popover for automatic analysts and the test email) above one toolbar (filters, Watch stock, Activity), with quiet holdings as a one-row table instead of a card each. (#617)
 - The Analyst Desk now counts alike everywhere: the header, the filters and the morning brief use one rule, so "Needs attention" can no longer say 0 while the brief says 2. The morning memo shows each item's time, the analyst's reading, your weight in the holding and a neutral point to check; quiet holdings are chips; a recent-activity list shows what the analysts did; the roster is sorted by what needs a look and no longer repeats the dossier summary; the dossier has four tabs. The "Deep dive on any stock" section is gone from this page. (#611)

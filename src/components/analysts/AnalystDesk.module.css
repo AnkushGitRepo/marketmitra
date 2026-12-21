@@ -132,8 +132,38 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+/* Two columns, and an odd last card takes the whole row so none sits alone beside blank space; three columns on a wide screen. */
+@media (min-width: 640px) {
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .roster > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1100px) {
+  .roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .roster > li:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  /* Four or five cards on three columns: the last one or two share the final row evenly. */
+  .roster > li:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+
+  .roster > li:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+  }
 }
 
 .card {
