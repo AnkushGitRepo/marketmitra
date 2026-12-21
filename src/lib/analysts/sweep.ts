@@ -2,7 +2,7 @@ import { realDeps } from '@/lib/analysts/deps';
 import { heartbeat, initiate } from '@/lib/analysts/engine';
 import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
 import { ensureAnalystIndexes, listDueForHeartbeat, listHoldingPairs, listInitializing, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
-import { MAX_HEARTBEATS, MAX_INITIATIONS } from '@/lib/analysts/sweepLimits';
+import { MAX_HEARTBEATS, MAX_INITIATIONS, SWEEP_CHECK_DEADLINE_MS } from '@/lib/analysts/sweepLimits';
 import { getPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
 
@@ -79,6 +79,7 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
   }
 
   for (const a of await listDueForHeartbeat(now, MAX_HEARTBEATS, only)) {
+    if (Date.now() - started > SWEEP_CHECK_DEADLINE_MS) break;
     if (!(await isAuto(a.userId))) {
       counts.skippedOff += 1;
       continue;

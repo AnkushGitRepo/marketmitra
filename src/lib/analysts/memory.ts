@@ -82,7 +82,9 @@ export function applyFindings(memory: AnalystMemory, findings: Findings, allowed
   });
   const was = clean(findings.delta?.was, FACT_CHARS);
   const nowText = clean(findings.delta?.now, FACT_CHARS);
-  const delta: MemoryDelta[] = findings.delta && was && nowText ? [{ id: idOf(now, 99), was, now: nowText, source: verifiedSource(findings.delta.source, allowed), detectedAt: stamp }] : [];
+  // A change claims something about the world, so like a fact it needs a source that really came back from the search.
+  const deltaSource = findings.delta ? verifiedSource(findings.delta.source, allowed) : null;
+  const delta: MemoryDelta[] = findings.delta && was && nowText && deltaSource ? [{ id: idOf(now, 99), was, now: nowText, source: deltaSource, detectedAt: stamp }] : [];
   const questions = [...memory.openQuestions];
   for (const q of findings.openQuestions) {
     const c = clean(q, QUESTION_CHARS);

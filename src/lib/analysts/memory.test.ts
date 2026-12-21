@@ -34,6 +34,10 @@ describe('applyFindings', () => {
     expect(m.deltas).toHaveLength(1);
     expect(m.deltas[0]).toMatchObject({ was: 'Promoter held 56.7%.', now: 'Promoter holds 55.5%.', detectedAt: NOW.toISOString() });
   });
+  it('drops a change whose source was not in the search results', () => {
+    const m = applyFindings(emptyMemory(), findings({ facts: [], delta: { was: 'a', now: 'b', source: 'https://evil.example/x' } }), allowed, NOW);
+    expect(m.deltas).toEqual([]);
+  });
   it('caps facts, dropping the oldest agent facts first', () => {
     let m = emptyMemory();
     for (let i = 0; i < MAX_FACTS + 5; i += 1) m = applyFindings(m, findings({ facts: [{ fact: `Fact number ${i}`, source: 'https://news.example/b' }] }), allowed, new Date(NOW.getTime() + i * 1000));
@@ -50,7 +54,7 @@ describe('applyFindings', () => {
 });
 
 describe('editing by the user', () => {
-  const base = applyFindings(emptyMemory(), findings({ openQuestions: ['Did the buyer disclose a price?'], delta: { was: 'a', now: 'b', source: null } }), allowed, NOW);
+  const base = applyFindings(emptyMemory(), findings({ openQuestions: ['Did the buyer disclose a price?'], delta: { was: 'a', now: 'b', source: 'https://news.example/b' } }), allowed, NOW);
   it('edits a fact and marks it as the user’s, so the analyst will not overwrite it silently', () => {
     const m = editFact(base, base.facts[0].id, 'Promoter sold 1.0%.', new Date('2026-12-22T00:00:00Z'));
     expect(m.facts[0]).toMatchObject({ fact: 'Promoter sold 1.0%.', origin: 'user', updatedAt: '2026-12-22T00:00:00.000Z' });

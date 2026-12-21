@@ -106,6 +106,7 @@ const toEntry = (d: JournalDoc): JournalEntry => ({
   body: d.body,
   impact: d.impact,
   alert: d.alert,
+  sourceUrl: d.sourceUrl ?? null,
 });
 
 /** Creates the analyst if there is none (a second call is a no-op). Null when the user is at the analyst limit. */

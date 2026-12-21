@@ -45,6 +45,8 @@ export interface JournalEntry {
   body: string | null;
   impact: Impact | null;
   alert: AlertLevel;
+  /** A page the analyst read for this entry (it came back from a search in that check). Absent on older entries and on plain recorded facts. */
+  sourceUrl?: string | null;
 }
 
 export interface MaterialEvent {
