@@ -47,6 +47,12 @@ function fmt(n: number, unit: Unit): string {
 
 const isPast = (op: ThesisCriterion['op'], value: number, threshold: number): boolean => (op === 'below' ? value < threshold : value > threshold);
 
+/** The metric's plain name, e.g. "ROCE". */
+export const metricLabel = (m: CriterionMetric): string => METRICS[m].label;
+
+/** A value of the metric with its unit, e.g. "40%" or "1.2x". */
+export const formatMetric = (m: CriterionMetric, value: number): string => fmt(value, METRICS[m].unit);
+
 /** "ROCE below 10%". */
 export function describeCriterion(c: Pick<ThesisCriterion, 'metric' | 'op' | 'threshold'>): string {
   const d = METRICS[c.metric];

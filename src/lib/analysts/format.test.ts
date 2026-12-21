@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoLabel, kindLabel, statusView, briefAskPrompt } from './format';
+import { agoLabel, kindLabel, statusView, briefAskPrompt, withoutSymbol } from './format';
 
 const NOW = new Date('2026-11-11T12:00:00Z');
 
@@ -39,5 +39,18 @@ describe('kindLabel', () => {
 describe('briefAskPrompt', () => {
   it('quotes the brief item and asks what is driving it and whether the thesis holds', () => {
     expect(briefAskPrompt('LAURUSLABS moved -8.4% to ₹812')).toBe('This was in my morning brief: "LAURUSLABS moved -8.4% to ₹812". Based on your dossier and recent journal, what is driving it, and does it affect the thesis?');
+  });
+});
+
+describe('withoutSymbol (#617)', () => {
+  it('drops a leading ticker from a headline that is printed beside the ticker', () => {
+    expect(withoutSymbol('PNB Drops 4.5% to ₹142', 'PNB')).toBe('Drops 4.5% to ₹142');
+    expect(withoutSymbol('ACC Touches Near 52-Week Low', 'ACC')).toBe('Touches Near 52-Week Low');
+    expect(withoutSymbol('pnb: falls 3%', 'PNB')).toBe('Falls 3%');
+    expect(withoutSymbol('Thesis check: ROCE below 10%', 'ACC')).toBe('Thesis check: ROCE below 10%');
+  });
+  it('leaves a headline alone when the symbol only starts a longer word or is the whole title', () => {
+    expect(withoutSymbol('PNBX Drops', 'PNB')).toBe('PNBX Drops');
+    expect(withoutSymbol('PNB', 'PNB')).toBe('PNB');
   });
 });

@@ -6,7 +6,7 @@ import type { JournalEntry } from './types';
 const NOW = new Date('2026-11-11T12:00:00Z');
 const entry = (over: Partial<JournalEntry> = {}): JournalEntry => ({ id: 'e', symbol: 'X', ts: '2026-11-11T06:00:00Z', kind: 'price', title: 'Fell 5%', body: null, impact: null, alert: 'high', ...over });
 const analyst = (symbol: string, over: Partial<RosterAnalyst> = {}): RosterAnalyst => ({
-  symbol, source: 'holding', status: 'active', statusNote: null, hasDossier: true, summary: null, createdAt: '2026-11-01T00:00:00Z', lastCheckedAt: null, latest: null, eventCount: 0, quote: null, recent: [], weightPct: null, ...over,
+  symbol, source: 'holding', status: 'active', statusNote: null, hasDossier: true, summary: null, createdAt: '2026-11-01T00:00:00Z', lastCheckedAt: null, latest: null, eventCount: 0, quote: null, recent: [], weightPct: null, breaches: [], ...over,
 });
 
 describe('attentionReason', () => {
@@ -123,6 +123,10 @@ describe('filters and summary', () => {
 });
 
 describe('roster order', () => {
+  it('puts an attention card with a breached thesis criterion above the other attention cards', () => {
+    const roster = [analyst('BIG', { weightPct: 20, recent: [entry()] }), analyst('BREACH', { weightPct: 1, recent: [entry()], breaches: ['Share of negative headlines above 25%'] })];
+    expect(sortRoster(roster, NOW).map((a) => a.symbol)).toEqual(['BREACH', 'BIG']);
+  });
   it('sorts attention, problems, catalysts, quiet with news, quiet, waiting, paused; bigger positions first within a group', () => {
     const roster = [
       analyst('QUIET'),

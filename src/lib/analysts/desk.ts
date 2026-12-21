@@ -26,6 +26,8 @@ export interface RosterAnalyst {
   recent: readonly JournalEntry[];
   /** Share of the portfolio in percent, or null for a watcher or when prices were unavailable. */
   weightPct: number | null;
+  /** The enabled thesis criteria that are breached right now, in words ("Share of negative headlines above 25%"). */
+  breaches: readonly string[];
 }
 
 export interface DeskData {
@@ -197,8 +199,9 @@ const TONE_ORDER: Record<DeskTone, number> = { attention: 0, problem: 1, catalys
 export function sortRoster(list: readonly RosterAnalyst[], now: Date): RosterAnalyst[] {
   const rank = (a: RosterAnalyst): number => {
     const tone = deskTone(a, now);
-    // A quiet analyst that logged a routine entry today sits above one that logged nothing.
-    return TONE_ORDER[tone] * 2 + (tone === 'quiet' && a.recent.length === 0 ? 1 : 0);
+    // A breached thesis criterion puts an attention card first; a quiet analyst that logged a routine entry sits above one that logged nothing.
+    const sub = tone === 'attention' ? (a.breaches.length > 0 ? 0 : 1) : tone === 'quiet' && a.recent.length === 0 ? 1 : 0;
+    return TONE_ORDER[tone] * 2 + sub;
   };
   return [...list].sort((x, y) => rank(x) - rank(y) || (y.weightPct ?? -1) - (x.weightPct ?? -1) || x.symbol.localeCompare(y.symbol));
 }
