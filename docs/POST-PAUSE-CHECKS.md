@@ -447,3 +447,18 @@ Merged to `main` on 2026-12-19 and **deployed the same day** (`e5c0b8b`, smoke 6
 - [x] 2026-12-19, checked by the maintainer on production: Mitra chat shows one orb in the header: it turns to focus while a message is being typed, listening while dictation is on (the maintainer confirmed the mic locally), and sleeping after about 2 minutes with no activity or when the tab is hidden.
 - [x] 2026-12-19, checked by the maintainer on production: A real reply goes thinking, then searching or working when tools run, then writing, then done for about 2.6s, then idle; a failed request (for example no AI key) shows alert and clears on the next send.
 - [x] 2026-12-19, checked by the maintainer on production: No console errors on `/dashboard` and `/mitra`, and `prefers-reduced-motion` leaves a still orb with no pointer tracking.
+
+## Analyst Desk redesign (#611 to #619), deployed 2026-12-21 (`669633c`)
+
+Smoke 6/6 passed on deploy. None of the items below has been checked on production yet.
+
+- [ ] `/agents` signed in: one header with counts matching the filter chips, a compact memo, one toolbar, cards for attention and catalyst and a quiet-holdings table; no console errors.
+- [ ] A PNB-style breached criterion shows the "Thesis breach" badge, and the dossier's Thesis tab lists the figure and the headlines behind it.
+- [ ] Open full memo shows each item expanded (cost, position, source link) and is not a copy of the page memo.
+- [ ] Watch stock: typing "rel" lists suggestions and picking one deploys a watcher (delete it afterwards).
+- [ ] Orb shows while an analyst or CIO chat is thinking (#614).
+- [ ] With Web search on, one analyst chat turn that asks about a recent event searches and cites a page (spends the key); the activity drawer then shows a `web_search` record.
+- [ ] After one scheduled check with a material event: the journal entry has figures and a source link, the "What it knows" tab shows facts that each link to a page, and a quiet day writes only a "nothing material" record.
+- [ ] "What it knows": add, edit and remove one fact, then delete the test fact; an edited fact stays marked as yours after the next check.
+- [ ] 🔒 `ALERT_EMAIL_FROM` set to a valid sender, then Send test email from the desk and from `/system/emails?id=morning-brief`: the email arrives in the designed layout with a working button to `/agents`.
+

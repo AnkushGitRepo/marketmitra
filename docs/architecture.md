@@ -481,6 +481,8 @@ live run, and deployed to production. Full detail: [archive/multi-agent-analysis
 
 Every holding gets a persistent analyst (`stockAnalysts`) with a dossier, a journal and a morning brief ([ADR 0058](./decisions/0058-analyst-desk.md)). The hosted site runs `POST /api/cron/stock-analysts` every 20 minutes and `POST /api/cron/analyst-dispatch` at 08:30 IST from GitHub Actions. A local or self-hosted process runs the same work for the user `local` when the app is up, including a catch-up after the machine was off, and keeps the cadence from the wall clock while that process stays up ([ADR 0062](./decisions/0062-local-analyst-catch-up.md)). Set `LOCAL_AI_SCHEDULE=off` to disable that. Nothing runs while the process is down.
 
+**Redesign, December 2026 (ADRs [0112](./decisions/0112-analyst-desk-one-status-rule.md), [0113](./decisions/0113-analyst-memory-activity-and-search.md)):** `/agents` is one header (`DeskHeader`: counts, compact memo, settings popover), one toolbar (filters, Watch stock, Activity drawer), cards for attention and catalyst and a one-row `QuietTable`. One rule (`classifyEntry` + `deskTone`) drives every count. Analysts search the web in chat and in the daily check through the ADR 0111 chain under the existing cap, keep a memory that only the check writes (each fact cites a page that run returned; the user can edit) and a 30-day activity record (`analystMemory`, `analystActivity`). The brief has its own designed email (`morning-brief`). Detail and gotchas: [archive/analyst-desk-redesign.md](./archive/analyst-desk-redesign.md).
+
 ## Shipped features (see `/docs/archive/` for detail)
 
 - **Landing page (`/`)** — [archive/landing-page.md](./archive/landing-page.md)
