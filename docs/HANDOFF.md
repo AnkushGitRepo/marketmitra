@@ -9,7 +9,7 @@
 >
 > **2026-12-17:** #599 (no GMP: InvestorGain dropped the column) fixed by PR #600 (ADR 0109), merged and **deployed** to the data service (`00014-hg7`, rollback `00013-7mt`); GMP seen in live `GET /ipos`, #599 closed. Not yet seen: the service's own refresh reaching ipomarket (the data came from the `refresh-ipos` job).
 >
-> **2026-12-16, evening:** production runs `6c086c3` (deployed with the maintainer's go-ahead; smoke passes on the second run). #410, #412, #413, #414, #535, #573 and #574 are closed. Open: #569 (remove the `evaluate-alerts` GitHub schedule once a scheduled Cloud Scheduler run is seen), #421, #275 (PR #352), #220, #180.
+> **2026-12-16, evening:** production runs `6c086c3` (deployed with the maintainer's go-ahead; smoke passes on the second run). #410, #412, #413, #414, #535, #573 and #574 are closed. Open: #421, #275 (PR #352), #220, #180.
 >
 > **2026-12-16, night:** #275 accepted (ADR 0108); its trial is #595, parked because no AMC terms clearly allow reuse (no permission request, maintainer's call). #220 done: all fund history loaded and closed. Search is ranked in the browser (#597, PR #598), **deployed** 2026-12-16 (app `69c8481`, data service `00013-7mt`), smoke passes, seen working live. #180: Vercel CPU 27m in 30 days; junk `companies` ids 345-352 deleted with approval; database 278 MB of 1 GB, nothing needed optimising.
 >
@@ -225,7 +225,7 @@ A deploy does **not** imply a new version ([ADR 0059](./decisions/0059-deploys-d
   Locally, `alembic upgrade head` uses `.env`; check `alembic current` first.
 - Prefer verifying data-affecting changes against production afterwards (e.g. `GET /ipos`, `GET /screener/stats`).
 
-**GitHub schedules are throttled (#569).** `GCP_PROJECT=<id> ./scripts/setup-cloud-scheduler.sh` (maintainer runs it) makes Cloud Scheduler call `evaluate-alerts` and `ipo-briefs` on time. The IPO brief schedule is removed (#594). Once a scheduled alert run is seen, remove the `schedule:` block from `evaluate-alerts.yml`: two callers at the same second could send an alert twice.
+**GitHub schedules are throttled (#569).** Cloud Scheduler (`GCP_PROJECT=<id> ./scripts/setup-cloud-scheduler.sh`, maintainer runs it; project `marketmitra-data-6292`, region `us-east4`) calls `evaluate-alerts` and `ipo-briefs` on time, and both GitHub `schedule:` blocks are removed so only one caller runs (two at the same second could send an alert twice). The workflows stay for manual runs. The other GitHub-scheduled jobs (status-check, stock-analysts, agents-tick, refresh-ipos, analyst-dispatch) are throttled the same way and not moved yet.
 
 **Scheduled jobs** (GitHub Actions, run from `main`; secrets `CRON_SECRET`, `IPO_INGEST_TOKEN`, `SCREENER_INGEST_TOKEN`, `MF_INGEST_TOKEN`):
 `evaluate-alerts` (every 10 min, market hours), `refresh-ipos` (every 2 h, 03–15 UTC), `refresh-funds` (daily 19:00 UTC; `backfill` stage by hand, ADR 0067), `refresh-screener-quotes`
