@@ -72,6 +72,28 @@
   margin: 0;
 }
 
+.finControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.finStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.finStripItem {
+  padding: 6px 12px;
+  border: 1px solid var(--app-border-soft);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
 .tableScroll {
   overflow-x: auto;
 }
@@ -248,4 +270,20 @@
     min-width: 110px;
     max-width: 150px;
   }
+}
+
+/* Statement tables (#636): negatives in a muted red, totals bold on a light band, and a row highlight that also covers the sticky label. */
+.negCell {
+  color: var(--app-loss-text);
+}
+
+.subtotalRow .stickyCell,
+.subtotalRow .numCell {
+  font-weight: 600;
+  background: var(--app-teal-tint);
+}
+
+.finRow:hover .stickyCell,
+.finRow:hover .numCell {
+  background: var(--app-teal-bg);
 }
