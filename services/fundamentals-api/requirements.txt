@@ -55,4 +55,4 @@ fastembed>=0.10.0
 pillow>=13.0.0      # 39 advisories fixed in 13.0.0 (image parsing of fetched PDFs)
 urllib3>=2.8.1
 certifi>=2026.11.20
-filelock>=4.5.1
+filelock>=4.6.2
