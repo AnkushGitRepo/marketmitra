@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoLabel, kindLabel, statusView, briefAskPrompt, withoutSymbol } from './format';
+import { agoLabel, kindLabel, statusView, briefAskPrompt, withoutSymbol, staleValuationNote } from './format';
 
 const NOW = new Date('2026-11-11T12:00:00Z');
 
@@ -52,5 +52,28 @@ describe('withoutSymbol (#617)', () => {
   it('leaves a headline alone when the symbol only starts a longer word or is the whole title', () => {
     expect(withoutSymbol('PNBX Drops', 'PNB')).toBe('PNBX Drops');
     expect(withoutSymbol('PNB', 'PNB')).toBe('PNB');
+  });
+});
+
+describe('staleValuationNote', () => {
+  it('says nothing for a dossier written in the last day', () => {
+    expect(staleValuationNote('2026-11-11T03:00:00Z', NOW, '70.7x')).toBeNull();
+  });
+  it('dates an older write-up and quotes the live P/E so two numbers are never both presented as current', () => {
+    expect(staleValuationNote('2026-11-04T09:00:00Z', NOW, '70.7x')).toBe(
+      'Valuation figures in this write-up are as of 4 Nov. The live P/E now is 70.7x.',
+    );
+  });
+  it('points at the key tiles when no live P/E is available', () => {
+    expect(staleValuationNote('2026-11-04T09:00:00Z', NOW, null)).toBe(
+      'Valuation figures in this write-up are as of 4 Nov. Check the key figures above for live ones.',
+    );
+    expect(staleValuationNote('2026-11-04T09:00:00Z', NOW, '—')).toBe(
+      'Valuation figures in this write-up are as of 4 Nov. Check the key figures above for live ones.',
+    );
+  });
+  it('says nothing without a written date or with an unreadable one', () => {
+    expect(staleValuationNote(null, NOW, '70.7x')).toBeNull();
+    expect(staleValuationNote('not a date', NOW, '70.7x')).toBeNull();
   });
 });

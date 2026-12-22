@@ -12,6 +12,23 @@ export function agoLabel(iso: string | null, now: Date): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+const DAY_MS = 86_400_000;
+const NO_LIVE_VALUE = '—';
+
+/**
+ * A line to show above an analyst's write-up once it is more than a day old: its valuation figures (P/E and so on) were true on the
+ * day it was written, not today, so the page must not show them next to the live P/E as if both were current (#635). Null when the
+ * write-up is fresh or has no readable date.
+ */
+export function staleValuationNote(writtenAt: string | null, now: Date, livePeLabel: string | null): string | null {
+  if (!writtenAt) return null;
+  const written = new Date(writtenAt);
+  if (Number.isNaN(written.getTime()) || now.getTime() - written.getTime() < DAY_MS) return null;
+  const day = written.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const live = livePeLabel && livePeLabel !== NO_LIVE_VALUE ? `The live P/E now is ${livePeLabel}.` : 'Check the key figures above for live ones.';
+  return `Valuation figures in this write-up are as of ${day}. ${live}`;
+}
+
 export type StatusTone = 'good' | 'wait' | 'muted' | 'bad';
 
 export function statusView(status: AnalystStatus, note: string | null): { label: string; tone: StatusTone } {

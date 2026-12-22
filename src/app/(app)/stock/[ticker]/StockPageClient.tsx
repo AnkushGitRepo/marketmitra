@@ -133,6 +133,8 @@ export function StockPageClient({
   quote,
   signals,
 }: StockPageClientProps) {
+  // The same P/E the key tiles show, so the analyst's write-up is dated against it (#635).
+  const livePeLabel = useMemo(() => buildKeyTiles({ ratios, peers, price: null }).find((t) => t.label === 'P/E')?.value ?? null, [ratios, peers]);
   const router = useRouter();
   const { setPageContext } = usePageContext();
   const [range, setRange] = useState<PricePeriod>('1y');
@@ -233,7 +235,7 @@ export function StockPageClient({
 
       <AlertModal open={alertOpen} symbol={symbol} onCreated={() => setAlertCreated(true)} onClose={() => setAlertOpen(false)} />
 
-      <DeepDive symbol={symbol} financials={financials} peers={peers} shareholding={shareholding} news={news} documents={documents} />
+      <DeepDive symbol={symbol} financials={financials} peers={peers} shareholding={shareholding} news={news} documents={documents} livePeLabel={livePeLabel} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { agoLabel, kindLabel } from '@/lib/analysts/format';
+import { agoLabel, kindLabel, staleValuationNote } from '@/lib/analysts/format';
 import { describeCriterion, type CriterionAction } from '@/lib/analysts/criteria';
 import { classifyEntry } from '@/lib/analysts/dispatch';
 import type { MemoryAction } from '@/lib/analysts/memory';
@@ -58,7 +58,14 @@ function Evidence({ evidence }: { readonly evidence: EvidenceData | undefined })
 type Load = { state: 'loading' } | { state: 'none' } | { state: 'error' } | { state: 'ready'; detail: AnalystDetail };
 
 /** The analyst's living dossier and journal, read-only. Used by the roster modal and the stock page's Agent Journal tab. */
-export function DossierReader({ symbol, tabbed = false }: { readonly symbol: string; readonly tabbed?: boolean }) {
+interface DossierReaderProps {
+  readonly symbol: string;
+  readonly tabbed?: boolean;
+  /** The live trailing P/E as the page shows it (e.g. "70.7x"), so an older write-up is dated against it. */
+  readonly livePeLabel?: string | null;
+}
+
+export function DossierReader({ symbol, tabbed = false, livePeLabel = null }: DossierReaderProps) {
   const [tab, setTab] = useState<Tab>('thesis');
   const [criteriaError, setCriteriaError] = useState<string | null>(null);
   const [memoryError, setMemoryError] = useState<string | null>(null);
@@ -156,8 +163,10 @@ export function DossierReader({ symbol, tabbed = false }: { readonly symbol: str
       <p className={styles.note}>Checked every evening with no AI. A breach is logged in the journal and sent to your alert channels as a point to review the thesis, never as a recommendation.</p>
     </section>
   );
+  const staleNote = dossier ? staleValuationNote(dossier.generatedAt, now, livePeLabel) : null;
   const thesis = (
     <>
+      {staleNote && <p className={styles.note}>{staleNote}</p>}
       {!dossier ? (
         <p className={styles.note}>{statusNote ?? 'The dossier is being built. It appears here once the analyst has finished the first review.'}</p>
       ) : (

@@ -24,12 +24,14 @@ interface DeepDiveProps {
   readonly shareholding: ShareholdingSeries[];
   readonly news: NewsItem[];
   readonly documents: DocumentOut[];
+  /** The live trailing P/E as the key tiles show it, passed to the analyst's write-up (#635). */
+  readonly livePeLabel?: string | null;
 }
 
 const DOCS_COLLAPSED_COUNT = 4;
 
 /** Financials, peers, shareholding, news and filings under one sticky tab bar, so a phone never scrolls through all five. */
-export function DeepDive({ symbol, financials, peers, shareholding, news, documents }: DeepDiveProps) {
+export function DeepDive({ symbol, financials, peers, shareholding, news, documents, livePeLabel = null }: DeepDiveProps) {
   const [tab, setTab] = useState<TabId>('financials');
   const [showAllDocs, setShowAllDocs] = useState(false);
   const quarters = new Set(shareholding.flatMap((s) => s.points.map((p) => p.quarterEnd))).size;
@@ -81,7 +83,7 @@ export function DeepDive({ symbol, financials, peers, shareholding, news, docume
         {tab === 'journal' && (
           <>
             <AnalystChatButton symbol={symbol} />
-            <DossierReader symbol={symbol} />
+            <DossierReader symbol={symbol} tabbed livePeLabel={livePeLabel} />
           </>
         )}
         {tab === 'mine' && <ThesisCard symbol={symbol} />}
