@@ -1,28 +1,19 @@
-# Real ~10-minute cadence for MarketMitra alert evaluation.
+# Manual trigger for MarketMitra alert evaluation.
 #
-# Why this exists: the Vercel Hobby plan only allows one cron run per day
-# (see ADR 0014's amendment), so `vercel.json`'s built-in cron is just a
-# daily floor. This workflow does the real work by hitting the same
-# CRON_SECRET-guarded endpoint every 10 minutes during NSE market hours.
-# The route itself no-ops outside the trading session, so a few extra
-# invocations at the window edges are harmless.
+# The ~10-minute cadence during NSE market hours is driven by Cloud Scheduler
+# (scripts/setup-cloud-scheduler.sh), because GitHub's cron ran far less often
+# than asked (#569). `vercel.json`'s built-in cron stays as a daily floor (the
+# Vercel Hobby plan allows one run a day; ADR 0014's amendment). This workflow
+# is the manual button: `gh workflow run evaluate-alerts -f force=true`.
+# The route no-ops outside the trading session unless forced.
 #
-# ACTIVATION (two one-time steps):
-#   1. GitHub only runs `schedule:` triggers from the repository's DEFAULT
-#      branch, which is `main`. `workflow_dispatch` (the "Run workflow"
-#      button) works from any branch.
-#   2. Add the repo secret:  gh secret set CRON_SECRET
-#      (same value as the CRON_SECRET env var on the Vercel project).
-#   Optionally override the target with a repo variable CRON_TARGET_URL.
+# Needs the repo secret CRON_SECRET (same value as the CRON_SECRET env var on
+# the Vercel project):  gh secret set CRON_SECRET
+# Optionally override the target with a repo variable CRON_TARGET_URL.
 
 name: evaluate-alerts
 
 on:
-  schedule:
-    # Every 10 min, 03:00-10:59 UTC, Mon-Fri  (~08:30-16:29 IST — covers the
-    # 09:15-15:30 NSE session with margin). GitHub cron is best-effort and
-    # can be delayed under load; that's acceptable here.
-    - cron: "*/10 3-10 * * 1-5"
   workflow_dispatch:
     inputs:
       force:
