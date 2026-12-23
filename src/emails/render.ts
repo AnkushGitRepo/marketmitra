@@ -9,6 +9,7 @@ import Handlebars from 'handlebars';
 export const TEMPLATE_NAMES = [
   'welcome',
   'alert',
+  'notice',
   'digest',
   'whats-new',
   'promo',

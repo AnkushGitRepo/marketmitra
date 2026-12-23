@@ -1,0 +1,78 @@
+import type { TemplateName } from './render';
+
+// Which code sends each designed email, so a template cannot sit unused without anyone noticing. `registry.test.ts` fails when a
+// template is added to `TEMPLATE_NAMES` without an entry here, and when a "live" entry points at a file that no longer exists.
+//   live     sent by this app today
+//   clerk    sent by Clerk with Clerk's own template (using the design needs Clerk custom emails)
+//   unwired  designed, but nothing sends it yet: `why` says what decision or build is missing
+
+export type EmailStatus = 'live' | 'clerk' | 'unwired';
+
+export interface EmailRegistryEntry {
+  readonly status: EmailStatus;
+  /** One line: what triggers it and who gets it. */
+  readonly sentBy: string;
+  /** Source files that send it (live only). */
+  readonly files: readonly string[];
+  /** Why it is not live (clerk and unwired only). */
+  readonly why?: string;
+}
+
+export const EMAIL_REGISTRY: Readonly<Record<TemplateName, EmailRegistryEntry>> = {
+  welcome: {
+    status: 'live',
+    sentBy: 'Once to each new hosted user, on their first visit to the app.',
+    files: ['src/lib/welcome/index.ts'],
+  },
+  alert: {
+    status: 'live',
+    sentBy: 'A price, move, 52-week, trailing-stop or drawdown alert that fires, when a live quote is available.',
+    files: ['src/lib/notifications/alertEmail.ts', 'src/lib/notifications/channels.ts', 'src/lib/alerts/evaluate.ts'],
+  },
+  notice: {
+    status: 'live',
+    sentBy: 'Every other notification email: IPO and IPO-watch, fund NAV, valuation, portfolio, guardrail, advisor and system notices, and any stock alert without a live quote.',
+    files: ['src/lib/notifications/alertEmail.ts', 'src/lib/notifications/channels.ts', 'src/lib/notifications/deliver.ts'],
+  },
+  'morning-brief': {
+    status: 'live',
+    sentBy: 'The 08:30 IST analyst dispatch, when an analyst logged something material.',
+    files: ['src/lib/analysts/briefEmail.ts', 'src/lib/analysts/dispatchRun.ts', 'src/lib/notifications/alertEmail.ts'],
+  },
+  digest: {
+    status: 'unwired',
+    sentBy: 'Not sent yet.',
+    files: [],
+    why: 'A daily market digest needs an opt-in setting, a schedule and one-click unsubscribe (ADR 0040 follow-up).',
+  },
+  'mitra-summary': {
+    status: 'unwired',
+    sentBy: 'Not sent yet.',
+    files: [],
+    why: 'A weekly Mitra summary needs an opt-in setting, a schedule and one-click unsubscribe (ADR 0040 follow-up).',
+  },
+  'whats-new': {
+    status: 'unwired',
+    sentBy: 'Not sent yet.',
+    files: [],
+    why: 'A release announcement needs an audience, an opt-in and a trigger (a published release); it is marketing mail.',
+  },
+  promo: {
+    status: 'unwired',
+    sentBy: 'Not sent yet.',
+    files: [],
+    why: 'Marketing mail: it needs an audience, an explicit opt-in and a real postal contact line before any send.',
+  },
+  'verify-email': {
+    status: 'clerk',
+    sentBy: 'Clerk, at sign-up.',
+    files: [],
+    why: 'Clerk sends it with its own template; using this design needs Clerk custom email delivery.',
+  },
+  'password-reset': {
+    status: 'clerk',
+    sentBy: 'Clerk, on a password reset.',
+    files: [],
+    why: 'Clerk sends it with its own template; using this design needs Clerk custom email delivery.',
+  },
+};

@@ -42,7 +42,7 @@
 | `src/components/` | React components, one folder per feature (see [Components](#srccomponents)). |
 | `src/lib/` | All non-UI logic, one folder per domain (see [Lib](#srclib)). Pure functions with the clock/network passed in. |
 | `src/lib/ipo/` | Pure IPO arithmetic (`verifiedMetrics.ts`: subscription sanity check, market cap, EV, P/S, EV/Sales, contingent liability %), exposed as the `validate_ipo_metrics` tool for the `/ipo` skill (#540). |
-| `src/emails/` | Email rendering: `emails.ts`, `render.ts`, `text.ts`, `tones.ts`, `samples.ts`, `testSend.ts`, and HTML `templates/` (alert, digest, welcome, verify-email, password-reset, promo, whats-new, mitra-summary). |
+| `src/emails/` | Email rendering: `emails.ts`, `render.ts`, `text.ts`, `tones.ts`, `samples.ts`, `testSend.ts`, and `registry.ts` (which code sends each template; checked by a test), and HTML `templates/` (alert, notice, digest, welcome, verify-email, password-reset, promo, whats-new, mitra-summary). |
 | `src/styles/tokens.css` | Design tokens. Build against [`design-system.md`](./design-system.md) (landing) or [`design-kit.md`](./design-kit.md) (the app: grainy teal shell, components, states). |
 
 ### `src/app/(app)/` — pages (each folder = one URL)

@@ -54,11 +54,12 @@ describe('sendEmail', () => {
 
     const arg = send.mock.calls[0][0];
     expect(arg.to).toBe('u@example.com');
-    expect(arg.subject).toBe('[MarketMitra] RELIANCE crossed ₹2,500');
+    expect(arg.subject).toBe('ALERT: RELIANCE crossed ₹2,500'); // the designed notice, not the plain layout
     expect(arg.from).toContain('onboarding@resend.dev'); // default when ALERT_EMAIL_FROM unset
     expect(arg.text).toContain('/stock/RELIANCE');
-    expect(arg.text).toContain('Not investment advice');
-    expect(arg.html).toContain('Open MarketMitra');
+    expect(arg.text).toContain('not a recommendation');
+    expect(arg.html).toContain('mm-card');
+    expect(arg.html).not.toContain('Open MarketMitra</a></p>\n  <p style="font-size:11.5px');
   });
 
   it('honours ALERT_EMAIL_FROM', async () => {
