@@ -24,3 +24,12 @@ export const ARROW: Record<Direction, string> = { down: '▼', up: '▲' };
 export type IndexDir = 'gain' | 'loss' | 'neutral';
 
 export const INDEX_COLOR: Record<IndexDir, string> = { gain: '#0b8266', loss: '#ba533c', neutral: '#16191c' };
+
+/** The kinds of notification the generic notice email covers, with the tone and the pill label each one carries. */
+export type NoticeKind = 'alert' | 'ipo' | 'insight' | 'system';
+export const NOTICE_STYLE: Record<NoticeKind, { readonly label: string; readonly tone: AlertTone }> = {
+  alert: { label: 'ALERT', tone: 'warn' },
+  ipo: { label: 'IPO', tone: 'gain' },
+  insight: { label: 'INSIGHT', tone: 'gain' },
+  system: { label: 'NOTICE', tone: 'warn' },
+};

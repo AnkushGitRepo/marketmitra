@@ -1,8 +1,8 @@
-// Turns a notification that carries `meta.email` into the designed alert email. Returns null when it
-// cannot, so the caller always has the plain email to fall back on: an alert must never be lost.
+// Turns any notification into a designed email (ADR 0040, amended by #646): the stock alert, the morning brief or the generic
+// notice. Null only if rendering throws, so the caller still has the plain email to fall back on: an alert must never be lost.
 
 import { z } from 'zod';
-import { buildAlertEmail, buildMorningBriefEmail, normaliseAppUrl, type RenderedEmail } from '@/emails/emails';
+import { buildAlertEmail, buildMorningBriefEmail, buildNoticeEmail, normaliseAppUrl, type RenderedEmail } from '@/emails/emails';
 import type { NotificationPayload } from './types';
 
 const emailDataSchema = z.object({
@@ -47,22 +47,52 @@ function renderDesignedBrief(payload: NotificationPayload, appUrl: string, conta
   }
 }
 
-export function renderDesignedAlert(payload: NotificationPayload, appUrl: string, contactLine: string | undefined): RenderedEmail | null {
-  if (payload.meta?.morningBrief) return renderDesignedBrief(payload, appUrl, contactLine);
+const istTime = (now: Date): string =>
+  `${new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).format(now).replace(/\s/g, ' ')} IST`;
+
+/** Any notification as the designed notice: the title, the body line by line, and a button to where it points. */
+function renderNotice(payload: NotificationPayload, appUrl: string, contactLine: string | undefined, now: Date): RenderedEmail {
+  const base = normaliseAppUrl(appUrl);
+  const manage = payload.kind === 'alert' || payload.kind === 'ipo' ? '/alerts' : '/settings#notifications';
+  return buildNoticeEmail({
+    appUrl: base,
+    contactLine,
+    kind: payload.kind,
+    title: payload.title,
+    body: payload.body,
+    url: `${base}${payload.href ?? ''}`,
+    manageUrl: `${base}${manage}`,
+    sentAt: istTime(now),
+  });
+}
+
+/**
+ * Every notification email is designed: the stock alert when `meta.email` is usable, the morning brief when `meta.morningBrief` is,
+ * otherwise the generic notice. Null only if a template throws while rendering, so the caller can still send the plain email then.
+ */
+export function renderDesignedAlert(payload: NotificationPayload, appUrl: string, contactLine: string | undefined, now: Date = new Date()): RenderedEmail | null {
+  try {
+    if (payload.meta?.morningBrief) {
+      const brief = renderDesignedBrief(payload, appUrl, contactLine);
+      if (brief) return brief;
+    }
+    return renderStockAlert(payload, appUrl, contactLine) ?? renderNotice(payload, appUrl, contactLine, now);
+  } catch (err) {
+    console.error('[notification-email] could not render the designed email', err);
+    return null;
+  }
+}
+
+function renderStockAlert(payload: NotificationPayload, appUrl: string, contactLine: string | undefined): RenderedEmail | null {
   const parsed = emailDataSchema.safeParse(payload.meta?.email);
   if (!parsed.success) return null;
   const base = normaliseAppUrl(appUrl);
-  try {
-    return buildAlertEmail({
-      ...parsed.data,
-      appUrl: base,
-      contactLine,
-      summary: payload.body,
-      alertUrl: `${base}${payload.href ?? '/alerts'}`,
-      manageAlertUrl: `${base}/alerts`,
-    });
-  } catch (err) {
-    console.error('[alert-email] could not render the designed email', err);
-    return null;
-  }
+  return buildAlertEmail({
+    ...parsed.data,
+    appUrl: base,
+    contactLine,
+    summary: payload.body,
+    alertUrl: `${base}${payload.href ?? '/alerts'}`,
+    manageAlertUrl: `${base}/alerts`,
+  });
 }

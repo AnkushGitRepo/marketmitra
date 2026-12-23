@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderDesignedAlert } from './alertEmail';
-import type { NotificationPayload } from './types';
+import type { NotificationKind, NotificationPayload } from './types';
 
 const email = {
   type: 'STOP-LOSS',
@@ -34,8 +34,59 @@ describe('renderDesignedAlert', () => {
     expect(mail?.html).not.toContain('Your holding');
   });
 
-  it('returns null without usable data, so the plain email is sent', () => {
-    expect(renderDesignedAlert({ ...payload, meta: {} }, 'https://app.example', undefined)).toBeNull();
-    expect(renderDesignedAlert({ ...payload, meta: { email: { ...email, type: 'NOPE' } } }, 'https://app.example', undefined)).toBeNull();
+  it('falls back to the designed notice, not the plain email, when the stock data is unusable', () => {
+    for (const meta of [{}, { email: { ...email, type: 'NOPE' } }]) {
+      const mail = renderDesignedAlert({ ...payload, meta }, 'https://app.example', undefined);
+      expect(mail?.html).toContain('Manrope');
+      expect(mail?.html).toContain('TCS fell');
+      expect(mail?.html).toContain('Your stop-loss was reached.');
+    }
+  });
+});
+
+describe('renderDesignedAlert: notifications that are not a stock alert', () => {
+  const base = { title: 'Zomato IPO opens today', body: 'Price band ₹72–76.\nLot size 195 shares.', href: '/ipos/zomato' };
+  const kinds: NotificationKind[] = ['alert', 'ipo', 'insight', 'system'];
+
+  it.each(kinds)('renders a %s as a designed email', (kind) => {
+    const mail = renderDesignedAlert({ kind, ...base }, 'https://app.example', undefined);
+    expect(mail).not.toBeNull();
+    expect(mail?.html).toContain('Manrope');
+    expect(mail?.html).toContain('mm-card');
+    expect(mail?.subject).toContain('Zomato IPO opens today');
+    expect(mail?.html).toContain('https://app.example/ipos/zomato');
+    expect(mail?.text).toContain('Lot size 195 shares.');
+  });
+
+  it('labels each kind and links management to the right page', () => {
+    const ipo = renderDesignedAlert({ kind: 'ipo', ...base }, 'https://app.example', undefined);
+    expect(ipo?.html).toContain('IPO');
+    expect(ipo?.html).toContain('https://app.example/alerts');
+    const system = renderDesignedAlert({ kind: 'system', ...base }, 'https://app.example', undefined);
+    expect(system?.html).toContain('NOTICE');
+    expect(system?.html).toContain('https://app.example/settings#notifications');
+  });
+
+  it('writes one paragraph per line of the body and tolerates an empty body', () => {
+    const mail = renderDesignedAlert({ kind: 'ipo', ...base }, 'https://app.example', undefined);
+    expect(mail?.html).toContain('Price band ₹72–76.');
+    expect(mail?.html).toContain('Lot size 195 shares.');
+    expect(renderDesignedAlert({ kind: 'ipo', ...base, body: '' }, 'https://app.example', undefined)).not.toBeNull();
+  });
+
+  it('escapes markup in the title and body', () => {
+    const mail = renderDesignedAlert({ kind: 'alert', title: '<script>x()</script>', body: '<img src=x onerror=y>' }, 'https://app.example', undefined);
+    expect(mail?.html).not.toContain('<script>x()');
+    expect(mail?.html).not.toContain('<img src=x');
+  });
+
+  it('shows the time in IST from the clock it is given', () => {
+    const mail = renderDesignedAlert({ kind: 'ipo', ...base }, 'https://app.example', undefined, new Date('2026-12-23T09:11:00Z'));
+    expect(mail?.html).toContain('2:41 PM IST');
+  });
+
+  it('falls back to the app home when there is no link', () => {
+    const mail = renderDesignedAlert({ kind: 'system', title: 'Hello', body: 'x' }, 'https://app.example', undefined);
+    expect(mail?.html).toContain('href="https://app.example"');
   });
 });

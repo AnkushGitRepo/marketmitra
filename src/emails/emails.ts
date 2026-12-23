@@ -3,11 +3,13 @@ import { extractTitle, htmlToText } from './text';
 import {
   ARROW,
   INDEX_COLOR,
+  NOTICE_STYLE,
   TONE_COLORS,
   alertTone,
   type AlertEmailType,
   type Direction,
   type IndexDir,
+  type NoticeKind,
 } from './tones';
 
 // One typed builder per email. Each returns { subject, html, text }: the subject is the rendered <title>,
@@ -141,6 +143,55 @@ export function buildAlertEmail(input: AlertEmailInput, opts?: { strict?: boolea
       holding_detail: input.holdingDetail,
       alert_url: input.alertUrl,
       manage_alert_url: input.manageAlertUrl,
+    },
+    opts
+  );
+}
+
+// ---- Notice (any notification that is not a single stock alert) ---------------------------------------------
+
+export interface NoticeEmailInput extends EmailContext {
+  readonly kind: NoticeKind;
+  readonly title: string;
+  /** Plain text; each non-empty line becomes a paragraph. */
+  readonly body: string;
+  /** Where the button goes (absolute). */
+  readonly url: string;
+  readonly manageUrl: string;
+  /** e.g. "2:41 PM IST" */
+  readonly sentAt: string;
+}
+
+const NOTICE_COPY: Record<NoticeKind, { readonly cta: string; readonly manage: string; readonly footnote: string }> = {
+  alert: { cta: 'View in dashboard', manage: 'Manage alerts', footnote: 'Alerts tell you when something you set up happens. They are not a recommendation to buy or sell.' },
+  ipo: { cta: 'View the IPO', manage: 'Manage alerts', footnote: 'IPO details change quickly. Check the exchange and the registrar before you act. This is not a recommendation.' },
+  insight: { cta: 'Open in MarketMitra', manage: 'Notification settings', footnote: 'Written by Mitra from your own data. Not investment advice.' },
+  system: { cta: 'Open MarketMitra', manage: 'Notification settings', footnote: 'You get this because of how you set up MarketMitra. Not investment advice.' },
+};
+
+export function buildNoticeEmail(input: NoticeEmailInput, opts?: { strict?: boolean }): RenderedEmail {
+  const style = NOTICE_STYLE[input.kind];
+  const colors = TONE_COLORS[style.tone];
+  const copy = NOTICE_COPY[input.kind];
+  const paragraphs = input.body.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  return build(
+    'notice',
+    {
+      ...commonVars(input),
+      notice_label: style.label,
+      notice_tone: style.tone,
+      tone_bg: colors.bg,
+      tone_border: colors.border,
+      tone_fg: colors.fg,
+      notice_title: input.title,
+      sent_at: input.sentAt,
+      paragraphs,
+      notice_url: input.url,
+      cta_label: copy.cta,
+      manage_url: input.manageUrl,
+      manage_label: copy.manage,
+      notice_footnote: copy.footnote,
+      notice_preheader: paragraphs[0] ?? input.title,
     },
     opts
   );

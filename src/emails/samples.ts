@@ -1,5 +1,7 @@
+import type { TemplateName } from './render';
 import {
   buildAlertEmail,
+  buildNoticeEmail,
   buildDigestEmail,
   buildMitraSummaryEmail,
   buildMorningBriefEmail,
@@ -15,6 +17,8 @@ import {
 
 export interface SampleEmail {
   readonly id: string;
+  /** The template this sample renders, so the registry test can check every one has a sample. */
+  readonly template: TemplateName;
   readonly label: string;
   readonly group: 'Onboarding' | 'Alerts' | 'Updates' | 'Account';
   readonly note: string;
@@ -38,6 +42,7 @@ const alertBase = {
 export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   {
     id: 'welcome',
+    template: 'welcome',
     label: 'Welcome',
     group: 'Onboarding',
     note: 'Sent once to each new hosted user.',
@@ -45,6 +50,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'alert-stoploss',
+    template: 'alert',
     label: 'Alert: stop-loss',
     group: 'Alerts',
     note: 'Tone: loss.',
@@ -69,6 +75,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'alert-drawdown',
+    template: 'alert',
     label: 'Alert: drawdown',
     group: 'Alerts',
     note: 'Tone: warn.',
@@ -94,6 +101,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'alert-target',
+    template: 'alert',
     label: 'Alert: price target',
     group: 'Alerts',
     note: 'Tone: gain.',
@@ -117,7 +125,48 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
       ),
   },
   {
+    id: 'notice-ipo',
+    template: 'notice',
+    label: 'Notice: IPO',
+    group: 'Alerts',
+    note: 'Every notification that is not a stock alert: IPO, NAV, valuation, portfolio, guardrail, advisor and system notices.',
+    build: (appUrl, opts) =>
+      buildNoticeEmail(
+        {
+          appUrl,
+          kind: 'ipo',
+          title: 'Sample Foods IPO opens today',
+          body: 'Price band ₹72–76 a share. Sample text only.\nLot size 195 shares; the issue closes on Friday.',
+          url: `${appUrl}/ipos`,
+          manageUrl: `${appUrl}/alerts`,
+          sentAt: '9:15 AM IST',
+        },
+        opts
+      ),
+  },
+  {
+    id: 'notice-system',
+    template: 'notice',
+    label: 'Notice: system',
+    group: 'Alerts',
+    note: 'Guardrail and system notices use the same layout with a warm tone.',
+    build: (appUrl, opts) =>
+      buildNoticeEmail(
+        {
+          appUrl,
+          kind: 'system',
+          title: 'Guardrails added stop-losses to 2 holdings',
+          body: 'Sample text only. Review them on the Alerts page.',
+          url: `${appUrl}/alerts`,
+          manageUrl: `${appUrl}/settings#notifications`,
+          sentAt: '2:41 PM IST',
+        },
+        opts
+      ),
+  },
+  {
     id: 'digest',
+    template: 'digest',
     label: 'Market digest',
     group: 'Updates',
     note: 'Daily or weekly. Not sent yet: needs scheduling and opt-in.',
@@ -151,6 +200,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'mitra-summary',
+    template: 'mitra-summary',
     label: 'Mitra activity summary',
     group: 'Updates',
     note: 'Weekly. Not sent yet: needs scheduling and opt-in.',
@@ -175,6 +225,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'morning-brief',
+    template: 'morning-brief',
     label: 'Morning brief',
     group: 'Updates',
     note: 'Sent at 08:30 AM IST when an analyst logged something material. Sample names and figures only.',
@@ -196,6 +247,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'whats-new',
+    template: 'whats-new',
     label: 'What’s new',
     group: 'Updates',
     note: 'Product update. Not sent yet: needs an audience and opt-in.',
@@ -221,6 +273,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'promo',
+    template: 'promo',
     label: 'Promotional / announcement',
     group: 'Updates',
     note: 'Marketing. Not sent yet: needs an audience and opt-in.',
@@ -242,6 +295,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'verify-email',
+    template: 'verify-email',
     label: 'Verify email',
     group: 'Account',
     note: 'Clerk sends this today; using this design needs Clerk custom emails.',
@@ -249,6 +303,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
   },
   {
     id: 'password-reset',
+    template: 'password-reset',
     label: 'Password reset',
     group: 'Account',
     note: 'Clerk sends this today; using this design needs Clerk custom emails.',

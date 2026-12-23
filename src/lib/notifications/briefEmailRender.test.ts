@@ -18,7 +18,9 @@ describe('the morning brief as a designed email', () => {
     const mail = renderDesignedAlert({ kind: 'insight', title: 'x', body: 'x', meta: { morningBrief: bad } }, 'https://app.test', undefined);
     expect(mail?.html).not.toContain('javascript:');
   });
-  it('falls back (null) when the data does not parse, so the plain email is sent', () => {
-    expect(renderDesignedAlert({ kind: 'insight', title: 'x', body: 'x', meta: { morningBrief: { nope: true } } }, 'https://app.test', undefined)).toBeNull();
+  it('falls back to the designed notice, not the plain email, when the brief data does not parse', () => {
+    const mail = renderDesignedAlert({ kind: 'insight', title: 'Your morning brief', body: 'Two analysts need attention.', meta: { morningBrief: { nope: true } } }, 'https://app.test', undefined);
+    expect(mail?.html).toContain('mm-card');
+    expect(mail?.subject).toContain('Your morning brief');
   });
 });
