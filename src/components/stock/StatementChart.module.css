@@ -165,6 +165,18 @@
   right: 50px;
 }
 
+.activeBand {
+  fill: var(--app-ink);
+  opacity: 0.04;
+  pointer-events: none;
+}
+
+.share {
+  color: var(--app-text-subtle);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .crosshair {
   stroke: var(--app-text-subtle);
   stroke-width: 1;

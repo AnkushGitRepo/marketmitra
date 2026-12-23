@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FinTable } from '@/lib/dashboard/transforms';
-import { annualColumns, buildCharts, isSparseRow, parseCell, rowTone, splitSparseRows, statementStrip, toPercentMix, yoyPct } from './finSeries';
+import { annualColumns, buildCharts, isNextYear, missingYears, isSparseRow, parseCell, rowTone, splitSparseRows, statementStrip, toPercentMix, yoyPct } from './finSeries';
 
 const table = (cols: string[], rows: Record<string, string[]>): FinTable => ({
   cols: ['Metric', ...cols],
@@ -201,5 +201,45 @@ describe('table row helpers', () => {
     expect(splitSparseRows(rows)).toEqual({ main: [rows[0]], sparse: [rows[1]] });
     const short = [{ label: 'Tax Expense', cells: ['9', '—'] }];
     expect(splitSparseRows(short)).toEqual({ main: short, sparse: [] });
+  });
+});
+
+describe('missingYears', () => {
+  it('names a skipped financial year between two plotted ones', () => {
+    expect(missingYears(['Mar 15', 'Mar 16', 'Mar 18', 'Mar 19'])).toEqual(['Mar 17']);
+    expect(missingYears(['Mar 21', 'Mar 22', 'Mar 23'])).toEqual([]);
+    expect(missingYears(['Mar 20', 'Mar 23'])).toEqual(['Mar 21', 'Mar 22']);
+  });
+  it('is quiet when a label has no year to read', () => {
+    expect(missingYears(['TTM', 'Mar 26'])).toEqual([]);
+  });
+});
+
+describe('buildCharts: gaps and labels', () => {
+  const gappy = table(['Mar 16', 'Mar 18', 'Mar 19'], { Sales: ['10', '12', '14'], 'Operating Profit': ['1', '2', '3'], 'Net Profit': ['1', '1', '2'], 'OPM %': ['10%', '16%', '21%'] });
+  it('says which year is missing from the data inside the plotted range', () => {
+    expect(buildCharts('profit_and_loss', gappy, 'all').note).toContain('Mar 17');
+  });
+  it('does not mention a gap that falls outside the window', () => {
+    expect(buildCharts('profit_and_loss', gappy, 2).note).toBeNull();
+  });
+  const bs = table(['Mar 25', 'Mar 26'], { 'Equity Capital': ['10', '10'], Reserves: ['90', '110'], Borrowings: ['20', '30'], 'Other Liabilities': ['5', '6'], 'Fixed Assets': ['40', '50'], CWIP: ['2', '0'], Investments: ['60', '70'], 'Other Assets': ['23', '26'] });
+  it('labels fixed assets as including work in progress and names the asset chart plainly', () => {
+    const [, assets] = buildCharts('balance_sheet', bs, 'all').charts;
+    expect(assets.title).toBe('Asset mix (₹ crore)');
+    expect(assets.bars[0].name).toBe('Fixed assets incl. CWIP');
+  });
+});
+
+describe('year-on-year across a gap', () => {
+  it('only treats the next financial year as the year before', () => {
+    expect(isNextYear('Mar 16', 'Mar 17')).toBe(true);
+    expect(isNextYear('Mar 16', 'Mar 18')).toBe(false);
+    expect(isNextYear('TTM', 'Mar 18')).toBe(true);
+  });
+  it('leaves the growth line empty for the year that follows a gap', () => {
+    const gappy = table(['Mar 16', 'Mar 18', 'Mar 19'], { Sales: ['10', '20', '30'] });
+    const growth = buildCharts('profit_and_loss', gappy, 'all').charts[0].lines[0].values;
+    expect(growth).toEqual([null, null, 50]);
   });
 });
