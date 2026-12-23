@@ -1,0 +1,39 @@
+# Daily market digest (#649, ADR 0115).
+#
+# Weekdays at 08:00 IST (02:30 UTC): mails the users who opted into the daily digest the indices, the biggest NIFTY 50
+# gainers and losers and the open IPOs, once per India day. Free (no AI call). It sends nothing at the weekend or without a NIFTY 50 level.
+#
+# ACTIVATION: needs the CRON_SECRET repo secret (same value as on the marketmitra-v2 Vercel project), and EMAIL_UNSUBSCRIBE_SECRET
+# (or CRON_SECRET) on Vercel so every email carries a working unsubscribe link. Fires from the default branch only; GitHub may
+# delay scheduled runs by several minutes.
+
+name: send-digest
+
+on:
+  schedule:
+    - cron: "30 2 * * 1-5"
+  workflow_dispatch:
+
+concurrency:
+  group: send-digest
+  cancel-in-progress: false
+
+# Least privilege: this job calls an HTTP endpoint and never touches the repository.
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send the digest
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TARGET_URL: ${{ vars.SEND_DIGEST_URL || 'https://marketmitra-v2.vercel.app/api/cron/send-digest' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set - see this workflow's ACTIVATION notes."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 290 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${TARGET_URL}"
