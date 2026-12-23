@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { describeChange, formatAxisTick, formatChartValue, niceScale, stackExtent } from '@/lib/stock/chartScale';
+import { isNextYear } from '@/lib/stock/finSeries';
+import { describeChange, describePointChange, formatAxisTick, formatChartValue, niceScale, stackExtent } from '@/lib/stock/chartScale';
 import type { ChartSeries, ChartSpec } from '@/lib/stock/finSeries';
 import styles from './StatementChart.module.css';
 
@@ -117,11 +118,13 @@ export function StatementChart({ spec }: StatementChartProps) {
       })
     : [];
 
+  const columnTotal = active === null || spec.layout !== 'stacked' ? 0 : bars.reduce((sum, s) => sum + Math.max(0, s.values[active] ?? 0), 0);
   const rows = active === null ? [] : [...bars, ...spec.lines.filter((s) => !hidden.has(s.name))].map((s) => {
     const v = s.values[active] ?? null;
-    const before = active > 0 ? (s.values[active - 1] ?? null) : s.prev;
-    const change = unitOf(s, spec) === 'cr' ? describeChange(v, before, s.better) : null;
-    return { s, v, change };
+    const before = active > 0 ? (isNextYear(spec.periods[active - 1], spec.periods[active]) ? (s.values[active - 1] ?? null) : null) : s.prev;
+    const change = unitOf(s, spec) === 'cr' ? describeChange(v, before, s.better) : describePointChange(v, before, s.better);
+    const share = spec.layout === 'stacked' && v !== null && columnTotal > 0 ? (v / columnTotal) * 100 : null;
+    return { s, v, change, share };
   });
   const summary = active === null ? '' : `${spec.periods[active]}: ${rows.map((r) => `${r.s.name} ${r.v === null ? 'not reported' : formatChartValue(r.v, unitOf(r.s, spec))}`).join(', ')}.`;
 
@@ -187,6 +190,7 @@ export function StatementChart({ spec }: StatementChartProps) {
                   </g>
                 );
               })}
+              {active !== null && <rect x={centre(active) - band / 2} y={0} width={band} height={H} className={styles.activeBand} />}
               {active !== null && <line x1={centre(active)} x2={centre(active)} y1={0} y2={H} className={styles.crosshair} />}
               <rect x={0} y={0} width={W} height={H} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
             </svg>
@@ -194,11 +198,12 @@ export function StatementChart({ spec }: StatementChartProps) {
               <div className={styles.tooltip} style={{ left: `${tip.x}%`, top: `${tip.y}%`, transform: `translate(${tip.x > TIP_FLIP_AT * 100 ? 'calc(-100% - 14px)' : '14px'}, -50%)` }} aria-hidden="true">
                 <p className={styles.tipHead}>{spec.periods[tip.index]}</p>
                 <ul className={styles.tipList}>
-                  {rows.map(({ s, v, change }) => (
+                  {rows.map(({ s, v, change, share }) => (
                     <li key={s.name}>
                       <span className={styles.dot2} style={{ background: v === null ? 'transparent' : barColor(s, v) }} />
                       <span className={styles.tipName}>{s.name}</span>
                       <span className={styles.tipValue}>{v === null ? 'not reported' : formatChartValue(v, unitOf(s, spec))}</span>
+                      {share !== null && <span className={styles.share}>{share.toFixed(1)}% of total</span>}
                       {change && <span className={`${styles.change} ${styles[`tone_${change.tone}`]}`}>{change.text}</span>}
                     </li>
                   ))}

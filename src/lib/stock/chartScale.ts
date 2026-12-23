@@ -69,13 +69,15 @@ export function formatChartValue(value: number | null, unit: ChartUnit): string 
 }
 
 const THOUSAND = 1000;
+const LAKH = 100000;
 
-/** A short axis label: `₹2k Cr`, `₹500 Cr`, `−₹4k Cr`, `25%`. Zero is a bare 0. */
+/** A short axis label, in Indian units: `₹2k Cr`, `₹1.5L Cr`, `₹500 Cr`, `−₹4k Cr`, `25%`. Zero is a bare 0. */
 export function formatAxisTick(value: number, unit: ChartUnit): string {
   const sign = value < 0 ? '−' : '';
   const abs = Math.abs(value);
   if (unit === 'pct') return `${sign}${abs}%`;
   if (abs === 0) return '0';
+  if (abs >= LAKH) return `${sign}₹${Number((abs / LAKH).toFixed(1))}L Cr`;
   if (abs >= THOUSAND) return `${sign}₹${Number((abs / THOUSAND).toFixed(1))}k Cr`;
   return `${sign}₹${abs} Cr`;
 }
@@ -101,4 +103,15 @@ export function describeChange(current: number | null, previous: number | null, 
   const rounded = Math.round(Math.abs(pct));
   if (rounded === 0) return { text: '0%', tone: 'flat' };
   return pct < 0 ? { text: `▼ −${rounded}%`, tone: toneFor(false) } : { text: `▲ +${rounded}%`, tone: toneFor(true) };
+}
+
+/** A margin's change on the year before in percentage points (`▲ +1.4 pp`); a percent of a percent would mislead. */
+export function describePointChange(current: number | null, previous: number | null, better: Better): Change | null {
+  if (current === null || previous === null) return null;
+  const diff = current - previous;
+  const rounded = Math.round(Math.abs(diff) * 10) / 10;
+  if (rounded === 0) return { text: '0.0 pp', tone: 'flat' };
+  const up = diff > 0;
+  const tone: ChangeTone = better === 'none' ? 'flat' : up === (better === 'up') ? 'gain' : 'loss';
+  return { text: `${up ? '▲ +' : '▼ −'}${rounded.toFixed(1)} pp`, tone };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeChange, formatAxisTick, formatChartValue, niceScale, stackExtent } from './chartScale';
+import { describeChange, describePointChange, formatAxisTick, formatChartValue, niceScale, stackExtent } from './chartScale';
 
 describe('niceScale', () => {
   it('rounds the range to tidy tick steps and always includes zero when asked', () => {
@@ -69,5 +69,21 @@ describe('describeChange', () => {
     expect(describeChange(5, null, 'up')).toBeNull();
     expect(describeChange(null, 5, 'up')).toBeNull();
     expect(describeChange(5, 0, 'up')).toBeNull();
+  });
+});
+
+describe('lakh axis labels and point changes', () => {
+  it('switches to lakh crore from one lakh up, as the table groups digits', () => {
+    expect(formatAxisTick(100000, 'cr')).toBe('₹1L Cr');
+    expect(formatAxisTick(150000, 'cr')).toBe('₹1.5L Cr');
+    expect(formatAxisTick(-200000, 'cr')).toBe('−₹2L Cr');
+    expect(formatAxisTick(50000, 'cr')).toBe('₹50k Cr');
+  });
+  it('writes a margin change in percentage points with a glyph and tone', () => {
+    expect(describePointChange(49, 47.6, 'up')).toEqual({ text: '▲ +1.4 pp', tone: 'gain' });
+    expect(describePointChange(7, 9.25, 'up')).toEqual({ text: '▼ −2.3 pp', tone: 'loss' });
+    expect(describePointChange(7.01, 7, 'up')).toEqual({ text: '0.0 pp', tone: 'flat' });
+    expect(describePointChange(7, null, 'up')).toBeNull();
+    expect(describePointChange(null, 7, 'up')).toBeNull();
   });
 });

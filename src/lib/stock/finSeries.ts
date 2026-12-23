@@ -88,6 +88,33 @@ export function annualColumns(periodLabels: readonly string[]): { keep: number[]
   return { keep, dropped: periodLabels.filter((_, i) => !keep.includes(i)) };
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const yearOf = (label: string): number | null => {
+  const m = /(\d{2})\s*$/.exec(label.trim());
+  return m ? Number(m[1]) : null;
+};
+
+/** True when `label` is the financial year right after `before` (or when either has no readable year, so nothing is hidden). */
+export function isNextYear(before: string, label: string): boolean {
+  const a = yearOf(before);
+  const b = yearOf(label);
+  return a === null || b === null || b - a === 1;
+}
+
+/** Financial years skipped between consecutive plotted columns (same year-end month), e.g. `Mar 17` between `Mar 16` and `Mar 18`. */
+export function missingYears(periodLabels: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 1; i < periodLabels.length; i += 1) {
+    const a = yearOf(periodLabels[i - 1]);
+    const b = yearOf(periodLabels[i]);
+    const month = MONTHS.indexOf(monthOf(periodLabels[i]));
+    if (a === null || b === null || month < 0 || b - a < 2 || b - a > 10) continue;
+    const name = monthOf(periodLabels[i]);
+    for (let y = a + 1; y < b; y += 1) out.push(`${name[0].toUpperCase()}${name.slice(1)} ${String(y).padStart(2, '0')}`);
+  }
+  return out;
+}
+
 function annualTable(table: FinTable): { table: FinTable; dropped: string[] } {
   const { keep, dropped } = annualColumns(table.cols.slice(1));
   if (dropped.length === 0) return { table, dropped };
@@ -123,7 +150,7 @@ function profitAndLoss(table: FinTable): ChartSpec[] {
   const opm = rowValues(table, 'OPM %');
   const charts: ChartSpec[] = [];
   if (hasData(revenue)) {
-    const growth = revenue.map((v, i) => (i === 0 ? null : yoyPct(v, revenue[i - 1])));
+    const growth = revenue.map((v, i) => (i === 0 || !isNextYear(periods[i - 1], periods[i]) ? null : yoyPct(v, revenue[i - 1])));
     charts.push({
       id: 'pl-sales',
       title: 'Sales (₹ crore) and growth on the year before',
@@ -163,13 +190,13 @@ function balanceSheet(table: FinTable): ChartSpec[] {
     series({ name: 'Other liabilities', color: 'var(--app-border-control)', values: get('Other Liabilities') ?? [], better: 'none' }),
   ].filter((s) => hasData(s.values));
   const assets = [
-    series({ name: 'Fixed assets', color: 'var(--app-text-muted)', values: sumOf([get('Fixed Assets'), get('CWIP')], n), better: 'none' }),
+    series({ name: 'Fixed assets incl. CWIP', color: 'var(--app-text-muted)', values: sumOf([get('Fixed Assets'), get('CWIP')], n), better: 'none' }),
     series({ name: 'Investments', color: 'var(--app-teal)', values: get('Investments') ?? [] }),
     series({ name: 'Other assets', color: 'var(--app-border-control)', values: get('Other Assets') ?? [], better: 'none' }),
   ].filter((s) => hasData(s.values));
   const charts: ChartSpec[] = [];
   if (liabilities.length > 0) charts.push({ id: 'bs-liabilities', title: 'Liabilities and equity (₹ crore)', unit: 'cr', layout: 'stacked', periods, bars: liabilities, lines: [], zeroLine: false });
-  if (assets.length > 0) charts.push({ id: 'bs-assets', title: 'What the money is in (₹ crore)', unit: 'cr', layout: 'stacked', periods, bars: assets, lines: [], zeroLine: false });
+  if (assets.length > 0) charts.push({ id: 'bs-assets', title: 'Asset mix (₹ crore)', unit: 'cr', layout: 'stacked', periods, bars: assets, lines: [], zeroLine: false });
   return charts;
 }
 
@@ -200,8 +227,13 @@ export function buildCharts(statement: StatementKind, table: FinTable, window: C
   const { table: annual, dropped } = annualTable(table);
   if (periodsOf(annual).length === 0) return { charts: [], note: null };
   const build = statement === 'profit_and_loss' ? profitAndLoss : statement === 'balance_sheet' ? balanceSheet : cashFlow;
-  const note = dropped.length > 0 ? `Left out of the charts because they are not full financial years: ${dropped.join(', ')}. The table has them.` : null;
-  return { charts: build(annual).map((c) => windowed(c, window)), note };
+  const shown = build(annual).map((c) => windowed(c, window));
+  const skipped = missingYears(shown[0]?.periods ?? []);
+  const notes = [
+    dropped.length > 0 ? `Left out of the charts because they are not full financial years: ${dropped.join(', ')}. The table has them.` : null,
+    skipped.length > 0 ? `No figures for ${skipped.join(', ')} in the data, so the charts jump over ${skipped.length === 1 ? 'that year' : 'those years'}.` : null,
+  ].filter((n): n is string => n !== null);
+  return { charts: shown, note: notes.length > 0 ? notes.join(' ') : null };
 }
 
 /** Each bar as its share of its column's total (a composition view). Stacked charts only; others are returned as they are. */
