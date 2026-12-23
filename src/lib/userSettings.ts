@@ -2,6 +2,7 @@ import { getDb } from '@/lib/mongodb';
 import { decrypt, encrypt } from '@/lib/crypto';
 
 import type { AiProvider } from '@/lib/ai/providerCatalog';
+import { normalisePrefs, type MailingCategory, type MailingPrefs } from '@/lib/mailings/categories';
 
 export type { AiProvider };
 
@@ -64,6 +65,8 @@ interface UserSettingsDoc {
   emailAlertsEnabled?: boolean;
   /** The outcome of the most recent alert email attempt, so the user can see why one did not arrive. */
   lastAlertEmail?: { at: Date; status: AlertEmailStatus; detail: string | null };
+  /** Which optional emails the user opted into (digest, Mitra summary, what's new, announcements). Absent or false means off (ADR 0115). */
+  mailingPrefs?: Record<string, boolean>;
   updatedAt: Date;
 }
 
@@ -278,4 +281,27 @@ export async function recordAlertEmailResult(userId: string, result: { status: A
   } catch {
     /* best-effort only */
   }
+}
+
+
+// --- Optional emails (ADR 0115) ----------------------------------------------
+
+/** Every optional email, off unless the user turned it on. */
+export async function getMailingPrefs(userId: string): Promise<MailingPrefs> {
+  const doc = await (await collection()).findOne({ userId });
+  return normalisePrefs(doc?.mailingPrefs);
+}
+
+export async function setMailingPref(userId: string, category: MailingCategory, enabled: boolean): Promise<void> {
+  await (
+    await collection()
+  ).updateOne({ userId }, { $set: { [`mailingPrefs.${category}`]: enabled, updatedAt: new Date() }, $setOnInsert: { userId } }, { upsert: true });
+}
+
+/** The users who opted into one category, optionally limited to one user (a self-hosted instance only serves `local`). */
+export async function listOptedIn(category: MailingCategory, onlyUserId?: string): Promise<string[]> {
+  const docs = await (await collection())
+    .find({ [`mailingPrefs.${category}`]: true, ...(onlyUserId ? { userId: onlyUserId } : {}) }, { projection: { userId: 1 } })
+    .toArray();
+  return docs.map((d) => d.userId);
 }

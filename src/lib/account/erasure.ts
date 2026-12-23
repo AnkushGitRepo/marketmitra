@@ -56,6 +56,8 @@ export const ERASABLE_COLLECTIONS: readonly string[] = [
   'userAiKeys',
   'apiTokens',
   'welcomeEmails',
+  // Who was mailed which optional email (#648, ADR 0115); keyed by userId
+  'mailingLog',
   // Usage counters (the operator's rows carry userId 'operator' and are never matched by a user's erase)
   'costDaily',
   // The user's daily count of web-search service calls (#607, ADR 0111); the rows also expire by themselves after 3 days

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { AlertRow, type RowKind } from '@/components/alerts/AlertRow';
 import { AlertSettingsDrawer } from '@/components/alerts/AlertSettingsDrawer';
 import { EmailAlertsCard } from '@/components/alerts/EmailAlertsCard';
+import { MailingPrefsCard } from '@/components/alerts/MailingPrefsCard';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import type { Alert, PortfolioRulesParams } from '@/lib/alerts/types';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
@@ -221,6 +222,7 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
 
       <AlertSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)}>
         <EmailAlertsCard initial={emailStatus} />
+        <MailingPrefsCard />
         <GuardrailsToggle initialEnabled={autoGuardrailsEnabled} />
         <NotificationChannelsCard initialView={channelsView} encConfigured={encConfigured} />
       </AlertSettingsDrawer>

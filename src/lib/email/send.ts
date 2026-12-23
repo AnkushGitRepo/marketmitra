@@ -15,6 +15,8 @@ export interface OutgoingEmail {
   readonly subject: string;
   readonly html: string;
   readonly text: string;
+  /** Extra headers, such as List-Unsubscribe for the optional emails. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export type SendResult = { readonly ok: true; readonly id: string | null } | { readonly ok: false; readonly error: string };
@@ -35,6 +37,7 @@ export async function sendHtmlEmail(email: OutgoingEmail): Promise<SendResult> {
       html: email.html,
       text: email.text,
       replyTo: replyToFromEnv(),
+      ...(email.headers ? { headers: { ...email.headers } } : {}),
     });
     if (error) return { ok: false, error: (error.message || error.name || 'provider error').slice(0, MAX_ERROR_CHARS) };
     return { ok: true, id: data?.id ?? null };

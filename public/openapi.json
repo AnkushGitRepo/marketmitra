@@ -11746,6 +11746,234 @@
         },
         "security": []
       }
+    },
+    "/api/settings/mailings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Optional emails and whether each is on",
+        "description": "The four optional emails (daily digest, weekly Mitra summary, what's new, announcements), each off until the user turns it on. Returns `[{ category, label, description, enabled }]`.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success, data: [{ category, label, description, enabled }] }"
+          },
+          "401": {
+            "description": "Not authenticated."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Turn one optional email on or off",
+        "description": "Body `{ category, enabled }` with category one of `digest`, `mitra_summary`, `whats_new`, `promo`. Returns the same list as GET.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "category",
+                  "enabled"
+                ],
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "digest",
+                      "mitra_summary",
+                      "whats_new",
+                      "promo"
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "category": "digest",
+                "enabled": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated list."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "422": {
+            "description": "Invalid body."
+          }
+        }
+      }
+    },
+    "/api/email/unsubscribe": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "One-click unsubscribe from an optional email",
+        "description": "Public. The mail client POSTs to the `List-Unsubscribe` URL, which carries a signed token in `?t=`; the signature is the authorisation and it only ever turns a category off. Safe to repeat.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Signed unsubscribe token from the email."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success, data: { category } }"
+          },
+          "400": {
+            "description": "The link is not valid."
+          },
+          "500": {
+            "description": "Could not save; try again."
+          }
+        }
+      }
+    },
+    "/api/cron/send-whats-new": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the \"what's new\" email for the latest release",
+        "description": "Machine-to-machine. Bearer CRON_SECRET. Mails users who opted in, once per published release, only while the release is under two weeks old; a repeat run mails nobody twice. GET is accepted too.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ version, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      }
+    },
+    "/api/system/emails/promo": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send an announcement email (admin)",
+        "description": "Operator only. Sends the supplied copy to users who opted into announcements, once per `campaign`. Refuses unless `EMAIL_CONTACT_LINE` is set. `dryRun: true` only counts the audience.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "campaign",
+                  "eyebrow",
+                  "headline",
+                  "body",
+                  "ctaLabel",
+                  "ctaUrl",
+                  "preheader",
+                  "heroImageAlt"
+                ],
+                "properties": {
+                  "campaign": {
+                    "type": "string"
+                  },
+                  "eyebrow": {
+                    "type": "string"
+                  },
+                  "headline": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  },
+                  "ctaLabel": {
+                    "type": "string"
+                  },
+                  "ctaUrl": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "preheader": {
+                    "type": "string"
+                  },
+                  "heroImageAlt": {
+                    "type": "string"
+                  },
+                  "dryRun": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "campaign": "2026-12-open-source",
+                "eyebrow": "Open source",
+                "headline": "MarketMitra is on GitHub",
+                "body": "Sample text.",
+                "ctaLabel": "Star us",
+                "ctaUrl": "https://github.com/AnkushGitRepo/marketmitra",
+                "preheader": "A short preview line.",
+                "heroImageAlt": "Open source illustration",
+                "dryRun": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ audience, sent, alreadySent, noAddress, nothingToSend, failed } or { dryRun, audience }"
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "403": {
+            "description": "Not an admin."
+          },
+          "409": {
+            "description": "EMAIL_CONTACT_LINE is not set."
+          },
+          "422": {
+            "description": "Invalid body."
+          }
+        }
+      }
     }
   }
 }

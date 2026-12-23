@@ -250,7 +250,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
     template: 'whats-new',
     label: 'What’s new',
     group: 'Updates',
-    note: 'Product update. Not sent yet: needs an audience and opt-in.',
+    note: 'Product update. Sent once per release to users who opted in (daily cron, while the release is under two weeks old).',
     build: (appUrl, opts) =>
       buildWhatsNewEmail(
         {
@@ -276,7 +276,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
     template: 'promo',
     label: 'Promotional / announcement',
     group: 'Updates',
-    note: 'Marketing. Not sent yet: needs an audience and opt-in.',
+    note: 'Announcements. Sent by an admin to users who opted in, once per campaign. Needs EMAIL_CONTACT_LINE.',
     build: (appUrl, opts) =>
       buildPromoEmail(
         {

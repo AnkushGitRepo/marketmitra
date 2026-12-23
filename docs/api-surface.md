@@ -362,6 +362,18 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 - **Auth:** session; `ai` rate tier. **Purpose:** tests the signed-in user's *stored* AI key with a tiny request and reports the round trip.
 - **Response:** `{ success, data: { provider, model, latencyMs } }`; `400` with the provider's reason (and `data.provider`, `latencyMs`) when the key is rejected; `404 no_ai_key` when nothing is stored. The key is never part of any response. Uses a few tokens of the user's own key.
 
+### `GET /api/settings/mailings` and `PUT /api/settings/mailings`
+The optional emails a user can turn on (ADR 0115), each off until they do. GET returns `[{ category, label, description, enabled }]` for the categories that have a sender; PUT takes `{ category, enabled }` and returns the same list. Session only.
+
+### `POST /api/email/unsubscribe?t=<token>`
+Public one-click unsubscribe (RFC 8058). The signed token in `t` names the user and the category; it only ever turns one off, and is safe to repeat. 400 for a bad token.
+
+### `POST /api/cron/send-whats-new`
+Bearer `CRON_SECRET`. Mails the opted-in users the newest release (under two weeks old), once per version.
+
+### `POST /api/system/emails/promo`
+Admin only. Sends an announcement to users who opted in, once per `campaign`; 409 unless `EMAIL_CONTACT_LINE` is set; `dryRun: true` counts the audience.
+
 ### `GET /api/settings/email-alerts` and `PUT /api/settings/email-alerts`
 
 - **Auth:** session. **Purpose:** whether a triggered alert is also emailed (on by default; `PUT { enabled }`), whether an email can actually be sent right now, and the last outcome.
