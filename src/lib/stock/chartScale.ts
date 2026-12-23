@@ -10,10 +10,12 @@ export interface Scale {
 
 const TARGET_TICKS = 4;
 const FLAT_PAD = 1;
+// A range a hair over a round number (floating-point noise) must not jump to the next step.
+const FRACTION_TOLERANCE = 1e-9;
 
 function niceStep(rough: number): number {
   const power = 10 ** Math.floor(Math.log10(rough));
-  const fraction = rough / power;
+  const fraction = rough / power - FRACTION_TOLERANCE;
   const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
   return nice * power;
 }
@@ -31,8 +33,8 @@ export function niceScale(min: number | null, max: number | null, opts: { includ
     hi += FLAT_PAD;
   }
   const step = niceStep((hi - lo) / TARGET_TICKS);
-  const start = Math.floor(lo / step) * step;
-  const end = Math.ceil(hi / step) * step;
+  const start = Math.floor(lo / step + FRACTION_TOLERANCE) * step;
+  const end = Math.ceil(hi / step - FRACTION_TOLERANCE) * step;
   const ticks: number[] = [];
   for (let t = start; t <= end + step / 2; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
   return { min: start, max: end, ticks };

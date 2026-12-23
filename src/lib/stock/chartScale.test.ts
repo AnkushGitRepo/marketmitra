@@ -8,6 +8,11 @@ describe('niceScale', () => {
     expect(s.max).toBe(8000);
     expect(s.ticks).toEqual([0, 2000, 4000, 6000, 8000]);
   });
+  it('is not thrown by floating-point noise just over a round number (a 100% mix)', () => {
+    const s = niceScale(0, 100.00000000000001, { includeZero: true });
+    expect(s.max).toBe(100);
+    expect(s.ticks).toEqual([0, 25, 50, 75, 100]);
+  });
   it('covers negatives', () => {
     const s = niceScale(-1599, 300, { includeZero: true });
     expect(s.min).toBeLessThanOrEqual(-1599);
