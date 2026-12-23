@@ -10,7 +10,7 @@ describe('mailing categories', () => {
   });
 
   it('only offers a category once something sends it', () => {
-    expect(AVAILABLE_CATEGORIES).toEqual(['whats_new', 'promo']);
+    expect(AVAILABLE_CATEGORIES).toEqual(['digest', 'mitra_summary', 'whats_new', 'promo']);
   });
 
   it('recognises only the four categories', () => {

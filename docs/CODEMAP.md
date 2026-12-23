@@ -110,7 +110,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `chat/`, `mitra-chat/`, `mitra-skills/`, `mitra-harness/`, `mitra/` | Chat history; Mitra workspace (conversations, attachments, file stores, summarise, windowing, starters); `mitra-skills` (`skillFormat`, `builtInSkills`, `skillStore`, `skillProposal`, `skillTools` for progressive `SKILL.md` loading and `[ Save Skill ]` confirmation cards, #495); Mitra harness (PII-free trajectory ledger, message feedback, modular `H0` playbooks, declarative `toolSurface`, `composePrompt`, deterministic `verify`, opt-in online `experience/` loop); activity log. |
 | `dashboard/` | Client-side data layer: fundamentals/IPO/news/Yahoo clients, `quotes`, `stockAggregate`, `enrichedHoldings`, `heroMetrics`, formatting, search hook, mask/page contexts. |
 | `email/`, `notifications/`, `welcome/` | Email sending + diagnosis; notification channels, delivery, store; one-time welcome email. |
-| `mailings/` | Optional emails (ADR 0115): categories and opt-in, signed unsubscribe token, the send ledger, the `runMailing` runner, `job.ts` wiring, what's-new content. |
+| `mailings/` | Optional emails (ADR 0115): categories and opt-in, signed unsubscribe token, the send ledger, the `runMailing` runner, `job.ts` wiring, what's-new, digest and Mitra-summary content. |
 | `github/`, `release/`, `version.ts` | Repo stats, release/changelog view helpers (`changelogView.ts`, `loadChangelog.ts`), version. |
 | `http/`, `net/` | Shared HTTP error mapping; `retry`. |
 | `markets/`, `news/`, `stock/`, `screener/` | Market overview/pulse + TTL cache; news feed/topics; stock-page helpers (ranges, key ratios, sensitivity, signals); screener columns, params, presets, CSV, bulk quotes, Mitra screener. |

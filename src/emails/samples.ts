@@ -169,7 +169,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
     template: 'digest',
     label: 'Market digest',
     group: 'Updates',
-    note: 'Daily or weekly. Not sent yet: needs scheduling and opt-in.',
+    note: 'Weekdays at 08:00 IST, to users who opted in. Sample data only.',
     build: (appUrl, opts) =>
       buildDigestEmail(
         {
@@ -203,7 +203,7 @@ export const SAMPLE_EMAILS: readonly SampleEmail[] = [
     template: 'mitra-summary',
     label: 'Mitra activity summary',
     group: 'Updates',
-    note: 'Weekly. Not sent yet: needs scheduling and opt-in.',
+    note: 'Mondays at 08:30 IST, to users who opted in and had activity that week.',
     build: (appUrl, opts) =>
       buildMitraSummaryEmail(
         {

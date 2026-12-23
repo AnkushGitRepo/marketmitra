@@ -11974,6 +11974,84 @@
           }
         }
       }
+    },
+    "/api/cron/send-digest": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the daily market digest",
+        "description": "Machine-to-machine. Bearer CRON_SECRET. Mails users who opted into the digest the indices, NIFTY 50 gainers and losers and open IPOs, once per India day, weekdays only. Sends nothing without a NIFTY 50 level. GET is accepted too.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Send outside the usual day (weekend for the digest, not-Monday for the summary)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ day, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      }
+    },
+    "/api/cron/send-mitra-summary": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the weekly Mitra summary",
+        "description": "Machine-to-machine. Bearer CRON_SECRET. Mails users who opted in what they asked Mitra and what fired in the previous seven India days, on Mondays, once per week. A user with no question and no alert gets nothing. GET is accepted too.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Send outside the usual day (weekend for the digest, not-Monday for the summary)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ week, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      }
     }
   }
 }

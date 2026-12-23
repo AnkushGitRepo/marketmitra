@@ -40,16 +40,14 @@ export const EMAIL_REGISTRY: Readonly<Record<TemplateName, EmailRegistryEntry>> 
     files: ['src/lib/analysts/briefEmail.ts', 'src/lib/analysts/dispatchRun.ts', 'src/lib/notifications/alertEmail.ts'],
   },
   digest: {
-    status: 'unwired',
-    sentBy: 'Not sent yet.',
-    files: [],
-    why: 'Opt-in and unsubscribe are built (ADR 0115); the digest content (indices, movers, IPOs) and its daily schedule are the next piece (#649).',
+    status: 'live',
+    sentBy: 'Weekdays at 08:00 IST, to users who opted into the daily digest.',
+    files: ['src/app/api/cron/send-digest/route.ts', 'src/lib/mailings/digest.ts', 'src/lib/mailings/job.ts'],
   },
   'mitra-summary': {
-    status: 'unwired',
-    sentBy: 'Not sent yet.',
-    files: [],
-    why: 'Opt-in and unsubscribe are built (ADR 0115); the summary content (questions, alerts, holdings) and its weekly schedule are the next piece (#649).',
+    status: 'live',
+    sentBy: 'Mondays at 08:30 IST, to users who opted into the weekly summary and had a question or an alert that week.',
+    files: ['src/app/api/cron/send-mitra-summary/route.ts', 'src/lib/mailings/mitraSummary.ts', 'src/lib/mailings/mitraStats.ts'],
   },
   'whats-new': {
     status: 'live',
