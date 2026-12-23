@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { PillTabs } from '@/components/dashboard-charts/PillTabs';
 import type { FinTable } from '@/lib/dashboard/transforms';
-import { balanceStrip, buildCharts, parseCell, rowTone, splitSparseRows } from '@/lib/stock/finSeries';
+import { buildCharts, parseCell, rowTone, splitSparseRows, statementStrip, toPercentMix, type ChartWindow } from '@/lib/stock/finSeries';
 import { MOBILE_PERIODS, recentColumns } from '@/lib/stock/finView';
 import { StatementChart } from './StatementChart';
 import { useIsMobile } from './useIsMobile';
@@ -18,6 +18,13 @@ type ViewKey = 'table' | 'chart';
 const VIEWS: ViewKey[] = ['table', 'chart'];
 const VIEW_LABELS: Record<ViewKey, string> = { table: 'Table', chart: 'Chart' };
 
+type RangeKey = '5Y' | 'All';
+const RANGES: RangeKey[] = ['5Y', 'All'];
+const RANGE_YEARS: Record<RangeKey, ChartWindow> = { '5Y': 5, All: 'all' };
+type MixKey = 'rupees' | 'mix';
+const MIXES: MixKey[] = ['rupees', 'mix'];
+const MIX_LABELS: Record<MixKey, string> = { rupees: '₹ Cr', mix: '% mix' };
+
 interface FinancialsPanelProps {
   readonly financials: Record<StatementKey, FinTable>;
 }
@@ -28,6 +35,8 @@ export function FinancialsPanel({ financials }: FinancialsPanelProps) {
   const [showAll, setShowAll] = useState(false);
   const [view, setView] = useState<ViewKey>('table');
   const [showSparse, setShowSparse] = useState(false);
+  const [range, setRange] = useState<RangeKey>('5Y');
+  const [mix, setMix] = useState<MixKey>('rupees');
   const isMobile = useIsMobile();
   const full = financials[statement];
   const limited = isMobile && !showAll;
@@ -39,8 +48,9 @@ export function FinancialsPanel({ financials }: FinancialsPanelProps) {
   const sparse = table.rows.filter((r) => sparseLabels.has(r.label));
   const rows = showSparse ? [...main, ...sparse] : main;
   // Charts always use every year, even when a phone's table shows only the latest few.
-  const charts = view === 'chart' ? buildCharts(statement, full) : [];
-  const strip = view === 'chart' && statement === 'balance_sheet' ? balanceStrip(full) : [];
+  const chartSet = view === 'chart' ? buildCharts(statement, full, RANGE_YEARS[range]) : { charts: [], note: null };
+  const charts = statement === 'balance_sheet' && mix === 'mix' ? chartSet.charts.map(toPercentMix) : chartSet.charts;
+  const strip = view === 'chart' ? statementStrip(statement, full) : [];
 
   return (
     <div>
@@ -53,8 +63,12 @@ export function FinancialsPanel({ financials }: FinancialsPanelProps) {
       </div>
       {view === 'chart' && table.rows.length > 0 && (
         <>
+          <div className={styles.chartTools}>
+            <PillTabs options={RANGES} value={range} onChange={setRange} labels={{ '5Y': 'Last 5 years', All: 'All years' }} />
+            {statement === 'balance_sheet' && <PillTabs options={MIXES} value={mix} onChange={setMix} labels={MIX_LABELS} />}
+          </div>
           {strip.length > 0 && (
-            <ul className={styles.finStrip} aria-label="Balance sheet strength, latest year">
+            <ul className={styles.finStrip} aria-label={`${FIN_LABELS[statement]} summary, latest full year`}>
               {strip.map((item) => (
                 <li key={item.label} className={styles.finStripItem}>
                   <span className={styles.note}>{item.label}</span> <strong>{item.value}</strong>
@@ -63,10 +77,11 @@ export function FinancialsPanel({ financials }: FinancialsPanelProps) {
             </ul>
           )}
           {charts.length > 0 ? (
-            charts.map((spec) => <StatementChart key={`${statement}-${spec.id}`} spec={spec} />)
+            charts.map((spec) => <StatementChart key={`${statement}-${range}-${mix}-${spec.id}`} spec={spec} />)
           ) : (
             <p className={styles.note}>There is not enough data to draw a {FIN_LABELS[statement]} chart for this company. The table has what we have.</p>
           )}
+          {chartSet.note && <p className={styles.note}>{chartSet.note}</p>}
         </>
       )}
       {view === 'table' && table.rows.length > 0 ? (

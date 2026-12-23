@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Financials charts now draw losses in red and profits in green (two shades, for operating and net profit), leave half-year columns out of the yearly charts and name them, show the last five years by default with an All years switch, split sales (with a growth line) from profit, add a ₹ Cr / % mix switch on the balance sheet and summary figures on the P&L and cash flow, switch series on and off from the legend, and read out each year in a tooltip that follows the cursor, with a turnaround shown as "Turned positive" instead of a percentage. (#639)
 - The Agent journal tab on a stock page now shows the same four-tab dossier as the Analyst Desk (Thesis and change, Event timeline, What it knows, Governance), and when the analyst's write-up is more than a day old it says the date its valuation figures are from next to the live P/E, so the two no longer look like they contradict each other. (#635)
 - On the Analyst Desk the morning memo is a short summary with one row per item, and Open full memo shows each item in full with your weight, cost and gain; the analyst's journal prompt no longer pads a price-only move with a line about the thesis, and the cards share the row evenly. (#619)
 - The Analyst Desk is one header (the morning brief with the counts, the memo and a settings popover for automatic analysts and the test email) above one toolbar (filters, Watch stock, Activity), with quiet holdings as a one-row table instead of a card each. (#617)
