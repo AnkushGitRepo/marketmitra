@@ -371,6 +371,9 @@ Public one-click unsubscribe (RFC 8058). The signed token in `t` names the user 
 ### `POST /api/cron/send-whats-new`
 Bearer `CRON_SECRET`. Mails the opted-in users the newest release (under two weeks old), once per version.
 
+### `POST /api/cron/send-digest` and `POST /api/cron/send-mitra-summary`
+Bearer `CRON_SECRET`. The daily market digest (weekdays) and the weekly Mitra summary (Mondays), each to opted-in users once per day or week; `?force=1` runs outside those days. A quiet week or missing market data sends nothing.
+
 ### `POST /api/system/emails/promo`
 Admin only. Sends an announcement to users who opted in, once per `campaign`; 409 unless `EMAIL_CONTACT_LINE` is set; `dryRun: true` counts the audience.
 

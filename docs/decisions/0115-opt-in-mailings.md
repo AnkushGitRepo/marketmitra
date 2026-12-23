@@ -1,6 +1,6 @@
 # 0115 — Optional emails are opt-in, signed to unsubscribe, and sent once
 
-**Status:** accepted (2026-12-23, issues #648 and #649)
+**Status:** accepted and built (2026-12-23, issues #648 and #649)
 
 ## Context
 ADR 0040 designed four emails with no sender (digest, Mitra summary, what's new, promo) and listed what they need: an audience, an
@@ -23,8 +23,14 @@ opt-in, a schedule and one-click unsubscribe. ADR 0114 linked every template to 
 - **Promo:** admin-only `POST /api/system/emails/promo` with the copy in the body, once per `campaign`, refused unless `EMAIL_CONTACT_LINE`
   is set (ADR 0040), with a `dryRun` that only counts the audience.
 
-## Not built
-The digest and the Mitra summary have their opt-in and unsubscribe but no content or schedule yet (#649).
+## The digest and the summary (#649)
+- **Digest** (`POST /api/cron/send-digest`, weekdays 08:00 IST): NIFTY 50, Sensex, Bank Nifty and VIX, the three biggest NIFTY 50 gainers and
+  losers, up to three open IPOs, and one sentence written by rule from those figures (no AI call). Quotes are fetched once per run, not per
+  user. With no NIFTY 50 level it sends nothing. VIX never takes a gain or loss colour.
+- **Mitra summary** (`POST /api/cron/send-mitra-summary`, Mondays 08:30 IST): questions asked, alerts that fired, holdings and watchlist size and
+  the last three questions, over the seven India days before. A week with no question and no alert sends nothing.
+- Both run from GitHub workflows (not Cloud Scheduler: the free tier is three jobs, and these are not time-critical), accept `?force=1` for a
+  manual run on another day, and are keyed by the India day and the week's Monday.
 
 ## Consequences
 A self-hosted instance mails only the local user, at `ALERT_EMAIL_TO`. Resend rate limits and the daily email cost cap still apply to every
