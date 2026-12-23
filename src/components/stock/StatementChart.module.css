@@ -266,3 +266,24 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* On a phone the tooltip cannot sit beside the cursor without leaving the screen: pin it above the plot at full width and let rows wrap. */
+@media (max-width: 640px) {
+  .tooltip {
+    left: -56px !important;
+    right: -8px;
+    top: auto !important;
+    bottom: calc(100% + 6px);
+    min-width: 0;
+    transform: none !important;
+  }
+
+  .tipList li {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .tipName {
+    flex: 1 1 auto;
+  }
+}
