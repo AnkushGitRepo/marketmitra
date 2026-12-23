@@ -1,0 +1,40 @@
+# "What's new" email (#648, ADR 0115).
+#
+# Once a day at 10:00 IST (04:30 UTC): mails the users who opted into "What's new in MarketMitra" the newest published release,
+# only while it is under two weeks old, and never twice (the ledger key is the version). Free (no AI call). With no opted-in users, or
+# no recent release, it sends nothing.
+#
+# ACTIVATION: needs the CRON_SECRET repo secret (same value as on the marketmitra-v2 Vercel project), and EMAIL_UNSUBSCRIBE_SECRET
+# (or CRON_SECRET) on Vercel so every email carries a working unsubscribe link. Fires from the default branch only; GitHub may
+# delay scheduled runs by several minutes.
+
+name: send-whats-new
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: send-whats-new
+  cancel-in-progress: false
+
+# Least privilege: this job calls an HTTP endpoint and never touches the repository.
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send the release email
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TARGET_URL: ${{ vars.SEND_WHATS_NEW_URL || 'https://marketmitra-v2.vercel.app/api/cron/send-whats-new' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set - see this workflow's ACTIVATION notes."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 290 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${TARGET_URL}"
