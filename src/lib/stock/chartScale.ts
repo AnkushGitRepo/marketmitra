@@ -66,9 +66,37 @@ export function formatChartValue(value: number | null, unit: ChartUnit): string 
   return `${value < 0 ? '−' : ''}₹${text} Cr`;
 }
 
-/** A year-on-year change with a sign and a glyph. Empty when there is nothing to compare. */
-export function formatYoy(pct: number | null): string {
-  if (pct === null) return '';
+const THOUSAND = 1000;
+
+/** A short axis label: `₹2k Cr`, `₹500 Cr`, `−₹4k Cr`, `25%`. Zero is a bare 0. */
+export function formatAxisTick(value: number, unit: ChartUnit): string {
+  const sign = value < 0 ? '−' : '';
+  const abs = Math.abs(value);
+  if (unit === 'pct') return `${sign}${abs}%`;
+  if (abs === 0) return '0';
+  if (abs >= THOUSAND) return `${sign}₹${Number((abs / THOUSAND).toFixed(1))}k Cr`;
+  return `${sign}₹${abs} Cr`;
+}
+
+export type Better = 'up' | 'down' | 'none';
+export type ChangeTone = 'gain' | 'loss' | 'flat';
+export interface Change {
+  readonly text: string;
+  readonly tone: ChangeTone;
+}
+
+/**
+ * The change on the year before, in words: a signed percentage with a glyph, or "Turned positive" / "Turned negative" across zero
+ * (a percentage there would mislead). `better` says whether a rise is good news (profit), bad (borrowings) or neither (a cash-flow
+ * line), which sets the tone. Null when there is nothing to compare with.
+ */
+export function describeChange(current: number | null, previous: number | null, better: Better): Change | null {
+  if (current === null || previous === null || previous === 0) return null;
+  const toneFor = (up: boolean): ChangeTone => (better === 'none' ? 'flat' : up === (better === 'up') ? 'gain' : 'loss');
+  if (previous < 0 && current > 0) return { text: 'Turned positive', tone: toneFor(true) };
+  if (previous > 0 && current < 0) return { text: 'Turned negative', tone: toneFor(false) };
+  const pct = ((current - previous) / Math.abs(previous)) * 100;
   const rounded = Math.round(Math.abs(pct));
-  return pct < 0 ? `▼ −${rounded}%` : `▲ +${rounded}%`;
+  if (rounded === 0) return { text: '0%', tone: 'flat' };
+  return pct < 0 ? { text: `▼ −${rounded}%`, tone: toneFor(false) } : { text: `▲ +${rounded}%`, tone: toneFor(true) };
 }

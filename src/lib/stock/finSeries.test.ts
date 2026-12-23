@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FinTable } from '@/lib/dashboard/transforms';
-import { buildCharts, balanceStrip, isSparseRow, parseCell, rowTone, splitSparseRows, yoyPct } from './finSeries';
+import { annualColumns, buildCharts, isSparseRow, parseCell, rowTone, splitSparseRows, statementStrip, toPercentMix, yoyPct } from './finSeries';
 
 const table = (cols: string[], rows: Record<string, string[]>): FinTable => ({
   cols: ['Metric', ...cols],
@@ -34,85 +34,150 @@ describe('yoyPct', () => {
   });
 });
 
-describe('buildCharts', () => {
-  const pl = table(['Mar 24', 'Mar 25', 'Mar 26'], {
-    Sales: ['100', '—', '200'],
-    'Operating Profit': ['10', '—', '40'],
-    'OPM %': ['10', '—', '20'],
-    'Net Profit': ['5', '8', '30'],
-    'Revenue from Operations': ['—', '150', '—'],
+const seq = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => String(f(i)));
+const YEARS = ['Mar 18', 'Mar 19', 'Mar 20', 'Mar 21', 'Mar 22', 'Mar 23', 'Mar 24', 'Mar 25', 'Mar 26'];
+
+describe('annualColumns', () => {
+  it('keeps the year-end month the statement mostly uses and names what it leaves out', () => {
+    const cols = ['Mar 23', 'Mar 24', 'Dec 24', 'Mar 25', 'Sept 26'];
+    expect(annualColumns(cols)).toEqual({ keep: [0, 1, 3], dropped: ['Dec 24', 'Sept 26'] });
+  });
+  it('keeps everything when the columns agree', () => {
+    expect(annualColumns(['Mar 25', 'Mar 26']).dropped).toEqual([]);
+  });
+});
+
+describe('buildCharts: profit and loss', () => {
+  const pl = table([...YEARS.slice(0, 7), 'Dec 24', 'Mar 25', 'Mar 26'], {
+    Sales: ['100', '110', '120', '130', '140', '150', '200', '999', '—', '300'],
+    'Operating Profit': ['-10', '-5', '0', '5', '10', '20', '30', '1', '40', '60'],
+    'OPM %': ['-10', '-5', '0', '4', '7', '13', '15', '0', '20', '20'],
+    'Net Profit': ['-8', '-4', '1', '4', '9', '15', '25', '1', '30', '50'],
+    'Revenue from Operations': ['—', '—', '—', '—', '—', '—', '—', '—', '150', '—'],
   });
 
-  it('builds the two P&L charts, keeping a missing year as a gap and never as zero', () => {
-    const [bars, margins] = buildCharts('profit_and_loss', pl);
-    expect(bars.layout).toBe('grouped');
-    expect(bars.periods).toEqual(['Mar 24', 'Mar 25', 'Mar 26']);
-    expect(bars.bars.map((s) => s.name)).toEqual(['Sales', 'Operating profit', 'Net profit']);
-    expect(bars.bars[1].values).toEqual([10, null, 40]);
-    expect(margins.unit).toBe('pct');
-    expect(margins.zeroLine).toBe(true);
+  it('builds a sales chart with a growth line, a diverging profit chart and a margins chart', () => {
+    const { charts } = buildCharts('profit_and_loss', pl, 'all');
+    expect(charts.map((c) => c.id)).toEqual(['pl-sales', 'pl-profit', 'pl-margins']);
+    const [sales, profit, margins] = charts;
+    expect(sales.bars.map((s) => s.name)).toEqual(['Sales']);
+    expect(sales.lines[0]).toMatchObject({ name: 'Sales growth', axis: 'right', unit: 'pct' });
+    expect(profit.bars.map((s) => s.name)).toEqual(['Operating profit', 'Net profit']);
+    expect(profit.bars.every((s) => s.negativeColor)).toBe(true);
     expect(margins.lines.map((s) => s.name)).toEqual(['Operating margin', 'Net margin']);
-    expect(margins.lines[1].values[2]).toBeCloseTo(15);
+    expect(margins.zeroLine).toBe(true);
   });
 
-  it('falls back to Revenue from Operations for a year the Sales row leaves blank', () => {
-    const [bars, margins] = buildCharts('profit_and_loss', pl);
-    expect(bars.bars[0].values).toEqual([100, 150, 200]);
-    expect(margins.lines[1].values[1]).toBeCloseTo((8 / 150) * 100);
+  it('leaves the half-year column out of every chart and says so', () => {
+    const { charts, note } = buildCharts('profit_and_loss', pl, 'all');
+    expect(charts[0].periods).not.toContain('Dec 24');
+    expect(charts[0].periods).toHaveLength(9);
+    expect(note).toContain('Dec 24');
   });
 
-  it('stacks the two sides of the balance sheet and treats equity as capital plus reserves', () => {
-    const bs = table(['Mar 25', 'Mar 26'], {
-      'Equity Capital': ['10', '10'],
-      Reserves: ['90', '110'],
-      Borrowings: ['20', '30'],
-      'Other Liabilities': ['5', '6'],
-      'Fixed Assets': ['40', '50'],
-      CWIP: ['2', '0'],
-      Investments: ['60', '70'],
-      'Other Assets': ['23', '26'],
-    });
-    const [liab, assets] = buildCharts('balance_sheet', bs);
+  it('keeps a year the table shows as a dash as a gap, with no Revenue from Operations stand-in', () => {
+    const { charts } = buildCharts('profit_and_loss', pl, 'all');
+    expect(charts[0].bars[0].values[7]).toBeNull();
+    expect(charts[0].lines[0].values[7]).toBeNull();
+    expect(charts[0].lines[0].values[8]).toBeNull();
+  });
+
+  it('works out growth from the year before, even for the first year on screen', () => {
+    const { charts } = buildCharts('profit_and_loss', pl, 5);
+    expect(charts[0].periods).toHaveLength(5);
+    expect(charts[0].bars[0].prev).toBe(130);
+    expect(charts[0].lines[0].values[0]).toBeCloseTo((140 / 130 - 1) * 100);
+  });
+
+  it('applies the window to the margins so one early year cannot flatten the rest', () => {
+    const [, , margins] = buildCharts('profit_and_loss', pl, 5).charts;
+    expect(Math.min(...margins.lines[0].values.filter((v): v is number => v !== null))).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('buildCharts: balance sheet and cash flow', () => {
+  const bs = table(['Mar 25', 'Mar 26'], {
+    'Equity Capital': ['10', '10'],
+    Reserves: ['90', '110'],
+    Borrowings: ['20', '30'],
+    'Other Liabilities': ['5', '6'],
+    'Fixed Assets': ['40', '50'],
+    CWIP: ['2', '0'],
+    Investments: ['60', '70'],
+    'Other Assets': ['23', '26'],
+  });
+  it('stacks both sides, treating equity as capital plus reserves', () => {
+    const [liab, assets] = buildCharts('balance_sheet', bs, 'all').charts;
     expect(liab.layout).toBe('stacked');
     expect(liab.bars.map((s) => s.values)).toEqual([[100, 120], [20, 30], [5, 6]]);
     expect(assets.bars.map((s) => s.values)).toEqual([[42, 50], [60, 70], [23, 26]]);
+    expect(liab.bars.find((s) => s.name === 'Borrowings')?.better).toBe('down');
   });
-
-  it('draws operating, investing and financing cash flow as bars with free cash flow as a line', () => {
+  it('turns stacked rupee bars into each part s share of its column', () => {
+    const [liab] = buildCharts('balance_sheet', bs, 'all').charts;
+    const mix = toPercentMix(liab);
+    expect(mix.unit).toBe('pct');
+    expect(mix.bars[0].values[0]).toBeCloseTo((100 / 125) * 100);
+    const column = mix.bars.map((s) => s.values[1] ?? 0).reduce((a, b) => a + b, 0);
+    expect(column).toBeCloseTo(100);
+  });
+  it('draws cash flow with signed operating bars and free cash flow as a line', () => {
     const cf = table(['Mar 25', 'Mar 26'], {
       'Cash from Operating Activity': ['-183', '41'],
       'Cash from Investing Activity': ['492', '225'],
       'Cash from Financing Activity': ['-73', '-81'],
       'Free Cash Flow': ['-280', '-36'],
     });
-    const [chart] = buildCharts('cash_flow', cf);
-    expect(chart.bars).toHaveLength(3);
+    const [chart] = buildCharts('cash_flow', cf, 'all').charts;
+    expect(chart.bars[0]).toMatchObject({ name: 'Operating', negativeColor: expect.any(String) });
+    expect(chart.bars[1].negativeColor).toBeUndefined();
     expect(chart.lines[0]).toMatchObject({ name: 'Free cash flow', values: [-280, -36] });
-    expect(chart.zeroLine).toBe(true);
   });
-
-  it('returns no charts when the key rows are not in the data', () => {
-    expect(buildCharts('profit_and_loss', table(['Mar 26'], { 'EPS in Rs': ['5'] }))).toEqual([]);
-    expect(buildCharts('cash_flow', table([], {}))).toEqual([]);
+  it('returns no charts when the key rows are missing', () => {
+    expect(buildCharts('profit_and_loss', table(['Mar 26'], { 'EPS in Rs': ['5'] }), 'all').charts).toEqual([]);
+    expect(buildCharts('cash_flow', table([], {}), 'all').charts).toEqual([]);
   });
 });
 
-describe('balanceStrip', () => {
-  it('shows debt to equity and the investments share of assets for the latest year', () => {
-    const bs = table(['Mar 25', 'Mar 26'], {
-      'Equity Capital': ['10', '10'],
-      Reserves: ['90', '90'],
-      Borrowings: ['20', '50'],
-      Investments: ['60', '30'],
-      'Total Assets': ['200', '100'],
+describe('statementStrip', () => {
+  it('summarises the P&L: five-year sales growth, latest margin and profit status', () => {
+    const pl = table(YEARS, {
+      Sales: seq(9, (i) => 100 * 1.1 ** i).map((v) => String(Math.round(Number(v)))),
+      'OPM %': seq(9, () => 12),
+      'Net Profit': ['-8', '-4', '-1', '-2', '3', '5', '9', '15', '25'],
     });
-    expect(balanceStrip(bs)).toEqual([
+    const items = statementStrip('profit_and_loss', pl);
+    expect(items.map((i) => i.label)).toEqual(['5-year sales growth (CAGR)', 'Latest operating margin', 'Profit status']);
+    expect(items[0].value).toMatch(/^10\.\d%$/);
+    expect(items[1].value).toBe('12.0%');
+    expect(items[2].value).toBe('Profitable since Mar 22');
+  });
+  it('says loss-making when the latest year is a loss', () => {
+    const pl = table(['Mar 25', 'Mar 26'], { 'Net Profit': ['5', '-2'] });
+    expect(statementStrip('profit_and_loss', pl).map((i) => i.value)).toEqual(['Loss-making']);
+  });
+  it('summarises cash flow with the latest free cash flow and CFO to EBITDA', () => {
+    const cf = table(['Mar 25', 'Mar 26'], { 'Free Cash Flow': ['-280', '-36'], 'CFO/EBITDA': ['-71', '15'] });
+    expect(statementStrip('cash_flow', cf)).toEqual([
+      { label: 'Latest free cash flow', value: '−₹36 Cr' },
+      { label: 'Operating cash flow to EBITDA', value: '15%' },
+    ]);
+  });
+  it('shows debt to equity and the investments share on the balance sheet, using full years only', () => {
+    const bs = table(['Mar 25', 'Mar 26', 'Sept 26'], {
+      'Equity Capital': ['10', '10', '10'],
+      Reserves: ['90', '90', '0'],
+      Borrowings: ['20', '50', '999'],
+      Investments: ['60', '30', '1'],
+      'Total Assets': ['200', '100', '1'],
+    });
+    expect(statementStrip('balance_sheet', bs)).toEqual([
       { label: 'Debt to equity', value: '0.50x' },
       { label: 'Investments share of assets', value: '30%' },
     ]);
   });
   it('is empty without the needed rows', () => {
-    expect(balanceStrip(table(['Mar 26'], { Borrowings: ['5'] }))).toEqual([]);
+    expect(statementStrip('balance_sheet', table(['Mar 26'], { Borrowings: ['5'] }))).toEqual([]);
   });
 });
 
