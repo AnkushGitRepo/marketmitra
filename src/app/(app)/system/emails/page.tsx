@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { isAdminUser } from '@/lib/auth/admin';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { EMAIL_REGISTRY, type EmailStatus } from '@/emails/registry';
 import { SAMPLE_EMAILS } from '@/emails/samples';
 import { getEmailDiagnosis } from '@/lib/email/status';
 import { EmailTestControls } from './EmailTestControls';
@@ -19,6 +20,8 @@ interface Props {
 }
 
 /** Operator-only gallery of the designed emails with sample data. Sends nothing. */
+const STATUS_LABEL: Record<EmailStatus, string> = { live: '✓ Sent by the app', clerk: '↗ Sent by Clerk', unwired: '○ Not sent yet' };
+
 export default async function EmailGalleryPage({ searchParams }: Props) {
   if (!isAdminUser(await getCurrentUserId())) notFound();
 
@@ -70,6 +73,7 @@ export default async function EmailGalleryPage({ searchParams }: Props) {
                   <li key={e.id}>
                     <Link href={href(e.id, width)} className={`${styles.item} ${e.id === selected.id ? styles.itemActive : ''}`} aria-current={e.id === selected.id ? 'page' : undefined}>
                       {e.label}
+                      <span className={styles.badge} data-status={EMAIL_REGISTRY[e.template].status}>{STATUS_LABEL[EMAIL_REGISTRY[e.template].status]}</span>
                     </Link>
                   </li>
                 ))}
@@ -83,6 +87,10 @@ export default async function EmailGalleryPage({ searchParams }: Props) {
             <div>
               <p className={styles.subject}>{mail.subject}</p>
               <p className={styles.hint}>{selected.note}</p>
+              <p className={styles.hint}>
+                <strong>{STATUS_LABEL[EMAIL_REGISTRY[selected.template].status]}.</strong> {EMAIL_REGISTRY[selected.template].sentBy}
+                {EMAIL_REGISTRY[selected.template].why ? ` ${EMAIL_REGISTRY[selected.template].why}` : ''}
+              </p>
             </div>
             <div className={styles.toggle} role="group" aria-label="Preview width">
               {(['desktop', 'mobile'] as const).map((k) => (
