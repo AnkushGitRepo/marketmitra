@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaPath, buildChart, downsample, nearestPoint, parseNavSeries } from './chart';
+import { adjustedChange, areaPath, buildChart, downsample, nearestPoint, parseNavSeries } from './chart';
 import type { NavPoint } from './types';
 
 const series = (n: number): NavPoint[] =>
@@ -111,5 +111,27 @@ describe('areaPath (#304)', () => {
   it('is empty with fewer than two points, so nothing is drawn for a single reading', () => {
     expect(areaPath([], 100)).toBe('');
     expect(areaPath([{ x: 1, y: 1 }], 100)).toBe('');
+  });
+});
+
+describe('adjustedChange', () => {
+  it('is the plain change when nothing was split', () => {
+    expect(adjustedChange([{ date: '2025-01-01', nav: 10 }, { date: '2025-01-02', nav: 12 }])).toBeCloseTo(20);
+  });
+
+  it('does not show a unit split as a crash', () => {
+    // NAV halves overnight because the units doubled: the holder lost nothing.
+    const series = [
+      { date: '2025-01-01', nav: 100 },
+      { date: '2025-01-02', nav: 102 },
+      { date: '2025-01-03', nav: 51 },
+      { date: '2025-01-04', nav: 52 },
+    ];
+    expect(adjustedChange(series)).toBeGreaterThan(-5);
+    expect(adjustedChange(series)).toBeLessThan(5);
+  });
+
+  it('is 0 for fewer than two points', () => {
+    expect(adjustedChange([{ date: '2025-01-01', nav: 10 }])).toBe(0);
   });
 });

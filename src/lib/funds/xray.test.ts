@@ -168,3 +168,12 @@ describe('buildXray: overlap', () => {
     expect(XRAY_SCOPE_NOTE).toMatch(/holdings are not loaded/i);
   });
 });
+
+describe('what the comparison figure is called', () => {
+  it('says the median is of the best-performing peers, since the peers list is the top eight by 3-year return', () => {
+    const many = Array.from({ length: 6 }, (_, i) => peer(10 + i, { std_dev_3y: 10, expense_ratio: 1, max_drawdown_3y: -20 }));
+    const texts = buildXray(fund({ peer_group: 'Flexi Cap Fund', std_dev_3y: 14, expense_ratio: 1.2, max_drawdown_3y: -22 }), many, bankBook).items.map((i) => i.text).join(' ');
+    expect(texts).toMatch(/best-performing peers' median/);
+    expect(texts).not.toMatch(/a peer median/);
+  });
+});

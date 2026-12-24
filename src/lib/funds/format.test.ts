@@ -11,7 +11,7 @@ describe('fund formatting', () => {
 
   it('signs and rounds percentages', () => {
     expect(formatPercent(12.3456)).toBe('+12.35%');
-    expect(formatPercent(-3.2)).toBe('-3.20%');
+    expect(formatPercent(-3.2)).toBe('−3.20%'); // a real minus sign, not a hyphen (design kit 4.2)
     expect(formatPercent(0)).toBe('0.00%');
     expect(formatPercent(12.3456, { signed: false })).toBe('12.35%');
   });

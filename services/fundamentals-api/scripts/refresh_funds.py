@@ -160,7 +160,7 @@ async def stage_seed(api: httpx.AsyncClient, category: str | None, max_minutes: 
 
 
 async def stage_metrics(api: httpx.AsyncClient) -> None:
-    after, total = 0, 0
+    after, total, failed = 0, 0, 0
     while True:
         resp = await api.get("/funds/ingest/metrics-queue", params={"after": after, "limit": BATCH_METRICS})
         resp.raise_for_status()
@@ -170,8 +170,12 @@ async def stage_metrics(api: httpx.AsyncClient) -> None:
         out = await api.post("/funds/ingest/metrics", json={"scheme_codes": codes})
         out.raise_for_status()
         total += out.json()["computed"]
+        failed += out.json().get("failed", 0)
         after = codes[-1]
         print(f"  metrics through {after}: {total} computed", flush=True)
+    if failed:
+        # A silent partial run leaves stale ratios behind a green job.
+        raise SystemExit(f"{failed} metric computations failed")
 
 
 async def stage_ter(api: httpx.AsyncClient | None) -> None:

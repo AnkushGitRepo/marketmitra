@@ -151,3 +151,17 @@ describe('parseCustomAmount (#304)', () => {
     expect((out as { reason: string }).reason).toMatch(/₹10,00,000/);
   });
 });
+
+describe('adjustForUnitChanges on a long series', () => {
+  it('handles seven thousand points quickly (it used to copy the whole array per point)', () => {
+    const start = Date.UTC(2005, 0, 1);
+    const series = Array.from({ length: 7000 }, (_, i) => ({
+      date: new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+      nav: i === 3500 ? 50 : 100 + i * 0.01 + (i > 3500 ? -35 : 0),
+    }));
+    const began = performance.now();
+    const adjusted = adjustForUnitChanges(series);
+    expect(adjusted).toHaveLength(7000);
+    expect(performance.now() - began).toBeLessThan(250);
+  });
+});
