@@ -84,8 +84,8 @@ export interface GmpView {
 /** The grey-market premium as the card's main anchor. No figure means "awaiting data", never zero. */
 export function gmpView(ipo: Pick<Ipo, 'gmp' | 'gmp_pct'>): GmpView {
   if (ipo.gmp === null) return { text: 'GMP: awaiting data', tone: 'none' };
-  const sign = ipo.gmp > 0 ? '+' : ipo.gmp < 0 ? '-' : '';
-  const pct = ipo.gmp_pct === null ? '' : ` (${ipo.gmp_pct > 0 ? '+' : ipo.gmp_pct < 0 ? '-' : ''}${Math.abs(ipo.gmp_pct).toFixed(1)}%)`;
+  const sign = ipo.gmp > 0 ? '+' : ipo.gmp < 0 ? '−' : '';
+  const pct = ipo.gmp_pct === null ? '' : ` (${ipo.gmp_pct > 0 ? '+' : ipo.gmp_pct < 0 ? '−' : ''}${Math.abs(ipo.gmp_pct).toFixed(1)}%)`;
   const text = `${sign}${fmtInr(Math.abs(ipo.gmp))}${pct}`;
   if (ipo.gmp < 0) return { text, tone: 'loss' };
   if (ipo.gmp === 0) return { text, tone: 'flat' };

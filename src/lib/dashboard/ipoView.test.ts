@@ -50,7 +50,7 @@ describe('gmpView', () => {
     expect(gmpView({ gmp: 13, gmp_pct: 9.38 })).toEqual({ text: '+₹13 (+9.4%)', tone: 'gain' });
   });
   it('is red when negative and neutral at zero', () => {
-    expect(gmpView({ gmp: -5, gmp_pct: -3.2 })).toEqual({ text: '-₹5 (-3.2%)', tone: 'loss' });
+    expect(gmpView({ gmp: -5, gmp_pct: -3.2 })).toEqual({ text: '−₹5 (−3.2%)', tone: 'loss' });
     expect(gmpView({ gmp: 0, gmp_pct: 0 })).toEqual({ text: '₹0 (0.0%)', tone: 'flat' });
   });
   it('says awaiting data, never zero, when there is no figure', () => {
