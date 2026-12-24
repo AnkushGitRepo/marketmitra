@@ -14,7 +14,9 @@ const {
   listHoldings,
   deliverNotification,
   resolveChannels,
+  logEvent,
 } = vi.hoisted(() => ({
+  logEvent: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   listActiveAlerts: vi.fn<() => Promise<Alert[]>>(),
   applyAlertTransition: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   getQuotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
@@ -27,6 +29,7 @@ const {
   resolveChannels: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ email: false, webhook: false })),
 }));
 
+vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
 vi.mock('./store', () => ({ listActiveAlerts, applyAlertTransition }));
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getPrices, getRatios }));
 vi.mock('@/lib/funds/api', () => ({ getFund }));
@@ -362,5 +365,56 @@ describe('nav_threshold alerts', () => {
     await evaluateAlerts(NOW);
     expect(getFund).toHaveBeenCalledTimes(1);
     expect(getQuotes).toHaveBeenCalledWith([]);
+  });
+
+});
+
+describe('cycle resilience and error reporting', () => {
+  it('logs which alert failed and why, instead of dropping the error', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({ id: 'a1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 100 } }),
+    ]);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 200)]);
+    deliverNotification.mockRejectedValueOnce(new Error('smtp down'));
+
+    await evaluateAlerts(NOW);
+
+    expect(logEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        level: 'error',
+        source: 'alerts.evaluate',
+        meta: expect.objectContaining({ alertId: 'a1', type: 'price_threshold' }),
+      })
+    );
+  });
+
+  it('does not abort the cycle when the quote lookup fails; the alert is skipped, nothing fires', async () => {
+    listActiveAlerts.mockResolvedValue([alert({ params: { direction: 'above', threshold: 100 } })]);
+    getQuotes.mockRejectedValue(new Error('quote service down'));
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary.errors).toBeGreaterThanOrEqual(1);
+    expect(summary.notified).toBe(0);
+    expect(deliverNotification).not.toHaveBeenCalled();
+    expect(logEvent).toHaveBeenCalled();
+  });
+
+  it('does not abort the cycle when a drawdown history lookup fails', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({ id: 'a1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 100 } }),
+      alert({
+        id: 'a2',
+        type: 'cumulative_drawdown',
+        symbol: 'TCS',
+        params: { sessions: 5, dropPct: 5 },
+      }),
+    ]);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 200), quote('TCS', 200)]);
+    getPrices.mockRejectedValue(new Error('prices down'));
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary.notified).toBe(1); // the plain price alert still fires
   });
 });

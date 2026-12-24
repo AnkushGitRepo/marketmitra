@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import { isHosted } from '@/lib/deployment-mode';
 import { servesUser } from '@/lib/system/sharedData';
+import { statusAfterEdit } from './editRules';
 import type { Alert, AlertParams, AlertSource, AlertStatus } from './types';
 
 interface AlertDocument {
@@ -53,9 +54,30 @@ function toAlert(doc: AlertDocument): Alert {
   };
 }
 
+/** The most alerts one user may hold. The evaluation cycle reads every active alert, so an unbounded count is unbounded cron cost. */
+export const MAX_ALERTS_PER_USER = 100;
+
+let indexPromise: Promise<unknown> | undefined;
+
+/** Non-unique indexes only, so building them never fails on existing data. Created once per process; a failed build is retried. */
 async function collection() {
   const db = await getDb();
-  return db.collection<AlertDocument>('alerts');
+  const col = db.collection<AlertDocument>('alerts');
+  indexPromise ??= col
+    .createIndexes([
+      { key: { userId: 1, createdAt: -1 }, name: 'user_created' },
+      { key: { status: 1 }, name: 'status' },
+    ])
+    .catch(() => {
+      indexPromise = undefined;
+    });
+  await indexPromise;
+  return col;
+}
+
+export async function countAlerts(userId: string): Promise<number> {
+  const col = await collection();
+  return col.countDocuments({ userId });
 }
 
 export interface CreateAlertInput {
@@ -226,12 +248,22 @@ export async function updateAlert(
   if (!ObjectId.isValid(id)) return null;
   const col = await collection();
   const set: Partial<AlertDocument> = { updatedAt: new Date() };
-  if (input.params !== undefined) set.params = input.params;
+  if (input.params !== undefined) {
+    set.params = input.params;
+    set.peakPrice = null; // a trailing stop edited to new parameters must not be judged against the old peak
+  }
   if (input.note !== undefined) set.note = input.note?.trim() || null;
   if (input.rearm !== undefined) set.rearm = input.rearm;
   if (input.cooldownMinutes !== undefined) set.cooldownMinutes = input.cooldownMinutes;
-  if (input.status !== undefined || input.params !== undefined) {
-    set.status = input.status ?? 'active';
+  const current = await col.findOne({ _id: new ObjectId(id), userId }, { projection: { status: 1 } });
+  if (!current) return null;
+  const nextStatus = statusAfterEdit({
+    current: current.status,
+    requested: input.status,
+    paramsChanged: input.params !== undefined,
+  });
+  if (nextStatus !== null) {
+    set.status = nextStatus;
     set.armed = true;
     set.cooldownUntil = null;
   }

@@ -9,6 +9,7 @@ import { getFund } from '@/lib/funds/api';
 import { alertEmailData } from './emailModel';
 import type { FundDetail } from '@/lib/funds/types';
 import { peFromRatios } from '@/lib/stock/pe';
+import { logEvent } from '@/lib/system/eventLog';
 import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import {
@@ -59,6 +60,10 @@ export interface EvaluateSummary {
   errors: number;
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'unknown error';
+}
+
 const EMPTY: EvaluateSummary = {
   activeAlerts: 0,
   symbolsQuoted: 0,
@@ -70,7 +75,7 @@ const EMPTY: EvaluateSummary = {
 
 export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSummary> {
   const alerts = await listActiveAlerts();
-  if (alerts.length === 0) return EMPTY;
+  if (alerts.length === 0) return { ...EMPTY };
 
   // Holdings for every user with a portfolio alert (loaded once per user).
   const portfolioUserIds = [
@@ -94,7 +99,19 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     for (const h of holds) symbols.add(h.symbol.toUpperCase());
   }
 
-  const quotes = await getQuotes([...symbols]);
+  // A failed shared lookup must not abort every alert: the affected alerts are skipped as "no data" and the failure is logged.
+  let prefetchErrors = 0;
+  const guarded = async <T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      prefetchErrors += 1;
+      await logEvent({ level: 'error', source: 'alerts.evaluate', message: `${label} failed: ${errorText(error)}` });
+      return fallback;
+    }
+  };
+
+  const quotes = await guarded('quote lookup', [] as Awaited<ReturnType<typeof getQuotes>>, () => getQuotes([...symbols]));
   const prices: PriceLookup = new Map(
     quotes.map((q) => [q.symbol.toUpperCase(), { price: q.price === null ? null : Number(q.price) }])
   );
@@ -119,20 +136,20 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
   const drawdownHistoryBySymbol = new Map<string, PricePointOut[] | null>();
   await Promise.all(
     drawdownSymbols.map(async (sym) => {
-      drawdownHistoryBySymbol.set(sym, await getPrices(sym, '1mo'));
+      drawdownHistoryBySymbol.set(sym, await guarded(`price history for ${sym}`, null, () => getPrices(sym, '1mo')));
     })
   );
 
   // valuation_pe reads the company ratios (a quote has no P/E), once per distinct symbol.
   const peSymbols = [...new Set(alerts.filter((a) => a.type === 'valuation_pe' && a.symbol).map((a) => a.symbol!.toUpperCase()))];
   const peBySymbol = new Map(
-    await Promise.all(peSymbols.map(async (sym) => [sym, peFromRatios(await getRatios(sym))] as const))
+    await Promise.all(peSymbols.map(async (sym) => [sym, peFromRatios(await guarded(`ratios for ${sym}`, null, () => getRatios(sym)))] as const))
   );
 
   // nav_threshold reads the stored daily NAV, once per distinct scheme.
   const schemes = [...new Set(alerts.filter((a) => a.type === 'nav_threshold').map((a) => (a.params as NavThresholdParams).schemeCode))];
   const fundByScheme = new Map<number, FundDetail | null>(
-    await Promise.all(schemes.map(async (code) => [code, await getFund(code)] as const))
+    await Promise.all(schemes.map(async (code) => [code, await guarded(`fund ${code}`, null, () => getFund(code))] as const))
   );
 
   const summary: EvaluateSummary = {
@@ -140,6 +157,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     activeAlerts: alerts.length,
     symbolsQuoted: quotes.length,
     iposFetched: ipos.length,
+    errors: prefetchErrors,
   };
 
   for (const alert of alerts) {
@@ -211,8 +229,14 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         await deliverNotification(alert.userId, payload, channels);
         summary.notified += 1;
       }
-    } catch {
+    } catch (error) {
       summary.errors += 1;
+      await logEvent({
+        level: 'error',
+        source: 'alerts.evaluate',
+        message: `alert evaluation failed: ${errorText(error)}`,
+        meta: { alertId: alert.id, type: alert.type },
+      });
     }
   }
 

@@ -6,6 +6,7 @@ const { getCurrentUserId, store } = vi.hoisted(() => ({
   store: {
     listAlerts: vi.fn(),
     createAlert: vi.fn(),
+    countAlerts: vi.fn(),
     getAlertById: vi.fn(),
     updateAlert: vi.fn(),
     deleteAlert: vi.fn(),
@@ -13,7 +14,7 @@ const { getCurrentUserId, store } = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId }));
-vi.mock('@/lib/alerts/store', () => store);
+vi.mock('@/lib/alerts/store', () => ({ ...store, MAX_ALERTS_PER_USER: 100 }));
 
 import { GET, POST } from './route';
 import { DELETE, PATCH } from './[id]/route';
@@ -51,6 +52,7 @@ const patch = (id: string, body: unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUserId.mockResolvedValue('u1');
+  store.countAlerts.mockResolvedValue(0);
 });
 
 describe('GET /api/alerts', () => {
@@ -83,6 +85,14 @@ describe('POST /api/alerts', () => {
     expect(body.success).toBe(true);
     // symbol upper-cased by the schema
     expect(store.createAlert).toHaveBeenCalledWith('u1', expect.objectContaining({ symbol: 'RELIANCE' }));
+  });
+
+  it('422s once the user already holds the maximum number of alerts', async () => {
+    store.countAlerts.mockResolvedValue(100);
+    const res = await post({ type: 'price_threshold', symbol: 'RELIANCE', params: { direction: 'above', threshold: 1 } });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatch(/100 alerts/);
+    expect(store.createAlert).not.toHaveBeenCalled();
   });
 
   it('422s on a bad discriminated-union payload', async () => {

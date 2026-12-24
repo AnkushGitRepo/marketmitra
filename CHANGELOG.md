@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- You can keep up to 100 alerts; adding more asks you to delete one first, so the daily check stays fast for everyone. (#656)
 - The Financials charts now draw losses in red and profits in green (two shades, for operating and net profit), leave half-year columns out of the yearly charts and name them, show the last five years by default with an All years switch, split sales (with a growth line) from profit, add a ₹ Cr / % mix switch on the balance sheet and summary figures on the P&L and cash flow, switch series on and off from the legend, and read out each year in a tooltip that follows the cursor, with a turnaround shown as "Turned positive" instead of a percentage. (#639)
 - The Financials charts now name a missing financial year (such as Mar 17) instead of silently joining its neighbours, label fixed assets as including work in progress, show each part's share of the total on stacked bars, give margins a change in percentage points, write large axis values in lakh crore, and shade the year being read. (#642)
 - The Agent journal tab on a stock page now shows the same four-tab dossier as the Analyst Desk (Thesis and change, Event timeline, What it knows, Governance), and when the analyst's write-up is more than a day old it says the date its valuation figures are from next to the live P/E, so the two no longer look like they contradict each other. (#635)
@@ -39,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Editing the threshold of a paused alert no longer switches it back on, and editing a trailing stop now measures the new stop from a fresh peak instead of the old one. (#656)
+- One failing price or history lookup no longer stops the whole daily alert check; the affected alerts are skipped and the failure is written to the System log with the alert it concerned. (#656)
+- The notification bell stops refreshing while the tab is in the background, and the alert form reads its errors out to screen readers. (#656)
 - Alert emails now arrive in the designed MarketMitra layout for every kind of notification (IPO, fund NAV, valuation, portfolio, guardrail, advisor and system notices, and stock alerts without a live quote), not as plain text. The email subject now starts with the kind, such as `IPO:` or `ALERT:`. (#646)
 - Price, P/E and NAV alerts are checked every 10 minutes during market hours again, now by Cloud Scheduler instead of GitHub's cron, which ran so rarely that an alert could be up to a day late. (#569)
 - In the Analyst Desk, chatting with an analyst or the CIO now shows the Mitra orb thinking as soon as you send, instead of nothing until the first words of the reply, so it no longer looks stuck. (#614)

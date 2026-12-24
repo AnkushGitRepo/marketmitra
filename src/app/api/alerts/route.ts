@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { createAlertSchema } from '@/lib/alerts/schemas';
-import { createAlert, listAlerts, upsertIpoWatch, upsertPortfolioRules } from '@/lib/alerts/store';
+import { MAX_ALERTS_PER_USER, countAlerts, createAlert, listAlerts, upsertIpoWatch, upsertPortfolioRules } from '@/lib/alerts/store';
 import type { AlertParams, IpoWatchParams, PortfolioRulesParams } from '@/lib/alerts/types';
 
 export async function GET() {
@@ -37,6 +37,13 @@ export async function POST(request: Request) {
   if (d.type === 'portfolio_rules') {
     const alert = await upsertPortfolioRules(userId, d.params as PortfolioRulesParams);
     return NextResponse.json({ success: true, data: alert }, { status: 200 });
+  }
+
+  if ((await countAlerts(userId)) >= MAX_ALERTS_PER_USER) {
+    return NextResponse.json(
+      { success: false, error: `You can keep up to ${MAX_ALERTS_PER_USER} alerts. Delete one you no longer need first.` },
+      { status: 422 }
+    );
   }
 
   const alert = await createAlert(userId, {
