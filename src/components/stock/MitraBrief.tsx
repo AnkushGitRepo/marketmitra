@@ -32,6 +32,13 @@ interface MitraBriefProps {
 const GUARDED_DISCLAIMER = 'This is a synthesis of public data, not investment advice.';
 const SKELETON_ROWS = 5;
 
+/** "on 15 Dec, 3:12 pm" in the reader's own time zone; empty when the stored time is unreadable. */
+function formatGenerated(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'earlier';
+  return `on ${date.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}`;
+}
+
 /** Point text with its figures in bold. */
 function Emphasized({ text }: { readonly text: string }) {
   return (
@@ -94,13 +101,16 @@ export function MitraBrief({ symbol, hasKey, mode, initial, signals }: MitraBrie
     <section className={styles.card} aria-label="Mitra brief">
       <header className={styles.head}>
         <div>
-          <p className={styles.title}>Mitra 360 brief</p>
+          <p className={styles.title}>
+            Mitra 360 brief <span className={styles.aiTag}>AI-generated</span>
+          </p>
           <p className={styles.meta}>
             Built from{' '}
             {c.financialYears > 0
               ? `${c.financialYears} years of financials`
               : 'the available financials'}
             , {c.quarters} quarters of shareholding and {c.headlines} recent headlines.
+            {data ? ` Written ${formatGenerated(data.generatedAt)}.` : ''}
           </p>
         </div>
         <div className={styles.headActions}>
@@ -122,6 +132,9 @@ export function MitraBrief({ symbol, hasKey, mode, initial, signals }: MitraBrie
               {loading ? 'Writing…' : 'Regenerate'}
             </button>
           )}
+          {brief && hasKey && (
+            <span className={styles.meta}>Uses your AI key</span>
+          )}
         </div>
       </header>
 
@@ -137,7 +150,7 @@ export function MitraBrief({ symbol, hasKey, mode, initial, signals }: MitraBrie
                 </div>
               ))}
             </div>
-          ) : !hasKey ? (
+          ) : !hasKey && !brief ? (
             <InlineKeySetup benefit="to get the written read. The numbers on the right need no key." />
           ) : !brief ? (
             <div className={styles.empty}>

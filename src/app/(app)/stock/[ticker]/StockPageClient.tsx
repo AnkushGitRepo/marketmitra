@@ -99,9 +99,11 @@ function LiveSection({ symbol, quote, bars, ratios, peers }: LiveSectionProps) {
           <p className={styles.price}>{price !== null ? formatInr(price, 2, masked) : '—'}</p>
           {change !== null && changePct !== null ? (
             <p className={styles.priceChg} style={{ color: up ? 'var(--app-gain)' : 'var(--app-loss)' }}>
-              {up ? '▲ +' : '▼ '}
-              {change.toFixed(2)} ({up ? '+' : ''}
-              {changePct.toFixed(2)}%) today
+              <span aria-hidden="true">{up ? '▲' : '▼'}</span>
+              <span className={styles.srOnly}>{up ? 'Up' : 'Down'} </span>
+              {up ? ' +' : ' −'}
+              {formatInr(Math.abs(change), 2, masked)} ({up ? '+' : '−'}
+              {Math.abs(changePct).toFixed(2)}%) vs previous close
             </p>
           ) : (
             <p className={styles.priceChg}>&nbsp;</p>

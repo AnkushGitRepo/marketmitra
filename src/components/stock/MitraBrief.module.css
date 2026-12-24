@@ -32,9 +32,23 @@
   text-transform: uppercase;
   padding: 3px 9px;
   border-radius: 999px;
-  background: var(--app-loss-bg);
-  color: var(--app-loss-text);
-  border: 1px solid var(--app-loss-border);
+  background: var(--app-warn-bg);
+  color: var(--app-warn-text);
+  border: 1px solid var(--app-warn-border);
+}
+
+.aiTag {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-violet-bg);
+  color: var(--color-violet-text);
+  vertical-align: middle;
 }
 
 .muted {

@@ -9,7 +9,7 @@ import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { logEvent } from '@/lib/system/eventLog';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getOrGenerate, hashInput } from '@/lib/insights';
+import { getCachedInsight, getOrGenerate, hashInput } from '@/lib/insights';
 import { withRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +26,7 @@ const MAX_OUTPUT_TOKENS = 12000;
 const LOG_SNIPPET_CHARS = 600;
 const MIN_EXPECTED_POINTS = 4;
 const CUT_OFF_MESSAGE = 'Mitra ran out of room before finishing. Try again, or pick a model with a larger output limit.';
-const bodySchema = z.object({ symbol: z.string().trim().min(1).max(20), force: z.boolean().optional() });
+const bodySchema = z.object({ symbol: z.string().trim().regex(/^[A-Za-z0-9&._-]{1,20}$/), force: z.boolean().optional() });
 
 // Spends the caller's own AI key (BYOK): hosted uses the key saved in Settings and never the operator's;
 // self-host uses the Settings key or the environment key. It only runs when the user asks for it.
@@ -44,6 +44,27 @@ async function handlePOST(request: Request) {
   }
 
   const mode = await resolvePromptMode(userId);
+
+  // A brief written within the last day in this mode is served before any data is loaded: the input hash moves with the live
+  // price, so checking it first would call the model again after every price tick, and would fetch ten sources to find out.
+  if (!parsed.data.force) {
+    const cached = await getCachedInsight('stock_brief', symbol, userId).catch(() => null);
+    if (cached && Date.now() - cached.generatedAt.getTime() < TTL_MS) {
+      try {
+        const stored = JSON.parse(cached.content) as { brief?: unknown; mode?: string };
+        if (stored.brief && stored.mode === mode) {
+          return NextResponse.json({
+            success: true,
+            data: { brief: stored.brief, mode: stored.mode, generatedAt: cached.generatedAt },
+            meta: { cached: true },
+          });
+        }
+      } catch {
+        // An unreadable stored brief is simply regenerated below.
+      }
+    }
+  }
+
   const bundle = await loadSignalBundle(symbol);
   if (!bundle) return NextResponse.json({ success: false, error: 'Could not load data for that symbol.' }, { status: 502 });
 

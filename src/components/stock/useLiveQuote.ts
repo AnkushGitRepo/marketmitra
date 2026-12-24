@@ -27,15 +27,18 @@ const FIRST_POLL_MS = 15_000;
  * answer, so the server-rendered price shows meanwhile; a failed poll just keeps the last value.
  */
 export function useLiveQuote(symbol: string): LiveQuote | null {
-  const [quote, setQuote] = useState<LiveQuote | null>(null);
+  // The answer is kept with its symbol, so a new symbol never shows the previous symbol's price while its first poll is on the way.
+  const [held, setHeld] = useState<{ symbol: string; quote: LiveQuote } | null>(null);
   const pollMs = useRef(FIRST_POLL_MS);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let inFlight = false;
 
     const tick = async () => {
-      if (stopped) return;
+      if (stopped || inFlight) return;
+      inFlight = true;
       if (document.visibilityState === 'visible' && isMarketOpen(new Date())) {
         try {
           const body = await fetchJsonWithTimeout<LiveResponse>(
@@ -45,18 +48,23 @@ export function useLiveQuote(symbol: string): LiveQuote | null {
           if (!stopped && body.success && body.data) {
             pollMs.current = body.data.pollMs;
             const next = { price: body.data.price, prevClose: body.data.prevClose };
-            setQuote((cur) =>
-              cur && cur.price === next.price && cur.prevClose === next.prevClose ? cur : next,
+            setHeld((cur) =>
+              cur && cur.symbol === symbol && cur.quote.price === next.price && cur.quote.prevClose === next.prevClose
+                ? cur
+                : { symbol, quote: next },
             );
           }
         } catch {
           // keep the last value
         }
       }
+      inFlight = false;
       if (!stopped) timer = setTimeout(tick, pollMs.current);
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
+        // A poll already on its way schedules the next one itself; only a quiet timer needs waking.
+        if (inFlight) return;
         if (timer) clearTimeout(timer);
         void tick();
       }
@@ -71,5 +79,5 @@ export function useLiveQuote(symbol: string): LiveQuote | null {
     };
   }, [symbol]);
 
-  return quote;
+  return held && held.symbol === symbol ? held.quote : null;
 }
