@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The news page now shows an error with Try again when the news service is down instead of an empty feed, no longer appends a stale page after you switch view, and a slow or blocked news feed can no longer hang the page. (#701)
+- News links that are not web links are dropped, headlines are cleaned before they reach Mitra, and the portfolio news filters say Positive and Negative tone instead of Bullish and Bearish. (#701)
+- The two-hourly search index no longer re-reads every news item each run, only the ones that changed. (#701)
 - IPO alerts no longer send the day's alerts twice after the data service has an outage or one channel fails, and the grey-market alert no longer fires for closed or listed issues or for discounts. (#695)
 - A change in the IPO source's column names or a date that fails to parse can no longer erase stored IPO prices, dates or category subscription, and a blocked source is no longer scraped on every page view. (#695)
 - Regenerating an IPO brief now needs your own AI key, so it can no longer be forced on the deployment's key, and an IPO with no announced price or size is no longer sent for a paid brief. The grey-market figure on IPO cards now uses a real minus sign. (#695)

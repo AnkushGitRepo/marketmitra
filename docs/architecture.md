@@ -245,6 +245,8 @@ untouched.
 
 ## News feed (`/news`)
 
+Feature page with diagrams, failure modes and review log: [features/news-and-sentiment.md](./features/news-and-sentiment.md).
+
 Full detail: [archive/news-feed.md](./archive/news-feed.md); rationale in
 [ADR 0015](./decisions/0015-news-feed-scope.md).
 
