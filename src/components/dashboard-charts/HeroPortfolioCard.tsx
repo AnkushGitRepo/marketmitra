@@ -16,15 +16,16 @@ import styles from './HeroPortfolioCard.module.css';
 interface HeroPortfolioCardProps {
   readonly totalValue: number;
   readonly invested: number;
+  readonly investedPriced?: number;
   readonly todayChange: number;
   readonly history: Record<PricePeriod, RangeSeries>;
   readonly masked: boolean;
 }
 
 /** One card for the whole portfolio story: value, today's P&L, total return, and the chart with its timeframes. */
-export function HeroPortfolioCard({ totalValue, invested, todayChange, history, masked }: HeroPortfolioCardProps) {
+export function HeroPortfolioCard({ totalValue, invested, investedPriced, todayChange, history, masked }: HeroPortfolioCardProps) {
   const [range, setRange] = useState<HeroRange>('1y');
-  const metrics = computeHero({ totalValue, invested, todayChange });
+  const metrics = computeHero({ totalValue, invested, investedPriced, todayChange });
   const series = seriesForRange(history, range);
   const gapNote = historyGapNote(series.gaps);
 

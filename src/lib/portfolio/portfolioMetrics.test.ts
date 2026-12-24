@@ -38,7 +38,14 @@ describe('portfolioTotals', () => {
   });
 
   it('is all zero for no holdings', () => {
-    expect(portfolioTotals([])).toEqual({ totalValue: 0, invested: 0, todayChange: 0 });
+    expect(portfolioTotals([])).toEqual({ totalValue: 0, invested: 0, investedPriced: 0, unpricedCount: 0, todayChange: 0 });
+  });
+
+  it('keeps the cost of unpriced holdings out of investedPriced, and counts them', () => {
+    const t = portfolioTotals([h('AAA', 10, 100, 120, null), h('BBB', 5, 200, null, null)]);
+    expect(t.invested).toBe(2000); // everything you put in
+    expect(t.investedPriced).toBe(1000); // only what the value figure covers
+    expect(t.unpricedCount).toBe(1);
   });
 });
 
