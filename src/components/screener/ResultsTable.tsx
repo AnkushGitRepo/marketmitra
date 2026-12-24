@@ -29,8 +29,12 @@ export function ResultsTable({ rows, sort, highlighted, loading, onSort, board }
   const columns = orderColumns(RESULT_COLUMNS, highlighted);
 
   return (
-    <div className={`${styles.scroll} ${loading ? styles.loading : ''}`} aria-busy={loading}>
+    // A focusable, named region so a keyboard user can scroll the wide table sideways.
+    <div className={`${styles.scroll} ${loading ? styles.loading : ''}`} aria-busy={loading} role="region" aria-label="Screener results" tabIndex={0}>
       <table className={styles.table}>
+        <caption className={styles.srOnly}>
+          Screener results{sort ? `, sorted by ${columns.find((c) => c.key === sort.key)?.label ?? sort.key}, ${sort.dir === 'desc' ? 'descending' : 'ascending'}` : ''}
+        </caption>
         <thead>
           <tr>
             <th className={`${styles.th} ${styles.company}`} scope="col">

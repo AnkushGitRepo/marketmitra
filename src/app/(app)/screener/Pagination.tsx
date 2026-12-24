@@ -39,7 +39,7 @@ export function Pagination({
           onClick={() => onPageChange(page - 1)}
           aria-label="Previous page"
         >
-          ‹ Prev
+          ‹ Previous
         </button>
         {pageWindow(page, pageCount).map((item, index) =>
           item === 'gap' ? (
