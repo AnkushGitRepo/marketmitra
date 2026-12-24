@@ -10,7 +10,7 @@ import logging
 import math
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,8 @@ logger = logging.getLogger("fundamentals.mf_ingest")
 CHUNK = 1000
 MIN_TER_ROWS = 500  # the real file has ~2,200; a far smaller one is a bad download, not a TER change
 MAX_NAV = 1e10  # Numeric(18,6) headroom; larger is a data error
+MAX_SWEEP_SHARE = 0.2  # a daily run that would deactivate more than this share of active schemes is refused
+MIN_ACTIVE_FOR_SWEEP_GUARD = 100  # below this the catalogue is still being seeded, so a big sweep is normal
 ACTIVE_WINDOW_DAYS = 10  # a scheme whose last NAV is older than this vs the newest NAV is dormant
 
 _SCHEME_FIELDS = (
@@ -88,24 +90,35 @@ async def ingest_schemes(
     for chunk in _chunks(values):
         stmt = insert(MfSchemeORM).values(chunk)
         update_cols = {c: stmt.excluded[c] for c in (*_SCHEME_FIELDS, "is_active")}
+        # AMFI prints "N.A." for a day with no price. That must not wipe a known NAV (and with it the fund's place in
+        # the screener, the conviction board and its NAV alerts): keep the last NAV, its date and its status. The
+        # sweep below still retires a scheme whose stored date has gone stale.
+        for field in ("latest_nav", "latest_nav_date"):
+            update_cols[field] = func.coalesce(stmt.excluded[field], getattr(MfSchemeORM, field))
+        update_cols["is_active"] = case(
+            (stmt.excluded.latest_nav.is_not(None), stmt.excluded.is_active), else_=MfSchemeORM.is_active
+        )
         update_cols["updated_at"] = func.now()
         await session.execute(
             stmt.on_conflict_do_update(index_elements=["scheme_code"], set_=update_cols)
         )
     deactivated = 0
+    sweep_refused = False
     if newest is not None:
         # A scheme that left AMFI's file keeps its old date; it goes dormant once that
         # date is stale against the file, whether or not this batch mentioned it.
-        stale = await session.execute(
-            update(MfSchemeORM)
-            .where(
-                MfSchemeORM.is_active.is_(True),
-                (MfSchemeORM.latest_nav_date.is_(None))
-                | (MfSchemeORM.latest_nav_date < newest - timedelta(days=ACTIVE_WINDOW_DAYS)),
-            )
-            .values(is_active=False)
+        dormant = MfSchemeORM.is_active.is_(True), (MfSchemeORM.latest_nav_date.is_(None)) | (
+            MfSchemeORM.latest_nav_date < newest - timedelta(days=ACTIVE_WINDOW_DAYS)
         )
-        deactivated = stale.rowcount or 0
+        active = (await session.execute(select(func.count()).select_from(MfSchemeORM).where(MfSchemeORM.is_active.is_(True)))).scalar_one()
+        going = (await session.execute(select(func.count()).select_from(MfSchemeORM).where(*dormant))).scalar_one()
+        if active >= MIN_ACTIVE_FOR_SWEEP_GUARD and going > active * MAX_SWEEP_SHARE:
+            # One bad date in the file must not take the catalogue offline: keep what we have and say so.
+            sweep_refused = True
+            logger.warning("refusing to deactivate %s of %s active schemes in one run", going, active)
+        else:
+            stale = await session.execute(update(MfSchemeORM).where(*dormant).values(is_active=False))
+            deactivated = stale.rowcount or 0
 
     nav_points = [
         {"scheme_code": v["scheme_code"], "nav_date": v["latest_nav_date"], "nav": v["latest_nav"]}
@@ -126,6 +139,7 @@ async def ingest_schemes(
         "skipped": len(rows) - len(values),
         "nav_points": len(nav_points),
         "deactivated": deactivated,
+        "sweep_refused": sweep_refused,
     }
 
 
@@ -159,7 +173,7 @@ async def ingest_nav(session: AsyncSession, scheme_code: int, points: list[list]
 
 async def recompute_metrics(session: AsyncSession, scheme_codes: list[int]) -> dict:
     """Recompute and store metrics from the NAV rows held for each scheme."""
-    done = 0
+    done = skipped = failed = 0
     for code in scheme_codes:
         rows = (
             await session.execute(
@@ -170,13 +184,14 @@ async def recompute_metrics(session: AsyncSession, scheme_codes: list[int]) -> d
         ).all()
         series = [(d, float(n)) for d, n in rows]
         if len(series) < 2:
+            skipped += 1
             continue
-        metrics = await asyncio.to_thread(compute_metrics, series)
-        values = {"scheme_code": code, "as_of": series[-1][0], **metrics}
-        stmt = insert(MfMetricsORM).values(**values)
-        update_cols = {k: v for k, v in values.items() if k != "scheme_code"}
-        update_cols["computed_at"] = datetime.now(tz=UTC)
         try:
+            metrics = await asyncio.to_thread(compute_metrics, series)
+            values = {"scheme_code": code, "as_of": series[-1][0], **metrics}
+            stmt = insert(MfMetricsORM).values(**values)
+            update_cols = {k: v for k, v in values.items() if k != "scheme_code"}
+            update_cols["computed_at"] = datetime.now(tz=UTC)
             # A savepoint, so one bad scheme cannot roll back the rest of the batch.
             async with session.begin_nested():
                 await session.execute(
@@ -184,9 +199,10 @@ async def recompute_metrics(session: AsyncSession, scheme_codes: list[int]) -> d
                 )
             done += 1
         except Exception:
+            failed += 1
             logger.exception("metrics upsert failed for scheme %s", log_safe(code))
     await session.commit()
-    return {"computed": done, "requested": len(scheme_codes)}
+    return {"computed": done, "requested": len(scheme_codes), "skipped": skipped, "failed": failed}
 
 
 async def ingest_factsheet(session: AsyncSession, rows: list[dict]) -> dict:
@@ -275,6 +291,9 @@ async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date) -> 
         ).all()
     ]
     assigned, stats = match_ter(rows, schemes)
+    if not assigned:
+        # A name-format change upstream would otherwise clear every stored expense ratio below.
+        return {"error": "refusing a TER file that matched no scheme", **stats}
 
     items = list(assigned.items())
     for chunk in _chunks(items):

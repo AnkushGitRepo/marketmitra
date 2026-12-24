@@ -1,12 +1,12 @@
 """Mutual funds (ADR 0067): screener, detail, NAV history, peers, facets, plus
 token-guarded ingest routes for the out-of-band refresh job."""
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 from fastapi.responses import ORJSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
@@ -187,6 +187,14 @@ def ingest_gate(request: Request) -> ORJSONResponse | None:
     return None
 
 
+def _not_in_the_future(value: date | None) -> date | None:
+    """A NAV date later than tomorrow is a corrupt line, not news: it would move "newest" ahead and make every
+    other scheme look dormant."""
+    if value is not None and value > datetime.now(tz=UTC).date() + timedelta(days=1):
+        raise ValueError("date is in the future")
+    return value
+
+
 class SchemeIn(BaseModel):
     scheme_code: SchemeCode
     name: str = Field(max_length=300)
@@ -199,14 +207,18 @@ class SchemeIn(BaseModel):
     option: Option
     isin_growth: str | None = Field(default=None, max_length=12)
     isin_reinvest: str | None = Field(default=None, max_length=12)
-    latest_nav: float | None = Field(default=None, gt=0)
+    latest_nav: float | None = Field(default=None, gt=0, le=mf_ingest.MAX_NAV)
     latest_nav_date: date | None = None
+
+    _check_nav_date = field_validator("latest_nav_date")(_not_in_the_future)
 
 
 class SchemesIngestIn(BaseModel):
     rows: list[SchemeIn] = Field(max_length=MAX_INGEST_ROWS)
     # Newest NAV date in the whole file; activity is judged against it, not the batch.
     as_of: date | None = None
+
+    _check_as_of = field_validator("as_of")(_not_in_the_future)
 
 
 class NavIngestIn(BaseModel):
