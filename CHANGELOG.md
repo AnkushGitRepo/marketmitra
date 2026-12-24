@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Quick changes in Settings no longer undo or overwrite each other, and a brief database hiccup can no longer reset your saved preferences to the defaults. (#720)
+- Deleting your account now also deletes the files you uploaded to Mitra chats. (#720)
+- A working AI key is no longer switched off because an error message happened to contain "401", "403" or "invalid", and saving an AI key through the older route no longer adds a duplicate or fails with a server error. (#720)
+- Settings: dialogs and key buttons have distinct names for screen readers, a failed reorder of AI keys is put back with a message, and a failed save on the AI tab says so. (#720)
 - The dashboard hero shows a dash for Today when a holding's day change is unknown instead of a flat zero, and says when holdings without a price are left out of the portfolio value. (#714)
 - One failing source no longer takes the whole dashboard down, a database error on holdings no longer reads as "No holdings yet", and triggered alerts are no longer hidden by newer notifications. (#714)
 - Index cards show a dash instead of NaN or a green zero when data is missing, and mover rows and "Open Markets" open like real links. (#714)

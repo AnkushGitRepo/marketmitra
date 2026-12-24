@@ -73,6 +73,19 @@ export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
   accountLifecycle: 'The record of a deactivation or pending deletion. It must outlive the data erase so a failed sign-in deletion can be retried; the account service removes it last.',
 };
 
+/** GridFS buckets whose `.files` documents carry `metadata.userId`; the bytes live in `<bucket>.chunks`. */
+export const GRIDFS_BUCKETS: readonly string[] = ['mitraFiles'];
+
+/** Removes one user's files from a GridFS bucket (chunks first, so a retry still finds the records). */
+async function eraseGridFsBucket(db: Pick<Db, 'collection'>, bucket: string, userId: string): Promise<number> {
+  const files = db.collection(`${bucket}.files`);
+  const found = await files.find({ 'metadata.userId': userId }, { projection: { _id: 1 } }).toArray();
+  if (found.length === 0) return 0;
+  const ids = found.map((d) => d._id);
+  await db.collection(`${bucket}.chunks`).deleteMany({ files_id: { $in: ids } });
+  return (await files.deleteMany({ _id: { $in: ids } })).deletedCount ?? 0;
+}
+
 export interface ErasureReport {
   /** Documents removed per collection. */
   readonly collections: Readonly<Record<string, number>>;
@@ -94,14 +107,16 @@ export class ErasureIncompleteError extends Error {
 export async function eraseUserData(db: Pick<Db, 'collection'>, userId: string): Promise<ErasureReport> {
   if (typeof userId !== 'string' || userId.trim() === '') throw new Error('A user id is required to erase data.');
 
-  const results = await Promise.allSettled(
-    ERASABLE_COLLECTIONS.map(async (name) => ({ name, deleted: (await db.collection(name).deleteMany({ userId })).deletedCount ?? 0 }))
-  );
+  const targets: Array<{ name: string; run: () => Promise<number> }> = [
+    ...ERASABLE_COLLECTIONS.map((name) => ({ name, run: async () => (await db.collection(name).deleteMany({ userId })).deletedCount ?? 0 })),
+    ...GRIDFS_BUCKETS.map((bucket) => ({ name: `${bucket}.files`, run: () => eraseGridFsBucket(db, bucket, userId) })),
+  ];
+  const results = await Promise.allSettled(targets.map(async (t) => ({ name: t.name, deleted: await t.run() })));
 
   const collections: Record<string, number> = {};
   const failed: string[] = [];
   results.forEach((result, i) => {
-    const name = ERASABLE_COLLECTIONS[i]!;
+    const name = targets[i]!.name;
     if (result.status === 'fulfilled') collections[name] = result.value.deleted;
     else failed.push(name);
   });

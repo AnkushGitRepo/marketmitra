@@ -25,7 +25,7 @@ function collectionsUsedInSource(): Set<string> {
   return found;
 }
 
-function fakeDb(counts: Record<string, number> = {}, failing: readonly string[] = []) {
+function fakeDb(counts: Record<string, number> = {}, failing: readonly string[] = [], gridFiles: Record<string, unknown[]> = {}) {
   const calls: Array<{ name: string; filter: unknown }> = [];
   const db = {
     collection: (name: string) => ({
@@ -34,6 +34,7 @@ function fakeDb(counts: Record<string, number> = {}, failing: readonly string[] 
         if (failing.includes(name)) throw new Error(`boom ${name}`);
         return { deletedCount: counts[name] ?? 0 };
       }),
+      find: vi.fn(() => ({ toArray: async () => (gridFiles[name] ?? []) as unknown[] })),
     }),
   };
   return { db, calls };
@@ -74,8 +75,9 @@ describe('eraseUserData', () => {
   it('deletes only this user\'s documents from every registered collection', async () => {
     const { db, calls } = fakeDb();
     await eraseUserData(db as never, 'user_123');
-    expect(calls.map((c) => c.name).sort()).toEqual([...ERASABLE_COLLECTIONS].sort());
-    for (const call of calls) expect(call.filter).toEqual({ userId: 'user_123' });
+    const perUser = calls.filter((c) => !c.name.startsWith('mitraFiles.'));
+    expect(perUser.map((c) => c.name).sort()).toEqual([...ERASABLE_COLLECTIONS].sort());
+    for (const call of perUser) expect(call.filter).toEqual({ userId: 'user_123' });
   });
 
   it('reports counts per collection and a total, and nothing else', async () => {
@@ -99,12 +101,39 @@ describe('eraseUserData', () => {
     const err = await eraseUserData(db as never, 'user_123').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ErasureIncompleteError);
     expect([...(err as ErasureIncompleteError).failed].sort()).toEqual(['alerts', 'userNotes']);
-    expect(calls.map((c) => c.name).sort()).toEqual([...ERASABLE_COLLECTIONS].sort()); // every one was still attempted
+    expect(calls.filter((c) => !c.name.startsWith('mitraFiles.')).map((c) => c.name).sort()).toEqual([...ERASABLE_COLLECTIONS].sort()); // every one was still attempted
   });
 
   it('is safe to run twice (a retry after a partial failure deletes the rest)', async () => {
     const { db } = fakeDb();
     await eraseUserData(db as never, 'user_123');
     await expect(eraseUserData(db as never, 'user_123')).resolves.toMatchObject({ total: 0 });
+  });
+});
+
+describe('uploaded chat files (GridFS bucket mitraFiles)', () => {
+  const ids = [{ _id: 'f1' }, { _id: 'f2' }];
+
+  it('deletes the user\'s file chunks and file records, and counts them', async () => {
+    const { db, calls } = fakeDb({ 'mitraFiles.files': 2 }, [], { 'mitraFiles.files': ids });
+    const report = await eraseUserData(db as never, 'user_123');
+    const chunks = calls.find((c) => c.name === 'mitraFiles.chunks');
+    const files = calls.find((c) => c.name === 'mitraFiles.files');
+    expect(chunks?.filter).toEqual({ files_id: { $in: ['f1', 'f2'] } });
+    expect(files?.filter).toEqual({ _id: { $in: ['f1', 'f2'] } });
+    expect(report.collections['mitraFiles.files']).toBe(2);
+  });
+
+  it('touches nothing when the user has no files', async () => {
+    const { db, calls } = fakeDb();
+    await eraseUserData(db as never, 'user_123');
+    expect(calls.some((c) => c.name.startsWith('mitraFiles.'))).toBe(false);
+  });
+
+  it('reports the bucket as failed (so the deletion is retried) when its chunks cannot be removed', async () => {
+    const { db } = fakeDb({}, ['mitraFiles.chunks'], { 'mitraFiles.files': ids });
+    const err = await eraseUserData(db as never, 'user_123').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ErasureIncompleteError);
+    expect((err as ErasureIncompleteError).failed).toEqual(['mitraFiles.files']);
   });
 });

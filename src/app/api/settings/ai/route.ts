@@ -60,11 +60,20 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: false, error: check.error }, { status: 400 });
   }
 
-  const existing = await listUserAiKeys(userId).catch(() => []);
-  const matching = existing.find((k) => k.provider === provider);
-  const saved = matching
-    ? await updateUserAiKey(userId, matching.id, { apiKey, model: model ?? null, isEnabled: true })
-    : await addUserAiKey(userId, { provider, apiKey, model: model ?? null });
+  // A failed list must not read as "no keys yet": that would add a duplicate for the same provider.
+  let saved: UserAiKeyView | null;
+  try {
+    const existing = await listUserAiKeys(userId);
+    const matching = existing.find((k) => k.provider === provider);
+    saved = matching
+      ? await updateUserAiKey(userId, matching.id, { apiKey, model: model ?? null, isEnabled: true })
+      : await addUserAiKey(userId, { provider, apiKey, model: model ?? null });
+  } catch (err) {
+    return NextResponse.json(
+      { success: false, error: err instanceof Error ? err.message : 'Could not save the key.' },
+      { status: 400 }
+    );
+  }
   const view = saved ? toLegacyView(saved) : null;
   return NextResponse.json({ success: true, data: view });
 }

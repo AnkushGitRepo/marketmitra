@@ -104,6 +104,21 @@ describe('classifyProviderFailure', () => {
     expect(classifyProviderFailure({ statusCode: 401, message: 'Invalid API key' })).toBe('invalid_key');
     expect(classifyProviderFailure({ statusCode: 404, message: 'Model not found' })).toBe('model_unavailable');
   });
+
+  it('does not mark a key invalid because a request id or count contains 401 or 403', () => {
+    expect(classifyProviderFailure({ statusCode: 500, message: 'Internal error, request req_4031 failed after 1403 tokens' })).toBe('other');
+    expect(classifyProviderFailure('upstream failure id 2401abc')).toBe('other');
+  });
+
+  it('treats a model-scoped permission error as an unavailable model, not a bad key', () => {
+    expect(classifyProviderFailure({ statusCode: 403, message: 'Permission denied: you cannot use this model on your tier' })).toBe('model_unavailable');
+    expect(classifyProviderFailure({ statusCode: 403, message: 'Forbidden' })).toBe('invalid_key');
+  });
+
+  it('still reads the text when there is no status code', () => {
+    expect(classifyProviderFailure(new Error('Incorrect API key provided'))).toBe('invalid_key');
+    expect(classifyProviderFailure('429 Too Many Requests')).toBe('rate_limit');
+  });
 });
 
 describe('buildAvailableModelGroups', () => {

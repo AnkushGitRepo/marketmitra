@@ -263,20 +263,27 @@ export type ProviderFailureKind = 'rate_limit' | 'invalid_key' | 'model_unavaila
 /** Classifies a provider error for automatic key cooldown & failover decisions. */
 export function classifyProviderFailure(err: unknown): ProviderFailureKind {
   const parts: string[] = [];
+  let status: number | null = null;
   if (typeof err === 'string') parts.push(err);
   else if (err && typeof err === 'object') {
     const e = err as Record<string, unknown>;
-    if (typeof e.statusCode === 'number') parts.push(`HTTP ${e.statusCode}`);
-    if (typeof e.status === 'number') parts.push(`HTTP ${e.status}`);
+    if (typeof e.statusCode === 'number') status = e.statusCode;
+    else if (typeof e.status === 'number') status = e.status;
     if (typeof e.message === 'string') parts.push(e.message);
     if (typeof e.responseBody === 'string') parts.push(e.responseBody);
   }
   const msg = parts.join(' | ');
-  if (/429|rate.?limit|quota|resource.?exhausted|too many requests/i.test(msg)) return 'rate_limit';
-  if (/401|403|api[_ ]?key|unauthor|invalid.*credential|api key not valid|permission/i.test(msg)) {
-    return 'invalid_key';
-  }
-  if (/404|model.*not found|not_found|unsupported model/i.test(msg)) return 'model_unavailable';
+  const modelScoped = /\bmodel\b/i.test(msg);
+  // The status code is the reliable signal; the text is only used when there is none, with word
+  // boundaries so a request id or token count containing "403" cannot mark a good key invalid.
+  if (status === 429) return 'rate_limit';
+  if (status === 401) return 'invalid_key';
+  if (status === 403) return modelScoped ? 'model_unavailable' : 'invalid_key';
+  if (status === 404) return 'model_unavailable';
+  if (/\b429\b|rate.?limit|quota|resource.?exhausted|too many requests/i.test(msg)) return 'rate_limit';
+  if (/\b401\b|\b403\b|api[_ ]?key|unauthor|invalid.*credential|api key not valid/i.test(msg)) return 'invalid_key';
+  if (/permission/i.test(msg)) return modelScoped ? 'model_unavailable' : 'invalid_key';
+  if (/\b404\b|model.*not found|not_found|unsupported model/i.test(msg)) return 'model_unavailable';
   return 'other';
 }
 
