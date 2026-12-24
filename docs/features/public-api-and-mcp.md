@@ -180,9 +180,9 @@ sequenceDiagram
   F-->>T: typed result
   T-->>S: plain JSON object (note added for market data)
   alt success
-    S-->>A: content text (compact JSON) plus structuredContent; a batch is refused first (-32600)
+    S-->>A: content text (compact JSON) plus structuredContent, a batch is refused first (-32600)
   else tool threw
-    S-->>A: content "Error: <tool> could not complete ..." with isError true (detail written to the system log)
+    S-->>A: content "Error: (tool) could not complete ..." with isError true (detail written to the system log)
   end
   R-->>A: HTTP 200 for a JSON-RPC response, with RateLimit-* headers when a limit applied
 ```
@@ -202,7 +202,7 @@ sequenceDiagram
   participant DB as MongoDB apiTokens
 
   C->>P: GET or POST /api/... with bearer
-  P->>P: isCrossSiteWrite (browser-only check; a script sends no Origin)
+  P->>P: isCrossSiteWrite (browser-only check, a script sends no Origin)
   P->>P: isHosted()? no: NextResponse.next(), the PAT gate is never reached
   P->>PAT: checkPatRequest(method, path, authorization)
   PAT->>PAT: parseBearer: regex mm_pat_[rw]_43 chars. No match: kind none, pass to Clerk
@@ -210,7 +210,7 @@ sequenceDiagram
     PAT-->>P: deny 403 "Access tokens only work on /api endpoints"
     P-->>C: 403 {success:false, error}
   end
-  PAT->>PAT: normalise path (decode once, lower-case, collapse slashes); fail closed
+  PAT->>PAT: normalise path (decode once, lower-case, collapse slashes), fail closed
   alt path is settings, cron, advisor or system
     PAT-->>P: deny 403 "not available to access tokens"
     P-->>C: 403
@@ -220,17 +220,17 @@ sequenceDiagram
     PAT-->>P: deny 403 "This token is read-only"
     P-->>C: 403
   end
-  PAT-->>P: allow, rateKey pat:<first 16 hex of SHA-256>
+  PAT-->>P: allow, rateKey pat:(first 16 hex of SHA-256)
   P->>CL: hostedProxy (Clerk middleware)
   alt default-tier route (not mcp, insights, ai, cron)
     CL->>RL: checkRateLimit(ip, default, ipAtAuthedRate) (guard before any lookup)
     RL-->>CL: ok or 429
-    CL->>RL: checkRateLimit(default, userId = pat:<hash prefix>)
+    CL->>RL: checkRateLimit(default, userId = pat:(hash prefix))
     RL-->>CL: ok or 429 with RateLimit-* headers
   end
   CL->>Rt: forward
   Rt->>I: getCurrentUserId (route decides allowPat)
-  I->>DB: resolveToken (hash lookup; revoked, expired or unknown gives null)
+  I->>DB: resolveToken (hash lookup, revoked, expired or unknown gives null)
   DB-->>I: userId or none
   I->>I: isUserPaused? a paused account gives null
   alt userId is null
@@ -256,7 +256,7 @@ sequenceDiagram
 
   Dev->>Routes: add or change a route file and its exported methods
   Dev->>Spec: add the path, method, tags, security, responses by hand
-  Note over Dev,Spec: no generator writes the spec; it is maintained by hand
+  Note over Dev,Spec: no generator writes the spec, it is maintained by hand
   CI->>Test: run tests
   Test->>Spec: read paths
   Test->>Routes: walk every route.ts, map [id] to {id}

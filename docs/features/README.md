@@ -55,6 +55,8 @@ Every page uses these headings in this order, so a reader always knows where to 
 Diagrams are Mermaid, as in [`../mitra-harness.md`](../mitra-harness.md) and
 [`../wiki/Architecture.md`](../wiki/Architecture.md), so GitHub renders them.
 
+**Mermaid rule:** in a `sequenceDiagram`, never put a `;` or an `<angle>` placeholder in a message or note (the parser ends the statement or strips the tag); use a comma and round brackets. `src/lib/docs/featurePages.test.ts` enforces it.
+
 ## Status
 
 | # | Feature (from [`CODEMAP`](../CODEMAP.md)) | Page | Issue | Reviewed |

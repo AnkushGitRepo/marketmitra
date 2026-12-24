@@ -169,7 +169,7 @@ sequenceDiagram
   F->>S: get_news(symbols=None)
   S->>DB: MAX(published_at) over all rows
   alt newest row older than 30 min, or no rows
-    S->>R: fetch 4 broad feeds (sequential; httpx, 20 s timeout, 2 MB cap)
+    S->>R: fetch 4 broad feeds (sequential, httpx, 20 s timeout, 2 MB cap)
     S->>DB: ensure company master, read all names
     S->>S: VADER tone, tag symbols by name match
     S->>S: Gemini tones for new URLs (only if key and switch allow)
