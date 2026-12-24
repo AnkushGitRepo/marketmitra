@@ -15,10 +15,10 @@ beforeEach(() => {
 
 describe('updatePreferences', () => {
   it('writes only the patched fields, so two quick patches cannot overwrite each other', async () => {
-    await updatePreferences('u1', { chat: { sendOnEnter: false }, display: { maskValues: true } } as never);
+    await updatePreferences('u1', { chat: { sendOnEnter: false }, display: { hideValuesByDefault: true } } as never);
     const [, update, opts] = updateOne.mock.calls[0];
-    expect(Object.keys(update.$set).sort()).toEqual(['prefs.chat.sendOnEnter', 'prefs.display.maskValues', 'updatedAt'].sort());
-    expect(update.$set['prefs.display.maskValues']).toBe(true);
+    expect(Object.keys(update.$set).sort()).toEqual(['prefs.chat.sendOnEnter', 'prefs.display.hideValuesByDefault', 'updatedAt'].sort());
+    expect(update.$set['prefs.display.hideValuesByDefault']).toBe(true);
     expect(opts).toEqual({ upsert: true });
   });
 
