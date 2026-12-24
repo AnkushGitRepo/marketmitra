@@ -61,7 +61,7 @@ export default async function NewsPage() {
             headline keywords.
           </p>
           <p>
-            The Positive / Negative / Neutral badge is a rough <em>headline tone</em> read (VADER) of the wording. It is
+            The Positive / Negative / Neutral badge is a rough <em>headline tone</em> read of the wording, by a word-based score (VADER) or, where a Gemini re-read ran, by that model. It is
             not analysis and not a signal: a negative headline is not a call on the stock.
           </p>
         </InfoPopover>

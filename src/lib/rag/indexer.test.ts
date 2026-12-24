@@ -17,11 +17,13 @@ vi.mock('./embed', () => ({ embedBatch: (t: string[]) => embedBatch(t) }));
 
 const ensureChunksIndexes = vi.fn();
 const replaceSourceChunks = vi.fn();
+const sourceMatchesWindows = vi.fn<(s: string, t: string[]) => Promise<boolean>>();
 const deleteMany = vi.fn<(f: unknown) => Promise<{ deletedCount: number }>>();
 const findOne = vi.fn<(q: unknown, o?: unknown) => Promise<unknown>>();
 vi.mock('./chunks', () => ({
   ensureChunksIndexes: () => ensureChunksIndexes(),
   replaceSourceChunks: (...a: unknown[]) => replaceSourceChunks(...a),
+  sourceMatchesWindows: (s: string, t: string[]) => sourceMatchesWindows(s, t),
   chunksCollection: async () => ({ deleteMany, findOne }),
 }));
 
@@ -61,6 +63,8 @@ beforeEach(() => {
   ensureChunksIndexes.mockResolvedValue({ vectorIndex: 'exists' });
   embedBatch.mockImplementation(async (texts) => texts.map(() => [0.1, 0.2, 0.3]));
   replaceSourceChunks.mockResolvedValue({ changed: true, written: 1, pruned: 0 });
+  sourceMatchesWindows.mockReset();
+  sourceMatchesWindows.mockResolvedValue(false);
   deleteMany.mockResolvedValue({ deletedCount: 0 });
   findOne.mockResolvedValue(null);
   getDocuments.mockResolvedValue([]); // no filings unless a test opts in
@@ -92,6 +96,14 @@ describe('indexCorpus', () => {
     getNews.mockResolvedValue({ items: [], next_cursor: null });
     await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
     expect(getNews).toHaveBeenCalledWith(expect.objectContaining({ includeRegulatory: true }));
+  });
+
+  it('does not embed a source whose stored windows already match', async () => {
+    sourceMatchesWindows.mockResolvedValue(true);
+    const res = await indexTextDocument('s', { docType: 'news', userId: null, symbol: 'X' }, 'some text');
+    expect(res.changed).toBe(false);
+    expect(embedBatch).not.toHaveBeenCalled();
+    expect(replaceSourceChunks).not.toHaveBeenCalled();
   });
 
   it('ensures indexes, indexes each news item, and reports counts', async () => {

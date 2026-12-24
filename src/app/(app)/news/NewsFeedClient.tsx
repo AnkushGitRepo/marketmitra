@@ -37,7 +37,7 @@ async function fetchPage(view: NewsView, symbols: string[], cursor: string | nul
   if (view === 'holdings') params.set('symbols', symbols.join(','));
   if (cursor) params.set('cursor', cursor);
   const res = await fetch(`/api/news?${params.toString()}`, { cache: 'no-store' });
-  if (!res.ok) return { items: [], next_cursor: null };
+  if (!res.ok) throw new Error(`news ${res.status}`);  // an error is not an empty feed: the caller shows it and keeps its cursor
   return (await res.json()) as NewsPage;
 }
 
@@ -55,18 +55,25 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
 
   const held = useMemo(() => new Set(holdingSymbols.map((s) => s.toUpperCase())), [holdingSymbols]);
 
+  // Only the newest request may write: switching view while a page is loading must not append the old view's page.
+  const latestRequest = useRef(0);
+
   const load = useCallback(
-    async (nextView: NewsView, nextCursor: string | null, replace: boolean) => {
+    async (nextView: NewsView, nextCursor: string | null, replace: boolean): Promise<boolean> => {
+      const requestId = ++latestRequest.current;
       setLoading(true);
       setError(null);
       try {
         const page = await fetchPage(nextView, holdingSymbols, nextCursor);
+        if (requestId !== latestRequest.current) return false;
         setItems((prev) => (replace ? page.items : [...prev, ...page.items]));
         setCursor(page.next_cursor);
+        return true;
       } catch {
-        setError('Could not load the news. Try again in a moment.');
+        if (requestId === latestRequest.current) setError('Could not load the news. Try again in a moment.');
+        return false;
       } finally {
-        setLoading(false);
+        if (requestId === latestRequest.current) setLoading(false);
       }
     },
     [holdingSymbols]
@@ -91,7 +98,7 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
 
   const showMore = () => {
     if (hasMoreLoaded) setVisible((v) => v + REVEAL);
-    else void load(view, cursor, false).then(() => setVisible((v) => v + REVEAL));
+    else void load(view, cursor, false).then((ok) => { if (ok) setVisible((v) => v + REVEAL); });
   };
 
   const rescore = async () => {
@@ -130,13 +137,17 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
         </div>
       )}
 
+      {view === 'holdings' && holdingSymbols.length > 10 && (
+        <p className={styles.toneNote}>Showing news for your first 10 holdings.</p>
+      )}
+
       {error && (
         <p className={styles.error} role="alert">
           {error}
         </p>
       )}
 
-      {shown.length === 0 ? (
+      {shown.length === 0 && error ? null : shown.length === 0 ? (
         <p className={styles.empty}>
           {loading
             ? 'Loading…'
@@ -157,7 +168,7 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
 
       {(hasMoreLoaded || cursor) && (
         <button type="button" className={styles.loadMore} onClick={showMore} disabled={loading}>
-          {loading ? 'Loading…' : 'Load more'}
+          {loading ? 'Loading…' : error ? 'Try again' : 'Load more'}
         </button>
       )}
     </>

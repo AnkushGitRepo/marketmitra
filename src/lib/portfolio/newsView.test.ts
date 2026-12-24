@@ -36,7 +36,7 @@ describe('filters', () => {
     expect(filterNews(rows, 'all', 'TCS').map((r) => r.item.url)).toEqual(['b']);
   });
   it('counts', () => expect(newsFilterCounts(rows)).toEqual({ all: 2, high: 1, bullish: 1, bearish: 1 }));
-  it('labels', () => expect(sentimentLabel('positive', 'high')).toBe('Bullish · High impact'));
+  it('labels', () => expect(sentimentLabel('positive', 'high')).toBe('Positive · High impact'));
 });
 
 describe('holdingWeights', () => {

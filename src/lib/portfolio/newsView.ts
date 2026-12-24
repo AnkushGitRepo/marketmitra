@@ -68,7 +68,7 @@ export function newsFilterCounts(rows: readonly LinkedNews[]): Record<NewsFilter
   };
 }
 
-const TONE: Record<NewsSentiment, string> = { positive: 'Bullish', negative: 'Bearish', neutral: 'Neutral' };
+const TONE: Record<NewsSentiment, string> = { positive: 'Positive', negative: 'Negative', neutral: 'Neutral' };
 const IMPACT: Record<NewsImpact, string> = { high: 'High impact', material: 'Material', routine: 'Routine' };
 
 export const sentimentLabel = (sentiment: NewsSentiment, impact: NewsImpact): string => `${TONE[sentiment]} · ${IMPACT[impact]}`;

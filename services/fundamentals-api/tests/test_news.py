@@ -2,6 +2,8 @@
 fixture strings (it parses a string the same as a URL); no network, no DB.
 """
 
+from datetime import UTC, datetime, timedelta
+
 import feedparser
 import pytest
 from fastapi.testclient import TestClient
@@ -207,3 +209,57 @@ def test_news_route_leaves_regulator_notices_out_unless_asked(client, monkeypatc
     assert client.get("/news").status_code == 200
     assert client.get("/news?include_regulatory=true").status_code == 200
     assert seen == [False, True]
+
+
+# --- review fixes (#701) ----------------------------------------------------
+
+def _entry(**over):
+    base = {"title": "T", "link": "https://example.com/a", "summary": "s", "published_parsed": (2025, 1, 2, 3, 4, 5, 0, 0, 0)}
+    return feedparser.FeedParserDict({**base, **over})
+
+
+def test_entry_with_a_non_http_link_is_dropped():
+    assert news.entry_to_item(_entry(link="javascript:alert(1)"), "Src") is None
+    assert news.entry_to_item(_entry(link="data:text/html,x"), "Src") is None
+    assert news.entry_to_item(_entry(link="https://example.com/a"), "Src") is not None
+
+
+def test_a_future_published_date_is_clamped_to_now():
+    item = news.entry_to_item(_entry(published_parsed=(2099, 1, 1, 0, 0, 0, 0, 0, 0)), "Src")
+    assert item is not None
+    assert item["published_at"] <= datetime.now(tz=UTC)
+
+
+def test_feed_download_refuses_a_body_over_the_cap_and_a_bad_status():
+    import httpx
+
+    big = httpx.MockTransport(lambda _r: httpx.Response(200, content=b"x" * (news.MAX_FEED_BYTES + 1)))
+    with httpx.Client(transport=big) as client, pytest.raises(ValueError):
+        news.fetch_feed_bytes("https://example.com/feed", client=client)
+    forbidden = httpx.MockTransport(lambda _r: httpx.Response(403))
+    with httpx.Client(transport=forbidden) as client, pytest.raises(httpx.HTTPStatusError):
+        news.fetch_feed_bytes("https://example.com/feed", client=client)
+    ok = httpx.MockTransport(lambda _r: httpx.Response(200, content=b"<rss/>"))
+    with httpx.Client(transport=ok) as client:
+        assert news.fetch_feed_bytes("https://example.com/feed", client=client) == b"<rss/>"
+
+
+def test_a_refresh_is_not_retried_inside_its_cooldown_even_when_nothing_came_back():
+    news_service._attempts.clear()
+    now = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+    stale = datetime(2025, 1, 1, tzinfo=UTC)
+    assert news_service._should_refresh("sym:XYZ", stale, 60, now) is True
+    assert news_service._should_refresh("sym:XYZ", stale, 60, now + timedelta(minutes=5)) is False
+    assert news_service._should_refresh("sym:XYZ", stale, 60, now + timedelta(minutes=61)) is True
+    assert news_service._should_refresh("sym:NEW", None, 60, now) is True  # no rows at all: still tried once
+    assert news_service._should_refresh("sym:FRESH", now - timedelta(minutes=1), 60, now) is False
+
+
+def test_items_older_than_the_retention_window_are_not_stored():
+    now = datetime(2026, 1, 31, tzinfo=UTC)
+    items = [
+        {"url": "a", "published_at": now - timedelta(days=2)},
+        {"url": "b", "published_at": now - timedelta(days=45)},
+    ]
+    kept = news_service._within_retention(items, now, 30)
+    assert [i["url"] for i in kept] == ["a"]

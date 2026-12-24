@@ -56,15 +56,40 @@ async def _newest_published(session: AsyncSession, symbol: str | None) -> dateti
     stmt = select(func.max(NewsItemORM.published_at))
     if symbol is not None:
         stmt = stmt.join(NewsItemSymbolORM).where(NewsItemSymbolORM.symbol == symbol)
+    else:  # the broad stream's own freshness: not per-company Google items or regulator notices
+        stmt = stmt.where(NewsItemORM.source.in_([label for label, _ in ingest.BROAD_FEEDS]))
     return await session.scalar(stmt)
 
 
-def _is_stale(newest: datetime | None, ttl_minutes: int) -> bool:
+# When a refresh was last tried, per key ("broad" or "sym:<SYMBOL>"), in this process. A refresh that found nothing (a
+# quiet stock, a blocked source) leaves no newer row, so without this every read would run it again.
+_attempts: dict[str, datetime] = {}
+
+
+def _should_refresh(key: str, newest: datetime | None, ttl_minutes: int, now: datetime | None = None) -> bool:
+    """True when `key` is stale and has not been tried within the TTL; records the attempt."""
+    now = now or datetime.now(UTC)
+    if not _is_stale(newest, ttl_minutes, now):
+        return False
+    last = _attempts.get(key)
+    if last is not None and now - last < timedelta(minutes=ttl_minutes):
+        return False
+    _attempts[key] = now
+    return True
+
+
+def _within_retention(items: list[dict], now: datetime, retention_days: int) -> list[dict]:
+    """Items newer than the retention window: an older one would be stored, pruned and stored again as "new"."""
+    cutoff = now - timedelta(days=retention_days)
+    return [i for i in items if i["published_at"] >= cutoff]
+
+
+def _is_stale(newest: datetime | None, ttl_minutes: int, now: datetime | None = None) -> bool:
     if newest is None:
         return True
     if newest.tzinfo is None:
         newest = newest.replace(tzinfo=UTC)
-    return datetime.now(UTC) - newest > timedelta(minutes=ttl_minutes)
+    return (now or datetime.now(UTC)) - newest > timedelta(minutes=ttl_minutes)
 
 
 # --- persistence ---------------------------------------------------------
@@ -155,7 +180,7 @@ async def _refresh_symbol(session: AsyncSession, symbol: str) -> None:
     )
     if not name:
         return
-    items = await ingest.fetch_symbol_items(name)
+    items = _within_retention(await ingest.fetch_symbol_items(name), datetime.now(UTC), _settings.news_retention_days)
     if items:
         items = await _with_decision_tones(session, items)
         await _store(session, items, symbols=[symbol])
@@ -179,14 +204,14 @@ async def get_news(
     if symbols:
         wanted = [s.strip().upper() for s in symbols if s.strip()][:_MAX_SYMBOLS_PER_READ]
         for sym in wanted:
-            if _is_stale(
-                await _newest_published(session, sym), _settings.news_symbol_cache_ttl_minutes
+            if _should_refresh(
+                f"sym:{sym}", await _newest_published(session, sym), _settings.news_symbol_cache_ttl_minutes
             ):
                 await _refresh_symbol(session, sym)
     else:
         wanted = None
-        if _is_stale(
-            await _newest_published(session, None), _settings.news_broad_cache_ttl_minutes
+        if _should_refresh(
+            "broad", await _newest_published(session, None), _settings.news_broad_cache_ttl_minutes
         ):
             await _refresh_broad(session)
 
