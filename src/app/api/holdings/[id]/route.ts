@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { deleteHolding, updateHolding } from '@/lib/holdings';
+import { holdingPriceSchema, holdingQuantitySchema } from '@/lib/holdingsSchema';
 import { resyncUserHoldings } from '@/lib/rag/userSync';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
 
 const updateHoldingSchema = z.object({
-  quantity: z.number().positive(),
-  avgPrice: z.number().positive(),
+  quantity: holdingQuantitySchema,
+  avgPrice: holdingPriceSchema,
   reason: z.string().trim().max(MAX_REASON).optional(),
   salePrice: z.number().positive().finite().optional(),
 });
@@ -22,7 +23,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await request.json().catch(() => null);
   const parsed = updateHoldingSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Check the holding and try again' }, { status: 422 });
   }
 
   const { reason, salePrice, ...input } = parsed.data;
