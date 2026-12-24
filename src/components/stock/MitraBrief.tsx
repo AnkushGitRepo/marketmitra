@@ -10,6 +10,7 @@ import { emphasizeNumbers } from '@/lib/stock/sensitivity';
 import type { StockSignals } from '@/lib/stock/signals';
 import { SensitivityCard } from './SensitivityCard';
 import { SignalMatrix } from './SignalMatrix';
+import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './MitraBrief.module.css';
 
 export interface BriefData {
@@ -137,10 +138,7 @@ export function MitraBrief({ symbol, hasKey, mode, initial, signals }: MitraBrie
               ))}
             </div>
           ) : !hasKey ? (
-            <p className={styles.muted}>
-              Add your AI provider key to get the written read. The numbers on the right need no
-              key. <Link href="/settings?tab=ai">Open Settings</Link>
-            </p>
+            <InlineKeySetup benefit="to get the written read. The numbers on the right need no key." />
           ) : !brief ? (
             <div className={styles.empty}>
               <p className={styles.muted}>

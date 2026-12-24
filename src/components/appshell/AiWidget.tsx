@@ -13,6 +13,7 @@ import { stageOf } from '@/lib/mitra-chat/toolActivity';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ImportPreviewCard } from './ImportPreviewCard';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
+import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './AiWidget.module.css';
 
 const ACCEPTED_IMPORT_TYPES =
@@ -331,10 +332,9 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
         ))}
 
         {keyState === 'absent' && (
-          <p className={styles.keyHint}>
-            Mitra needs your AI provider key. <Link href="/settings">Add it in Settings</Link> — it
-            stays on this deployment and nothing is charged by MarketMitra.
-          </p>
+          <div className={styles.keyHint}>
+            <InlineKeySetup benefit="so Mitra can answer. It stays on this deployment and MarketMitra charges nothing." />
+          </div>
         )}
 
         <div className={styles.composer}>
