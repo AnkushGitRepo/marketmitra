@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mitra's chat can no longer read the operator routes under `/api/system` (user list with emails, costs, email status) when an admin is signed in. (#725)
+- The MCP endpoint refuses JSON-RPC batches, so one request is one call under the rate limit; its symbol inputs are checked like the REST routes (no path characters, at most 25 quotes and 10 news symbols), tool errors no longer echo internal text, and every tool is marked read-only with compact output. (#725)
+- The API reference shows `Authorization: Bearer $MARKETMITRA_TOKEN` in its code samples for signed-in endpoints a token can call, and no longer treats three unauthenticated stock routes as signed-in. (#725)
 - Quick changes in Settings no longer undo or overwrite each other, and a brief database hiccup can no longer reset your saved preferences to the defaults. (#720)
 - Deleting your account now also deletes the files you uploaded to Mitra chats. (#720)
 - A working AI key is no longer switched off because an error message happened to contain "401", "403" or "invalid", and saving an AI key through the older route no longer adds a duplicate or fails with a server error. (#720)

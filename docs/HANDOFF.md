@@ -5,7 +5,7 @@
 > fell into. Rules and workflow live in [`AGENTS.md`](../AGENTS.md); this file is the *state*.
 > **Keep the "Start here" block current** — update it at the end of every feature and session (see AGENTS.md).
 
-## Start here: progress and how we work (updated 2026-12-25)
+## Start here: progress and how we work (updated 2026-12-25, after feature 11)
 
 > **Where we are.** The maintainer's standing instruction is the *feature documentation and review
 > programme*: go through the product one feature at a time, write a professional page for it with
@@ -16,13 +16,14 @@
 
 **Done (merged, one PR each):** 1 Alerts and notifications · 2 Auth and hosted gate · 3 Portfolio and import ·
 4 Screener · 5 Mutual funds · 6 IPO tracker · 7 News and sentiment (#701) · 8 Stock page and brief (#707) ·
-9 Dashboard home (#714) · 10 Settings, tokens and AI key (#720). Each page lives in `docs/features/`.
-**In progress:** 11 Public API and MCP (#725, branch `docs/725-public-api-mcp-feature-docs`).
+9 Dashboard home (#714) · 10 Settings, tokens and AI key (#720) · 11 Public API and MCP (#725, in the PR that carries this edit). Each page lives in `docs/features/`.
+**In progress:** none once the PR for 11 is merged; start 12.
 **Left, in this order (the maintainer may change it):** 12 System status · 13 Account lifecycle · 14 Research ·
 15 Analyst desk · 16 Mitra chat (split into sub-pages) · 17 Mitra Advisor. After that: work through the follow-up
 issues the reviews filed (open ones carry the milestone; the newest are #702 to #705, #708 to #712, #715 to #718,
-#721 to #723) in priority order, security first (#721 holds encryption-key rotation, the token allow-list and
-account-deletion re-verification).
+#721 to #723, #726 to #728) in priority order, security first (#721 holds encryption-key rotation, the token
+allow-list and account-deletion re-verification; #726 holds the AI-route token policy, the Mitra platform-catalog
+allow-list and the rate-limiter gaps).
 
 **How each feature is done (the loop, in short):** issue (labels `documentation`, `area: docs`, an area, the
 milestone, assignee AnkushGitRepo) → branch `docs/<issue#>-<slug>` → the doc-updater agent writes the page while
