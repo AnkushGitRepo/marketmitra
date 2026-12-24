@@ -58,9 +58,11 @@ export async function getQuotes(symbols: string[]): Promise<Quote[]> {
     .filter((q): q is Quote => q !== null);
 }
 
+/** One batched quote request for the whole fixed list (not one request per symbol), with the list's own display names. */
 export async function getWatchlistQuotes(): Promise<Quote[]> {
-  const quotes = await Promise.all(WATCHLIST.map((w) => getQuote(w.symbol, w.name)));
-  return quotes.filter((q): q is Quote => q !== null);
+  const quotes = await getQuotes(WATCHLIST.map((w) => w.symbol));
+  const names = new Map(WATCHLIST.map((w) => [w.symbol.toUpperCase(), w.name]));
+  return quotes.map((q) => ({ ...q, name: names.get(q.symbol.toUpperCase()) ?? q.name }));
 }
 
 // Top movers are drawn only from the fixed large-cap WATCHLIST, so an SME stock can never appear in
