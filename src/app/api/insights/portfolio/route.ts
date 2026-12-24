@@ -62,7 +62,7 @@ async function handlePOST(request: Request) {
     ttlMs: TTL_MS,
     force,
     generate: async () => {
-      const out = await generateStructuredBrief({ aiConfig, system: DASHBOARD_BRIEF_SYSTEM, prompt: buildDashboardBriefPrompt(facts), spec: DASHBOARD_SPEC });
+      const out = await generateStructuredBrief({ aiConfig, system: DASHBOARD_BRIEF_SYSTEM, prompt: buildDashboardBriefPrompt(facts), spec: DASHBOARD_SPEC, allowedTickers: new Set(holdings.map((h) => h.symbol.toUpperCase())) });
       return 'error' in out ? out : { content: out.content, model: out.model };
     },
   });

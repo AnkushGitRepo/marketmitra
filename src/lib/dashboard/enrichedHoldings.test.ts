@@ -9,7 +9,7 @@ vi.mock('@/lib/holdings', () => ({
 }));
 vi.mock('./fundamentalsApi', () => ({
   getCompany: async () => ({ name: 'Tata Consultancy', sector: 'IT' }),
-  getQuotes: async () => [{ symbol: 'TCS', price: '110', prev_close: '100', change_pct: '10', week52_low: null, week52_high: null }],
+  getQuotes: async () => [{ symbol: 'TCS', price: '110', prev_close: '100', change_pct: '9.5', week52_low: null, week52_high: null }],
 }));
 
 const { loadEnrichedHoldings, getEnrichedHoldings } = await import('./enrichedHoldings');
@@ -21,7 +21,7 @@ beforeEach(() => {
 describe('loadEnrichedHoldings', () => {
   it('merges a quote and a company into each holding', async () => {
     const rows = await loadEnrichedHoldings('u');
-    expect(rows?.[0]).toMatchObject({ symbol: 'TCS', name: 'Tata Consultancy', ltp: 110, dayChange: 10 });
+    expect(rows?.[0]).toMatchObject({ symbol: 'TCS', name: 'Tata Consultancy', ltp: 110, dayChange: 10, dayChangePct: 10 });
   });
 
   it('answers null, not an empty list, when the holdings cannot be read, so a page can say so', async () => {

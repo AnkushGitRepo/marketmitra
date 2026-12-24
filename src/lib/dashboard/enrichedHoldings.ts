@@ -42,7 +42,8 @@ export async function loadEnrichedHoldings(userId: string): Promise<EnrichedHold
       sector: company?.sector ?? null,
       ltp: price,
       dayChange: price != null && prevClose != null ? price - prevClose : null,
-      dayChangePct: quote?.change_pct != null ? Number(quote.change_pct) : null,
+      // From the same two numbers as dayChange, so the amount and the percentage cannot disagree.
+      dayChangePct: price != null && prevClose != null && prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : null,
       week52Low: quote?.week52_low != null ? Number(quote.week52_low) : null,
       week52High: quote?.week52_high != null ? Number(quote.week52_high) : null,
     };
