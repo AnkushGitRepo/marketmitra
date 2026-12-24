@@ -462,3 +462,5 @@ Smoke 6/6 passed on deploy. None of the items below has been checked on producti
 - [ ] "What it knows": add, edit and remove one fact, then delete the test fact; an edited fact stays marked as yours after the next check.
 - [ ] 🔒 `ALERT_EMAIL_FROM` set to a valid sender, then Send test email from the desk and from `/system/emails?id=morning-brief`: the email arrives in the designed layout with a working button to `/agents`.
 
+- [ ] `/system/users` as an admin on production (after a deploy): the four headline numbers load; Total matches the Clerk dashboard; "Joined today" matches people who signed up since midnight India time; "With an AI key" is at least the number of people you know have a key (it counts the older settings key too); Download CSV opens in a spreadsheet with one row per user and no note, chat or key text.
+- [ ] `/system/users` as a non-admin signed in on production returns a 404 page, and `GET /api/system/users` answers 403.
