@@ -20,6 +20,7 @@ vi.mock('@/lib/dashboard/fundamentalsApi', () => fApi);
 vi.mock('@/lib/dashboard/newsApi', () => newsApi);
 vi.mock('@/lib/dashboard/iposApi', () => iposApi);
 vi.mock('@/lib/dashboard/screener', () => screenerApi);
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => undefined) }));
 
 const { tools, toolNames } = await import('./tools');
 
@@ -363,5 +364,44 @@ describe('validate_ipo_metrics', () => {
     expect(out.subscription.status).toBe('corrupted_total');
     expect(out.subscription.reportable_total).toBeNull();
     expect(out.valuation.price_to_sales).toBeCloseTo(5.39, 2);
+  });
+});
+
+describe('symbol inputs cannot change a path or flood the upstream (#725)', () => {
+  const parse = (name: string, input: unknown) => (tool(name).config.inputSchema as import('zod').ZodTypeAny).safeParse(input);
+
+  it('rejects path-changing symbols for company, price and news tools', () => {
+    for (const bad of ['../openapi.json', 'A/B', 'A?x=1', 'A#b', 'A%2fB', 'A'.repeat(31)]) {
+      expect(parse('get_company_fundamentals', { symbol: bad }).success, bad).toBe(false);
+      expect(parse('get_price_history', { symbol: bad, period: '1y' }).success, bad).toBe(false);
+      expect(parse('get_news', { symbols: [bad] }).success, bad).toBe(false);
+      expect(parse('get_quote', { symbols: [bad] }).success, bad).toBe(false);
+    }
+  });
+
+  it('still accepts real symbols, ampersands and index names with a space in quotes', () => {
+    expect(parse('get_company_fundamentals', { symbol: 'M&M' }).success).toBe(true);
+    expect(parse('get_news', { symbols: ['RELIANCE', 'bajaj-auto'] }).success).toBe(true);
+    expect(parse('get_quote', { symbols: ['TCS', 'NIFTY 50', 'NIFTY BANK'] }).success).toBe(true);
+  });
+
+  it('caps news symbols at 10 like the REST route, and quotes at 25', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `S${i}`);
+    expect(parse('get_news', { symbols: many(11) }).success).toBe(false);
+    expect(parse('get_news', { symbols: many(10) }).success).toBe(true);
+    expect(parse('get_quote', { symbols: many(26) }).success).toBe(false);
+    expect(parse('get_quote', { symbols: many(25) }).success).toBe(true);
+  });
+});
+
+describe('tool errors do not echo internal text to anonymous callers', () => {
+  it('returns a generic message when a tool throws', async () => {
+    const { registerMarketMitraTools } = await import('./server');
+    const handlers: Record<string, (a: unknown) => Promise<{ isError?: boolean; content: Array<{ text: string }> }>> = {};
+    registerMarketMitraTools({ registerTool: (n: string, _c: unknown, h: never) => { handlers[n] = h; } } as never);
+    fApi.getQuotes.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:8420'));
+    const out = await handlers.get_quote({ symbols: ['TCS'] });
+    expect(out.isError).toBe(true);
+    expect(out.content[0].text).not.toContain('10.0.0.5');
   });
 });

@@ -3,6 +3,7 @@
 // the MCP SDK, and separate from the route so `registerMarketMitraTools` can
 // be exercised against a fake server in tests.
 
+import { logEvent } from '@/lib/system/eventLog';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { tools } from './tools';
 
@@ -26,9 +27,15 @@ export function registerMarketMitraTools(server: McpServer): void {
           structuredContent: data as Record<string, unknown>,
         };
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'tool execution failed';
+        // Anonymous callers get a generic line; the detail (hosts, driver text) goes to the system log only.
+        await logEvent({
+          level: 'warn',
+          source: 'mcp',
+          message: `Tool ${tool.name} failed`,
+          meta: { error: err instanceof Error ? err.message.slice(0, 300) : 'unknown' },
+        }).catch(() => undefined);
         return {
-          content: [{ type: 'text' as const, text: `Error: ${message}` }],
+          content: [{ type: 'text' as const, text: `Error: ${tool.name} could not complete. Check the arguments and try again.` }],
           isError: true,
         };
       }

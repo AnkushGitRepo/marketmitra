@@ -13,6 +13,7 @@
 // settings tools in v1 — those need an MCP auth design first.
 
 import { z } from 'zod';
+import { parseTicker } from '@/lib/stock/ticker';
 import {
   getPrices,
   getIndices,
@@ -35,12 +36,22 @@ import { validateIpoMetrics } from '@/lib/ipo/verifiedMetrics';
 /** Framing appended to any tool touching AI-adjacent / market-sentiment data. */
 const NOT_ADVICE = 'This is public reference data, not investment advice.';
 
+/** One NSE symbol, as strict as the REST routes (`parseTicker`): nothing that could change a URL path or fan out upstream. */
 const SYMBOL = z
   .string()
   .trim()
-  .min(1)
-  .max(30)
+  .refine((s) => parseTicker(s) !== null, 'Not a valid NSE symbol (letters, digits and & . _ - only, up to 20 characters).')
   .describe('NSE trading symbol, e.g. "RELIANCE" or "TCS". Case-insensitive.');
+
+/** A symbol or a tracked index name such as "NIFTY 50" (a space is allowed); still no path characters. */
+const QUOTE_NAME = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9&._ -]{1,30}$/, 'Not a valid symbol or index name.')
+  .describe('NSE trading symbol or tracked index name.');
+
+const MAX_QUOTE_SYMBOLS = 25;
+const MAX_NEWS_SYMBOLS = 10;
 
 const PRICE_PERIODS = ['1mo', '6mo', '1y', '5y'] as const;
 const IPO_STATUSES = ['upcoming', 'open', 'closed', 'listed'] as const;
@@ -80,10 +91,10 @@ const getQuoteTool = defineTool({
       'Batched near-real-time quote for one or more NSE symbols (and tracked index names): last price, previous close, day change %, 52-week high/low. Unknown symbols are dropped, never faked. Each row carries `source_tier`. Prices can be delayed and are not for execution.',
     inputSchema: z.object({
       symbols: z
-        .array(SYMBOL)
+        .array(QUOTE_NAME)
         .min(1)
-        .max(50)
-        .describe('1–50 NSE symbols, or tracked index names like "NIFTY 50".'),
+        .max(MAX_QUOTE_SYMBOLS)
+        .describe(`1–${MAX_QUOTE_SYMBOLS} NSE symbols, or tracked index names like "NIFTY 50".`),
     }),
   },
   run: async ({ symbols }) => {
@@ -147,9 +158,9 @@ const getNewsTool = defineTool({
     inputSchema: z.object({
       symbols: z
         .array(SYMBOL)
-        .max(20)
+        .max(MAX_NEWS_SYMBOLS)
         .optional()
-        .describe('Optional: up to 20 NSE symbols to filter news by. Omit for the broad stream.'),
+        .describe(`Optional: up to ${MAX_NEWS_SYMBOLS} NSE symbols to filter news by. Omit for the broad stream.`),
       limit: z
         .number()
         .int()
