@@ -54,13 +54,24 @@ const collection = async () => (await db()).collection<ControlsDoc>('costControl
 
 export async function getControls(): Promise<Controls> {
   const doc = await (await collection()).findOne({ _id: 'controls' });
-  const parsed = controlsSchema.safeParse(doc);
+  // A document written field by field (see updateControls) may lack whole groups; those take their defaults.
+  const group = (value: unknown): object => (value && typeof value === 'object' ? value : {});
+  const filled = doc
+    ? { stopped: { ...DEFAULT_CONTROLS.stopped, ...group(doc.stopped) }, limits: { ...DEFAULT_CONTROLS.limits, ...group(doc.limits) }, rates: { ...DEFAULT_CONTROLS.rates, ...group(doc.rates) } }
+    : DEFAULT_CONTROLS;
+  const parsed = controlsSchema.safeParse(filled);
   if (doc && !parsed.success) throw new Error('The stored cost controls are not readable.');
   return parsed.success ? parsed.data : DEFAULT_CONTROLS;
 }
 
 export async function updateControls(patch: ControlsPatch): Promise<Controls> {
-  const next = mergeControls(await getControls(), patch);
-  await (await collection()).updateOne({ _id: 'controls' }, { $set: { ...next, updatedAt: new Date() } }, { upsert: true });
-  return next;
+  // Only the patched fields are written, as dotted paths: two operators saving at once cannot undo each other's switch,
+  // and a stored document that no longer parses can still be repaired from the console (#730).
+  const set: Record<string, unknown> = { updatedAt: new Date() };
+  for (const [group, fields] of Object.entries(patch)) {
+    for (const [name, value] of Object.entries(fields ?? {})) set[`${group}.${name}`] = value;
+  }
+  await (await collection()).updateOne({ _id: 'controls' }, { $set: set }, { upsert: true });
+  // A stored document that still does not parse after the repair falls back to the defaults plus this patch.
+  return getControls().catch(() => mergeControls(DEFAULT_CONTROLS, patch));
 }

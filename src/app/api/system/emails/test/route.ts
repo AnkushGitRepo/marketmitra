@@ -32,7 +32,7 @@ const err = (error: string, status: number) => NextResponse.json({ success: fals
 
 /** Operator-only: sends the chosen designed email (or all) to the caller's OWN address, subject-prefixed `[TEST]`. */
 export async function POST(request: Request) {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return err('Not authenticated', 401);
   if (!isAdminUser(userId)) return err('Forbidden', 403);
 
