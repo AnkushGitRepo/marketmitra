@@ -16,12 +16,13 @@ export interface EnrichedHolding extends Holding {
  * `ltp`/`dayChange*` are null when a live quote couldn't be fetched (both
  * sources offline, unrecognized symbol) — UI must show that honestly rather
  * than fall back to a stale end-of-day close or a fabricated price. */
-export async function getEnrichedHoldings(userId: string): Promise<EnrichedHolding[]> {
+/** The same as `getEnrichedHoldings`, but null (not an empty list) when the holdings could not be read, so a page can tell "no holdings" from "could not load them". */
+export async function loadEnrichedHoldings(userId: string): Promise<EnrichedHolding[] | null> {
   let holdings: Holding[];
   try {
     holdings = await listHoldings(userId);
   } catch {
-    return [];
+    return null;
   }
 
   const [companies, quotes] = await Promise.all([
@@ -46,4 +47,8 @@ export async function getEnrichedHoldings(userId: string): Promise<EnrichedHoldi
       week52High: quote?.week52_high != null ? Number(quote.week52_high) : null,
     };
   });
+}
+
+export async function getEnrichedHoldings(userId: string): Promise<EnrichedHolding[]> {
+  return (await loadEnrichedHoldings(userId)) ?? [];
 }

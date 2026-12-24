@@ -18,14 +18,17 @@ interface HeroPortfolioCardProps {
   readonly invested: number;
   readonly investedPriced?: number;
   readonly todayChange: number;
+  readonly todayKnown?: boolean;
+  /** Holdings with no price right now: left out of the value, so the card says so. */
+  readonly unpricedCount?: number;
   readonly history: Record<PricePeriod, RangeSeries>;
   readonly masked: boolean;
 }
 
 /** One card for the whole portfolio story: value, today's P&L, total return, and the chart with its timeframes. */
-export function HeroPortfolioCard({ totalValue, invested, investedPriced, todayChange, history, masked }: HeroPortfolioCardProps) {
+export function HeroPortfolioCard({ totalValue, invested, investedPriced, todayChange, todayKnown, unpricedCount = 0, history, masked }: HeroPortfolioCardProps) {
   const [range, setRange] = useState<HeroRange>('1y');
-  const metrics = computeHero({ totalValue, invested, investedPriced, todayChange });
+  const metrics = computeHero({ totalValue, invested, investedPriced, todayChange, todayKnown });
   const series = seriesForRange(history, range);
   const gapNote = historyGapNote(series.gaps);
 
@@ -39,7 +42,12 @@ export function HeroPortfolioCard({ totalValue, invested, investedPriced, todayC
               Invested <strong>{formatInr(invested, 0, masked)}</strong>
             </span>
           </div>
-          <p className={styles.value}>{formatInr(totalValue, 0, masked)}</p>
+          <p className={styles.value}>{unpricedCount > 0 && totalValue === 0 ? '—' : formatInr(totalValue, 0, masked)}</p>
+          {unpricedCount > 0 && (
+            <p className={styles.gapNote}>
+              {unpricedCount === 1 ? '1 holding has' : `${unpricedCount} holdings have`} no price right now and {unpricedCount === 1 ? 'is' : 'are'} left out of this value.
+            </p>
+          )}
           <div className={styles.badges}>
             <ReturnBadge label="Today" figure={metrics.today} masked={masked} />
             <ReturnBadge label="Total return" shortLabel="Total" figure={metrics.total} masked={masked} />

@@ -19,6 +19,8 @@ export interface PortfolioTotals {
   /** How many holdings have no price right now. */
   readonly unpricedCount: number;
   readonly todayChange: number;
+  /** False when a priced holding has no day change (or nothing is priced): `todayChange` is then not a real zero. */
+  readonly todayKnown: boolean;
 }
 
 export interface SectorWeight {
@@ -74,6 +76,7 @@ export function portfolioTotals(holdings: readonly HoldingLike[]): PortfolioTota
     investedPriced: priced(holdings).reduce((sum, h) => sum + cost(h), 0),
     unpricedCount: holdings.length - priced(holdings).length,
     todayChange: priced(holdings).reduce((sum, h) => sum + h.quantity * (h.dayChange ?? 0), 0),
+    todayKnown: priced(holdings).length > 0 && priced(holdings).every((h) => h.dayChange !== null),
   };
 }
 
