@@ -12052,6 +12052,63 @@
           }
         }
       }
+    },
+    "/api/system/users": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Who uses the app: joined, active, AI keys, feature use and a people table",
+        "description": "Admin session only (access tokens are refused); hosted only. Counts and dates derived from Clerk and data already stored, never content or key text. Cached for five minutes in memory. `format=csv` downloads the people table for all users; `refresh=1` skips the cache.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            },
+            "description": "csv returns the people table as a download."
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "1 skips the in-memory cache."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not an admin"
+          },
+          "404": {
+            "description": "Self-hosted install"
+          },
+          "503": {
+            "description": "Figures unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
     }
   }
 }
