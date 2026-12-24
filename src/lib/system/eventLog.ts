@@ -45,13 +45,27 @@ function toEvent(doc: SystemEventDoc): SystemEvent {
   };
 }
 
+let indexesReady: Promise<void> | null = null;
+
+/** Creates the indexes once per process; a failed attempt is retried on the next call. */
+function ensureIndexesOnce(): Promise<void> {
+  if (!indexesReady) {
+    indexesReady = ensureEventLogIndexes().catch((err: unknown) => {
+      indexesReady = null;
+      console.error('[eventLog] could not create the indexes', err instanceof Error ? err.message : 'unknown error');
+    });
+  }
+  return indexesReady;
+}
+
 async function collection() {
   const db = await getDb();
+  await ensureIndexesOnce();
   return db.collection<SystemEventDoc>('systemEvents');
 }
 
 export async function ensureEventLogIndexes(): Promise<void> {
-  const col = await collection();
+  const col = (await getDb()).collection<SystemEventDoc>('systemEvents');
   await col.createIndexes([
     { key: { ts: -1 }, name: 'ts_desc' },
     { key: { source: 1, ts: -1 }, name: 'source_ts' },
