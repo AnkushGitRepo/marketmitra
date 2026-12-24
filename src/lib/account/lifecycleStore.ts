@@ -43,6 +43,13 @@ export const mongoLifecycleStore: LifecycleStore = {
   async clear(userId) {
     await (await collection()).deleteOne({ _id: userId });
   },
+  async claimForPurge(userId, now) {
+    const res = await (await collection()).updateOne(
+      { _id: userId, status: 'pending_deletion', deleteAfter: { $lte: now } },
+      { $set: { forced: true } }
+    );
+    return res.matchedCount > 0;
+  },
   async listPurgeDue(now, limit) {
     const docs = await (await collection()).find({ status: 'pending_deletion', deleteAfter: { $lte: now } }).limit(limit).toArray();
     return docs.map(toState);

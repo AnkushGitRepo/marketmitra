@@ -24,6 +24,7 @@ function setup(hosted = true) {
       set: async (s) => void records.set(s.userId, s),
       clear: async (id) => void records.delete(id),
       listPurgeDue: async () => [],
+      claimForPurge: async () => false,
     },
     erase: async (id) => {
       erased.push(`data:${id}`);

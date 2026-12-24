@@ -18,6 +18,11 @@ export interface LifecycleStore {
   set(state: AccountLifecycle): Promise<void>;
   clear(userId: string): Promise<void>;
   listPurgeDue(now: Date, limit: number): Promise<AccountLifecycle[]>;
+  /**
+   * Atomically marks a due pending deletion as forced, so a reactivation arriving mid-erase can no longer cancel it.
+   * False when the record is gone (reactivated) or not due.
+   */
+  claimForPurge(userId: string, now: Date): Promise<boolean>;
 }
 
 export interface AccountDeps {
@@ -119,10 +124,11 @@ export async function applyAccountAction(deps: AccountDeps, userId: string, requ
     return { ok: true, status: 'active', daysUntilDeletion: null, deleteAfter: null };
   }
 
-  // Delete now: data first, then the sign-in. A failure queues a forced retry; it never strands a half-deleted account.
+  // Delete now: lock the account first (paused, not cancellable), then data, then the sign-in. A failure leaves the
+  // forced record in place for a retry; it never strands a half-deleted account.
+  await queueRetry(deps, userId);
   const outcome = await eraseEverything(deps, userId);
   if (!outcome.ok) {
-    await queueRetry(deps, userId);
     await deps.log({ level: 'warn', message: `Account deletion incomplete (${outcome.what}); a retry is queued.` });
     return { ok: false, httpStatus: 500, error: INCOMPLETE };
   }
@@ -159,11 +165,14 @@ export async function purgeDueAccounts(deps: AccountDeps, limit: number): Promis
   let purged = 0;
   let failed = 0;
   for (const record of due) {
-    // Re-read right before erasing: the user may have reactivated since the list was read.
-    if (!isPurgeDue(await deps.store.get(record.userId), deps.now())) continue;
+    // Claim it atomically right before erasing: a user who reactivated since the list was read is left alone, and one
+    // who reactivates after this point finds the deletion locked. A failed erase stays claimed, so it is retried.
+    if (!(await deps.store.claimForPurge(record.userId, deps.now()))) continue;
     const outcome = await eraseEverything(deps, record.userId);
     if (outcome.ok) {
-      await deps.store.clear(record.userId);
+      // A first purge leaves the one-hour "being deleted" marker; a retry or the sweep of that marker just removes it.
+      if (record.forced === true) await deps.store.clear(record.userId);
+      else await finishDeletion(deps, record.userId);
       purged += 1;
     } else {
       failed += 1;
