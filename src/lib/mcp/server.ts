@@ -14,16 +14,16 @@ export const MCP_SERVER_INFO = {
 
 /**
  * Register every MarketMitra tool on an MCP server instance. Each tool's
- * `run(args)` result is returned both as pretty-printed JSON text (broadest
+ * `run(args)` result is returned both as compact JSON text (broadest
  * client compatibility) and as `structuredContent` for clients that use it.
  */
 export function registerMarketMitraTools(server: McpServer): void {
   for (const tool of tools) {
-    server.registerTool(tool.name, tool.config, async (args: unknown) => {
+    server.registerTool(tool.name, { ...tool.config, annotations: { readOnlyHint: true, openWorldHint: true } }, async (args: unknown) => {
       try {
         const data = await tool.run(args as never);
         return {
-          content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
+          content: [{ type: 'text' as const, text: JSON.stringify(data) }],
           structuredContent: data as Record<string, unknown>,
         };
       } catch (err) {

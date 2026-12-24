@@ -55,6 +55,13 @@ describe('code samples use the real host', () => {
   });
 });
 
+describe('an operation with no security key is public', () => {
+  it('gets no auth in its samples', () => {
+    const op = { responses: { '200': { description: 'ok' } } } as unknown as Operation;
+    expect(curlSample('/api/stock/TCS/live', 'get', op, 'http://localhost:3000')).not.toMatch(/Bearer|cookie/);
+  });
+});
+
 describe('code samples for signed-in endpoints show the token form where a token works', () => {
   const host = 'http://localhost:3000';
   const signedIn = { responses: { '200': { description: 'ok' } }, security: [{ cookieAuth: [] }] } as unknown as Operation;

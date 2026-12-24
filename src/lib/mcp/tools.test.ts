@@ -405,3 +405,18 @@ describe('tool errors do not echo internal text to anonymous callers', () => {
     expect(out.content[0].text).not.toContain('10.0.0.5');
   });
 });
+
+describe('tool registration', () => {
+  it('marks every tool read-only and returns compact JSON, so clients can auto-approve and tokens are not wasted', async () => {
+    const { registerMarketMitraTools } = await import('./server');
+    const seen: Array<{ name: string; config: { annotations?: { readOnlyHint?: boolean } }; run: (a: unknown) => Promise<{ content: Array<{ text: string }> }> }> = [];
+    registerMarketMitraTools({
+      registerTool: (name: string, config: never, run: never) => { seen.push({ name, config, run }); },
+    } as never);
+    expect(seen.length).toBe(tools.length);
+    for (const t of seen) expect(t.config.annotations?.readOnlyHint, t.name).toBe(true);
+    fApi.getIndices.mockResolvedValue([{ name: 'NIFTY 50', price: 1 }]);
+    const out = await seen.find((t) => t.name === 'get_market_indices')!.run({});
+    expect(out.content[0].text).not.toContain('\n');
+  });
+});

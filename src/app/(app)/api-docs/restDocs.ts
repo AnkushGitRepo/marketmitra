@@ -67,8 +67,9 @@ export function tokenReachable(path: string): boolean {
   return !isPatBlockedPath(path);
 }
 
+/** No security requirement declared (the spec has no global one) means anyone can call it. */
 export function isPublic(op: Operation): boolean {
-  return Array.isArray(op.security) && op.security.length === 0;
+  return op.security === undefined || (Array.isArray(op.security) && op.security.length === 0);
 }
 
 export function paramType(schema: JsonSchema | undefined): string {
