@@ -59,7 +59,8 @@ Diagrams are Mermaid, as in [`../mitra-harness.md`](../mitra-harness.md) and
 
 | # | Feature (from [`CODEMAP`](../CODEMAP.md)) | Page | Issue | Reviewed |
 | --- | --- | --- | --- | --- |
-| 1 | Alerts + notifications | [alerts-and-notifications.md](./alerts-and-notifications.md) | [#656](https://github.com/AnkushGitRepo/marketmitra/issues/656) | 2026-12-24 (fixes in PR; follow-ups #657 to #662) |
+| 1 | Alerts + notifications | [alerts-and-notifications.md](./alerts-and-notifications.md) | [#656](https://github.com/AnkushGitRepo/marketmitra/issues/656) | 2026-12-24 (merged; follow-ups #657 to #662) |
+| 2 | Auth and hosted gate | [auth-and-hosted-gate.md](./auth-and-hosted-gate.md) | [#664](https://github.com/AnkushGitRepo/marketmitra/issues/664) | 2026-12-24 (in PR; follow-ups #665 to #672) |
 
 Planned order after feature 1 (revisable by the maintainer): Auth and hosted gate · Portfolio and
 import · Screener · Mutual funds · IPO tracker · News and sentiment · Stock page and brief ·
