@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from urllib.parse import quote_plus
 
 import feedparser
+import httpx
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
 logger = logging.getLogger("fundamentals.news")
@@ -94,11 +95,13 @@ def tag_symbols(text: str, name_index: list[tuple[str, re.Pattern[str]]]) -> lis
 
 
 def _published_at(entry: feedparser.FeedParserDict) -> datetime:
+    now = datetime.now(tz=UTC)
     for key in ("published_parsed", "updated_parsed"):
         parsed = entry.get(key)
         if parsed:
-            return datetime(*parsed[:6], tzinfo=UTC)
-    return datetime.now(tz=UTC)
+            # A feed with a bad clock must not pin its story to the top or make the feed look fresh for good.
+            return min(datetime(*parsed[:6], tzinfo=UTC), now)
+    return now
 
 
 def _clean_summary(raw: str | None) -> str | None:
@@ -123,6 +126,8 @@ def entry_to_item(entry: feedparser.FeedParserDict, source: str) -> dict | None:
     link = (entry.get("link") or "").strip()
     if not title or not link:
         return None
+    if not link.lower().startswith(("http://", "https://")):
+        return None  # the link is rendered as an href by API consumers: only web links
     summary = _clean_summary(entry.get("summary"))
     label, score = score_sentiment(f"{title}. {summary or ''}")
     return {
@@ -136,8 +141,35 @@ def entry_to_item(entry: feedparser.FeedParserDict, source: str) -> dict | None:
     }
 
 
+_USER_AGENT = "MarketMitra research agent (+https://github.com/AnkushGitRepo/marketmitra)"
+_FEED_TIMEOUT_SECONDS = 20.0
+MAX_FEED_BYTES = 2 * 1024 * 1024
+
+
+def fetch_feed_bytes(url: str, client: httpx.Client | None = None) -> bytes:
+    """One feed's body, downloaded with a timeout, an honest User-Agent, a status check and a size cap. feedparser's own
+    downloader has none of these, so a hung or blocking publisher stalled the request and a 403 looked like an empty
+    feed."""
+    owns = client is None
+    http = client or httpx.Client(
+        headers={"User-Agent": _USER_AGENT}, timeout=_FEED_TIMEOUT_SECONDS, follow_redirects=True
+    )
+    try:
+        with http.stream("GET", url) as response:
+            response.raise_for_status()
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                body.extend(chunk)
+                if len(body) > MAX_FEED_BYTES:
+                    raise ValueError(f"feed larger than {MAX_FEED_BYTES} bytes")
+            return bytes(body)
+    finally:
+        if owns:
+            http.close()
+
+
 def _parse(url: str) -> list[feedparser.FeedParserDict]:
-    return list(feedparser.parse(url).entries)
+    return list(feedparser.parse(fetch_feed_bytes(url)).entries)
 
 
 async def fetch_broad_items() -> list[dict]:
