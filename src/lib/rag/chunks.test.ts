@@ -37,7 +37,7 @@ vi.mock('@/lib/mongodb', () => ({
   getDb: async () => ({ collection: () => fakeCol }),
 }));
 
-const { chunkHash, replaceSourceChunks, deleteSourceChunks, deleteUserChunks, ensureChunksIndexes } =
+const { chunkHash, sourceMatchesWindows, replaceSourceChunks, deleteSourceChunks, deleteUserChunks, ensureChunksIndexes } =
   await import('./chunks');
 
 const meta = { docType: 'news' as const, userId: null, symbol: 'RELIANCE' };
@@ -54,6 +54,18 @@ describe('chunkHash', () => {
     expect(chunkHash('src', 0, 'hello worlds')).not.toBe(a);
     expect(chunkHash('src', 1, 'hello world')).not.toBe(a);
     expect(a).toHaveLength(32);
+  });
+});
+
+describe('sourceMatchesWindows', () => {
+  it('is true only when every stored window has the same hash, so an unchanged source is not embedded again', async () => {
+    const texts = ['alpha', 'beta'];
+    fakeCol = makeFakeCollection(texts.map((t, i) => ({ chunkIndex: i, hash: chunkHash('a', i, t) })));
+    expect(await sourceMatchesWindows('a', texts)).toBe(true);
+    expect(await sourceMatchesWindows('a', ['alpha', 'changed'])).toBe(false);
+    expect(await sourceMatchesWindows('a', ['alpha'])).toBe(false); // a window was dropped
+    fakeCol = makeFakeCollection([]);
+    expect(await sourceMatchesWindows('a', texts)).toBe(false);
   });
 });
 

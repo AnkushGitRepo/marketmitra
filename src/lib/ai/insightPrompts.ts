@@ -2,6 +2,7 @@
 // half lives in prompts.ts). Kept pure + separate so the exact input that
 // gets hashed for caching is easy to see.
 
+import { untrusted } from './untrusted';
 import type { CompanyOut, RatioOut } from '@/lib/dashboard/fundamentalsApi';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
@@ -15,7 +16,7 @@ const money = (n: number | null | undefined) => (n == null ? '—' : `₹${n.toL
  *  text stay in lockstep. */
 function groundingBlock(passages: GroundingPassage[] | undefined, heading: string): string {
   if (!passages || passages.length === 0) return '';
-  return `\n${heading}:\n${passages.map((p) => `- (${p.source}) ${p.text}`).join('\n')}`;
+  return `\n${heading}:\n${passages.map((p) => `- (${untrusted(p.source, 120)}) ${untrusted(p.text, 600)}`).join('\n')}`;
 }
 
 export interface StockInsightInput {
@@ -36,7 +37,7 @@ export function buildStockPrompt(i: StockInsightInput): string {
     .join('; ');
   const sh = i.shareholdingLatest.map((s) => `${s.category} ${s.percentage}%`).join(', ');
   const news = i.news.length
-    ? i.news.map((n) => `- [${n.sentiment}] ${n.title}`).join('\n')
+    ? i.news.map((n) => `- [${n.sentiment}] ${untrusted(n.title)}`).join('\n')
     : '(no recent headlines)';
 
   return [

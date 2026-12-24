@@ -67,6 +67,15 @@ export function chunkHash(source: string, chunkIndex: number, text: string): str
   return createHash('sha256').update(`${source} ${chunkIndex} ${text}`).digest('hex').slice(0, 32);
 }
 
+/** True when `source` already holds exactly these window texts (same hashes), so the caller can skip embedding them. */
+export async function sourceMatchesWindows(source: string, texts: readonly string[]): Promise<boolean> {
+  const col = await chunksCollection();
+  const existing = await col.find({ source }, { projection: { chunkIndex: 1, hash: 1, _id: 0 } }).toArray();
+  if (existing.length !== texts.length) return false;
+  const byIndex = new Map(existing.map((e) => [e.chunkIndex, e.hash]));
+  return texts.every((text, i) => byIndex.get(i) === chunkHash(source, i, text));
+}
+
 export interface ReplaceSourceResult {
   /** false when the stored windows already match (nothing written). */
   changed: boolean;

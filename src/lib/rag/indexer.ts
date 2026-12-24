@@ -12,6 +12,7 @@ import {
   chunksCollection,
   ensureChunksIndexes,
   replaceSourceChunks,
+  sourceMatchesWindows,
   type ChunkMeta,
   type EnsureIndexesResult,
 } from './chunks';
@@ -83,6 +84,11 @@ export async function indexTextDocument(
     // Nothing extractable — drop any stale chunks for this source.
     await replaceSourceChunks(source, meta, []);
     return { changed: false, windows: 0 };
+  }
+
+  // Embedding is the expensive part: an unchanged source (most news items on most runs) is skipped before it.
+  if (await sourceMatchesWindows(source, windows.map((w) => w.text))) {
+    return { changed: false, windows: windows.length };
   }
 
   const vectors: number[][] = [];

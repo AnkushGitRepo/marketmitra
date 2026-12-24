@@ -28,13 +28,14 @@ export interface NewsPage {
 
 const EMPTY: NewsPage = { items: [], next_cursor: null };
 
-export async function getNews(opts: {
+/** The news page, or null when the data service could not be reached ("no news" and "service down" differ). */
+export async function getNewsOrNull(opts: {
   symbols?: string[];
   limit?: number;
   cursor?: string | null;
   /** Also return regulator notices (RBI, TRAI, SEBI). Off for the news page; on for the retrieval indexer (#365). */
   includeRegulatory?: boolean;
-} = {}): Promise<NewsPage> {
+} = {}): Promise<NewsPage | null> {
   const params = new URLSearchParams();
   if (opts.symbols?.length) params.set('symbols', opts.symbols.join(','));
   if (opts.limit) params.set('limit', String(opts.limit));
@@ -46,9 +47,13 @@ export async function getNews(opts: {
     // short Next cache keeps repeated dashboard loads cheap.
     const path = `/news?${params.toString()}`;
     const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 300));
-    if (!response.ok) return EMPTY;
+    if (!response.ok) return null;
     return (await response.json()) as NewsPage;
   } catch {
-    return EMPTY;
+    return null;
   }
+}
+
+export async function getNews(opts: Parameters<typeof getNewsOrNull>[0] = {}): Promise<NewsPage> {
+  return (await getNewsOrNull(opts)) ?? EMPTY;
 }

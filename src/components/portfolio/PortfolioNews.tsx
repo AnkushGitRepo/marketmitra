@@ -15,8 +15,8 @@ interface PortfolioNewsProps {
 const CHIPS: readonly { readonly id: NewsFilter; readonly label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'high', label: 'High impact' },
-  { id: 'bullish', label: 'Bullish' },
-  { id: 'bearish', label: 'Bearish' },
+  { id: 'bullish', label: 'Positive tone' },
+  { id: 'bearish', label: 'Negative tone' },
 ];
 
 /** News for the stocks you hold: each story shows which holding it touches and how big that position is, its tone and a derived impact level. */

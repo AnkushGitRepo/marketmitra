@@ -3,6 +3,7 @@
 // Pure and string-only so it can be unit-tested without network — the
 // route (`/api/ai/chat`) fetches the holdings/news and calls these.
 
+import { untrusted } from './untrusted';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
@@ -82,7 +83,7 @@ export function formatChatContext(holdings: EnrichedHolding[], news: NewsItem[])
   if (news.length > 0) {
     lines.push('', 'Recent news headlines (sentiment is an automated tone label, not a market call):');
     for (const n of news) {
-      lines.push(`- [${n.sentiment}] ${n.title} — ${n.source}, ${n.published_at.slice(0, 10)}`);
+      lines.push(`- [${n.sentiment}] ${untrusted(n.title)} — ${untrusted(n.source, 60)}, ${n.published_at.slice(0, 10)}`);
     }
   }
 
