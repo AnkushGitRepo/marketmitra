@@ -119,7 +119,7 @@
 }
 
 .error {
-  color: var(--color-danger);
+  color: var(--app-loss-text, var(--color-danger));
 }
 
 .btn,
@@ -140,7 +140,7 @@
 
 .btnDanger {
   border-color: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--app-loss-text, var(--color-danger));
 }
 
 .btn:disabled,

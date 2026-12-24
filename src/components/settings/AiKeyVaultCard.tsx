@@ -118,6 +118,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
   const movePriority = async (index: number, delta: -1 | 1) => {
     const target = index + delta;
     if (target < 0 || target >= keys.length) return;
+    const previous = keys;
     const next = [...keys];
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
@@ -130,10 +131,12 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
         body: JSON.stringify({ orderedIds: next.map((k) => k.id) }),
       });
       const body = (await res.json().catch(() => null)) as { success?: boolean; data?: UserAiKeyView[] } | null;
-      if (res.ok && body?.success && body.data) {
-        setKeys(body.data);
-      }
+      if (!res.ok || !body?.success || !body.data) throw new Error('Could not change the order.');
+      setKeys(body.data);
       router.refresh();
+    } catch {
+      setKeys(previous);
+      setError('Could not change the key order. It was put back.');
     } finally {
       setBusy(null);
     }
@@ -300,6 +303,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                       className={styles.smallBtn}
                       onClick={() => void patchKey(k.id, { isEnabled: !k.isEnabled })}
                       disabled={busy !== null}
+                      aria-label={`${k.isEnabled ? 'Disable' : 'Enable'} ${k.label}`}
                     >
                       {k.isEnabled ? 'Disable' : 'Enable'}
                     </button>
@@ -308,10 +312,11 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                       className={styles.smallBtn}
                       onClick={() => void testKey(k.id)}
                       disabled={test.kind === 'running' || busy !== null}
+                      aria-label={`Test ${k.label}`}
                     >
                       {test.kind === 'running' ? 'Testing…' : 'Test'}
                     </button>
-                    <button type="button" className={styles.smallBtn} onClick={() => startEdit(k)} disabled={busy !== null}>
+                    <button type="button" className={styles.smallBtn} onClick={() => startEdit(k)} disabled={busy !== null} aria-label={`${isEditing ? 'Close' : 'Edit'} ${k.label}`}>
                       {isEditing ? 'Close' : 'Edit'}
                     </button>
                     <button
@@ -319,6 +324,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                       className={styles.smallDangerBtn}
                       onClick={() => setConfirmRemove(k)}
                       disabled={busy !== null}
+                      aria-label={`Remove ${k.label}`}
                     >
                       Remove
                     </button>

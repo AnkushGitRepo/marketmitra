@@ -18,13 +18,15 @@ interface AiPanelProps {
   readonly onPrefs: (patch: PreferencesPatch) => void;
   /** Local install, or a hosted admin: the Unrestricted Mitra setting is offered (ADR 0070). */
   readonly canUnrestricted: boolean;
+  /** Set when the last preference save failed; the switch has already flipped back. */
+  readonly saveError?: string | null;
 }
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (next: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={checked} aria-label={label} className={rowStyles.switch} onClick={() => onChange(!checked)} />;
 }
 
-export function AiPanel({ initialKeys, encConfigured, prefs, onPrefs, canUnrestricted }: AiPanelProps) {
+export function AiPanel({ initialKeys, encConfigured, prefs, onPrefs, canUnrestricted, saveError = null }: AiPanelProps) {
   const [confirmingUnrestricted, setConfirmingUnrestricted] = useState(false);
 
   return (
@@ -34,6 +36,7 @@ export function AiPanel({ initialKeys, encConfigured, prefs, onPrefs, canUnrestr
 
       <section className={styles.card} aria-label="What Mitra can do">
         <h3 className={styles.cardTitle}>Mitra permissions</h3>
+        <p role="alert" className={rowStyles.error} hidden={!saveError}>{saveError}</p>
         <div className={rowStyles.rows}>
           <div className={rowStyles.row}>
             <div className={rowStyles.rowText}>

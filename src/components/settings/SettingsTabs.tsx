@@ -93,7 +93,7 @@ export function SettingsTabs({ initialTab, hosted, isAdmin, encConfigured, aiKey
             <AboutSection hosted={hosted} isAdmin={isAdmin} />
           </>
         )}
-        {tab === 'ai' && <AiPanel initialKeys={aiKeys} encConfigured={encConfigured} prefs={prefs} canUnrestricted={!hosted || isAdmin} onPrefs={(patch) => void save(patch)} />}
+        {tab === 'ai' && <AiPanel initialKeys={aiKeys} encConfigured={encConfigured} prefs={prefs} canUnrestricted={!hosted || isAdmin} onPrefs={(patch) => void save(patch)} saveError={error} />}
         {tab === 'preferences' && <PreferencesPanel prefs={prefs} onPrefs={(patch) => void save(patch)} error={error} saved={saved} />}
         {tab === 'alerts' && <AlertsSummaryPanel emailStatus={emailStatus} guardrailsEnabled={guardrailsEnabled} channels={channelsView} />}
         {tab === 'data' && <DataPanel hosted={hosted} />}

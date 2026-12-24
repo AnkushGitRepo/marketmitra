@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import styles from './ConfirmDialog.module.css';
 
 interface ConfirmDialogProps {
@@ -18,6 +18,7 @@ interface ConfirmDialogProps {
 /** A modal confirmation for destructive actions. Uses the native <dialog>, so focus is trapped and Esc cancels. */
 export function ConfirmDialog({ open, title, message, confirmLabel, busy = false, children, onConfirm, onCancel }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -27,8 +28,8 @@ export function ConfirmDialog({ open, title, message, confirmLabel, busy = false
   }, [open]);
 
   return (
-    <dialog ref={ref} className={styles.dialog} onCancel={(e) => { e.preventDefault(); onCancel(); }} aria-labelledby="confirm-title">
-      <h2 id="confirm-title" className={styles.title}>
+    <dialog ref={ref} className={styles.dialog} onCancel={(e) => { e.preventDefault(); onCancel(); }} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.title}>
         {title}
       </h2>
       <p className={styles.message}>{message}</p>
