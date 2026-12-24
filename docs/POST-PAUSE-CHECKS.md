@@ -464,3 +464,12 @@ Smoke 6/6 passed on deploy. None of the items below has been checked on producti
 
 - [ ] `/system/users` as an admin on production (after a deploy): the four headline numbers load; Total matches the Clerk dashboard; "Joined today" matches people who signed up since midnight India time; "With an AI key" is at least the number of people you know have a key (it counts the older settings key too); Download CSV opens in a spreadsheet with one row per user and no note, chat or key text.
 - [ ] `/system/users` as a non-admin signed in on production returns a 404 page, and `GET /api/system/users` answers 403.
+
+## Alerts feature review fixes (#656)
+
+- [ ] After deploy, open `/alerts` and the bell once: Atlas `alerts` and `notifications` now show the new non-unique indexes (`user_created`, `status`; `user_created`, `user_read`). Built lazily on first use.
+- [ ] Create alerts until the 100th, then try one more: the form shows "You can keep up to 100 alerts…" (422). Delete one and confirm you can add again.
+- [ ] Pause an alert, edit its threshold: it stays paused. Edit a trailing stop: the next cycle seeds a fresh peak.
+- [ ] On the hosted site with `ALERT_WEBHOOK_URL` set (if it is): a test alert no longer posts to it for users without their own webhook.
+- [ ] Leave `/alerts` open in a background tab for 3 minutes: `/api/notifications` is not polled while hidden; switching back refreshes once.
+- [ ] Submit the alert form with a bad value using a screen reader or the accessibility tree: the error is announced with the "Error:" prefix.

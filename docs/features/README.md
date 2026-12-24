@@ -1,0 +1,68 @@
+# Feature documentation and review programme
+
+> **Purpose.** One professional page per feature, with architecture diagrams, plus a recorded
+> five-agent review and the decisions taken on it. Tracked by milestone
+> [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27); first issue
+> [#656](https://github.com/AnkushGitRepo/marketmitra/issues/656).
+> Pages here describe **what the code does today**. Why a thing was decided stays in
+> [`../decisions/`](../decisions/); how a shipped feature was built stays in
+> [`../archive/`](../archive/). Pages link to both and never copy them.
+
+## The loop (one feature at a time)
+
+1. **Issue and branch.** One issue per feature (`documentation` + `area: …`, milestone above),
+   branch `docs/<issue#>-<slug>`.
+2. **Write the page** from the code, using the template below.
+3. **Review in parallel**, five read-only reviewers, each given the feature's file list:
+
+   | Reviewer | Looks for |
+   | --- | --- |
+   | Code review | correctness, races, swallowed errors, validation, standards, test gaps |
+   | Security | authz and IDOR, SSRF, secrets, injection, rate limits, cron and webhook auth |
+   | Design | [`design-kit.md`](../design-kit.md) conformance, states, accessibility, copy |
+   | Senior developer | module boundaries, idempotency, scalability, schema and index design, debt |
+   | Optimizer | queries and indexes, fan-out, caching, bundle weight, render cost |
+
+4. **Decide.** The project manager and senior developer (the maintainer with the lead agent)
+   check every finding against the code and sort it: **Fix now** (small, verified, in this PR),
+   **New issue** (real but larger), or **Reject** (with the reason). Reviewers produce false
+   positives, so nothing is accepted unverified.
+5. **Change and record.** Apply the *Fix now* items with tests, put the decision table in the
+   page's *Review log*, open follow-up issues, and update the status table below.
+6. **Production checks.** Anything not verifiable while Vercel is paused goes to
+   [`../POST-PAUSE-CHECKS.md`](../POST-PAUSE-CHECKS.md). No deploys, no production migrations.
+
+## Page template
+
+Every page uses these headings in this order, so a reader always knows where to look:
+
+1. Summary and status table
+2. Goals and non-goals
+3. User flows
+4. Architecture (component flowchart, main-request sequence diagram, state diagram if there is a lifecycle)
+5. Domain rules (types, triggers, calculations)
+6. API reference (checked against `public/openapi.json`)
+7. Data model
+8. External dependencies and channels
+9. Configuration (variable names only)
+10. Hosted vs self-host behaviour
+11. Security and privacy
+12. Failure modes and degradation (and open questions)
+13. Testing
+14. Related ADRs and archive
+15. Review log (findings, decision table, follow-up issues)
+
+Diagrams are Mermaid, as in [`../mitra-harness.md`](../mitra-harness.md) and
+[`../wiki/Architecture.md`](../wiki/Architecture.md), so GitHub renders them.
+
+## Status
+
+| # | Feature (from [`CODEMAP`](../CODEMAP.md)) | Page | Issue | Reviewed |
+| --- | --- | --- | --- | --- |
+| 1 | Alerts + notifications | [alerts-and-notifications.md](./alerts-and-notifications.md) | [#656](https://github.com/AnkushGitRepo/marketmitra/issues/656) | 2026-12-24 (fixes in PR; follow-ups #657 to #662) |
+
+Planned order after feature 1 (revisable by the maintainer): Auth and hosted gate · Portfolio and
+import · Screener · Mutual funds · IPO tracker · News and sentiment · Stock page and brief ·
+Dashboard home · Settings, tokens and AI key · Public API and MCP · System status · Account
+lifecycle · Research · Analyst desk · Mitra chat · Mitra Advisor. The two largest (Mitra chat,
+Research) are split into sub-pages when their turn comes.

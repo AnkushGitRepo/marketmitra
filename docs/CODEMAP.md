@@ -165,6 +165,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | `HANDOFF.md` | Current state, open work, run/deploy, gotchas — read first. |
 | `session-log.md` | Newest ~12 sessions; older in `archive/session-log/YYYY-MM.md`. |
 | `architecture.md`, `design-system.md`, `design-kit.md`, `api-surface.md`, `data-sources.md`, `mitra-harness.md`, `ROADMAP.md` | Reference docs (`mitra-harness.md` = Mitra harness architecture, tradeoffs, decisions & changelog). |
+| `features/` | One page per feature (overview, diagrams, API, data model, failure modes, review log); `features/README.md` holds the template and status. |
 | `decisions/` | ADRs `NNNN-slug.md` (next number: see AGENTS.md). |
 | `wiki/` | Source of the published GitHub wiki. |
 | `archive/` | Detailed write-ups of shipped features. |
