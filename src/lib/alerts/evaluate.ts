@@ -2,7 +2,7 @@
 // handler so it can be invoked directly (tests, a manual admin trigger).
 
 import { getCompany, getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
-import { getIpos, type Ipo } from '@/lib/dashboard/iposApi';
+import { getIposOrNull, type Ipo } from '@/lib/dashboard/iposApi';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { formatInr } from '@/lib/dashboard/format';
 import { getFund } from '@/lib/funds/api';
@@ -119,7 +119,10 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
 
   // IPO alerts (ADR 0017) — one shared /ipos fetch per cycle.
   const hasIpoAlerts = alerts.some((a) => a.type === 'ipo' || a.type === 'ipo_watch');
-  const ipos: Ipo[] = hasIpoAlerts ? await getIpos() : [];
+  // null = the data service was unreachable; the IPO watch then leaves its dedupe keys untouched (no re-sends).
+  const fetchedIpos = hasIpoAlerts ? await getIposOrNull() : [];
+  const iposUnavailable = fetchedIpos === null;
+  const ipos: Ipo[] = fetchedIpos ?? [];
   const ipoBySlug = new Map(ipos.map((i) => [i.slug, i]));
   const today = istToday(now);
 
@@ -163,6 +166,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
   for (const alert of alerts) {
     try {
       if (alert.type === 'ipo_watch') {
+        if (iposUnavailable) continue;
         summary.notified += await evaluateWatchAlert(alert, ipos, today);
         continue;
       }
@@ -251,15 +255,22 @@ async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string): Pro
     today
   );
   const channels = await resolveChannels(alert.userId);
+  // Remember a key only once its notification went out, so one failing delivery neither loses the others' keys nor
+  // makes the ones already sent go out again next cycle.
+  const failed = new Set<string>();
   for (const hit of hits) {
-    await deliverNotification(alert.userId, buildIpoWatchPayload(hit), channels);
+    try {
+      await deliverNotification(alert.userId, buildIpoWatchPayload(hit), channels);
+    } catch {
+      failed.add(hit.key);
+    }
   }
   await applyAlertTransition(alert.id, {
-    sentKeys: keptKeys,
+    sentKeys: keptKeys.filter((k) => !failed.has(k)),
     lastEvaluatedAt: new Date(),
     updatedAt: new Date(),
   });
-  return hits.length;
+  return hits.length - failed.size;
 }
 
 /** The user's portfolio rules (#442): one grouped, factual notification per cycle, so a rule that is already true on

@@ -92,6 +92,18 @@ describe('evaluateIpoWatch', () => {
     expect(new Set(keptKeys)).toEqual(new Set(hits.map((h) => h.key)));
   });
 
+  it('fires the grey-market trigger only for an issue still open or upcoming, and only for a premium', () => {
+    const params = watch({ gmpThresholdPct: 20 });
+    const ipos = [
+      ipo({ slug: 'live-ipo', status: 'open', open_date: '2026-09-08', close_date: '2026-09-12', gmp_pct: 25 }),
+      ipo({ slug: 'old-ipo', status: 'closed', close_date: '2026-09-01', gmp_pct: 40 }),
+      ipo({ slug: 'done-ipo', status: 'listed', listing_date: '2026-09-05', gmp_pct: 40 }),
+      ipo({ slug: 'cold-ipo', status: 'open', open_date: '2026-09-08', close_date: '2026-09-12', gmp_pct: -30 }),
+    ];
+    const { hits } = evaluateIpoWatch(params, ipos, [], TODAY);
+    expect(hits.map((h) => h.key)).toEqual(['live-ipo:gmp']);
+  });
+
   it('does not re-fire keys already in sentKeys', () => {
     const ipos = [ipo({ slug: 'a-ipo', open_date: TODAY })];
     const { hits } = evaluateIpoWatch(watch(), ipos, ['a-ipo:opens'], TODAY);
