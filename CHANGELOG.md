@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- IPO alerts no longer send the day's alerts twice after the data service has an outage or one channel fails, and the grey-market alert no longer fires for closed or listed issues or for discounts. (#695)
+- A change in the IPO source's column names or a date that fails to parse can no longer erase stored IPO prices, dates or category subscription, and a blocked source is no longer scraped on every page view. (#695)
+- Regenerating an IPO brief now needs your own AI key, so it can no longer be forced on the deployment's key, and an IPO with no announced price or size is no longer sent for a paid brief. The grey-market figure on IPO cards now uses a real minus sign. (#695)
 - A bad line in the daily mutual fund file can no longer empty the fund list: a future-dated NAV, a "N.A." NAV (which used to erase the fund's last NAV and drop it from the list, the board and its NAV alerts) and a run that would retire most funds at once are now refused or ignored, and a daily refresh that fails to compute metrics now fails instead of finishing green. (#689)
 - Fund returns now show a real minus sign, the NAV chart's change over the period no longer shows a unit split as a crash, and X-Ray says its comparison is against the fund's best-performing peers instead of calling it the peer median. Choosing Regular plans now explains that returns and risk are only calculated for Direct plans. (#689)
 - When the data service is down, the Screener now says so instead of "No companies match": `/api/screener` and the CSV export answer 502 rather than an empty result, a failed export no longer hands back a header-only or half-finished file, and Mitra tells you the data is unavailable instead of saying nothing matched. (#683)

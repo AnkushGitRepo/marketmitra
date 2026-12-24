@@ -135,7 +135,8 @@ export function checkSubscription(input: SubscriptionInput): SubscriptionCheck {
 function peLabel(pat: Num, pe: number | null): string {
   if (!isNum(pat)) return NOT_DISCLOSED;
   if (pat < 0) return 'N/A (Loss-making)';
-  if (pat === 0 || pe === null) return 'N/A (zero PAT)';
+  if (pat === 0) return 'N/A (zero PAT)';
+  if (pe === null) return 'N/A (no market cap)';
   return `${pe.toFixed(1)}x`;
 }
 

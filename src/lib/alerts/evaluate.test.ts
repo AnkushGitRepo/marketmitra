@@ -33,7 +33,10 @@ vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
 vi.mock('./store', () => ({ listActiveAlerts, applyAlertTransition }));
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getPrices, getRatios }));
 vi.mock('@/lib/funds/api', () => ({ getFund }));
-vi.mock('@/lib/dashboard/iposApi', () => ({ getIpos }));
+vi.mock('@/lib/dashboard/iposApi', () => ({
+  getIpos,
+  getIposOrNull: (...args: unknown[]) => getIpos(...args),
+}));
 vi.mock('@/lib/holdings', () => ({ listHoldings }));
 vi.mock('@/lib/notifications/deliver', () => ({ deliverNotification, resolveChannels }));
 
@@ -234,6 +237,45 @@ describe('evaluateAlerts', () => {
     const summary = await evaluateAlerts(new Date('2026-09-07T06:00:00Z')); // 2026-09-07 IST
 
     expect(summary.iposFetched).toBe(1);
+    expect(summary.notified).toBe(1);
+    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    expect(patch.sentKeys).toEqual(['a-ipo:opens']);
+  });
+
+  it('ipo_watch: an unreachable IPO service leaves the sent keys alone, so nothing is sent twice after it recovers', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({
+        id: 'w1', type: 'ipo_watch', symbol: null,
+        params: { triggers: { opens: true, lastDay: true, allotmentListing: true }, ipoType: 'all' },
+        sentKeys: ['a-ipo:opens'],
+      }),
+    ]);
+    getIpos.mockResolvedValue(null as unknown as unknown[]);
+
+    const summary = await evaluateAlerts(new Date('2026-09-07T06:00:00Z'));
+
+    expect(summary.notified).toBe(0);
+    expect(applyAlertTransition).not.toHaveBeenCalled();
+  });
+
+  it('ipo_watch: a failed delivery is retried next cycle while the ones that went out are not repeated', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({
+        id: 'w1', type: 'ipo_watch', symbol: null,
+        params: { triggers: { opens: true, lastDay: true, allotmentListing: true }, ipoType: 'all' },
+        sentKeys: [],
+      }),
+    ]);
+    getIpos.mockResolvedValue([
+      { slug: 'a-ipo', name: 'A', category: 'mainboard', status: 'open', gmp: null, gmp_pct: null,
+        open_date: '2026-09-07', close_date: null, allotment_date: null, listing_date: null },
+      { slug: 'b-ipo', name: 'B', category: 'mainboard', status: 'open', gmp: null, gmp_pct: null,
+        open_date: '2026-09-07', close_date: null, allotment_date: null, listing_date: null },
+    ]);
+    deliverNotification.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('channel down'));
+
+    const summary = await evaluateAlerts(new Date('2026-09-07T06:00:00Z'));
+
     expect(summary.notified).toBe(1);
     const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
     expect(patch.sentKeys).toEqual(['a-ipo:opens']);

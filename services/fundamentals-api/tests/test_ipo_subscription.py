@@ -84,6 +84,14 @@ class TestParseSubscription:
         )
         assert parse_subscription(empty) is None
 
+    def test_is_none_when_no_column_is_recognised_so_a_renamed_header_cannot_wipe_stored_figures(self) -> None:
+        renamed = (
+            '<table class="bid-table"><thead><tr><th>Day</th><th>Date</th><th>Institutions</th><th>Public</th>'
+            "</tr></thead><tbody><tr><td>Day 1</td><td>19th Nov 2026 17:56</td><td>1.00x</td><td>2.50x</td>"
+            "</tr></tbody></table>"
+        )
+        assert parse_subscription(renamed) is None
+
     def test_leaves_a_missing_or_dashed_column_unknown_instead_of_zero(self) -> None:
         page = (
             '<table class="bid-table"><thead><tr><th>Day</th><th>Date</th><th>NII</th><th>RII</th>'

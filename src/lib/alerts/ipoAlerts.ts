@@ -1,6 +1,7 @@
 // Pure IPO alert logic (ADR 0017). No I/O. `today` is an IST 'YYYY-MM-DD'
 // string; IPO dates from fundamentals-api are date-only ISO strings.
 
+import { ipoPhase } from '@/lib/dashboard/ipoFilters';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import type { EvalResult, IpoAlertParams, IpoTrigger, IpoWatchParams } from './types';
 
@@ -102,7 +103,10 @@ export function evaluateIpoWatch(
       if (ipo.allotment_date === today) consider(`${ipo.slug}:allotment`, ipo, 'allotment');
       if (ipo.listing_date === today) consider(`${ipo.slug}:listing`, ipo, 'listing');
     }
-    if (params.gmpThresholdPct !== undefined && crossesGmp(ipo, params.gmpThresholdPct, undefined)) {
+    // A premium on an issue that is still bidding. Closed and listed rows keep their last grey-market figure, and a
+    // discount is not a premium that "crossed" the threshold.
+    const live = ['open', 'upcoming'].includes(ipoPhase(ipo, today));
+    if (live && params.gmpThresholdPct !== undefined && ipo.gmp_pct !== null && ipo.gmp_pct >= params.gmpThresholdPct) {
       consider(`${ipo.slug}:gmp`, ipo, 'gmp');
     }
   }

@@ -164,7 +164,8 @@ export function ipoFacts(ipo: Pick<Ipo, 'price' | 'gmp' | 'lot_size'>): IpoFacts
 
 /** An IPO with neither an issue price nor a size has too little structured data to brief: most items would read "not available". */
 export function hasEnoughIpoData(ipo: Pick<Ipo, 'price' | 'ipo_size_cr'>): boolean {
-  return ipo.price !== null || ipo.ipo_size_cr !== null;
+  const known = (v: number | null): boolean => v !== null && Number.isFinite(v) && v > 0;
+  return known(ipo.price) || known(ipo.ipo_size_cr);
 }
 
 /**

@@ -42,14 +42,20 @@ export interface Ipo {
   fetched_at: string;
 }
 
-export async function getIpos(status?: IpoStatus): Promise<Ipo[]> {
+/** The IPO list, or null when the data service could not be reached: "no IPOs" and "service down" are different
+ * answers, and callers that remember state (alert dedupe keys) must not treat an outage as an empty list. */
+export async function getIposOrNull(status?: IpoStatus): Promise<Ipo[] | null> {
   const qs = status ? `?status=${status}` : '';
   try {
     const path = `/ipos${qs}`;
     const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 600));
-    if (!response.ok) return [];
+    if (!response.ok) return null;
     return (await response.json()) as Ipo[];
   } catch {
-    return [];
+    return null;
   }
+}
+
+export async function getIpos(status?: IpoStatus): Promise<Ipo[]> {
+  return (await getIposOrNull(status)) ?? [];
 }

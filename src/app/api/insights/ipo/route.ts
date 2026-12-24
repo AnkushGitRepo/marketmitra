@@ -6,6 +6,7 @@ import { getAiConfig } from '@/lib/ai/userAiConfig';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { hasEnoughIpoData } from '@/lib/ai/briefPrompts';
 import { getOrGenerateIpoBrief } from '@/lib/ai/ipoBrief';
+import { OPERATOR } from '@/lib/costs/ledger';
 import { getIpos } from '@/lib/dashboard/iposApi';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,11 @@ async function handlePOST(request: Request) {
   }
 
   const mode = await resolvePromptMode(userId);
-  const result = await getOrGenerateIpoBrief({ ipo, aiConfig, mode, userId, force });
+  const result = await getOrGenerateIpoBrief({
+    ipo, aiConfig, mode, userId,
+    // Regenerating skips the cache and bills the key: only a key the caller brought themselves may do it.
+    force: force === true && aiConfig.billTo !== OPERATOR,
+  });
 
   if (!result.ok) return NextResponse.json({ success: false, error: result.error }, { status: 502 });
   return NextResponse.json({ success: true, data: result.insight, meta: { cached: result.cached } });

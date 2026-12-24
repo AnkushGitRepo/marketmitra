@@ -259,3 +259,39 @@ def test_ingest_row_carries_category_subscription_and_reads_its_timestamp():
     assert values["sub_qib"] == 0.0
     assert values["sub_as_of"] == datetime.fromisoformat("2026-11-20T17:56:00+05:30")
     assert "sub_total" not in values  # check-only, not a column
+
+
+def test_ingest_row_never_writes_a_missing_value_over_a_stored_one():
+    """A relabelled column or an unparseable date arrives as None; the upsert must keep what is stored."""
+    from app.services.ipo_service import _row_to_values
+
+    values = _row_to_values(
+        {"slug": "a", "name": "A", "price": None, "lot_size": None, "close_date": "not-a-date",
+         "listing_date": "2026-12-30", "gmp": 5.0}
+    )
+    assert values is not None
+    assert "price" not in values and "lot_size" not in values and "close_date" not in values
+    assert values["listing_date"].isoformat() == "2026-12-30"
+    assert values["gmp"] == 5.0
+
+
+@pytest.mark.asyncio
+async def test_a_failed_scrape_is_not_repeated_by_every_reader(monkeypatch):
+    """When the source is down, readers must not each pay for a fresh scrape: back off after one empty answer."""
+    from app.services import ipo_service
+
+    calls = {"n": 0}
+
+    async def empty_fetch():
+        calls["n"] += 1
+        return []
+
+    class _Session:
+        async def scalar(self, _stmt):
+            return None  # nothing stored yet, so it is "stale"
+
+    monkeypatch.setattr(ipo_service.ipo_scraper, "fetch_ipo_list", empty_fetch)
+    monkeypatch.setattr(ipo_service, "_last_failed_scrape", None)
+    for _ in range(5):
+        await ipo_service._refresh_if_stale(_Session())
+    assert calls["n"] == 1
