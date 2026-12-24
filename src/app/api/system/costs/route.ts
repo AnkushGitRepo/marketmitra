@@ -11,15 +11,15 @@ export const dynamic = 'force-dynamic';
 
 const fail = (error: string, status: number) => NextResponse.json({ success: false, data: null, error }, { status });
 
-async function refuse() {
+async function refuse(): Promise<{ userId: string } | NextResponse> {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return fail('Not authenticated', 401);
-  return isAdminUser(userId) ? null : fail('Forbidden', 403);
+  return isAdminUser(userId) ? { userId } : fail('Forbidden', 403);
 }
 
 export async function GET() {
-  const refused = await refuse();
-  if (refused) return refused;
+  const gate = await refuse();
+  if (gate instanceof NextResponse) return gate;
   try {
     return NextResponse.json({ success: true, data: await buildCostReport(), error: null });
   } catch (err) {
@@ -29,13 +29,13 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const refused = await refuse();
-  if (refused) return refused;
+  const gate = await refuse();
+  if (gate instanceof NextResponse) return gate;
   const parsed = controlsPatchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail('Invalid cost controls', 422);
   try {
     const controls = await updateControls(parsed.data);
-    await logEvent({ level: 'warn', source: 'costs', message: 'Cost controls changed', meta: { ...parsed.data } });
+    await logEvent({ level: 'warn', source: 'costs', message: 'Cost controls changed', meta: { ...parsed.data, by: gate.userId } });
     return NextResponse.json({ success: true, data: controls, error: null });
   } catch (err) {
     console.error('[costs] could not save the controls', err);

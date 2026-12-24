@@ -6,7 +6,7 @@
 # guarded endpoint every 30 minutes (48 real probes/day) so `systemUptimeDays`
 # and `systemEvents` accumulate genuine continuous uptime telemetry without fake data.
 #
-# Note: this will fail while the hosted Vercel project is paused until 2026-12-12.
+# The endpoint answers 503 when the system is down, so a failed run here means an outage.
 # Self-hosters can run their own cron or systemd timer hitting `POST /api/cron/status-check`
 # with `Authorization: Bearer <CRON_SECRET>`.
 #

@@ -77,6 +77,16 @@ describe('logEvent', () => {
   });
 });
 
+describe('index creation', () => {
+  it('creates the indexes on first use only, so the 30-day expiry is real', async () => {
+    await logEvent({ level: 'info', source: 'a', message: '1' });
+    await logEvent({ level: 'info', source: 'a', message: '2' });
+    await listEvents();
+    // The first test in this file already created them; none are created again.
+    expect(fakeCol.createIndexes.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('listEvents', () => {
   it('filters by level and source, newest first, capped at limit', async () => {
     await logEvent({ level: 'info', source: 'a', message: '1' });

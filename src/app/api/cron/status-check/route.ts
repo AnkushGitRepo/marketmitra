@@ -20,7 +20,7 @@ async function handle(request: Request) {
   }
 
   const started = Date.now();
-  const status = await getSystemStatus();
+  const status = await getSystemStatus({ persist: true });
   const level =
     status.overall === 'down' ? 'error' : status.overall === 'degraded' ? 'warn' : 'info';
 
@@ -44,14 +44,18 @@ async function handle(request: Request) {
     },
   });
 
-  return NextResponse.json({
-    success: true,
-    data: {
-      checkedAt: status.checkedAt,
-      overall: status.overall,
-      components: status.components,
+  // A down system answers 503 (body kept) so the scheduled workflow fails and the failure is visible (#730).
+  return NextResponse.json(
+    {
+      success: status.overall !== 'down',
+      data: {
+        checkedAt: status.checkedAt,
+        overall: status.overall,
+        components: status.components,
+      },
     },
-  });
+    { status: status.overall === 'down' ? 503 : 200 }
+  );
 }
 
 export const GET = handle;
