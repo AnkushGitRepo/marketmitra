@@ -25,7 +25,7 @@ const DENIED: readonly string[] = [
   '/api/cron', // scheduled jobs
   '/api/advisor', // local-only; has its own gated tools (ADR 0035)
   '/api/mitra/', // the chat's own conversations and files
-  '/api/system/logs', // internal event log
+  '/api/system', // operator routes only (logs, users with emails, costs, email status); the chat forwards the user's own session, so an admin's chat could otherwise read them into a model
   '/api/screener/export', // CSV download, not data for reasoning
   '/api/mcp',
   '/api/ai',
