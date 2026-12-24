@@ -67,8 +67,8 @@ export async function deliverNotification(
 
 /**
  * A user's external channels — their own saved Slack/Telegram/WhatsApp/
- * custom-webhook settings (ADR 0028), falling back to the deployment-wide
- * `ALERT_WEBHOOK_URL` for the generic webhook slot only (so a self-hoster
+ * custom-webhook settings (ADR 0028), falling back, in self-host mode only, to the
+ * deployment-wide `ALERT_WEBHOOK_URL` for the generic webhook slot only (so a self-hoster
  * who's set that env var still gets it with zero per-user setup, same as
  * before ADR 0028). Email is unchanged from ADR 0014: hosted mode resolves
  * the Clerk user's primary address, self-host uses `ALERT_EMAIL_TO` —
@@ -77,7 +77,9 @@ export async function deliverNotification(
 export async function resolveChannels(userId: string): Promise<ChannelConfig> {
   const stored = await getNotificationChannelSettings(userId).catch(() => null);
 
-  const webhook = stored?.customWebhookUrl || process.env.ALERT_WEBHOOK_URL || false;
+  // The operator-wide URL is a self-host convenience. On a hosted deployment it would receive every user's alerts.
+  const operatorWebhook = isHosted() ? undefined : process.env.ALERT_WEBHOOK_URL;
+  const webhook = stored?.customWebhookUrl || operatorWebhook || false;
   const slack = stored?.slackWebhookUrl || false;
   const telegram =
     stored?.telegramBotToken && stored?.telegramChatId

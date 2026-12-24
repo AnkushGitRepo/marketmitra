@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The screener and SIP sector filter fills again: Screener stopped showing a sector, so its broad industry is used. (#570)
 - Price, stop-loss, drawdown, big-move and 52-week alert emails now use the designed alert email instead of a plain one.
 
+### Security
+
+- On the hosted site, an operator's shared `ALERT_WEBHOOK_URL` no longer receives other people's alerts; it now applies to self-hosted installs only. (#656)
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

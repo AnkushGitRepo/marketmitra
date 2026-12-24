@@ -103,3 +103,16 @@ describe('a triggered alert emails the user when email alerts are on', () => {
     expect(await resolveEmailRoute('u1')).toEqual({ kind: 'send', to: 'me@example.com' });
   });
 });
+
+describe('the deployment-wide ALERT_WEBHOOK_URL', () => {
+  it('is the generic webhook for a self-hoster with no webhook of their own', async () => {
+    vi.stubEnv('ALERT_WEBHOOK_URL', 'https://hooks.example.com/mine');
+    expect((await resolveChannels('local')).webhook).toBe('https://hooks.example.com/mine');
+  });
+
+  it('is never used on a hosted deployment, so one operator URL cannot receive every user\'s alerts', async () => {
+    m.isHosted.mockReturnValue(true);
+    vi.stubEnv('ALERT_WEBHOOK_URL', 'https://hooks.example.com/operator');
+    expect((await resolveChannels('user_1')).webhook).toBe(false);
+  });
+});
