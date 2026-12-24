@@ -22,6 +22,8 @@ import { pageCountFor } from './pageMath';
 interface ScreenerPageClientProps {
   initialResults: ScreenerResultRow[];
   initialTotal: number;
+  /** Set when the server could not reach the data service, so the empty table is an outage, not "no matches". */
+  initialError?: string;
   initialFilters: ScreenerFilters;
   initialPage: number;
   initialPageSize: number;
@@ -43,6 +45,7 @@ function sortOf(filters: ScreenerFilters): SortState | null {
 export function ScreenerPageClient({
   initialResults,
   initialTotal,
+  initialError,
   initialFilters,
   initialPage,
   initialPageSize,
@@ -57,7 +60,7 @@ export function ScreenerPageClient({
   const [data, setData] = useState({ rows: initialResults, total: initialTotal });
   const [industries, setIndustries] = useState<string[]>(facets.industries);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError ?? null);
   const [loading, setLoading] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   // Only the newest request may update the screen (fast typing, slow network).

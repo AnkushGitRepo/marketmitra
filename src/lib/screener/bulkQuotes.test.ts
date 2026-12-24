@@ -6,7 +6,7 @@ const yahoo = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/dashboard/yahooQuote', () => ({ fetchYahooQuoteChunk: yahoo.plain, fetchYahooTickerQuotes: yahoo.tickers }));
 
-const { chunk, fetchScreenerQuoteRows, seriesTicker, toScreenerQuoteRow } = await import('./bulkQuotes');
+const { chunk, fetchScreenerQuoteRows, refreshScreenerQuotes, seriesTicker, toScreenerQuoteRow } = await import('./bulkQuotes');
 
 describe('toScreenerQuoteRow', () => {
   it('converts market cap to rupees crore and strips the exchange suffix', () => {
@@ -118,5 +118,36 @@ describe('fetchScreenerQuoteRows with SME', () => {
     yahoo.plain.mockResolvedValue([{ symbol: 'TCS.NS', regularMarketPrice: 3500 }]);
     await fetchScreenerQuoteRows([universe[0]!], NOW);
     expect(yahoo.tickers).not.toHaveBeenCalled();
+  });
+});
+
+describe('refreshScreenerQuotes', () => {
+  const env = { baseUrl: 'http://data.test', token: 't' };
+
+  beforeEach(() => {
+    yahoo.plain.mockReset();
+    yahoo.tickers.mockReset();
+    yahoo.tickers.mockResolvedValue([]);
+  });
+
+  it('fails loudly when Yahoo returned nothing for a non-empty universe, so the job is not reported as a success', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ symbol: 'TCS', is_sme: false }]))));
+    yahoo.plain.mockResolvedValue([]);
+    await expect(refreshScreenerQuotes(env)).rejects.toThrow(/no usable quotes/i);
+    vi.unstubAllGlobals();
+  });
+
+  it('posts the quotes it got and reports the counts', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.includes('/companies/master')) return new Response(JSON.stringify([{ symbol: 'TCS', is_sme: false }]));
+      return new Response(JSON.stringify({ ingested: 1, skipped: 0 }));
+    }));
+    yahoo.plain.mockResolvedValue([{ symbol: 'TCS.NS', regularMarketPrice: 3500 }]);
+    const result = await refreshScreenerQuotes(env);
+    expect(result).toEqual({ universe: 1, quoted: 1, ingested: 1, skipped: 0 });
+    expect(calls.some((u) => u.endsWith('/screener/quotes'))).toBe(true);
+    vi.unstubAllGlobals();
   });
 });

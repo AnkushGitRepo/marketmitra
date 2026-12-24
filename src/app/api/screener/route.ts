@@ -14,6 +14,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'invalid_filter', message: parsed.message }, { status: 400 });
   }
 
-  const { rows, total } = await runScreenerPage(parsed.filters);
+  const { rows, total, unavailable } = await runScreenerPage(parsed.filters);
+  if (unavailable) {
+    return NextResponse.json(
+      { error: 'data_unavailable', message: 'The screener data is not available right now. Try again in a moment.' },
+      { status: 502 }
+    );
+  }
   return NextResponse.json(rows, { headers: { 'X-Total-Count': String(total) } });
 }

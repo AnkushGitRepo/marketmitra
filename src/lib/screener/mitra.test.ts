@@ -5,7 +5,8 @@ vi.mock('@/lib/dashboard/screener', () => ({
   getScreenerStats: vi.fn(),
 }));
 
-const { screenerUrl, usesFundamentals } = await import('./mitra');
+const { screenerUrl, usesFundamentals, screenForModel } = await import('./mitra');
+const screenerApi = await import('@/lib/dashboard/screener');
 
 describe('screenerUrl', () => {
   it('deep-links the filters and drops paging', () => {
@@ -59,5 +60,24 @@ describe('usesFundamentals', () => {
     expect(usesFundamentals({ sector: 'IT' })).toBe(true);
     expect(usesFundamentals({ sort_by: 'roce' })).toBe(true);
     expect(usesFundamentals({ sort_by: 'pe' })).toBe(false);
+  });
+});
+
+describe('screenForModel when the data service is down', () => {
+  it('tells the model the data is unavailable instead of "no matches"', async () => {
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValue({ rows: [], total: 0, unavailable: true });
+    vi.mocked(screenerApi.getScreenerStats).mockResolvedValue(null);
+    const out = await screenForModel({ roe_min: 15 });
+    expect(out.unavailable).toBe(true);
+    expect(out.hint).toMatch(/not available|did not answer/i);
+    expect(out.hint).not.toMatch(/Loosen/);
+  });
+
+  it('keeps the loosen-a-bound hint for a real empty result', async () => {
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValue({ rows: [], total: 0 });
+    vi.mocked(screenerApi.getScreenerStats).mockResolvedValue(null);
+    const out = await screenForModel({ roe_min: 15 });
+    expect(out.unavailable).toBeUndefined();
+    expect(out.hint).toMatch(/Loosen/);
   });
 });

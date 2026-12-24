@@ -69,7 +69,7 @@ export default async function ScreenerPage({
   const pageIndex = Math.floor((offset ?? 0) / pageSize);
   const initialMode = firstValue(params.tab) === 'sip' ? 'sip' : 'fundamentals';
 
-  const [{ rows, total }, facets, initialSipPage] = await Promise.all([
+  const [{ rows, total, unavailable }, facets, initialSipPage] = await Promise.all([
     runScreenerPage({
       ...filters,
       limit: Math.min(pageSize, MAX_PAGE_SIZE),
@@ -108,6 +108,7 @@ export default async function ScreenerPage({
             key={JSON.stringify([filters, pageIndex, pageSize])}
             initialResults={rows}
             initialTotal={total}
+            initialError={unavailable ? 'The screener data is not available right now. Try again in a moment.' : undefined}
             initialFilters={filters}
             initialPage={pageIndex}
             initialPageSize={pageSize}

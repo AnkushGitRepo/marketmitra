@@ -23,6 +23,13 @@ export async function GET(request: Request) {
   const rows: ScreenerResultRow[] = [];
   while (rows.length < MAX_EXPORT_ROWS) {
     const page = await runScreenerPage({ ...filters, limit: MAX_PAGE_SIZE, offset: rows.length });
+    if (page.unavailable) {
+      // A header-only or half-finished file would look like a complete export.
+      return NextResponse.json(
+        { error: 'data_unavailable', message: 'The screener data is not available right now. Try again in a moment.' },
+        { status: 502 }
+      );
+    }
     rows.push(...page.rows);
     if (page.rows.length < MAX_PAGE_SIZE || rows.length >= page.total) break;
   }
