@@ -57,7 +57,8 @@ async function fetchYahooDailyCloses(yahooSymbol: string, since: Date): Promise<
 
 async function resolveEquityCloses(symbol: string, since: Date): Promise<{ resolvedSymbol: string; points: StockPricePoint[] }> {
   const plain = `${symbol}.NS`;
-  const plainPoints = await fetchYahooDailyCloses(plain, since);
+  // Yahoo throws for a symbol with no plain listing (an SME stock trades as SYM-SM.NS), so a miss must fall through, not fail.
+  const plainPoints = await fetchYahooDailyCloses(plain, since).catch(() => []);
   if (plainPoints.length > 0) return { resolvedSymbol: plain, points: plainPoints };
 
   for (const series of SME_SERIES) {
@@ -74,7 +75,12 @@ export async function fetchStockSipHistory(symbol: string): Promise<StockSipHist
 
   const [equity, benchmark] = await Promise.all([
     stockCache.get(key, () => resolveEquityCloses(key, since)),
-    benchCache.get('^NSEI', () => fetchYahooDailyCloses('^NSEI', since).catch(() => [])),
+    // A failed or empty benchmark throws inside the cache so it is not remembered for the whole TTL; the catch turns it into "no benchmark" for this call only.
+    benchCache.get('^NSEI', async () => {
+      const points = await fetchYahooDailyCloses('^NSEI', since);
+      if (points.length === 0) throw new Error('benchmark_empty');
+      return points;
+    }).catch((): StockPricePoint[] => []),
   ]);
 
   return {

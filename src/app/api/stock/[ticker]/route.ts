@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseTicker } from '@/lib/stock/ticker';
 import {
   getStockAggregate,
   STOCK_AGGREGATE_SECTIONS,
@@ -17,7 +18,14 @@ import {
 // `get_company_fundamentals` tool (src/lib/mcp/tools.ts) via
 // src/lib/dashboard/stockAggregate.ts, so the two never drift apart.
 export async function GET(request: Request, { params }: { params: Promise<{ ticker: string }> }) {
-  const { ticker } = await params;
+  const { ticker: rawTicker } = await params;
+  const ticker = parseTicker(rawTicker);
+  if (!ticker) {
+    return NextResponse.json(
+      { error: 'invalid_ticker', message: 'Symbols are 1 to 20 letters, digits or & . _ -.' },
+      { status: 400 },
+    );
+  }
   const { searchParams } = new URL(request.url);
   const sectionsParam = searchParams.get('sections');
 

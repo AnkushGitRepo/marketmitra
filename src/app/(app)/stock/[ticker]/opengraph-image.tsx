@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getCompany } from '@/lib/dashboard/fundamentalsApi';
+import { parseTicker } from '@/lib/stock/ticker';
 
 export const alt = 'MarketMitra stock page';
 export const size = { width: 1200, height: 630 };
@@ -7,8 +8,10 @@ export const contentType = 'image/png';
 
 export default async function Image({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
-  const symbol = ticker.toUpperCase();
-  const company = await getCompany(symbol);
+  // A malformed symbol never reaches the data service or the picture: it gets the generic card.
+  const parsed = parseTicker(ticker);
+  const symbol = parsed ?? 'STOCK';
+  const company = parsed ? await getCompany(parsed) : null;
 
   return new ImageResponse(
     (

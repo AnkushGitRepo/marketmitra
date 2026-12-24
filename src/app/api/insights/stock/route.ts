@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 const TTL_MS = 24 * 60 * 60 * 1000;
-const bodySchema = z.object({ symbol: z.string().trim().min(1).max(20), force: z.boolean().optional() });
+const bodySchema = z.object({ symbol: z.string().trim().regex(/^[A-Za-z0-9&._-]{1,20}$/), force: z.boolean().optional() });
 
 async function handlePOST(request: Request) {
   const userId = await getCurrentUserId();
