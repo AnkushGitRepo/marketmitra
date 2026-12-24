@@ -337,6 +337,8 @@ to owner + conversation. UI in `src/components/mitra-chat/`. The widget stays an
 
 ## Mitra navigation + file-based portfolio import (ADR 0022)
 
+> Full feature page with diagrams, metric formulas, failure modes and review log: [`features/portfolio-and-import.md`](./features/portfolio-and-import.md).
+
 Built (Parts A-D), deployed to production 2026-09-12, not yet archived — this section is
 the full reference until a future sign-off pass collapses it. Rationale + the
 live-verification notes are in [ADR 0022](./decisions/0022-mitra-navigation-and-file-import.md)

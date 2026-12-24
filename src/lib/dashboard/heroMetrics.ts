@@ -4,6 +4,8 @@
 export interface HeroInput {
   readonly totalValue: number;
   readonly invested: number;
+  /** Cost of only the priced holdings. Total return uses it, so a holding with no quote is not shown as losing its whole cost. */
+  readonly investedPriced?: number;
   /** Sum of quantity × today's per-share change across priced holdings. */
   readonly todayChange: number;
 }
@@ -23,13 +25,14 @@ export interface HeroMetrics {
 
 const toneOf = (amount: number): HeroFigure['tone'] => (amount > 0 ? 'gain' : amount < 0 ? 'loss' : 'flat');
 
-export function computeHero({ totalValue, invested, todayChange }: HeroInput): HeroMetrics {
+export function computeHero({ totalValue, invested, investedPriced, todayChange }: HeroInput): HeroMetrics {
+  const costBasis = investedPriced ?? invested;
   // Today's % is relative to the value at yesterday's close: what you had before today's move.
   const previousValue = totalValue - todayChange;
-  const totalReturn = totalValue - invested;
+  const totalReturn = totalValue - costBasis;
   return {
     today: { amount: todayChange, pct: previousValue > 0 ? (todayChange / previousValue) * 100 : null, tone: toneOf(todayChange) },
-    total: { amount: totalReturn, pct: invested > 0 ? (totalReturn / invested) * 100 : null, tone: toneOf(totalReturn) },
+    total: { amount: totalReturn, pct: costBasis > 0 ? (totalReturn / costBasis) * 100 : null, tone: toneOf(totalReturn) },
   };
 }
 

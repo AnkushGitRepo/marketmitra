@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { addHolding, listHoldings } from '@/lib/holdings';
+import { addHolding, countHoldings, listHoldings } from '@/lib/holdings';
+import { MAX_HOLDINGS, holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
 import { resyncUserHoldings } from '@/lib/rag/userSync';
 import { createGuardrailAlertsForHolding } from '@/lib/alerts/guardrails';
 import { autoSpawnForHolding } from '@/lib/analysts/spawn';
 
 const createHoldingSchema = z.object({
-  symbol: z.string().trim().min(1).max(20),
-  quantity: z.number().positive(),
-  avgPrice: z.number().positive(),
+  symbol: holdingSymbolSchema,
+  quantity: holdingQuantitySchema,
+  avgPrice: holdingPriceSchema,
   reason: z.string().trim().max(MAX_REASON).optional(),
 });
 
@@ -33,7 +34,14 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = createHoldingSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Check the holding and try again' }, { status: 422 });
+  }
+
+  if ((await countHoldings(userId)) >= MAX_HOLDINGS) {
+    return NextResponse.json(
+      { success: false, error: `You can keep up to ${MAX_HOLDINGS} holdings. Remove one you no longer hold first.` },
+      { status: 409 }
+    );
   }
 
   const { reason, ...input } = parsed.data;

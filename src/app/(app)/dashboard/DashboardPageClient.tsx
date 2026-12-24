@@ -56,6 +56,7 @@ export function DashboardPageClient({
   const priced = holdings.filter((h) => h.ltp !== null);
   const totalValue = priced.reduce((sum, h) => sum + h.quantity * h.ltp!, 0);
   const invested = holdings.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0);
+  const investedPriced = priced.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0);
   const todayChange = priced.reduce((sum, h) => sum + h.quantity * (h.dayChange ?? 0), 0);
 
   return (
@@ -90,6 +91,7 @@ export function DashboardPageClient({
               <HeroPortfolioCard
                 totalValue={totalValue}
                 invested={invested}
+                investedPriced={investedPriced}
                 todayChange={todayChange}
                 history={history}
                 masked={masked}

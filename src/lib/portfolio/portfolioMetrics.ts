@@ -12,7 +12,12 @@ export interface HoldingLike {
 
 export interface PortfolioTotals {
   readonly totalValue: number;
+  /** Cost of every holding: what was put in. */
   readonly invested: number;
+  /** Cost of only the holdings that have a price: the part `totalValue` covers, so value minus this is a fair return. */
+  readonly investedPriced: number;
+  /** How many holdings have no price right now. */
+  readonly unpricedCount: number;
   readonly todayChange: number;
 }
 
@@ -66,6 +71,8 @@ export function portfolioTotals(holdings: readonly HoldingLike[]): PortfolioTota
   return {
     totalValue: priced(holdings).reduce((sum, h) => sum + (valueOf(h) ?? 0), 0),
     invested: holdings.reduce((sum, h) => sum + cost(h), 0),
+    investedPriced: priced(holdings).reduce((sum, h) => sum + cost(h), 0),
+    unpricedCount: holdings.length - priced(holdings).length,
     todayChange: priced(holdings).reduce((sum, h) => sum + h.quantity * (h.dayChange ?? 0), 0),
   };
 }

@@ -39,6 +39,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [addedCount, setAddedCount] = useState<number | null>(null);
+  const [failedSymbols, setFailedSymbols] = useState<readonly string[]>([]);
 
   const toggleIncluded = (tempId: string) =>
     setRows((r) => ({ ...r, [tempId]: { ...r[tempId], included: !r[tempId].included } }));
@@ -79,9 +80,10 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(body?.message ?? 'Could not add those holdings. Try again.');
+        setError(body?.error ?? body?.message ?? 'Could not add those holdings. Try again.');
         return;
       }
+      setFailedSymbols(Array.isArray(body?.data?.failedSymbols) ? body.data.failedSymbols : []);
       setAddedCount(body?.data?.succeeded ?? approved.length);
     } catch {
       setError('Could not add those holdings. Try again.');
@@ -96,6 +98,11 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
         <p className={styles.doneText}>
           Added {addedCount} holding{addedCount === 1 ? '' : 's'} to your portfolio.
         </p>
+        {failedSymbols.length > 0 ? (
+          <p className={styles.formError} role="alert">
+            Could not save {failedSymbols.join(', ')}. Add {failedSymbols.length === 1 ? 'it' : 'them'} from the Portfolio page.
+          </p>
+        ) : null}
         <button type="button" className={styles.btnPrimary} onClick={onDone}>
           Done
         </button>

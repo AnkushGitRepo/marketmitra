@@ -40,6 +40,11 @@ async function collection() {
   return db.collection<HoldingDocument>('holdings');
 }
 
+export async function countHoldings(userId: string): Promise<number> {
+  const col = await collection();
+  return col.countDocuments({ userId });
+}
+
 export async function listHoldings(userId: string): Promise<Holding[]> {
   const col = await collection();
   const docs = await col.find({ userId }).sort({ createdAt: 1 }).toArray();

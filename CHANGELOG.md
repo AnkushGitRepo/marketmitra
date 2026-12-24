@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Total return on the Portfolio and Dashboard heroes no longer shows a holding with no price as a loss of its whole cost; it is measured over the holdings that have a price, the same as Mitra's figure. (#676)
+- Importing holdings can no longer overwrite the wrong stock or create the same stock twice: the holding to change is found by its symbol, repeated rows for one stock are combined, and an import that saves nothing now says so instead of reporting success. Imported holdings also get the same default alerts, analyst and Mitra context as one added by hand, and the preview lists any symbol that could not be saved. (#676)
+- Saving or removing a holding on the Portfolio page now tells you when it failed instead of closing as if it had worked, and the inline quantity and price fields are labelled and checked before they are sent. (#676)
+- A holding's symbol must now be a real ticker, quantity and price must be finite and below 1,000,000,000,000, and one account can keep at most 500 holdings, so a typo or a huge number can no longer break the totals. (#676)
 - The access-token list no longer says "No tokens yet" when it simply failed to load, and a failed copy now tells you to copy the token by hand. (#664)
 - The sign-in and sign-up showcase has a Pause button and stops moving for people who prefer reduced motion; its dots are larger to tap and announce which slide is showing. (#664)
 - Editing the threshold of a paused alert no longer switches it back on, and editing a trailing stop now measures the new stop from a fresh peak instead of the old one. (#656)
