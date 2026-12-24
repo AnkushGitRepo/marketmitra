@@ -5,7 +5,7 @@ const { col } = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => col }) }));
 
-import { getOrGenerate, hashInput } from './insights';
+import { getOrGenerate, getRecentInsight, hashInput } from './insights';
 
 const HASH = hashInput({ a: 1 });
 const args = (over: Partial<Parameters<typeof getOrGenerate>[0]> = {}) => ({
@@ -97,5 +97,21 @@ describe('getOrGenerate', () => {
     const res = await getOrGenerate(a);
     expect(res).toEqual({ ok: false, error: 'bad key' });
     expect(col.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('getRecentInsight', () => {
+  const stored = (ageMs: number) => ({ content: 'c', model: 'm', generatedAt: new Date(Date.now() - ageMs) });
+
+  it('returns a stored insight younger than the window, whatever its input hash', async () => {
+    col.findOne.mockResolvedValueOnce({ ...stored(60_000), inputHash: 'other' });
+    expect((await getRecentInsight('portfolio', 'portfolio', 'u1', 15 * 60_000))?.content).toBe('c');
+  });
+
+  it('returns null when there is none, or it is older than the window', async () => {
+    col.findOne.mockResolvedValueOnce(null);
+    expect(await getRecentInsight('portfolio', 'portfolio', 'u1', 60_000)).toBeNull();
+    col.findOne.mockResolvedValueOnce({ ...stored(120_000), inputHash: 'h' });
+    expect(await getRecentInsight('portfolio', 'portfolio', 'u1', 60_000)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { IndexCard } from './IndexCard';
 import type { IndexQuoteOut } from '@/lib/dashboard/fundamentalsApi';
 import { orderIndices } from '@/lib/dashboard/indexOrder';
@@ -15,7 +15,6 @@ export function IndexStrip({
   /** Hidden on the Markets page itself, where the link would point at the page you are on. */
   readonly showMarketsLink?: boolean;
 }) {
-  const router = useRouter();
   const ordered = orderIndices(indices);
 
   return (
@@ -23,9 +22,9 @@ export function IndexStrip({
       <div className={styles.head}>
         <h2 className={styles.h2}>Today&rsquo;s market</h2>
         {showMarketsLink && (
-          <button type="button" className={styles.link} onClick={() => router.push('/markets')}>
+          <Link href="/markets" className={styles.link}>
             Open Markets →
-          </button>
+          </Link>
         )}
       </div>
       {ordered.length > 0 ? (

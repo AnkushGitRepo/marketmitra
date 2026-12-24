@@ -32,8 +32,8 @@
   padding: 3px 10px;
   font-size: 11px;
   font-weight: 600;
-  background: var(--app-teal-bg);
-  color: var(--app-teal-strong);
+  background: var(--color-violet-bg);
+  color: var(--color-violet-text);
 }
 
 .regen {

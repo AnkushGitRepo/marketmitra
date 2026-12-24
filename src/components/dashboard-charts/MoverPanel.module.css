@@ -47,6 +47,9 @@
   text-align: left;
   font-family: var(--font-sans);
   width: 100%;
+  color: inherit;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 @media (hover: hover) and (pointer: fine) {

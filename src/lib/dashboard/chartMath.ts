@@ -66,6 +66,7 @@ export function buildChart(src: RangeSeries, height: number): BuiltChart {
 
 /** Builds a compact 120x34 sparkline path for index/mover cards. */
 export function buildSparkline(vals: number[]): string {
+  if (vals.length < 2) return '';
   const min = Math.min(...vals);
   const max = Math.max(...vals);
   const span = max - min || 1;
