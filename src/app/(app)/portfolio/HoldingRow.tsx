@@ -34,6 +34,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeReason, setRemoveReason] = useState('');
   const [salePrice, setSalePrice] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const value = holding.ltp !== null ? holding.quantity * holding.ltp : null;
   const cost = holding.quantity * holding.avgPrice;
@@ -46,17 +47,33 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const soldAt = Number(salePrice) > 0 ? { salePrice: Number(salePrice) } : {};
   const selling = Number(quantity) > 0 && Number(quantity) < holding.quantity;
 
+  const failedMessage = async (res: Response, fallback: string): Promise<string> => {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    return body?.error ?? fallback;
+  };
+
   const save = async () => {
+    if (!(Number(quantity) > 0) || !(Number(avgPrice) > 0)) {
+      setError('Quantity and average price must be more than zero.');
+      return;
+    }
     setBusy(true);
+    setError(null);
     try {
-      await fetch(`/api/holdings/${holding.id}`, {
+      const res = await fetch(`/api/holdings/${holding.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ quantity: Number(quantity), avgPrice: Number(avgPrice), ...(selling ? soldAt : {}) }),
       });
+      if (!res.ok) {
+        setError(await failedMessage(res, 'Could not save the change. Try again.'));
+        return;
+      }
       router.refresh();
       setEditing(false);
       setSalePrice('');
+    } catch {
+      setError('Could not save the change. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -64,20 +81,27 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
 
   const remove = async () => {
     setBusy(true);
+    setError(null);
     try {
       // Both are optional; they are saved on the decision journal entry for this sale.
       const reason = removeReason.trim();
       const body = { ...(reason ? { reason } : {}), ...soldAt };
-      await fetch(`/api/holdings/${holding.id}`, {
+      const res = await fetch(`/api/holdings/${holding.id}`, {
         method: 'DELETE',
         ...(Object.keys(body).length > 0 ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
       });
+      if (!res.ok) {
+        setError(await failedMessage(res, 'Could not remove the holding. Try again.'));
+        return;
+      }
       router.refresh();
+      setRemoveReason('');
+      setSalePrice('');
+    } catch {
+      setError('Could not remove the holding. Check your connection and try again.');
     } finally {
       setBusy(false);
       setConfirmRemove(false);
-      setRemoveReason('');
-      setSalePrice('');
     }
   };
 
@@ -123,6 +147,8 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
             <input
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
+              aria-label={`Quantity of ${holding.symbol}`}
+              aria-invalid={error !== null && !(Number(quantity) > 0)}
               type="number"
               className={styles.inlineInput}
             />
@@ -137,6 +163,8 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
             <input
               value={avgPrice}
               onChange={(e) => setAvgPrice(e.target.value)}
+              aria-label={`Average price of ${holding.symbol}`}
+              aria-invalid={error !== null && !(Number(avgPrice) > 0)}
               type="number"
               className={styles.inlineInput}
             />
@@ -146,9 +174,10 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
             <button type="button" onClick={save} disabled={busy} className={styles.linkButton}>
               Save
             </button>{' '}
-            <button type="button" onClick={() => setEditing(false)} className={styles.linkButton}>
+            <button type="button" onClick={() => { setEditing(false); setError(null); }} className={styles.linkButton}>
               Cancel
             </button>
+            {error ? <p role="alert" className={styles.rowError}>Error: {error}</p> : null}
           </td>
         </>
       ) : (
@@ -196,6 +225,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
         {!editing && (
           <RowActions label={holding.symbol} busy={busy} onEdit={() => setEditing(true)} onRemove={() => setConfirmRemove(true)} />
         )}
+        {!editing && error ? <p role="alert" className={styles.rowError}>Error: {error}</p> : null}
         <ConfirmDialog
           open={confirmRemove}
           title={`Remove ${holding.symbol}?`}
