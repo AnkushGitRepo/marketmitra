@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Stock pages no longer mix quarterly results into the annual growth and debt figures, and a loss-making company's P/E shows a dash instead of a negative multiple. (#707)
+- Stock links with a malformed symbol now get a clear message or a 400 instead of reaching the data service, and the SME SIP simulator and its Nifty benchmark recover from Yahoo errors. (#707)
+- A Mitra brief written in the last 24 hours is shown straight away instead of calling the model again after a price tick; the card now says it is AI-generated and when it was written. (#707)
+- The stock header change reads with a real minus and rupee grouping, and moving between stocks no longer shows the previous price for a moment. (#707)
 - The news page now shows an error with Try again when the news service is down instead of an empty feed, no longer appends a stale page after you switch view, and a slow or blocked news feed can no longer hang the page. (#701)
 - News links that are not web links are dropped, headlines are cleaned before they reach Mitra, and the portfolio news filters say Positive and Negative tone instead of Bullish and Bearish. (#701)
 - The two-hourly search index no longer re-reads every news item each run, only the ones that changed. (#701)

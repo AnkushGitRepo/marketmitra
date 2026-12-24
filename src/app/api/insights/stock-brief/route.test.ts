@@ -9,15 +9,22 @@ const state = {
   ttl: 0,
   maxTokens: undefined as number | undefined,
   finish: 'stop',
+  cached: null as { content: string; model: string; generatedAt: Date } | null,
+  bundleLoads: 0,
+  generated: 0,
 };
 
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => state.userId }));
 vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: async () => state.aiConfig }));
 vi.mock('@/lib/ai/promptModeStore', () => ({ resolvePromptMode: async () => state.mode }));
-vi.mock('@/lib/ai/stockSignalsServer', () => ({ loadSignalBundle: async () => state.bundle }));
+vi.mock('@/lib/ai/stockSignalsServer', () => ({ loadSignalBundle: async () => {
+    state.bundleLoads += 1;
+    return state.bundle;
+  } }));
 vi.mock('@/lib/ai/stockBrief', async (orig) => ({ ...(await orig<typeof import('@/lib/ai/stockBrief')>()), buildBriefPrompt: () => 'prompt' }));
 vi.mock('@/lib/ai/generate', () => ({ generateInsightText: async (_c: unknown, _s: string, _p: string, opts?: { maxOutputTokens?: number }) => {
     state.maxTokens = opts?.maxOutputTokens;
+    state.generated += 1;
     return { ok: true, text: state.modelText, model: 'm', finishReason: state.finish };
   } }));
 const logEvent = vi.fn(async () => undefined);
@@ -25,6 +32,7 @@ vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock('@/lib/insights', () => ({
   hashInput: () => 'h',
+  getCachedInsight: async () => state.cached,
   getOrGenerate: async (a: { generate: () => Promise<{ content?: string; model?: string; error?: string }>; ttlMs: number }) => {
     state.ttl = a.ttlMs;
     const g = await a.generate();
@@ -45,6 +53,9 @@ beforeEach(() => {
   state.aiConfig = {};
   state.mode = 'guarded';
   state.modelText = model();
+  state.cached = null;
+  state.bundleLoads = 0;
+  state.generated = 0;
 });
 
 describe('POST /api/insights/stock-brief', () => {
@@ -53,10 +64,32 @@ describe('POST /api/insights/stock-brief', () => {
     expect((await call()).status).toBe(401);
     state.userId = 'u1';
     expect((await call({})).status).toBe(422);
+    expect((await call({ symbol: '../companies/master' })).status).toBe(422);
     state.aiConfig = null;
     const res = await call();
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('no_ai_key');
+  });
+
+  it('serves a fresh brief for the same mode without loading data or calling the model', async () => {
+    const stored = { brief: { points: [{ key: 'quality', signal: 'strength', text: 'Cached.' }] }, mode: 'guarded' };
+    state.cached = { content: JSON.stringify(stored), model: 'm', generatedAt: new Date(Date.now() - 60 * 60 * 1000) };
+    const body = await (await call()).json();
+    expect(body.data.brief.points[0].text).toBe('Cached.');
+    expect(body.meta.cached).toBe(true);
+    expect(state.bundleLoads).toBe(0);
+    expect(state.generated).toBe(0);
+  });
+
+  it('regenerates when forced, when the cached brief is older than a day or was written in another mode', async () => {
+    const stored = (mode: string) => JSON.stringify({ brief: { points: [] }, mode });
+    state.cached = { content: stored('guarded'), model: 'm', generatedAt: new Date() };
+    await call({ symbol: 'acc', force: true });
+    state.cached = { content: stored('guarded'), model: 'm', generatedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) };
+    await call();
+    state.cached = { content: stored('unrestricted'), model: 'm', generatedAt: new Date() };
+    await call();
+    expect(state.generated).toBe(3);
   });
 
   it('returns the parsed points and caches for 24 hours', async () => {

@@ -30,6 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tic
       async () => (await fetchYahooQuotes([symbol])).get(symbol) ?? null,
     );
     if (!quote) return fail('quote_unavailable', 502);
+    // Same quote for every viewer, so the CDN may share it across instances for a few seconds.
     return NextResponse.json({
       success: true,
       data: {
@@ -43,7 +44,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tic
         marketOpen: isMarketOpen(new Date()),
       },
       error: null,
-    });
+    }, { headers: { 'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=10' } });
   } catch {
     return fail('quote_unavailable', 502);
   }

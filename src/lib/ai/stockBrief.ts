@@ -174,7 +174,7 @@ export function buildBriefPrompt(input: BriefContext, s: StockSignals): string {
   const own = s.ownership;
   const holding = (label: string, h: { pct: number; delta1q: number | null } | null) =>
     h ? `${label} ${h.pct.toFixed(1)}% (${signed(h.delta1q, 1, ' pts QoQ')})` : `${label} ${NA}`;
-  const news = input.news.length ? wrapUntrusted(input.news.map((n) => `[${n.sentiment}] ${n.title}`)) : '(no recent headlines)';
+  const news = input.news.length ? wrapUntrusted(input.news.map((n) => `[${untrusted(String(n.sentiment), 12)}] ${n.title}`)) : '(no recent headlines)';
   return [
     // Names and classifications come from scraped company data, so they are flattened like any other external text.
     `Company: ${untrusted(input.company.name, 80)} (${untrusted(input.symbol, 20)}), ${untrusted(input.company.sector ?? 'sector n/a', 60)} / ${untrusted(input.company.industry ?? 'industry n/a', 60)}.`,

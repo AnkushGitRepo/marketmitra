@@ -25,6 +25,14 @@ const base: SignalInputs = {
   news: [],
 };
 
+describe('valuation with no earnings', () => {
+  it('treats a negative P/E as not available instead of a deep discount to peers', () => {
+    const v = buildSignals({ ...base, ratios: [ratio('Stock P/E', '-45'), ratio('Book Value', '1000')] }).valuation;
+    expect(v.pe).toBeNull();
+    expect(v.peVsPeersPct).toBeNull();
+  });
+});
+
 describe('valuation', () => {
   it('reads P/E, derives P/B and compares P/E with the peer median', () => {
     const v = buildSignals(base).valuation;
@@ -60,6 +68,18 @@ describe('quality', () => {
   });
 });
 
+describe('quarterly balance-sheet rows', () => {
+  it('never become the latest borrowings', () => {
+    const bs = [
+      line('Borrowings', '2025-03-31', '500'),
+      { ...line('Borrowings', '2025-06-30', '9999'), period_type: 'quarterly' as const },
+      line('Equity Capital', '2025-03-31', '100'),
+      line('Reserves', '2025-03-31', '900'),
+    ];
+    expect(buildSignals({ ...base, balanceSheet: bs }).quality.debtToEquity).toBeCloseTo(0.5, 5);
+  });
+});
+
 describe('growth', () => {
   const pl = [
     line('Sales', '2022-03-31', '1000'),
@@ -73,6 +93,13 @@ describe('growth', () => {
   ];
   it('computes 3-year CAGRs from the last four annual points', () => {
     const g = buildSignals({ ...base, profitAndLoss: pl }).growth;
+    expect(g.salesCagr3y).toBeCloseTo(10, 0);
+    expect(g.profitCagr3y).toBeCloseTo(10, 0);
+  });
+  it('ignores quarterly rows that share a period end with the annual figure', () => {
+    const quarter = (label: string, period_end: string, value: string): LineItemOut => ({ ...line(label, period_end, value), period_type: 'quarterly' });
+    const mixed = [...pl, quarter('Sales', '2025-03-31', '300'), quarter('Net Profit', '2025-03-31', '30'), quarter('Sales', '2025-06-30', '320')];
+    const g = buildSignals({ ...base, profitAndLoss: mixed }).growth;
     expect(g.salesCagr3y).toBeCloseTo(10, 0);
     expect(g.profitCagr3y).toBeCloseTo(10, 0);
   });

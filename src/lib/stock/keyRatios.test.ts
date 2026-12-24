@@ -33,6 +33,11 @@ describe('buildKeyTiles', () => {
     expect(tiles.map((t) => t.value)).toEqual(['₹9,87,830 Cr', '11.5x', '1.5x', '5.9x', '1.66%', '15.4%']);
   });
 
+  it('shows a dash, not a negative multiple, for a loss-making company', () => {
+    const tiles = buildKeyTiles({ ratios: [ratio('Stock P/E', '-12.3')], peers: [], price: null });
+    expect(tiles.find((t) => t.label === 'P/E')?.value).toBe('—');
+  });
+
   it('derives P/B from price and book value, and shows an em dash instead of inventing missing values', () => {
     const tiles = buildKeyTiles({ ratios: [ratio('Stock P/E', null)], peers: [], price: null });
     expect(tiles.map((t) => t.value)).toEqual(['—', '—', '—', '—', '—', '—']);

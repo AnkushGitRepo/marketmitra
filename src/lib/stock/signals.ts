@@ -5,6 +5,7 @@ import type { Bar } from '@/lib/chart/bars';
 import type { LineItemOut, PeerOut, RatioOut, ShareholdingOut } from '@/lib/dashboard/fundamentalsApi';
 import type { NewsSentiment } from '@/lib/dashboard/newsApi';
 import { medianPeerPe } from './keyRatios';
+import { peFromRatios } from './pe';
 
 export interface SignalInputs {
   sector: string | null;
@@ -65,12 +66,12 @@ const num = (s: string | null | undefined): number | null => {
 
 const ratioValue = (ratios: readonly RatioOut[], name: string) => num(ratios.find((r) => r.name === name)?.value);
 
-/** One value per period for the first label that has data, oldest first. */
+/** One value per annual period for the first label that has data, oldest first. Quarterly filing rows share a statement and can share a period end with the annual figure, so they are left out. */
 function series(items: readonly LineItemOut[], labels: readonly string[]): Array<{ period: string; value: number }> {
   for (const label of labels) {
     const byPeriod = new Map<string, number>();
     for (const i of items) {
-      const v = i.label === label ? num(i.value) : null;
+      const v = i.label === label && i.period_type === 'annual' ? num(i.value) : null;
       if (v !== null) byPeriod.set(i.period_end, v);
     }
     if (byPeriod.size > 0) return [...byPeriod].map(([period, value]) => ({ period, value })).sort((a, b) => a.period.localeCompare(b.period));
@@ -110,7 +111,8 @@ export function buildSignals(i: SignalInputs): StockSignals {
   const financial = isFinancialCompany(i.sector, i.industry);
 
   // Valuation
-  const pe = ratioValue(i.ratios, 'Stock P/E');
+  // No earnings (zero or negative P/E) is "not available", never a discount to peers.
+  const pe = peFromRatios(i.ratios);
   const book = ratioValue(i.ratios, 'Book Value');
   const px = i.price ?? ratioValue(i.ratios, 'Current Price');
   const median = medianPeerPe(i.peers);

@@ -19,6 +19,7 @@ import { pivotFinancials, groupShareholding } from '@/lib/dashboard/transforms';
 import { toBars } from '@/lib/chart/bars';
 import { resolveRange52 } from '@/lib/stock/range52';
 import { buildSignals } from '@/lib/stock/signals';
+import { parseTicker } from '@/lib/stock/ticker';
 import type { PromptMode } from '@/lib/ai/promptMode';
 import type { StockBrief } from '@/lib/ai/stockBrief';
 import { StockPageClient, type HeaderQuote } from './StockPageClient';
@@ -32,7 +33,8 @@ export async function generateMetadata({
   params: Promise<{ ticker: string }>;
 }): Promise<Metadata> {
   const { ticker } = await params;
-  const symbol = ticker.toUpperCase();
+  const symbol = parseTicker(ticker);
+  if (!symbol) return { title: 'Stock' };
   const company = await getCompany(symbol);
   if (!company) return { title: symbol };
   return {
@@ -43,7 +45,16 @@ export async function generateMetadata({
 
 export default async function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
-  const symbol = ticker.toUpperCase();
+  const symbol = parseTicker(ticker);
+  if (!symbol) {
+    return (
+      <div className={styles.pageRoot}>
+        <DataUnavailable>
+          That doesn&rsquo;t look like a stock symbol. Symbols are letters and digits, such as TCS or M&amp;M.
+        </DataUnavailable>
+      </div>
+    );
+  }
 
   // Resolved first (cheap: a header/JWT read, no network) so the MongoDB-backed
   // AI-card lookups below can run in the same round as the data fetches instead

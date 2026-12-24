@@ -65,9 +65,9 @@ Diagrams are Mermaid, as in [`../mitra-harness.md`](../mitra-harness.md) and
 | 4 | Screener | [screener.md](./screener.md) | [#683](https://github.com/AnkushGitRepo/marketmitra/issues/683) | 2026-12-24 (merged; follow-ups #684 to #687) |
 | 5 | Mutual funds | [mutual-funds.md](./mutual-funds.md) | [#689](https://github.com/AnkushGitRepo/marketmitra/issues/689) | 2026-12-24 (merged; follow-ups #690 to #693) |
 | 6 | IPO tracker | [ipo-tracker.md](./ipo-tracker.md) | [#695](https://github.com/AnkushGitRepo/marketmitra/issues/695) | 2026-12-24 (merged; follow-ups #696 to #699) |
-| 7 | News and sentiment | [news-and-sentiment.md](./news-and-sentiment.md) | [#701](https://github.com/AnkushGitRepo/marketmitra/issues/701) | 2026-12-24 (in PR; follow-ups #702 to #705) |
+| 7 | News and sentiment | [news-and-sentiment.md](./news-and-sentiment.md) | [#701](https://github.com/AnkushGitRepo/marketmitra/issues/701) | 2026-12-24 (merged; follow-ups #702 to #705) |
+| 8 | Stock page and brief | [stock-page-and-brief.md](./stock-page-and-brief.md) | [#707](https://github.com/AnkushGitRepo/marketmitra/issues/707) | 2026-12-24 (in PR; follow-ups #708 to #712) |
 
-Planned order after feature 7 (revisable by the maintainer): Stock page and brief ·
-Dashboard home · Settings, tokens and AI key · Public API and MCP · System status · Account
+Planned order after feature 8 (revisable by the maintainer): Dashboard home · Settings, tokens and AI key · Public API and MCP · System status · Account
 lifecycle · Research · Analyst desk · Mitra chat · Mitra Advisor. The two largest (Mitra chat,
 Research) are split into sub-pages when their turn comes.

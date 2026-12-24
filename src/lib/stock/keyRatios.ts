@@ -1,6 +1,7 @@
 // The six headline numbers under the stock hero. Only values we actually have; a gap is an em dash.
 
 import type { PeerOut, RatioOut } from '@/lib/dashboard/fundamentalsApi';
+import { peFromRatios } from './pe';
 
 export interface KeyTile {
   label: string;
@@ -50,7 +51,7 @@ export function buildKeyTiles({ ratios, peers, price }: BuildArgs): KeyTile[] {
   return [
     // The data source reports market cap in rupees crore.
     { label: 'Market cap', value: marketCap === null ? DASH : `₹${marketCap.toLocaleString('en-IN', { maximumFractionDigits: 0 })} Cr` },
-    { label: 'P/E', value: times(ratioNumber(ratios, 'Stock P/E')) },
+    { label: 'P/E', value: times(peFromRatios(ratios)) },
     { label: 'P/B', value: times(pb), hint: 'Price ÷ book value' },
     { label: 'Peer median P/E', value: times(peerPe), hint: 'Median of the listed peers' },
     { label: 'Dividend yield', value: percent(ratioNumber(ratios, 'Dividend Yield')) },

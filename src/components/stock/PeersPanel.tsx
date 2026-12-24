@@ -30,7 +30,7 @@ function PeerName({ peer }: { peer: PeerOut }) {
       {peer.name} <span className={styles.note}>· this stock</span>
     </>
   ) : (
-    <Link href={`/stock/${peer.symbol}`} className={styles.peerLink}>
+    <Link href={`/stock/${encodeURIComponent(peer.symbol)}`} className={styles.peerLink}>
       {peer.name}
     </Link>
   );
