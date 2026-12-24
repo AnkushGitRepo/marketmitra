@@ -54,3 +54,35 @@ describe('code samples use the real host', () => {
     expect(curlSample('/api/search', 'get', searchOp, live)).not.toContain('your-deployment');
   });
 });
+
+describe('an operation with no security key is public', () => {
+  it('gets no auth in its samples', () => {
+    const op = { responses: { '200': { description: 'ok' } } } as unknown as Operation;
+    expect(curlSample('/api/stock/TCS/live', 'get', op, 'http://localhost:3000')).not.toMatch(/Bearer|cookie/);
+  });
+});
+
+describe('code samples for signed-in endpoints show the token form where a token works', () => {
+  const host = 'http://localhost:3000';
+  const signedIn = { responses: { '200': { description: 'ok' } }, security: [{ cookieAuth: [] }] } as unknown as Operation;
+
+  it('uses a bearer token from an environment variable, never a real token', () => {
+    const curl = curlSample('/api/holdings', 'get', signedIn, host);
+    expect(curl).toContain(`-H 'Authorization: Bearer $MARKETMITRA_TOKEN'`);
+    expect(curl).not.toContain('Clerk session');
+    expect(jsSample('/api/holdings', 'get', signedIn, host)).toContain('Authorization: `Bearer ${process.env.MARKETMITRA_TOKEN}`');
+    expect(pySample('/api/holdings', 'get', signedIn, host)).toContain(`'Authorization': f'Bearer {os.environ["MARKETMITRA_TOKEN"]}'`);
+  });
+
+  it('keeps the session form for routes a token can never reach', () => {
+    for (const path of ['/api/settings/tokens', '/api/cron/refresh', '/api/advisor/run', '/api/system/logs']) {
+      const curl = curlSample(path, 'get', signedIn, host);
+      expect(curl, path).toContain(`--cookie 'your Clerk session'`);
+      expect(curl, path).not.toContain('Bearer');
+    }
+  });
+
+  it('adds nothing for public endpoints', () => {
+    expect(curlSample('/api/search', 'get', searchOp, host)).not.toMatch(/Bearer|cookie/);
+  });
+});

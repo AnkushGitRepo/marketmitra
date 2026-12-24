@@ -19,6 +19,8 @@ describe('buildCatalog (real openapi.json)', () => {
       expect(e.template, e.template).not.toMatch(/^\/api\/(settings|cron|advisor|mitra\/|mcp|ai)/);
     }
     expect(has('/api/system/logs')).toBe(false);
+    for (const t of ['/api/system/users', '/api/system/costs', '/api/system/emails/status']) expect(has(t), t).toBe(false);
+    expect(catalog.filter((e) => e.template.startsWith('/api/system'))).toEqual([]);
     expect(has('/api/screener/export')).toBe(false);
   });
 

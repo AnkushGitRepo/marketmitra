@@ -3,6 +3,7 @@
 // the MCP SDK, and separate from the route so `registerMarketMitraTools` can
 // be exercised against a fake server in tests.
 
+import { logEvent } from '@/lib/system/eventLog';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { tools } from './tools';
 
@@ -13,22 +14,28 @@ export const MCP_SERVER_INFO = {
 
 /**
  * Register every MarketMitra tool on an MCP server instance. Each tool's
- * `run(args)` result is returned both as pretty-printed JSON text (broadest
+ * `run(args)` result is returned both as compact JSON text (broadest
  * client compatibility) and as `structuredContent` for clients that use it.
  */
 export function registerMarketMitraTools(server: McpServer): void {
   for (const tool of tools) {
-    server.registerTool(tool.name, tool.config, async (args: unknown) => {
+    server.registerTool(tool.name, { ...tool.config, annotations: { readOnlyHint: true, openWorldHint: true } }, async (args: unknown) => {
       try {
         const data = await tool.run(args as never);
         return {
-          content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
+          content: [{ type: 'text' as const, text: JSON.stringify(data) }],
           structuredContent: data as Record<string, unknown>,
         };
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'tool execution failed';
+        // Anonymous callers get a generic line; the detail (hosts, driver text) goes to the system log only.
+        await logEvent({
+          level: 'warn',
+          source: 'mcp',
+          message: `Tool ${tool.name} failed`,
+          meta: { error: err instanceof Error ? err.message.slice(0, 300) : 'unknown' },
+        }).catch(() => undefined);
         return {
-          content: [{ type: 'text' as const, text: `Error: ${message}` }],
+          content: [{ type: 'text' as const, text: `Error: ${tool.name} could not complete. Check the arguments and try again.` }],
           isError: true,
         };
       }

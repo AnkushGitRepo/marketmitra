@@ -137,42 +137,42 @@ export async function getJson<T>(path: string, revalidateSeconds: number): Promi
 }
 
 export function getCompany(symbol: string): Promise<CompanyOut | null> {
-  return getJson<CompanyOut>(`/companies/${symbol}`, 3600);
+  return getJson<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600);
 }
 
 export function getRatios(symbol: string): Promise<RatioOut[] | null> {
-  return getJson<RatioOut[]>(`/companies/${symbol}/ratios`, 3600);
+  return getJson<RatioOut[]>(`/companies/${encodeURIComponent(symbol)}/ratios`, 3600);
 }
 
 export function getShareholding(symbol: string): Promise<ShareholdingOut[] | null> {
-  return getJson<ShareholdingOut[]>(`/companies/${symbol}/shareholding`, 3600);
+  return getJson<ShareholdingOut[]>(`/companies/${encodeURIComponent(symbol)}/shareholding`, 3600);
 }
 
 export function getPeers(symbol: string): Promise<PeerOut[] | null> {
-  return getJson<PeerOut[]>(`/companies/${symbol}/peers`, 3600);
+  return getJson<PeerOut[]>(`/companies/${encodeURIComponent(symbol)}/peers`, 3600);
 }
 
 /** Recent exchange announcements and credit-rating links, newest first; `category` narrows them (#365). */
 export function getAnnouncements(symbol: string, category?: AnnouncementCategory): Promise<AnnouncementOut[] | null> {
   const query = category ? `?category=${category}` : '';
-  return getJson<AnnouncementOut[]>(`/companies/${symbol}/announcements${query}`, 3600 * 6);
+  return getJson<AnnouncementOut[]>(`/companies/${encodeURIComponent(symbol)}/announcements${query}`, 3600 * 6);
 }
 
 /** Screener's machine-generated pros and cons: flags to look into, not analysis (#365). */
 export function getInsights(symbol: string): Promise<InsightOut[] | null> {
-  return getJson<InsightOut[]>(`/companies/${symbol}/insights`, 3600 * 24);
+  return getJson<InsightOut[]>(`/companies/${encodeURIComponent(symbol)}/insights`, 3600 * 24);
 }
 
 export function getDocuments(symbol: string): Promise<DocumentOut[] | null> {
-  return getJson<DocumentOut[]>(`/companies/${symbol}/documents`, 3600 * 24);
+  return getJson<DocumentOut[]>(`/companies/${encodeURIComponent(symbol)}/documents`, 3600 * 24);
 }
 
 export function getFinancials(symbol: string, statementType: StatementType): Promise<LineItemOut[] | null> {
-  return getJson<LineItemOut[]>(`/companies/${symbol}/financials/${statementType}`, 3600 * 6);
+  return getJson<LineItemOut[]>(`/companies/${encodeURIComponent(symbol)}/financials/${statementType}`, 3600 * 6);
 }
 
 export function getPrices(symbol: string, period: PricePeriod): Promise<PricePointOut[] | null> {
-  return getJson<PricePointOut[]>(`/companies/${symbol}/prices?period=${period}`, 900);
+  return getJson<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900);
 }
 
 export function getIndices(): Promise<IndexQuoteOut[] | null> {
