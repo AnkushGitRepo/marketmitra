@@ -77,8 +77,12 @@ describe('isPatBlockedPath', () => {
     for (const p of ['/api/system/revalidate', '/API/system/Revalidate', '/api/system//revalidate/', '/api/system/%72evalidate'])
       expect(isPatBlockedPath(p), p).toBe(true);
   });
+  it('blocks every operator route under /api/system, so an admin token cannot send email or read users', () => {
+    for (const p of ['/api/system/users', '/api/system/costs', '/api/system/emails/test', '/api/system/emails/status'])
+      expect(isPatBlockedPath(p), p).toBe(true);
+  });
   it('allows the data API and does not match on string prefixes alone', () => {
-    for (const p of ['/api/watchlists', '/api/holdings', '/api/stock/TCS', '/api/alerts/abc', '/api/settingsx', '/api/system/status'])
+    for (const p of ['/api/watchlists', '/api/holdings', '/api/stock/TCS', '/api/alerts/abc', '/api/settingsx', '/api/systemx', '/api/status'])
       expect(isPatBlockedPath(p), p).toBe(false);
   });
 });

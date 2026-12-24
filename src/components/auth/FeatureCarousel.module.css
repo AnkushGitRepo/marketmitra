@@ -176,6 +176,7 @@
 }
 
 .dot {
+  position: relative;
   width: 8px;
   height: 8px;
   border-radius: var(--radius-pill);
@@ -191,4 +192,29 @@
 .dot.active {
   background: var(--color-surface-dark);
   width: 22px;
+}
+
+/* A 24px hit area around the 8px dot (WCAG 2.5.8) without making the dot bigger. */
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.dot:focus-visible,
+.pause:focus-visible {
+  outline: 2px solid var(--color-surface-dark);
+  outline-offset: 3px;
+}
+
+.pause {
+  min-height: 24px;
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
 }

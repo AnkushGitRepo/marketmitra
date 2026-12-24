@@ -97,6 +97,8 @@ sees a dev-instance handshake/rewrite that only a real browser completes.
 
 ## Deployment mode gate (`isHosted()`)
 
+> Full feature page with diagrams, token rules, rate limits, failure modes and review log: [`features/auth-and-hosted-gate.md`](./features/auth-and-hosted-gate.md).
+
 Full detail: [ADR 0010](./decisions/0010-deployment-mode-gate.md). Load-bearing pattern
 every new feature must respect. Where the gate is checked:
 

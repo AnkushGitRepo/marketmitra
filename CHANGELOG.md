@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The access-token list no longer says "No tokens yet" when it simply failed to load, and a failed copy now tells you to copy the token by hand. (#664)
+- The sign-in and sign-up showcase has a Pause button and stops moving for people who prefer reduced motion; its dots are larger to tap and announce which slide is showing. (#664)
 - Editing the threshold of a paused alert no longer switches it back on, and editing a trailing stop now measures the new stop from a fresh peak instead of the old one. (#656)
 - One failing price or history lookup no longer stops the whole daily alert check; the affected alerts are skipped and the failure is written to the System log with the alert it concerned. (#656)
 - The notification bell stops refreshing while the tab is in the background, and the alert form reads its errors out to screen readers. (#656)
@@ -61,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- A Vercel build that is not in hosted mode (the `NEXT_PUBLIC_DEPLOYMENT_MODE` setting missing or mistyped) now fails instead of going live, because such a build would treat every visitor as the local admin. Set `ALLOW_SELFHOST_ON_VERCEL=1` to build a self-host copy on Vercel on purpose. (#664)
+- Access tokens can no longer reach any `/api/system` operator route (users, costs, email tests); before, only logs and cache clearing were blocked. (#664)
 - On the hosted site, an operator's shared `ALERT_WEBHOOK_URL` no longer receives other people's alerts; it now applies to self-hosted installs only. (#656)
 
 ## [0.7.0] - 2026-12-15

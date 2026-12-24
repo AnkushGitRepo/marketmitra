@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Access tokens are only used in hosted mode; self-host is already open' }, { status: 400 });
   }
   const parsed = createTokenSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Check the token details and try again' }, { status: 422 });
 
   try {
     const { token, view } = await createToken(userId, parsed.data);

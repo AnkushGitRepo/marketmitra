@@ -53,8 +53,8 @@ export function TokensSection() {
       if (!res.ok || !json.success || !json.data) throw new Error(json.error ?? 'Could not load your tokens');
       setTokens(json.data.tokens);
     } catch (e) {
+      // Leave the list unset: an empty list would claim "No tokens yet" when it simply did not load.
       setError(e instanceof Error ? e.message : 'Could not load your tokens');
-      setTokens([]);
     }
   }, []);
 
@@ -106,6 +106,7 @@ export function TokensSection() {
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
+      setError('Copy failed. Select the token and copy it by hand.');
     }
   };
 
@@ -128,6 +129,7 @@ export function TokensSection() {
             <button type="button" className={styles.btn} onClick={() => void copy()}>
               {copied ? 'Copied' : 'Copy token'}
             </button>
+            <span className={tokenStyles.srOnly} role="status">{copied ? 'Token copied' : ''}</span>
             <button type="button" className={styles.btn} onClick={() => setRevealed(null)}>
               I have saved it
             </button>
