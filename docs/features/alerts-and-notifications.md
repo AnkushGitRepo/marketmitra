@@ -496,4 +496,10 @@ Rejected outright: none. Two items were downgraded: the security reviewer's SSRF
 
 - Fixes: 9 code fixes plus one privacy fix, all with tests where logic changed (4,589 tests pass; lint and typecheck clean).
 - Follow-ups: #657 to #662.
-- Not verified in production (Vercel is paused): the new indexes build on first use, the alert cap on the hosted site, and the bell polling behaviour. Recorded in `docs/POST-PAUSE-CHECKS.md`.
+- To confirm after the maintainer deploys (not verified yet):
+  - `alerts` and `notifications` in Atlas show the new indexes (`user_created`, `status`; `user_created`, `user_read`), built on first use.
+  - The 101st alert on the hosted site is refused with "You can keep up to 100 alerts".
+  - A paused alert stays paused after a threshold edit.
+  - With `ALERT_WEBHOOK_URL` set on the hosted site, users without their own webhook no longer post to it.
+  - A background tab does not poll `/api/notifications`, and refreshes once when shown.
+  - The alert form error is announced with the "Error:" prefix.

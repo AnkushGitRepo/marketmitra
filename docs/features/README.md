@@ -29,8 +29,8 @@
    positives, so nothing is accepted unverified.
 5. **Change and record.** Apply the *Fix now* items with tests, put the decision table in the
    page's *Review log*, open follow-up issues, and update the status table below.
-6. **Production checks.** Anything not verifiable while Vercel is paused goes to
-   [`../POST-PAUSE-CHECKS.md`](../POST-PAUSE-CHECKS.md). No deploys, no production migrations.
+6. **Production checks.** List what to confirm after the maintainer deploys (in the page's *Review log*
+   and the PR). The agent never deploys and never runs production migrations.
 
 ## Page template
 
