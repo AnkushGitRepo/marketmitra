@@ -106,8 +106,11 @@ const AUTO_ADVANCE_MS = 5000;
 
 export function FeatureCarousel() {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  // Moving content must be stoppable (WCAG 2.2.2): a visible pause button, and no auto-advance at all for reduced motion.
+  const [userPaused, setUserPaused] = useState(false);
   const reduceMotion = useReducedMotion();
+  const paused = hoverPaused || userPaused || Boolean(reduceMotion);
 
   useEffect(() => {
     if (paused) return;
@@ -123,10 +126,15 @@ export function FeatureCarousel() {
   return (
     <div
       className={styles.wrapper}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      role="group"
+      aria-roledescription="carousel"
+      aria-label="What MarketMitra does"
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocus={() => setHoverPaused(true)}
+      onBlur={() => setHoverPaused(false)}
     >
-      <div className={styles.stage}>
+      <div className={styles.stage} aria-live={paused ? 'polite' : 'off'}>
         <AnimatePresence mode="wait">
           <motion.div
             key={index}
@@ -146,11 +154,17 @@ export function FeatureCarousel() {
         </AnimatePresence>
 
         <div className={styles.dots}>
+          {reduceMotion ? null : (
+            <button type="button" className={styles.pause} aria-pressed={userPaused} onClick={() => setUserPaused((v) => !v)}>
+              {userPaused ? 'Play' : 'Pause'}
+            </button>
+          )}
           {SLIDES.map((slide, i) => (
             <button
               key={slide.title}
               type="button"
               aria-label={`Show slide: ${slide.title}`}
+              aria-current={i === index ? 'true' : undefined}
               className={`${styles.dot} ${i === index ? styles.active : ''}`}
               onClick={() => setIndex(i)}
             />

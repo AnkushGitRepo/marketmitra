@@ -71,3 +71,14 @@
   font-size: 11.5px;
   color: var(--app-text-faint);
 }
+
+/* Read by screen readers only (the "Token copied" confirmation). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
