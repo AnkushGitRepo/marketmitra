@@ -23,8 +23,24 @@ export async function getPreferences(userId: string | null): Promise<Preferences
   }
 }
 
+/**
+ * Writes only the fields in the patch (dotted `$set`), without reading first. Two quick patches therefore
+ * cannot overwrite each other, and a failed read can no longer replace stored preferences with defaults.
+ * The answer is the stored preferences after the write; if that read fails, the patch applied to defaults.
+ */
 export async function updatePreferences(userId: string, patch: PreferencesPatch): Promise<Preferences> {
-  const next = applyPatch(await getPreferences(userId), patch);
-  await (await collection()).updateOne({ userId }, { $set: { prefs: next, updatedAt: new Date() } }, { upsert: true });
-  return next;
+  const $set: Record<string, unknown> = { updatedAt: new Date() };
+  for (const [group, fields] of Object.entries(patch)) {
+    if (!fields || typeof fields !== 'object') continue;
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined) $set[`prefs.${group}.${key}`] = value;
+    }
+  }
+  await (await collection()).updateOne({ userId }, { $set }, { upsert: true });
+  try {
+    const doc = await (await collection()).findOne({ userId });
+    return resolvePreferences(doc?.prefs);
+  } catch {
+    return applyPatch(DEFAULT_PREFERENCES, patch);
+  }
 }
