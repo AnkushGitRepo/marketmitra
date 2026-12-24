@@ -81,3 +81,13 @@ describe('screenForModel when the data service is down', () => {
     expect(out.hint).toMatch(/Loosen/);
   });
 });
+
+describe('screenForModel coverage board', () => {
+  it('asks for the stats of the board the screen ran on, not always the main board', async () => {
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValue({ rows: [], total: 0 });
+    vi.mocked(screenerApi.getScreenerStats).mockClear();
+    vi.mocked(screenerApi.getScreenerStats).mockResolvedValue(null);
+    await screenForModel({ roe_min: 15, board: 'sme' });
+    expect(screenerApi.getScreenerStats).toHaveBeenCalledWith('sme');
+  });
+});

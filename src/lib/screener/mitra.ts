@@ -102,7 +102,7 @@ export async function screenForModel(
   void _offset;
   const [page, stats] = await Promise.all([
     runScreenerPage({ ...applied, limit, offset: 0 }),
-    usesFundamentals(applied) ? getScreenerStats() : Promise.resolve(null),
+    usesFundamentals(applied) ? getScreenerStats(applied.board ?? 'mainboard') : Promise.resolve(null),
   ]);
   const out: ScreenForModel = {
     count: page.total,
