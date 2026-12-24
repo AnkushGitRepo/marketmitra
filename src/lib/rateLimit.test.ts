@@ -9,6 +9,8 @@ class FakeRatelimit {
 vi.mock('@upstash/ratelimit', () => ({ Ratelimit: FakeRatelimit }));
 vi.mock('@upstash/redis', () => ({ Redis: class {} }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: vi.fn(async () => null) }));
+const logEvent = vi.fn<(event: unknown) => Promise<void>>(async () => {});
+vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
 
 const req = (headers: Record<string, string> = {}) =>
   new Request('https://x.test/api/holdings', { headers });
@@ -91,5 +93,15 @@ describe('rateLimit — enabled', () => {
     const rl = await import('./rateLimit');
     const r = await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
     expect(r.ok).toBe(true);
+  });
+
+  it('says so once, in the System log, when the limiter store fails, so "limiting is off" is not silent', async () => {
+    limitFn.mockRejectedValue(new Error('upstash down'));
+    logEvent.mockClear();
+    const rl = await import('./rateLimit');
+    await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(1));
+    expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'warn', source: 'rate-limit' }));
   });
 });

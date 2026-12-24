@@ -116,14 +116,17 @@ let limiterFailureReported = false;
 function reportLimiterFailure(error: unknown): void {
   if (limiterFailureReported) return;
   limiterFailureReported = true;
-  void import('@/lib/system/eventLog').then(({ logEvent }) =>
-    logEvent({
-      level: 'warn',
-      source: 'rate-limit',
-      message: 'Rate limit store failed; requests are passing unlimited until it recovers',
-      meta: { error: error instanceof Error ? error.message : String(error) },
-    })
-  );
+  void import('@/lib/system/eventLog')
+    .then(({ logEvent }) =>
+      logEvent({
+        level: 'warn',
+        source: 'rate-limit',
+        message: 'Rate limit store failed; requests are passing unlimited until it recovers',
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+    )
+    // Logging is best effort: a missing database setting must never turn into an unhandled rejection on a request.
+    .catch(() => undefined);
 }
 
 export async function checkRateLimit(
