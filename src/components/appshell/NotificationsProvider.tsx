@@ -49,13 +49,20 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   useEffect(() => {
     const controller = new AbortController();
     load(controller.signal);
-    const timer = setInterval(() => load(controller.signal), POLL_MS);
-    const onFocus = () => load(controller.signal);
-    window.addEventListener('focus', onFocus);
+    // A hidden tab does not poll: it refreshes once when the tab is shown again.
+    const timer = setInterval(() => {
+      if (!document.hidden) load(controller.signal);
+    }, POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) load(controller.signal);
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       controller.abort();
       clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [load]);
 

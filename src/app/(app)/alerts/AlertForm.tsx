@@ -221,7 +221,7 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
   };
 
   return (
-    <form onSubmit={handleSubmit} className={styles.form}>
+    <form onSubmit={handleSubmit} className={styles.form} noValidate>
       <div className={styles.formGrid}>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Type</span>
@@ -373,7 +373,11 @@ export function AlertForm({ alert, initialSymbol, types = ALL_ALERT_TYPES, lockS
         )}
       </div>
 
-      {error && <p className={styles.formError}>{error}</p>}
+      {error && (
+        <p className={styles.formError} role="alert">
+          Error: {error}
+        </p>
+      )}
 
       <div className={styles.formActions}>
         <button type="button" className={styles.btnSecondary} onClick={onClose}>
