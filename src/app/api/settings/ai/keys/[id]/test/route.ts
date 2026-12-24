@@ -29,7 +29,7 @@ async function handlePOST(_request: Request, ctx?: unknown) {
   const latencyMs = Math.round(performance.now() - started);
 
   if (!check.ok) {
-    if (/^That API key was rejected by the provider/.test(check.error)) {
+    if (/^That API key was rejected/.test(check.error)) {
       await markKeyInvalid(userId, id).catch(() => undefined);
     }
     const views = await listUserAiKeys(userId).catch(() => []);

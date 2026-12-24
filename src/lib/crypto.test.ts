@@ -44,3 +44,18 @@ describe('crypto (AES-256-GCM)', () => {
     expect(() => encrypt('x')).toThrow(/32 bytes/);
   });
 });
+
+describe('decrypt with a shortened tag or iv', () => {
+  it('rejects a truncated authentication tag', async () => {
+    const { encrypt, decrypt } = await import('./crypto');
+    const [iv, ct, tag] = encrypt('secret').split('.');
+    const short = Buffer.from(tag, 'base64url').subarray(0, 4).toString('base64url');
+    expect(() => decrypt([iv, ct, short].join('.'))).toThrow('malformed ciphertext');
+  });
+  it('rejects a wrong-length iv', async () => {
+    const { encrypt, decrypt } = await import('./crypto');
+    const [iv, ct, tag] = encrypt('secret').split('.');
+    const bad = Buffer.from(iv, 'base64url').subarray(0, 8).toString('base64url');
+    expect(() => decrypt([bad, ct, tag].join('.'))).toThrow('malformed ciphertext');
+  });
+});
