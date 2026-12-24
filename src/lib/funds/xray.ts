@@ -123,7 +123,7 @@ function roleItem(fund: FundDetail, peers: readonly FundSummary[], label: string
   }
   const peerVol = peerMedian(peers, (f) => f.std_dev_3y);
   const worst = known(fund.max_drawdown_3y) ? ` and a worst fall of ${pct(Math.abs(fund.max_drawdown_3y))}` : '';
-  const versus = peerVol === null ? ' (too few peers with a figure to compare)' : ` against a peer median of ${pct(peerVol)}`;
+  const versus = peerVol === null ? ' (too few peers with a figure to compare)' : ` against its best-performing peers' median of ${pct(peerVol)}`;
   const heavy = peerVol !== null && vol > peerVol * WORSE_THAN_MEDIAN_RATIO;
   return {
     key: 'role',
@@ -191,10 +191,10 @@ function costItem(fund: FundDetail, peers: readonly FundSummary[]): XrayItem {
 
   const parts: string[] = [];
   if (known(expense)) {
-    parts.push(`Expense ratio ${expense.toFixed(2)}%${peerExpense === null ? '' : ` against a peer median of ${peerExpense.toFixed(2)}%`}`);
+    parts.push(`Expense ratio ${expense.toFixed(2)}%${peerExpense === null ? '' : ` against its best-performing peers' median of ${peerExpense.toFixed(2)}%`}`);
   }
   if (fall !== null) {
-    parts.push(`worst 3-year fall ${pct(fall)}${peerFall === null ? '' : ` against a peer median of ${pct(peerFall)}`}`);
+    parts.push(`worst 3-year fall ${pct(fall)}${peerFall === null ? '' : ` against its best-performing peers' median of ${pct(peerFall)}`}`);
   }
   const comparable = (known(expense) && peerExpense !== null) || (fall !== null && peerFall !== null);
   const suffix = comparable ? '' : ' (too few peers with a figure to compare)';

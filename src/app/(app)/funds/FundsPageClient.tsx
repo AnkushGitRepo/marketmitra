@@ -215,6 +215,11 @@ export function FundsPageClient({ initialPage, initialFilters, facets, coverage 
           {coverage.total.toLocaleString('en-IN')} funds so far; the others show a dash.
         </p>
       )}
+      {applied.plan === 'regular' && (
+        <p className={styles.coverage} role="status">
+          Returns and risk figures are calculated for Direct plans only, so Regular plans show a dash.
+        </p>
+      )}
       <FundsToolbar
         draft={draft}
         plan={applied.plan ?? 'direct'}
