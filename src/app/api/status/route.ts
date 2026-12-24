@@ -10,5 +10,9 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const status = await getSystemStatus();
-  return NextResponse.json({ success: true, data: status });
+  // A short shared cache absorbs bursts of anonymous callers; each run fans out to the database and the data service (#730).
+  return NextResponse.json(
+    { success: true, data: status },
+    { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } }
+  );
 }

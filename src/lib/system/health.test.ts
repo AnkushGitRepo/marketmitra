@@ -123,7 +123,23 @@ describe('getSystemStatus', () => {
     expect(status.history.recent24h?.slots).toBe(48);
     expect(status.history.recent24h?.components).toHaveLength(5);
     expect(status.history.recent24h?.crons).toHaveLength(4);
+    // A page view never writes the history; only the scheduled probe does (#730).
+    expect(recordComponentSnapshots).not.toHaveBeenCalled();
+  });
+
+  it('writes the history only when asked to persist', async () => {
+    await getSystemStatus({ persist: true });
     expect(recordComponentSnapshots).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks MongoDB down when the ping hangs past the time limit', async () => {
+    vi.useFakeTimers();
+    dbPing.mockImplementationOnce(() => new Promise(() => undefined));
+    const pending = getSystemStatus();
+    await vi.advanceTimersByTimeAsync(5100);
+    const status = await pending;
+    vi.useRealTimers();
+    expect(status.components.find((c) => c.id === 'mongodb')?.status).toBe('down');
   });
 
   it('reports rate-limit and auth as not_configured in self-host mode', async () => {

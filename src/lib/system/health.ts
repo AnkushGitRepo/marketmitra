@@ -66,9 +66,18 @@ function failureDetail(componentId: string, err: unknown): string {
   return PUBLIC_FAILURE_DETAIL;
 }
 
+/** Rejects when `work` takes longer than `ms`, so a hung driver cannot hold up the page or the probe. */
+export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+
 async function timed<T>(fn: () => Promise<T>): Promise<{ ms: number; value: T }> {
   const started = Date.now();
-  const value = await fn();
+  const value = await withTimeout(fn(), CHECK_TIMEOUT_MS);
   return { ms: Date.now() - started, value };
 }
 
@@ -167,7 +176,12 @@ function toPublicCronRun(ev: SystemEvent | null | undefined): PublicCronRun | nu
   };
 }
 
-export async function getSystemStatus(): Promise<SystemStatus> {
+export interface GetSystemStatusOptions {
+  /** Write this run into the uptime history. Only the scheduled probe sets it, so page views cannot change the figures (#730). */
+  persist?: boolean;
+}
+
+export async function getSystemStatus(options: GetSystemStatusOptions = {}): Promise<SystemStatus> {
   const now = new Date();
   const [mongo, fundamentalsApi, rateLimiter, auth] = await Promise.all([
     checkMongo(),
@@ -189,7 +203,7 @@ export async function getSystemStatus(): Promise<SystemStatus> {
   let todayAlreadyPersisted = false;
 
   if (mongo.status === 'operational') {
-    const persisted = recordsStatusHistory() ? await recordComponentSnapshots(components, now) : false;
+    const persisted = options.persist && recordsStatusHistory() ? await recordComponentSnapshots(components, now) : false;
     const [latestRes, recentRes, snapsRes] = await Promise.allSettled([
       latestEventPerSource(cronIds),
       listEventsForSourcesSince(cronIds, windowStart),

@@ -90,6 +90,8 @@ describe('/api/cron/status-check', () => {
       })
     );
 
+    expect(getSystemStatus).toHaveBeenCalledWith({ persist: true });
+
     getSystemStatus.mockResolvedValueOnce(makeStatus('degraded'));
     await GET(
       new Request('http://localhost/api/cron/status-check', {
@@ -103,5 +105,20 @@ describe('/api/cron/status-check', () => {
         meta: { overall: 'degraded', checked: 2, issues: ['fundamentals-api'] },
       })
     );
+  });
+
+  it('answers 503 with the body kept when the system is down, so the workflow run fails', async () => {
+    vi.stubEnv('CRON_SECRET', 'top-secret');
+    getSystemStatus.mockResolvedValueOnce(makeStatus('down'));
+    const res = await POST(
+      new Request('http://localhost/api/cron/status-check', {
+        method: 'POST',
+        headers: { authorization: 'Bearer top-secret' },
+      })
+    );
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(body.data.overall).toBe('down');
   });
 });
