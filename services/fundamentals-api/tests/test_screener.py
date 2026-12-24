@@ -198,3 +198,57 @@ def test_offset_and_limit_are_bounded(client):
 
 def test_like_pattern_escapes_wildcards():
     assert svc._escape_like("50%_off\\") == "50\\%\\_off\\\\"
+
+
+class _RecordingSession:
+    """Stands in for an AsyncSession: answers the company-name lookup and records every statement."""
+
+    def __init__(self, names):
+        self._names = names
+        self.statements = []
+
+    async def execute(self, statement):
+        self.statements.append(statement)
+
+        class _Result:
+            def __init__(self, names):
+                self._names = names
+
+            def all(self):
+                return list(self._names.items())
+
+        return _Result(self._names)
+
+    async def commit(self):
+        return None
+
+
+def _upserts(session):
+    from sqlalchemy.dialects import postgresql
+
+    sqls = [str(s.compile(dialect=postgresql.dialect())) for s in session.statements]
+    return [q for q in sqls if "INSERT INTO screener_metrics" in q]
+
+
+@pytest.mark.asyncio
+async def test_ingest_quotes_clears_a_pe_that_the_quote_no_longer_has():
+    """A company that turns loss-making has no positive P/E any more: the stored one must go, not stay at 12."""
+    session = _RecordingSession({"ACME": "Acme Ltd"})
+    result = await svc.ingest_quotes(session, [{"symbol": "ACME", "current_price": 100.0, "market_cap": 5000.0}])
+    assert result["ingested"] == 1
+    (upsert,) = _upserts(session)
+    update_part = upsert.split("DO UPDATE SET", 1)[1]
+    compact = update_part.replace(" ", "")
+    for field in ("pe", "pb", "dividend_yield"):
+        assert f"{field}=" in compact, field
+
+
+@pytest.mark.asyncio
+async def test_ingest_quotes_keeps_a_stored_market_cap_when_the_quote_lacks_one():
+    """Market cap is a transient feed gap more often than a real change, so a missing one never wipes the stored figure."""
+    session = _RecordingSession({"ACME": "Acme Ltd"})
+    await svc.ingest_quotes(session, [{"symbol": "ACME", "current_price": 100.0, "pe": 12.0}])
+    (upsert,) = _upserts(session)
+    update_part = upsert.split("DO UPDATE SET", 1)[1].replace(" ", "")
+    assert "market_cap=" not in update_part
+    assert "pe=" in update_part

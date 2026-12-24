@@ -21,8 +21,8 @@ export function parseScreenerParams(params: ParamSource): ParsedFilters {
   for (const field of SCREENER_RANGE_FIELDS) {
     for (const suffix of ['min', 'max'] as const) {
       const key: `${RangeFieldKey}_min` | `${RangeFieldKey}_max` = `${field.key}_${suffix}`;
-      const raw = params.get(key);
-      if (raw === null || raw === '') continue;
+      const raw = params.get(key)?.trim();
+      if (raw === undefined || raw === '') continue;
       const num = Number(raw);
       if (!Number.isFinite(num))
         return { ok: false, message: `${key} must be a number, got "${raw}"` };

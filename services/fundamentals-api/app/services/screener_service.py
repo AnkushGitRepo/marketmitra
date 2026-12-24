@@ -100,6 +100,7 @@ async def ingest_screener_metrics(session: AsyncSession, rows: list[dict]) -> di
 
 
 _QUOTE_FIELDS = ("market_cap", "current_price", "pe", "pb", "dividend_yield")
+_CLEARABLE_QUOTE_FIELDS = ("pe", "pb", "dividend_yield")
 
 
 async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
@@ -140,7 +141,11 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
             renamed = True
         values = {"symbol": symbol, "name": names[symbol], "fetch_status": "quote_only",
                   "source_tier": "yahoo_bulk_quote", "quote_updated_at": now, **quote}
-        set_cols = {**quote, "quote_updated_at": now}
+        # A quote with a price but no positive P/E, P/B or yield means the company no longer has one (it turned
+        # loss-making, or stopped paying), so the stored figure is cleared, not kept: otherwise "P/E under 20" keeps
+        # matching a company on a P/E it had months ago. Market cap is left alone: a missing one is a feed gap.
+        cleared = {f: None for f in _CLEARABLE_QUOTE_FIELDS if f not in quote}
+        set_cols = {**quote, **cleared, "quote_updated_at": now}
         if not is_placeholder_name(symbol, names[symbol]):
             set_cols["name"] = names[symbol]
         await session.execute(

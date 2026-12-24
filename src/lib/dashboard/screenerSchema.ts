@@ -152,6 +152,8 @@ export interface ScreenerPage {
   rows: ScreenerResultRow[];
   /** All companies matching the filters, ignoring limit/offset. */
   total: number;
+  /** True when the data service could not answer (down, error, bad reply). Absent for a real result, even an empty one. */
+  unavailable?: true;
 }
 
 export function buildScreenerQuery(filters: ScreenerFilters): string {

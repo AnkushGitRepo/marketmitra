@@ -38,19 +38,19 @@ export async function runScreener(filters: ScreenerFilters): Promise<ScreenerRes
 
 /** One page of results plus the total match count (from fundamentals-api's
  * `X-Total-Count` header), for pagination and CSV export. Never throws — an
- * unreachable backend yields an empty page. Short revalidate: the table only
+ * unreachable backend yields an empty page marked `unavailable`, so a caller can tell an outage from "no matches". Short revalidate: the table only
  * changes when the daily jobs run, but a filter change must feel live. */
 export async function runScreenerPage(filters: ScreenerFilters): Promise<ScreenerPage> {
   const query = buildScreenerQuery(filters);
   const path = query ? `/screener?${query}` : '/screener';
   try {
     const response = await fetch(`${FUNDAMENTALS_BASE_URL}${path}`, dataServiceFetchInit(path, 300));
-    if (!response.ok) return { rows: [], total: 0 };
+    if (!response.ok) return { rows: [], total: 0, unavailable: true };
     const rows = (await response.json()) as ScreenerResultRow[];
     const total = Number(response.headers.get('x-total-count'));
     return { rows, total: Number.isFinite(total) && total >= rows.length ? total : rows.length };
   } catch {
-    return { rows: [], total: 0 };
+    return { rows: [], total: 0, unavailable: true };
   }
 }
 

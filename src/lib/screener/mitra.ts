@@ -89,6 +89,8 @@ export interface ScreenForModel {
   coverage?: { companiesWithFundamentals: number; universe: number; note: string };
   /** Set when nothing matched, to steer the next attempt. */
   hint?: string;
+  /** True when the data service could not answer, so `count: 0` means "unknown", not "no matches". */
+  unavailable?: true;
 }
 
 export async function screenForModel(
@@ -100,7 +102,7 @@ export async function screenForModel(
   void _offset;
   const [page, stats] = await Promise.all([
     runScreenerPage({ ...applied, limit, offset: 0 }),
-    usesFundamentals(applied) ? getScreenerStats() : Promise.resolve(null),
+    usesFundamentals(applied) ? getScreenerStats(applied.board ?? 'mainboard') : Promise.resolve(null),
   ]);
   const out: ScreenForModel = {
     count: page.total,
@@ -108,7 +110,11 @@ export async function screenForModel(
     truncated: page.total > page.rows.length,
     appliedFilters: applied,
   };
-  if (page.total === 0) {
+  if (page.unavailable) {
+    out.unavailable = true;
+    out.hint =
+      'The screener data did not answer, so you cannot say whether anything matches. Tell the user it is not available right now and to try again shortly. Do not loosen the filters or guess.';
+  } else if (page.total === 0) {
     out.hint =
       applied.sector || applied.industry
         ? 'No matches. If you guessed the sector/industry name, check the exact names with get_screener_options; otherwise loosen the least important bound.'

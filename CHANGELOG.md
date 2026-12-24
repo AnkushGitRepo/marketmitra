@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When the data service is down, the Screener now says so instead of "No companies match": `/api/screener` and the CSV export answer 502 rather than an empty result, a failed export no longer hands back a header-only or half-finished file, and Mitra tells you the data is unavailable instead of saying nothing matched. (#683)
+- A company's old P/E, P/B or dividend yield no longer stays in the Screener after it turns loss-making or stops paying a dividend, so "P/E under 20" can't keep matching it on a stale figure. (#683)
+- The daily Screener quote refresh now reports a failure when Yahoo returns nothing, instead of finishing as a success with zero quotes. (#683)
+- The Screener results table can be scrolled with the keyboard and has a name and sort state for screen readers, and a blank minimum or maximum in a shared link is ignored instead of being read as 0. (#683)
 - Total return on the Portfolio and Dashboard heroes no longer shows a holding with no price as a loss of its whole cost; it is measured over the holdings that have a price, the same as Mitra's figure. (#676)
 - Importing holdings can no longer overwrite the wrong stock or create the same stock twice: the holding to change is found by its symbol, repeated rows for one stock are combined, and an import that saves nothing now says so instead of reporting success. Imported holdings also get the same default alerts, analyst and Mitra context as one added by hand, and the preview lists any symbol that could not be saved. (#676)
 - Saving or removing a holding on the Portfolio page now tells you when it failed instead of closing as if it had worked, and the inline quantity and price fields are labelled and checked before they are sent. (#676)

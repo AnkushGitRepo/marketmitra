@@ -127,6 +127,8 @@ export async function refreshScreenerQuotes(env: {
   const universe = (await masterResponse.json()) as UniverseEntry[];
 
   const rows = await fetchScreenerQuoteRows(universe);
+  // fetchYahooQuoteChunk turns a failed chunk into [], so a Yahoo outage would otherwise end as a green "quoted 0".
+  if (universe.length > 0 && rows.length === 0) throw new Error('Yahoo returned no usable quotes for the universe');
   let ingested = 0;
   let skipped = 0;
   for (const batch of chunk(rows, INGEST_BATCH_SIZE)) {

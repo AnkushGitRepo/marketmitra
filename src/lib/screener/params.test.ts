@@ -56,3 +56,14 @@ describe('parseScreenerParams', () => {
     if (!result.ok) expect(result.message).toMatch(message);
   });
 });
+
+describe('blank range values', () => {
+  it('treats a whitespace-only bound as not set, not as 0', () => {
+    const parsed = parseScreenerParams(new URLSearchParams('roe_min=%20&pe_max=20'));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.filters.roe_min).toBeUndefined();
+      expect(parsed.filters.pe_max).toBe(20);
+    }
+  });
+});

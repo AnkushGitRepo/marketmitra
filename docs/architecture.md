@@ -279,6 +279,8 @@ branch are set.
 
 ## Screener (`/screener`)
 
+> Full feature page with diagrams, data ownership, failure modes and review log: [`features/screener.md`](./features/screener.md).
+
 Full detail + the bulk-ingestion pipeline: [ADR 0025](./decisions/0025-screener-bulk-ingestion-and-shared-filter-schema.md).
 
 Filter the ~2,570-company NSE universe by market cap, P/E, P/B, ROE, ROCE, dividend yield,
