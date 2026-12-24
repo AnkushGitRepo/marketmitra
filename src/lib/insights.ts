@@ -52,6 +52,17 @@ export async function getCachedInsight(
   return doc ? { content: doc.content, model: doc.model, generatedAt: doc.generatedAt } : null;
 }
 
+/** The stored insight if it was written within `windowMs`, whatever its input hash; otherwise null. For a short "do not redo this right now" reuse in front of a costly data load. */
+export async function getRecentInsight(
+  scope: InsightScope,
+  key: string,
+  userId: string | null,
+  windowMs: number
+): Promise<Insight | null> {
+  const insight = await getCachedInsight(scope, key, userId);
+  return insight && Date.now() - insight.generatedAt.getTime() < windowMs ? insight : null;
+}
+
 export interface GetOrGenerateArgs {
   scope: InsightScope;
   key: string;

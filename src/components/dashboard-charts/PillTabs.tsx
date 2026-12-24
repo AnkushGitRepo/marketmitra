@@ -16,6 +16,7 @@ export function PillTabs<T extends string>({ options, value, onChange, labels }:
         <button
           key={option}
           type="button"
+          aria-pressed={option === value}
           onClick={() => onChange(option)}
           className={`${styles.pill} ${option === value ? styles.pillActive : ''}`}
         >

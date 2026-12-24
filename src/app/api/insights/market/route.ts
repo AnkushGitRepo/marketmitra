@@ -7,7 +7,7 @@ import { MARKET_BRIEF_SYSTEM } from '@/lib/ai/prompts';
 import { MARKET_SPEC } from '@/lib/ai/briefSpecs';
 import { buildMarketBriefPrompt } from '@/lib/ai/briefPrompts';
 import { generateStructuredBrief } from '@/lib/ai/structuredGenerate';
-import { getOrGenerate, hashInput } from '@/lib/insights';
+import { getOrGenerate, getRecentInsight, hashInput } from '@/lib/insights';
 import { getIndices } from '@/lib/dashboard/fundamentalsApi';
 import { getNews } from '@/lib/dashboard/newsApi';
 import { getMarketOverview } from '@/lib/markets/marketOverview';
@@ -16,6 +16,8 @@ export const dynamic = 'force-dynamic';
 // A thinking model can take 35 to 100 s for one brief; 300 s is this plan's maximum, so a slow generation still finishes and is cached (#162).
 export const maxDuration = 300;
 
+/** A brief this young is reused without loading data or checking the hash. */
+const REUSE_WINDOW_MS = 15 * 60 * 1000;
 const TTL_MS = 60 * 60 * 1000;
 const HEADLINES = 6;
 const bodySchema = z.object({ force: z.boolean().optional() }).optional();
@@ -31,6 +33,13 @@ async function handlePOST(request: Request) {
   const aiConfig = await getUserAiConfig(userId);
   if (!aiConfig) {
     return NextResponse.json({ success: false, error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' }, { status: 400 });
+  }
+
+  // A brief written minutes ago is returned before any data is loaded: loading the inputs costs a round of quotes, and the hash
+  // below moves with live prices, so checking it first would call the model again after every tick.
+  if (!force) {
+    const recent = await getRecentInsight('market', 'market', userId, REUSE_WINDOW_MS).catch(() => null);
+    if (recent) return NextResponse.json({ success: true, data: recent, meta: { cached: true } });
   }
 
   const [indices, overview, news] = await Promise.all([getIndices(), getMarketOverview(), getNews({ limit: HEADLINES }).catch(() => ({ items: [] }))]);

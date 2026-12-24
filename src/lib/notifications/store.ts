@@ -80,6 +80,13 @@ export async function listNotifications(
   return { items: docs.map(toNotification), unread };
 }
 
+/** Triggered alerts since a date, newest first. Asked of the database directly, so a run of other notifications cannot push them out of a "newest N" window. */
+export async function listRecentAlerts(userId: string, since: Date, limit = 10): Promise<Notification[]> {
+  const col = await collection();
+  const docs = await col.find({ userId, kind: 'alert', createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(limit).toArray();
+  return docs.map(toNotification);
+}
+
 /** Mark one notification read, or (id omitted) all of the user's. */
 export async function markRead(userId: string, id?: string): Promise<number> {
   const col = await collection();

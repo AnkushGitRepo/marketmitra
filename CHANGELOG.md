@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The dashboard hero shows a dash for Today when a holding's day change is unknown instead of a flat zero, and says when holdings without a price are left out of the portfolio value. (#714)
+- One failing source no longer takes the whole dashboard down, a database error on holdings no longer reads as "No holdings yet", and triggered alerts are no longer hidden by newer notifications. (#714)
+- Index cards show a dash instead of NaN or a green zero when data is missing, and mover rows and "Open Markets" open like real links. (#714)
+- The portfolio and market briefs reuse one written in the last 15 minutes instead of calling the model again after every price tick, and the portfolio brief only links stocks you hold. (#714)
 - Stock pages no longer mix quarterly results into the annual growth and debt figures, and a loss-making company's P/E shows a dash instead of a negative multiple. (#707)
 - Stock links with a malformed symbol now get a clear message or a 400 instead of reaching the data service, and the SME SIP simulator and its Nifty benchmark recover from Yahoo errors. (#707)
 - A Mitra brief written in the last 24 hours is shown straight away instead of calling the model again after a price tick; the card now says it is AI-generated and when it was written. (#707)

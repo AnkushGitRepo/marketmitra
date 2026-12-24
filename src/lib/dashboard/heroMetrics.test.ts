@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { computeHero } from './heroMetrics';
 
+describe('computeHero when the day change is unknown', () => {
+  it('marks today as unknown instead of showing zero', () => {
+    const m = computeHero({ totalValue: 1100, invested: 1000, todayChange: 0, todayKnown: false });
+    expect(m.today.known).toBe(false);
+    expect(m.today.pct).toBeNull();
+    expect(m.total.known).toBe(true);
+  });
+  it('treats a missing flag as known, as before', () => {
+    expect(computeHero({ totalValue: 1100, invested: 1000, todayChange: 100 }).today.known).toBe(true);
+  });
+});
+
 describe('computeHero total return', () => {
   it('is value minus invested when everything is priced', () => {
     const m = computeHero({ totalValue: 1200, invested: 1000, todayChange: 0 });

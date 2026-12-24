@@ -8,6 +8,8 @@ export interface HeroInput {
   readonly investedPriced?: number;
   /** Sum of quantity × today's per-share change across priced holdings. */
   readonly todayChange: number;
+  /** False when the day change could not be worked out for every priced holding; default true. */
+  readonly todayKnown?: boolean;
 }
 
 export interface HeroFigure {
@@ -16,6 +18,8 @@ export interface HeroFigure {
   /** Percentage change, or null when it can't be computed (nothing invested / no previous value). */
   readonly pct: number | null;
   readonly tone: 'gain' | 'loss' | 'flat';
+  /** False when the figure could not be computed, so it must be shown as a dash and not as zero. */
+  readonly known: boolean;
 }
 
 export interface HeroMetrics {
@@ -25,14 +29,16 @@ export interface HeroMetrics {
 
 const toneOf = (amount: number): HeroFigure['tone'] => (amount > 0 ? 'gain' : amount < 0 ? 'loss' : 'flat');
 
-export function computeHero({ totalValue, invested, investedPriced, todayChange }: HeroInput): HeroMetrics {
+export function computeHero({ totalValue, invested, investedPriced, todayChange, todayKnown = true }: HeroInput): HeroMetrics {
   const costBasis = investedPriced ?? invested;
   // Today's % is relative to the value at yesterday's close: what you had before today's move.
   const previousValue = totalValue - todayChange;
   const totalReturn = totalValue - costBasis;
   return {
-    today: { amount: todayChange, pct: previousValue > 0 ? (todayChange / previousValue) * 100 : null, tone: toneOf(todayChange) },
-    total: { amount: totalReturn, pct: costBasis > 0 ? (totalReturn / costBasis) * 100 : null, tone: toneOf(totalReturn) },
+    today: todayKnown
+      ? { amount: todayChange, pct: previousValue > 0 ? (todayChange / previousValue) * 100 : null, tone: toneOf(todayChange), known: true }
+      : { amount: 0, pct: null, tone: 'flat', known: false },
+    total: { amount: totalReturn, pct: costBasis > 0 ? (totalReturn / costBasis) * 100 : null, tone: toneOf(totalReturn), known: true },
   };
 }
 

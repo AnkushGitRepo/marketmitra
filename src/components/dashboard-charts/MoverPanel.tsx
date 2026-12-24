@@ -1,13 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import type { Quote } from '@/lib/dashboard/quotes';
 import { CompanyLogo } from './CompanyLogo';
 import styles from './MoverPanel.module.css';
 
 export function MoverPanel({ title, rows }: { title: string; rows: Quote[] }) {
-  const router = useRouter();
-
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
@@ -18,12 +16,7 @@ export function MoverPanel({ title, rows }: { title: string; rows: Quote[] }) {
         {rows.map((m) => {
           const up = m.changePct >= 0;
           return (
-            <button
-              key={m.symbol}
-              type="button"
-              className={styles.row}
-              onClick={() => router.push(`/stock/${m.symbol.toLowerCase()}`)}
-            >
+            <Link key={m.symbol} href={`/stock/${encodeURIComponent(m.symbol.toLowerCase())}`} className={styles.row}>
               <div className={styles.avatar}>
                 <CompanyLogo symbol={m.symbol} size={20} />
               </div>
@@ -34,16 +27,16 @@ export function MoverPanel({ title, rows }: { title: string; rows: Quote[] }) {
                 </p>
               </div>
               <div className={styles.priceCol}>
-                <p className={styles.price}>₹{m.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+                <p className={styles.price}>₹{m.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 <span className={`${styles.chg} ${up ? styles.chgGain : styles.chgLoss}`}>
-                  <span aria-hidden="true">{up ? '▲' : '▼'}</span> {up ? '+' : ''}
-                  {m.changePct.toFixed(2)}%
+                  <span aria-hidden="true">{up ? '▲' : '▼'}</span> {up ? '+' : '−'}
+                  {Math.abs(m.changePct).toFixed(2)}%
                 </span>
               </div>
-            </button>
+            </Link>
           );
         })}
-        {rows.length === 0 && <p className={styles.ticker}>No data available right now.</p>}
+        {rows.length === 0 && <p className={styles.ticker}>Movers are not available right now.</p>}
       </div>
     </div>
   );

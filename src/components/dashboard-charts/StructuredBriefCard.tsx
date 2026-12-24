@@ -189,7 +189,7 @@ export function StructuredBriefCard({ surface, title, endpoint, body, initial, g
               {loading ? 'Writing…' : 'Regenerate'}
             </button>
           )}
-          <span className={styles.badge}>{unrestricted ? 'Mitra · Unrestricted' : 'Mitra'}</span>
+          <span className={styles.badge}>{unrestricted ? 'AI · Mitra · Unrestricted' : 'AI · Mitra'}</span>
         </div>
       </div>
 

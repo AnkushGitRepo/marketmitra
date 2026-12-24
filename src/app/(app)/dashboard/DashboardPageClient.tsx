@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { BRIEF_MAX_AGE_MS } from '@/lib/ai/briefAge';
 import { HeroPortfolioCard } from '@/components/dashboard-charts/HeroPortfolioCard';
 import { IndexStrip } from '@/components/dashboard-charts/IndexStrip';
@@ -17,10 +17,13 @@ import type { Quote } from '@/lib/dashboard/quotes';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import type { RangeSeries } from '@/lib/dashboard/chartMath';
 import type { Notification } from '@/lib/notifications/types';
+import { portfolioTotals } from '@/lib/portfolio/portfolioMetrics';
 import styles from './page.module.css';
 
 interface DashboardPageClientProps {
   holdings: EnrichedHolding[];
+  /** True when the holdings could not be read, so the empty state must not say there are none. */
+  holdingsFailed: boolean;
   history: Record<PricePeriod, RangeSeries>;
   indices: IndexQuoteOut[];
   gainers: Quote[];
@@ -37,6 +40,7 @@ interface DashboardPageClientProps {
 
 export function DashboardPageClient({
   holdings,
+  holdingsFailed,
   history,
   indices,
   gainers,
@@ -50,26 +54,21 @@ export function DashboardPageClient({
   topStockSips,
   sipSectors,
 }: DashboardPageClientProps) {
-  const router = useRouter();
   const { masked } = useMask();
 
-  const priced = holdings.filter((h) => h.ltp !== null);
-  const totalValue = priced.reduce((sum, h) => sum + h.quantity * h.ltp!, 0);
-  const invested = holdings.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0);
-  const investedPriced = priced.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0);
-  const todayChange = priced.reduce((sum, h) => sum + h.quantity * (h.dayChange ?? 0), 0);
+  const totals = portfolioTotals(holdings);
 
   return (
     <div className={styles.pageRoot}>
       <div className={styles.headRow}>
         <div>
-          <p className={styles.eyebrow}>Live data</p>
+          <p className={styles.eyebrow}>Market data</p>
           <h1 className={styles.h1}>Dashboard</h1>
         </div>
         <div className={styles.headActions}>
-          <button type="button" className={styles.btnSecondary} onClick={() => router.push('/portfolio')}>
+          <Link href="/portfolio" className={styles.btnSecondary}>
             Manage holdings
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -78,29 +77,36 @@ export function DashboardPageClient({
       {/* Wrappers become 70/30 columns on desktop; on phones `display: contents` lets `order` interleave their children. */}
       <div className={styles.layout}>
         <div className={styles.mainCol}>
-          {holdings.length === 0 ? (
+          {holdingsFailed ? (
+            <div className={styles.emptyPortfolioCard} role="status">
+              <p className={styles.emptyTitle}>Couldn&rsquo;t load your holdings</p>
+              <p className={styles.statSub}>This is a loading problem, not an empty portfolio. Reload the page to try again.</p>
+            </div>
+          ) : holdings.length === 0 ? (
             <div className={styles.emptyPortfolioCard}>
               <p className={styles.emptyTitle}>No holdings yet</p>
-              <p className={styles.statSub}>Add a position on the Portfolio page to see live value and P&amp;L here.</p>
-              <button type="button" className={styles.btnPrimary} onClick={() => router.push('/portfolio')}>
-                Go to Portfolio
-              </button>
+              <p className={styles.statSub}>Add a position on the Portfolio page to see its value and P&amp;L here.</p>
+              <Link href="/portfolio" className={styles.btnPrimary}>
+                Add your first holding
+              </Link>
             </div>
           ) : (
             <div className={styles.heroSlot}>
               <HeroPortfolioCard
-                totalValue={totalValue}
-                invested={invested}
-                investedPriced={investedPriced}
-                todayChange={todayChange}
+                totalValue={totals.totalValue}
+                invested={totals.invested}
+                investedPriced={totals.investedPriced}
+                todayChange={totals.todayChange}
+                todayKnown={totals.todayKnown}
+                unpricedCount={totals.unpricedCount}
                 history={history}
                 masked={masked}
               />
             </div>
           )}
           <div className={styles.moverGrid}>
-            <MoverPanel title="Top gainers (watchlist)" rows={gainers} />
-            <MoverPanel title="Top losers (watchlist)" rows={losers} />
+            <MoverPanel title="Top gainers · large caps" rows={gainers} />
+            <MoverPanel title="Top losers · large caps" rows={losers} />
           </div>
           <div className={styles.sipSlot}>
             <HistoricalStockSipCard initialRows={topStockSips} sectors={sipSectors} />

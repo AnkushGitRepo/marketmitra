@@ -29,6 +29,19 @@ const sample: HoldingLike[] = [
   h('EEE', 10, 100, null, null), // unpriced
 ];
 
+describe('portfolioTotals day change', () => {
+  const h = (dayChange: number | null, ltp: number | null = 100) => ({ symbol: 'A', name: 'A', quantity: 2, avgPrice: 90, ltp, sector: null, dayChange });
+  it('is known when every priced holding has a day change', () => {
+    const t = portfolioTotals([h(5), h(-1), h(null, null)]);
+    expect(t.todayKnown).toBe(true);
+    expect(t.todayChange).toBe(8);
+  });
+  it('is unknown when a priced holding has no day change, or nothing is priced', () => {
+    expect(portfolioTotals([h(5), h(null)]).todayKnown).toBe(false);
+    expect(portfolioTotals([h(null, null)]).todayKnown).toBe(false);
+  });
+});
+
 describe('portfolioTotals', () => {
   it('sums priced value, full cost, and today change', () => {
     const t = portfolioTotals(sample);
@@ -38,7 +51,7 @@ describe('portfolioTotals', () => {
   });
 
   it('is all zero for no holdings', () => {
-    expect(portfolioTotals([])).toEqual({ totalValue: 0, invested: 0, investedPriced: 0, unpricedCount: 0, todayChange: 0 });
+    expect(portfolioTotals([])).toEqual({ totalValue: 0, invested: 0, investedPriced: 0, unpricedCount: 0, todayChange: 0, todayKnown: false });
   });
 
   it('keeps the cost of unpriced holdings out of investedPriced, and counts them', () => {

@@ -18,6 +18,14 @@ const ARROW = { gain: '▲', loss: '▼', flat: '' } as const;
 
 /** "Label ▲ +₹773 (+1.5%)" pill. The arrow and sign carry the meaning as well as the colour. */
 export function ReturnBadge({ label, shortLabel, figure, masked, live = false }: ReturnBadgeProps) {
+  if (!figure.known) {
+    return (
+      <span className={`${styles.badge} ${styles.flat}`} title="Today's change is not available for every holding right now.">
+        <span className={styles.label}>{label}</span>
+        <span>—</span>
+      </span>
+    );
+  }
   const amount = formatSignedAmount(figure.amount, (n) => formatInr(n, 0, masked));
   // On a very narrow screen two badges have to share a row, so the amount shortens (+₹13.8k); masked amounts stay masked.
   const shortAmount = formatSignedAmount(figure.amount, (n) => (masked ? formatInr(n, 0, true) : compactInr(n)));

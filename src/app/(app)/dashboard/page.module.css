@@ -66,6 +66,10 @@
   font-family: var(--font-sans);
   cursor: pointer;
   color: var(--app-ink);
+  display: inline-block;
+  text-decoration: none;
+  text-align: center;
+  box-sizing: border-box;
   transition: transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
@@ -73,6 +77,9 @@
   border: none;
   background: var(--app-ink);
   color: var(--app-cream);
+  display: inline-block;
+  text-decoration: none;
+  text-align: center;
   border-radius: var(--radius-pill);
   padding: 11px 22px;
   font-size: 13.5px;
