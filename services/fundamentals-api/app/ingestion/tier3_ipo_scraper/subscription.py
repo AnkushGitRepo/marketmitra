@@ -100,5 +100,10 @@ def parse_subscription(html: str) -> dict | None:
 
     by_header = dict(zip(headers, cells, strict=True))
     out: dict = {key: _multiple(by_header.get(col, "")) for col, key in _COLUMNS.items()}
+    if all(out[key] is None for key in out):
+        # The table parsed but none of its columns were recognised (a renamed header): say "nothing read" so the
+        # caller keeps the stored figures instead of overwriting them with unknowns.
+        logger.warning("subscription table: no recognised columns in %s", sorted(by_header))
+        return None
     out["sub_as_of"] = _as_of(by_header.get("date", ""))
     return out

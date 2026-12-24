@@ -5,6 +5,7 @@ point the scheduled headless-browser job calls via POST /ipos/ingest.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, date, datetime, timedelta
 
@@ -53,7 +54,10 @@ def _row_to_values(row: dict) -> dict | None:
     values = {}
     for key, val in row.items():
         if key in _ORM_FIELDS:
-            values[key] = _coerce(key, val)
+            coerced = _coerce(key, val)
+            # A missing value (a relabelled column, an unparseable date) must never overwrite a stored one.
+            if coerced is not None:
+                values[key] = coerced
     if not values.get("slug") or not values.get("name"):
         return None
     values.setdefault("source_tier", "tier3_ipo_aggregator")
@@ -98,16 +102,30 @@ async def ingest_ipos(session: AsyncSession, rows: list[dict]) -> dict:
     return {"ingested": written, "total": int(total or 0)}
 
 
+# After a scrape that returns nothing (source down or blocking us) readers must not each retry it: back off.
+_SCRAPE_BACKOFF = timedelta(minutes=10)
+_last_failed_scrape: datetime | None = None
+_scrape_lock = asyncio.Lock()
+
+
 async def _refresh_if_stale(session: AsyncSession) -> None:
+    global _last_failed_scrape
     newest = await session.scalar(select(func.max(IpoORM.fetched_at)))
     if newest is not None:
         if newest.tzinfo is None:
             newest = newest.replace(tzinfo=UTC)
         if datetime.now(UTC) - newest <= timedelta(minutes=_settings.ipo_cache_ttl_minutes):
             return
-    rows = await ipo_scraper.fetch_ipo_list()
-    if rows:
-        await ingest_ipos(session, rows)
+    async with _scrape_lock:  # one scrape at a time; the others wait, then see its result or the back-off
+        if _last_failed_scrape is not None and datetime.now(UTC) - _last_failed_scrape < _SCRAPE_BACKOFF:
+            return
+        rows = await ipo_scraper.fetch_ipo_list()
+        if rows:
+            _last_failed_scrape = None
+            await ingest_ipos(session, rows)
+        else:
+            _last_failed_scrape = datetime.now(UTC)
+            logger.warning("ipo scrape returned nothing; backing off %s", _SCRAPE_BACKOFF)
 
 
 async def get_ipos(session: AsyncSession, status: str | None = None) -> list[dict]:
