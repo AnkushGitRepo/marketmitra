@@ -205,6 +205,8 @@ plain-language coverage table in [`services/fundamentals-api/README.md`](../serv
 
 ## Alerts engine (`/alerts`)
 
+> Full feature page with diagrams, API, data model, failure modes and review log: [`features/alerts-and-notifications.md`](./features/alerts-and-notifications.md).
+
 Full detail: [archive/alerts-engine.md](./archive/alerts-engine.md); rationale in
 [ADR 0014](./decisions/0014-alerts-engine-scope.md).
 

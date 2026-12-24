@@ -142,7 +142,6 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
       </div>
 
       <p className={`${styles.banner} ${banner.on ? '' : styles.bannerOff}`}>
-        <span aria-hidden="true">{banner.on ? '🛡️' : '⚠️'}</span>
         <span>{banner.text}</span>
         <button type="button" className={styles.bannerLink} onClick={() => setSettingsOpen(true)}>
           Manage

@@ -30,6 +30,8 @@ export function GuardrailsToggle({ initialEnabled }: Props) {
         return;
       }
       setEnabled(next);
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setBusy(false);
     }

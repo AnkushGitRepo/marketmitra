@@ -28,9 +28,22 @@ function toNotification(doc: NotificationDocument): Notification {
   };
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
+/** The bell polls the newest rows and the unread count for one user, so both need a user-first index. Non-unique, built once per process. */
 async function collection() {
   const db = await getDb();
-  return db.collection<NotificationDocument>('notifications');
+  const col = db.collection<NotificationDocument>('notifications');
+  indexPromise ??= col
+    .createIndexes([
+      { key: { userId: 1, createdAt: -1 }, name: 'user_created' },
+      { key: { userId: 1, read: 1 }, name: 'user_read' },
+    ])
+    .catch(() => {
+      indexPromise = undefined;
+    });
+  await indexPromise;
+  return col;
 }
 
 /** Writes the in-app record. Always called by `deliverNotification` — the
