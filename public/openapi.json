@@ -70,7 +70,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "mm_pat_r_… (read) / mm_pat_w_… (write)",
-        "description": "Personal access token, hosted mode only. Create one in Settings > Account > API access tokens; it is shown once. A read token allows GET only, a write token allows all methods. Tokens work on the data API and are rejected on /api/settings, /api/cron, /api/advisor, /api/system/logs and /api/system/revalidate. Rate limited per token."
+        "description": "Personal access token, hosted mode only. Create one in Settings > Account > API access tokens; it is shown once. A read token allows GET only, a write token allows all methods. Tokens work on the data API and are rejected on /api/settings, /api/cron, /api/advisor and /api/system. Rate limited per token."
       }
     },
     "schemas": {

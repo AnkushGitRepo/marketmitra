@@ -110,6 +110,22 @@ function clientIp(req: Request): string {
  * gets it from Clerk's callback); otherwise it is resolved here.
  * `opts.userId === null` means "known anonymous, skip the lookup".
  */
+let limiterFailureReported = false;
+
+/** Writes one System-log entry per process when the limiter store fails, so "rate limiting is off" is visible. */
+function reportLimiterFailure(error: unknown): void {
+  if (limiterFailureReported) return;
+  limiterFailureReported = true;
+  void import('@/lib/system/eventLog').then(({ logEvent }) =>
+    logEvent({
+      level: 'warn',
+      source: 'rate-limit',
+      message: 'Rate limit store failed; requests are passing unlimited until it recovers',
+      meta: { error: error instanceof Error ? error.message : String(error) },
+    })
+  );
+}
+
 export async function checkRateLimit(
   req: Request,
   tier: RateLimitTier = 'default',
@@ -136,8 +152,9 @@ export async function checkRateLimit(
   try {
     const r = await getLimiter(tier, authed).limit(key);
     return { ok: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
-  } catch {
-    // A limiter/store failure must not take the endpoint down — fail open.
+  } catch (error) {
+    // A limiter/store failure must not take the endpoint down — fail open, but say so once so it is not silent.
+    reportLimiterFailure(error);
     return PASS;
   }
 }

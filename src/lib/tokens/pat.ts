@@ -52,8 +52,7 @@ const BLOCKED: readonly string[] = [
   '/api/settings', // stored AI key, channels, token management, account deletion, data export
   '/api/cron',
   '/api/advisor',
-  '/api/system/logs',
-  '/api/system/revalidate', // clears the app's data cache (#523); admin session or CRON_SECRET only
+  '/api/system', // operator routes only: logs, users, costs, email tests, cache clearing (#523); a token has no business here
 ];
 
 /** Lower-cased, decoded, de-duplicated slashes, no trailing slash; null when it cannot be read safely. */

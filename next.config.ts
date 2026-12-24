@@ -1,6 +1,11 @@
 import { execSync } from 'node:child_process';
 import type { NextConfig } from 'next';
 import { legacyDashboardRedirects } from './src/lib/routes';
+import { hostedBuildProblem } from './src/lib/security/deploymentGuard';
+
+// Fail the build, not the visitors: a Vercel build outside hosted mode would serve everyone as the local admin (ADR 0010).
+const deploymentProblem = hostedBuildProblem(process.env);
+if (deploymentProblem) throw new Error(deploymentProblem);
 
 const isProd = process.env.NODE_ENV === 'production';
 

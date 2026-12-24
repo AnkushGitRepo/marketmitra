@@ -102,6 +102,11 @@ export async function listTokens(userId: string, now: Date = new Date()): Promis
   return docs.map((d) => toView(d, now));
 }
 
+/** Tokens that still work: not revoked and not expired. Counted in the database, not by loading every document. */
+function countLive(col: Awaited<ReturnType<typeof collection>>, userId: string, now: Date): Promise<number> {
+  return col.countDocuments({ userId, revokedAt: null, $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] });
+}
+
 export async function createToken(
   userId: string,
   input: CreateTokenInput,
@@ -109,8 +114,7 @@ export async function createToken(
 ): Promise<{ token: string; view: TokenView }> {
   await ensureIndexesOnce();
   const col = await collection();
-  const live = (await col.find({ userId, revokedAt: null }).toArray()).filter((d) => isUsable(d, now));
-  if (live.length >= MAX_ACTIVE_TOKENS) throw new TokenLimitError();
+  if ((await countLive(col, userId, now)) >= MAX_ACTIVE_TOKENS) throw new TokenLimitError();
 
   const token = generateToken(input.scope, randomBytes(32));
   const doc: TokenDoc = {
@@ -127,8 +131,7 @@ export async function createToken(
   };
   await col.insertOne(doc);
   // Two parallel creates can both pass the check above. Recount after inserting and back out if over the cap.
-  const after = (await col.find({ userId, revokedAt: null }).toArray()).filter((d) => isUsable(d, now));
-  if (after.length > MAX_ACTIVE_TOKENS) {
+  if ((await countLive(col, userId, now)) > MAX_ACTIVE_TOKENS) {
     await col.deleteOne({ _id: doc._id });
     throw new TokenLimitError();
   }
@@ -150,6 +153,7 @@ export async function resolveToken(
   token: string,
   now: Date = new Date()
 ): Promise<{ id: string; userId: string; scope: TokenScope } | null> {
+  await ensureIndexesOnce(); // the unique hash index must exist for this lookup, not only after a token was created
   const col = await collection();
   const doc = await col.findOne({ hash: hashToken(token) });
   if (!doc || !isUsable(doc, now)) return null;

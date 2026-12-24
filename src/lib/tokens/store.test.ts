@@ -34,6 +34,15 @@ const fakeCol = {
     sort: () => ({ toArray: async () => store.filter((d) => matches(d, f)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()) }),
     toArray: async () => store.filter((d) => matches(d, f)),
   })),
+  countDocuments: vi.fn(async (f: Record<string, unknown>) => {
+    const { $or, ...plain } = f as { $or?: Array<{ expiresAt: null | { $gt: Date } }> } & Record<string, unknown>;
+    return store.filter(
+      (d) =>
+        matches(d, plain) &&
+        (!$or ||
+          $or.some((c) => (c.expiresAt === null ? d.expiresAt === null : d.expiresAt !== null && d.expiresAt > c.expiresAt.$gt)))
+    ).length;
+  }),
   deleteOne: vi.fn(async (f: Record<string, unknown>) => {
     const i = store.findIndex((d) => matches(d, f));
     if (i >= 0) store.splice(i, 1);
@@ -103,17 +112,17 @@ describe('createToken', () => {
   it('backs out when a parallel create slipped past the first check', async () => {
     // Simulate a racing request: another token appears between the pre-check and the post-insert recount.
     for (let i = 0; i < MAX_ACTIVE_TOKENS - 1; i++) await createToken('u1', input(`t${i}`), NOW);
-    const realFind = fakeCol.find.getMockImplementation()!;
+    const realCount = fakeCol.countDocuments.getMockImplementation()!;
     let calls = 0;
-    fakeCol.find.mockImplementation((f: Record<string, unknown>) => {
+    fakeCol.countDocuments.mockImplementation(async (f: Record<string, unknown>) => {
       if (++calls === 2) {
         store.push({ ...store[0], _id: { toString: () => 'racer' }, hash: 'racer-hash' });
       }
-      return realFind(f);
+      return realCount(f);
     });
     await expect(createToken('u1', input('loser'), NOW)).rejects.toBeInstanceOf(TokenLimitError);
     expect(store.some((d) => d.name === 'loser')).toBe(false);
-    fakeCol.find.mockImplementation(realFind);
+    fakeCol.countDocuments.mockImplementation(realCount);
   });
 
   it('logs creation without the secret', async () => {
