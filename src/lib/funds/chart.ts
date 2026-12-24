@@ -1,6 +1,7 @@
 // Geometry for the NAV line chart: plain SVG, no chart library. Pure, so it tests
 // without a browser. The series is the stored NAV as published.
 
+import { adjustForUnitChanges } from './sip';
 import type { NavPoint } from './types';
 
 export interface ChartPoint {
@@ -91,4 +92,13 @@ export function parseNavSeries(input: unknown): NavPoint[] | null {
     out.push({ date, nav });
   }
   return out;
+}
+
+/** Percent change over the whole series after removing unit splits and consolidations, so a split is not read as a crash. */
+export function adjustedChange(series: readonly NavPoint[]): number {
+  if (series.length < 2) return 0;
+  const adjusted = adjustForUnitChanges(series);
+  const first = adjusted[0] as NavPoint;
+  const last = adjusted[adjusted.length - 1] as NavPoint;
+  return first.nav > 0 ? (last.nav / first.nav - 1) * 100 : 0;
 }

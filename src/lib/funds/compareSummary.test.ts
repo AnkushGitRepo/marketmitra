@@ -24,10 +24,10 @@ describe('compareSummary: the risk and cost trade-off', () => {
     const t = text([alpha, beta, gamma]);
     expect(t).toContain('Beta Healthcare Fund leads all 5 risk and cost measures');
     expect(t).toContain('Sharpe 1.30');
-    expect(t).toContain('worst 3-year fall -15.90%');
+    expect(t).toContain('worst 3-year fall −15.90%');
     expect(t).toContain('expense ratio 0.59%');
     expect(t).toContain('Alpha Defence Fund has the highest 3-year return (+31.28%)');
-    expect(t).toContain('worst 3-year fall of -34.54%');
+    expect(t).toContain('worst 3-year fall of −34.54%');
   });
 
   it('quotes figures exactly as the table shows them', () => {

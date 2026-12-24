@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { areaPath, buildChart, downsample, nearestPoint, parseNavSeries, type ChartPoint } from '@/lib/funds/chart';
+import { adjustedChange, areaPath, buildChart, downsample, nearestPoint, parseNavSeries, type ChartPoint } from '@/lib/funds/chart';
 import { formatDate, formatNav, formatPercent } from '@/lib/funds/format';
 import { NAV_RANGES, type NavPoint, type NavRange } from '@/lib/funds/types';
 import { ChartArea, ChartReveal } from './ChartMotion';
@@ -36,6 +36,7 @@ export function NavChart({ schemeCode, initialRange, initialSeries, leading }: N
   const requestId = useRef(0);
   const svgRef = useRef<SVGSVGElement>(null);
 
+  const change = useMemo(() => adjustedChange(series), [series]);
   const chart = useMemo(() => buildChart(downsample(series, MAX_POINTS), WIDTH, HEIGHT, PAD_X, PAD_LEFT, PAD_BOTTOM), [series]);
 
   const selectRange = useCallback(
@@ -109,7 +110,7 @@ export function NavChart({ schemeCode, initialRange, initialSeries, leading }: N
             className={styles.svg}
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             role="img"
-            aria-label={`NAV from ${formatNav(first.nav)} on ${formatDate(first.date)} to ${formatNav(last.nav)} on ${formatDate(last.date)}, ${formatPercent(chart.change)} over the period`}
+            aria-label={`NAV from ${formatNav(first.nav)} on ${formatDate(first.date)} to ${formatNav(last.nav)} on ${formatDate(last.date)}, ${formatPercent(change)} over the period`}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setHover(null)}
           >
@@ -136,7 +137,7 @@ export function NavChart({ schemeCode, initialRange, initialSeries, leading }: N
       ) : (
         <p className={styles.empty}>{loading ? 'Loading…' : 'Not enough NAV history stored for this range yet.'}</p>
       )}
-      <p className={styles.note}>NAV as published. A unit split or consolidation shows as a step; returns above are adjusted for it.</p>
+      <p className={styles.note}>NAV as published. A unit split or consolidation shows as a step; the change and returns shown are adjusted for it.</p>
     </section>
   );
 }

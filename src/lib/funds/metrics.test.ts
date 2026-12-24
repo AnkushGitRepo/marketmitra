@@ -41,7 +41,7 @@ describe('metricGrid: the eight headline cells', () => {
   it('formats percentages and tones them, and keeps ratios plain', () => {
     const tiles = metricGrid({ ...full, ret_3y: -4 }).primary;
     expect(tiles.find((t) => t.label === '1Y return')).toMatchObject({ value: '+12.35%', tone: 'up' });
-    expect(tiles.find((t) => t.label === '3Y CAGR')).toMatchObject({ value: '-4.00%', tone: 'down' });
+    expect(tiles.find((t) => t.label === '3Y CAGR')).toMatchObject({ value: '−4.00%', tone: 'down' });
     expect(tiles.find((t) => t.label === 'Sharpe')).toMatchObject({ value: '1.20' });
     expect(tiles.find((t) => t.label === 'Volatility')?.value).toBe('14.0%');
   });

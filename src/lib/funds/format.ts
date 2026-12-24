@@ -12,7 +12,7 @@ interface PercentOptions {
 export function formatPercent(value: number | null, { signed = true }: PercentOptions = {}): string {
   if (value === null || !Number.isFinite(value)) return DASH;
   const fixed = Math.abs(value).toFixed(2);
-  if (value < 0 && Number(fixed) !== 0) return `-${fixed}%`;
+  if (value < 0 && Number(fixed) !== 0) return `−${fixed}%`; // U+2212, the real minus sign (design kit 4.2)
   return `${signed && value > 0 && Number(fixed) !== 0 ? '+' : ''}${fixed}%`;
 }
 

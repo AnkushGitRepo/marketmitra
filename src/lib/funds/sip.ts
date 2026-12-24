@@ -65,10 +65,10 @@ export function adjustForUnitChanges(series: readonly NavPoint[]): readonly NavP
     return before > 0 ? p.nav / before : 1;
   });
   if (ratios.every((r) => Math.abs(r - 1) <= UNIT_CHANGE_THRESHOLD)) return series;
-  const index = ratios.reduce<number[]>(
-    (acc, r) => [...acc, (acc[acc.length - 1] as number) * (Math.abs(r - 1) > UNIT_CHANGE_THRESHOLD ? 1 : r)],
-    [1],
-  );
+  const index: number[] = [1];
+  for (const r of ratios) {
+    index.push((index[index.length - 1] as number) * (Math.abs(r - 1) > UNIT_CHANGE_THRESHOLD ? 1 : r));
+  }
   const scale = (series[series.length - 1] as NavPoint).nav / (index[index.length - 1] as number);
   return series.map((p, i) => ({ date: p.date, nav: (index[i] as number) * scale }));
 }

@@ -141,7 +141,7 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
             <div>
               <dt>Gain</dt>
               <dd className={returnTone(gain) === 'up' ? styles.up : returnTone(gain) === 'down' ? styles.down : ''}>
-                {gain === null ? DASH : `${(gainShown ?? gain) < 0 ? '-' : '+'}${rupees(Math.abs(gainShown ?? gain))}`}
+                {gain === null ? DASH : `${(gainShown ?? gain) < 0 ? '−' : '+'}${rupees(Math.abs(gainShown ?? gain))}`}
               </dd>
             </div>
             {result.xirr !== null && <div><dt>XIRR</dt><dd>{formatPercent(xirrShown ?? result.xirr)}</dd></div>}
