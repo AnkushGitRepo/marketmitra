@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { BRIEF_SPECS } from '@/lib/ai/briefSpecs';
 import { readStoredBrief, toneLabel } from '@/lib/ai/structuredBrief';
 import { XRAY_SCOPE_NOTE, type XrayItem } from '@/lib/funds/xray';
+import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './FundXRay.module.css';
 
 interface FundXRayProps {
@@ -93,9 +94,7 @@ export function FundXRay({ schemeCode, fundName, items, initial, hasKey }: FundX
             </button>
           )
         ) : (
-          <p className={styles.note}>
-            <Link href="/settings?tab=ai" className={styles.link}>Add your AI key</Link> to have Mitra write this up in plain words.
-          </p>
+          <InlineKeySetup benefit="to have Mitra write this up in plain words." />
         )}
         <Link href={`/mitra?q=${encodeURIComponent(chatPrompt)}`} className={styles.ask}>Ask Mitra about this fund</Link>
       </div>

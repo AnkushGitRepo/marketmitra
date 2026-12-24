@@ -7,6 +7,7 @@ import { briefAge } from '@/lib/ai/briefAge';
 import { UNRESTRICTED_DISCLAIMER } from '@/lib/ai/promptMode';
 import { readStoredBrief, splitTickers, toneLabel, type BriefItem, type StructuredBrief } from '@/lib/ai/structuredBrief';
 import { toneCounts } from '@/lib/dashboard/ipoBriefFacts';
+import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './StructuredBriefCard.module.css';
 
 interface StructuredBriefCardProps {
@@ -215,12 +216,7 @@ export function StructuredBriefCard({ surface, title, endpoint, body, initial, g
           </p>
         </>
       ) : !hasKey ? (
-        <p className={styles.body}>
-          <Link href="/settings?tab=ai" className={styles.link}>
-            Add your AI provider key
-          </Link>{' '}
-          {noKeyText}
-        </p>
+        <InlineKeySetup benefit={noKeyText} />
       ) : (
         <>
           <p className={styles.body}>

@@ -13,6 +13,7 @@ import { ExportMenu } from '@/components/research/report/ExportMenu';
 import { useCompanyReport } from '@/components/research/report/useCompanyReport';
 import type { ResearchBlock } from '@/lib/research/blocks';
 import type { SuggestedNote } from '@/lib/research/saveNote';
+import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './page.module.css';
 
 type Tab = 'company' | 'theme' | 'portfolio' | 'comparison';
@@ -241,10 +242,12 @@ export function ResearchPageClient() {
           )}
 
           {(noKey || (streamed && stream.failure?.noKey)) && (
-            <p className={styles.hint}>
-              Mitra needs your AI provider key. <Link href="/settings">Add it in Settings</Link> — it
-              stays on this deployment and nothing is charged by MarketMitra.
-            </p>
+            <div className={styles.hint}>
+              <InlineKeySetup
+                benefit="so Mitra can write this. It stays on this deployment and MarketMitra charges nothing."
+                onSaved={() => setNoKey(false)}
+              />
+            </div>
           )}
           {error && <p className={styles.error}>{error}</p>}
           {streamed && stream.failure && !stream.failure.noKey && <p className={styles.error}>{stream.failure.message}</p>}
