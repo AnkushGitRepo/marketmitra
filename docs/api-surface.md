@@ -693,6 +693,7 @@ Browser-session only (blocked for personal access tokens under `/api/settings/*`
 ## Costs and limits (#577)
 
 - `GET` / `PATCH /api/system/costs`: admin session only.
+- `GET /api/system/users`: admin session only, hosted only. Joined, active, AI-key, feature-use and preference figures plus a people table, as counts and dates derived from Clerk and our own collections (never content or key text). `?format=csv` downloads the whole people table; `?refresh=1` skips the five-minute cache.
 - `GET /api/settings/usage`: your own model calls and tokens over 30 days.
 - `GET /api/cost-controls/operator-ai`: public `{ allowed }`, asked by the data service.
 

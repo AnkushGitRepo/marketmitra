@@ -194,6 +194,8 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | Clear cached data (ADR 0096) | `(app)/system` (`CacheControl`) | `system/revalidate`; workflow `clear-data-cache.yml` | `lib/cache/dataCache`; tags set in `lib/dashboard/{fundamentalsApi,iposApi,newsApi,screener,stockSip}` | none |
 | Landing / legal / changelog | `page.tsx`, `changelog`, `privacy`, `terms` | `changelog` | `lib/release` (`changelogView`, `loadChangelog`) | `components/landing`, `components/changelog` |
 
+**Admin users page (#652, ADR 0116):** `src/lib/admin/` (`userReport.ts` the pure report, `userPeople.ts` table filter/sort/CSV, `userFormat.ts`, `userStatsLoad.ts` the only I/O: Clerk list plus one `$group` per collection, 5-minute cache), `src/app/(app)/system/users/` (page, `Sections.tsx`, `PeopleTable.tsx`), `src/app/api/system/users/`.
+
 **Costs, limits and kill switches (#577, ADR 0106):** `src/lib/costs/` (controls, ledger, gates, model metering, report), `src/app/(app)/system/costs/`, `src/app/api/system/costs/`, `src/app/api/settings/usage/`, `src/app/api/cost-controls/operator-ai/`.
 
 ## End-to-end tests
