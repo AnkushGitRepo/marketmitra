@@ -4,7 +4,7 @@ import { buildPromoEmail } from '@/emails/emails';
 import { isAdminUser } from '@/lib/auth/admin';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { MailingNotConfigured, sendMailing } from '@/lib/mailings/job';
-import { listOptedIn } from '@/lib/userSettings';
+import { mailingAudience } from '@/lib/mailings/audienceQuery';
 import { isHosted } from '@/lib/deployment-mode';
 import { logEvent } from '@/lib/system/eventLog';
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   if (!process.env.EMAIL_CONTACT_LINE?.trim()) return err('Set EMAIL_CONTACT_LINE to a real postal or contact line before any announcement is sent.', 409);
 
   if (dryRun) {
-    const audience = (await listOptedIn('promo', isHosted() ? undefined : 'local')).length;
+    const audience = (await mailingAudience('promo', isHosted() ? undefined : 'local')).length;
     return NextResponse.json({ success: true, data: { dryRun: true, audience } });
   }
 
