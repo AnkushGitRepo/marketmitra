@@ -9,12 +9,11 @@ description: Start a MarketMitra coding session: read AGENTS.md and HANDOFF, che
 
 1. Read **`AGENTS.md`** fully and **`docs/HANDOFF.md`** (at least "Where we are" and "Open work").
 2. Skim **`docs/CODEMAP.md`** to find where things live, then read the **last three** entries of **`docs/session-log.md`**.
-3. If **`docs/POST-PAUSE-CHECKS.md`** exists, read it: it lists production checks to run once Vercel is unpaused.
-4. Run live checks (do not trust chat memory):
+3. Run live checks (do not trust chat memory):
    - `git log --oneline -10`
    - `gh issue list` and `gh pr list`
    - Project board: https://github.com/users/AnkushGitRepo/projects/2
-5. Before Next.js work, skim the relevant guide under `node_modules/next/dist/docs/` (v16 has breaking changes; middleware is `src/proxy.ts`).
+4. Before Next.js work, skim the relevant guide under `node_modules/next/dist/docs/` (v16 has breaking changes; middleware is `src/proxy.ts`).
 
 ## Reply template
 

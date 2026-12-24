@@ -13,7 +13,7 @@ Follows "Context maintenance protocol" in `AGENTS.md`. If they differ, `AGENTS.m
 4. Never prune `docs/decisions/`, `docs/data-sources.md` or `docs/api-surface.md`; update them. A real decision gets an ADR (check the latest number in `AGENTS.md` and `docs/decisions/`).
 5. Update `docs/CODEMAP.md` when you add a folder, page or workflow.
 6. Add the user-visible change to `CHANGELOG.md` under the existing `## [Unreleased]` heading (ADR 0061).
-7. If you shipped something that cannot be checked in production yet (Vercel is paused until 12 December 2026), add an item to `docs/POST-PAUSE-CHECKS.md`.
+7. If you shipped something that can only be confirmed after the maintainer deploys, list what to check in the PR and in the feature page's Review log (`docs/features/`).
 8. Report faithfully: tests that failed, steps skipped, and what was never run.
 
 If you change a rule, change it in `AGENTS.md` only; the other entry-point files link there.
