@@ -495,6 +495,8 @@ Every holding gets a persistent analyst (`stockAnalysts`) with a dossier, a jour
 
 ## Shipped features (see `/docs/archive/` for detail)
 
+- **Dashboard home** — feature page with diagrams, failure modes and review log: [features/dashboard-home.md](./features/dashboard-home.md).
+
 - **Stock page and brief** — feature page with diagrams, failure modes and review log: [features/stock-page-and-brief.md](./features/stock-page-and-brief.md).
 
 - **Landing page (`/`)** — [archive/landing-page.md](./archive/landing-page.md)
