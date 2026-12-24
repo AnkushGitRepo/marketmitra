@@ -259,7 +259,7 @@ No `isHosted()` gating. No news notifications in v1 (the subsystem is ready for 
 
 ## IPO tracker + GMP (`/ipos`)
 
-Full detail: [archive/ipo-tracker.md](./archive/ipo-tracker.md); rationale in
+Feature page with diagrams, failure modes and review log: [features/ipo-tracker.md](./features/ipo-tracker.md). Full detail: [archive/ipo-tracker.md](./archive/ipo-tracker.md); rationale in
 [ADR 0017](./decisions/0017-ipo-tracker-gmp-scope.md).
 
 IPO calendar + subscription (scraped from InvestorGain's "Live IPO GMP" report) and
