@@ -89,3 +89,10 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Verified:** lint, typecheck, vitest and pytest, CI on the PR.
 **Not verified:** a real report against a live model, a browser, anything in production; none is deployed.
 
+## 2026-12-25 — Feature docs programme, feature 15 Analyst desk (#747)
+
+**What changed:** The Analyst desk feature page (spawn, scheduled checks, dossiers, memory, activity, chat, morning brief) with a five-agent review in section 15, and the fixes: both sweep queues now rotate so one user's stuck analysts cannot starve the rest, the usage count is atomic, a built dossier keeps a paused analyst paused, the dossier loop respects the 200 s deadline, an unreadable preference fails closed, and two UI bugs (bad source link, UTC date).
+**Decisions:** larger findings became #748 (cross-instance lock, cap unit, email throttle, journal and memory integrity; needs ADR 0117), #749 (cost and staleness honesty, activity record, accessibility), #750 (hosted capacity ceiling of 288 checks a day, query cost, docs, tests). No critical security finding.
+**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
+**Not verified:** a real sweep against Atlas, a live model, a browser, production; none is deployed. The new `status_attempted` index is created by the next sweep.
+

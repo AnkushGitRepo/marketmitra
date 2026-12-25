@@ -26,6 +26,8 @@ interface AnalystDoc {
   criteria?: ThesisCriterion[] | null;
   /** Automatic retries after unexpected failures (#148). Absent on older records. */
   retryCount?: number;
+  /** When the sweep last tried a check, whether or not it finished, so one that keeps failing cannot hold the front of the queue (#747). */
+  attemptedAt?: Date | null;
 }
 
 interface JournalDoc extends Omit<JournalEntry, 'id' | 'ts'> {
@@ -72,6 +74,7 @@ export async function ensureAnalystIndexes(): Promise<void> {
   await (await analysts()).createIndexes([
     { key: { userId: 1, symbol: 1 }, name: 'user_symbol_unique', unique: true },
     { key: { status: 1, lastCheckedAt: 1 }, name: 'status_checked' },
+    { key: { status: 1, attemptedAt: 1, lastCheckedAt: 1 }, name: 'status_attempted' },
   ]);
   await (await journal()).createIndexes([{ key: { userId: 1, symbol: 1, ts: -1 }, name: 'user_symbol_ts' }]);
   await (await memoryCol()).createIndexes([{ key: { userId: 1, symbol: 1 }, name: 'user_symbol_unique', unique: true }]);
@@ -152,6 +155,8 @@ export async function setStatus(userId: string, symbol: string, status: AnalystS
 export async function markFailure(userId: string, symbol: string, now: Date = new Date()): Promise<AnalystStatus | null> {
   const record = await getAnalyst(userId, symbol);
   if (!record) return null;
+  // One that already has a dossier is in service: a late error (say, writing the journal) must not take it out.
+  if (record.dossier) return record.status;
   const next = afterFailure(record.retryCount);
   await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { status: next.status, statusNote: next.note, retryCount: next.retryCount, updatedAt: now } });
   return next.status;
@@ -180,7 +185,22 @@ export async function requeueStalled(userId: string, now: Date = new Date()): Pr
 }
 
 export async function saveDossier(userId: string, symbol: string, dossier: Dossier, watch: WatchState, now: Date = new Date()): Promise<void> {
-  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { dossier, watch, status: 'active', statusNote: null, retryCount: 0, lastCheckedAt: now, updatedAt: now } });
+  const col = await analysts();
+  const sym = symbol.toUpperCase();
+  // A build the user started on a paused analyst, or paused while it ran, leaves it paused.
+  const current = await col.findOne({ userId, symbol: sym });
+  const status = current?.status === 'paused' ? 'paused' : 'active';
+  await col.updateOne({ userId, symbol: sym }, { $set: { dossier, watch, status, statusNote: current?.status === 'paused' ? current.statusNote : null, retryCount: 0, lastCheckedAt: now, updatedAt: now } });
+}
+
+/** Puts a waiting analyst at the back of the dossier queue, so one that cannot be built yet (no key, cap reached, switched off) does not block the ones behind it. */
+export async function deferAnalyst(userId: string, symbol: string, now: Date = new Date()): Promise<void> {
+  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { updatedAt: now } });
+}
+
+/** Records that a check was tried, so one that never completes (no data, an error, switched off) moves behind the others. */
+export async function markAttempt(userId: string, symbol: string, now: Date = new Date()): Promise<void> {
+  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { attemptedAt: now } });
 }
 
 export async function saveCheck(userId: string, symbol: string, watch: WatchState, lastCheckedAt: Date): Promise<void> {
@@ -248,20 +268,19 @@ export async function getUsage(userId: string, now: Date = new Date()): Promise<
 export async function bumpUsage(userId: string, now: Date = new Date()): Promise<void> {
   const day = istDay(now);
   const col = await usageCol();
-  const existing = await col.findOne({ userId, day });
-  if (existing) await col.updateOne({ _id: existing._id }, { $set: { count: existing.count + 1 } });
-  else await col.insertOne({ _id: new ObjectId(), userId, day, count: 1 });
+  // One atomic increment: parallel calls cannot lose a count, and two first calls of the day cannot collide on the unique index.
+  await col.updateOne({ userId, day }, { $inc: { count: 1 }, $setOnInsert: { _id: new ObjectId() } }, { upsert: true });
 }
 
-/** Analysts waiting for their first memo, oldest first. */
+/** Analysts waiting for their first memo, longest-waiting first; one that was passed over goes to the back (deferAnalyst). */
 export async function listInitializing(limit: number, onlyUserId?: string): Promise<AnalystRecord[]> {
-  const docs = await (await analysts()).find({ status: 'initializing', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ createdAt: 1 }).limit(limit).toArray();
+  const docs = await (await analysts()).find({ status: 'initializing', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ updatedAt: 1 }).limit(limit).toArray();
   return docs.map(toRecord);
 }
 
 /** Active analysts whose end-of-day check is due, least recently checked first. */
 export async function listDueForHeartbeat(now: Date, limit: number, onlyUserId?: string): Promise<AnalystRecord[]> {
-  const docs = await (await analysts()).find({ status: 'active', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ lastCheckedAt: 1 }).limit(limit * 4).toArray();
+  const docs = await (await analysts()).find({ status: 'active', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ attemptedAt: 1, lastCheckedAt: 1 }).limit(limit * 4).toArray();
   return docs.filter((d) => isHeartbeatDue(d.lastCheckedAt, now)).slice(0, limit).map(toRecord);
 }
 

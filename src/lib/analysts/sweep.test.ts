@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnalystRecord } from './engine';
+
+const h = vi.hoisted(() => ({
+  initiate: vi.fn(),
+  heartbeat: vi.fn(),
+  getPreferences: vi.fn(),
+  listInitializing: vi.fn(),
+  listDueForHeartbeat: vi.fn(),
+  deferAnalyst: vi.fn(async () => undefined),
+  markAttempt: vi.fn(async () => undefined),
+  markFailure: vi.fn(async () => null),
+  spawnAnalyst: vi.fn(async () => null),
+}));
+
+vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({ now: () => new Date('2026-11-11T11:00:00Z') }) }));
+vi.mock('@/lib/analysts/engine', () => ({ initiate: h.initiate, heartbeat: h.heartbeat }));
+vi.mock('@/lib/preferences/store', () => ({ getPreferences: h.getPreferences }));
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn() }));
+vi.mock('@/lib/analysts/store', () => ({
+  ensureAnalystIndexes: vi.fn(async () => undefined),
+  listHoldingPairs: vi.fn(async () => []),
+  requeueRetryable: vi.fn(async () => 0),
+  listInitializing: h.listInitializing,
+  listDueForHeartbeat: h.listDueForHeartbeat,
+  deferAnalyst: h.deferAnalyst,
+  markAttempt: h.markAttempt,
+  markFailure: h.markFailure,
+  spawnAnalyst: h.spawnAnalyst,
+}));
+
+import { runStockAnalystSweep } from './sweep';
+
+const rec = (userId: string, symbol: string): AnalystRecord => ({ userId, symbol }) as AnalystRecord;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.listInitializing.mockResolvedValue([]);
+  h.listDueForHeartbeat.mockResolvedValue([]);
+  h.getPreferences.mockResolvedValue({ agents: { auto: true } });
+});
+
+describe('runStockAnalystSweep', () => {
+  it('sends a deferred analyst to the back of the queue', async () => {
+    h.listInitializing.mockResolvedValue([rec('u1', 'ACC')]);
+    h.initiate.mockResolvedValue('deferred');
+    const out = await runStockAnalystSweep();
+    expect(out.counts.deferred).toBe(1);
+    expect(h.deferAnalyst).toHaveBeenCalledWith('u1', 'ACC', expect.any(Date));
+  });
+
+  it('skips a user who switched automatic analysts off, and passes the analyst over', async () => {
+    h.getPreferences.mockResolvedValue({ agents: { auto: false } });
+    h.listInitializing.mockResolvedValue([rec('u1', 'ACC')]);
+    const out = await runStockAnalystSweep();
+    expect(out.counts.skippedOff).toBe(1);
+    expect(h.initiate).not.toHaveBeenCalled();
+    expect(h.deferAnalyst).toHaveBeenCalled();
+  });
+
+  it('treats an unreadable preference as off, so a database error never spends the key', async () => {
+    h.getPreferences.mockRejectedValue(new Error('db down'));
+    h.listInitializing.mockResolvedValue([rec('u1', 'ACC')]);
+    await runStockAnalystSweep();
+    expect(h.initiate).not.toHaveBeenCalled();
+  });
+
+  it('stamps every attempted check, even one that returns no data', async () => {
+    h.listDueForHeartbeat.mockResolvedValue([rec('u1', 'GONE')]);
+    h.heartbeat.mockResolvedValue('no_data');
+    await runStockAnalystSweep();
+    expect(h.markAttempt).toHaveBeenCalledWith('u1', 'GONE', expect.any(Date));
+  });
+
+  it('starts no further dossier build once the time budget is spent', async () => {
+    const real = Date.now;
+    let t = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => t);
+    h.listInitializing.mockResolvedValue([rec('u1', 'A'), rec('u1', 'B')]);
+    h.initiate.mockImplementation(async () => {
+      t += 250_000;
+      return 'initiated';
+    });
+    const out = await runStockAnalystSweep();
+    expect(h.initiate).toHaveBeenCalledTimes(1);
+    expect(out.counts.initiated).toBe(1);
+    Date.now = real;
+    vi.restoreAllMocks();
+  });
+});

@@ -1,7 +1,7 @@
 import { realDeps } from '@/lib/analysts/deps';
 import { heartbeat, initiate } from '@/lib/analysts/engine';
 import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
-import { ensureAnalystIndexes, listDueForHeartbeat, listHoldingPairs, listInitializing, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
+import { deferAnalyst, ensureAnalystIndexes, listDueForHeartbeat, listHoldingPairs, listInitializing, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
 import { MAX_HEARTBEATS, MAX_INITIATIONS, SWEEP_CHECK_DEADLINE_MS } from '@/lib/analysts/sweepLimits';
 import { getPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
@@ -43,7 +43,7 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
 
   const autoOn = new Map<string, boolean>();
   const isAuto = async (userId: string): Promise<boolean> => {
-    if (!autoOn.has(userId)) autoOn.set(userId, await getPreferences(userId).then((p) => p.agents.auto).catch(() => true));
+    if (!autoOn.has(userId)) autoOn.set(userId, await getPreferences(userId).then((p) => p.agents.auto).catch(() => false));
     return autoOn.get(userId) as boolean;
   };
 
@@ -58,16 +58,20 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
   counts.requeued = await requeueRetryable(only).catch(() => 0);
 
   for (const a of await listInitializing(MAX_INITIATIONS, only)) {
+    if (Date.now() - started > SWEEP_CHECK_DEADLINE_MS) break;
     if (!(await isAuto(a.userId))) {
       counts.skippedOff += 1;
+      await deferAnalyst(a.userId, a.symbol, now).catch(() => undefined);
       continue;
     }
     if (!tryClaimInitiate(a.userId, a.symbol)) continue;
     try {
       const r = await initiate(a, deps);
       if (r === 'initiated') counts.initiated += 1;
-      else if (r === 'deferred') counts.deferred += 1;
-      else if (r === 'needs_key') counts.needsKey += 1;
+      else if (r === 'deferred') {
+        counts.deferred += 1;
+        await deferAnalyst(a.userId, a.symbol, now).catch(() => undefined);
+      } else if (r === 'needs_key') counts.needsKey += 1;
       else counts.errors += 1;
     } catch (err) {
       counts.errors += 1;
@@ -80,6 +84,7 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
 
   for (const a of await listDueForHeartbeat(now, MAX_HEARTBEATS, only)) {
     if (Date.now() - started > SWEEP_CHECK_DEADLINE_MS) break;
+    await markAttempt(a.userId, a.symbol, now).catch(() => undefined);
     if (!(await isAuto(a.userId))) {
       counts.skippedOff += 1;
       continue;

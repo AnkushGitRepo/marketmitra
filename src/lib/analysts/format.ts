@@ -85,3 +85,18 @@ export function withoutSymbol(title: string, symbol: string): string {
   const rest = title.slice(m[0].length);
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
+
+/** The host of a stored source link for display; the link text itself when it cannot be parsed, never a throw that blanks a panel. */
+export function sourceHost(url: string): string {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+/** A stored ISO timestamp as an India calendar date (YYYY-MM-DD), not the UTC date. */
+export function istDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
