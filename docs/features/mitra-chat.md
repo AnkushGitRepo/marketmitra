@@ -384,7 +384,7 @@ Other disagreements found while checking:
 
 Quota: a user's attachments may take up to 50 MB (`limits.ts:7`). Per file: 4 MB (`limits.ts:5`).
 
-The account erasure list covers the Mitra collections and the `mitraFiles` bucket (`src/lib/account/erasure.ts:41-49`, `82`), and it also covers `chatMessages` (`erasure.ts:50`).
+The account erasure list covers the Mitra collections and the `mitraFiles` bucket (`src/lib/account/userDataRegistry.ts`), and it also covers `chatMessages` (`userDataRegistry.ts`).
 
 ## 8. External dependencies and channels
 

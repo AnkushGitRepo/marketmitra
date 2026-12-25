@@ -46,3 +46,7 @@ Mitra's authority is bounded by which tools exist: it cannot change settings or 
 - Credentials from the old v1 stack remain in public git history (a database connection string, a news-API key and a JWT secret). History rewriting cannot un-leak them; they belong to the retired v1 stack and must be **revoked at their providers**.
 
 The full audit and its reasoning are in [ADR 0032](Decision-Records).
+
+## Data export and deletion
+
+One tested list of per-user collections drives both account erasure and the data export. The export is session-only (no access tokens), limited to 5 an hour, and never carries stored credentials.

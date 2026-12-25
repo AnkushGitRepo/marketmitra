@@ -61,3 +61,7 @@ Operator view of service health and the event log at `/system`, not in the sideb
 
 ## Mitra — the chat widget
 Available on every dashboard page. See [Mitra Assistant](Mitra-Assistant).
+
+## Your data
+
+Settings > Data & Privacy downloads everything you have saved, and everything made for you, as one JSON file, including uploaded chat files. Stored API keys and notification secrets are never included. You can also deactivate or delete a hosted account from the same tab.

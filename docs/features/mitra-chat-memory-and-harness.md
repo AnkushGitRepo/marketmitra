@@ -537,19 +537,18 @@ POST and PATCH entries only where the table says so.
 
 | Collection | Key fields | Scope and index | Retention |
 | --- | --- | --- | --- |
-| `mitraMemories` | `_id`, `userId`, `text` (300 max), `kind`, `source` (`chat` or `manual`), `createdAt`, `updatedAt` | Every query filters by `userId` (`memory/store.ts:33-58`). No index created in the store. | No TTL. Removed by erasure (`erasure.ts:44`). |
-| `agentSkills` | `userId`, `name` (unique per user), `description`, `slashCommand`, `category`, `markdownBody`, `isBuiltIn`, `enabled`, `version`, `versions` (up to 15 snapshots), timestamps | Unique index on `{ userId, name }` (`skillStore.ts:36`). | No TTL. Snapshots kept until the skill is deleted. Removed by erasure (`erasure.ts:51`). |
-| `mitraExperience` | `userId`, `scope`, `trigger`, `rule`, `evidence`, `status` (`active` or `paused`), `hitCount`, timestamps | Index on `{ userId, updatedAt }` (`experience/store.ts:75`). | No TTL. Removed by erasure (`erasure.ts:45`). |
+| `mitraMemories` | `_id`, `userId`, `text` (300 max), `kind`, `source` (`chat` or `manual`), `createdAt`, `updatedAt` | Every query filters by `userId` (`memory/store.ts:33-58`). No index created in the store. | No TTL. Removed by erasure (`userDataRegistry.ts`). |
+| `agentSkills` | `userId`, `name` (unique per user), `description`, `slashCommand`, `category`, `markdownBody`, `isBuiltIn`, `enabled`, `version`, `versions` (up to 15 snapshots), timestamps | Unique index on `{ userId, name }` (`skillStore.ts:36`). | No TTL. Snapshots kept until the skill is deleted. Removed by erasure (`userDataRegistry.ts`). |
+| `mitraExperience` | `userId`, `scope`, `trigger`, `rule`, `evidence`, `status` (`active` or `paused`), `hitCount`, timestamps | Index on `{ userId, updatedAt }` (`experience/store.ts:75`). | No TTL. Removed by erasure (`userDataRegistry.ts`). |
 | `mitraReflectionUsage` | `userId`, `day` (UTC), `count`, `expiresAt` | Unique on `{ userId, day }`. TTL on `expiresAt`, 7 days (`experience/store.ts:76-77`, `:148`). | 7 days. Removed by erasure. |
-| `mitraFeedback` | `userId`, `conversationId`, `messageId`, `rating`, `tags`, `note` (240 max), timestamps | Unique on `{ userId, conversationId, messageId }` (`feedbackStore.ts:35`). | No TTL. Removed with the conversation (`conversations/[id]/route.ts:55`) and by erasure (`erasure.ts:47`). |
-| `mitraTurnLedger` | `userId`, `surface`, `conversationId`, `messageId`, `provider`, `model`, `promptMode`, tool counts, step and latency fields, verification issues, `createdAt` | Index on `{ userId, createdAt }` and TTL on `createdAt` (`ledgerStore.ts:38-39`). | 90 days (`ledger.ts:8`). Removed by erasure (`erasure.ts:48`). |
-| `mitraActions` | Alert action records with `reason`, `before`, `after`, `source` | Read by `userId` (`activityLog.ts:101-107`). | Not reviewed here. Removed by erasure (`erasure.ts:49`). |
-| `mailingLog` | `userId`, `category`, `key`, `claimedAt` | Unique on `{ userId, category, key }` (`ledger.ts:17-18`). | No TTL. Removed by erasure (`erasure.ts:65`). |
+| `mitraFeedback` | `userId`, `conversationId`, `messageId`, `rating`, `tags`, `note` (240 max), timestamps | Unique on `{ userId, conversationId, messageId }` (`feedbackStore.ts:35`). | No TTL. Removed with the conversation (`conversations/[id]/route.ts:55`) and by erasure (`userDataRegistry.ts`). |
+| `mitraTurnLedger` | `userId`, `surface`, `conversationId`, `messageId`, `provider`, `model`, `promptMode`, tool counts, step and latency fields, verification issues, `createdAt` | Index on `{ userId, createdAt }` and TTL on `createdAt` (`ledgerStore.ts:38-39`). | 90 days (`ledger.ts:8`). Removed by erasure (`userDataRegistry.ts`). |
+| `mitraActions` | Alert action records with `reason`, `before`, `after`, `source` | Read by `userId` (`activityLog.ts:101-107`). | Not reviewed here. Removed by erasure (`userDataRegistry.ts`). |
+| `mailingLog` | `userId`, `category`, `key`, `claimedAt` | Unique on `{ userId, category, key }` (`ledger.ts:17-18`). | No TTL. Removed by erasure (`userDataRegistry.ts`). |
 | `mitraMessages` (read only for the summary) | `conversationId`, `seq`, `userId`, `message.role`, `message.parts` | Read in `mitraStats.ts:21-30`. | Owned by the core chat page. |
 | `notifications` (read only for the summary) | `userId`, `kind`, `createdAt` | Count of `kind` alert in the week (`mitraStats.ts:31`). | Owned by the alerts page. |
 
-Settings export (`src/app/api/settings/export/route.ts:30-34`) includes memories and learned habits. It does not include
-skills, feedback, ledger rows or the mailing log (finding M13).
+Settings export includes memories, learned habits, skills, feedback, turn ledger rows, actions and mailing records; `mitraReflectionUsage` is left out as bookkeeping ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)).
 
 ## 8. External dependencies and channels
 
@@ -692,7 +691,7 @@ is limited by its daily cap, not by a request limit. The summary route has no pe
 - **M10.** The summary job claims a user before sending (`run.ts:38-41`, `ledger.ts:23-31`). A crash or timeout after the claim leaves no email for that week, and the route allows 300 seconds (`send-mitra-summary/route.ts:14`) for a sequential loop with no time budget (`run.ts:48-56`). `mitraStats.ts:21-43` reads four collections per user, so the cost grows with the audience.
 - **M11.** OpenAPI drift. Four request bodies are not documented: POST and PATCH on experience, POST and PATCH on skills (section 6). `GET /api/cron/send-mitra-summary` is exported (`route.ts:45`) and not documented.
 - **M12.** The reflection call is awaited inside the streamed chat response (`messages/route.ts` near line 469), so a slow model call delays the end of the stream. Not measured. The feedback route passes `adaptiveLearningEnabled: true` as a literal (`feedback/route.ts:90`). The opt-in check is on line 69, so this is safe today but relies on that earlier check.
-- **M13.** Settings export omits skills, feedback, ledger rows and mailing logs (`settings/export/route.ts:30-34`). Erasure covers them (`erasure.ts`).
+- **M13.** Fixed in #739: the export now includes skills, feedback, ledger rows and mailing records.
 - **M14.** The turn ledger is written on every turn and never read (`summarizeTurnLedger` has no caller, `ledger.ts:115`). It holds no message text, so the privacy risk is low, but the storage has no runtime use yet.
 - **M15.** Test gaps: no test file for `skillStore.ts`, `memory/store.ts`, `experience/store.ts`, `feedbackStore.ts`, `ledgerStore.ts`, `mitraStats.ts`, the summary cron route, or the `skills/[name]` and rollback routes (section 13).
 - **M16.** The undo chip for `remember` deletes the memory by id (`MemoryChip.tsx:21`). When `remember` updated an existing memory, the tool result carries `updated: true` (`tools.ts:37`), which the chip ignores (`MessageView.tsx:89`). Undo therefore removes the memory entirely, not only the new text.
