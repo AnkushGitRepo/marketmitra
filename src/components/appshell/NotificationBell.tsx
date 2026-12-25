@@ -5,16 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNotifications, type NotificationItem } from './NotificationsProvider';
 import { previewNotificationBody } from './notificationPreview';
 import styles from './NotificationBell.module.css';
-
-function relative(iso: string): string {
-  const secs = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-  if (secs < 60) return 'just now';
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.round(hrs / 24)}d`;
-}
+import { relativeTime } from '@/lib/dashboard/relativeTime';
 
 /** `goTo`: instead of the dropdown, tapping the bell navigates there (mobile header → Alerts). */
 export function NotificationBell({ goTo }: { goTo?: string } = {}) {
@@ -104,7 +95,7 @@ export function NotificationBell({ goTo }: { goTo?: string } = {}) {
                         ))}
                         {preview.hidden > 0 && <span className={styles.itemMore}>+{preview.hidden} more</span>}
                       </span>
-                      <span className={styles.itemTime}>{relative(item.createdAt)}</span>
+                      <span className={styles.itemTime}>{relativeTime(item.createdAt)}</span>
                     </button>
                   </li>
                 );

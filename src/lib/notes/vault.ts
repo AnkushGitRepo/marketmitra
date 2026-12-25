@@ -1,6 +1,7 @@
 // Pure helpers for the notes page: which filter a note belongs to, search, and a short preview.
 
 import type { NoteSource } from './limits';
+import { wordsAgo } from '@/lib/format/relativeTime';
 
 export type NoteCategory = 'research' | 'stock' | 'general';
 export type NoteFilter = 'all' | NoteCategory;
@@ -69,20 +70,13 @@ export function askMitraHref(title: string): string {
   return `/mitra?q=${encodeURIComponent(askMitraPrompt(title))}`;
 }
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
+const DAY_MS = 86_400_000;
 const RELATIVE_DAYS = 7;
 
 /** "just now", "5 mins ago", "3 hours ago", "2 days ago", then a date from a week on. The clock is passed in. */
 export function timeAgo(when: Date | string, now: Date): string {
   const then = new Date(when);
   const age = now.getTime() - then.getTime();
-  if (age < MINUTE_MS) return 'just now';
-  if (age < HOUR_MS) return plural(Math.floor(age / MINUTE_MS), 'min');
-  if (age < DAY_MS) return plural(Math.floor(age / HOUR_MS), 'hour');
-  if (age < RELATIVE_DAYS * DAY_MS) return plural(Math.floor(age / DAY_MS), 'day');
+  if (age < RELATIVE_DAYS * DAY_MS) return wordsAgo(age, 'min');
   return then.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
-
-const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'} ago`;

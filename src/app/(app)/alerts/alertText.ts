@@ -13,6 +13,7 @@ import type {
   TrailingStopParams,
   Week52BreachParams,
 } from '@/lib/alerts/types';
+import { shortAgo } from '@/lib/format/relativeTime';
 
 const ALERT_TYPE_LABELS: Record<Alert['type'], string> = {
   price_threshold: 'Price',
@@ -136,15 +137,5 @@ export function alertStatusView(alert: Alert): AlertStatusView {
   return { label: 'Watching', tone: 'active' };
 }
 
-export function relativeTime(value: Date | string): string {
-  const then = typeof value === 'string' ? new Date(value) : value;
-  const secs = Math.round((Date.now() - then.getTime()) / 1000);
-  if (secs < 45) return 'just now';
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.round(hrs / 24);
-  if (days < 30) return `${days}d ago`;
-  return then.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-}
+/** Alert times: "5m ago", then a day and month from 30 days. */
+export const relativeTime = (value: Date | string): string => shortAgo(value, { day: 'numeric', month: 'short' });
