@@ -32,12 +32,11 @@ make toolbars taller); `/status` should show three cron sources; write-scope tok
 **In progress:** nothing. No open pull requests, `main` is at #782, temporary agent worktrees are removed. The
 untracked `agent-bootstrap/` is never committed.
 
-**Start the next session here:** everything through #782 is deployed; #783 (second confirmation for "Delete now")
-is merged, not deployed. Phone-width faults found and not yet filed are in the last session-log entry. Ask the maintainer for the result of the
-signed-in checks above (not run), or take the decisions in item 1 below; otherwise pick from item 3. Watch the next
-`status-check` run: the one at 11:58 UTC on 2026-12-25, before the deploy, reported the data service "Not responding"
-(cause not confirmed, possibly a Cloud Run cold start); a `down` result now fails the workflow run. These handoff
-edits may be uncommitted: carry them into the next pull request.
+**Start the next session here:** everything through #786 is deployed (app `14dbe57`, data service `00015-25w`),
+including the second confirmation for "Delete now" (#783) and the phone fixes (#785). Not checked: signed-in pages,
+re-verification before deletion, a real phone. Touch targets (#787) are merged, not deployed.
+Watch the `status-check` run: the one before the first deploy reported the data service "Not responding". Otherwise
+take the decisions in item 1 below or pick from item 3. These edits may be uncommitted: carry them into the next PR.
 
 **What the review found wrong with the project:** old features were left beside their replacements; shared building
 blocks (response helpers, dialogs, tabs, menus, formatters) were copied instead; speed was never measured; many Mongo
@@ -112,7 +111,7 @@ when the rate limiter is down (#670); the Clerk self-delete setting (#738); that
 #760); ADR 0119 for these decisions; and the post-deploy checks listed in section 15 of each feature page (none have
 been run in production).
 
-**Production state (2026-12-25):** the app runs `d5c7afe` (#782, package version 0.7.0, no new release) and the data
+**Production state (2026-12-25):** the app runs `14dbe57` (#786, package version 0.7.0, no new release) and the data
 service runs Cloud Run revision `marketmitra-fundamentals-00015-25w` (rollback target `00014-hg7`). No migration was
 needed. Verified: smoke test, data service endpoints, anonymous callers refused on the protected routes tried, no
 error logs in the first minutes. Not verified: any signed-in page, re-verification before deletion, phone layout.

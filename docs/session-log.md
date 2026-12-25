@@ -97,3 +97,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** "Delete now" and "Erase all data" now take two steps (typed word, then an "Are you sure?" screen) and end on `/account-deleted`. The final button is off for 600 ms, because a double click on "Continue" reached it (found in review, reproduced by an end-to-end test). Merged, not deployed.
 **Verified:** end-to-end (self-host, throwaway database, phone width), unit tests, type check, lint. In production, a made-up write token got 403 on the writes tried and on Mitra conversations.
 **Not verified:** the hosted path with Clerk; reading with a real token. **Found on phone width (local), not filed:** the screener "Filters" button is hidden behind the bottom navigation; the "All stocks" pill text is top-aligned; the "Add a free AI key" link on News spreads its lines; some buttons are under 40px.
+
+## 2026-12-26 — Phone layout fixes (#785) and second app deploy
+
+**What changed:** the screener "Filters" bar was hidden by a transform the page entrance animation left behind (fixed on 18 pages); the board pill text is centred; the AI key link stays in its sentence. Deployed the app at `14dbe57` with #783; the data service did not change.
+**Verified:** 11 end-to-end and 5,034 unit tests, CI, the deploy smoke test, `/account-deleted` in production.
+**Not verified:** signed-in pages in production, a real phone, Clerk re-verification.
+
+## 2026-12-26 — Phone touch targets (#787)
+
+**What changed:** tabs and chips on News, Alerts, Settings, the screener and Mitra chat have 44px tap areas; Mitra's skill chips scroll in one row on phones; the Alerts "Manage" link stays in its sentence. Merged, not deployed.
+**Verified:** 18 end-to-end and 5,034 unit tests, type check, lint, screenshots at 390px (local).
+**Not verified:** a real phone; controls that only appear with data or in open sheets and dialogs.
