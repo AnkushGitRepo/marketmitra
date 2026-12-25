@@ -16,7 +16,7 @@ nothing here gives investment advice.
 | Owner area | Portfolio and import (`src/lib/holdings.ts`, `src/lib/portfolio`, `src/lib/portfolio-import`, `src/app/(app)/portfolio`, `src/app/api/holdings`, `src/app/api/portfolio-import`, `src/components/portfolio`, `src/lib/tax`, `src/lib/cash`, `src/lib/bullion`, `src/lib/tradeJournal`, `src/lib/conviction`, and their `api/` routes) |
 | ADRs | [0012](../decisions/0012-portfolio-holdings-and-real-data-wiring.md) (holdings storage), [0022](../decisions/0022-mitra-navigation-and-file-import.md) (file import), [0043](../decisions/0043-portfolio-page-layout.md) (page layout), [0055](../decisions/0055-holdings-watchlist-derived.md) (derived watchlist), [0064](../decisions/0064-advisor-holdings-first-page.md) (advisor reads holdings), [0080](../decisions/0080-mitra-proposes-holding-changes.md) (Mitra proposes, user confirms), [0085](../decisions/0085-portfolio-guardrail-rules.md) (portfolio rules), [0087](../decisions/0087-physical-bullion-holdings.md) (physical metals), [0095](../decisions/0095-funds-on-the-conviction-board.md) and [0098](../decisions/0098-ipos-on-the-conviction-board.md) (conviction board kinds) |
 | Issue | #676 |
-| Last reviewed | 2026-12-24, read from code. No database, network or environment calls were made for this page; no tests were run. |
+| Last reviewed | 2026-12-24, read from code. No database, network or environment calls were made for this page; no tests were run. Updated 2026-12-25 for #771 (duplicate add, import merge and matching), read from code. |
 
 Status of the parts covered here:
 
@@ -50,7 +50,7 @@ Non-goals (as implemented today):
 - No automatic sync with a broker. Import is a one-off file read.
 - No target-weight rebalancing. The rebalance sandbox is a what-if on the user's own legs.
 - No tax filing or tax advice. The tax view is an estimate that leaves out surcharge, cess, brokerage, STT and carried-forward losses.
-- No merge of two holdings of the same symbol in the UI or API (see section 12).
+- No merge of two existing holdings of the same symbol (see section 12). A manual add of a symbol already held is refused with 409 (#771).
 
 ## 3. User flows
 
@@ -388,7 +388,7 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Quantity aliases | net qty, quantity, qty, no of shares, shares, units, holding qty | `extractStructured.ts` |
 | Price aliases (priority order) | avg price, average price, buy price, avg cost, average cost, purchase price, buy avg, average, avg, cost, price, rate | `extractStructured.ts` |
 | Row skipped when | No symbol; a summary label such as "Total"; quantity zero, negative or missing; average price zero, negative or missing | `extractStructured.ts` |
-| Repeated symbol in a file | Merged: quantities add, average price is weighted by quantity and rounded to 2 decimals | `normalize.ts` (`mergeDuplicates`) |
+| Repeated symbol in a file | Merged: quantities add, average price is weighted by quantity and rounded to 2 decimals. Rows the user picked for one company are merged the same way in the preview and on confirm, so the preview shows what will be saved (#771) | `normalize.ts` (`mergeDuplicates`), `merge.ts` (`mergeBySymbol`), `diff.ts`, `resolve.ts` |
 | Symbol cell | Exchange suffixes (`-EQ`, `.NS`, `.BO`) removed. A single all-caps or all-lower token is a ticker; text with spaces or mixed case is a name | `normalize.ts` (`normalizeSymbol`) |
 | Indian rupee text | Symbols, `Rs`, `INR` and commas removed. Brackets (negative) and unreadable text are NaN | `normalize.ts` (`parseAmount`) |
 | PDF or DOCX text sent to the model | First 20,000 characters, silently cut | `extractUnstructured.ts` (`MAX_TEXT_CHARS`) |
@@ -396,8 +396,8 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Rate limit, extract and confirm | `ai` tier: 15 per 60 seconds signed in, 6 anonymous, when the limiter is configured | `rateLimit.ts` |
 | Extract run time | 60 seconds maximum | `extract/route.ts` (`maxDuration`) |
 | Confirm batch size | 1 to 100 changes per request; symbol up to 20 characters | `confirm/route.ts` |
-| Matching thresholds | Match score 0.55 or more is a contender; a clear pick needs a margin of more than 0.10 over the next; up to 3 candidates shown; a word-boundary prefix scores 0.75 | `match.ts` |
-| Match outcome | `matched` (one clear contender, or only one), `ambiguous` (two or more close), `unmatched` (none) | `match.ts` |
+| Matching thresholds | An exact ticker matches on its own. Otherwise a row is matched only when its best score is 0.9 or more and beats the next contender by more than 0.10 (#771). A score of 0.55 or more is a contender the user picks from; up to 3 are shown. A word-boundary prefix scores 0.75. Company names are compared without a trailing Limited or Ltd | `match.ts` |
+| Match outcome | `matched` (exact ticker, or one clear contender as above), `ambiguous` (two or more contenders, the user picks), `unmatched` (no contender at 0.55) | `match.ts` |
 
 The thresholds are described in code as a starting point, not tuned on labelled data.
 
@@ -423,7 +423,7 @@ Checked against `public/openapi.json`. Auth is a Clerk session cookie or a perso
 | Method and path | Handler | Rate tier | Body or query | openapi | Notes |
 | --- | --- | --- | --- | --- | --- |
 | GET `/api/holdings` | `holdings/route.ts` | Default (proxy, hosted) | none | Documented: 200, 401 | Raw stored holdings, sorted by creation. No live price |
-| POST `/api/holdings` | `holdings/route.ts` | Default (proxy, hosted); no route wrapper | `symbol`, `quantity`, `avgPrice`, optional `reason` | 201, 401, 409, 422 | Creates; guardrails; RAG resync; analyst spawn. Symbol must be a ticker, quantity and price finite and up to 1e12; 409 past 500 holdings (#676). No database-level duplicate guard yet (#677) |
+| POST `/api/holdings` | `holdings/route.ts` | Default (proxy, hosted); no route wrapper | `symbol`, `quantity`, `avgPrice`, optional `reason` | 201, 401, 409, 422 | Creates; guardrails; RAG resync; analyst spawn. Symbol must be a ticker, quantity and price finite and up to 1e12; 409 past 500 holdings (#676). 409 when the symbol is already held, with a message to edit that holding (#771). The check is in code, so two simultaneous adds can still both pass; no database-level duplicate guard yet (#677) |
 | PATCH `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | `quantity`, `avgPrice`, optional `reason`, `salePrice` | 200, 401, 404 | The route also returns 422 for an invalid body, which openapi does not list |
 | DELETE `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | optional `reason`, `salePrice` | 200, 401, 404, 422 | Removes lots; purchase date is left behind |
 | PUT `/api/holdings/{id}/lots` | `holdings/[id]/lots/route.ts` | Default (proxy, hosted) | `lots` (array of quantity, price, purchaseDate) | 200, 401, 404, 422 | Returns 500 on save failure, not in openapi |
@@ -593,7 +593,9 @@ The tax view says it is an estimate and not tax advice.
 | Import: scanned PDF | 422 saying there is no extractable text | `extractUnstructured.ts` |
 | Import: more than 100 rows | The confirm request is refused as a whole with 422 | `confirm/route.ts` |
 | Import: stale preview | Handled (#676): the target is found by symbol on the server, so a symbol added in the meantime is updated, not duplicated. Two tabs racing can still create two rows until the unique index lands (#677) | `confirm/route.ts` |
+| Manual add of a symbol already held | 409 with a message to edit the holding (#771). Two simultaneous adds can still both pass until the unique index lands (#677) | `holdings/route.ts` |
 | Import: `update` | Replaces the stored quantity and average price with the file's figures. It does not add the file's quantity to the existing one | `updateHolding` |
+| Import: a row the user picked by hand for a stock already held | The preview loads the holdings and shows **Update** with the current figures. Until they load it shows no tag and the add is not allowed, so nothing is replaced unseen (#771) | `resolve.ts` (`resolveChange`), `ImportPreviewCard.tsx` |
 | Import: a long PDF or DOCX | Silently cut at 20,000 characters, so later holdings are lost | `extractUnstructured.ts` |
 | Import: fundamentals-api search fails | `searchSymbols` returns an empty list on any error, so the row is `unmatched` and the user picks a symbol by hand. The extract request does not fail for this reason | `fundamentalsApi.ts`, `match.ts` |
 | Import: many rows | One lookup per row and fragment, all started at once, with no concurrency cap | `diff.ts`, `match.ts` |
@@ -692,3 +694,8 @@ performance). Every finding was checked against the code before a decision. **Fi
 **Verified after the fixes:** `npm run lint`, `npm run typecheck` and `npm test` (also with `MONGODB_URI` unset); not
 run locally: `npm run build` (CI). **Not verified:** the live page, and whether Vercel drops the background writes
 (#679).
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#771 (part of #677, #678):** `POST /api/holdings` refuses an already-held symbol with 409. Import merges rows for one stock in the preview and on confirm. Automatic matching needs an exact ticker, or a score of 0.9 or more with a clear lead. A hand-picked row shows Update with current figures. Finding 3 (duplicate rows) is now fixed in the preview as well as on confirm. Finding 10 (fuzzy match at 0.55) is fixed for the automatic match. Extraction limits and the untrusted-text fence stay in #678.
+- **Still open:** the unique `(userId, symbol)` index and the dedupe migration (#677, finding 9). Maintainer runs the migration.

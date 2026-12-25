@@ -293,7 +293,7 @@ Index notes (from the model):
 **Data source terms.** From `docs/data-sources.md`.
 - **AMFI NAVAll** (`docs/data-sources.md`, "AMFI NAVAll"): "AMFI publishes this file for public use; we send a descriptive User-Agent and do not spoof a browser." AMFI's terms of use are a separate page. Its general terms (cited in the holdings section of the same file) limit reuse to personal, non-commercial use and forbid storing a significant portion of the site. The NAVAll file is not the site, and the project is free and open source, but whether the terms cover storing this file was not read for this page. Marked as not verified.
 - **mfapi.in**: a third-party community service with no SLA; "all history is copied into `mf_nav`, so downtime only delays a backfill" (`data-sources.md`, "mfapi.in"). No published rate limit; the job paces itself.
-- **TER tracker**: MIT licence, reuse allowed with the licence notice, which is credited in `data-sources.md` and ADR 0067. Not an official AMFI feed and has no SLA. The stored `as_of` is the tracker's latest commit, so staleness is visible.
+- **TER tracker**: MIT licence, reuse allowed with the licence notice, which is credited in `data-sources.md` and ADR 0067. Not an official AMFI feed and has no SLA. The stored `as_of` is the tracker's latest commit, so staleness is visible. When the commits lookup fails the date is sent as null (#769): an unchanged ratio keeps the date it had, and a new figure is stored with none, so the page never claims a freshness nobody checked.
 - **Holdings**: not ingested. AMC terms were read for the pilot (ADR 0108, `data-sources.md` "Fund portfolio pilot"); Nippon India and Aditya Birla Sun Life are excluded there.
 
 **Schedule and job control.** `refresh-funds.yml`: daily cron at 19:00 UTC (`:20-21`), a manual dispatch with a stage list (`:22-29`), a 45-minute timeout (`:41`), and a concurrency group that does not cancel a running job (`:31-33`). Stage inputs are checked with a regex before use (`:67-70`).
@@ -304,7 +304,7 @@ Variable names only. Values are not shown.
 
 | Name | Where read | Purpose |
 | --- | --- | --- |
-| `FUNDAMENTALS_API_URL` | `src/lib/dashboard/fundamentalsApi.ts:12`; `scripts/refresh_funds.py:59`; workflow repo variable (`refresh-funds.yml:58`) | Base URL of fundamentals-api. The Next app falls back to `http://localhost:8420` when it is unset (section 12). The workflow defaults to the hosted service. The script prints the target before any write (`refresh_funds.py:211`). |
+| `FUNDAMENTALS_API_URL` | `src/lib/dashboard/fundamentalsApi.ts:12`; `scripts/refresh_funds.py:59`; workflow repo variable (`refresh-funds.yml:58`) | Base URL of fundamentals-api. The Next app falls back to `http://localhost:8420` when it is unset (section 12). The workflow has no default host: it fails with an error when the variable is unset, so the ingest token is never sent to a guessed host (#769). The script prints the target before any write (`refresh_funds.py:211`). |
 | `MF_INGEST_TOKEN` | `services/fundamentals-api/app/config.py:84` (`mf_ingest_token`); `scripts/refresh_funds.py:60`; workflow secret (`refresh-funds.yml:59`) | Bearer token for `/funds/ingest/*`. The service fails closed with 503 when it is unset (`security.py:19-32`). |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | `src/proxy.ts` through `isHosted` (`src/lib/deployment-mode.ts`) | Hosted or self-host behaviour (section 10). |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | `src/lib/rateLimit.ts` (the Next limiter); `services/fundamentals-api/app/config.py:101-104` (the service's own limiter, with the same two name pairs as aliases) | Rate-limit store. Not fund-specific. The Next names were listed by the screener page and were not re-read for this page. |
@@ -317,7 +317,7 @@ No other fund-specific variables were found in the files in scope.
 
 - **Hosted.** `proxy.ts` puts `/funds(.*)` behind sign-in (`proxy.ts:14`), so the pages require a session. The `/api/funds/*` routes are public at the HTTP level, but `proxy.ts` applies the default rate-limit tier to every `/api/*` route except the exempt groups (`:37-42`). The default tier is 120 per minute for a signed-in user and 30 per minute per IP for an anonymous caller (`rateLimit.ts:41`). The X-Ray routes need a session. The write-up uses the `ai` tier (15 per minute for a signed-in user, 6 for an anonymous caller, `rateLimit.ts:42`), and `/api/insights*` is exempt from the default tier (`proxy.ts:38-42`).
 - **Self-host.** `proxy.ts` passes every request through, so there is no sign-in and no rate limit (the proxy comment says so). `getCurrentUserId()` returns `'local'` on a local install (ADR 0010, per AGENTS.md). The X-Ray works for that single user. fundamentals-api and its database must run for any data to appear. The ingest token must be set (locally any string) because the gate fails closed.
-- **Refresh.** The daily workflow writes to the hosted service by default (`refresh-funds.yml:58`). A local seed needs `FUNDAMENTALS_API_URL` set to the local service, and `refresh_funds.py` prints the target so the operator can see where a run is going (`:211`).
+- **Refresh.** The daily workflow needs the `FUNDAMENTALS_API_URL` repository variable and stops with an error when it is unset (`refresh-funds.yml:58-64`, #769). A local seed needs `FUNDAMENTALS_API_URL` set to the local service, and `refresh_funds.py` prints the target so the operator can see where a run is going (`:211`).
 - **Fundamentals-api rate limit.** `rate_limit_middleware` in `app/main.py` applies a per-IP limit to every route, including `/funds`, and is a no-op when the Upstash variables are unset (`main.py` comment). Its numbers were not read.
 
 ## 11. Security and privacy
@@ -393,7 +393,7 @@ performance). Every finding was checked against the code before a decision. **Fi
 | 8 | Split adjuster is quadratic and re-runs on every control change | code, performance | Low | Fix now | plain loop |
 | 9 | X-Ray calls the median of the top eight peers a "peer median" | code, senior dev | High | Fix now (wording); group median in #690 | `xray.ts` |
 | 10 | Regular plan toggle shows a table of dashes with no explanation | code, senior dev | Medium | Fix now (notice); real fix in #690 | `FundsPageClient.tsx` |
-| 11 | NAV gaps never repaired; empty mfapi reply stamps a scheme done; sweep per batch; Sharpe guard; split heuristic; freshness not shown; AMFI terms contradiction (maintainer decision) | senior dev, code | High / Medium | Issue | #690 |
+| 11 | NAV gaps never repaired; empty mfapi reply stamps a scheme done; sweep per batch; Sharpe guard; split heuristic; freshness not shown; AMFI terms contradiction (maintainer decision) | senior dev, code | High / Medium | **Partly fixed** in #769: a 3:2 unit change is no longer read as a fall (the rule is mirrored in the web app's SIP maths, ADR 0067 amended), and the TER date is no longer stamped as today. The rest stays in #690 | #769, [#690](https://github.com/AnkushGitRepo/marketmitra/issues/690) |
 | 12 | Refresh script aborts on one bad row; real-SQL tests never run in CI; TER pinning; fetch caps; rate-limit header trust; untyped upstream; param edge cases | senior dev, security, code | Medium / Low | Issue | #691 |
 | 13 | Page blocks on holdings; full NAV history fetched three times; export COUNT per page; rows rendered twice; daily NAV rows for 14k schemes; per-scheme round trips | performance, security | High / Medium | Issue | #692 |
 | 14 | Chart keyboard reading, X-Ray AI labelling, dock safe-area and focus, scroll regions, announcements, 44px targets, tokens | design | High / Medium | Issue | #693 |
@@ -407,3 +407,10 @@ database). Not run locally: `npm run build` (CI).
 **Production checks for the maintainer after deploy:** (1) `/funds` still lists funds; (2) after the next scheduled
 `refresh-funds` run the workflow is green and the response of the schemes stage has `sweep_refused: false`; (3) a fund
 whose latest AMFI line is "N.A." keeps its previous NAV on its page; (4) a negative return shows a real minus sign.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#769 (part of #690):** the 3:2 split rule and the null TER date described above. The stored metrics correct themselves on the next metrics run (commit message; not checked against a database).
+- **#769 (closes #767):** the refresh workflow no longer falls back to the paused Vercel host.
+- **Still open:** the localhost fallback in the Next app (section 12, item 1), NAV gap repair and the rest of #690, the backfill write error (#691) and the performance items in #692.
+

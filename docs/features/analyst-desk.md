@@ -44,7 +44,7 @@ Status of the parts covered here:
 | Retry stalled dossiers (automatic up to three attempts, and "Retry all") | Built (`retry.ts`, `POST /api/analysts/retry`). |
 | Local catch-up and the in-process schedule (self-host) | Built (ADR 0062). Off on the hosted site. |
 | Analyst mode switch (unrestricted) | Chat only. Background checks are always guarded. |
-| Overlap guard for dossier builds | In-process only (`inFlight.ts`). Not shared across serverless instances (finding A4, #748). |
+| Overlap guard for dossier builds and daily checks | A lease on the analyst's record, taken with one atomic update and released with the value it set. It expires after six minutes, so a dead run frees itself. Shared by every server instance, the sweep and "Analyze now" (`claimAnalyst`, #775; findings A4 and A5 fixed). |
 | Overlap guard for daily checks | **Not built.** The hosted workflow's concurrency group is the only guard (finding A5). |
 | Fair queue across users (builds and checks taken oldest first, globally) | **Not built.** One user's waiting or skipped analysts can take every slot (finding A0). |
 | Tests for the sweep, the dispatch job, the desk data loader, the spawn helper and the list and create route | **Not present** (section 13). |
@@ -88,7 +88,7 @@ Non-goals (as implemented today):
 
 **Morning brief.** The desk shows today's preview (what the last 24 hours would produce now) or the last saved brief (`MorningBrief.tsx:47-50`, `GET /api/analysts/dispatch`). "Send test" emails the preview or a short test note, and never saves a brief or claims the day (`dispatchRun.ts:80-84`).
 
-**Removing an analyst.** `DELETE` removes the analyst, its journal, memory and activity. It does not remove dispatch briefs that already exist (`store.ts:268-275`, `dispatchStore.ts`).
+**Removing an analyst.** `DELETE` removes the analyst, its journal, memory and activity. It does not remove dispatch briefs that already exist (`store.ts`, `dispatchStore.ts`). Since #775 it also leaves a row in `analystRemovals`, which the holdings backfill respects, so the next sweep does not create the analyst again and spend the key on a new dossier. Deploying an analyst or adding the holding anew clears the row (`forgetRemoval`). A second create that races the first returns the analyst that was created, not a 500.
 
 ## 4. Architecture
 
@@ -149,7 +149,7 @@ flowchart LR
     Prefs["lib/preferences/store.ts (agents.auto, chat.webSearch)"]
     end
 
-  Mongo[("MongoDB: stockAnalysts, analystJournal, analystMemory, analystActivity, analystUsage, analystDispatches")]
+  Mongo[("MongoDB: stockAnalysts, analystJournal, analystMemory, analystActivity, analystUsage, analystDispatches, analystRemovals")]
   LLM["User's AI provider (BYOK) or self-host env key"]
 
   Browser --> Page
@@ -281,7 +281,7 @@ sequenceDiagram
   participant G as getCompany (data service)
   participant St as Store (store.ts)
   participant Sw as Sweep (initiation)
-  participant Cl as inFlight claim
+  participant Cl as claimAnalyst lease on the record
   participant E as Engine (initiate)
   participant AI as Model (memo schema)
   participant C as Criteria
@@ -302,12 +302,12 @@ sequenceDiagram
   end
   Note over Sw,E: a holding gets the same record from the holdings route, source holding
   Sw->>St: list initializing (longest waiting first, max 4, not paused users)
-  Sw->>Cl: claim this user and symbol (in this process only)
+  Sw->>Cl: claim this user and symbol (one atomic update, 6 minute lease, shared by all instances)
   alt another build holds the claim
     Cl-->>Sw: skipped this run
   else claimed
     Sw->>E: initiate
-    E->>E: cap check (deferred if spent)
+    E->>E: reserve one call before it is made (deferred if the cap is spent)
     E->>E: key check (needs key stays initializing)
     E->>E: load signal bundle (error if null)
     E->>AI: memo prompt with structured reply
@@ -321,7 +321,7 @@ sequenceDiagram
       E->>St: saveCriteria
       E->>St: appendJournal initiation entry
     end
-    Sw->>Cl: release claim
+    Sw->>Cl: release claim (only the value it set)
   end
 ```
 
@@ -463,7 +463,7 @@ The analyst proposes two to four with its first memo. Each proposal is checked a
 
 **Memory (ADR 0113, `memory.ts`).** The analyst writes facts only from its own search-grounded check. A fact survives only when its source address is one the search really returned in that run (`verifiedSource`, `memory.ts:66-69`). Every string is clipped (facts 300 characters, questions 200) and stripped of tags and role words (`clean`, `memory.ts:19-27`). Caps: 40 facts (the oldest analyst-written fact is dropped first, user facts stay), 10 open questions, 20 change records (`memory.ts:10-12`). A user edit makes the fact the user's own (`origin: user`). The web is untrusted, so a page is opened only if a search in the same run returned its address (`researchDeps.ts:24-35`).
 
-**Daily cap and the IST day (`caps.ts`).** The cap counts AI calls per user per India calendar day, in `analystUsage`. Hosted is fixed at 20 (`DAILY_AI_CAP`). A local install defaults to 200. An override (`ANALYST_DAILY_AI_CAP`) is honoured only off the hosted site, clamped to 20 to 1000 (`resolveDailyCap`, `caps.ts:10-15`). A call counts whether or not it succeeds (`engine.ts:100`, `171`, `220`). A dossier build that finds the cap spent is `deferred`, not an error (`engine.ts:87`).
+**Daily cap and the IST day (`caps.ts`).** The cap counts AI calls per user per India calendar day, in `analystUsage`. A call is reserved with one atomic increment before it is made, and given back only when no call was made, for example with web search switched off. A run that throws is still counted, and two runs cannot both read "one left" (`reserveCall`, #775). One reservation is one model run, however many steps it takes (ADR 0058). Hosted is fixed at 20 (`DAILY_AI_CAP`). A local install defaults to 200. An override (`ANALYST_DAILY_AI_CAP`) is honoured only off the hosted site, clamped to 20 to 1000 (`resolveDailyCap`, `caps.ts:10-15`). A call counts whether or not it succeeds (`engine.ts:100`, `171`, `220`). A dossier build that finds the cap spent is `deferred`, not an error (`engine.ts:87`).
 
 **Check timing.** A check is due once per India day, from 16:00 IST (`isHeartbeatDue`, `caps.ts:45-48`). The sweep runs every 20 minutes on the hosted site. Each run handles at most 12 checks and 4 dossier builds, and stops starting checks after 200 seconds (`sweepLimits.ts:4-11`).
 
@@ -487,7 +487,7 @@ All routes below call `getCurrentUserId({ allowPat: false })`, so only a browser
 | POST `/api/analysts/[symbol]` | Session | "Analyze now", "Retry", "Generate dossier" (`action`) | 200, 400 (`no_ai_key`), 401, 404, 409 (built or in progress or cap), 422, 500, 502 (`[symbol]/route.ts:106-129`) | 200, 400, 401, 404, 409, 422, 502. **No 500 listed.** 429 from the rate limit not listed. |
 | POST `/api/analysts/chat` | Session | Streamed chat with one analyst or the desk | 200 stream, 400, 401 (`{ error }` body), 404, 422, 500 (context could not load, `chat/route.ts:108`), 502 (`chat/route.ts:130-132`) | 200, 400, 401, 404, 422. **No 500 or 502 listed**, and no 429. |
 | GET `/api/analysts/dispatch` | Session | Last saved brief and today's preview | 200, 401, 500 | 200, 401. **No 500 listed.** |
-| POST `/api/analysts/dispatch` | Session | `action: test` sends a test email | 200, 401, 422, 500 | 200, 401, 422. **No 500 listed.** 429 not listed. |
+| POST `/api/analysts/dispatch` | Session | `action: test` sends a test email | 200, 401, 422, 500, 429 | 200, 401, 422. **No 500 listed.** 429 from the `testEmail` tier (3 an hour, #775) not listed. |
 | POST `/api/analysts/retry` | Session | Re-queue every stalled analyst | 200, 401, 500 | 200, 401. **No 500 listed.** 429 not listed. |
 | GET and POST `/api/cron/stock-analysts` | Bearer `CRON_SECRET` | Sweep: spawn, build, check | 200, 401, 503 (secret unset) | **Only POST is listed.** The route exports `GET` as well (`stock-analysts/route.ts:28-30`). Disagreement. |
 | GET and POST `/api/cron/analyst-dispatch` | Bearer `CRON_SECRET` | Morning brief run | 200, 401, 500 (run failed), 503 | **Only POST is listed.** The route exports `GET` as well (`analyst-dispatch/route.ts:28-29`). Disagreement. The 500 is not listed. |
@@ -505,7 +505,8 @@ Other disagreements found while checking:
 | `analystJournal` | `userId`, `symbol`, `ts`, `kind` (initiation, price, volume, range, news, filing, earnings, thesis), `title`, `body`, `impact`, `alert`, `sourceUrl` | `userId, symbol, ts` | No expiry. Removed only with the analyst or the account. The journal is never trimmed by code. |
 | `analystMemory` | `userId`, `symbol`, `facts` (max 40), `openQuestions` (max 10), `deltas` (max 20), `updatedAt` | unique `userId, symbol` | No expiry. Removed with the analyst or the account. |
 | `analystActivity` | `userId`, `symbol`, `ts`, `action`, `summary` (240 characters), `callsUsed` | `userId, ts`; `userId, symbol, ts`; TTL on `ts` (30 days) | 30 days by TTL. |
-| `analystUsage` | `userId`, `day` (IST), `count` | unique `userId, day` | One row per user per day. Not trimmed by code. |
+| `analystUsage` | `userId`, `day` (IST), `count` | unique `userId, day` | One row per user per day. Not trimmed by code. Reserved before a call and given back when no call is made (#775). |
+| `analystRemovals` | `userId`, `symbol`, `removedAt` | not read for this page | Written when a removed analyst's stock is still held (#775). Cleared when the analyst is deployed again or the holding is added again. Included in account erasure. |
 | `analystDispatches` | `userId`, `day`, `title`, `body`, `dispatch` (stored brief, older shape allowed), `email` (sent, skipped or failed), `emailDetail`, `createdAt` | unique `userId, day` | No expiry in code. |
 
 The account erasure list covers all six collections (`src/lib/account/erasure.ts:29-35`). The admin user stats read `stockAnalysts` (`src/lib/admin/userStatsLoad.ts:54`). The analyst records read the holdings collection (`holdings`) for the backfill and the weights, and do not write to it.
@@ -663,3 +664,11 @@ Reviewed on 2026-12-25 under issue #747 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint`, `npx tsc --noEmit`, `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,749 tests pass and 679 Python tests pass. Not run: `npm run build` (CI), a real sweep against Atlas, a live model, a browser, anything in production. The new tests use a mocked store, so the Mongo `$inc` upsert and the new sort and index are checked in shape only.
 
 **Production checks for the maintainer after deploy:** (1) in Atlas confirm index `status_attempted` exists on `stockAnalysts` (created by the next sweep); (2) after two or three sweeps, check that analysts of different users get dossiers and checks, not the same first few (the cron's event log line reports initiated and checked counts); (3) pause an analyst, press Analyze now, confirm it stays paused; (4) turn automatic analysts off for a test user and confirm the sweep passes it over without spending its key; (5) confirm `analystUsage` holds one document per user per day.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#775 (part of #748):** one lease per analyst across instances (findings A4 and A5); the reserved daily call (the count is taken before a call); the removal marker (`analystRemovals`) and its clearing; a duplicate create returns the existing analyst; the morning-brief test email has its own `testEmail` limit of three an hour. Chat is still not counted against the cap (finding A1, open in #748).
+- **#768 (part of #749):** deleting analyst memory asks for confirmation, and closing a confirm inside the analyst drawer no longer closes the drawer (the dossier is a nested dialog).
+- **#776 (part of #680, #710, #716):** the dossier stylesheet fix (`DossierReader.module.css`) closes a rule that had swallowed the rules after it.
+- **Still open:** A1 (chat not metered), A2 (memory lost update), A6, A7, A8, A10 and the other items in section 15 that #775 does not name, and findings 8 to 11 (#748 and the copy and design items).
+

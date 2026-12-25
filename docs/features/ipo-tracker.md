@@ -54,7 +54,7 @@ Non-goals (as implemented today):
 
 ## 3. User flows
 
-**Browse (`/ipos`).** `page.tsx` is server-rendered per request (`force-dynamic`). It calls `getIpos()` (all statuses), reads the viewer's IPO watch (`getIpoWatch`, signed-in only) and the cached briefs for every slug (`getCachedIpoBriefs`). `IposPageClient` filters on the client. The default tab is the first with issues (`defaultGroup`, `ipoFilters.ts:116`). The URL holds `group`, `type`, `size` and `page` (`parseIpoQuery`, `ipoQueryString`). Legacy `?status=` links still land on the right tab (`LEGACY_STATUS`, `ipoFilters.ts:148`).
+**Browse (`/ipos`).** `page.tsx` is server-rendered per request (`force-dynamic`). It calls `getIpos()` (all statuses; the stored status is re-derived from the dates on every read, `getIposOrNull`, #770, and the upstream `?status=` filter is no longer used), reads the viewer's IPO watch (`getIpoWatch`, signed-in only) and the cached briefs for every slug (`getCachedIpoBriefs`). `IposPageClient` filters on the client. The default tab is the first with issues (`defaultGroup`, `ipoFilters.ts:116`). The URL holds `group`, `type`, `size` and `page` (`parseIpoQuery`, `ipoQueryString`). Legacy `?status=` links still land on the right tab (`LEGACY_STATUS`, `ipoFilters.ts:148`).
 
 **Read an issue.** `IpoCard` shows the status pill (`ipoBadge`), the GMP pill (`gmpView`), the subscription and the minimum application. `IpoDetails` adds the timeline (`timeline`, `ipoView.ts:155`), the category breakdown (`IpoCategoryOdds`, from `ipoCategoryView`), the brief and the "GMP updated" date (`IpoDetails.tsx:78-79`).
 
@@ -226,6 +226,8 @@ stateDiagram-v2
 - Retail and small NII (sNII): when oversubscribed, shares go by a draw. The chance of one allotment is `min(1, 1 / subscription)`. Kind `chance`.
 - Big NII (bNII): allotted in proportion to the bid. The share of the bid allotted is `min(1, 1 / subscription)`. Kind `share`, never ranked against the draws.
 - A category not oversubscribed gets everything it bid for (value 1, shown as "Full allotment").
+- SME issues get no odds (`hasOddsModel`, #770): only their subscription multiples are shown, and the card and the AI brief prompt say odds are not estimated. Modelling the SME rules is open.
+- Retail is unavailable when one lot is above the ₹2 lakh limit (#770). A chance under 0.5% is shown as "<1%", not 0% (#770).
 - The application bands use ₹2 lakh (`RETAIL_LIMIT`) and ₹10 lakh (`SNII_LIMIT`). Retail is 1 lot up to the ₹2 lakh limit. sNII starts one lot above it. bNII starts one lot above the ₹10 lakh limit.
 - The best draw category is sNII only if its chance is strictly higher than retail's (`bestChance`, line 79).
 - A category with an unknown multiple is left out, and the card shows a dash.
@@ -241,7 +243,7 @@ stateDiagram-v2
 **Brief cache.** The key is the slug, plus the user id for an unrestricted brief (`ipoBriefCacheKey`). TTL 12 hours (`ipoBrief.ts:15`). The input hash (version 4) buckets GMP percentage to 5 points and floors the overall subscription, so a small tick does not create a new brief (`ipoBrief.ts:46-61`).
 
 **Alerts (`ipoAlerts.ts`).**
-- Per-IPO: `opens` fires on the open date, `last_day` on the close date, `allotment_listing` on either date (only if one is known). `gmp_threshold` compares the absolute GMP percentage, or the absolute GMP, to the threshold. The watch's own GMP trigger is stricter (#695): it needs an open or upcoming issue and a premium at or above the threshold, and does not fire for closed or listed issues or discounts. It returns null (skip) when the IPO is missing or the figure is unknown, and never fires on missing data.
+- Per-IPO: `opens` fires on the open date, `last_day` on the close date, `allotment_listing` on either date (only if one is known). `gmp_threshold` compares the signed GMP percentage, or the signed GMP, with the threshold, so a discount never fires (#770; the list says "premium >= N%"). The watch's own GMP trigger is stricter (#695): it needs an open or upcoming issue and a premium at or above the threshold, and does not fire for closed or listed issues or discounts. It returns null (skip) when the IPO is missing or the figure is unknown, and never fires on missing data.
 - Watch: one per user. Keys are `<slug>:<subkey>`, so an event fires once. Keys for IPOs that left the list are dropped. Mainboard-only watches skip SME issues.
 
 **Conviction board (ADR 0098).** The IPO's one alert: upcoming maps to `opens`, open to `last_day`, closed to `allotment_listing`, listed to none (`ipoBoardTrigger`, `ipoEntry.ts:10-21`). An IPO has no price target or P/E level (`schema.ts:46-47`). The slug is stored in lower case.
@@ -413,12 +415,12 @@ performance). Every finding was checked against the code before a decision. **Fi
 | --- | --- | --- | --- | --- | --- |
 | 1 | An outage returns `[]`, so the IPO watch prunes every dedupe key and resends the day's alerts on recovery | code, senior dev | High | Fix now | `getIposOrNull`; evaluator skips the watch when the list is unavailable |
 | 2 | One failing delivery resends the others every cycle (keys saved after all deliveries) | code, senior dev | Medium | Fix now | a key is kept only after its own delivery |
-| 3 | GMP watch fires for closed and listed issues and for discounts (absolute value) | code, senior dev | High | Fix now | `ipoAlerts.ts` |
+| 3 | GMP watch fires for closed and listed issues and for discounts (absolute value) | code, senior dev | High | Fix now (#695). The discount case is signed in #770 | `ipoAlerts.ts` |
 | 4 | Any signed-in user can `force` a brief billed to the operator key and replace the shared brief | security, senior dev, performance | High | Fix now | `force` only on the caller's own key; cooldown and single-flight in #698 |
 | 5 | A renamed subscription header or unparseable cell writes nulls over stored figures | code, senior dev | Medium | Fix now | `parse_subscription` answers None; `_row_to_values` drops missing values |
 | 6 | `GET /ipos` re-scrapes on every request when the source is down (no lock, no backoff) | security, code, senior dev, performance | High | Fix now (lock and 10 min backoff); remove the read-path scrape in #697 | `ipo_service.py` |
 | 7 | Zero price or size counts as data for a paid brief; "zero PAT" label on a positive profit; ASCII minus on GMP | code, design | Low | Fix now | `briefPrompts.ts`, `verifiedMetrics.ts`, `ipoView.ts` |
-| 8 | Identity by slug only, rows never pruned unless listed, three lifecycle owners, SME and over-2-lakh odds, window alerts, GMP join, API gap | senior dev, code | Medium | Issue | #696 (ADRs needed) |
+| 8 | Identity by slug only, rows never pruned unless listed, three lifecycle owners, SME and over-2-lakh odds, window alerts, GMP join, API gap | senior dev, code | Medium | **Partly fixed** in #770 (status from dates, SME odds removed, retail over the limit unavailable, GMP discount signed). The rest stays open | #770, #696 |
 | 9 | Ingest has no schema or size cap, one bad row fails the batch, no real-SQL tests, refresh pipeline drift, redirects, workflow pins | security, senior dev | Medium / Low | Issue | #697 |
 | 10 | AI grounding runs before the cache check and busts the hash; per-IPO brief queries; payload; bundle; serial awaits | performance, security | High / Medium | Issue | #698 |
 | 11 | Error and stale states, freshness, timeline and expand semantics, AI tag, tokens, 44px targets, copy | design | High / Medium | Issue | #699 |
@@ -434,3 +436,11 @@ against a database.
 the workflow is green and category subscription is still present on open issues; (3) with the data service stopped
 briefly, the next alert cycle sends nothing for an IPO watch (no repeats afterwards); (4) the brief Refresh button
 works with your own AI key and is ignored when only the deployment key is in use.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#770 (part of #696):** status derived from the dates on each read; SME odds removed; retail unavailable over the limit; a chance under 0.5% shown as <1%; the GMP alert compares the signed premium (finding 3 and 8 above).
+- **#776 (part of #680, #710, #716):** the IPO read has a 15-second budget (`DATA_SERVICE_TIMEOUT_MS`). A timeout is the same as an unreachable service: the list shows its empty state, and `getIposOrNull` returns null so the IPO watch keeps its state.
+- **#768 (part of #699, #754):** the IPO list shows the data-unavailable block on a failed read instead of "no IPOs", and a failed IPO alert save shows its reason. The SME card and the AI brief prompt say odds are not estimated (#770).
+- **Still open:** finding 14 (dead source link), the read-path scrape (#697), the brief cost and cache items (#698), and the error and freshness design items (#699).
+

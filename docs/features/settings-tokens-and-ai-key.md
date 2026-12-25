@@ -36,7 +36,7 @@ Status of the parts covered here:
 | Auto-guardrails switch (ADR 0030) | Built (`/api/settings/guardrails`). |
 | Usage note: 30-day model calls on the user's keys | Built (`/api/settings/usage`, `AiUsageNote.tsx`). |
 | Mitra memory and learned habits, shown in Settings | Built as panels (`MemoryPanel.tsx`, `ExperiencePanel.tsx`). They call `/api/mitra/*`, not `/api/settings/*`, and are not covered here. |
-| Key rotation, key versioning, or a re-encryption job | **Not built.** One key, no key id in the ciphertext (section 11). |
+| Key rotation, key versioning, or a re-encryption job | **Built** (#765, [ADR 0118](../decisions/0118-encryption-key-rotation.md)). Ciphertext carries a key id, `SETTINGS_ENC_KEY_PREVIOUS` keeps retired keys readable, and `scripts/reencrypt-secrets.mjs` moves stored values to the current key (dry run unless `--apply`). A value that cannot be read shows **Re-enter key**. |
 | Token scopes narrower than read and write, or per-route token allow-lists | **Not built.** |
 | Token use shown in the UI beyond last-used | **Not built.** There is no per-token request log. |
 
@@ -235,7 +235,7 @@ sequenceDiagram
   S->>U: getUserAiConfig(userId)
   U->>M: find userAiKeys by userId (priority order)
   M-->>U: documents
-  U->>E: decrypt each key (failure drops that key silently)
+  U->>E: decrypt each key (a key that cannot be read is marked undecryptable and logged once)
   U->>U: selectPrimaryKey: active, then cooling, then any enabled
   alt a stored key is found
     U-->>S: {provider, apiKey, model, billTo: userId}
@@ -376,7 +376,7 @@ Checked against `public/openapi.json`. Every route below has `cookieAuth` as its
 | PATCH `/api/settings/ai/keys` | session | default | Reorder the keys | Body `{orderedIds}`, 1 to 25 ids. |
 | PATCH `/api/settings/ai/keys/{id}` | session | default | Label, model, enabled, priority, cooldown reset, or new key | Strict schema (unknown fields are 422). A new key is checked live first. |
 | DELETE `/api/settings/ai/keys/{id}` | session | default | Remove one key | 404 if not the owner's. |
-| POST `/api/settings/ai/keys/{id}/test` | session | default and `ai` | Live test of one stored key | Updates health. Returns latency and the view. |
+| POST `/api/settings/ai/keys/{id}/test` | session | default and `ai` | Live test of one stored key | Updates health. Returns latency and the view. 409 when the stored value can no longer be read (#765; openapi lists it). Provider error text is cut and stripped of the key before it is returned (#765). |
 | POST `/api/settings/ai/test` | session | default and `ai` | Live test of the key the app would use | 404 `no_ai_key` when none. |
 | POST `/api/settings/ai/models` | session | default and `ai` | Model list for a provider | Uses a typed key, else a stored key, else the configured key. Never errors on provider failure. |
 | GET, POST `/api/settings/tokens` | session | default | List tokens (GET) and create one (POST) | Hosted only. Self-host GET returns `enabled: false`; POST is 400. `Cache-Control: no-store`. |
@@ -429,7 +429,8 @@ Variable names only. No values are recorded here.
 
 | Name | Read in | Effect |
 | --- | --- | --- |
-| `SETTINGS_ENC_KEY` | `src/lib/crypto.ts:8` | 32 random bytes, base64. Required to store any key or channel secret. Without it, save routes answer 503 and the Settings page shows the key card as unavailable. A missing or wrong key makes encrypted reads fail (section 12). |
+| `SETTINGS_ENC_KEY` | `src/lib/crypto.ts` | 32 random bytes, base64. Required to store any key or channel secret. Without it, save routes answer 503 and the Settings page shows the key card as unavailable. A missing or wrong key makes encrypted reads fail (section 12). |
+| `SETTINGS_ENC_KEY_PREVIOUS` | `src/lib/crypto.ts` | Retired keys, comma separated (#765). They only decrypt. A mistyped entry is skipped and logged. Remove it only after the re-encrypt script reports nothing left to re-encrypt. |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | `src/lib/deployment-mode.ts` (read by `isHosted()`) | `hosted` on production. Controls the token feature, the env key fallback, the proxy gate and admin gating. See ADR 0010. |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | `src/lib/ai/userAiConfig.ts:67-70` | Deployment key. Used by per-user surfaces on self-host only, and by shared IPO briefs on hosted (billed to the operator). |
 | `ADMIN_USER_IDS` | `src/lib/auth/admin.ts:16` | Comma-separated user ids. Hosted admins: unrestricted Mitra and the advisor (ADR 0070). Empty means nobody on hosted. |
@@ -518,7 +519,7 @@ Tests exist beside the code. None were run for this page (the brief forbids it).
 Gaps visible from the file list (not measured):
 
 - No test file for the settings route handlers themselves (`src/app/api/settings/**`). Their checks (CSRF, PAT refusal, 503 without the key, the key view shape) are not covered by a unit test here. A test for "the key list never contains `encryptedKey`" would be cheap and useful.
-- No test for `crypto.ts` (round trip, tamper, wrong length) was found in the list.
+- `crypto.test.ts` (updated in #765) covers the round trip, key ids, retired keys, tamper and the tag and IV length checks. `reencrypt.test.ts` covers the re-encrypt script's logic. `redactKey.test.ts` covers the provider error redaction. No route test checks that a key list never contains `encryptedKey`.
 - No test for the legacy PUT at the cap (finding F3).
 - The `ai/keys/[id]/test` invalid-marking regex (finding F4) has no test found.
 - E2E: not found for the settings flows in this list.
@@ -561,11 +562,11 @@ Reviewed on 2026-12-25 under issue #720 by five read-only agents (code, security
 | 7 | Every ConfirmDialog shared one title id; per-key buttons had no key name; key reorder never rolled back; a failed preference save on the AI tab was silent; error text contrast 3.8:1 | design, code | High / Medium | Fix now | `ConfirmDialog`, `AiKeyVaultCard`, `AiPanel`, `Settings.module.css` |
 | 8 | PAT policy is a deny-list: any new route is open to a write token; `never` expiry; no AI-spend scope | security | Medium | Issue (ADR 0053) | #721 |
 | 9 | Account deletion needs only the typed word, no re-verification; erase-window race | security, code | Medium | Erase-window race already fixed (the account is locked before erasing); re-verification open in #738 | #721 |
-| 10 | No key rotation or key id; undecryptable keys vanish silently; no AAD | security, code, senior dev | High / Low | Fixed in the follow-up (ADR 0118) | #721 |
+| 10 | No key rotation or key id; undecryptable keys vanish silently; no AAD | security, code, senior dev | High / Low | **Fixed** in #765 (ADR 0118): key ids, retired keys, re-encrypt script, Re-enter key state | #721, #765 |
 | 11 | Export covers about 16 of 45 collections, no limit, in memory; missing indexes; duplicate-document races; token lookup before rate limits; chat vs insights key choice; legacy endpoints; error envelopes | senior dev, perf, code | Medium / Low | Issue | #721 |
 | 12 | Design and accessibility: ModelPicker semantics and focus ring, tabs, switch contrast and hit area, save feedback, key form, token form, shortcuts editor, loading.tsx, per-tab loading, dynamic imports | design, perf | High / Medium | Issue | #722 |
 | 13 | Tests and docs: no tests for most settings routes, export-versus-erasure test, stale docs, F5, F6, F9, F10 | senior dev, code | Low / Medium | Issue | #723 |
-| 14 | Mask shows 8 of 10 characters of a short key; provider error text returned to the browser; unsubscribe secret fallback | security | Low | Mask and error redaction fixed in the follow-up; unsubscribe secret fallback still open | #721 |
+| 14 | Mask shows 8 of 10 characters of a short key; provider error text returned to the browser; unsubscribe secret fallback | security | Low | **Fixed** in #765: the mask shows the last 4 characters only and the key is removed from provider error text. The unsubscribe secret fallback is still open (#661) | #721, #765 |
 | 15 | Settings page reads, SSRF in the model list, secrets in responses, PAT hashing, CSRF, unrestricted gate, guardrails route | security | n/a | Reject: checked and sound | `crypto.ts`, `tokens/*`, `outbound.ts`, `admin.ts` |
 | F1 | Comment says unrestricted is "ignored when read back" | author | Low | Issue (comment fix) | #723 |
 | F5, F6, F8, F9, F10 | Guardrail default on read failure; `console.error`; test route metering; stale test name; rate limit off without Upstash | author | Low / Medium | Issue | #723 |
