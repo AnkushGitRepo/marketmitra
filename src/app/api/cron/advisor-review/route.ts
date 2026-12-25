@@ -1,8 +1,8 @@
 import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { isAdvisorEnabled } from '@/lib/advisor/flag';
-import { runKillReview } from '@/lib/advisor/journal/review';
-import { bearerMatches } from '@/lib/security/secrets';
+import { runAdvisorReviewJob } from '@/lib/advisor/journal/reviewJob';
+import { authorizeCron } from '@/lib/security/cronAuth';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -14,13 +14,13 @@ export const maxDuration = 120;
 
 async function handle(request: Request) {
   if (!isAdvisorEnabled()) return new NextResponse(null, { status: 404 });
-  const secret = process.env.CRON_SECRET;
-  if (secret && !bearerMatches(request.headers.get('authorization'), secret)) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  // Same rule as every other cron: no secret configured means the route refuses, not that it is open.
+  const auth = authorizeCron(request, process.env.CRON_SECRET);
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   const paused = await pausedJob('cron:advisor-review');
   if (paused) return paused;
-  const summary = await runKillReview(new Date().toISOString().slice(0, 10));
+  // Local user only, like the in-process scheduler: the local environment shares the production database, so a sweep of everyone's journal would notify hosted admins from here.
+  const summary = await runAdvisorReviewJob('local');
   return NextResponse.json({ success: true, data: summary });
 }
 
