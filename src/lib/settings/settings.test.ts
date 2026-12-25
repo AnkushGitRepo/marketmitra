@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPhraseConfirmed } from './confirm';
-import { DEFAULT_TAB, SETTINGS_TABS, resolveTab, tabAfterKey } from './tabs';
+import { DEFAULT_TAB, SETTINGS_TABS, resolveTab } from './tabs';
 
 describe('resolveTab', () => {
   it('uses the ?tab= value when it is a real tab', () => {
@@ -33,21 +33,6 @@ describe('resolveTab', () => {
 
   it('has five distinct tabs in the intended order', () => {
     expect(SETTINGS_TABS.map((t) => t.id)).toEqual(['account', 'ai', 'preferences', 'alerts', 'data']);
-  });
-});
-
-describe('tabAfterKey', () => {
-  it('moves right and left, wrapping at the ends', () => {
-    expect(tabAfterKey('account', 'ArrowRight')).toBe('ai');
-    expect(tabAfterKey('data', 'ArrowRight')).toBe('account');
-    expect(tabAfterKey('account', 'ArrowLeft')).toBe('data');
-    expect(tabAfterKey('ai', 'ArrowLeft')).toBe('account');
-  });
-  it('jumps with Home and End, and ignores other keys', () => {
-    expect(tabAfterKey('alerts', 'Home')).toBe('account');
-    expect(tabAfterKey('alerts', 'End')).toBe('data');
-    expect(tabAfterKey('alerts', 'a')).toBeNull();
-    expect(tabAfterKey('alerts', 'Enter')).toBeNull();
   });
 });
 

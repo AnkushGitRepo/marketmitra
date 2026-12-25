@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { UptimeCard } from '@/components/status/UptimeCard';
@@ -212,11 +213,12 @@ export function StatusPageClient({ initialStatus }: Props) {
           itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
           headerAction={
             <div className={styles.switchStack}>
-              <div className={styles.tabGroup} role="tablist" aria-label="History view">
+              <div className={styles.tabGroup} role="tablist" aria-label="History view" onKeyDown={onRovingKeys}>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={historyTab === 'components'}
+                  tabIndex={historyTab === 'components' ? 0 : -1}
                   className={`${styles.tabBtn} ${
                     historyTab === 'components' ? styles.tabBtnActive : ''
                   }`}
@@ -228,6 +230,7 @@ export function StatusPageClient({ initialStatus }: Props) {
                   type="button"
                   role="tab"
                   aria-selected={historyTab === 'crons'}
+                  tabIndex={historyTab === 'crons' ? 0 : -1}
                   className={`${styles.tabBtn} ${
                     historyTab === 'crons' ? styles.tabBtnActive : ''
                   }`}
@@ -237,11 +240,12 @@ export function StatusPageClient({ initialStatus }: Props) {
                 </button>
               </div>
               {status.history.recent24h && (
-                <div className={styles.tabGroup} role="tablist" aria-label="Timeframe resolution">
+                <div className={styles.tabGroup} role="tablist" aria-label="Timeframe resolution" onKeyDown={onRovingKeys}>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={resolution === '30d'}
+                  tabIndex={resolution === '30d' ? 0 : -1}
                     className={`${styles.tabBtn} ${
                       resolution === '30d' ? styles.tabBtnActive : ''
                     }`}
@@ -253,6 +257,7 @@ export function StatusPageClient({ initialStatus }: Props) {
                     type="button"
                     role="tab"
                     aria-selected={resolution === '24h'}
+                  tabIndex={resolution === '24h' ? 0 : -1}
                     className={`${styles.tabBtn} ${
                       resolution === '24h' ? styles.tabBtnActive : ''
                     }`}

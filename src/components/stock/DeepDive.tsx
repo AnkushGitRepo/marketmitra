@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useState } from 'react';
 import { AnalystChatButton } from '@/components/analysts/AnalystChatButton';
 import { DossierReader } from '@/components/analysts/DossierReader';
@@ -50,7 +51,7 @@ export function DeepDive({ symbol, financials, peers, shareholding, news, docume
 
   return (
     <section className={styles.root} aria-label="Deep dive">
-      <div className={styles.tabBar} role="tablist" aria-label="Stock details">
+      <div className={styles.tabBar} role="tablist" aria-label="Stock details" onKeyDown={onRovingKeys}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -58,6 +59,7 @@ export function DeepDive({ symbol, financials, peers, shareholding, news, docume
             role="tab"
             id={`dd-tab-${t.id}`}
             aria-selected={t.id === tab}
+            tabIndex={t.id === tab ? 0 : -1}
             aria-controls={`dd-panel-${t.id}`}
             className={`${styles.tab} ${t.id === tab ? styles.tabActive : ''}`}
             onClick={() => setTab(t.id)}

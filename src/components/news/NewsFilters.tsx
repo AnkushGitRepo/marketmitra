@@ -1,3 +1,4 @@
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { NEWS_TOPICS, TOPIC_LABEL, type NewsTopic } from '@/lib/news/topics';
 import styles from './NewsFilters.module.css';
 
@@ -15,14 +16,15 @@ interface NewsFiltersProps {
 export function NewsFilters({ view, topic, holdingsCount, onView, onTopic }: NewsFiltersProps) {
   return (
     <div className={styles.root}>
-      <div className={styles.tabs} role="tablist" aria-label="News view">
-        <button type="button" role="tab" aria-selected={view === 'all'} className={`${styles.tab} ${view === 'all' ? styles.active : ''}`} onClick={() => onView('all')}>
+      <div className={styles.tabs} role="tablist" aria-label="News view" onKeyDown={onRovingKeys}>
+        <button type="button" role="tab" aria-selected={view === 'all'} tabIndex={view === 'all' ? 0 : -1} className={`${styles.tab} ${view === 'all' ? styles.active : ''}`} onClick={() => onView('all')}>
           All markets
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={view === 'holdings'}
+          tabIndex={view === 'holdings' ? 0 : -1}
           className={`${styles.tab} ${view === 'holdings' ? styles.active : ''}`}
           disabled={holdingsCount === 0}
           title={holdingsCount === 0 ? 'Add holdings to filter news to your portfolio' : undefined}

@@ -8,8 +8,9 @@ import { usePreferences } from '@/app/(app)/settings/usePreferenceSaver';
 import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
 import type { Preferences } from '@/lib/preferences/schema';
-import { SETTINGS_TABS, resolveTab, tabAfterKey, type SettingsTab } from '@/lib/settings/tabs';
+import { SETTINGS_TABS, resolveTab, type SettingsTab } from '@/lib/settings/tabs';
 import type { NotificationChannelSettingsView } from '@/lib/userSettings';
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { AiPanel } from './AiPanel';
 import { AlertsSummaryPanel } from './AlertsSummaryPanel';
 import { DataPanel } from './DataPanel';
@@ -54,13 +55,7 @@ export function SettingsTabs({ initialTab, hosted, isAdmin, encConfigured, aiKey
         className={styles.tabs}
         role="tablist"
         aria-label="Settings sections"
-        onKeyDown={(e) => {
-          const next = tabAfterKey(tab, e.key);
-          if (!next) return;
-          e.preventDefault();
-          select(next);
-          document.getElementById(`settings-tab-${next}`)?.focus();
-        }}
+        onKeyDown={onRovingKeys}
       >
         {SETTINGS_TABS.map((t) => (
           <button

@@ -1,3 +1,4 @@
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import {
   GROUP_LABEL,
   TYPE_LABEL,
@@ -22,13 +23,14 @@ interface IpoFilterBarProps {
 export function IpoFilterBar({ group, type, groupCounts, typeCounts, onGroup, onType }: IpoFilterBarProps) {
   return (
     <div className={styles.bar}>
-      <div className={styles.tabs} role="tablist" aria-label="IPO status">
+      <div className={styles.tabs} role="tablist" aria-label="IPO status" onKeyDown={onRovingKeys}>
         {visibleGroups(groupCounts, group).map((g) => (
           <button
             key={g}
             type="button"
             role="tab"
             aria-selected={g === group}
+            tabIndex={g === group ? 0 : -1}
             className={`${styles.tab} ${g === group ? styles.tabActive : ''}`}
             onClick={() => onGroup(g)}
           >

@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AlertRow, type RowKind } from '@/components/alerts/AlertRow';
@@ -169,9 +170,9 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
         alerts.length > 0 && (
           <>
             <div className={styles.filterBar}>
-              <div className={styles.tabs} role="tablist" aria-label="Alert status">
+              <div className={styles.tabs} role="tablist" aria-label="Alert status" onKeyDown={onRovingKeys}>
                 {visibleTabs(counts, tab).map((t) => (
-                  <button key={t} type="button" role="tab" aria-selected={t === tab} className={`${styles.tab} ${t === tab ? styles.tabActive : ''}`} onClick={() => setTab(t)}>
+                  <button key={t} type="button" role="tab" aria-selected={t === tab} tabIndex={t === tab ? 0 : -1} className={`${styles.tab} ${t === tab ? styles.tabActive : ''}`} onClick={() => setTab(t)}>
                     {TAB_LABEL[t]} <span className={styles.count}>{counts[t]}</span>
                   </button>
                 ))}

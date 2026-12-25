@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -397,7 +398,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
         <div className={panelStyles.form}>
           <div className={panelStyles.field}>
             <span className={panelStyles.label}>Choose provider</span>
-            <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider">
+            <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider" onKeyDown={onRovingKeys}>
               {AI_PROVIDER_IDS.map((p) => {
                 const selected = p === provider;
                 return (
@@ -406,6 +407,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={selected ? 0 : -1}
                     className={`${styles.providerOption} ${selected ? styles.providerSelected : ''}`}
                     onClick={() => {
                       setProvider(p);

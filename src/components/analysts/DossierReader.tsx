@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useEffect, useState } from 'react';
 import { agoLabel, kindLabel, sourceHost, staleValuationNote } from '@/lib/analysts/format';
 import { describeCriterion, type CriterionAction } from '@/lib/analysts/criteria';
@@ -306,9 +307,9 @@ export function DossierReader({ symbol, tabbed = false, livePeLabel = null }: Do
   return (
     <div className={styles.root}>
       <p className={styles.banner}>The analyst writes and updates the thesis when something material happens. You can correct or add to what it remembers on the What it knows tab.</p>
-      <div className={styles.tabs} role="tablist" aria-label="Dossier sections">
+      <div className={styles.tabs} role="tablist" aria-label="Dossier sections" onKeyDown={onRovingKeys}>
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" id={`dossier-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="dossier-panel" className={styles.tab} onClick={() => setTab(t.id)}>
+          <button key={t.id} type="button" role="tab" id={`dossier-tab-${t.id}`} aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} aria-controls="dossier-panel" className={styles.tab} onClick={() => setTab(t.id)}>
             {t.label}
           </button>
         ))}
