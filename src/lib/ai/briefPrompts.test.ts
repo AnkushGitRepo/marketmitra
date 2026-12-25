@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Alert } from '@/lib/alerts/types';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { Ipo } from '@/lib/dashboard/iposApi';
-import { buildDashboardBriefPrompt, buildIpoBriefPrompt, ipoCategoryFacts, buildMarketBriefPrompt, buildNewsBriefPrompt, buildPortfolioFacts, hasEnoughIpoData, ipoFacts } from './briefPrompts';
+import { buildDashboardBriefPrompt, holdingsFingerprint, buildIpoBriefPrompt, ipoCategoryFacts, buildMarketBriefPrompt, buildNewsBriefPrompt, buildPortfolioFacts, hasEnoughIpoData, ipoFacts } from './briefPrompts';
 
 const h = (symbol: string, sector: string | null, quantity: number, ltp: number | null, dayChange: number | null) => ({ symbol, name: symbol + ' Ltd', sector, quantity, avgPrice: 100, ltp, dayChange });
 const alert = (over: Partial<Alert>): Alert => ({ id: 'a', userId: 'u', type: 'price_threshold', symbol: 'TCS', params: { direction: 'below', threshold: 3900 }, note: null, status: 'active', rearm: false, ...over }) as Alert;
@@ -165,5 +165,14 @@ describe('ipoCategoryFacts / category demand in the IPO prompt (#285)', () => {
   });
   it('is in the built prompt', () => {
     expect(buildIpoBriefPrompt(withCats, [])).toMatch(/CATEGORY DEMAND/);
+  });
+});
+
+describe('holdingsFingerprint (#715)', () => {
+  it('changes when a quantity or the list of holdings changes, not with their order', () => {
+    const a = [{ symbol: 'TCS', quantity: 10 }, { symbol: 'INFY', quantity: 5 }];
+    expect(holdingsFingerprint(a)).toEqual(holdingsFingerprint([...a].reverse()));
+    expect(holdingsFingerprint(a)).not.toEqual(holdingsFingerprint([a[0], { symbol: 'INFY', quantity: 6 }]));
+    expect(holdingsFingerprint(a)).not.toEqual(holdingsFingerprint([a[0]]));
   });
 });

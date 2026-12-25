@@ -93,6 +93,10 @@ export function buildPortfolioFacts(holdings: readonly HoldingFact[], alerts: re
   };
 }
 
+/** What the user holds, for the cache key: a brief written for other quantities quotes amounts that are no longer theirs. */
+export const holdingsFingerprint = (holdings: ReadonlyArray<{ symbol: string; quantity: number }>): string[] =>
+  holdings.map((h) => `${h.symbol.toUpperCase()}:${h.quantity}`).sort();
+
 export function buildDashboardBriefPrompt(f: PortfolioFacts): string {
   const move =
     f.dayChangeAmount !== null && f.dayChangePct !== null
