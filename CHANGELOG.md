@@ -144,6 +144,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Access tokens can no longer reach any `/api/system` operator route (users, costs, email tests); before, only logs and cache clearing were blocked. (#664)
 - On the hosted site, an operator's shared `ALERT_WEBHOOK_URL` no longer receives other people's alerts; it now applies to self-hosted installs only. (#656)
 
+### Removed
+
+- **Breaking:** The old multi-agent analysis API (`/api/agents/*`, `/api/cron/agents-reflect`) and its scheduled jobs were removed; use the Analyst Desk instead. (#777)
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
