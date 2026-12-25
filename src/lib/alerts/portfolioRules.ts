@@ -52,6 +52,8 @@ function highestReached(levels: readonly number[], value: number): number | null
 export function evaluatePortfolioRules(params: PortfolioRulesParams, holdings: readonly RuleHolding[], sentKeys: readonly string[]): RuleEvaluation {
   const sent = new Set(sentKeys);
   const priced = holdings.filter((h): h is RuleHolding & { price: number } => h.price !== null && h.price > 0 && h.avgPrice > 0);
+  // A share of a partial total would be overstated, so weights are judged only when every holding has a price.
+  const complete = priced.length === holdings.length;
   const total = priced.reduce((sum, h) => sum + h.quantity * h.price, 0);
   const kept: string[] = [];
   const hits: RuleHit[] = [];
@@ -77,7 +79,7 @@ export function evaluatePortfolioRules(params: PortfolioRulesParams, holdings: r
       consider(`dd:${sym}:${level}`, isTop ? { kind: 'drawdown', symbol: sym, line: `${sym} is ${pct(-gain)} below your average cost (${formatInr(h.price)} against ${formatInr(h.avgPrice)}), past your -${level}% line.` } : null);
     }
 
-    if (params.maxPositionWeightPct !== null && total > 0) {
+    if (params.maxPositionWeightPct !== null && complete && total > 0) {
       const weight = ((h.quantity * h.price) / total) * 100;
       if (weight >= params.maxPositionWeightPct) {
         consider(`wt:${sym}`, { kind: 'weight', symbol: sym, line: `${sym} is ${pct(weight)} of your portfolio value, above your ${pct(params.maxPositionWeightPct, 0)} limit for one stock.` });
@@ -89,5 +91,15 @@ export function evaluatePortfolioRules(params: PortfolioRulesParams, holdings: r
     }
   }
 
-  return { hits, keptKeys: kept };
+  // A condition that could not be judged this cycle keeps its key, so a data gap does not announce it again.
+  const unjudged = sentKeys.filter((key) => {
+    const [kind, symbol] = key.split(':');
+    return holdings.some((h) => {
+      if (h.symbol.toUpperCase() !== symbol) return false;
+      if (!priced.some((p) => p === h)) return true;
+      return (kind === 'wt' && !complete) || (kind === 'hi' && h.week52High === null);
+    });
+  });
+
+  return { hits, keptKeys: [...new Set([...kept, ...unjudged])] };
 }
