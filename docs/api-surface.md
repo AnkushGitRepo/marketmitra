@@ -2,7 +2,7 @@
 
 Documented public API endpoints, intended for both the human dashboard UI and AI agent consumers. This describes the system **as it currently stands** — updated per feature, never pruned or archived.
 
-Every endpoint here is a Next.js App Router route handler under `app/api/**/route.ts` (see [ADR 0004](./decisions/0004-nextjs-api-routes-as-backend.md)). Auth is via Clerk session ([ADR 0005](./decisions/0005-clerk-auth.md)), or in hosted mode a personal access token (`Authorization: Bearer mm_pat_…`, [ADR 0053](./decisions/0053-personal-access-tokens.md)), unless marked public.
+Every endpoint here is a Next.js App Router route handler under `app/api/**/route.ts` (see [ADR 0004](./decisions/0004-nextjs-api-routes-as-backend.md)). Auth is via Clerk session ([ADR 0005](./decisions/0005-clerk-auth.md)), or in hosted mode a personal access token (`Authorization: Bearer mm_pat_…`, [ADR 0053](./decisions/0053-personal-access-tokens.md)) on a listed set of read routes ([ADR 0119](./decisions/0119-access-tokens-are-an-allow-list-of-reads.md)), unless marked public.
 
 A signed-in account that is deactivated or pending deletion gets `423` from every write and from `/api/ai` and `/api/insights`; account, export and unsubscribe stay open ([ADR 0120](./decisions/0120-paused-accounts-cannot-write-or-use-ai.md)).
 
@@ -546,6 +546,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 ### `GET|POST /api/settings/account`
 - **Purpose:** Deactivate, schedule deletion of, or delete the signed-in user's account (ADR 0097, #535). `GET` returns `{ status: 'active'|'deactivated'|'pending_deletion', hosted, daysUntilDeletion, deleteAfter }`.
 - **Auth:** the signed-in session only. The account acted on is always the session user; a body that names a user is a `400`. A personal access token is rejected (`403`, the path is under `/api/settings`).
+- **Recent sign-in:** on hosted, `delete_now` and `schedule_deletion` answer `403` with `{ clerk_error }` unless the session was verified in the last 10 minutes; the browser verifies and retries ([ADR 0121](./decisions/0121-deleting-an-account-needs-a-recent-sign-in.md)).
 - **Request (POST):** `{ "action": "deactivate" }`, `{ "action": "reactivate" }`, `{ "action": "schedule_deletion", "confirm": "DELETE" }` or `{ "action": "delete_now", "confirm": "DELETE" }`. Both deletions need the typed phrase.
 - **Behaviour:** `deactivate` pauses the account and keeps all data (background work and tokens stop; the app shows a Reactivate page). `schedule_deletion` pauses it and erases it permanently after 30 days unless `reactivate` cancels. `delete_now` erases the user's documents in every per-user collection, then the sign-in account, and returns `{ status: 'deleted', erased }`. Self-hosted: only `delete_now`.
 - **Errors:** `400` invalid body, wrong or missing confirmation, or an action not offered when self-hosted; `401` not signed in; `409` the change does not apply; `500` the deletion could not be completed (a retry is queued automatically).
@@ -613,11 +614,13 @@ Hosted mode only; self-host is already open. Create, list and revoke tokens in S
 endpoints below. A token is shown once at creation and only its SHA-256 hash is stored.
 
 - `GET /api/settings/tokens` — list your tokens (`id, name, scope, prefix, createdAt, expiresAt, lastUsedAt, status`); never the secret. Session only.
-- `POST /api/settings/tokens` — body `{ name, scope: "read"|"write", expiry?: "never"|"30d"|"90d"|"365d" }` (default 90d). Returns `201` with the plaintext `token` once; `409` at 10 active tokens. Session only.
+- `POST /api/settings/tokens` — body `{ name, scope?: "read", expiry?: "never"|"30d"|"90d"|"365d" }` (default 90d; `write` is refused with 422). Returns `201` with the plaintext `token` once; `409` at 10 active tokens. Session only.
 - `DELETE /api/settings/tokens/{id}` — revoke, effective immediately. Session only.
 
-Using a token: `Authorization: Bearer <token>`. `read` allows GET/HEAD/OPTIONS, `write` allows all methods. Tokens are rejected (403) on
-`/api/settings/*`, `/api/cron`, `/api/advisor`, `/api/system/logs`, `/api/system/revalidate` and on any non-`/api` path, and are rate limited per token.
+Using a token: `Authorization: Bearer <token>`. Tokens are read-only and default deny ([ADR 0119](./decisions/0119-access-tokens-are-an-allow-list-of-reads.md)):
+`GET`/`HEAD` on the owner's holdings, watchlists, alerts, notes, notifications, tax, cash, bullion, journal, conviction and
+what-if scenarios, and on the public stock, screener, fund, news, market and status routes. Everything else is `403`: every
+write, AI, insights, research, Mitra, analysts, Advisor, Settings, cron, system, MCP and any non-`/api` path. Rate limited per token.
 
 
 ## Stock brief (ADR 0054, ADR 0056)

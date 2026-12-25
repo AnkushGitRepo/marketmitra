@@ -358,7 +358,7 @@ Fundamentals-api cache settings (`RATIOS_CACHE_TTL_HOURS` and related) are servi
 
 - **Sign-in.** Hosted: `/dashboard(.*)` is behind sign-in in `src/proxy.ts:10`. Self-host: the proxy passes requests through and the user id is `'local'` (`currentUserId.ts:14-16`).
 - **Empty user id.** If `getCurrentUserId` returns null, the page skips holdings, notifications, AI key and brief reads, and shows the "No holdings yet" card (`page.tsx:24`). On hosted the proxy should prevent this; the card does not offer sign-in.
-- **Personal access tokens.** Hosted routes accept a bearer personal access token (ADR 0053) through `getCurrentUserId`. The page itself uses the cookie session; the brief POST accepts either.
+- **Personal access tokens.** A token can only read a listed set of data routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). The brief POST needs the browser session.
 - **AI key.** Hosted: only the user's saved key. Self-host: the saved key, then the `AI_*` environment key (per the stock page doc).
 - **Brief mode.** The dashboard brief has no unrestricted variant, so it is the same in both modes. No `ADMIN_USER_IDS` check applies.
 - **Rate limit.** The `ai` tier applies to the brief POST on both modes as far as the code shows; whether self-host skips the limiter was not read in full.
@@ -441,7 +441,7 @@ Gaps visible from the file list:
 - [0005](../decisions/0005-clerk-auth.md): Clerk on hosted.
 - [0014](../decisions/0014-alerts-engine-scope.md): the alerts engine behind the critical alerts card.
 - [0012](../decisions/0012-portfolio-holdings-and-real-data-wiring.md): holdings storage.
-- [0053](../decisions/0053-personal-access-tokens.md): personal access tokens accepted by `getCurrentUserId`.
+- [0053](../decisions/0053-personal-access-tokens.md): personal access tokens (which routes they reach is now [ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
 - [0054](../decisions/0054-unrestricted-mitra-local-only.md) and [0070](../decisions/0070-admin-users-get-unrestricted-and-advisor-on-hosted.md): mode rules. The dashboard brief has no unrestricted variant.
 - Related pages: [stock page and brief](./stock-page-and-brief.md) (the same cache and age patterns, and the stock links), [portfolio and import](./portfolio-and-import.md) (holdings and the "Manage holdings" target), [screener](./screener.md) (the SIP leaderboard's source and the sector list), [news and sentiment](./news-and-sentiment.md), [IPO tracker](./ipo-tracker.md) (the IPO card), [alerts and notifications](./alerts-and-notifications.md) (the alerts card's source), [auth and hosted gate](./auth-and-hosted-gate.md).
 - Archive: `docs/archive/` was not searched for a dashboard build note for this page.

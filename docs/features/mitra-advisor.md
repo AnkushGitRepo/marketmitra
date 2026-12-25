@@ -411,7 +411,7 @@ Example env names are not checked against `.env.local.example` in this pass (not
 | Scheduler | runs the review for `'local'` every 6 hours (`localAiSchedule.ts:82`) | no scheduler (`localSchedule.ts:22`) |
 | Cron route | works when flag on (`route.ts:16`) | always 404 (no user id passed, so admin rule fails) |
 | AI key | own key or env key (`userAiConfig.ts:86`) | own key only |
-| Personal access tokens | not applicable | `/api/advisor` is on the deny-list (`patPolicy.ts:8`) |
+| Personal access tokens | not applicable | `/api/advisor` is not on the token allow-list (`patPolicy.ts`) |
 | Database | the same MongoDB the app uses; a local run can point at the shared production database (see memory note on local env) | same database |
 
 ## 11. Security and privacy
@@ -462,7 +462,7 @@ flowchart TD
 
 **Cron and scheduler.** The cron route checks the flag without a user id (`cron/advisor-review/route.ts:16`), which is false on the hosted site, so it is always 404 there (`isAdvisorEnabled` at `flag.ts:10`). The local scheduler also passes no user id to the flag check (`localAiSchedule.ts:66, 140`) and does not start on the hosted site (`localSchedule.ts:22`).
 
-**Personal access tokens.** Hosted only. `/api/advisor` and `/api/cron` are on the deny-list, and the match is exact or by prefix after normalising (`src/lib/tokens/patPolicy.ts:5-10`, `:27-31`). The proxy refuses denied paths before any database lookup (`src/proxy.ts:102-105`). The API reference page's samples are also filtered by this list. `advisorGate` and `advisorPageUser` also refuse a token themselves (`allowPat: false`, #757), so the gate holds if the proxy list changes. One gap remains: `/api/ai/chat` and `/api/mitra/*` accept a token, so an admin's token can attach the advisor tools in chat (issue #758, decision with #753).
+**Personal access tokens.** Hosted only. A token reaches neither `/api/advisor` nor the chat routes: only listed read routes are open ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)), which closes the chat path noted in #758. `advisorGate` and `advisorPageUser` also refuse a token themselves.
 
 **Tests that enforce the gate.** `src/lib/advisor/gating.test.ts` covers the route handlers it imports: its test names state that the routes return 404 with the flag off (`gating.test.ts:68`), for a hosted non-admin (`:97`), that a hosted admin needs the flag too (`:116`), that the cron stays closed on hosted (`:126`), and that no advisor cron appears in `vercel.json` or in any workflow (`:141-147`). The bodies of those tests were not read in full in this pass. It does not test the page guard, the layout, or the cron bearer branch.
 
@@ -571,5 +571,6 @@ Reviewed on 2026-12-25 under issue #757 by five read-only agents (code, security
 
 - **#771 (part of #758):** a saved policy that cannot be read is no longer shown as "none saved" (finding 8's "stored policy" part). Reads and PUT refuse it with 409 or 503 as described in section 5 and section 12, and `?replace=1` is needed to overwrite an invalid one. The journal and plan routes answer the same way.
 - **#771 (ADR 0120):** for a paused account, advisor writes return 423 from the proxy, like every other API write (`src/proxy.ts`, `src/lib/account/pausedGate.ts`).
-- **Still open:** the server-side dedupe of journal records (finding 5, #758), the token reach to advisor tools (finding 9, #758), and the rest of finding 8.
+- **Still open:** the server-side dedupe of journal records (finding 5, #758), and the rest of finding 8.
 
+**Update, 2026-12-25 (#665):** row 9 is closed: a token can no longer call the chat routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).

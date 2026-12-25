@@ -361,7 +361,7 @@ Checked against `public/openapi.json`. The table lists every route in scope. Sta
 | GET `/api/system/users` | session, operator | `cookieAuth` | User figures and CSV | 200, 401, 403, 404, 503 in both | match |
 | GET, PATCH `/api/system/costs` | session, operator | `cookieAuth` | Read or patch controls | GET: 200, 401, 403, 503 in both. PATCH: 200, 401, 403, 422, 503 in both. | match |
 | POST `/api/system/revalidate` | session, operator, or `CRON_SECRET` | `cookieAuth` and `cronBearer` | Expire a symbol or tag | 200, 400, 401, 403, 503 in spec. Code shows 400, 401, 403 (`revalidate/route.ts:46-67`). 503 not traced. | match on the codes traced; the spec's 503 is unverified |
-| GET `/api/system/emails/status` | session, operator | `cookieAuth` **and `bearerAuth`** | Email diagnosis | 200, 401, 403 in both | **mismatch**: spec allows bearer, but `/api/system` is blocked for tokens (`patPolicy.ts:9`). |
+| GET `/api/system/emails/status` | session, operator | `cookieAuth` | Email diagnosis | 200, 401, 403 in both | Agrees since ADR 0119 removed `bearerAuth`. |
 | POST `/api/system/emails/test` | session, operator, `allowPat: false` (since #730) | `cookieAuth` **and `bearerAuth`** | One or all test emails | Code: 401, 403, 422, 409, 429. Spec: 200, 401, 403, 409, 422, 429. | **mismatch**: spec allows bearer (blocked by `patPolicy.ts:9`), tracked in #735. |
 | POST `/api/system/emails/promo` | session, operator | `cookieAuth` | Announcement emails | Not traced beyond the auth lines | match on auth; codes unverified |
 
@@ -449,7 +449,7 @@ Hidden: driver and network error text, hostnames, addresses and `message`/`meta`
 
 **Probe authentication.** `authorizeCron` requires `CRON_SECRET`. There is no development bypass (`cronAuth.ts:2-3`). The probe response includes component details and is returned only to the bearer holder.
 
-**Operator routes.** Every route calls `getCurrentUserId({ allowPat: false })` (the test-email route joined them in #730), so a personal access token never works. The proxy also blocks `/api/system` and `/api/cron` for tokens (`patPolicy.ts:7-9`). Pages answer 404 to non-operators, which hides that the console exists (`system/page.tsx:12`).
+**Operator routes.** Every route calls `getCurrentUserId({ allowPat: false })` (the test-email route joined them in #730), so a personal access token never works. The proxy also refuses tokens there: neither is on the allow-list (`patPolicy.ts`). Pages answer 404 to non-operators, which hides that the console exists (`system/page.tsx:12`).
 
 **Mutations.** Cost control changes go through a strict Zod schema (`controlsPatchSchema` is `.strict()`). Revalidate uses a strict request schema (`revalidateRequestSchema`). Cross-site writes to `/api/*` are refused at the proxy (section 4 of the settings page covers this).
 

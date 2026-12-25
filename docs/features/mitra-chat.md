@@ -14,7 +14,7 @@ Things that matter most on this surface:
 
 - **The AI key is the user's own on the hosted site.** The messages route resolves candidates from the caller's stored keys, and never from the operator key (`src/lib/ai/modelRouter.ts:41-53`, `src/app/api/mitra/conversations/[id]/messages/route.ts:140-159`).
 - **Guarded by default.** The unrestricted mode is decided on the server (`route.ts:335`). A hosted user who is not in `ADMIN_USER_IDS` can never get it (ADR 0054, 0070).
-- **A personal access token reaches most of this surface.** Only the speech route refuses tokens. This is finding C1, and it needs a maintainer decision.
+- **A personal access token cannot reach this surface.** Finding C1 is closed by [ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md): no Mitra or AI route is token-readable.
 - **Redo and edit keep the old turn until the new reply is saved** (#773, finding C5 fixed). A save that fails is shown as an error with Retry, and a deleted chat stays deleted (#773, C3 fixed).
 
 | Item | Value |
@@ -342,7 +342,7 @@ flowchart TD
 
 ## 6. API reference (checked against `public/openapi.json`)
 
-Session or token means the route calls `getCurrentUserId()` with no option, so a personal access token is accepted when the token scope and path allow it (C1). Session only means `allowPat: false`.
+Session or token in the table below was written before [ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md): every route here now needs the browser session in hosted mode.
 
 | Method and path | Auth | Purpose | Responses in code | OpenAPI |
 | --- | --- | --- | --- | --- |
@@ -415,7 +415,7 @@ Per-user settings (preferences, not environment variables): `chat.webSearch`, `c
 
 | Behaviour | Hosted (`NEXT_PUBLIC_DEPLOYMENT_MODE=hosted`) | Self-host (any other value) |
 | --- | --- | --- |
-| Identity | Clerk session, or a personal access token (C1). | Always `local` (`currentUserId.ts:19-22`). |
+| Identity | Clerk session. | Always `local` (`currentUserId.ts:19-22`). |
 | Proxy gate | Clerk middleware, the `default` rate tier on `/api`, and the token path gate (`proxy.ts:50-70`). | The proxy passes every request through untouched, with no rate limit (`proxy.ts:98-100`). |
 | AI key | Only the user's own stored keys. No environment key (`modelRouter.ts:41-53`). | Stored keys first, then the environment key (`modelRouter.ts:46-56`). |
 | Operator cost gate | Not reached: the operator never pays for chat. | The env key is billed to the user `local`, not to `OPERATOR`, so the operator kill switch does not apply to it (C11). |
@@ -426,7 +426,7 @@ Per-user settings (preferences, not environment variables): `chat.webSearch`, `c
 ## 11. Security and privacy
 
 - **Ownership.** Every read and write filters on `userId`, and every file is checked against its conversation before it is attached (`messageInput.ts:55-63`, `upload.ts:35-37`, `gridFsFileStore.ts:75`).
-- **Personal access tokens (finding C1).** `/api/mitra` is not on the token deny list (`src/lib/tokens/patPolicy.ts:5-10`). The routes above call `getCurrentUserId()` without `allowPat: false`, so a token is accepted where the token's scope allows the method (`pat.ts:76-89`). A read token can list chats, read messages and download files. A write token can send messages, rename, delete one chat, or delete every chat through `DELETE /api/mitra/conversations`. Only speech refuses tokens (`speech/route.ts:30`). The openapi document agrees on security for the chat routes (cookie or bearer), so the document and the code do not disagree, but the design choice is not recorded in an ADR.
+- **Personal access tokens (finding C1, closed).** No `/api/mitra` or `/api/ai` route is on the token allow-list, so the proxy answers 403, and `getCurrentUserId()` refuses a token by default ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
 - **Downloads.** Files are served with `nosniff`, a sandbox Content Security Policy, and an inline `Content-Disposition` (`files/[id]/route.ts:20-29`). Only allow-listed, sniffed types are stored (`attachments.ts:43-65`). SVG and HTML are refused.
 - **Untrusted text.** The prompt wraps stored file text, and the reply's text is shown as text, not HTML (not verified in the message renderer).
 - **Errors.** Route errors are logged by type and message only, and the chat text is not logged (`route.ts:462-463`, `title/route.ts:43-44`). The user sees a fixed message in production (`route.ts:507`).
@@ -468,7 +468,6 @@ Degradation:
 
 Open questions:
 
-- Should a token be allowed on chat at all, and should bulk delete require the session (C1)?
 - Should the summary fallback be capped, and skipped after a failure rather than retried each turn (C6)?
 - Is billing the self-host env key to `local` intended (C11)?
 
@@ -526,3 +525,5 @@ This is the review log for all three Mitra chat pages: [this page](./mitra-chat.
 **Verified after the fixes:** `npm run lint`, `npx tsc --noEmit`, `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,760 tests pass and 679 Python tests pass. Not run: `npm run build` (CI), a live model turn, a browser, a real cancel against the SDK (the cancel fix follows the SDK source and is tested through the pure `shouldSaveReply`, not an end-to-end stream), anything in production.
 
 **Production checks for the maintainer after deploy:** (1) in a chat, start a long reply and press Stop, reload, and confirm the partial reply is gone and a resend does not duplicate your message; (2) ask about a stock in a long chat (over 30 messages) and confirm replies still start; (3) save a memory through chat and confirm the text matches what you said; (4) ask Mitra about news for a holding and confirm the reply reads normally; (5) a thumbs-down on a reply that used nine or more tools no longer says the step limit was hit.
+
+**Update, 2026-12-25 (#665):** C1 is decided and built: tokens reach no chat, memory, file or AI route ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). The auth column of section 6 predates this.

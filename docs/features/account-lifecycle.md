@@ -24,7 +24,7 @@ Status of the parts covered here:
 | Deactivate and reactivate (hosted) | Built. Deactivation never expires. |
 | Delete in 30 days (hosted), cancel by reactivating | Built. Grace is 30 days (`GRACE_PERIOD_DAYS`, `lifecycle.ts:9`). |
 | Forced (locked) deletion after an erasure has started | Built. Cannot be cancelled. |
-| Delete now (hosted, typed `DELETE`) | Built. No re-login (section 11). |
+| Delete now (hosted, typed `DELETE`) | Built. Needs a sign-in verified in the last 10 minutes (ADR 0121). |
 | Erase all data (self-host, delete now) | Built. The only action on a self-host install. |
 | Daily purge of due accounts (`account-purge` workflow) | Built. 25 accounts per run, no new erasure after 80 s of the 120 s run (#771). A failed account backs off (one hour, doubling, at most a day) and is never given up. |
 | One-hour "being deleted" marker after a hosted deletion | Built. Removed by the next daily purge run, not after one hour (section 12). |
@@ -58,9 +58,9 @@ Non-goals (as implemented today):
 
 **Reactivate.** On the gate page, "Reactivate my account" or "Cancel deletion and reactivate" (`AccountGate.tsx:60-61`). The record is removed, and the app renders again. Reactivating a forced record is refused with 409 (`lifecycle.ts:52-54`).
 
-**Schedule deletion in 30 days.** Settings, "Delete in 30 days", then the dialog and the typed word `DELETE` (`AccountPanel.tsx:120-130`). The account is paused now. The record gets `deleteAfter` = now plus 30 days. A repeated request is refused with 409, so the date never moves (`lifecycle.ts:63`).
+**Schedule deletion in 30 days.** Settings, "Delete in 30 days", then the dialog and the typed word `DELETE` (`AccountPanel.tsx:120-130`). Clerk then asks the user to verify it is them, if they have not in the last 10 minutes. The account is paused now. The record gets `deleteAfter` = now plus 30 days. A repeated request is refused with 409, so the date never moves (`lifecycle.ts:63`).
 
-**Delete now (hosted).** Settings, "Delete my account now", or the same button on the gate page, then the typed `DELETE`. The erasure runs in the request (section 11). On success the browser goes to `/` (`AccountPanel.tsx:36-38`). On failure the user sees the "we will retry" message.
+**Delete now (hosted).** Settings, "Delete my account now", or the same button on the gate page, then the typed `DELETE`, then Clerk's verification. The erasure runs in the request (section 11). On success the browser goes to `/` (`AccountPanel.tsx:36-38`). On failure the user sees the "we will retry" message.
 
 **Erase all data (self-host).** Settings, "Erase all data on this install?" (`copy.ts:23-29`). There is no sign-in and no gate. Any other action returns 400 (`service.ts:97-99`).
 
@@ -188,6 +188,7 @@ sequenceDiagram
   participant K as Clerk
 
   U->>A: schedule_deletion, confirm DELETE
+  Note over U,A: hosted, unless verified in the last 10 minutes: 403, Clerk modal, same request again (ADR 0121)
   A->>S: validated body
   S->>L: write pending_deletion, deleteAfter = now plus 30 days
   A-->>U: 200 days left, deleteAfter
@@ -218,6 +219,7 @@ sequenceDiagram
   participant O as Event log
 
   U->>A: delete_now, confirm DELETE
+  Note over U,A: hosted, unless verified in the last 10 minutes: 403, Clerk modal, same request again (ADR 0121)
   A->>S: validated body, session user
   S->>L: read current record
   S->>E: erase data (Promise.allSettled over all collections)
@@ -300,7 +302,7 @@ Registry: 48 collections in `USER_DATA` (`userDataRegistry.ts`), grouped as port
 | Method and path | Auth | Purpose | Responses in code | OpenAPI |
 | --- | --- | --- | --- | --- |
 | GET `/api/settings/account` | Session cookie (`allowPat: false`) | Account status view | 200, 401 (no 500 path: a store read failure is not caught, `route.ts:22-27`) | 200, 401. Agrees. |
-| POST `/api/settings/account` | Session cookie | Run one action | 200, 400 (bad JSON or schema), 401, 409 (state), 500 (erase incomplete) | 200, 400, 401, 409, 500, with a JSON body. Agrees on codes. The body schema was not compared field by field. |
+| POST `/api/settings/account` | Session cookie; deletions also need a recent sign-in on hosted (ADR 0121) | Run one action | 200, 400 (bad JSON or schema), 401, 403 (verify again, `clerk_error`), 409 (state), 500 (erase incomplete) | 200, 400, 401, 403, 409, 500. |
 | GET `/api/settings/export` | Session cookie | One streamed JSON download of the user's data | 200 attachment, 401, 429, 500 | 200, 401, 429, 500. Agrees. |
 | GET and POST `/api/cron/account-purge` | Bearer `CRON_SECRET` | Purge due accounts, counts only | 200, 401, 503 (secret unset) | **Only POST is listed.** The route exports `GET` as well (`route.ts:22-23`). Disagreement. |
 
@@ -383,7 +385,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 **Authorisation.** The account owner comes from the session. The body cannot name a user, and extra fields are rejected (`lifecycle.ts:96-107`). A personal access token is refused by the route (`getCurrentUserId({ allowPat: false })`, `route.ts:19`), and `/api/settings` is also on the proxy deny list (`src/proxy.ts:24`). The export route and the account route both refuse a token.
 
-**Re-verification before delete now.** There is **no fresh sign-in check.** The only check is the typed word `DELETE`, which the browser sends as a fixed string (`AccountPanel.tsx:136`, `AccountGate.tsx:76`) and the server compares to the same constant (`lifecycle.ts:96-99`). It protects against a mis-click, not against a session that someone else controls. Clerk's recent-session rule is not used.
+**Re-verification before a deletion (ADR 0121).** On hosted, `delete_now` and `schedule_deletion` need `has({ reverification: 'strict' })` (10 minutes, second factor when the user has one). Otherwise the route answers 403 with Clerk's `clerk_error` and changes nothing; `useReverification` in the browser shows Clerk's modal and repeats the request. The typed word only guards against a mis-click. Self-host has no sign-in, so it is unchanged.
 
 **Partial failure and idempotency.**
 
@@ -422,7 +424,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 **Open questions.**
 - Resolved in #737: paused accounts are excluded from the mailing audience.
-- Should a hosted deletion require a fresh Clerk session?
+- If the verification modal offers no factor (social sign-in only), signing out and in again and deleting within 10 minutes should work (ADR 0121). Not tried against a real Clerk instance.
 - Should the tombstone be removed by its own timer rather than the daily purge?
 - Is the 60-second export limit enough for the largest account? Not measured.
 
@@ -444,6 +446,7 @@ Not checked: `services/fundamentals-api` (Postgres, out of scope for this page).
 ## 14. Related ADRs and archive
 
 - [0097 account deactivation and deletion](../decisions/0097-account-deactivation-and-deletion.md): the decisions on this page.
+- [0121 deleting needs a recent sign-in](../decisions/0121-deleting-an-account-needs-a-recent-sign-in.md): Clerk reverification on both deletions.
 - [0010 deployment mode gate](../decisions/0010-deployment-mode-gate.md): self-host `local` user and `isHosted()`.
 - [0053 personal access tokens](../decisions/0053-personal-access-tokens.md): why a paused user's tokens stop resolving.
 - [0115 opt-in mailings](../decisions/0115-opt-in-mailings.md): the mailing audience (section 12).
@@ -486,3 +489,5 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 **Update for #739 (2026-12-25).** Finding 9 is addressed: the export is derived from the erasure registry, streamed and rate limited ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)). Verified with lint, typecheck and Vitest against an in-memory database, including a heavy-account case over 4.5 MB. Not verified: a real MongoDB, a browser, the streamed response on Vercel.
 
 **Production check:** download the export from a real account, confirm the file opens as JSON and holds analysts, notifications and uploaded files.
+
+**Update, 2026-12-25 (#738):** the re-authentication part of row 7 is built ([ADR 0121](../decisions/0121-deleting-an-account-needs-a-recent-sign-in.md)); emails are not. Route tests cover the refusal; the Clerk modal has not been exercised against a real instance.
