@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background: var(--app-canvas, #f6f4ee);
+  background: var(--app-bg-mid);
 }
 
 .card {

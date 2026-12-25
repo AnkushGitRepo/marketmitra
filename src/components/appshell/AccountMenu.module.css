@@ -29,7 +29,7 @@
 }
 
 .name { font-size: 13.5px; font-weight: 500; }
-.caret { color: var(--app-ink-muted, var(--app-ink)); transition: transform 0.15s ease; }
+.caret { color: var(--app-text-muted); transition: transform 0.15s ease; }
 .caretOpen { transform: rotate(180deg); }
 
 .menu {
@@ -58,5 +58,5 @@
 .item:hover,
 .item:focus-visible { background: var(--app-border-softer, rgba(0, 0, 0, 0.04)); outline: none; }
 .itemLabel { font-size: 13.5px; font-weight: 600; }
-.itemHint { font-size: 12px; color: var(--app-ink-muted, var(--app-ink)); }
+.itemHint { font-size: 12px; color: var(--app-text-muted); }
 .divider { height: 1px; margin: 6px 4px; background: var(--app-border-soft); }

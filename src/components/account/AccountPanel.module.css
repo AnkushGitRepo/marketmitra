@@ -2,13 +2,13 @@
 .banner { border: 1px solid var(--app-border); border-radius: var(--radius-md, 10px); padding: 14px 16px; background: var(--app-bg-top); }
 .bannerWarn { border-color: var(--color-danger-soft, #e8b4b4); }
 .bannerTitle { margin: 0 0 4px; font-weight: 600; color: var(--app-ink); }
-.bannerText { margin: 0 0 10px; font-size: 13.5px; color: var(--app-ink-muted, var(--app-ink)); line-height: 1.55; }
+.bannerText { margin: 0 0 10px; font-size: 13.5px; color: var(--app-text-muted); line-height: 1.55; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--app-border-soft); }
 .item:first-child { border-top: none; }
 .item > div { min-width: 0; flex: 1; }
 .label { margin: 0 0 3px; font-weight: 600; color: var(--app-ink); }
-.hint { margin: 0; font-size: 13px; color: var(--app-ink-muted, var(--app-ink)); line-height: 1.55; }
+.hint { margin: 0; font-size: 13px; color: var(--app-text-muted); line-height: 1.55; }
 .btn { flex-shrink: 0; font-family: var(--font-sans); font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: var(--radius-md, 10px); cursor: pointer; border: 1px solid var(--app-border); background: var(--app-cream); color: var(--app-ink); }
 .btn:hover:not(:disabled) { background: var(--app-teal-bg); }
 .btnDanger { border-color: var(--color-danger-soft, #e8b4b4); color: var(--color-danger, #b42318); background: transparent; }
@@ -16,6 +16,6 @@
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .inline { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
-.status { margin: 6px 0 0; font-size: 13px; color: var(--app-ink-muted, var(--app-ink)); }
+.status { margin: 6px 0 0; font-size: 13px; color: var(--app-text-muted); }
 .error { color: var(--color-danger, #b42318); }
 @media (max-width: 640px) { .item { flex-direction: column; align-items: stretch; } .inline { flex-wrap: wrap; } }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { savingStatus } from '@/lib/ui/savingStatus';
 import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
 import { formatInr } from '@/lib/dashboard/format';
@@ -38,6 +39,7 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
   const [amount, setAmount] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState('');
+  const [removing, setRemoving] = useState<CashEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const { working, label: savingLabel } = savingStatus(busy, refreshing);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,12 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
     if (await run(() => send(`/api/cash/${id}`, 'PATCH', { amount: value }))) setEditing(null);
   };
 
+  const confirmRemove = async () => {
+    if (!removing) return;
+    await run(() => send(`/api/cash/${removing.id}`, 'DELETE'));
+    setRemoving(null);
+  };
+
   return (
     <section className={styles.panel} aria-labelledby="cash-title">
       <div className={styles.header}>
@@ -96,7 +104,7 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
                 <>
                   <span className={styles.amount}>{formatInr(e.amount, 0, masked)}</span>
                   <button type="button" className={styles.link} onClick={() => { setEditing(e.id); setEditAmount(String(e.amount)); }}>Edit</button>
-                  <button type="button" className={styles.danger} disabled={working} onClick={() => run(() => send(`/api/cash/${e.id}`, 'DELETE'))}>Remove</button>
+                  <button type="button" className={styles.danger} disabled={working} onClick={() => setRemoving(e)}>Remove</button>
                 </>
               )}
             </li>
@@ -114,6 +122,15 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
       </form>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Remove this cash entry?"
+        message={`“${removing?.label ?? ''}” will be removed from your cash total. This cannot be undone.`}
+        confirmLabel="Remove entry"
+        busy={busy}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setRemoving(null)}
+      />
     </section>
   );
 }

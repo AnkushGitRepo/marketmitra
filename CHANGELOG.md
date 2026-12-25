@@ -40,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A page that crashes, or an app-wide failure, now offers "Try again". (#672)
+- The IPO list and Mitra activity pages say when data could not be loaded instead of showing it as empty, and a failed IPO alert save shows an error. (#699, #754)
+- Removing a cash entry, a saved scenario or something an analyst remembers now asks you to confirm. (#681, #749)
+- Muted and error text use the intended colours, and keyboard focus rings that were hard to see now use the standard ring. (#662)
+- Hiding values now also hides the change and percentage on the portfolio value chart. (#717)
+- In the shortcuts editor, Tab ends key capture and Cancel works with Enter or Space. (#722)
 - SME companies no longer lose their P/E, P/B and dividend yield after the daily price update, and they update when company fundamentals are refreshed. (#766, #684)
 - A 3-for-2 unit split no longer appears as a sharp fall in mutual fund returns, drawdown, charts and SIP results. (#690)
 - Expense ratios are no longer dated today when the source file's date cannot be read. (#690)

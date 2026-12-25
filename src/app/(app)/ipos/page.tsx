@@ -1,6 +1,6 @@
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getIpoWatch } from '@/lib/alerts/store';
-import { getIpos } from '@/lib/dashboard/iposApi';
+import { getIposOrNull } from '@/lib/dashboard/iposApi';
 import { istToday } from '@/lib/dashboard/ipoFilters';
 import { getAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
@@ -24,10 +24,11 @@ export default async function IposPage() {
     }
   }
 
-  const [ipos, aiKeyAvailable] = await Promise.all([
-    getIpos(),
+  const [loaded, aiKeyAvailable] = await Promise.all([
+    getIposOrNull(),
     userId ? resolveHasAiKey(getAiConfig(userId, { allowEnv: true })) : Promise.resolve(false),
   ]);
+  const ipos = loaded ?? [];
 
   // The last brief generated for each IPO, so a page reload shows it instead of an empty card (the server already caches them).
   const mode = userId ? await resolvePromptMode(userId) : 'guarded';
@@ -35,7 +36,7 @@ export default async function IposPage() {
 
   return (
     <div className={styles.pageRoot}>
-      <IposPageClient ipos={ipos} today={istToday(new Date())} initialWatch={watch} aiKeyAvailable={aiKeyAvailable} briefs={briefs} />
+      <IposPageClient ipos={ipos} unavailable={loaded === null} today={istToday(new Date())} initialWatch={watch} aiKeyAvailable={aiKeyAvailable} briefs={briefs} />
     </div>
   );
 }

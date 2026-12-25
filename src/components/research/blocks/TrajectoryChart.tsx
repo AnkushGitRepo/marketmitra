@@ -61,7 +61,7 @@ export function TrajectoryChart({ block }: { readonly block: TrajectoryChartBloc
             <g key={line.name} stroke={seriesColor(si === 0 ? 1 : si === 1 ? 0 : si)} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round">
               {line.actual.map((d) => <path key={d} d={d} />)}
               {line.projected.map((d) => <path key={d} d={d} strokeDasharray="6 5" />)}
-              {line.points.map((p, i) => p && <circle key={i} cx={p[0]} cy={p[1]} r={hover === i ? 5 : 3} fill="var(--app-surface, #fff)" strokeWidth={2} />)}
+              {line.points.map((p, i) => p && <circle key={i} cx={p[0]} cy={p[1]} r={hover === i ? 5 : 3} fill="var(--color-surface)" strokeWidth={2} />)}
             </g>
           ))}
         </svg>

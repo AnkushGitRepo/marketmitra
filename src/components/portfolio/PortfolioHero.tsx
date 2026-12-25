@@ -108,6 +108,7 @@ export function PortfolioHero({ totals, history, benchmark, masked }: PortfolioH
           formatValue={(v) => formatInr(v, 0, masked)}
           formatAxis={masked ? () => '•••' : compactInr}
           showStats
+          masked={masked}
           ariaLabel={`Portfolio value chart, ${RANGE_LABELS[range]}`}
         />
       ) : (

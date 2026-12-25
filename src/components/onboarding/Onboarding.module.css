@@ -145,7 +145,7 @@
 }
 
 .choice:has(input:focus-visible) {
-  outline: 2px solid var(--color-mint-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -217,7 +217,7 @@
 
 .input:focus-visible,
 .select:focus-visible {
-  outline: 2px solid var(--color-mint-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -383,7 +383,7 @@
 }
 
 .segmentButton:focus-visible {
-  outline: 2px solid var(--color-mint-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -414,7 +414,7 @@
 .secondary:focus-visible,
 .link:focus-visible,
 .chip:focus-visible {
-  outline: 2px solid var(--color-mint-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -581,7 +581,7 @@
 
 .iconButton:focus-visible,
 .dangerLink:focus-visible {
-  outline: 2px solid var(--color-mint-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -818,7 +818,7 @@
 }
 
 .providerPill:focus-visible {
-  outline: 2px solid var(--color-mint-strong);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

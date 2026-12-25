@@ -35,7 +35,10 @@ export function AnalystDrawer({ panel, onChange, onClose, activity }: AnalystDra
       ref={dialog}
       className={styles.drawer}
       aria-label={panel?.kind === 'chat' ? 'Analyst chat' : panel?.kind === 'brief' ? 'Morning brief' : panel?.kind === 'activity' ? 'Recent analyst activity' : 'Analyst dossier'}
-      onClose={onClose}
+      onClose={(e) => {
+        // React bubbles "close" from dialogs nested inside (a confirmation); only our own close counts.
+        if (e.target === e.currentTarget) onClose();
+      }}
       onClick={(e) => {
         // A click on the backdrop lands on the <dialog> element itself.
         if (e.target === e.currentTarget) onClose();
