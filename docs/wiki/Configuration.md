@@ -9,6 +9,7 @@ All configuration is environment variables. The app reads `.env.local` (copy it 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | no (default `selfhost`) | `hosted` turns on Clerk sign-in and the hosted-only behaviours; `selfhost` is a single local user. **Restart `npm run dev` after changing it.** |
+| `SELF_HOST_ALLOWED_HOSTS` | no | Self-host only. Extra hostnames the app answers to, comma separated (a NAS, Tailscale or reverse-proxy name, or `host.docker.internal` for a container calling the app). `localhost`, `*.local`, IP addresses and the host of `NEXT_PUBLIC_APP_URL` always work; any other name gets a 403. |
 | `MONGODB_URI` | **yes** | MongoDB connection string. |
 | `MONGODB_DB` | no (default `marketmitra`) | Database name. |
 | `FUNDAMENTALS_API_URL` | **yes** | Base URL of the data service. Local default `http://localhost:8420`. |

@@ -13,6 +13,9 @@ The data service isn't running or `FUNDAMENTALS_API_URL` is wrong. Start it (`uv
 **I changed `NEXT_PUBLIC_DEPLOYMENT_MODE` and the app misbehaves.**
 That value isn't safe to hot-reload. Stop and restart `npm run dev`.
 
+**Self-hosted: the app answers 403 "Unrecognised Host".**
+You opened the app under a name it does not know. Add the name to `SELF_HOST_ALLOWED_HOSTS` and restart, or use `localhost` or the machine's IP address. A container calling the app (an MCP client or a scheduler using `host.docker.internal`) needs that name listed too. See [Configuration](Configuration#core).
+
 **Self-hosted: there's no login screen.**
 By design — self-host is a single local user. If you want access control, put your own in front of it. See [Security](Security#scope-notes).
 

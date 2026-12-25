@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Breaking:** a self-hosted install now answers only to `localhost`, `*.local`, IP addresses and the host of `NEXT_PUBLIC_APP_URL`, so a website can no longer read it through DNS rebinding; to use any other name, list it in `SELF_HOST_ALLOWED_HOSTS`. (#667)
 - A Vercel build that is not in hosted mode (the `NEXT_PUBLIC_DEPLOYMENT_MODE` setting missing or mistyped) now fails instead of going live, because such a build would treat every visitor as the local admin. Set `ALLOW_SELFHOST_ON_VERCEL=1` to build a self-host copy on Vercel on purpose. (#664)
 - Access tokens can no longer reach any `/api/system` operator route (users, costs, email tests); before, only logs and cache clearing were blocked. (#664)
 - On the hosted site, an operator's shared `ALERT_WEBHOOK_URL` no longer receives other people's alerts; it now applies to self-hosted installs only. (#656)

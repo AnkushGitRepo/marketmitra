@@ -4,36 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-16 — Reply languages, natural voices and Gemini Decision 2 (#559, #560, #561; ADRs 0102 to 0104)
-
-**What changed:** Three issues, three PRs (#562, #563, #564), all squash-merged. (1) A reply-language setting (English, Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, or mirror the user) in the system prompt and in dictation. (2) Natural voices for Listen through a server route that uses the user's own Gemini, Sarvam or OpenAI key, chunked playback, and a best-installed-voice browser fallback. (3) A typed Gemini Decision 2 client, used for opt-in router intent and a reply advice check, and an on-demand news tone re-read.
-**Decisions:** Decision 2 is a scoring model, not a chat model, so it was not added as a chat provider (the maintainer chose router, guardrail check and news). The router and reply check are opt-in because they send text to Google. News tone is on demand, not in the data service, because ingestion has no user key. Anthropic has no TTS, so no Anthropic voice. Requests capped at 800 characters for Vercel's 4.5 MB response limit.
-**Found by review:** the advisor caught a likely build failure (a non-route export in `route.ts`), the oversized-chunk problem and the Safari audio-gesture risk before the PR; all fixed.
-**Verified:** lint, typecheck, `npm test` (4,203 passed), CI `build` and CodeQL green on each PR. Live on the local install with the maintainer's saved keys: Gemini English speech (WAV), Sarvam Hindi speech (MP3), Decision 2 news tone (4 headlines, 94 to 98% confidence).
-**Not verified:** OpenAI (its models shut down 2027-01-06), long replies, Hinglish, playback in a browser, Safari/iOS, the `noul` advice check, the intent question, production. `.env.local` access was denied, so no key was read; the checks went through the running dev server.
-
-## 2026-12-16 (later) — News tone scored with Decision 2 at ingestion (#565, ADR 0105)
-
-**What changed:** The data service (`app/ingestion/news_decision.py`, wired in `news_service._with_decision_tones`) scores new headlines with `gemini-decision-2` in batches of 30, at most 60 per refresh, when `NEWS_DECISION_API_KEY` is set; otherwise, and on any failure or unsure answer, VADER stays. New column `news_items.sentiment_source` (migration `c4d8a1f6e290`), returned by `GET /news`; the News tooltip names the method.
-**Decisions:** Operator-keyed and off by default; only new items are scored (no backfill); VADER is the fallback; the Decision score is the confidence signed by the label. Cost is about $0.50 a month at 1,000 headlines a day (150 tokens each at $0.10 per 1M).
-**Verified:** 625 Python tests (21 new, offline with a fake HTTP transport), ruff on the changed files, Next lint, typecheck and tests.
-**Not verified / not done:** no live call to the Decision API from Python (the request shape is the one verified live from the Next app in #561), no migration, no secret, no deploy (all need the maintainer), no labelled VADER-versus-Decision comparison.
-
-## 2026-12-16 (later still) — Post-pause checks, second pass
-
-**What changed:** No code. Ran `docs/POST-PAUSE-CHECKS.md` against production (`6ff2ca5`) and recorded each result in it. Filed #569 to #574 under a new milestone "Post-pause fixes".
-**Verified:** smoke test; data-service endpoints on Cloud Run; signed-in checks of funds, IPOs, conviction board, alerts (one forced cycle), API docs, settings, research refusals, screener, changelog, status, portfolio dialogs; two Mitra turns. All test entries and the test chat were removed; the forced cycle's notifications remain.
-**Not verified / not done:** nothing deployed; alert emails not checked in an inbox; second-account, throwaway-account, real phone, Safari, Word and cost-dashboard items are still open. The oldest entries were moved to the archive.
-
-## 2026-12-16 (evening) — Alert email design, deploy, cost dashboard
-
-- #576: alert emails use the designed template; merged and deployed (`9f4b777`, v0.7.0). No designed email has been seen in an inbox yet.
-- Checked on production: news tone badges and re-read, advice refusal, Hindi replies, Gemini and Sarvam voices.
-- #578 (#577, ADR 0106): cost dashboard, kill switches, daily limits, usage view. Unit tests, build and a read-only local look; switches not exercised; not deployed.
-- Then #579 to #584: Cloud Scheduler script (#569, not run), sector fallback (#570), quality lens (#571), shared-database separation (#572), brief age (#573), question-card prompt (#574). Merged, not deployed.
-- Deployed both (app `0cdc7e2`, Cloud Run 00012). #574 re-tried: still no question card. One empty Mitra reply after a model failover; issue filed.
-- Rotated CRON_SECRET (maintainer ran it), created two Cloud Scheduler jobs, redeployed; both triggered OK. Sector filter verified: 46 sectors.
-
 ## 2026-12-16 (evening): open issues
 
 Merged #586 to #594 (question card, empty replies, Gemini 4 Argon retired, IPO brief figures, fund what-if, Playwright, cash switch, IPO schedule). Closed #412 and #414. **Not deployed**; see POST-PAUSE-CHECKS for what to check after the next deploy.
@@ -110,3 +80,16 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Verified:** lint, typecheck, vitest and pytest, CI on the PR.
 **Not verified:** a browser, a live memo or review, the hosted deployment; none is deployed.
 
+## 2026-12-25 — Follow-up phase begins: cron auth (#666) and rate-limiter headers (#670)
+
+**What changed:** After the 17-feature programme, started the follow-up issues, security first. #666 (PR #762): five job routes had their own `authorize()` that ran without `CRON_SECRET` outside production; they now share `authorizeCronOrSelfHost` (no secret is allowed only for a non-hosted, non-Vercel, non-production process), and `cronRoutesAuth.test.ts` fails if a cron route writes its own. #670 (PR #763, issue stays open): the rate limiter reads `x-vercel-forwarded-for` and `x-real-ip` only when `VERCEL` is set, else the last `x-forwarded-for` hop, else one shared bucket.
+**Decisions:** kept production-mode refusal for self-host so nothing got looser. Left open on #670: the token IP pre-guard failing open, `/api/ai` `/api/insights` `/api/mcp` skipping the proxy guard, and whether hosted should fail closed (maintainer decision).
+**Verified:** lint, typecheck, vitest (4,806 passed, with and without `MONGODB_URI`), pytest (679, last run at #757), CI on both PRs including e2e.
+**Not verified:** a real Vercel preview or production, a browser; none is deployed.
+
+## 2026-12-25 — Follow-up: self-host Host check against DNS rebinding (#667)
+
+**What changed:** `src/proxy.ts` refuses an unknown `Host` with 403 in self-host mode (`src/lib/security/hostGuard.ts`, ADR 0117): `localhost`, `*.local`, any IP address, the app URL's host and `SELF_HOST_ALLOWED_HOSTS`. **Breaking** for a self-host opened under another name.
+**Decisions:** IP addresses are allowed, which is wider than the issue proposed: rebinding needs a domain name, and LAN use by IP keeps working.
+**Verified:** lint, typecheck, 4,841 tests, a production build in a clone, and forged Host headers against that build (403), with local and listed names answered. One read-only security review: no bypass; its three low items fixed.
+**Not verified:** a browser-driven rebinding attempt, LAN access from a second machine, CI at the time of writing.

@@ -35,7 +35,7 @@ Mitra's authority is bounded by which tools exist: it cannot change settings or 
 
 ## Scope notes
 
-- **Self-hosted installs have no login screen** — a documented design choice for a single local user, not a vulnerability. Run it where only you can reach it, or put your own access control in front.
+- **Self-hosted installs have no login screen** — a documented design choice for a single local user, not a vulnerability. Run it where only you can reach it, or put your own access control in front. It only answers to `localhost`, `*.local`, IP addresses and configured hostnames, so a web page cannot reach it through DNS rebinding.
 - **The MCP server and the public API are read-only and unauthenticated by design.** They expose public market data only.
 - Reports about **hosted-mode** authentication or authorisation bypasses are in scope.
 
