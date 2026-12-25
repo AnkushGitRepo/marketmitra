@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { addHolding, countHoldings, listHoldings } from '@/lib/holdings';
+import { addHolding, listHoldings } from '@/lib/holdings';
 import { MAX_HOLDINGS, holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
 import { resyncUserHoldings } from '@/lib/rag/userSync';
@@ -37,7 +37,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Check the holding and try again' }, { status: 422 });
   }
 
-  if ((await countHoldings(userId)) >= MAX_HOLDINGS) {
+  const held = await listHoldings(userId);
+  // One holding per symbol (#677). Two requests at the same moment can still both pass; only a unique index stops that.
+  if (held.some((h) => h.symbol === parsed.data.symbol)) {
+    return NextResponse.json(
+      { success: false, error: `You already hold ${parsed.data.symbol}. Edit that holding to change its quantity or price.` },
+      { status: 409 }
+    );
+  }
+  if (held.length >= MAX_HOLDINGS) {
     return NextResponse.json(
       { success: false, error: `You can keep up to ${MAX_HOLDINGS} holdings. Remove one you no longer hold first.` },
       { status: 409 }

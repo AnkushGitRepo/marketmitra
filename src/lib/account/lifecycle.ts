@@ -25,6 +25,9 @@ export interface AccountLifecycle {
   readonly deleteAfter: Date | null;
   /** True once an erasure has started (or finished): it can no longer be cancelled, only completed. */
   readonly forced?: boolean;
+  /** Failed purge runs so far, and the earliest time to try again. */
+  readonly attempts?: number;
+  readonly nextAttemptAt?: Date;
 }
 
 export type Transition =
@@ -40,6 +43,13 @@ export function deletionDate(now: Date): Date {
 /** A deletion that started but did not finish: due at once, so the purge job completes it. Cannot be cancelled. */
 export function retryRecord(userId: string, now: Date): AccountLifecycle {
   return { userId, status: 'pending_deletion', requestedAt: now, deleteAfter: now, forced: true };
+}
+
+const RETRY_BASE_MS = 60 * 60 * 1000;
+
+/** How long to wait after the nth failed purge: one hour, doubling, at most a day. It is never given up. */
+export function retryDelayMs(attempts: number): number {
+  return Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), DAY_MS);
 }
 
 /** Left behind after a completed deletion for an hour: blocks the app for a lingering session, then is swept. */

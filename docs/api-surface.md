@@ -4,6 +4,8 @@ Documented public API endpoints, intended for both the human dashboard UI and AI
 
 Every endpoint here is a Next.js App Router route handler under `app/api/**/route.ts` (see [ADR 0004](./decisions/0004-nextjs-api-routes-as-backend.md)). Auth is via Clerk session ([ADR 0005](./decisions/0005-clerk-auth.md)), or in hosted mode a personal access token (`Authorization: Bearer mm_pat_…`, [ADR 0053](./decisions/0053-personal-access-tokens.md)), unless marked public.
 
+A signed-in account that is deactivated or pending deletion gets `423` from every write and from `/api/ai` and `/api/insights`; account, export and unsubscribe stay open ([ADR 0120](./decisions/0120-paused-accounts-cannot-write-or-use-ai.md)).
+
 ## Conventions
 
 - Response envelope: `{ success: boolean, data: <payload> | null, error: string | null }`
@@ -24,7 +26,7 @@ Every endpoint here is a Next.js App Router route handler under `app/api/**/rout
 - **Auth:** required (see above).
 - **Request:** body `{ symbol: string, quantity: number > 0, avgPrice: number > 0 }`, validated with Zod.
 - **Response:** `data`: the created holding, `201` on success.
-- **Errors:** `401` unauthenticated, `422` on invalid input (message from the Zod error).
+- **Errors:** `401` unauthenticated, `409` when the symbol is already held or the holdings limit is reached, `422` on invalid input (message from the Zod error).
 
 ### `PATCH /api/holdings/[id]`
 - **Purpose:** Update a holding's quantity/average price.

@@ -100,12 +100,14 @@ describe('POST /api/portfolio-import/confirm', () => {
     expect(m.updateHolding).toHaveBeenCalledWith('u1', 'h1', { quantity: 10, avgPrice: 3200 });
   });
 
-  it('turns two rows for the same new symbol into one add and one update', async () => {
+  it('adds two rows for the same new symbol together, so the second does not replace the first', async () => {
     m.addHolding.mockResolvedValue(holding({ id: 'new1', symbol: 'INFY' }));
-    m.updateHolding.mockResolvedValue(holding({ id: 'new1', symbol: 'INFY' }));
-    await post({ changes: [change('INFY'), change('INFY', { after: { quantity: 4, avgPrice: 1500 } })] });
-    expect(m.addHolding).toHaveBeenCalledTimes(1);
-    expect(m.updateHolding).toHaveBeenCalledWith('u1', 'new1', { quantity: 4, avgPrice: 1500 });
+    const res = await post({
+      changes: [change('INFY', { after: { quantity: 4, avgPrice: 1000 } }), change('INFY', { after: { quantity: 12, avgPrice: 2000 } })],
+    });
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [] });
+    expect(m.addHolding).toHaveBeenCalledWith('u1', { symbol: 'INFY', quantity: 16, avgPrice: 1750 }, expect.anything());
+    expect(m.updateHolding).not.toHaveBeenCalled();
   });
 
   it('reports a failed symbol, logs why, and keeps going with the rest', async () => {

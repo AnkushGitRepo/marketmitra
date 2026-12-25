@@ -13,13 +13,34 @@ function memoryStore(initial: AccountLifecycle[] = []): LifecycleStore & { recor
     get: async (id) => records.get(id) ?? null,
     set: async (state) => void records.set(state.userId, state),
     clear: async (id) => void records.delete(id),
+    replaceIfUnchanged: async (previous, next) => {
+      const r = records.get(next.userId) ?? null;
+      const same = previous === null ? r === null : r !== null && !r.forced && r.status === previous.status && r.requestedAt.getTime() === previous.requestedAt.getTime();
+      if (same) records.set(next.userId, next);
+      return same;
+    },
+    cancel: async (id) => {
+      const r = records.get(id);
+      if (!r || r.forced) return false;
+      records.delete(id);
+      return true;
+    },
+    recordPurgeFailure: async (id, failure) => {
+      const r = records.get(id);
+      if (r) records.set(id, { ...r, ...failure });
+    },
     claimForPurge: async (id, now) => {
       const r = records.get(id);
       if (!r || r.status !== 'pending_deletion' || r.deleteAfter!.getTime() > now.getTime()) return false;
       records.set(id, { ...r, forced: true });
       return true;
     },
-    listPurgeDue: async (now, limit) => [...records.values()].filter((r) => r.status === 'pending_deletion' && r.deleteAfter!.getTime() <= now.getTime()).slice(0, limit),
+    listPurgeDue: async (now, limit) =>
+      [...records.values()]
+        .filter((r) => r.status === 'pending_deletion' && r.deleteAfter!.getTime() <= now.getTime())
+        .filter((r) => !r.nextAttemptAt || r.nextAttemptAt.getTime() <= now.getTime())
+        .sort((a, b) => (a.nextAttemptAt?.getTime() ?? 0) - (b.nextAttemptAt?.getTime() ?? 0))
+        .slice(0, limit),
   };
 }
 
@@ -229,5 +250,70 @@ describe('purgeDueAccounts', () => {
   it('respects the batch limit', async () => {
     const { deps } = setup({ records: [pending('a', NOW), pending('b', NOW), pending('c', NOW)] });
     expect((await purgeDueAccounts(deps, 2)).due).toBe(2);
+  });
+});
+
+describe('concurrent account changes', () => {
+  /** The service reads `stale`, while the store already holds something newer. */
+  const staleRead = (store: LifecycleStore, stale: AccountLifecycle | null) => {
+    store.get = async () => stale;
+  };
+  const forced: AccountLifecycle = { userId: 'u1', status: 'pending_deletion', requestedAt: NOW, deleteAfter: NOW, forced: true };
+
+  it('a reactivation cannot clear a deletion that started after it was read', async () => {
+    const { deps, store } = setup({ records: [forced] });
+    staleRead(store, { ...forced, forced: false });
+    expect(await applyAccountAction(deps, 'u1', { action: 'reactivate' })).toMatchObject({ ok: false, httpStatus: 409 });
+    expect(store.records.get('u1')).toEqual(forced);
+  });
+
+  it('a second schedule request cannot move the deletion date set by the first', async () => {
+    const first = pending('u1', new Date(NOW.getTime() + 10 * DAY));
+    const { deps, store } = setup({ records: [first] });
+    staleRead(store, null);
+    expect(await applyAccountAction(deps, 'u1', { action: 'schedule_deletion', confirm: 'DELETE' })).toMatchObject({ ok: false, httpStatus: 409 });
+    expect(store.records.get('u1')).toEqual(first);
+  });
+
+  it('a deactivation cannot overwrite a forced deletion', async () => {
+    const { deps, store } = setup({ records: [forced] });
+    staleRead(store, null);
+    expect(await applyAccountAction(deps, 'u1', { action: 'deactivate' })).toMatchObject({ ok: false, httpStatus: 409 });
+    expect(store.records.get('u1')).toEqual(forced);
+  });
+});
+
+describe('purge of accounts that keep failing', () => {
+  const HOUR = 3_600_000;
+
+  it('backs off a failed account so it cannot use up the batch', async () => {
+    const { deps, store } = setup({ records: [pending('bad', NOW), pending('good', NOW)] });
+    vi.mocked(deps.erase).mockImplementationOnce(async () => {
+      throw new ErasureIncompleteError(['alerts']);
+    });
+    await purgeDueAccounts(deps, 1);
+    expect(store.records.get('bad')).toMatchObject({ attempts: 1, nextAttemptAt: new Date(NOW.getTime() + HOUR) });
+    expect(await purgeDueAccounts(deps, 1)).toEqual({ due: 1, purged: 1, failed: 0 });
+    expect(deps.erase).toHaveBeenLastCalledWith('good');
+  });
+
+  it('doubles the wait up to a day, and never gives up', async () => {
+    const { deps, store } = setup({ records: [{ ...pending('bad', NOW), attempts: 2 }], eraseFails: true });
+    await purgeDueAccounts(deps, 5);
+    expect(store.records.get('bad')).toMatchObject({ attempts: 3, nextAttemptAt: new Date(NOW.getTime() + 4 * HOUR) });
+    store.records.set('bad', { ...pending('bad', NOW), attempts: 40 });
+    await purgeDueAccounts(deps, 5);
+    expect(store.records.get('bad')?.nextAttemptAt).toEqual(new Date(NOW.getTime() + 24 * HOUR));
+  });
+
+  it('stops starting new erasures once the time budget is spent', async () => {
+    const { deps } = setup({ records: [pending('a', NOW), pending('b', NOW)] });
+    let clock = NOW.getTime();
+    vi.mocked(deps.erase).mockImplementation(async () => {
+      clock += 100_000;
+      return { collections: {}, total: 0 };
+    });
+    await purgeDueAccounts({ ...deps, now: () => new Date(clock) }, 5);
+    expect(deps.erase).toHaveBeenCalledTimes(1);
   });
 });

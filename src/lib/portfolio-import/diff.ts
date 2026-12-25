@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { listHoldings } from '@/lib/holdings';
 import { matchHolding } from './match';
+import { mergeBySymbol } from './merge';
 import type { ExtractedHolding, ProposedChange } from './types';
 
 export async function buildProposedChanges(
@@ -18,8 +19,14 @@ export async function buildProposedChanges(
   ]);
   const existingBySymbol = new Map(existing.map((h) => [h.symbol, h]));
 
-  return extracted.map((item, i) => {
-    const match = matches[i];
+  const rows = mergeBySymbol(
+    extracted.map((item, i) => ({ item, match: matches[i]! })),
+    (r) => r.match.matchedSymbol,
+    (r) => ({ quantity: r.item.quantity, avgPrice: r.item.avgPrice }),
+    (r, amounts) => ({ ...r, item: { ...r.item, ...amounts } })
+  );
+
+  return rows.map(({ item, match }) => {
     const existingHolding = match.matchedSymbol ? existingBySymbol.get(match.matchedSymbol) : undefined;
     return {
       tempId: randomUUID(),

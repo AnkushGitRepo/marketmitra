@@ -854,6 +854,9 @@
           "201": {
             "description": "Created."
           },
+          "409": {
+            "description": "The symbol is already held, or the holdings limit is reached."
+          },
           "401": {
             "description": "Not authenticated."
           },
@@ -4645,6 +4648,12 @@
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
           },
+          "409": {
+            "description": "A policy is stored but no longer passes validation."
+          },
+          "503": {
+            "description": "The saved policy could not be read; nothing was changed."
+          },
           "404": {
             "description": "Advisor is not enabled."
           }
@@ -4670,6 +4679,12 @@
           },
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
+          },
+          "409": {
+            "description": "A stored policy no longer passes validation; send ?replace=1 to overwrite it."
+          },
+          "503": {
+            "description": "The saved policy could not be read; nothing was changed."
           },
           "404": {
             "description": "Advisor is not enabled."
