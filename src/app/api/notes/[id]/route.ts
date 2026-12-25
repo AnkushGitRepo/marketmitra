@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { deleteNote, updateNote } from '@/lib/notes/userNotes';
+import { deleteNote, NoteTooLongError, updateNote } from '@/lib/notes/userNotes';
 import { updateNoteSchema } from '@/lib/notes/schema';
 import { removeUserNote, syncUserNote } from '@/lib/rag/userSync';
 
@@ -14,7 +14,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
   }
 
-  const note = await updateNote(userId, id, parsed.data);
+  let note;
+  try {
+    note = await updateNote(userId, id, parsed.data);
+  } catch (err) {
+    if (err instanceof NoteTooLongError) return NextResponse.json({ success: false, error: err.message }, { status: 422 });
+    throw err;
+  }
   if (!note) return NextResponse.json({ success: false, error: 'Note not found' }, { status: 404 });
 
   void syncUserNote(userId, note);

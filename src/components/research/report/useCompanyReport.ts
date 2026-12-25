@@ -49,13 +49,17 @@ export function useCompanyReport(endpoint = '/api/research/report', field = 'sym
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let rest = '';
+      let ended = false;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         const parsed = parseNdjson(rest, decoder.decode(value, { stream: true }));
         rest = parsed.rest;
+        if (parsed.events.some((e) => e.type === 'done' || e.type === 'error')) ended = true;
         if (parsed.events.length > 0) setState((s) => parsed.events.reduce(reduceReport, s));
       }
+      // The server closes the stream without a closing event when it is cut off (for example at the time limit).
+      if (!ended) setFailure({ message: 'The report was cut off before it finished. The chapters above are complete. Try again for the rest.', noKey: false });
     } catch (err) {
       if ((err as { name?: string })?.name !== 'AbortError') setFailure({ message: GENERIC, noKey: false });
     } finally {

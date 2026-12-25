@@ -170,3 +170,15 @@ describe('POST /api/research', () => {
     expect(res.status).toBe(502);
   });
 });
+
+describe('pivotFinancials', () => {
+  it('compares annual rows only, never a quarter against a year', async () => {
+    const { pivotFinancials } = await import('./route');
+    const out = pivotFinancials([
+      { label: 'Sales', period_end: '2026-03-31', value: '1000', period_type: 'annual' },
+      { label: 'Sales', period_end: '2026-03-31', value: '250', period_type: 'quarterly' },
+      { label: 'Sales', period_end: '2025-03-31', value: '900', period_type: 'annual' },
+    ]);
+    expect(out).toBe('Sales: 1000 (prior 900)');
+  });
+});

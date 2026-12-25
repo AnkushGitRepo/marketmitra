@@ -4,6 +4,7 @@ import { RESEARCH_CHAPTER_SYSTEM, RESEARCH_RISK_SYSTEM } from '@/lib/ai/prompts'
 import type { FactBlock } from '@/lib/ai/researchPrompts';
 import { recoverObject } from '@/lib/ai/jsonRecovery';
 import type { GroundingPassage } from '@/lib/rag/insightContext';
+import { fencedPassages } from '../grounding';
 import type { SearchBudget } from '@/lib/ai/research/webTools';
 import { chapterMeta, type ChapterId, type CompanyChapterId } from './chapters';
 import type { ComputedReport } from './computed';
@@ -51,7 +52,7 @@ const chapterList = (ids: readonly CompanyChapterId[]): string =>
 const factsText = (blocks: readonly FactBlock[]): string => blocks.map((b) => `### ${b.heading}\n${b.body.trim()}`).join('\n\n');
 
 const groundingText = (passages: readonly GroundingPassage[]): string =>
-  passages.length === 0 ? 'Retrieved context: none was found in the indexed news, filings or notes.' : `Retrieved context (indexed news, filings and notes):\n${passages.map((p) => `- (${p.source}) ${p.text}`).join('\n')}`;
+  passages.length === 0 ? 'Retrieved context: none was found in the indexed news, filings or notes.' : `Retrieved context (indexed news, filings and notes):\n${fencedPassages(passages)}`;
 
 function prompt(inputs: ReportInputs, ids: readonly CompanyChapterId[], facts: readonly FactBlock[], passages: readonly GroundingPassage[], extra = ''): string {
   return [

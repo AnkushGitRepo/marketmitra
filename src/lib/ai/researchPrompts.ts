@@ -4,6 +4,7 @@
 // stays string-only so the exact model input is easy to see and test.
 
 import type { GroundingPassage } from '@/lib/rag/insightContext';
+import { fencedPassages } from '@/lib/research/grounding';
 
 export type ResearchSubject =
   | { type: 'company'; symbol: string; name?: string }
@@ -49,7 +50,7 @@ function groundingBlock(passages: GroundingPassage[]): string {
   }
   return [
     'Retrieved context (indexed news / filings / the investor’s notes):',
-    ...passages.map((p) => `- (${p.source}) ${p.text}`),
+    fencedPassages(passages),
   ].join('\n');
 }
 

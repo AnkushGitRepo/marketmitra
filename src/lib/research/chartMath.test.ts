@@ -26,6 +26,11 @@ describe('donutArcs', () => {
 });
 
 describe('bestRows', () => {
+  it('never picks a zero or negative figure as best when lower wins', () => {
+    expect(bestRows([-4, 18, 25], 'low')).toEqual(new Set([1]));
+    expect(bestRows([0, 12], 'low')).toEqual(new Set());
+  });
+
   it('finds the highest or lowest, ties included', () => {
     expect(bestRows([1, 5, null, 5], 'high')).toEqual(new Set([1, 3]));
     expect(bestRows([1, 5, null], 'low')).toEqual(new Set([0]));
