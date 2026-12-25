@@ -39,6 +39,9 @@ interface LegacyChatDoc {
   createdAt: Date;
 }
 
+/** Message ids of the carried-over thread, which is how its conversation is recognised. */
+const LEGACY_ID_PREFIX = 'legacy-';
+
 const toConversation = (d: ConversationDoc): Conversation => ({
   id: d._id.toString(),
   title: d.title,
@@ -72,6 +75,7 @@ async function cols() {
     conversations: db.collection<ConversationDoc>('mitraConversations'),
     messages: db.collection<MessageDoc>('mitraMessages'),
     legacy: db.collection<LegacyChatDoc>('chatMessages'),
+    migrations: db.collection<{ userId: string; closedAt: Date }>('mitraChatMigrations'),
   };
 }
 
@@ -141,10 +145,21 @@ export async function setGeneratedTitle(userId: string, id: string, title: strin
   return getConversation(userId, id);
 }
 
-/** Deletes the conversation and its messages; the caller removes its files. */
+/**
+ * Deletes the conversation and its messages; the caller removes its files. Deleting also closes the legacy carry-over for
+ * good (#753): an empty list must never re-import what the user removed. If the chat was the carried-over one, the old
+ * rows it came from go too; later widget turns are kept.
+ */
 export async function deleteConversation(userId: string, id: string): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false;
-  const { conversations, messages } = await cols();
+  const { conversations, messages, legacy, migrations } = await cols();
+  const conversation = await conversations.findOne({ _id: new ObjectId(id), userId });
+  if (!conversation) return false;
+  await migrations.updateOne({ userId }, { $set: { closedAt: new Date() } }, { upsert: true });
+  const first = await messages.find({ userId, conversationId: id }).sort({ seq: 1 }).limit(1).toArray();
+  if (first[0]?.message.id?.startsWith(LEGACY_ID_PREFIX)) {
+    await legacy.deleteMany({ userId, createdAt: { $lte: conversation.createdAt } });
+  }
   const res = await conversations.deleteOne({ _id: new ObjectId(id), userId });
   if (!res.deletedCount) return false;
   await messages.deleteMany({ userId, conversationId: id });
@@ -172,6 +187,19 @@ function firstUserText(messages: readonly UIMessage[]): string {
   );
 }
 
+function toDocs(userId: string, conversationId: string, firstSeq: number, newMessages: readonly UIMessage[]): MessageDoc[] {
+  const now = Date.now();
+  return newMessages.map((message, i) => ({
+    _id: new ObjectId(),
+    userId,
+    conversationId,
+    seq: firstSeq + i,
+    // The streamed reply can arrive without an id (#349); every stored message needs a unique one.
+    message: message.id ? message : { ...message, id: new ObjectId().toString() },
+    createdAt: new Date(now + i),
+  }));
+}
+
 /** Appends messages in order; auto-titles a fresh conversation from its first user message. */
 export async function appendMessages(
   userId: string,
@@ -188,17 +216,7 @@ export async function appendMessages(
   );
   if (!before) return false;
 
-  const now = Date.now();
-  await messages.insertMany(
-    newMessages.map((message, i) => ({
-      userId,
-      conversationId,
-      seq: before.messageCount + i,
-      // The streamed reply can arrive without an id (#349); every stored message needs a unique one.
-      message: message.id ? message : { ...message, id: new ObjectId().toString() },
-      createdAt: new Date(now + i),
-    }))
-  );
+  await messages.insertMany(toDocs(userId, conversationId, before.messageCount, newMessages));
 
   if (before.titleSource === 'auto' && before.title === DEFAULT_TITLE) {
     const text = firstUserText(newMessages);
@@ -207,60 +225,71 @@ export async function appendMessages(
   return true;
 }
 
-export interface TruncatedHistory {
-  readonly truncated: UIMessage[];
+export interface ReplacementPlan {
+  /** The history the new turn is answered from. */
   readonly remaining: UIMessage[];
+  /** Ids of the stored messages the new turn will take the place of, in order. */
+  readonly replacedIds: string[];
+}
+
+const storedId = (conversationId: string, d: MessageDoc): string => d.message.id || `${conversationId}-${d.seq}`;
+
+async function storedMessages(userId: string, conversationId: string): Promise<MessageDoc[]> {
+  const { messages } = await cols();
+  return messages.find({ userId, conversationId }).sort({ seq: 1 }).limit(MAX_MESSAGES_PER_CONVERSATION).toArray();
 }
 
 /**
- * Deletes `targetMessageId` and every subsequent message in the conversation,
- * updating `messageCount` and clamping `summarizedThrough` so seq numbers remain monotonic.
+ * Checks that a redo or edit may replace `targetMessageId` (it must be the last of its role) and returns what would
+ * remain. Read-only: the old turn stays until `replaceMessages` has written the new one (#753).
  */
-export async function truncateFromMessage(
+export async function planReplacement(
   userId: string,
   conversationId: string,
   targetMessageId: string,
-  opts: { readonly expectedRole?: UIMessage['role']; readonly mustBeLastOfRole?: boolean } = {}
-): Promise<TruncatedHistory | null> {
-  const cleanId = targetMessageId.trim();
-  if (!cleanId || !ObjectId.isValid(conversationId)) return null;
+  role: UIMessage['role']
+): Promise<ReplacementPlan | null> {
+  if (!ObjectId.isValid(conversationId) || !(await getConversation(userId, conversationId))) return null;
+  const docs = await storedMessages(userId, conversationId);
+  const idx = docs.findIndex((d) => storedId(conversationId, d) === targetMessageId.trim());
+  if (idx === -1 || docs[idx].message.role !== role) return null;
+  if (docs.slice(idx + 1).some((d) => d.message.role === role)) return null;
+  return {
+    remaining: docs.slice(0, idx).map((d) => ({ ...d.message, id: storedId(conversationId, d) })),
+    replacedIds: docs.slice(idx).map((d) => storedId(conversationId, d)),
+  };
+}
+
+/**
+ * Writes the new turn, then removes the one it replaces, so a failed write loses nothing. Returns false, changing
+ * nothing, when the stored tail is no longer `replacedIds` (another tab moved the chat on).
+ */
+export async function replaceMessages(
+  userId: string,
+  conversationId: string,
+  replacedIds: readonly string[],
+  newMessages: readonly UIMessage[]
+): Promise<boolean> {
+  if (replacedIds.length === 0 || newMessages.length === 0 || !ObjectId.isValid(conversationId)) return false;
   const { conversations, messages } = await cols();
   const _id = new ObjectId(conversationId);
   const conv = await conversations.findOne({ _id, userId });
-  if (!conv) return null;
+  if (!conv) return false;
 
-  const docs = await messages
-    .find({ userId, conversationId })
-    .sort({ seq: 1 })
-    .limit(MAX_MESSAGES_PER_CONVERSATION)
-    .toArray();
-  const resolveMsg = (d: MessageDoc): UIMessage => (d.message.id ? d.message : { ...d.message, id: `${conversationId}-${d.seq}` });
-  const idx = docs.findIndex((d) => resolveMsg(d).id === cleanId);
-  if (idx === -1) return null;
+  const docs = await storedMessages(userId, conversationId);
+  const idx = docs.findIndex((d) => storedId(conversationId, d) === replacedIds[0]);
+  const tail = idx === -1 ? [] : docs.slice(idx);
+  if (tail.length !== replacedIds.length || tail.some((d, i) => storedId(conversationId, d) !== replacedIds[i])) return false;
+  const count = idx + newMessages.length;
+  if (count > MAX_MESSAGES_PER_CONVERSATION) return false;
 
-  const target = resolveMsg(docs[idx]);
-  if (opts.expectedRole && target.role !== opts.expectedRole) return null;
-  if (opts.mustBeLastOfRole) {
-    const role = opts.expectedRole ?? target.role;
-    if (docs.slice(idx + 1).some((d) => d.message.role === role)) return null;
-  }
-
-  await messages.deleteMany({ userId, conversationId, seq: { $gte: docs[idx].seq } });
-  const remainingCount = idx;
+  await messages.insertMany(toDocs(userId, conversationId, tail[0].seq, newMessages));
+  await messages.deleteMany({ userId, conversationId, _id: { $in: tail.map((d) => d._id!) } });
   await conversations.updateOne(
     { _id, userId },
-    {
-      $set: {
-        messageCount: remainingCount,
-        summarizedThrough: Math.min(conv.summarizedThrough, remainingCount),
-        updatedAt: new Date(),
-      },
-    }
+    { $set: { messageCount: count, summarizedThrough: Math.min(conv.summarizedThrough, idx), updatedAt: new Date() } }
   );
-  return {
-    remaining: docs.slice(0, idx).map(resolveMsg),
-    truncated: docs.slice(idx).map(resolveMsg),
-  };
+  return true;
 }
 
 export async function saveSummary(
@@ -280,17 +309,18 @@ export async function saveSummary(
 /**
  * One-time carry-over of the widget's single thread (`chatMessages`) into a first
  * conversation, so history isn't lost when the full chat page ships. Runs only for
- * a user with no conversations yet; returns the created conversation or null.
+ * a user with no conversations who has never deleted one; returns the created conversation or null.
  */
 export async function migrateLegacyThread(userId: string): Promise<Conversation | null> {
-  const { conversations, legacy } = await cols();
+  const { conversations, legacy, migrations } = await cols();
   if ((await conversations.countDocuments({ userId })) > 0) return null;
+  if (await migrations.findOne({ userId })) return null;
   const rows = await legacy.find({ userId }).sort({ createdAt: 1 }).toArray();
   if (rows.length === 0) return null;
   const created = await createConversation(userId, 'Earlier chat');
   if (!created) return null;
   const converted: UIMessage[] = rows.map((r, i) => ({
-    id: `legacy-${i}`,
+    id: `${LEGACY_ID_PREFIX}${i}`,
     role: r.role,
     parts: [{ type: 'text', text: r.content }],
   }));

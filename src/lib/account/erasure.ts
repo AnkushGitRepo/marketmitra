@@ -36,6 +36,7 @@ export const ERASABLE_COLLECTIONS: readonly string[] = [
   // Mitra chat and what it learned
   'mitraConversations',
   'mitraMessages',
+  'mitraChatMigrations',
   'mitraMemories',
   'mitraExperience',
   'mitraReflectionUsage',

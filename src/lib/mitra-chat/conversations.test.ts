@@ -48,9 +48,10 @@ function fakeCollection(rows: Row[]) {
       apply(row, u);
       return o?.returnDocument === 'before' ? before : row;
     },
-    updateOne: async (f: Record<string, unknown>, u: Record<string, Record<string, unknown>>) => {
+    updateOne: async (f: Record<string, unknown>, u: Record<string, Record<string, unknown>>, o?: { upsert?: boolean }) => {
       const row = rows.find((r) => matches(r, f));
       if (row) apply(row, u);
+      else if (o?.upsert) rows.push({ ...f, ...(u.$set ?? {}) });
     },
     deleteOne: async (f: Record<string, unknown>) => {
       const i = rows.findIndex((r) => matches(r, f));
@@ -70,6 +71,7 @@ const stores = {
   mitraConversations: fakeCollection([]),
   mitraMessages: fakeCollection([]),
   chatMessages: fakeCollection([]),
+  mitraChatMigrations: fakeCollection([]),
 };
 vi.mock('@/lib/mongodb', () => ({
   getDb: async () => ({ collection: (name: string) => stores[name as keyof typeof stores] ?? fakeCollection([]) }),
@@ -193,30 +195,47 @@ describe('messages', () => {
     expect(got?.summarizedThrough).toBe(12);
   });
 
-  it('truncates from the last assistant or last user message and updates messageCount + summarizedThrough', async () => {
+  const seeded = async () => {
     const c = (await repo.createConversation('u1'))!;
     await repo.appendMessages('u1', c.id, [userMsg('u1'), botMsg('a1'), userMsg('u2'), botMsg('a2')]);
     await repo.saveSummary('u1', c.id, 'summary', 3);
+    return c.id;
+  };
+  const ids = async (id: string) => (await repo.loadMessages('u1', id)).map((m) => m.id);
 
-    // Rejects truncating an older user message when mustBeLastOfRole is true.
-    expect(await repo.truncateFromMessage('u1', c.id, 'u1', { expectedRole: 'user', mustBeLastOfRole: true })).toBeNull();
-    // Rejects mismatched expectedRole.
-    expect(await repo.truncateFromMessage('u1', c.id, 'u2', { expectedRole: 'assistant' })).toBeNull();
+  it('plans a redo or edit without deleting anything (#753)', async () => {
+    const id = await seeded();
+    expect(await repo.planReplacement('u1', id, 'u1', 'user')).toBeNull(); // not the last user message
+    expect(await repo.planReplacement('u1', id, 'u2', 'assistant')).toBeNull(); // wrong role
+    expect(await repo.planReplacement('u2', id, 'a-a2', 'assistant')).toBeNull(); // not theirs
+    const plan = await repo.planReplacement('u1', id, 'u2', 'user');
+    expect(plan?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1']);
+    expect(plan?.replacedIds).toEqual(['u2', 'a-a2']);
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2', 'a-a2']);
+  });
 
-    // Redo: truncate last assistant reply.
-    const redoRes = await repo.truncateFromMessage('u1', c.id, 'a-a2', { expectedRole: 'assistant', mustBeLastOfRole: true });
-    expect(redoRes?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1', 'u2']);
-    expect(redoRes?.truncated.map((m) => m.id)).toEqual(['a-a2']);
-    expect((await repo.getConversation('u1', c.id))?.messageCount).toBe(3);
+  it('swaps the old turn for the new one, keeping count, order and summary mark', async () => {
+    const id = await seeded();
+    expect(await repo.replaceMessages('u1', id, ['u2', 'a-a2'], [userMsg('u2-edited'), botMsg('new')])).toBe(true);
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2-edited', 'a-new']);
+    expect(await repo.getConversation('u1', id)).toMatchObject({ messageCount: 4, summarizedThrough: 2 });
+    await repo.appendMessages('u1', id, [userMsg('next')]);
+    expect((await ids(id)).at(-1)).toBe('next');
+  });
 
-    // Edit: truncate last user message and append replacement cleanly.
-    const editRes = await repo.truncateFromMessage('u1', c.id, 'u2', { expectedRole: 'user', mustBeLastOfRole: true });
-    expect(editRes?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1']);
-    expect((await repo.getConversation('u1', c.id))?.summarizedThrough).toBe(2);
+  it('deletes nothing when the conversation moved on in the meantime', async () => {
+    const id = await seeded();
+    await repo.appendMessages('u1', id, [userMsg('other-tab')]);
+    expect(await repo.replaceMessages('u1', id, ['a-a2'], [botMsg('new')])).toBe(false);
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2', 'a-a2', 'other-tab']);
+  });
 
-    await repo.appendMessages('u1', c.id, [userMsg('u2-edited'), botMsg('a2-new')]);
-    expect((await repo.loadMessages('u1', c.id)).map((m) => m.id)).toEqual(['u1', 'a-a1', 'u2-edited', 'a-a2-new']);
-    expect((await repo.getConversation('u1', c.id))?.messageCount).toBe(4);
+  it('keeps the old reply when the new one cannot be written', async () => {
+    const id = await seeded();
+    const spy = vi.spyOn(stores.mitraMessages, 'insertMany').mockRejectedValueOnce(new Error('write failed'));
+    await expect(repo.replaceMessages('u1', id, ['a-a2'], [botMsg('new')])).rejects.toThrow('write failed');
+    spy.mockRestore();
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2', 'a-a2']);
   });
 });
 
@@ -239,5 +258,26 @@ describe('migrateLegacyThread', () => {
   it('does nothing without legacy history', async () => {
     expect(await repo.migrateLegacyThread('u1')).toBeNull();
     expect(stores.mitraConversations.rows).toHaveLength(0);
+  });
+});
+
+describe('deleted history stays deleted (#753)', () => {
+  const legacy = (role: 'user' | 'assistant', content: string, t: number) => ({ userId: 'u1', role, content, createdAt: new Date(t) });
+
+  it('does not bring the old thread back after its conversation is deleted, and removes the old rows', async () => {
+    stores.chatMessages.rows.push(legacy('user', 'old q', 1), legacy('assistant', 'old a', 2));
+    const first = (await repo.migrateLegacyThread('u1'))!;
+    stores.chatMessages.rows.push(legacy('user', 'later widget question', Date.now() + 60_000));
+    await repo.deleteConversation('u1', first.id);
+    expect(await repo.migrateLegacyThread('u1')).toBeNull();
+    expect(stores.chatMessages.rows.map((r) => r.content)).toEqual(['later widget question']);
+  });
+
+  it('does not import the widget thread after any chat is deleted, and leaves the widget history alone', async () => {
+    const c = (await repo.createConversation('u1'))!;
+    stores.chatMessages.rows.push(legacy('user', 'widget question', 1));
+    await repo.deleteConversation('u1', c.id);
+    expect(await repo.migrateLegacyThread('u1')).toBeNull();
+    expect(stores.chatMessages.rows).toHaveLength(1);
   });
 });

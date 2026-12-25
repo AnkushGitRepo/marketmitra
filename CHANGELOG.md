@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A typed message and its attachments are no longer lost when Mitra cannot start a chat; a failed upload blocks Send until you remove it. (#754)
+- Deleted Mitra chats no longer reappear as "Earlier chat". (#753)
+- Redo and Edit keep the previous reply until the new one is saved, and Mitra says when a reply could not be saved. (#753)
 - Alerts are no longer sent twice when two checks overlap, and one that fails to send is retried (up to five times) instead of lost. (#657)
 - Portfolio-rule and IPO alerts are no longer repeated after a temporary gap in market data. (#657)
 - The daily backup alert check runs at 09:35 IST so it does not start together with the regular one. (#657)
@@ -123,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Mitra's platform data calls send your session cookie only to the app's configured address, and saved skill instructions are treated as data in its prompt. (#753)
 - A deactivated or pending-deletion account can no longer make changes or use AI features from a browser that is still signed in. (#738)
 - Data refresh jobs no longer send their access token to a default server when the service address is not set. (#767)
 - The encryption key for stored AI keys and notification channels can now be rotated: set the new `SETTINGS_ENC_KEY`, keep the old one in `SETTINGS_ENC_KEY_PREVIOUS` and run `scripts/reencrypt-secrets.mjs`. A secret that cannot be decrypted now says to enter it again instead of silently not working. Rolling back to an earlier build makes secrets saved after this unreadable. (#721)
