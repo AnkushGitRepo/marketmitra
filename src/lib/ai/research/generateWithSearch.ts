@@ -7,6 +7,7 @@ import { type AiConfig } from '../providers';
 import { resolveModel } from '../models';
 import { UNTRUSTED_NOTICE } from '../untrusted';
 import { nativeSearchTools, withSearchFallback, type SearchMode } from './searchTools';
+import { guardFetch } from './urlGuard';
 import { createWebTools, DEFAULT_BUDGET, LIVE_WEB_DEPS, type SearchBudget, type ToolCallRecord, type WebToolDeps } from './webTools';
 
 export const SEARCH_RULES = [
@@ -104,7 +105,8 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
     }
   };
 
-  const web = createWebTools(opts.webDeps ?? LIVE_WEB_DEPS, budget);
+  // `fetch_page` opens only what a search of this run returned, so a prompt that holds the user's data cannot be sent to a made-up address.
+  const web = createWebTools(guardFetch(opts.webDeps ?? LIVE_WEB_DEPS).deps, budget);
   const native = opts.preferKeyless ? null : nativeSearchTools(config, budget);
   const { result } = await withSearchFallback<Run>(native ? () => attempt(native, 'native', () => []) : null, () => attempt(web.tools, 'keyless', web.calls));
   return result;
