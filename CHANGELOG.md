@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The data download now includes everything you have saved or that was made for you, including uploaded chat files, works for large accounts, and is limited to 5 per hour. (#739)
 - The dashboard, portfolio and stock pages load their data side by side and give up on a slow data source instead of waiting indefinitely. (#680)
 - You can keep up to 100 alerts; adding more asks you to delete one first, so the daily check stays fast for everyone. (#656)
 - The Financials charts now draw losses in red and profits in green (two shades, for operating and net profit), leave half-year columns out of the yearly charts and name them, show the last five years by default with an All years switch, split sales (with a growth line) from profit, add a ₹ Cr / % mix switch on the balance sheet and summary figures on the P&L and cash flow, switch series on and off from the legend, and read out each year in a tooltip that follows the cursor, with a turnaround shown as "Turned positive" instead of a percentage. (#639)
