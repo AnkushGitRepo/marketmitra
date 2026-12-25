@@ -33,7 +33,7 @@ Non-goals (as implemented today):
 
 **Create an alert.** The user opens the Alerts page (`src/app/(app)/alerts/page.tsx`, `AlertForm.tsx`). A settings drawer for alerts also exists (`src/components/alerts/AlertSettingsDrawer.tsx`). `AlertForm` posts to `POST /api/alerts`. The body is validated by `createAlertSchema` in `src/lib/alerts/schemas.ts`. The route returns `201` with the stored alert. `source` is never accepted from the client, so every public alert is `user`.
 
-**Alert fires.** The evaluation cycle (section 4) finds the condition true, writes the alert transition, then calls `deliverNotification`. The user sees a bell count (the bell polls `GET /api/notifications` every 60 seconds while the tab is visible and once when it is shown again, `src/components/appshell/NotificationsProvider.tsx`) and, if configured, receives the external messages.
+**Alert fires.** The evaluation cycle (section 4) finds the condition true, claims the alert transition (compare-and-set, so only one overlapping run wins), then calls `deliverNotification`. An unsent message stays on the alert and a later cycle retries it (ADR 0014, amendment of 2026-12-25). The user sees a bell count (the bell polls `GET /api/notifications` every 60 seconds while the tab is visible and once when it is shown again, `src/components/appshell/NotificationsProvider.tsx`) and, if configured, receives the external messages.
 
 **Read a notification.** `NotificationBell.tsx` lists recent items. Clicking an unread item calls `POST /api/notifications/read` with `{ id }` (`NotificationBell.tsx`). The bell's mark-all control was not checked for its body. The API also accepts `{ all: true }` and `{}`, both of which mark everything. Each item links to its `href`, for example `/stock/<SYMBOL>`, `/funds/<schemeCode>`, `/ipos` or `/portfolio`.
 
@@ -100,7 +100,7 @@ flowchart LR
 
   subgraph SCHED["Triggers"]
     CS["Google Cloud Scheduler: */10 in 03-10 UTC, Mon to Fri"]
-    VC["Vercel cron: 0 4 * * * daily floor"]
+    VC["Vercel cron: 5 4 * * * daily floor"]
     GHA["GitHub Actions evaluate-alerts: manual dispatch only"]
   end
 
@@ -168,7 +168,7 @@ sequenceDiagram
     loop each alert
       Eval->>Eval: evaluate the condition (null means skip)
       Eval->>Eval: decideAlertTransition (patch state)
-      Eval->>Mongo: applyAlertTransition
+      Eval->>Mongo: claimAlertTransition (compare-and-set, stores pendingDelivery)
       opt condition met and notify
         Eval->>Deliver: deliverNotification with resolved channels
         Deliver->>Mongo: insert notifications row (in-app)
@@ -213,7 +213,7 @@ Notes on the lifecycle. A `null` evaluation (missing data) changes nothing excep
 | `price_threshold` | symbol | `direction` above or below; `threshold` > 0 | last price is at or beyond the threshold | `evaluatePriceThreshold`. Uses the live quote. |
 | `percent_move` | symbol | `direction` up, down or either; `pct` in (0, 100] | move from previous close is at or past `pct` | `evaluatePercentMove`. Skipped when there is no previous close. |
 | `week52_breach` | symbol | `edge` high or low; `withinPct` in [0, 50] | price is within `withinPct` of the 52-week high or low, or beyond it | `evaluate52WeekBreach`. Skipped when the extreme is unknown. |
-| `portfolio_pnl` | whole book, or one holding when `symbol` is set | `metric` total_value, unrealized_pnl or unrealized_pnl_pct; `direction`; `threshold` | the metric is at or beyond the threshold | `evaluatePortfolioPnl`, with `computePortfolioMetrics` or `computeHoldingMetrics`. A holding-scoped alert is skipped when the user no longer holds the symbol. |
+| `portfolio_pnl` | whole book, or one holding when `symbol` is set | `metric` total_value, unrealized_pnl or unrealized_pnl_pct; `direction`; `threshold` | the metric is at or beyond the threshold | `evaluatePortfolioPnl`, with `computePortfolioMetrics` or `computeHoldingMetrics`. A holding-scoped alert is skipped when the user no longer holds the symbol. `total_value` and `unrealized_pnl` are skipped while any holding has no price (#658). |
 | `trailing_stop` | symbol | `trailPct` in (0, 50] | price falls to `peak * (1 - trailPct / 100)` or lower | `evaluateTrailingStop`. The peak only rises. First cycle seeds it from the current price. Guardrails use `trailPct` 10 by default, `rearm` true, cooldown 240 minutes. |
 | `cumulative_drawdown` | symbol | `windowSessions` integer in [2, 20]; `pct` in (0, 100] | close is down `pct` or more against the close `windowSessions` sessions earlier | `evaluateCumulativeDrawdown` with `closeNSessionsAgo`, using a 1-month EOD history. Skipped when history is short. Guardrail default: 4 sessions and 15%. |
 | `valuation_pe` | symbol | `maxPe` in (0, 1000] | trailing P/E is at or below `maxPe` | `evaluateValuationPe`. P/E from company ratios. A missing or non-positive P/E is never "below". Based on the last reported earnings. |
@@ -344,7 +344,7 @@ Names only. Values are never recorded in this document.
 Schedules (for operators):
 
 - Cloud Scheduler job `marketmitra-evaluate-alerts`, `*/10 3-10 * * 1-5` in `Etc/UTC`, 90 second deadline (`scripts/setup-cloud-scheduler.sh`). This is 08:30 to 16:20 IST, and the route's own session gate narrows it to 09:15 to 15:35 IST.
-- Vercel cron `/api/cron/evaluate-alerts`, `0 4 * * *` (`vercel.json`), 09:30 IST. This is the daily floor. The route still applies the session gate.
+- Vercel cron `/api/cron/evaluate-alerts`, `5 4 * * *` (`vercel.json`), 09:35 IST. This is the daily floor. The route still applies the session gate.
 - GitHub Actions `evaluate-alerts` (`.github/workflows/evaluate-alerts.yml`) runs only on `workflow_dispatch`, with an optional `force` input.
 
 ## 10. Hosted vs self-host behaviour
@@ -386,18 +386,18 @@ Privacy points to note:
 | Failure | Effect | Handling |
 | --- | --- | --- |
 | fundamentals-api unreachable | Price, ratio, NAV, company and history calls return `null`. `getIpos` and `fetchFundamentalsApiQuotes` return `[]` | `getJson`, `getIpos` and `fetchFundamentalsApiQuotes` catch and return null or `[]`. Alerts that need that data are skipped and counted in `skippedNoData`. Yahoo still supplies quotes it has. The IPO-watch row below is the exception. |
-| `getIpos` fails during an IPO-watch cycle | Returns `[]`. `evaluateIpoWatch` then keeps no `sentKeys` (only keys for IPOs still in the list survive), so the empty list is saved. After recovery, every same-day IPO hit fires again | No guard against an empty IPO list. See open questions |
+| IPO list unavailable or empty during an IPO-watch cycle | The watch is skipped, so no sent key is forgotten | `getIposOrNull` and the empty-list check in `evaluateAlerts` |
 | Yahoo quote fetch fails for a symbol | That symbol is taken from fundamentals-api instead (Yahoo is the primary source) | `fetchYahooQuotes` catches per symbol. Only symbols Yahoo missed are requested from fundamentals-api |
 | Symbol has no quote from either source | Its alerts are skipped | `evaluateOne` returns `null`; counted in `skippedNoData`, never treated as "not triggered" |
 | MongoDB unavailable | `listActiveAlerts` throws and the whole cycle fails | Cron route returns `500` and logs the error |
 | One alert throws | That alert is counted in `errors` and the loop continues | The catch writes a `logEvent` error with the alert id and type (#656) |
 | A shared lookup (quotes, drawdown history, ratios, fund NAV) throws | The alerts that needed it are skipped as no-data; the other alerts still run | Each prefetch is guarded, counted in `errors` and logged (#656) |
-| Notification insert fails after the transition is saved | The alert is `triggered` (one-shot) but no notification exists | Only `errors` is counted. See open questions |
+| Notification insert fails, or the run is killed, after the claim | The message stays in `pendingDelivery` and a later cycle sends it, up to five attempts | `delivery.ts` |
 | `RESEND_API_KEY` missing | Email is skipped and recorded as `skipped` with a reason | `emailPolicy` |
 | Resend transient error | Retried up to 3 attempts | `retryWithBackoff` with `isTransientEmailError` |
 | Resend permanent error (sender, address, domain) | Recorded as `failed`; logged | Not retried |
 | Email kill switch or daily limit | Recorded as `failed` with the gate reason | `claimEmail` |
-| Webhook, Slack, Telegram or WhatsApp error | Returned as an `error` result; not stored or shown | `deliverNotification` never throws. Results are discarded by the evaluator (tracked in [#657](https://github.com/AnkushGitRepo/marketmitra/issues/657)) |
+| Webhook, Slack, Telegram or WhatsApp error | Returned as an `error` result and logged as a warning; not retried | `deliverNotification` never throws once the in-app record is written |
 | Outside the NSE session | `ran: false`, no evaluation | Route session gate. `force` overrides |
 | Account paused or pending deletion | Its alerts are not loaded | `pausedUsersExcluded` in `listActiveAlerts` |
 | Holding has no live price (portfolio rules) | Not announced; its condition keys drop, so it can announce again later | `evaluatePortfolioRules` |
@@ -408,8 +408,8 @@ Privacy points to note:
 
 Open questions:
 
-- **Lost notification after a state change.** `applyAlertTransition` runs before `deliverNotification` for the generic path, the IPO path and the portfolio-rules path. If the in-app insert throws, a one-shot alert stays `triggered` with no notification. Is this acceptable, or should the notification be written first?
-- **Duplicate messages for `ipo_watch`.** Two paths produce repeats. First, `evaluateWatchAlert` delivers each hit before it saves `sentKeys`, so a failed save after delivery re-sends on the next cycle. Second, when `getIpos` returns `[]` (fundamentals-api down), the empty `sentKeys` is saved, and every same-day hit fires again once the service recovers. Should an empty or failed IPO list skip the save instead?
+- **Lost notification after a state change.** Resolved in #657: the message is stored with the claim and retried until the in-app record is written.
+- **Duplicate messages for `ipo_watch`.** Resolved in #657: keys are claimed before sending, and an empty or failed IPO list skips the save.
 - **Peak reset on resume.** Resolved in #656: editing an alert's parameters now clears `peakPrice`. Resuming without editing still keeps the old peak, which matches the comment on `TrailingStopParams` only partly; decide in [#657](https://github.com/AnkushGitRepo/marketmitra/issues/657).
 - **Timestamp inconsistency.** `evaluateWatchAlert` stamps `new Date()` instead of the cycle's `now`. Minor, but it differs from every other branch.
 - **Cycle time.** Every alert runs sequentially with its own writes, email retries (up to about 1.6 seconds of waits plus provider time) and lookups. No measurement was found in code for a cycle with many alerts, so the 60 second limit may be reached. Not verified.

@@ -5,7 +5,7 @@ import type { Alert } from './types';
 
 const {
   listActiveAlerts,
-  applyAlertTransition,
+  claimAlertTransition,
   getQuotes,
   getPrices,
   getRatios,
@@ -15,10 +15,12 @@ const {
   deliverNotification,
   resolveChannels,
   logEvent,
+  completeDelivery,
 } = vi.hoisted(() => ({
+  completeDelivery: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   logEvent: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   listActiveAlerts: vi.fn<() => Promise<Alert[]>>(),
-  applyAlertTransition: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  claimAlertTransition: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
   getQuotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
   getPrices: vi.fn<(...args: unknown[]) => Promise<unknown[] | null>>(async () => null),
   getRatios: vi.fn<(symbol: string) => Promise<unknown[] | null>>(async () => null),
@@ -30,7 +32,13 @@ const {
 }));
 
 vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
-vi.mock('./store', () => ({ listActiveAlerts, applyAlertTransition }));
+vi.mock('./store', () => ({
+  listActiveAlerts,
+  claimAlertTransition,
+  listPendingDeliveries: async () => [],
+  reclaimDelivery: async () => true,
+  completeDelivery,
+}));
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getPrices, getRatios }));
 vi.mock('@/lib/funds/api', () => ({ getFund }));
 vi.mock('@/lib/dashboard/iposApi', () => ({
@@ -111,8 +119,8 @@ describe('evaluateAlerts', () => {
     const [userId, payload] = deliverNotification.mock.calls[0];
     expect(userId).toBe('u1');
     expect(payload).toMatchObject({ kind: 'alert' });
-    const [id, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
-    expect(id).toBe('a1');
+    const [claimed, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
+    expect(claimed.id).toBe('a1');
     expect(patch.status).toBe('triggered');
   });
 
@@ -124,7 +132,7 @@ describe('evaluateAlerts', () => {
 
     expect(summary.notified).toBe(0);
     expect(deliverNotification).not.toHaveBeenCalled();
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
     expect(patch.lastObservedValue).toBe(1200);
     expect(patch.status).toBeUndefined();
   });
@@ -137,7 +145,7 @@ describe('evaluateAlerts', () => {
 
     expect(summary).toMatchObject({ activeAlerts: 1, skippedNoData: 1, notified: 0 });
     expect(deliverNotification).not.toHaveBeenCalled();
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
     expect(patch.status).toBeUndefined();
   });
 
@@ -150,7 +158,7 @@ describe('evaluateAlerts', () => {
     const summary = await evaluateAlerts(NOW);
 
     expect(summary.notified).toBe(1);
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
     expect(patch.peakPrice).toBe(200); // unchanged — price fell, didn't make a new high
   });
 
@@ -163,7 +171,7 @@ describe('evaluateAlerts', () => {
     const summary = await evaluateAlerts(NOW);
 
     expect(summary.notified).toBe(0);
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
     expect(patch.peakPrice).toBe(250);
   });
 
@@ -238,7 +246,7 @@ describe('evaluateAlerts', () => {
 
     expect(summary.iposFetched).toBe(1);
     expect(summary.notified).toBe(1);
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
     expect(patch.sentKeys).toEqual(['a-ipo:opens']);
   });
 
@@ -255,7 +263,7 @@ describe('evaluateAlerts', () => {
     const summary = await evaluateAlerts(new Date('2026-09-07T06:00:00Z'));
 
     expect(summary.notified).toBe(0);
-    expect(applyAlertTransition).not.toHaveBeenCalled();
+    expect(claimAlertTransition).not.toHaveBeenCalled();
   });
 
   it('ipo_watch: a failed delivery is retried next cycle while the ones that went out are not repeated', async () => {
@@ -277,8 +285,38 @@ describe('evaluateAlerts', () => {
     const summary = await evaluateAlerts(new Date('2026-09-07T06:00:00Z'));
 
     expect(summary.notified).toBe(1);
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
-    expect(patch.sentKeys).toEqual(['a-ipo:opens']);
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
+    // Both keys are claimed; only the message that went out is cleared, the other waits for a retry.
+    expect(patch.sentKeys).toEqual(['a-ipo:opens', 'b-ipo:opens']);
+    expect(completeDelivery).toHaveBeenCalledTimes(1);
+  });
+
+  it('ipo_watch: an empty IPO list leaves the sent keys alone', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({
+        id: 'w1', type: 'ipo_watch', symbol: null,
+        params: { triggers: { opens: true, lastDay: true, allotmentListing: true }, ipoType: 'all' },
+        sentKeys: ['a-ipo:opens'],
+      }),
+    ]);
+    getIpos.mockResolvedValue([]);
+    await evaluateAlerts(NOW);
+    expect(claimAlertTransition).not.toHaveBeenCalled();
+  });
+
+  it('portfolio_rules: a failed holdings lookup leaves the sent keys alone', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({
+        id: 'r1', type: 'portfolio_rules', symbol: null,
+        params: { profitMilestonesPct: [100], costDrawdownPct: [], maxPositionWeightPct: null, week52High: false },
+        sentKeys: ['ms:TCS:100'],
+      }),
+    ]);
+    listHoldings.mockRejectedValue(new Error('db down'));
+    getQuotes.mockResolvedValue([]);
+
+    expect(await evaluateAlerts(NOW)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 1 });
+    expect(claimAlertTransition).not.toHaveBeenCalled();
   });
 
   it('ipo_watch: does not re-notify keys already sent', async () => {
@@ -308,7 +346,7 @@ describe('evaluateAlerts', () => {
     ]);
     const summary = await evaluateAlerts(new Date('2026-09-07T06:00:00Z'));
     expect(summary.notified).toBe(1);
-    const [, patch] = applyAlertTransition.mock.calls[0] as [string, Record<string, unknown>];
+    const [, patch] = claimAlertTransition.mock.calls[0] as [Alert, Record<string, unknown>];
     expect(patch.status).toBe('triggered');
   });
 
@@ -331,7 +369,7 @@ describe('evaluateAlerts', () => {
 
     expect(summary.errors).toBe(1);
     expect(summary.notified).toBe(1); // the second one still delivered
-    expect(applyAlertTransition).toHaveBeenCalledTimes(2);
+    expect(claimAlertTransition).toHaveBeenCalledTimes(2);
   });
 });
 

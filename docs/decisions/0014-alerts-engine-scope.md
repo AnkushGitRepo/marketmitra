@@ -263,3 +263,35 @@ webhook only, unchanged); a provider failure → `status: 'error'`; success →
 multi-recipient sending on the hosted instance needs a Resend-verified
 domain). 6 tests (`channels.test.ts`). To activate: create a Resend account,
 set `RESEND_API_KEY` (+ `ALERT_EMAIL_FROM` for hosted), redeploy.
+
+## Amendment (2026-12-25): delivery order and missing data (#657, #658)
+
+**One order for every alert type: claim, deliver, record.**
+
+1. The cycle writes the alert's new state with a compare-and-set on
+   `{_id, status: 'active', armed, updatedAt}`, storing the messages to send
+   in `pendingDelivery` on the same document. If nothing was modified, another
+   cycle or a user edit got there first and this cycle sends nothing.
+2. It delivers.
+3. It removes each message that went out. A message counts as out once the
+   in-app record is written; external channel failures are logged, not retried
+   (email keeps its own short retry).
+
+A later cycle takes over messages claimed more than 5 minutes ago (longer than
+the route's 60 s limit), again by compare-and-set, and gives up after five
+attempts with an error in the event log. Retries run when the evaluator runs,
+so a failure late in the session waits for the next session.
+
+This is at-least-once in one narrow case: a run killed after the in-app record
+was written but before the message was cleared sends it again. The other
+choice, clearing first, loses a one-shot alert, which is worse.
+
+The Vercel daily cron moved from `0 4` to `5 4` UTC so it no longer starts in
+the same minute as the Cloud Scheduler job. Hobby crons are not punctual, so
+correctness rests on the claim, not on the offset.
+
+**Missing data (§3).** A rupee portfolio total (`total_value`,
+`unrealized_pnl`) is skipped while any holding has no price; the percentage is
+still judged on the priced holdings. Portfolio rules judge no position weight
+on a partial total, and a condition that cannot be judged keeps its sent key.
+A failed holdings lookup or an empty IPO list skips the alert.

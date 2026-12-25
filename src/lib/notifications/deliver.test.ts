@@ -116,3 +116,16 @@ describe('the deployment-wide ALERT_WEBHOOK_URL', () => {
     expect((await resolveChannels('user_1')).webhook).toBe(false);
   });
 });
+
+describe('deliverNotification after the in-app record is written (#657)', () => {
+  it('does not throw when recording the email outcome fails or a channel throws, so nothing is sent again', async () => {
+    m.sendEmail.mockResolvedValue({ channel: 'email', status: 'sent' });
+    m.recordAlertEmailResult.mockRejectedValueOnce(new Error('db blip'));
+    m.sendSlack.mockRejectedValueOnce(new Error('boom'));
+
+    const { results } = await deliverNotification('u1', payload, { email: 'me@example.com', slack: 'https://hooks.slack.com/x' });
+
+    expect(results).toEqual(expect.arrayContaining([expect.objectContaining({ channel: 'slack', status: 'error' })]));
+    expect(m.logEvent).toHaveBeenCalledWith(expect.objectContaining({ source: 'alerts:delivery' }));
+  });
+});
