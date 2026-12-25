@@ -140,8 +140,9 @@ export function ChatThread({
     id: initialConversationId ?? 'new-chat',
     messages: [...initialMessages],
     transport,
-    onFinish: () => {
-      lastRetryBodyRef.current = null;
+    onFinish: ({ isError }) => {
+      // Kept after a failure, so Retry repeats the same redo or edit.
+      if (!isError) lastRetryBodyRef.current = null;
       onActivity(session.id);
     },
   });
@@ -280,17 +281,15 @@ export function ChatThread({
       stopSpeech();
       clearError();
       setStuck(true);
-      lastRetryBodyRef.current = null;
+      const body = { modelSelection, mode: 'redo', targetMessageId: target.id };
+      lastRetryBodyRef.current = body;
       setFeedbackMap((prev) => {
         if (!(target.id in prev)) return prev;
         const next = { ...prev };
         delete next[target.id];
         return next;
       });
-      void regenerate({
-        messageId: target.id,
-        body: { modelSelection, mode: 'redo', targetMessageId: target.id },
-      });
+      void regenerate({ messageId: target.id, body });
     },
     [busy, clearError, modelSelection, regenerate, session]
   );

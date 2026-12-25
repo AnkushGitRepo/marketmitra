@@ -6,7 +6,9 @@ const h = vi.hoisted(() => ({
   getConversation: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   loadMessages: vi.fn<(...args: unknown[]) => Promise<UIMessage[]>>(),
   appendMessages: vi.fn<(...args: unknown[]) => Promise<boolean>>(),
-  truncateFromMessage: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  planReplacement: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  replaceMessages: vi.fn<(...args: unknown[]) => Promise<boolean>>(),
+  reply: { finishReason: 'stop' as string | undefined },
   saveSummary: vi.fn<(...args: unknown[]) => Promise<void>>(),
   resolveModelCandidates: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
   streamChat: vi.fn(),
@@ -32,7 +34,8 @@ vi.mock('@/lib/mitra-chat/conversations', () => ({
   getConversation: h.getConversation,
   loadMessages: h.loadMessages,
   appendMessages: h.appendMessages,
-  truncateFromMessage: h.truncateFromMessage,
+  planReplacement: h.planReplacement,
+  replaceMessages: h.replaceMessages,
   saveSummary: h.saveSummary,
 }));
 vi.mock('@/lib/mitra-chat/gridFsFileStore', () => ({ getFileStore: () => h.fileStore }));
@@ -44,16 +47,17 @@ vi.mock('@/lib/ai/modelRouter', async (importOriginal) => {
     createFailoverUIMessageStream: (opts: {
       candidates: unknown[];
       run: (c: unknown) => unknown;
-      onEnd?: (ev: { responseMessage: UIMessage; isAborted: boolean; finishReason: string }) => Promise<void>;
+      onEnd?: (ev: { responseMessage: UIMessage; isAborted: boolean; finishReason: string | undefined }) => Promise<void>;
     }) => {
       opts.run(opts.candidates[0]);
-      void opts.onEnd?.({
-        responseMessage: { id: 'a-new', role: 'assistant', parts: [{ type: 'text', text: 'Fresh reply' }] },
-        isAborted: false,
-        finishReason: 'stop',
-      });
+      // Like the SDK: onEnd is awaited before the stream closes.
       return new ReadableStream({
-        start(controller) {
+        async start(controller) {
+          await opts.onEnd?.({
+            responseMessage: { id: 'a-new', role: 'assistant', parts: [{ type: 'text', text: 'Fresh reply' }] },
+            isAborted: false,
+            finishReason: h.reply.finishReason,
+          });
           controller.close();
         },
       });
@@ -109,6 +113,8 @@ beforeEach(() => {
   });
   h.loadMessages.mockResolvedValue(baseHistory);
   h.appendMessages.mockResolvedValue(true);
+  h.replaceMessages.mockResolvedValue(true);
+  h.reply.finishReason = 'stop';
   h.resolveModelCandidates.mockResolvedValue([
     {
       keyId: 'k1',
@@ -146,44 +152,50 @@ beforeEach(() => {
 });
 
 describe('POST /api/mitra/conversations/[id]/messages (edit & redo)', () => {
-  it('supports editing the last user message and truncates subsequent turns', async () => {
-    h.truncateFromMessage.mockResolvedValue({ remaining: [], truncated: baseHistory });
-    const res = await POST(
-      req({
-        mode: 'edit',
-        targetMessageId: 'u1',
-        message: { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Edited question' }] },
-      }),
-      ctx()
-    );
+  const reply = { id: 'a-new', role: 'assistant', parts: [{ type: 'text', text: 'Fresh reply' }] };
+  const edited: UIMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Edited question' }] };
+  const editBody = { mode: 'edit', targetMessageId: 'u1', message: edited };
+
+  it('saves an edited message with its reply, replacing the old turn only at the end', async () => {
+    h.planReplacement.mockResolvedValue({ remaining: [], replacedIds: ['u1', 'a1'] });
+    const res = await POST(req(editBody), ctx());
     expect(res.status).toBe(200);
-    expect(h.truncateFromMessage).toHaveBeenCalledWith('user-1', 'c1', 'u1', {
-      expectedRole: 'user',
-      mustBeLastOfRole: true,
-    });
-    expect(h.appendMessages).toHaveBeenCalledWith('user-1', 'c1', [
-      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Edited question' }] },
-    ]);
+    expect(await res.text()).not.toContain('could not be saved');
+    expect(h.planReplacement).toHaveBeenCalledWith('user-1', 'c1', 'u1', 'user');
+    expect(h.replaceMessages).toHaveBeenCalledWith('user-1', 'c1', ['u1', 'a1'], [edited, reply]);
+    expect(h.appendMessages).not.toHaveBeenCalled();
   });
 
-  it('rejects editing when truncateFromMessage refuses non-last user message', async () => {
-    h.truncateFromMessage.mockResolvedValue(null);
+  // A provider error part-way through ends the stream with no finish reason.
+  it.each(['error', undefined])('changes nothing stored when the new reply fails (finish reason %s)', async (reason) => {
+    h.planReplacement.mockResolvedValue({ remaining: [baseHistory[0]], replacedIds: ['a1'] });
+    h.reply.finishReason = reason;
+    await (await POST(req({ mode: 'redo', targetMessageId: 'a1', message: baseHistory[0] }), ctx())).text();
+    expect(h.replaceMessages).not.toHaveBeenCalled();
+    expect(h.appendMessages).not.toHaveBeenCalled();
+    expect(h.feedbackStore.upsertIfMissing).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['returns false', () => h.appendMessages.mockResolvedValueOnce(true).mockResolvedValueOnce(false)],
+    ['throws', () => h.appendMessages.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('down'))],
+  ])('tells the user when saving the reply %s', async (_label, arrange) => {
+    arrange();
+    const res = await POST(req({ message: { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Next' }] } }), ctx());
+    expect(await res.text()).toContain('could not be saved');
+  });
+
+  it('rejects editing anything but the last user message', async () => {
+    h.planReplacement.mockResolvedValue(null);
     const res = await POST(
-      req({
-        mode: 'edit',
-        targetMessageId: 'u-old',
-        message: { id: 'u-old', role: 'user', parts: [{ type: 'text', text: 'Old' }] },
-      }),
+      req({ mode: 'edit', targetMessageId: 'u-old', message: { id: 'u-old', role: 'user', parts: [{ type: 'text', text: 'Old' }] } }),
       ctx()
     );
     expect(res.status).toBe(409);
   });
 
   it('supports redo: rejects repetition via redoContext, bumps temperature, records negative feedback, and feeds reflection', async () => {
-    h.truncateFromMessage.mockResolvedValue({
-      remaining: [baseHistory[0]],
-      truncated: [baseHistory[1]],
-    });
+    h.planReplacement.mockResolvedValue({ remaining: [baseHistory[0]], replacedIds: ['a1'] });
     h.getPreferences.mockResolvedValue({
       chat: {
         platformAccess: false,
@@ -211,10 +223,9 @@ describe('POST /api/mitra/conversations/[id]/messages (edit & redo)', () => {
       ctx()
     );
     expect(res.status).toBe(200);
-    expect(h.truncateFromMessage).toHaveBeenCalledWith('user-1', 'c1', 'a1', {
-      expectedRole: 'assistant',
-      mustBeLastOfRole: true,
-    });
+    await res.text();
+    expect(h.planReplacement).toHaveBeenCalledWith('user-1', 'c1', 'a1', 'assistant');
+    expect(h.replaceMessages).toHaveBeenCalledWith('user-1', 'c1', ['a1'], [reply]);
     expect(h.feedbackStore.upsertIfMissing).toHaveBeenCalledWith('user-1', 'c1', {
       messageId: 'a1',
       rating: 'down',

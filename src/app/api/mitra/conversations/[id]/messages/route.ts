@@ -28,7 +28,8 @@ import { supportsKind, unsupportedReason } from '@/lib/mitra-chat/attachments';
 import { ASK_USER_TOOL } from '@/lib/mitra-chat/askUser';
 import { stopWhenCardShown } from '@/lib/mitra-chat/holdingProposal';
 import { buildHoldingProposalTools } from '@/lib/ai/holdingProposalTool';
-import { appendMessages, getConversation, loadMessages, saveSummary, truncateFromMessage } from '@/lib/mitra-chat/conversations';
+import { appendMessages, getConversation, loadMessages, planReplacement, replaceMessages, saveSummary } from '@/lib/mitra-chat/conversations';
+import { reportSaveFailure } from '@/lib/mitra-chat/saveTurn';
 import { getFileStore } from '@/lib/mitra-chat/gridFsFileStore';
 import { isRetryOfLast, parseMessageTurnAction, sanitizeUserMessage } from '@/lib/mitra-chat/messageInput';
 import { prepareModelMessages } from '@/lib/mitra-chat/prepareMessages';
@@ -167,25 +168,23 @@ async function handleMessage(request: Request, ctx?: unknown) {
   let rejectedAssistantText = '';
   let rejectedToolNames: string[] = [];
   let rejectedReflectionSummary: string | null = null;
+  // Redo and Edit keep the old turn stored until the new reply is ready to take its place (#753).
+  let replacedIds: string[] | null = null;
+  let rejectedMessageId: string | null = null;
 
   if (action.mode === 'edit') {
     const editTargetId = action.targetMessageId ?? incoming.message.id;
     if (editTargetId !== incoming.message.id) {
       return err('Edited message id does not match target message.', 422);
     }
-    const truncated = await truncateFromMessage(userId, id, editTargetId, {
-      expectedRole: 'user',
-      mustBeLastOfRole: true,
-    });
-    if (!truncated) {
+    const plan = await planReplacement(userId, id, editTargetId, 'user');
+    if (!plan) {
       return err('Only the last user message can be edited.', 409);
     }
-    if (!(await appendMessages(userId, id, [incoming.message]))) {
-      return err('This conversation is full. Start a new chat.', 409);
-    }
+    replacedIds = plan.replacedIds;
     await store.markAttached(userId, incoming.fileIds);
-    all = [...truncated.remaining, incoming.message];
-    summarizedThrough = Math.min(summarizedThrough, truncated.remaining.length);
+    all = [...plan.remaining, incoming.message];
+    summarizedThrough = Math.min(summarizedThrough, plan.remaining.length);
   } else if (action.mode === 'redo') {
     const lastMsg = history.at(-1);
     const prevUser = history.at(-2);
@@ -214,24 +213,14 @@ async function handleMessage(request: Request, ctx?: unknown) {
       verificationIssues: priorVerification.issues.map((i) => i.detail),
     });
 
-    const truncated = await truncateFromMessage(userId, id, lastMsg.id, {
-      expectedRole: 'assistant',
-      mustBeLastOfRole: true,
-    });
-    if (!truncated) {
+    const plan = await planReplacement(userId, id, lastMsg.id, 'assistant');
+    if (!plan) {
       return err('Only the latest assistant response can be regenerated.', 409);
     }
-    // Implicitly record dissatisfaction when the user clicks Redo without overwriting explicit feedback.
-    void liveFeedbackStore
-      .upsertIfMissing?.(userId, id, {
-        messageId: lastMsg.id,
-        rating: 'down',
-        tags: [],
-        note: 'Regenerated via Redo',
-      })
-      .catch(() => false);
-    all = truncated.remaining;
-    summarizedThrough = Math.min(summarizedThrough, truncated.remaining.length);
+    replacedIds = plan.replacedIds;
+    rejectedMessageId = lastMsg.id;
+    all = plan.remaining;
+    summarizedThrough = Math.min(summarizedThrough, plan.remaining.length);
     isRedo = true;
   } else {
     // A client retry (after a provider error) resends the already-stored last user turn.
@@ -243,10 +232,23 @@ async function handleMessage(request: Request, ctx?: unknown) {
     all = retry ? [...history] : [...history, incoming.message];
   }
 
+  const saveReply = async (reply: UIMessage): Promise<boolean> => {
+    if (!replacedIds) return appendMessages(userId, id, [reply]);
+    const turn = action.mode === 'edit' ? [incoming.message, reply] : [reply];
+    if (!(await replaceMessages(userId, id, replacedIds, turn))) return false;
+    // A Redo that succeeded is a sign of dissatisfaction; explicit feedback is never overwritten.
+    if (rejectedMessageId) {
+      void liveFeedbackStore
+        .upsertIfMissing?.(userId, id, { messageId: rejectedMessageId, rating: 'down', tags: [], note: 'Regenerated via Redo' })
+        .catch(() => false);
+    }
+    return true;
+  };
+
   const advisor = await prepareAdvisorChat(userId, userText, new Date(), primaryConfig).catch(() => null);
   if (advisor?.blockedReply) {
-    await appendMessages(userId, id, [{ id: generateId(), role: 'assistant', parts: [{ type: 'text', text: advisor.blockedReply }] }]);
-    return textReply(advisor.blockedReply);
+    const saved = await saveReply({ id: generateId(), role: 'assistant', parts: [{ type: 'text', text: advisor.blockedReply }] });
+    return saved ? textReply(advisor.blockedReply) : err('Mitra could not save that reply. Please try again.', 500);
   }
 
   // Context window: newest messages verbatim, older ones folded into a stored summary.
@@ -380,6 +382,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
   const turnStartedAt = Date.now();
   let stepsCompleted = 0;
   let usedCandidate: RoutedCandidate = candidates[0];
+  let saveFailed = false;
 
   try {
     const stream = createFailoverUIMessageStream({
@@ -410,6 +413,23 @@ async function handleMessage(request: Request, ctx?: unknown) {
         });
       },
       onEnd: async ({ responseMessage, isAborted, isCancelled, finishReason }) => {
+        // Only a completed reply is stored: a partial one would make a client retry look like a new turn. Saved first, so
+        // nothing below can stop it.
+        try {
+          // A Redo or Edit also needs a finish reason: a stream cut off by a provider error has none, and its partial reply
+          // must not take the place of a complete one.
+          const complete = !replacedIds || finishReason !== undefined;
+          if (complete && shouldSaveReply({ isAborted, isCancelled: Boolean(isCancelled), finishReason, parts: responseMessage.parts })) {
+            saveFailed = !(await saveReply(responseMessage));
+            if (saveFailed) void logEvent({ level: 'error', source: 'api:mitra/messages', message: 'Mitra chat save refused' });
+          }
+        } catch (error) {
+          // An exception here would cut the response off mid-stream, so log it (type and message only, never chat text).
+          saveFailed = true;
+          const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+          void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat save failed: ${detail.slice(0, 400)}` });
+        }
+
         const toolCalls = extractToolOutcomes(responseMessage.parts);
         const verification = verifyFromParts(responseMessage.parts, {
           promptMode: composed.promptMode,
@@ -454,16 +474,6 @@ async function handleMessage(request: Request, ctx?: unknown) {
           liveTurnLedgerStore
         );
 
-        // Only a completed reply is stored: a partial one would make a client retry look like a new turn.
-        try {
-          if (!shouldSaveReply({ isAborted, isCancelled: Boolean(isCancelled), finishReason, parts: responseMessage.parts })) return;
-          await appendMessages(userId, id, [responseMessage]).catch(() => false);
-        } catch (error) {
-          // An exception here would cut the response off mid-stream, so log it (type and message only, never chat text).
-          const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-          void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat save failed: ${detail.slice(0, 400)}` });
-        }
-
         const stepsUsed = Math.max(stepsCompleted, 1);
         const toolErrorCount = toolCalls.reduce((sum, t) => sum + t.failed, 0);
         if (adaptiveLearningOn && !isAborted && !isCancelled && finishReason !== 'error' && (retry || isRedo || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
@@ -492,7 +502,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
         }
       },
     });
-    return createUIMessageStreamResponse({ stream });
+    return createUIMessageStreamResponse({ stream: reportSaveFailure(stream, () => saveFailed) });
   } catch {
     return err('The AI request failed. Please try again.', 502);
   }

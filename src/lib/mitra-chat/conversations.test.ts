@@ -195,30 +195,47 @@ describe('messages', () => {
     expect(got?.summarizedThrough).toBe(12);
   });
 
-  it('truncates from the last assistant or last user message and updates messageCount + summarizedThrough', async () => {
+  const seeded = async () => {
     const c = (await repo.createConversation('u1'))!;
     await repo.appendMessages('u1', c.id, [userMsg('u1'), botMsg('a1'), userMsg('u2'), botMsg('a2')]);
     await repo.saveSummary('u1', c.id, 'summary', 3);
+    return c.id;
+  };
+  const ids = async (id: string) => (await repo.loadMessages('u1', id)).map((m) => m.id);
 
-    // Rejects truncating an older user message when mustBeLastOfRole is true.
-    expect(await repo.truncateFromMessage('u1', c.id, 'u1', { expectedRole: 'user', mustBeLastOfRole: true })).toBeNull();
-    // Rejects mismatched expectedRole.
-    expect(await repo.truncateFromMessage('u1', c.id, 'u2', { expectedRole: 'assistant' })).toBeNull();
+  it('plans a redo or edit without deleting anything (#753)', async () => {
+    const id = await seeded();
+    expect(await repo.planReplacement('u1', id, 'u1', 'user')).toBeNull(); // not the last user message
+    expect(await repo.planReplacement('u1', id, 'u2', 'assistant')).toBeNull(); // wrong role
+    expect(await repo.planReplacement('u2', id, 'a-a2', 'assistant')).toBeNull(); // not theirs
+    const plan = await repo.planReplacement('u1', id, 'u2', 'user');
+    expect(plan?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1']);
+    expect(plan?.replacedIds).toEqual(['u2', 'a-a2']);
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2', 'a-a2']);
+  });
 
-    // Redo: truncate last assistant reply.
-    const redoRes = await repo.truncateFromMessage('u1', c.id, 'a-a2', { expectedRole: 'assistant', mustBeLastOfRole: true });
-    expect(redoRes?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1', 'u2']);
-    expect(redoRes?.truncated.map((m) => m.id)).toEqual(['a-a2']);
-    expect((await repo.getConversation('u1', c.id))?.messageCount).toBe(3);
+  it('swaps the old turn for the new one, keeping count, order and summary mark', async () => {
+    const id = await seeded();
+    expect(await repo.replaceMessages('u1', id, ['u2', 'a-a2'], [userMsg('u2-edited'), botMsg('new')])).toBe(true);
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2-edited', 'a-new']);
+    expect(await repo.getConversation('u1', id)).toMatchObject({ messageCount: 4, summarizedThrough: 2 });
+    await repo.appendMessages('u1', id, [userMsg('next')]);
+    expect((await ids(id)).at(-1)).toBe('next');
+  });
 
-    // Edit: truncate last user message and append replacement cleanly.
-    const editRes = await repo.truncateFromMessage('u1', c.id, 'u2', { expectedRole: 'user', mustBeLastOfRole: true });
-    expect(editRes?.remaining.map((m) => m.id)).toEqual(['u1', 'a-a1']);
-    expect((await repo.getConversation('u1', c.id))?.summarizedThrough).toBe(2);
+  it('deletes nothing when the conversation moved on in the meantime', async () => {
+    const id = await seeded();
+    await repo.appendMessages('u1', id, [userMsg('other-tab')]);
+    expect(await repo.replaceMessages('u1', id, ['a-a2'], [botMsg('new')])).toBe(false);
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2', 'a-a2', 'other-tab']);
+  });
 
-    await repo.appendMessages('u1', c.id, [userMsg('u2-edited'), botMsg('a2-new')]);
-    expect((await repo.loadMessages('u1', c.id)).map((m) => m.id)).toEqual(['u1', 'a-a1', 'u2-edited', 'a-a2-new']);
-    expect((await repo.getConversation('u1', c.id))?.messageCount).toBe(4);
+  it('keeps the old reply when the new one cannot be written', async () => {
+    const id = await seeded();
+    const spy = vi.spyOn(stores.mitraMessages, 'insertMany').mockRejectedValueOnce(new Error('write failed'));
+    await expect(repo.replaceMessages('u1', id, ['a-a2'], [botMsg('new')])).rejects.toThrow('write failed');
+    spy.mockRestore();
+    expect(await ids(id)).toEqual(['u1', 'a-a1', 'u2', 'a-a2']);
   });
 });
 
