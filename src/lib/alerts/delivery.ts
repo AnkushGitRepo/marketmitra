@@ -1,4 +1,5 @@
-// Exactly-once delivery (ADR 0014, amendment of 2026-12-25). One order everywhere:
+// At-least-once delivery (ADR 0014, amendment of 2026-12-25): a run that dies after sending and before clearing sends
+// again. One order everywhere:
 //   1. claim the alert's state change (compare-and-set), storing the messages on the alert;
 //   2. deliver;
 //   3. clear each message that went out. A failed one stays, and a later cycle retries it.
@@ -75,6 +76,18 @@ export async function retryPendingDeliveries(now: Date): Promise<DeliveryCount> 
   let failed = 0;
   for (const { alertId, userId, delivery } of due) {
     if (!(await reclaimDelivery(alertId, delivery, now))) continue;
+    // Checked here too: a send that kills the run never reaches the catch in deliverOne.
+    if (delivery.attempts >= MAX_DELIVERY_ATTEMPTS) {
+      await logEvent({
+        level: 'error',
+        source: 'alerts.evaluate',
+        message: `alert delivery gave up after ${delivery.attempts} attempts that did not finish`,
+        meta: { alertId, type: delivery.payload.meta?.alertType ?? delivery.payload.kind },
+      });
+      await completeDelivery(alertId, delivery.id);
+      failed += 1;
+      continue;
+    }
     const attempt = { ...delivery, claimedAt: now, attempts: delivery.attempts + 1 };
     if (await deliverOne(alertId, userId, attempt)) sent += 1;
     else failed += 1;

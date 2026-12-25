@@ -1,4 +1,4 @@
-// Exactly-once delivery (#657): the real store.ts and evaluate.ts run against a small in-memory collection, so the
+// At-least-once delivery with a claim (#657): the real store.ts and evaluate.ts run against a small in-memory collection, so the
 // compare-and-set claim and the pending-delivery retry are exercised, not mocked.
 import { ObjectId } from 'mongodb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -164,6 +164,17 @@ describe('alert delivery', () => {
   it('gives up after five attempts and says so in the event log', async () => {
     m.deliverNotification.mockRejectedValue(new Error('still down'));
     for (let i = 0; i < 8; i += 1) await evaluateAlerts(later(i * 10));
+    expect(m.deliverNotification).toHaveBeenCalledTimes(5);
+    expect(pending()).toEqual([]);
+    expect(m.logEvent).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('gave up') }));
+  });
+
+  it('stops after five attempts when every run dies while sending', async () => {
+    m.deliverNotification.mockImplementation(() => new Promise(() => {}));
+    for (let i = 0; i < 8; i += 1) {
+      void evaluateAlerts(later(i * 10)); // never settles, like a run the platform kills
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     expect(m.deliverNotification).toHaveBeenCalledTimes(5);
     expect(pending()).toEqual([]);
     expect(m.logEvent).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('gave up') }));
