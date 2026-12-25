@@ -13,7 +13,6 @@ Before issue `#478`, Mitra had two narrow forms of memory/reflection and a stati
 | Surface | Mechanism Before `#478` | What It Actually Learned | Missing Capability |
 | --- | --- | --- | --- |
 | **Mitra Memory** ([ADR 0083](./decisions/0083-mitra-memory.md)) | `remember` / `forget` tools gated by `quoteIsFromUser` + `looksSensitive` in `src/lib/mitra-chat/memory/` | User profile facts, goals, preferences stated verbatim (`<= 100` entries) | No operational learning from tool errors, answer failures, formatting preferences, or feedback |
-| **Multi-Agent Reflection** ([ADR 0021](./decisions/0021-phase-11-multi-agent-analysis.md)) | `agents-reflect` cron (`src/lib/agents/reflect.ts`) comparing `keyClaims` to ~14–21d `movePct` | 100–180 word hindsight essays per stock/sector on `/agents` | Isolated from Mitra chat; noisy short-term price move attribution; no contrastive verification |
 | **Mitra Chat Harness** | Monolithic strings in `src/lib/ai/prompts.ts` + inline tool spreads in `messages/route.ts` and `ai/chat/route.ts` | Static across all sessions and providers | No trajectory telemetry, no feedback UI, no modular playbooks, no post-turn verification |
 
 ### What `google-research/harness2` Teaches Us
@@ -187,7 +186,6 @@ sequenceDiagram
 | **Phase 1 (Part C)** | Deterministic post-turn verification (`verifyMitraTurn`) on both chat routes + ledger/UI warning integration | **Implemented (`#478`)** | `src/lib/mitra-harness/verify.ts`, `messages/route.ts`, `ai/chat/route.ts` |
 | **Phase 2 (`#480`)** | Online contrastive experience loop (`mitraExperience`), async reflection on thumbs-down/retry/tool failure, Settings `ExperiencePanel`, JSON export | **Implemented (`#480`)** | `src/lib/mitra-harness/experience/`, `src/app/api/mitra/experience/`, `src/components/settings/ExperiencePanel.tsx`, `feedback/route.ts`, `messages/route.ts`, `ai/chat/route.ts` |
 | **Phase 3 (`#482`)** | Offline `Harness²` eval suite (`evals/mitra-eval/`) + Python `Propose–Probe–Compose` adapter editing `playbooks/*.ts` via PRs | **Implemented (`#482`)** | `evals/mitra-eval/`, `evals/harness2_adapter/`, `src/lib/mitra-harness/evals.test.ts`, `.github/workflows/mitra-harness-eval.yml` |
-| **Phase 4 (Planned)** | Upgrade `/agents/reflect` (`ADR 0021`) from short-term price-move essays to structured contrastive claim grading | **Not yet implemented** | Future issue |
 
 ---
 

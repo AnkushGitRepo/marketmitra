@@ -298,7 +298,7 @@ Applies only in hosted mode with Upstash credentials set. Budgets are per 60-sec
 | Tier | Signed-in budget | Anonymous budget (by IP) | Where it applies |
 | --- | --- | --- | --- |
 | `default` | 120 | 30 | Proxy, for every `/api/*` route not in the exempt list. Key: `u:<userId>`, else `ip:<ip>`. PAT key: `pat:<first 16 hex of token hash>`. |
-| `ai` | 15 | 6 | `withRateLimit(…, 'ai')` or `checkRateLimit` in token-spending handlers, for example `/api/ai/chat`, `/api/insights/*`, `/api/research*`, `/api/agents/run`, `/api/analysts/*`, `/api/portfolio-import/*`, `/api/mitra/conversations/*` messages and title, `/api/mitra/files`, `/api/settings/ai/*`, `/api/onboarding`. The list is from a search of call sites; the tier argument of each handler was not re-checked. |
+| `ai` | 15 | 6 | `withRateLimit(…, 'ai')` or `checkRateLimit` in token-spending handlers, for example `/api/ai/chat`, `/api/insights/*`, `/api/research*`, `/api/analysts/*`, `/api/portfolio-import/*`, `/api/mitra/conversations/*` messages and title, `/api/mitra/files`, `/api/settings/ai/*`, `/api/onboarding`. The list is from a search of call sites; the tier argument of each handler was not re-checked. |
 | `mcp` | 120 | 60 | `withRateLimit(…, 'mcp')` in `/api/mcp`. |
 
 Other rules:

@@ -379,7 +379,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 **Pending notifications and alerts.** Alerts are not evaluated while paused, because `listActiveAlerts` excludes paused users (`src/lib/alerts/store.ts:114`). Notifications already written stay in the database until erased.
 
-**Background jobs that skip a paused user** (all with `pausedUsersExcluded`): alert evaluation (`alerts/store.ts:114`), queued agent runs and reflection (`agents/store.ts:144`, `:190`), analyst sweeps and dispatch (`analysts/store.ts:163`, `:239`, `:258`, `:264`), and the advisor journal (`advisor/journal/store.ts:63`). Each job call adds an extra query, and the list of paused users is read in full every time (`lifecycleStore.ts:58-61`). The ADR says the list stays small. The advisor review cron and the stock and IPO crons were not traced.
+**Background jobs that skip a paused user** (all with `pausedUsersExcluded`): alert evaluation (`alerts/store.ts:114`), analyst sweeps and dispatch (`analysts/store.ts:163`, `:239`, `:258`, `:264`), and the advisor journal (`advisor/journal/store.ts:63`). Each job call adds an extra query, and the list of paused users is read in full every time (`lifecycleStore.ts:58-61`). The ADR says the list stays small. The advisor review cron and the stock and IPO crons were not traced.
 
 **Live browser session.** A paused user's signed-in browser can still call `/api/*` routes (`currentUserId.ts:39-41` checks the pause only for tokens). The ADR accepts this. The privacy page says "everything is paused and kept" (`src/app/privacy/page.tsx:73`), which says more than the code does.
 

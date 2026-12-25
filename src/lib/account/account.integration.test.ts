@@ -182,15 +182,11 @@ describe.skipIf(!URI)('account lifecycle against a real MongoDB', () => {
     expect(await m.store.mongoLifecycleStore.get('user_a')).toBeNull();
   });
 
-  it('keeps a paused user out of queued agent runs and advisor reviews', async () => {
+  it('filters paused users out of background job queries', async () => {
     const now = new Date();
-    for (const userId of ['user_a', 'user_b']) {
-      await db.collection('agentRuns').insertOne({ userId, status: 'queued', lockedAt: null, createdAt: now, updatedAt: now });
-    }
+    for (const userId of ['user_a', 'user_b']) await db.collection('alerts').insertOne({ userId });
     await m.store.mongoLifecycleStore.set({ userId: 'user_a', status: 'deactivated', requestedAt: now, deleteAfter: null });
-    const agents = await import('@/lib/agents/store');
-    const claimed = await agents.claimNextRun();
-    expect(claimed?.userId).toBe('user_b');
-    expect(await db.collection('agentRuns').countDocuments({ userId: 'user_a', status: 'queued' })).toBe(1); // left queued, not lost
+    const rows = await db.collection('alerts').find(await m.store.pausedUsersExcluded()).toArray();
+    expect(rows.map((r) => r.userId)).toEqual(['user_b']);
   });
 });

@@ -640,7 +640,7 @@ The page author did not run any test. The tests above were named from the file l
 - [0097 account deactivation and deletion](../decisions/0097-account-deactivation-and-deletion.md): the paused state and the erasure list.
 - [0106 cost dashboard and kill switches](../decisions/0106-cost-dashboard-and-kill-switches.md): the job and AI gates.
 
-Archive: `docs/archive/analyst-desk-redesign.md` (the desk redesign) and `docs/archive/multi-agent-analysis.md` (the separate deep-dive analysis, which is not on the desk). Shipped build detail lives in the archive and the commit history, not here.
+Archive: `docs/archive/analyst-desk-redesign.md` (the desk redesign) and `docs/archive/multi-agent-analysis.md` (the earlier deep-dive analysis, removed in [ADR 0122](../decisions/0122-remove-multi-agent-runs.md)). Shipped build detail lives in the archive and the commit history, not here.
 
 ## 15. Review log
 

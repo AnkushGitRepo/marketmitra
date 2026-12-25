@@ -45,7 +45,7 @@ Calendar, price band, lot size, live subscription figures and grey-market premiu
 A structured brief on a company, theme, portfolio or comparison, grounded in the same news-and-filings corpus as chat: *What it is · Recent developments · The numbers · Risks & watch-items · Open questions*.
 
 ## Agents — `/agents`
-Multi-agent analysis of a stock: four analysts research different angles, a bull and a bear debate it, and a synthesis lays out both cases and where the evidence currently leans. Runs are asynchronous. It **stops before any trade decision** — there is no trader, risk-manager or execution step, by design.
+The Analyst Desk: every holding gets an analyst that keeps a dossier, a journal and a morning brief. It never places orders.
 
 ## Notes — `/notes`
 Private notes that Mitra and the research briefs can draw on; they're only ever visible to you.

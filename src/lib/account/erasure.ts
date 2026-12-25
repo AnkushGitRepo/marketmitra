@@ -4,8 +4,14 @@ import type { Db } from 'mongodb';
 // one is keyed by `userId`) and which do not. A test scans the source for collection names and fails when a new one
 // is in neither list, so a future feature cannot quietly leave personal data behind after an account is deleted.
 
+/** Per-user collections that no code opens any more. Stored documents must still be erased. */
+export const RETIRED_COLLECTIONS: readonly string[] = [
+  'agentRuns', // multi-agent runs, removed in #777 (ADR 0122)
+];
+
 /** Collections whose documents belong to a user and are removed with `deleteMany({ userId })`. */
 export const ERASABLE_COLLECTIONS: readonly string[] = [
+  ...RETIRED_COLLECTIONS,
   // Portfolio and money
   'holdings',
   'holdingPurchaseDates',
@@ -28,7 +34,6 @@ export const ERASABLE_COLLECTIONS: readonly string[] = [
   'analystActivity',
   'analystDispatches',
   'analystRemovals',
-  'agentRuns',
   'chart_overlay_runs',
   // Notes, research and generated text
   'userNotes',

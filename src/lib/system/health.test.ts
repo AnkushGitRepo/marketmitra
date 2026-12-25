@@ -114,15 +114,15 @@ describe('getSystemStatus', () => {
     expect(byId.mcp.status).toBe('operational');
     expect(byId['rate-limit'].status).toBe('operational');
     expect(byId.auth.status).toBe('operational');
-    expect(status.crons).toHaveLength(4);
+    expect(status.crons).toHaveLength(3);
     expect(status.crons.map((c) => c.id)).toContain('cron:status-check');
     expect(status.crons.every((c) => c.lastRun === null)).toBe(true);
     expect(status.history.days).toBe(30);
     expect(status.history.components).toHaveLength(5);
-    expect(status.history.crons).toHaveLength(4);
+    expect(status.history.crons).toHaveLength(3);
     expect(status.history.recent24h?.slots).toBe(48);
     expect(status.history.recent24h?.components).toHaveLength(5);
-    expect(status.history.recent24h?.crons).toHaveLength(4);
+    expect(status.history.recent24h?.crons).toHaveLength(3);
     // A page view never writes the history; only the scheduled probe does (#730).
     expect(recordComponentSnapshots).not.toHaveBeenCalled();
   });
@@ -173,7 +173,7 @@ describe('getSystemStatus', () => {
     listEventsForSourcesSince.mockRejectedValueOnce(new Error('collection unavailable'));
     listComponentSnapshotsSince.mockRejectedValueOnce(new Error('collection unavailable'));
     const status = await getSystemStatus();
-    expect(status.crons).toHaveLength(4);
+    expect(status.crons).toHaveLength(3);
     expect(status.crons.every((c) => c.lastRun === null)).toBe(true);
     expect(status.history.components).toHaveLength(5);
   });
@@ -191,7 +191,6 @@ describe('getSystemStatus', () => {
         meta: { internalHost: '10.0.1.5', stack: 'secret-stack' },
       },
       'cron:index-corpus': null,
-      'cron:agents-reflect': null,
     });
 
     const status = await getSystemStatus();

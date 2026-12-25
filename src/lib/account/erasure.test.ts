@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { ErasureIncompleteError, ERASABLE_COLLECTIONS, eraseUserData, NOT_PER_USER_COLLECTIONS } from './erasure';
+import { ErasureIncompleteError, ERASABLE_COLLECTIONS, eraseUserData, NOT_PER_USER_COLLECTIONS, RETIRED_COLLECTIONS } from './erasure';
 
 const SRC = join(process.cwd(), 'src');
 
@@ -41,6 +41,10 @@ function fakeDb(counts: Record<string, number> = {}, failing: readonly string[] 
 }
 
 describe('the erasure registry covers every collection in the app (#535)', () => {
+  it('still erases collections that no code writes any more (ADR 0122)', () => {
+    expect(ERASABLE_COLLECTIONS).toContain('agentRuns');
+  });
+
   it('lists every collection the source opens, either as erased or as explicitly not per-user', () => {
     const accounted = new Set<string>([...ERASABLE_COLLECTIONS, ...Object.keys(NOT_PER_USER_COLLECTIONS)]);
     const unaccounted = [...collectionsUsedInSource()].filter((c) => !accounted.has(c)).sort();
@@ -52,7 +56,7 @@ describe('the erasure registry covers every collection in the app (#535)', () =>
 
   it('has no entry for a collection the source never opens (a typo would erase nothing)', () => {
     const used = collectionsUsedInSource();
-    const dead = [...ERASABLE_COLLECTIONS, ...Object.keys(NOT_PER_USER_COLLECTIONS)].filter((c) => !used.has(c));
+    const dead = [...ERASABLE_COLLECTIONS, ...Object.keys(NOT_PER_USER_COLLECTIONS)].filter((c) => !used.has(c) && !RETIRED_COLLECTIONS.includes(c));
     expect(dead).toEqual([]);
   });
 

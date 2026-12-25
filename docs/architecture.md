@@ -30,7 +30,7 @@ still needs to happen and be reviewed first).
 - **Phase 9:** API surface — MCP server (`/api/mcp`), fair-use rate limiting, interactive explorer (`/api-docs`). ([archive](./archive/api-surface.md))
 - **Phase 10a:** retrieval (RAG) under chat + insights — `chunks` collection + Atlas Vector Search, embeddings on the fundamentals-api (`/embed`), `/api/cron/index-corpus`, agentic chat, grounded insights, per-user notes/holdings/chat layer. ([archive](./archive/rag-chat.md))
 - **Phase 10b:** `/research` — a structured, ephemeral brief (company / theme / portfolio / comparison), retrieval + synthesis only, no agentic loop. ([archive](./archive/rag-chat.md#phase-10b--the-research-surface))
-- **Phase 11:** multi-agent analytical briefings (`/agents`) — four analyst agents → bull/bear debate → synthesis, async checkpointed runs, a reflection loop. Deployed. ([archive](./archive/multi-agent-analysis.md))
+- **Phase 11:** multi-agent analytical briefings, removed in favour of the Analyst Desk ([ADR 0122](./decisions/0122-remove-multi-agent-runs.md), [archive](./archive/multi-agent-analysis.md)).
 
 The repo is a small monorepo: the Next.js app at the root (`src/`) plus a standalone Python
 service under `services/fundamentals-api/`.
@@ -423,8 +423,8 @@ Rationale + scoping decisions: [ADR 0029](./decisions/0029-system-status-and-eve
   fundamentals-api / MCP only — the rate limiter and Clerk read `not_configured` in self-host
   without affecting it.
 - **Event log** (`src/lib/system/eventLog.ts`, `systemEvents` Mongo collection, 30-day TTL) —
-  one `info`/`warn`/`error` row per run, written by the 4 cron routes
-  (`status-check`, `evaluate-alerts`, `index-corpus`, `agents-reflect`); not a blanket audit log.
+  one `info`/`warn`/`error` row per run, written by the 3 cron routes
+  (`status-check`, `evaluate-alerts`, `index-corpus`); not a blanket audit log.
 - **Automated cadence & ledger** — `.github/workflows/status-check.yml` hits `POST /api/cron/status-check` every 30 minutes (48 real probes/day) so `systemUptimeDays` and `systemEvents` stay continuous even without browser visits; raw errors and `meta` stay server-side / admin-only (`PublicCronRun` projects `{ id, ts, level, source, durationMs? }`, `#312`).
 - **`GET /api/status`** (public) — live snapshot + 30-day history (`{ checkedAt, overall, components[],
   crons[], history: { days, endDate, components[], crons[] }, version }`). **`GET /api/system/logs`** (session-gated) — paginated event-log reads with
@@ -472,20 +472,9 @@ unavailable.
   panel + `resyncUserHoldings` on every holdings mutation. All fire-and-forget.
 - **Research surface (Phase 10b)** — `POST /api/research` + `/research`: a longer
   **structured** brief (fixed markdown sections) on a company / theme / portfolio /
-  comparison. Retrieval + synthesis only — no agentic loop (that's Phase 11). Ephemeral (not
+  comparison. Retrieval + synthesis only — no agentic loop (the Phase 11 pipeline was removed, ADR 0122). Ephemeral (not
   stored). `src/lib/ai/researchPrompts.ts` (pure); `MarkdownLite`
   renders the result. Degrades to structured-data-only when retrieval is empty.
-
-## Multi-agent analysis (Phase 11)
-
-Four analyst agents (fundamentals / news+sentiment+retrieval / technical / macro) → a
-2-round bull/bear debate → a synthesis briefing (bull case / bear case / agreements /
-uncertainties / what would change it / where the evidence currently leans) — ports the
-analytical half of TradingAgents as our own TS code, stopping before any trade decision.
-Async, checkpointed runs (`agentRuns` collection is the checkpoint) via
-`/api/agents/run` → `/api/agents/tick`; a daily reflection loop (since #611 the `/agents` page is the Analyst Desk only and has no button for starting a run; the API is unchanged)
-writes hindsight lessons per user. Merged to `main`/`v2`, tested, verified with a real
-live run, and deployed to production. Full detail: [archive/multi-agent-analysis.md](./archive/multi-agent-analysis.md).
 
 ## Analyst desk
 

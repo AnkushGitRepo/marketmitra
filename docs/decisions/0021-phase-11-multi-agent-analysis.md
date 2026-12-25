@@ -1,6 +1,7 @@
 # 0021: Phase 11 — multi-agent analytical briefings (TradingAgents-pattern, in-house)
 
 Date: 2026-09-07
+Superseded by [ADR 0122](./0122-remove-multi-agent-runs.md): the pipeline was removed.
 Status: accepted (scoping decision — no code written yet). The one open
 item — orchestrator runtime — was **resolved by the user 2026-09-07: TS in
 the Next app** (Part B as written). Build checklist: `ROADMAP.md` Phase 11.

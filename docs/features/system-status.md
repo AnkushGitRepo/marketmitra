@@ -25,7 +25,7 @@ Status of the parts covered here:
 | Public JSON `GET /api/status` | Built. Same data as the page. |
 | Five component checks (MongoDB, fundamentals API, MCP registry, rate limiter, auth config) | Built (`health.ts`). Only the fundamentals API check has a time limit (section 12, finding F2). |
 | Daily snapshots and half-hour slots in `systemUptimeDays` | Built (`uptimeStore.ts`, `uptime.ts`). Written on every production status call, not only by the probe. |
-| Cron run history from `systemEvents` | Built (`eventLog.ts`). Four sources are shown publicly. |
+| Cron run history from `systemEvents` | Built (`eventLog.ts`). Three sources are shown publicly. |
 | 30-day retention of `systemEvents` by TTL index | Built since #730: the accessor creates the indexes once per process (`eventLog.ts`). Whether production already had them is unverified. |
 | Scheduled probe every 30 minutes | Built (`status-check.yml` and the cron route). Whether the GitHub schedule is enabled was not checked. |
 | Operator console: event log, cache revalidation, users, cost dashboard, email test | Built (section 3). |
@@ -203,7 +203,7 @@ sequenceDiagram
   alt MongoDB operational
     H->>S: recordComponentSnapshots (production only)
     S->>M: upsert systemUptimeDays per component
-    H->>E: latestEventPerSource (4 cron sources)
+    H->>E: latestEventPerSource (3 cron sources)
     H->>E: listEventsForSourcesSince (30 days, no message)
     H->>S: listComponentSnapshotsSince (30 days)
   else MongoDB down
@@ -325,7 +325,7 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Half-hour slots.** `utcHalfHourSlot` maps a time to one of 48 slots per UTC day. The 24-hour view uses these slots (`recent24h`).
 
-**Cron history** (`uptime.ts:236`). Four sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing), `cron:agents-reflect` (Agent reflection) (`health.ts:146-151`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
+**Cron history** (`uptime.ts:236`). Three sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing) (`health.ts:146-151`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
 
 **Recording gate** (`sharedData.ts:4-6`). Snapshots are written only when `NODE_ENV` is not `development` and `VERCEL_ENV` (default `production` when unset) is `production`. Previews and `next dev` never write. See section 10 for the self-host effect.
 
