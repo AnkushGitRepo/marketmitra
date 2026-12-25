@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Menus, tabs and provider choices now work with the arrow, Home, End and Escape keys. (#722)
+- Buttons, tabs and fields are now at least 44px tall on touch screens.
+- Confirmation dialogs name the action in progress instead of always saying Deleting.
+- Screen readers now hear save, test and load results.
 - The analyst dossier's styles after the memory input apply again. (#749)
 - Closing a research report stops its model calls, and report searches count against your daily web-search share. (#744)
 - The same analyst is no longer run twice at once, failed analyst calls count against the daily cap, a removed analyst is not recreated, and the test email is limited to three an hour. (#748)
