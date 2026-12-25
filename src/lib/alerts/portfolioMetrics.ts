@@ -15,11 +15,13 @@ function priceFor(symbol: string, prices: PriceLookup): number | null {
  * no live quote are excluded from the totals (not treated as zero) — same
  * "don't fabricate a price" rule as everywhere else. Returns null if none
  * of the holdings could be priced, so a portfolio alert skips rather than
- * fires on a bogus 0.
+ * fires on a bogus 0. With `requireAll` (rupee totals, #658) any unpriced
+ * holding gives null, because a partial sum is not the portfolio's figure.
  */
 export function computePortfolioMetrics(
   holdings: Holding[],
-  prices: PriceLookup
+  prices: PriceLookup,
+  options: { requireAll?: boolean } = {}
 ): PortfolioMetrics | null {
   let value = 0;
   let cost = 0;
@@ -33,7 +35,7 @@ export function computePortfolioMetrics(
     cost += h.avgPrice * h.quantity;
   }
 
-  if (priced === 0) return null;
+  if (priced === 0 || (options.requireAll && priced < holdings.length)) return null;
   const pnl = value - cost;
   return {
     totalValue: value,

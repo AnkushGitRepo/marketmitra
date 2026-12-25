@@ -227,6 +227,20 @@ describe('evaluateAlerts', () => {
     expect(getQuotes.mock.calls[0][0]).toContain('RELIANCE');
   });
 
+  it('skips a total_value alert while any holding has no price (#658)', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({ type: 'portfolio_pnl', symbol: null, params: { metric: 'total_value', direction: 'below', threshold: 5000 } }),
+    ]);
+    listHoldings.mockResolvedValue([
+      { id: 'h1', userId: 'u1', symbol: 'RELIANCE', quantity: 10, avgPrice: 100, createdAt: NOW, updatedAt: NOW },
+      { id: 'h2', userId: 'u1', symbol: 'TCS', quantity: 10, avgPrice: 100, createdAt: NOW, updatedAt: NOW },
+    ]);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 300)]);
+
+    expect(await evaluateAlerts(NOW)).toMatchObject({ notified: 0, skippedNoData: 1 });
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
   it('ipo_watch: notifies once per (IPO, trigger) and stores sentKeys', async () => {
     listActiveAlerts.mockResolvedValue([
       alert({

@@ -445,7 +445,7 @@ function evaluateOne(
       const metrics = computeHoldingMetrics(held, prices);
       return metrics ? evaluatePortfolioPnl(params, metrics) : null;
     }
-    const metrics = computePortfolioMetrics(holds, prices);
+    const metrics = computePortfolioMetrics(holds, prices, { requireAll: params.metric !== 'unrealized_pnl_pct' });
     return metrics ? evaluatePortfolioPnl(params, metrics) : null;
   }
 
