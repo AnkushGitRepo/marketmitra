@@ -24,10 +24,12 @@ export const MATERIAL_SCORE = 0.3;
 
 /**
  * Impact is derived, not invented: how strong the story's own sentiment score is, and how much of the book it touches.
- * Neutral tone is always routine, whatever the weight.
+ * Neutral tone is always routine, whatever the weight. A Gemini score is the model's confidence in the label, not the
+ * strength of the news (and is never below 0.6), so for that source only the size of the position counts (#702).
  */
-export function classifyImpact(sentiment: NewsSentiment, score: number, topWeightPct: number): NewsImpact {
+export function classifyImpact(sentiment: NewsSentiment, score: number, topWeightPct: number, source?: NewsItem['sentiment_source']): NewsImpact {
   if (sentiment === 'neutral') return 'routine';
+  if (source === 'gemini') return topWeightPct >= HIGH_IMPACT_WEIGHT_PCT ? 'material' : 'routine';
   const strength = Math.abs(score);
   if (strength >= HIGH_IMPACT_SCORE && topWeightPct >= HIGH_IMPACT_WEIGHT_PCT) return 'high';
   if (strength >= MATERIAL_SCORE) return 'material';
@@ -44,7 +46,7 @@ export function linkNews(items: readonly NewsItem[], weights: readonly HeldWeigh
       .filter((w): w is HeldWeight => w !== undefined)
       .sort((a, b) => b.weightPct - a.weightPct);
     if (held.length === 0) continue;
-    out.push({ item, holdings: held, impact: classifyImpact(item.sentiment, item.sentiment_score, held[0].weightPct) });
+    out.push({ item, holdings: held, impact: classifyImpact(item.sentiment, item.sentiment_score, held[0].weightPct, item.sentiment_source) });
   }
   return out;
 }

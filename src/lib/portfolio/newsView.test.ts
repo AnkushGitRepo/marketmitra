@@ -46,3 +46,16 @@ describe('holdingWeights', () => {
   });
   it('returns nothing when no holding is priced', () => expect(holdingWeights([{ symbol: 'a', quantity: 1, ltp: null }])).toEqual([]));
 });
+
+describe('impact of a Gemini-scored story (#702)', () => {
+  // Gemini's score is how sure it is of the tone (always 0.6 or more), not how strong the news is.
+  it('is never high, and follows the size of the position', () => {
+    expect(classifyImpact('negative', -0.99, 40, 'gemini')).toBe('material');
+    expect(classifyImpact('negative', -0.99, 3, 'gemini')).toBe('routine');
+    expect(classifyImpact('neutral', 0, 40, 'gemini')).toBe('routine');
+  });
+  it('is what linkNews uses for that source', () => {
+    const rows = linkNews([story({ symbols: ['TCS'], sentiment: 'positive', sentiment_score: 0.95, sentiment_source: 'gemini' })], [{ symbol: 'TCS', weightPct: 3 }]);
+    expect(rows[0].impact).toBe('routine');
+  });
+});
