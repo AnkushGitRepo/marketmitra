@@ -1,4 +1,4 @@
-/** Where the agent worker calls back into itself.
+/** Where the server calls back into its own API.
  *
  * These self-calls carry `CRON_SECRET`. Building the target from the incoming
  * request's URL means a forged `Host` / `X-Forwarded-Host` header can point it

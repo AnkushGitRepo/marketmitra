@@ -503,23 +503,6 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Response:** `data`: `{ removed: <count> }`.
 - **Errors:** `401` unauthenticated.
 
-### `POST /api/agents/run`  _(Phase 11, ADR 0021 — on `phase-11-agents`, not deployed)_
-- **Purpose:** Start an async multi-agent analysis run over one stock — analyst panel → bull/bear debate → synthesis briefing. **No trade decision is ever produced.** ~15–20 LLM calls on the caller's own key over a few minutes.
-- **Auth:** required; per-user key (`getUserAiConfig`, `400 no_ai_key` when none). `ai` rate-limit tier. **One run in flight per user** (`409` otherwise).
-- **Request:** `{ symbol }`.
-- **Response:** `202` `data: { id }` — the run doc (`agentRuns`), created `queued`; the worker is kicked via `after()`.
-- **Errors:** `400` `no_ai_key`, `401`, `409` a run already in progress, `422` bad symbol, `502` the symbol didn't resolve, `429` rate limited.
-
-### `GET /api/agents/run/[id]`  _(Phase 11)_
-- **Purpose:** Poll a run. Owner-scoped.
-- **Response:** `data` = `{ id, symbol, companyName, status (queued|running|done|error), phase (analysts|debate|synthesis|complete), debateRoundsDone, briefing, briefingRegenerated, error, createdAt, updatedAt }`.
-- **Errors:** `401`, `404` not found / not owned.
-
-### `GET|POST /api/agents/tick`  _(Phase 11 — machine-to-machine)_
-- **Purpose:** Advance ONE phase of ONE run, persist, and re-invoke itself until done — so no invocation runs long. Claims the oldest resumable run, or `?id=` for a specific one.
-- **Auth:** `CRON_SECRET` bearer (dev-open, prod-`503`). `.github/workflows/agents-tick.yml` sweeps every 5 min as a safety net.
-- **Response:** `data` = `{ picked: false }` when nothing to do, else `{ id, phase, status, done }`.
-
 ### `GET|POST /api/cron/stock-analysts`  _(Analyst Desk, ADR 0058 / 0062 — machine-to-machine)_
 - **Purpose:** Gives every holding an analyst, builds pending dossiers (at most 4) and runs due end-of-day checks (at most 12). AI is called only for a new dossier or a material event, under the daily cap; a material event (news, filing, results, or a medium or high price move) also runs up to three web searches through the provider chain when Web search is on, and updates the analyst's memory (ADR 0113). A quiet check writes one activity record and calls nothing. On the hosted site, `.github/workflows/stock-analysts.yml` calls this every 20 minutes. A non-hosted process runs the same sweep for the user `local` when the app is up, including a catch-up after it was off. `LOCAL_AI_SCHEDULE=off` disables that runner.
 - **Auth:** `CRON_SECRET` bearer, required in every environment (503 when unset). A non-hosted call only touches the user `local`.
@@ -529,11 +512,6 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Purpose:** Rolls the last 24 hours of analyst journals into one morning brief per user, saved in the app and emailed when the user has email on. No AI call. One brief per user per India day. Hosted: `.github/workflows/analyst-dispatch.yml` at 08:30 IST. Non-hosted: the same run for the user `local` when the app is up.
 - **Auth:** `CRON_SECRET` bearer, required in every environment.
 - **Response:** `data` = `{ users, sent, nothing, already, skippedOff, errors }`.
-
-### `GET|POST /api/cron/agents-reflect`  _(Phase 11 Part C — machine-to-machine)_
-- **Purpose:** For each `done` run older than the reflection horizon (~21 days) with no reflection, write a hindsight **lessons** note (debate's key claims vs. the stock's actual move — per-user, never a verdict) and prune runs older than 120 days. `.github/workflows/agents-reflect.yml` daily.
-- **Auth:** `CRON_SECRET` bearer (dev-open, prod-`503`).
-- **Response:** `data` = `{ considered, written, skipped, error, pruned, errors[] }`.
 
 ### `GET|POST /api/cron/index-corpus`  _(Phase 10a — on `phase-10-rag`, not yet in prod)_
 - **Purpose:** Rebuild the shared retrieval corpus (ADR 0020): pull recent news + configured annual-report filings, chunk + locally embed, upsert into the `chunks` collection under `userId: null`, prune news past a retention window. Runs from `.github/workflows/index-corpus.yml` (every 2 h) and self-hosters' own schedulers.
@@ -549,12 +527,12 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Response:** `data`: `{ checkedAt, overall, components[] }`.
 
 ### `GET /api/status`  _(system status/logs feature)_
-- **Purpose:** Live health snapshot for MongoDB Atlas, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration — checked in real time on each request, recorded into 30-day sanitized daily snapshots (`systemUptimeDays`), and returned alongside the sanitized latest event-log entry and 30-day `systemEvents` run history for each of the 4 crons (`status-check`, `evaluate-alerts`, `index-corpus`, `agents-reflect`). Backs both the public `/status` page and the admin `/system` page.
+- **Purpose:** Live health snapshot for MongoDB Atlas, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration — checked in real time on each request, recorded into 30-day sanitized daily snapshots (`systemUptimeDays`), and returned alongside the sanitized latest event-log entry and 30-day `systemEvents` run history for each of the 3 crons (`status-check`, `evaluate-alerts`, `index-corpus`). Backs both the public `/status` page and the admin `/system` page.
 - **Auth:** public. `detail` on a failing component and `history` incident notes use fixed generic phrases ("Not responding", HTTP status, or generic run failure), never underlying error text (#312); real errors go to the server log.
 - **Response:** `data`: `{ checkedAt, overall: 'operational'|'degraded'|'down', components: [{ id, label, status, detail?, latencyMs? }], crons: [{ id, label, lastRun: PublicCronRun|null }], history: { days, endDate, components: UptimeService[], crons: UptimeService[], recent24h: { slots: 48, endSlotMs, components: UptimeService[], crons: UptimeService[] } }, version }`, where `PublicCronRun` projects `{ id, ts, level, source, durationMs? }` and omits raw `message`/`meta` (`#312`), and each daily bucket aggregates up to `48` half-hourly UTC probe slots. `overall` is the worst of MongoDB / fundamentals-api / MCP (the rate limiter and Clerk report `not_configured` in self-host without affecting `overall`).
 
 ### `GET /api/system/logs`
-- **Purpose:** Paginated read of the `systemEvents` collection (30-day TTL) — currently populated by the 3 cron routes (`evaluate-alerts`, `index-corpus`, `agents-reflect`), each logging one `info`/`warn`/`error` entry per run with a duration and a small `meta` summary.
+- **Purpose:** Paginated read of the `systemEvents` collection (30-day TTL) — currently populated by the 3 cron routes (`status-check`, `evaluate-alerts`, `index-corpus`), each logging one `info`/`warn`/`error` entry per run with a duration and a small `meta` summary.
 - **Auth:** required.
 - **Request:** `?level=info|warn|error`, `?source=<string>` (e.g. `cron:evaluate-alerts`), `?limit=<1-200>` (default 50), `?before=<ISO timestamp>` (pagination cursor — strictly-before).
 - **Response:** `data`: `SystemEvent[]` — `{ id, ts, level, source, message, durationMs?, meta? }`, newest first.

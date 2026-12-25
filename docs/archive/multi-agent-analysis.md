@@ -1,5 +1,7 @@
 # Archive — Multi-agent analytical briefings (Phase 11)
 
+**Removed** in #777 ([ADR 0122](../decisions/0122-remove-multi-agent-runs.md)).
+
 Scoped in [ADR 0021](../decisions/0021-phase-11-multi-agent-analysis.md); built on branch
 `phase-11-agents`, merged to `main`/`v2` 2026-09-12. Tests green (325 web tests / `tsc` /
 lint / `next build`) and **verified with a real live end-to-end run** against TCS in

@@ -508,7 +508,7 @@ Other disagreements found while checking:
 | `analystUsage` | `userId`, `day` (IST), `count` | unique `userId, day` | One row per user per day. Not trimmed by code. |
 | `analystDispatches` | `userId`, `day`, `title`, `body`, `dispatch` (stored brief, older shape allowed), `email` (sent, skipped or failed), `emailDetail`, `createdAt` | unique `userId, day` | No expiry in code. |
 
-The account erasure list covers all six collections (`src/lib/account/erasure.ts:23-29`). The admin user stats read `stockAnalysts` (`src/lib/admin/userStatsLoad.ts:54`). The analyst records read the holdings collection (`holdings`) for the backfill and the weights, and do not write to it.
+The account erasure list covers all six collections (`src/lib/account/erasure.ts:29-35`). The admin user stats read `stockAnalysts` (`src/lib/admin/userStatsLoad.ts:54`). The analyst records read the holdings collection (`holdings`) for the backfill and the weights, and do not write to it.
 
 Retention note: the journal, the memory and the usage rows have no expiry in code. The activity log is the only record with a TTL.
 
@@ -640,7 +640,7 @@ The page author did not run any test. The tests above were named from the file l
 - [0097 account deactivation and deletion](../decisions/0097-account-deactivation-and-deletion.md): the paused state and the erasure list.
 - [0106 cost dashboard and kill switches](../decisions/0106-cost-dashboard-and-kill-switches.md): the job and AI gates.
 
-Archive: `docs/archive/analyst-desk-redesign.md` (the desk redesign) and `docs/archive/multi-agent-analysis.md` (the separate deep-dive analysis, which is not on the desk). Shipped build detail lives in the archive and the commit history, not here.
+Archive: `docs/archive/analyst-desk-redesign.md` (the desk redesign) and `docs/archive/multi-agent-analysis.md` (the earlier deep-dive analysis, removed in [ADR 0122](../decisions/0122-remove-multi-agent-runs.md)). Shipped build detail lives in the archive and the commit history, not here.
 
 ## 15. Review log
 

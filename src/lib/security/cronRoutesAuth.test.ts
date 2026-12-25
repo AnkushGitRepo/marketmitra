@@ -14,7 +14,7 @@ function routes(dir: string): string[] {
   });
 }
 
-const files = [...routes(join(root, 'src/app/api/cron')), join(root, 'src/app/api/agents/tick/route.ts')];
+const files = routes(join(root, 'src/app/api/cron'));
 
 describe('cron routes authorise through src/lib/security/cronAuth', () => {
   it('finds the cron routes it is meant to check', () => {

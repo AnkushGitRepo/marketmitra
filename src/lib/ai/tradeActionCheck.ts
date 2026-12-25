@@ -1,7 +1,7 @@
-// Post-check for the Phase 11 synthesis (ADR 0021 "direction boundary").
-// The synthesis prompt already forbids trade-action language; this is a
-// cheap belt-and-braces scan so an off-prompt briefing is caught and
-// regenerated once before it reaches the user.
+// Trade-action post-check, first written for ADR 0021 (the "direction boundary").
+// The prompts already forbid trade-action language; this is a
+// cheap belt-and-braces scan so off-prompt text is caught before it
+// reaches the user.
 
 const PATTERNS: RegExp[] = [
   // explicit actions

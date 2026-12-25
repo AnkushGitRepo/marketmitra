@@ -25,7 +25,7 @@ Status of the parts covered here:
 | Public JSON `GET /api/status` | Built. Same data as the page. |
 | Five component checks (MongoDB, fundamentals API, MCP registry, rate limiter, auth config) | Built (`health.ts`). Only the fundamentals API check has a time limit (section 12, finding F2). |
 | Daily snapshots and half-hour slots in `systemUptimeDays` | Built (`uptimeStore.ts`, `uptime.ts`). Written on every production status call, not only by the probe. |
-| Cron run history from `systemEvents` | Built (`eventLog.ts`). Four sources are shown publicly. |
+| Cron run history from `systemEvents` | Built (`eventLog.ts`). Three sources are shown publicly. |
 | 30-day retention of `systemEvents` by TTL index | Built since #730: the accessor creates the indexes once per process (`eventLog.ts`). Whether production already had them is unverified. |
 | Scheduled probe every 30 minutes | Built (`status-check.yml` and the cron route). Whether the GitHub schedule is enabled was not checked. |
 | Operator console: event log, cache revalidation, users, cost dashboard, email test | Built (section 3). |
@@ -203,7 +203,7 @@ sequenceDiagram
   alt MongoDB operational
     H->>S: recordComponentSnapshots (production only)
     S->>M: upsert systemUptimeDays per component
-    H->>E: latestEventPerSource (4 cron sources)
+    H->>E: latestEventPerSource (3 cron sources)
     H->>E: listEventsForSourcesSince (30 days, no message)
     H->>S: listComponentSnapshotsSince (30 days)
   else MongoDB down
@@ -311,7 +311,7 @@ Snapshots and the event log are written with best-effort catch blocks. A write e
 | `rate-limit` | Rate limiting (Upstash) | Redis `GET mm:health:ping` | No Upstash variables: `not_configured`. Error: `down`. No time limit (F2). |
 | `auth` | Authentication (Clerk) | Environment presence only, no call to Clerk | Self-host: `not_configured`. Hosted with a missing key: `down`. |
 
-The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only (`health.ts:244`). Rate limiting and auth do not move the overall status. A hosted site with missing Clerk keys or an unreachable Redis still reads "All systems operational".
+The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only (`health.ts:243`). Rate limiting and auth do not move the overall status. A hosted site with missing Clerk keys or an unreachable Redis still reads "All systems operational".
 
 **Public detail text.** A failed check shows `Not responding`. The real error goes to `console.error` on the server (`health.ts:64-67`). Other detail is fixed text (section 11).
 
@@ -325,7 +325,7 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Half-hour slots.** `utcHalfHourSlot` maps a time to one of 48 slots per UTC day. The 24-hour view uses these slots (`recent24h`).
 
-**Cron history** (`uptime.ts:236`). Four sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing), `cron:agents-reflect` (Agent reflection) (`health.ts:146-151`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
+**Cron history** (`uptime.ts:236`). Three sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing) (`health.ts:146-150`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
 
 **Recording gate** (`sharedData.ts:4-6`). Snapshots are written only when `NODE_ENV` is not `development` and `VERCEL_ENV` (default `production` when unset) is `production`. Previews and `next dev` never write. See section 10 for the self-host effect.
 
@@ -380,7 +380,7 @@ Collections are named as in code. Nothing here is copied from a live database.
 
 Schema notes:
 
-- `systemEvents` holds no user content by design (`erasure.ts:70`). The `costs` and `revalidate` routes put operator input into `meta` or `message`.
+- `systemEvents` holds no user content by design (`erasure.ts:75`). The `costs` and `revalidate` routes put operator input into `meta` or `message`.
 - `systemUptimeDays` holds only counts and sanitised notes, never raw errors (`uptimeStore.ts:1-3`).
 - `costDaily` rows for a user (not `operator`) exist only when a user's own AI call is metered. The operator report reads `operator` rows only (`report.ts:59`).
 
@@ -434,7 +434,7 @@ Variable names only. No values are recorded here.
 **What the public page and `/api/status` show.** The status is returned to any visitor (`StatusPageClient.tsx`, `route.ts`). Visible by design:
 
 - The five component labels and statuses, latencies in milliseconds, and the per-day history with sanitised incident notes.
-- The cron labels, last run time, level and duration. Cron `message` and `meta` are not sent (`health.ts:159-167`).
+- The cron labels, last run time, level and duration. Cron `message` and `meta` are not sent (`health.ts:159-166`).
 - The version string, the build commit (`version.ts`) and a link to `/changelog`.
 
 Visible static detail (not error text, but more than "Not responding"):
@@ -474,7 +474,7 @@ Hidden: driver and network error text, hostnames, addresses and `message`/`meta`
 | Redis down or not configured | Rate limit `down` or `not_configured`. The overall status does not change. | `health.ts:116-128` |
 | Clerk keys missing on hosted | `down` for auth. The overall status does not change. | `health.ts:134-144` |
 | Event log insert fails | Dropped silently. The caller is not affected. | `eventLog.ts:72-78` |
-| Event read fails | The cron list falls back to an empty list (`Promise.allSettled`). | `health.ts:193-203` |
+| Event read fails | The cron list falls back to an empty list (`Promise.allSettled`). | `health.ts:192-202` |
 | Cost controls cannot be read | AI off, email on with no limit, jobs run. | `gate.ts:9-45` |
 | Cost controls stored document is invalid | `getControls` throws, which is caught as "unreadable" (see the row above). | `controls.ts:57-58` |
 | Counter write fails (AI) | AI refused. | `gate.ts:25-28` |
@@ -547,3 +547,5 @@ Reviewed on 2026-12-25 under issue #730 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint` and `npx tsc --noEmit` clean; `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,717 tests pass, 679 Python tests pass. Not run: `npm run build` (CI), a browser, the live probe, anything against production or Atlas.
 
 **Production checks for the maintainer after deploy:** (1) in Atlas run `db.systemEvents.getIndexes()` and confirm `ts_desc`, `source_ts` and a TTL of 2,592,000 seconds (the app creates them on first use; this needs the Atlas user to have index rights); (2) the next "Status probe" workflow run succeeds, and `curl -I` on `/api/status` shows `Cache-Control: public, s-maxage=30`; (3) open `/status` three times and confirm today's check count in `systemUptimeDays` does not move; (4) flip a cost switch and confirm the `costs` event shows `by`; (5) as a non-admin `GET /api/system/logs` answers 403, and with `NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` confirmed in Vercel.
+
+**2026-12-25, #777:** the `cron:agents-reflect` source ("Agent reflection") left the public cron list with its job (ADR 0122), so `/status` shows three cron sources. Old events stay in `systemEvents` until the 30-day expiry. **Production check after deploy:** `/status` lists three cron jobs, and the `agents-tick` and `agents-reflect` workflows no longer appear as scheduled.

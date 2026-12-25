@@ -156,7 +156,6 @@ const CRON_SOURCES: Array<{ id: string; label: string }> = [
   { id: 'cron:status-check', label: 'Infrastructure probe' },
   { id: 'cron:evaluate-alerts', label: 'Alert evaluation' },
   { id: 'cron:index-corpus', label: 'Corpus indexing' },
-  { id: 'cron:agents-reflect', label: 'Agent reflection' },
 ];
 
 function worstOf(statuses: ComponentStatus[]): ComponentStatus {

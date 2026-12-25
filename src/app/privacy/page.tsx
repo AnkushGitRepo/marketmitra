@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       account. Your AI provider API key is encrypted at rest (AES-256-GCM) before storage and
       decrypted only server-side, only to make the request you asked for.</p>
       <p><strong>AI features (bring-your-own-key).</strong> When you use an AI insight, the Mitra
-      chat, research briefs, or multi-agent analysis, the relevant prompt — which may include your
+      chat, research briefs, or the Analyst Desk, the relevant prompt — which may include your
       portfolio holdings, a stock symbol, or your chat message — is sent to the AI provider
       <em> you configured</em> (Google Gemini, Anthropic, or OpenRouter) using <em>your own</em> API
       key. That provider processes the request under its own privacy policy; MarketMitra does not

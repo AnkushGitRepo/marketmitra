@@ -358,7 +358,7 @@ No pages appear in the openapi file (they are not APIs). The chat tools are not 
 
 ## 7. Data model
 
-Five collections, all keyed by `userId`, all listed in the account-erasure list (`src/lib/account/erasure.ts:47-52`). No index is created in code for any of them (V9).
+Five collections, all keyed by `userId`, all listed in the account-erasure list (`src/lib/account/erasure.ts:52-57`). No index is created in code for any of them (V9).
 
 | Collection | Holds | Written by | Read by |
 | --- | --- | --- | --- |
@@ -489,7 +489,7 @@ Every body and query is validated with Zod at the route, and the failure message
 ### 11.4 Ownership and privacy
 
 - Every store query filters by the server's user id: journal `store.ts:51-57`, memo lookup `memo/store.ts:48-51`, policy and acknowledgement `policy/store.ts`. The user id comes from the session, never from the request body (`src/lib/auth/privilegedModes.ts:4-6`).
-- Erasure lists all five collections (`erasure.ts:47-52`). Memo `sources` hold filing passages chosen for that user's memo, and erasure covers them. The cross-user path in the cron route (V1) is the only place one user's rows are read in another user's context.
+- Erasure lists all five collections (`erasure.ts:52-57`). Memo `sources` hold filing passages chosen for that user's memo, and erasure covers them. The cross-user path in the cron route (V1) is the only place one user's rows are read in another user's context.
 
 ## 12. Failure modes and degradation (and open questions)
 

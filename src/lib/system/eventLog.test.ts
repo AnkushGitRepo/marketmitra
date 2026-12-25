@@ -162,20 +162,20 @@ describe('listEventsForSourcesSince', () => {
     });
     await logEvent({
       level: 'info',
-      source: 'cron:agents-reflect',
+      source: 'cron:index-corpus',
       message: 'ok',
       durationMs: 120,
     });
     vi.useRealTimers();
 
     const rows = await listEventsForSourcesSince(
-      ['cron:status-check', 'cron:agents-reflect'],
+      ['cron:status-check', 'cron:index-corpus'],
       new Date('2026-12-01T00:00:00Z')
     );
 
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.source).sort()).toEqual([
-      'cron:agents-reflect',
+      'cron:index-corpus',
       'cron:status-check',
     ]);
     expect(JSON.stringify(rows)).not.toContain('secret-host');

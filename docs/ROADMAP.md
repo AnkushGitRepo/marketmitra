@@ -319,6 +319,8 @@ A **structured brief** (fixed markdown sections), **retrieval + synthesis only**
 
 ## Phase 11 — Multi-agent analytical briefings ✅ deployed
 
+_Removed in #777 ([ADR 0122](./decisions/0122-remove-multi-agent-runs.md)); the Analyst Desk replaces it. The record below is history._
+
 Scoped 2026-09-07 → [ADR 0021](./decisions/0021-phase-11-multi-agent-analysis.md) (accepted; runtime = **TS in the Next app**). Port the **analytical half** of TauricResearch/TradingAgents (Apache-2.0) — analyst team → bull/bear **debate** → synthesis — **as our own code, not a dependency**, and **stop before any trade decision** (no trader / risk-manager / position / simulated execution — the guardrail forbids it). Output: a debated briefing that may state which side of the debate is better-evidenced (a "direction"), never a recommendation/target, still ends "not investment advice." Full **reflection loop** in v1. Subject = one **stock** only (theme/portfolio/comparison stay Phase 10b's shallow tier).
 
 ### Part A — the pipeline (`src/lib/agents/`)

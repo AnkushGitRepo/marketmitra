@@ -1,7 +1,7 @@
 // Deterministic post-turn verifier for Mitra chat (#478, ADR 0089).
 // Runs in <1ms across all 11 AI providers with zero extra LLM calls.
 
-import { scanForTradeActions } from '@/lib/agents/tradeActionCheck';
+import { scanForTradeActions } from '@/lib/ai/tradeActionCheck';
 import { UNRESTRICTED_DISCLAIMER, type PromptMode } from '@/lib/ai/promptMode';
 import { splitFollowUps } from '@/lib/mitra-chat/followUps';
 import { ASK_USER_TOOL } from '@/lib/mitra-chat/askUser';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveInternalOrigin } from './internalOrigin';
 
 describe('resolveInternalOrigin', () => {
-  const evil = 'https://evil.example/api/agents/run';
+  const evil = 'https://evil.example/api/mitra/conversations';
 
   it('prefers the configured public app URL and ignores the request Host', () => {
     expect(resolveInternalOrigin({ NEXT_PUBLIC_APP_URL: 'https://app.example.com/', NODE_ENV: 'production' }, evil)).toBe(
@@ -19,7 +19,7 @@ describe('resolveInternalOrigin', () => {
     expect(resolveInternalOrigin({ NODE_ENV: 'production' }, evil)).toBe('http://127.0.0.1:3000');
   });
   it('uses the request origin only in development', () => {
-    expect(resolveInternalOrigin({ NODE_ENV: 'development' }, 'http://localhost:3000/api/agents/run')).toBe(
+    expect(resolveInternalOrigin({ NODE_ENV: 'development' }, 'http://localhost:3000/api/mitra/conversations')).toBe(
       'http://localhost:3000'
     );
   });

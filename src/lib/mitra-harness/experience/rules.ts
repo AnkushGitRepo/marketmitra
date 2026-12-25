@@ -2,7 +2,7 @@
 // contrastive experience rules (#480, ADR 0089 / ADR 0090).
 // No MongoDB imports here so unit tests run purely in-memory.
 
-import { scanForTradeActions } from '@/lib/agents/tradeActionCheck';
+import { scanForTradeActions } from '@/lib/ai/tradeActionCheck';
 import { untrusted } from '@/lib/ai/untrusted';
 import { looksSensitive, overlap } from '@/lib/mitra-chat/memory/rules';
 

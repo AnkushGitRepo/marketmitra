@@ -63,7 +63,6 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 | Prefix | Purpose |
 | --- | --- |
 | `advisor/*` | acknowledge, fit, journal, memo, overview, performance, plan, policy, review, screen |
-| `agents/*` | run, run/[id], tick (multi-agent analysis; no page button since #611, API only) |
 | `analysts/*` | analyst desk: list, [symbol] (also edits the analyst's memory, #612), chat (web search), dispatch, retry |
 | `ai/chat` | streaming AI chat |
 | `alerts`, `alerts/[id]` | alert CRUD |
@@ -86,7 +85,7 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 | `settings/*` | ai (+ test), email-alerts, export, guardrails, notifications (+ test), preferences, tokens |
 | `onboarding` | first-run wizard state: risk profile, completed / dismissed (ADR 0075) |
 | `system/*`, `status`, `version`, `changelog`, `github/repo` | status, logs, email diagnostics, version, changelog |
-| `cron/*` | scheduled jobs: advisor-review, agents-reflect, analyst-dispatch, evaluate-alerts, index-corpus, refresh-screener-quotes, status-check, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
+| `cron/*` | scheduled jobs: advisor-review, analyst-dispatch, evaluate-alerts, index-corpus, refresh-screener-quotes, status-check, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
 
 ## `src/lib/`
 
@@ -98,8 +97,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | Folder | What lives there |
 | --- | --- |
 | `advisor/` | Local-only Mitra Advisor (ADR 0035/0064). Sub-folders: `allocation`, `behaviour` (dip + trade checks), `diagnostics` (fit, stress, drawdown, deployment), `journal` (+ kill monitor, review job), `memo`, `performance` (paper), `policy`, `screen`; plus `guard.ts`, `flag.ts`, `pageGuard.ts`, `disclaimer.ts`, `chatTools.ts`. |
-| `agents/` | Multi-agent analysis: `orchestrator`, `runner`, `prompts`, `context`, `indicators`, `lessons`, `reflect`, `tradeActionCheck`, `store`, `types`. |
-| `ai/` | AI SDK layer (`ai/research/` = the research agent's web search and page-reading tools and the runner that uses them, #364, ADR 0081; `ai/research/providers/` = the provider chain behind `web_search` and `fetch_page`: `chain` (order, rests, daily cap, deadline), `classify` (quota vs rate limit vs bad key), `health` + `mongoHealthStore` (shared state), `tinyfish`/`tavily`/`firecrawl`/`langsearch` adapters, `hosts` (BSE/NSE never go to a provider), `index` (plain fetch first, notice when degraded), #607, ADR 0111): `providerCatalog` (the eleven providers and their model lists), `providerLogos` (Logo.dev domain map and publishable-token URL builder, #502), `modelList`/`pickerModels` (the live model list and picker grouping, #333), `keyVault` (`userAiKeys` encrypted multi-key vault, health/cooldown state, UTC counters, legacy migration, #493), `modelRouter` (`Auto` intent classifier, capability-aware model selection, `429`/auth key failover stream wrapper, #494), `providers`, `client`, `userAiConfig` (bring-your-own key), `prompts` (holds `GUARDRAIL`), `generate`/`structuredGenerate`, `stockBrief`/`structuredBrief`, `brief*`, `chatTools` (+ `askUserTool`, `a2uiTools`: tools that answer with an A2UI card, for Mitra chat and the Analyst Desk chat), `platformApi*`, `untrusted.ts` (prompt-injection fencing). |
+| `ai/` | AI SDK layer (`ai/research/` = the research agent's web search and page-reading tools and the runner that uses them, #364, ADR 0081; `ai/research/providers/` = the provider chain behind `web_search` and `fetch_page`: `chain` (order, rests, daily cap, deadline), `classify` (quota vs rate limit vs bad key), `health` + `mongoHealthStore` (shared state), `tinyfish`/`tavily`/`firecrawl`/`langsearch` adapters, `hosts` (BSE/NSE never go to a provider), `index` (plain fetch first, notice when degraded), #607, ADR 0111): `providerCatalog` (the eleven providers and their model lists), `providerLogos` (Logo.dev domain map and publishable-token URL builder, #502), `modelList`/`pickerModels` (the live model list and picker grouping, #333), `keyVault` (`userAiKeys` encrypted multi-key vault, health/cooldown state, UTC counters, legacy migration, #493), `modelRouter` (`Auto` intent classifier, capability-aware model selection, `429`/auth key failover stream wrapper, #494), `providers`, `client`, `userAiConfig` (bring-your-own key), `prompts` (holds `GUARDRAIL`), `tradeActionCheck` (scan for buy, sell or target wording), `generate`/`structuredGenerate`, `stockBrief`/`structuredBrief`, `brief*`, `chatTools` (+ `askUserTool`, `a2uiTools`: tools that answer with an A2UI card, for Mitra chat and the Analyst Desk chat), `platformApi*`, `untrusted.ts` (prompt-injection fencing). |
 | `commodities/` | Precious metals (ADR 0086): `view` (GST toggle, ETF sort), `convert` (parity price, duty constant), `rates` (view builder, ETF list), `getCommodities` (server fetch + cache). |
 | `bullion/` | Physical gold, silver and platinum (#454, ADR 0087): `schema`, `store` (`bullionEntries`), `value` (estimated valuation). |
 | `alerts/` | Alert evaluation: `evaluate`, `delivery` (claim, send, retry), `evaluators`, `guardrails`, `ipoAlerts`, `marketHours`, `mitraBounds`, `portfolioMetrics`, `portfolioRules` (user rules, #442), `rulesForm`. |
@@ -122,7 +120,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `portfolio/`, `portfolio-import/` | Portfolio metrics; file import (structured/unstructured extract, match, diff). |
 | `rag/` | Retrieval: `chunk`, `embed` (calls the data service `/embed`), `indexer`, `retrieve`, `userSync`, `pdfTextClient`. |
 | `scheduler/` | Local (self-host) schedules: `localSchedule`, `localAiSchedule`. |
-| `security/` | `cronAuth`, `csrf`, `outbound` (SSRF defence), `safeHref`, `secrets`. |
+| `security/` | `cronAuth`, `csrf`, `internalOrigin` (where the server calls its own API), `outbound` (SSRF defence), `safeHref`, `secrets`. |
 | `account/` | Account lifecycle (ADR 0097): `lifecycle` (pure states, 30-day date, request schema), `erasure` (the per-user collection registry and the erase), `service` (what each action does, in order), `lifecycleStore` (`accountLifecycle`), `deps` (Mongo, Clerk, event log). |
 | `cache/` | `dataCache`: cache tags for every data-service fetch, and the validated `symbol` / `tag` request for clearing them (ADR 0096). |
 | `system/` | `eventLog`, `health`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
@@ -155,7 +153,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 `ci.yml` (lint, typecheck, test, build, python) · `codeql.yml` · `dependency-review.yml` · `release.yml` ·
 `post-deploy-smoke.yml` · `wiki-sync.yml` · scheduled jobs that call the app/data service:
-`evaluate-alerts`, `agents-tick`, `agents-reflect`, `analyst-dispatch`, `status-check`, `stock-analysts`, `index-corpus`,
+`evaluate-alerts`, `analyst-dispatch`, `status-check`, `stock-analysts`, `index-corpus`,
 `refresh-ipos`, `refresh-funds`, `refresh-screener`, `refresh-screener-quotes`, `refresh-stock-sips`.
 
 ## Docs

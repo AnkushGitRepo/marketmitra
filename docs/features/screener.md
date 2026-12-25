@@ -41,7 +41,7 @@ Goals:
 Non-goals (as implemented today):
 
 - No per-user data. The screener has no saved screens and no per-user rows. The page itself sits behind sign-in in hosted mode (section 10).
-- No free-form query language, no OR across fields, no sector-pair query. Mitra runs one sector at a time (`prompts.ts:318`).
+- No free-form query language, no OR across fields, no sector-pair query. Mitra runs one sector at a time (`prompts.ts:305`).
 - No intraday prices. The price fields are a daily snapshot.
 - No investment advice. Every Mitra result carries `NOT_ADVICE` (`mcp/tools.ts:36`).
 - No plan or paid gating.

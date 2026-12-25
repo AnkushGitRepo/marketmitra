@@ -71,7 +71,7 @@ Write an ADR when a change affects the stack, data sources, security model, publ
 | 0018 | [AI Insights — Phase 8 scope, provider model, key handling, caching](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0018-ai-insights-scope.md) |
 | 0019 | [Phase 9 — API surface formalization, MCP server, rate limiting](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0019-phase-9-api-surface-mcp-rate-limiting.md) |
 | 0020 | [Phase 10 — AI chat + insights with retrieval (RAG)](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0020-phase-10-rag-chat.md) |
-| 0021 | [Phase 11 — multi-agent analytical briefings (TradingAgents-pattern, in-house)](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0021-phase-11-multi-agent-analysis.md) |
+| 0021 | [Phase 11 — multi-agent analytical briefings (TradingAgents-pattern, in-house)](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0021-phase-11-multi-agent-analysis.md) (superseded by 0122) |
 | 0022 | [Mitra page-aware navigation + file-based portfolio import](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0022-mitra-navigation-and-file-import.md) |
 | 0034 | [Mitra as a screening assistant](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0034-mitra-screener-assistant.md) |
 | 0035 | [Mitra Advisor](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0035-mitra-advisor.md) |

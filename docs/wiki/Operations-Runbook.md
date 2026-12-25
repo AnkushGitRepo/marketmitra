@@ -9,8 +9,6 @@ All jobs run as **GitHub Actions** (times are UTC; GitHub only runs `schedule:` 
 | Workflow | Schedule | What it does | Needs |
 | --- | --- | --- | --- |
 | `evaluate-alerts` | every 10 min, 03:00–10:59, Mon–Fri | Evaluates every active alert against live prices and delivers notifications | `CRON_SECRET` |
-| `agents-tick` | every 5 min | Advances queued multi-agent analysis runs | `CRON_SECRET` |
-| `agents-reflect` | daily 02:40 | The daily reflection pass over past analyses | `CRON_SECRET` |
 | `index-corpus` | every 2 hours | Re-indexes news into the retrieval corpus (re-embeds only changed items) | `CRON_SECRET` |
 | `refresh-ipos` | every 2 hours, 03:00–15:00 | Scrapes the IPO calendar, subscription and GMP into the data service | `IPO_INGEST_TOKEN` |
 | `refresh-screener-quotes` | weekdays 11:00 | Daily Yahoo quotes → market cap, price, P/E, P/B, yield for **all** listed companies | `CRON_SECRET` (+ `SCREENER_INGEST_TOKEN` on the app) |

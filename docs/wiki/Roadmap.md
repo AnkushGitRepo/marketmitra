@@ -6,7 +6,7 @@ All the originally planned phases are built and live. This page lists what's ope
 
 ## Shipped
 
-Dashboard and portfolio · stock detail pages · alerts (including stop-loss guards) · news feed · IPO tracker · AI insights and the Mitra chat · retrieval over news and filings · research briefs · multi-agent analysis · API explorer and MCP server · rate limiting · system status and event log · wishlists and per-user notification channels · chart workspace · the screener (hybrid daily-prices-plus-incremental-fundamentals refresh, pagination, CSV export, quick screens) · ranked company search · Mitra screening.
+Dashboard and portfolio · stock detail pages · alerts (including stop-loss guards) · news feed · IPO tracker · AI insights and the Mitra chat · retrieval over news and filings · research briefs · Analyst Desk · API explorer and MCP server · rate limiting · system status and event log · wishlists and per-user notification channels · chart workspace · the screener (hybrid daily-prices-plus-incremental-fundamentals refresh, pagination, CSV export, quick screens) · ranked company search · Mitra screening.
 
 ## Open — operations
 

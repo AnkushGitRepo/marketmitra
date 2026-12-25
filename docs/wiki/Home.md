@@ -35,7 +35,7 @@
 - **Alerts** — price, %-move, 52-week, portfolio-P&L and IPO triggers, delivered in-app, by webhook and by email; plus protective stop-loss alerts.
 - **News & IPOs** — a free-RSS markets feed with sentiment tags, and an IPO calendar with subscription data and grey-market premium (clearly labelled as an unofficial estimate).
 - **Mitra** — a chat assistant (bring your own AI key) that can look things up, open pages, run screens for you and manage alerts — within strict limits. See [Mitra Assistant](Mitra-Assistant).
-- **Research & multi-agent briefings** — structured research briefs, and four analyst agents plus a bull/bear debate that end in a balanced briefing. They **never** recommend a trade.
+- **Research & Analyst Desk** — structured research briefs, and an analyst for every holding with a dossier, a journal and a morning brief.
 - **An API for agents** — every feature has a documented endpoint, plus an MCP server at `/api/mcp`.
 
 ## Two ways to run it

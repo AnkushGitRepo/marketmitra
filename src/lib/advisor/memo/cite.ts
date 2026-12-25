@@ -1,4 +1,4 @@
-import { scanForTradeActions } from '@/lib/agents/tradeActionCheck';
+import { scanForTradeActions } from '@/lib/ai/tradeActionCheck';
 import {
   KILL_METRIC_RANGE,
   memoSchema,

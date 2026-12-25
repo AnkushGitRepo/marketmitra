@@ -2201,140 +2201,6 @@
         }
       }
     },
-    "/api/agents/run": {
-      "post": {
-        "tags": [
-          "AI"
-        ],
-        "summary": "Start a multi-agent analysis run (Phase 11)",
-        "description": "Kicks off an async, checkpointed run over one stock: analyst team → bull/bear debate → synthesis (ADR 0021). ~15–20 LLM calls on the caller's own key over a few minutes. Returns immediately with a run id to poll. One run in flight per user. No trade decision is ever produced — the output is a debated analytical briefing.",
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "symbol"
-                ],
-                "properties": {
-                  "symbol": {
-                    "type": "string"
-                  }
-                }
-              },
-              "example": {
-                "symbol": "RELIANCE"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "{ id } — poll GET /api/agents/run/{id}."
-          },
-          "400": {
-            "description": "no_ai_key."
-          },
-          "401": {
-            "description": "Not authenticated."
-          },
-          "409": {
-            "description": "A run is already in progress for this user."
-          },
-          "422": {
-            "description": "Invalid symbol."
-          },
-          "429": {
-            "description": "Rate limited."
-          },
-          "502": {
-            "description": "Symbol did not resolve."
-          }
-        }
-      }
-    },
-    "/api/agents/run/{id}": {
-      "get": {
-        "tags": [
-          "AI"
-        ],
-        "summary": "Poll a multi-agent run",
-        "security": [
-          {
-            "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "{ status, phase, briefing?, error?, ... } — owner-scoped."
-          },
-          "401": {
-            "description": "Not authenticated."
-          },
-          "404": {
-            "description": "Not found / not owned."
-          }
-        }
-      }
-    },
-    "/api/agents/tick": {
-      "post": {
-        "tags": [
-          "System"
-        ],
-        "summary": "Advance one phase of one agent run",
-        "description": "Machine-to-machine. Bearer CRON_SECRET (dev-open, prod-503). Claims the oldest resumable run (or `?id=`), runs one phase, persists, and re-invokes itself until done. `.github/workflows/agents-tick.yml` calls it every 5 min as a safety net for dropped self-calls.",
-        "security": [
-          {
-            "cronBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Target one run instead of the sweep."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "{ picked, id?, phase?, status?, done? }"
-          },
-          "401": {
-            "description": "Bad / missing bearer."
-          },
-          "503": {
-            "description": "CRON_SECRET not set (production)."
-          }
-        }
-      }
-    },
     "/api/ai/chat": {
       "post": {
         "tags": [
@@ -2521,31 +2387,6 @@
         "responses": {
           "200": {
             "description": "{ ran, fired, skippedNoData, errors, ... }"
-          },
-          "401": {
-            "description": "Bad / missing bearer."
-          },
-          "503": {
-            "description": "CRON_SECRET not set (production)."
-          }
-        }
-      }
-    },
-    "/api/cron/agents-reflect": {
-      "post": {
-        "tags": [
-          "System"
-        ],
-        "summary": "Reflect on finished agent runs (Phase 11 Part C)",
-        "description": "Machine-to-machine. Bearer CRON_SECRET (dev-open, prod-503). For each `done` multi-agent run older than the reflection horizon (~21 days) with no reflection, writes a hindsight 'lessons' note comparing the debate's key claims to the stock's actual move, and prunes runs older than 120 days. `.github/workflows/agents-reflect.yml` calls it daily. Lessons are per-user and feed future runs.",
-        "security": [
-          {
-            "cronBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "{ considered, written, skipped, error, pruned, errors }"
           },
           "401": {
             "description": "Bad / missing bearer."
@@ -3489,7 +3330,7 @@
           "System"
         ],
         "summary": "List recent system event-log entries",
-        "description": "Session-scoped (signed-in users only). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (evaluate-alerts, index-corpus, agents-reflect).",
+        "description": "Session-scoped (signed-in users only). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (status-check, evaluate-alerts, index-corpus).",
         "security": [
           {
             "cookieAuth": []
