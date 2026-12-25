@@ -1,7 +1,8 @@
 import { realDeps } from '@/lib/analysts/deps';
 import { heartbeat, initiate } from '@/lib/analysts/engine';
-import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
-import { deferAnalyst, ensureAnalystIndexes, listDueForHeartbeat, listHoldingPairs, listInitializing, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
+import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
+import { isHeartbeatDue } from '@/lib/analysts/caps';
+import { deferAnalyst, ensureAnalystIndexes, getAnalyst, listDueForHeartbeat, listHoldingPairs, listInitializing, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
 import { MAX_HEARTBEATS, MAX_INITIATIONS, SWEEP_CHECK_DEADLINE_MS } from '@/lib/analysts/sweepLimits';
 import { getPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
@@ -64,9 +65,13 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
       await deferAnalyst(a.userId, a.symbol, now).catch(() => undefined);
       continue;
     }
-    if (!tryClaimInitiate(a.userId, a.symbol)) continue;
+    const release = await tryClaimAnalyst(a.userId, a.symbol).catch(() => null);
+    if (!release) continue;
     try {
-      const r = await initiate(a, deps);
+      // The list may be minutes old: another run may have built this one, or the user paused or removed it.
+      const fresh = await getAnalyst(a.userId, a.symbol);
+      if (!fresh || fresh.dossier || fresh.status !== 'initializing') continue;
+      const r = await initiate(fresh, deps);
       if (r === 'initiated') counts.initiated += 1;
       else if (r === 'deferred') {
         counts.deferred += 1;
@@ -78,7 +83,7 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
       failures.push(`${a.symbol}: ${err instanceof Error ? err.message : 'failed'}`);
       await markFailure(a.userId, a.symbol).catch(() => undefined);
     } finally {
-      releaseInitiate(a.userId, a.symbol);
+      await release();
     }
   }
 
@@ -89,14 +94,20 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
       counts.skippedOff += 1;
       continue;
     }
+    const release = await tryClaimAnalyst(a.userId, a.symbol).catch(() => null);
+    if (!release) continue;
     try {
-      const r = await heartbeat(a, deps);
+      const fresh = await getAnalyst(a.userId, a.symbol);
+      if (!fresh || fresh.status !== 'active' || !isHeartbeatDue(fresh.lastCheckedAt, now)) continue;
+      const r = await heartbeat(fresh, deps);
       counts.checked += 1;
       if (r === 'journaled') counts.journaled += 1;
       else if (r === 'quiet') counts.quiet += 1;
     } catch (err) {
       counts.errors += 1;
       failures.push(`${a.symbol}: ${err instanceof Error ? err.message : 'failed'}`);
+    } finally {
+      await release();
     }
   }
 

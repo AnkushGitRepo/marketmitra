@@ -28,6 +28,8 @@ interface AnalystDoc {
   retryCount?: number;
   /** When the sweep last tried a check, whether or not it finished, so one that keeps failing cannot hold the front of the queue (#747). */
   attemptedAt?: Date | null;
+  /** While in the future, one run holds this analyst (#748). */
+  leaseUntil?: Date | null;
 }
 
 interface JournalDoc extends Omit<JournalEntry, 'id' | 'ts'> {
@@ -196,6 +198,23 @@ export async function saveDossier(userId: string, symbol: string, dossier: Dossi
 /** Puts a waiting analyst at the back of the dossier queue, so one that cannot be built yet (no key, cap reached, switched off) does not block the ones behind it. */
 export async function deferAnalyst(userId: string, symbol: string, now: Date = new Date()): Promise<void> {
   await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { updatedAt: now } });
+}
+
+/** Longer than any route that runs an analyst may live (300 s), so a live run never loses its claim. */
+export const LEASE_MS = 6 * 60_000;
+
+/** Claims the analyst in one atomic update. The lease's end, to release it with, or null when another run holds it. */
+export async function claimAnalyst(userId: string, symbol: string, now: Date): Promise<Date | null> {
+  const until = new Date(now.getTime() + LEASE_MS);
+  const res = await (await analysts()).updateOne(
+    { userId, symbol: symbol.toUpperCase(), $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }] },
+    { $set: { leaseUntil: until } }
+  );
+  return res.modifiedCount === 1 ? until : null;
+}
+
+export async function releaseAnalyst(userId: string, symbol: string, until: Date): Promise<void> {
+  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase(), leaseUntil: until }, { $set: { leaseUntil: null } });
 }
 
 /** Records that a check was tried, so one that never completes (no data, an error, switched off) moves behind the others. */

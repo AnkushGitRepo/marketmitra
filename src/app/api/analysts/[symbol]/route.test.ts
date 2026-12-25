@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
 
-const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
+const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
 
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
+vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: async () => (state.held ? null : async () => void state.released++) }));
 vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({}) }));
 vi.mock('@/lib/analysts/engine', () => ({ initiate: async () => (state.builds++, state.initiated) }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => state.userId }));
@@ -20,7 +20,8 @@ const post = (body: unknown) => (POST as (r: Request, c: { params: Promise<{ sym
 const patch = (body: unknown) => PATCH(new Request('http://x', { method: 'PATCH', body: JSON.stringify(body) }), { params: Promise.resolve({ symbol: 'acc' }) });
 
 beforeEach(() => {
-  releaseInitiate('u1', 'ACC');
+  state.held = false;
+  state.released = 0;
   state.userId = 'u1';
   state.criteria = [{ id: 'roce' }];
   state.calls = [];
@@ -76,11 +77,10 @@ describe('POST /api/analysts/[symbol] - Analyze now and Retry', () => {
     expect(state.builds).toBe(1);
   });
   it('does not start a second build while one is already running', async () => {
-    expect(tryClaimInitiate('u1', 'ACC')).toBe(true);
+    state.held = true;
     const res = await post({ action: 'analyze' });
     expect(res.status).toBe(409);
     expect(state.builds).toBe(0);
-    releaseInitiate('u1', 'ACC');
   });
   it('refuses to rebuild a finished dossier and does not build an unknown stock', async () => {
     state.analyst = { symbol: 'ACC', dossier: {} };

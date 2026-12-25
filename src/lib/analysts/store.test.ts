@@ -2,7 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Doc = Record<string, unknown> & { _id: { toString: () => string } };
 const tables: Record<string, Doc[]> = {};
-const match = (d: Doc, f: Record<string, unknown>) => Object.entries(f).every(([k, v]) => (k === '_id' ? String(d._id) === String(v) : d[k] === v));
+const matchValue = (actual: unknown, v: unknown): boolean => {
+  if (v === null) return actual === null || actual === undefined;
+  if (v && typeof v === 'object' && '$lte' in v) return actual instanceof Date && actual.getTime() <= (v.$lte as Date).getTime();
+  return actual instanceof Date && v instanceof Date ? actual.getTime() === v.getTime() : actual === v;
+};
+const match = (d: Doc, f: Record<string, unknown>): boolean =>
+  Object.entries(f).every(([k, v]) => {
+    if (k === '$or') return (v as Record<string, unknown>[]).some((alt) => match(d, alt));
+    return k === '_id' ? String(d._id) === String(v) : matchValue(d[k], v);
+  });
 
 const col = (name: string) => ({
   createIndexes: vi.fn(async () => undefined),
@@ -211,5 +220,17 @@ describe('queue fairness and guards (#747)', () => {
     await store.saveDossier('u1', 'ACC', dossier, watch, NOW);
     expect(await store.markFailure('u1', 'ACC', NOW)).toBe('active');
     expect((await store.getAnalyst('u1', 'ACC'))?.status).toBe('active');
+  });
+});
+
+describe('claimAnalyst (#748)', () => {
+  it('gives one claim at a time, and a new one once it is released or has run out', async () => {
+    await store.spawnAnalyst('u1', 'ACC', 'holding', NOW);
+    const first = await store.claimAnalyst('u1', 'acc', NOW);
+    expect(first).not.toBeNull();
+    expect(await store.claimAnalyst('u1', 'ACC', NOW)).toBeNull();
+    await store.releaseAnalyst('u1', 'ACC', first!);
+    expect(await store.claimAnalyst('u1', 'ACC', NOW)).not.toBeNull();
+    expect(await store.claimAnalyst('u1', 'ACC', new Date(NOW.getTime() + store.LEASE_MS))).not.toBeNull();
   });
 });
