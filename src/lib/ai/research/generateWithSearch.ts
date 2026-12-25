@@ -100,7 +100,7 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
       const searched = mode === 'keyless' ? [...ours()] : [...providerSearches(result.steps), ...groundingQueries(result.providerMetadata)];
       return { ok: true, text, model, mode, searched, sources: uniqueSources(result.sources ?? []) };
     } catch (err) {
-      return { ok: false, error: normalizeAiError(err) };
+      return { ok: false, error: normalizeAiError(err, config.apiKey) };
     }
   };
 

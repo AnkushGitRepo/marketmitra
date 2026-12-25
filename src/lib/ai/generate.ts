@@ -74,7 +74,7 @@ export async function generateInsightText(
     return { ok: true, text: clean, model: config.model?.trim() || `${config.provider} (default)`, finishReason };
   } catch (err) {
     logFailure('generation failed', err);
-    return { ok: false, error: normalizeAiError(err) };
+    return { ok: false, error: normalizeAiError(err, config.apiKey) };
   }
 }
 
@@ -117,7 +117,7 @@ export async function generateInsightObject<S extends z.ZodTypeAny>(
       }
     }
     logFailure('structured generation failed', err);
-    return { ok: false, error: normalizeAiError(err) };
+    return { ok: false, error: normalizeAiError(err, config.apiKey) };
   }
 }
 
@@ -234,7 +234,7 @@ export async function validateAiKey(config: AiConfig): Promise<GenerateError | {
     return { ok: true };
   } catch (err) {
     logFailure('key validation failed', err);
-    return { ok: false, error: normalizeAiError(err) };
+    return { ok: false, error: normalizeAiError(err, config.apiKey) };
   }
 }
 
@@ -252,11 +252,13 @@ function extractMessage(err: unknown): string {
   push(e.data);
   if (typeof e.statusCode === 'number') parts.push(`HTTP ${e.statusCode}`);
   if (e.cause && typeof e.cause === 'object') push((e.cause as Record<string, unknown>).message);
-  return parts.join(' | ').slice(0, 500);
+  return parts.join(' | ');
 }
 
-export function normalizeAiError(err: unknown): string {
-  const msg = extractMessage(err);
+/** A message for the user. `apiKey`, when given, is removed from the provider's own text before it is shortened. */
+export function normalizeAiError(err: unknown, apiKey?: string): string {
+  const raw = extractMessage(err);
+  const msg = (apiKey ? raw.split(apiKey).join('[key]') : raw).slice(0, 500);
   let base: string;
   if (/api[_ ]?key|unauthor|401|permission|invalid.*credential|api key not valid/i.test(msg)) {
     base = 'That API key was rejected by the provider. Check the key and that it matches the selected provider.';
