@@ -18,8 +18,9 @@ export function istToday(now: Date = new Date()): string {
 }
 
 function crossesGmp(ipo: Ipo, pct: number | undefined, abs: number | undefined): boolean {
-  if (pct !== undefined && ipo.gmp_pct !== null) return Math.abs(ipo.gmp_pct) >= pct;
-  if (abs !== undefined && ipo.gmp !== null) return Math.abs(ipo.gmp) >= abs;
+  // Signed on purpose: a discount is not a premium, however large.
+  if (pct !== undefined && ipo.gmp_pct !== null) return ipo.gmp_pct >= pct;
+  if (abs !== undefined && ipo.gmp !== null) return ipo.gmp >= abs;
   return false;
 }
 
