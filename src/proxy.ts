@@ -77,13 +77,6 @@ const hostedProxy = clerkMiddleware(async (auth, req) => {
     return res;
   }
 
-  // Their handlers limit per user, and finding the user of a token is a database lookup: guard by IP first
-  // here too, so made-up tokens are not a free path to the database (#670, #726).
-  if (isRateLimitExempt(req) && patDecision(req).kind === 'allow') {
-    const ipResult = await checkRateLimit(req, 'default', { userId: null, ipAtAuthedRate: true });
-    if (!ipResult.ok) return rateLimitResponse(ipResult);
-  }
-
   // The rate-limit-exempt API routes (AI among them) still follow the paused rule.
   const refused = await pausedRefusal(req, async () => (await auth()).userId);
   if (refused) return refused;
@@ -135,7 +128,7 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
   if (!isHosted()) {
     return NextResponse.next();
   }
-  // Personal access tokens (ADR 0053): cheap scope / path gate here; the database check is in getCurrentUserId.
+  // Personal access tokens (ADR 0119): default deny by method and path here; the database check is in getCurrentUserId.
   const pat = patDecision(req);
   if (pat.kind === 'deny') {
     return NextResponse.json({ success: false, error: pat.error }, { status: pat.status });

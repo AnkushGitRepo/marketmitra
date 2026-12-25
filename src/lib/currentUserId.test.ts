@@ -37,9 +37,16 @@ describe('getCurrentUserId', () => {
     expect(await getCurrentUserId()).toBe('user_clerk');
   });
 
-  it('resolves a live token to its owner', async () => {
+  it('resolves a live token to its owner on a handler that opts in', async () => {
     withHeader(`Bearer ${PAT}`);
-    expect(await getCurrentUserId()).toBe('user_a');
+    expect(await getCurrentUserId({ allowPat: true })).toBe('user_a');
+  });
+
+  it('refuses a token by default, so a new route or method is closed until it opts in', async () => {
+    withHeader(`Bearer ${PAT}`);
+    expect(await getCurrentUserId()).toBeNull();
+    expect(resolveToken).not.toHaveBeenCalled();
+    expect(clerkAuth).not.toHaveBeenCalled();
   });
 
   it('refuses a token on routes that opt out, before even looking it up', async () => {
@@ -51,14 +58,14 @@ describe('getCurrentUserId', () => {
   it('refuses an unknown token and never falls through to the browser session', async () => {
     withHeader(`Bearer ${PAT}`);
     resolveToken.mockResolvedValue(null);
-    expect(await getCurrentUserId()).toBeNull();
+    expect(await getCurrentUserId({ allowPat: true })).toBeNull();
     expect(clerkAuth).not.toHaveBeenCalled();
   });
 
   it('stops a deactivated or pending-deletion user\'s token from working (#535)', async () => {
     withHeader(`Bearer ${PAT}`);
     isUserPaused.mockResolvedValue(true);
-    expect(await getCurrentUserId()).toBeNull();
+    expect(await getCurrentUserId({ allowPat: true })).toBeNull();
     expect(isUserPaused).toHaveBeenCalledWith('user_a');
   });
 

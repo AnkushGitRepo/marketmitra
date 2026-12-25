@@ -13,7 +13,7 @@ const AMOUNT = z.coerce.number().finite().min(-MAX_BOOKED).max(MAX_BOOKED).optio
 const querySchema = z.object({ bookedShort: AMOUNT, bookedLong: AMOUNT });
 
 export async function GET(request: Request) {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   const params = new URL(request.url).searchParams;
   const parsed = querySchema.safeParse({

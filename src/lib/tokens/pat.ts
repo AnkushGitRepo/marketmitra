@@ -1,9 +1,11 @@
-// Personal access tokens (ADR 0053): pure logic only — format, hashing, scope and path policy.
+// Personal access tokens (ADR 0053, 0119): pure logic only — format, hashing and the proxy's decision.
 // Storage is in ./store.ts; the request-time wiring is in src/proxy.ts and src/lib/currentUserId.ts.
 
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { isPatReadRoute } from './patPolicy';
 
+/** `write` is no longer issued (ADR 0119). Tokens made before keep their `mm_pat_w_` prefix and behave as `read`. */
 export type TokenScope = 'read' | 'write';
 export type ExpiryChoice = 'never' | '30d' | '90d' | '365d';
 
@@ -27,13 +29,6 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-/** The scope is part of the hashed token, so it cannot be flipped without changing the hash. */
-export function scopeOf(token: string): TokenScope | null {
-  const m = TOKEN_RE.exec(token);
-  if (!m) return null;
-  return m[1] === 'r' ? 'read' : 'write';
-}
-
 /** A well-formed PAT from an `Authorization: Bearer …` header, else null. */
 export function parseBearer(header: string | null): string | null {
   if (!header) return null;
@@ -41,14 +36,6 @@ export function parseBearer(header: string | null): string | null {
   if (!m) return null;
   return TOKEN_RE.test(m[1]) ? m[1] : null;
 }
-
-export function scopeAllows(scope: TokenScope, method: string): boolean {
-  if (scope === 'write') return true;
-  return method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
-}
-
-export { isPatBlockedPath } from './patPolicy';
-import { isPatBlockedPath } from './patPolicy';
 
 export function expiryFor(choice: ExpiryChoice, now: Date): Date | null {
   if (choice === 'never') return null;
@@ -62,7 +49,7 @@ export function isUsable(t: { revokedAt: Date | null; expiresAt: Date | null }, 
 
 export const createTokenSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  scope: z.enum(['read', 'write']),
+  scope: z.literal('read', { message: 'Access tokens are read-only' }).default('read'),
   expiry: z.enum(['never', '30d', '90d', '365d']).default('90d'),
 });
 export type CreateTokenInput = z.infer<typeof createTokenSchema>;
@@ -79,12 +66,8 @@ export function checkPatRequest(req: { method: string; path: string; authorizati
   if (!req.path.startsWith('/api/')) {
     return { kind: 'deny', status: 403, error: 'Access tokens only work on /api endpoints' };
   }
-  if (isPatBlockedPath(req.path)) {
-    return { kind: 'deny', status: 403, error: 'This endpoint is not available to access tokens' };
-  }
-  const scope = scopeOf(token);
-  if (!scope || !scopeAllows(scope, req.method)) {
-    return { kind: 'deny', status: 403, error: 'This token is read-only' };
+  if (!isPatReadRoute(req.method, req.path)) {
+    return { kind: 'deny', status: 403, error: 'This endpoint is not available to access tokens, which can only read a listed set of data routes' };
   }
   return { kind: 'allow', rateKey: `pat:${hashToken(token).slice(0, 16)}` };
 }

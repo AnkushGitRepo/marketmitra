@@ -143,6 +143,14 @@ describe('listTokens', () => {
   });
 });
 
+describe('a token stored as write before ADR 0119', () => {
+  it('is listed as read', async () => {
+    await createToken('u1', input(), NOW);
+    store[0].scope = 'write';
+    expect((await listTokens('u1', NOW))[0].scope).toBe('read');
+  });
+});
+
 describe('revokeToken', () => {
   it('revokes the caller\'s own token only', async () => {
     const { view } = await createToken('u1', input(), NOW);
@@ -157,9 +165,9 @@ describe('revokeToken', () => {
 });
 
 describe('resolveToken', () => {
-  it('resolves a live token to its owner and scope', async () => {
-    const { token } = await createToken('u1', { ...input(), scope: 'write' }, NOW);
-    expect(await resolveToken(token, NOW)).toMatchObject({ userId: 'u1', scope: 'write' });
+  it('resolves a live token to its owner', async () => {
+    const { token } = await createToken('u1', input(), NOW);
+    expect(await resolveToken(token, NOW)).toMatchObject({ userId: 'u1' });
   });
   it('rejects unknown, revoked and expired tokens', async () => {
     const { token, view } = await createToken('u1', { ...input(), expiry: '30d' }, NOW);

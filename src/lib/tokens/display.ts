@@ -1,6 +1,5 @@
 // Plain-words labels for the token list in Settings.
 
-import type { TokenScope } from './pat';
 import type { TokenStatus } from './store';
 
 const DAY_MS = 86_400_000;
@@ -18,8 +17,4 @@ export function expiryLabel(t: { expiresAt: Date | null; status: TokenStatus }, 
 
 export function lastUsedLabel(lastUsedAt: Date | null): string {
   return lastUsedAt ? `Last used ${day(lastUsedAt)}` : 'Never used';
-}
-
-export function scopeLabel(scope: TokenScope): string {
-  return scope === 'read' ? 'Read only' : 'Read & write';
 }

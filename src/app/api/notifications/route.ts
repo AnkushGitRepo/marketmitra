@@ -3,7 +3,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { listNotifications } from '@/lib/notifications/store';
 
 export async function GET(request: Request) {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

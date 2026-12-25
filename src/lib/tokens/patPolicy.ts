@@ -1,31 +1,71 @@
-// The path policy for personal access tokens (ADR 0053), kept free of Node-only imports so the API
-// reference page can use the same rule to decide which code samples may show a token.
+// What a personal access token may reach (ADR 0119), kept free of Node-only imports so the API reference page can
+// use the same rule to decide which code samples may show a token.
+//
+// Default deny: a token can only GET the routes listed here. A new route is closed until it is added to one of these
+// lists and, for a user's own data, its GET handler passes `getCurrentUserId({ allowPat: true })` (a test keeps the
+// three places in step).
 
-/** Never reachable with a token, whatever its scope. Mirrors Mitra's deny-list (ADR 0036) plus token management. */
-export const PAT_BLOCKED_PREFIXES: readonly string[] = [
-  '/api/settings', // stored AI key, channels, token management, account deletion, data export
-  '/api/cron',
-  '/api/advisor',
-  '/api/system', // operator routes only: logs, users, costs, email tests, cache clearing (#523); a token has no business here
-];
+/** The token owner's own data. */
+export const PAT_SESSION_ROUTES = [
+  '/api/holdings',
+  '/api/watchlists',
+  '/api/wishlists',
+  '/api/alerts',
+  '/api/notes',
+  '/api/notifications',
+  '/api/tax',
+  '/api/cash',
+  '/api/bullion',
+  '/api/journal',
+  '/api/conviction',
+  '/api/what-if/scenarios',
+] as const;
 
-/** Lower-cased, decoded, de-duplicated slashes, no trailing slash; null when it cannot be read safely. */
-function normalizePath(path: string): string | null {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    return null;
-  }
-  // A '%' left after one decode means double encoding; refuse rather than guess.
-  if (decoded.includes('%')) return null;
-  const collapsed = decoded.toLowerCase().replace(/\/{2,}/g, '/');
-  return collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed;
-}
+/** Public market and product data: listed so a script that sends its token on every call still works. */
+export const PAT_PUBLIC_ROUTES = [
+  '/api/search',
+  '/api/search/universe',
+  '/api/stock/{ticker}',
+  '/api/stock/{ticker}/prices',
+  '/api/stock/{ticker}/candles',
+  '/api/stock/{ticker}/live',
+  '/api/stock/{ticker}/sip-history',
+  '/api/news',
+  '/api/screener',
+  '/api/screener/sip',
+  '/api/screener/facets',
+  '/api/screener/export',
+  '/api/funds',
+  '/api/funds/export',
+  '/api/funds/facets',
+  '/api/funds/compare',
+  '/api/funds/{code}',
+  '/api/funds/{code}/nav',
+  '/api/funds/{code}/peers',
+  '/api/markets/overview',
+  '/api/commodities',
+  '/api/research/themes',
+  '/api/status',
+  '/api/version',
+  '/api/changelog',
+] as const;
 
-/** Fails closed: a path that cannot be normalised is treated as blocked. */
-export function isPatBlockedPath(path: string): boolean {
-  const p = normalizePath(path);
-  if (p === null) return true;
-  return PAT_BLOCKED_PREFIXES.some((b) => p === b || p.startsWith(`${b}/`));
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+const ROUTES: readonly (readonly string[])[] = [...PAT_SESSION_ROUTES, ...PAT_PUBLIC_ROUTES].map((r) => r.split('/'));
+
+/** A path value for a `{param}`. Dot segments are refused, raw or encoded, so a match cannot mean another route. */
+const isValue = (segment: string): boolean => segment !== '' && !/^(\.|%2e){1,2}$/i.test(segment);
+
+/**
+ * Matches the raw path, without decoding, lower-casing or collapsing anything: a spelling that would need
+ * interpreting does not match, and so is refused.
+ */
+export function isPatReadRoute(method: string, path: string): boolean {
+  if (!READ_METHODS.has(method)) return false;
+  const segments = path.replace(/\/$/, '').split('/');
+  return ROUTES.some(
+    (route) =>
+      route.length === segments.length &&
+      route.every((part, i) => (part.startsWith('{') ? isValue(segments[i]) : part === segments[i]))
+  );
 }

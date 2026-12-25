@@ -19,7 +19,7 @@ const AUTH_MODES: Array<{ title: string; who: string; how: string }> = [
   {
     title: 'Personal access tokens',
     who: 'Your own scripts, bots and cron jobs (hosted mode)',
-    how: 'Authorization: Bearer <token>. Create one in Settings > Account; read-only or read & write. Not accepted on /api/settings, cron, advisor or logs.',
+    how: 'Authorization: Bearer <token>. Create one in Settings > Account. Read-only: GET on listed data routes only, never AI, Mitra, Advisor, Settings or any write.',
   },
 ];
 

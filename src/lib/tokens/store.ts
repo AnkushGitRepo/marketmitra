@@ -35,7 +35,7 @@ interface TokenDoc {
 export interface TokenView {
   id: string;
   name: string;
-  scope: TokenScope;
+  scope: 'read';
   prefix: string;
   createdAt: Date;
   expiresAt: Date | null;
@@ -87,7 +87,8 @@ function toView(doc: TokenDoc, now: Date): TokenView {
   return {
     id: doc._id.toString(),
     name: doc.name,
-    scope: doc.scope,
+    // Tokens issued as `write` before ADR 0119 behave as read, so that is what they are shown as.
+    scope: 'read',
     prefix: doc.prefix,
     createdAt: doc.createdAt,
     expiresAt: doc.expiresAt,
@@ -148,11 +149,11 @@ export async function revokeToken(userId: string, id: string, now: Date = new Da
   return true;
 }
 
-/** The owner and scope of a live token, or null for unknown / revoked / expired. */
+/** The owner of a live token, or null for unknown / revoked / expired. */
 export async function resolveToken(
   token: string,
   now: Date = new Date()
-): Promise<{ id: string; userId: string; scope: TokenScope } | null> {
+): Promise<{ id: string; userId: string } | null> {
   await ensureIndexesOnce(); // the unique hash index must exist for this lookup, not only after a token was created
   const col = await collection();
   const doc = await col.findOne({ hash: hashToken(token) });
@@ -161,5 +162,5 @@ export async function resolveToken(
     // Best effort: failing to record last use must never fail the request.
     await col.updateOne({ _id: doc._id }, { $set: { lastUsedAt: now } }).catch(() => undefined);
   }
-  return { id: doc._id.toString(), userId: doc.userId, scope: doc.scope };
+  return { id: doc._id.toString(), userId: doc.userId };
 }

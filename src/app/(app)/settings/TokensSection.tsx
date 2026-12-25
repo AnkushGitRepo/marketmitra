@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { expiryLabel, lastUsedLabel, scopeLabel } from '@/lib/tokens/display';
-import type { ExpiryChoice, TokenScope } from '@/lib/tokens/pat';
+import { expiryLabel, lastUsedLabel } from '@/lib/tokens/display';
+import type { ExpiryChoice } from '@/lib/tokens/pat';
 import styles from './Settings.module.css';
 import tokenStyles from './TokensSection.module.css';
 
 interface TokenRow {
   id: string;
   name: string;
-  scope: TokenScope;
   prefix: string;
   createdAt: string;
   expiresAt: string | null;
@@ -36,7 +35,6 @@ const asDate = (s: string | null) => (s ? new Date(s) : null);
 export function TokensSection() {
   const [tokens, setTokens] = useState<TokenRow[] | null>(null);
   const [name, setName] = useState('');
-  const [scope, setScope] = useState<TokenScope>('read');
   const [expiry, setExpiry] = useState<ExpiryChoice>('90d');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +68,7 @@ export function TokensSection() {
       const res = await fetch('/api/settings/tokens', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, scope, expiry }),
+        body: JSON.stringify({ name, expiry }),
       });
       const json = (await res.json()) as { success: boolean; data?: { token: string; name: string }; error?: string };
       if (!res.ok || !json.success || !json.data) throw new Error(json.error ?? 'Could not create the token');
@@ -116,8 +114,8 @@ export function TokensSection() {
     <section id="tokens" className={styles.section} aria-labelledby="tokens-title">
       <h2 id="tokens-title" className={styles.sectionTitle}>API access tokens</h2>
       <p className={styles.sectionIntro}>
-        For your own scripts, bots and cron jobs: send <code>Authorization: Bearer &lt;token&gt;</code> to the data API. A read-only token can only
-        GET; tokens never work on Settings, cron, Advisor or system logs, and they cannot create other tokens. Treat a token like a password. See the{' '}
+        For your own scripts, bots and cron jobs: send <code>Authorization: Bearer &lt;token&gt;</code> to the data API. Tokens are read-only: they
+        can fetch your portfolio, lists, alerts and market data, but cannot change anything, use AI or Mitra, or reach Settings. Treat a token like a password. See the{' '}
         <a href="/api-docs">API reference</a>.
       </p>
 
@@ -146,10 +144,6 @@ export function TokensSection() {
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <select className={styles.select} aria-label="Access" value={scope} onChange={(e) => setScope(e.target.value as TokenScope)}>
-          <option value="read">Read only</option>
-          <option value="write">Read &amp; write</option>
-        </select>
         <select className={styles.select} aria-label="Expiry" value={expiry} onChange={(e) => setExpiry(e.target.value as ExpiryChoice)}>
           {EXPIRY_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -172,7 +166,7 @@ export function TokensSection() {
                   {t.name} <code className={tokenStyles.prefix}>{t.prefix}…</code>
                 </span>
                 <span className={styles.rowHint}>
-                  {scopeLabel(t.scope)} &middot; {expiryLabel({ expiresAt: asDate(t.expiresAt), status: t.status }, now)} &middot;{' '}
+                  Read only &middot; {expiryLabel({ expiresAt: asDate(t.expiresAt), status: t.status }, now)} &middot;{' '}
                   {lastUsedLabel(asDate(t.lastUsedAt))}
                 </span>
               </span>

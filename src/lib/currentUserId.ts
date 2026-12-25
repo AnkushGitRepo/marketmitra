@@ -24,9 +24,9 @@ export async function getCurrentUserId(opts: { allowPat?: boolean } = {}): Promi
   // is a 401, never a fall-through to a browser session.
   const authorization = await readAuthorization();
   if (authorization && /^bearer\s+mm_pat_/i.test(authorization)) {
-    // Routes that must never accept a token (settings, token management, logs) opt out here, so
-    // they stay protected even if the proxy gate changes.
-    if (opts.allowPat === false) return null;
+    // Default deny (ADR 0119): only the GET handlers of the listed data routes opt in, so every other
+    // handler stays closed to tokens even if the proxy gate changes or is not run.
+    if (opts.allowPat !== true) return null;
     const token = parseBearer(authorization);
     if (!token) return null;
     const { resolveToken } = await import('@/lib/tokens/store');

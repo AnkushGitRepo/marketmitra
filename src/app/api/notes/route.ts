@@ -5,7 +5,7 @@ import { createNoteSchema } from '@/lib/notes/schema';
 import { syncUserNote } from '@/lib/rag/userSync';
 
 export async function GET() {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   return NextResponse.json({ success: true, data: await listNotes(userId) });
 }
