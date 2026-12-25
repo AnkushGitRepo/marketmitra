@@ -96,4 +96,13 @@ describe('buildProposedChanges', () => {
     const [change] = await buildProposedChanges('u1', [extracted()]);
     expect(change.action).toBe('create');
   });
+
+  it('merges two rows that match the same symbol before previewing them', async () => {
+    listHoldings.mockResolvedValue([holding()]);
+    matchHolding.mockResolvedValue({ matchStatus: 'matched', matchedSymbol: 'TCS', matchedName: 'Tata Consultancy Services', candidates: [] });
+
+    const changes = await buildProposedChanges('u1', [extracted({ quantity: 1, avgPrice: 100 }), extracted({ quantity: 3, avgPrice: 200 })]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ action: 'update', after: { quantity: 4, avgPrice: 175 } });
+  });
 });

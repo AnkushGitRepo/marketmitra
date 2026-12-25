@@ -8,6 +8,7 @@ import { createGuardrailAlertsForHolding } from '@/lib/alerts/guardrails';
 import { resyncUserHoldings } from '@/lib/rag/userSync';
 import { autoSpawnForHolding } from '@/lib/analysts/spawn';
 import { logEvent } from '@/lib/system/eventLog';
+import { mergeBySymbol } from '@/lib/portfolio-import/merge';
 
 // ADR 0022, part D: the route that writes a Mitra-proposed or imported portfolio change. It is reached only by an
 // explicit "Add N holdings" click in ImportPreviewCard; there is no AI involvement here at all, and the model is never
@@ -38,13 +39,16 @@ async function handlePOST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid request.', 422);
 
-  // symbol -> holding id, kept up to date as rows are applied so two rows for one symbol collapse into one holding.
+  // symbol -> holding id.
   const held = new Map((await listHoldings(userId)).map((h) => [h.symbol, h.id]));
   let succeeded = 0;
   const failedSymbols: string[] = [];
   const created: string[] = [];
 
-  for (const change of parsed.data.changes) {
+  // Two rows can resolve to one symbol after the user picks a company for an unclear one.
+  const changes = mergeBySymbol(parsed.data.changes, (c) => c.matchedSymbol, (c) => c.after, (c, after) => ({ ...c, after }));
+
+  for (const change of changes) {
     const symbol = change.matchedSymbol;
     try {
       const existingId = held.get(symbol);
@@ -53,10 +57,9 @@ async function handlePOST(request: Request) {
         if (!updated) throw new Error('holding no longer exists');
       } else {
         // Same default-guardrail treatment as adding one by hand (src/lib/alerts/guardrails.ts); the journal snapshot waits for those alerts.
-        const added = await addHolding(userId, { symbol, ...change.after }, {
+        await addHolding(userId, { symbol, ...change.after }, {
           beforeSnapshot: (s) => createGuardrailAlertsForHolding(userId, s),
         });
-        held.set(symbol, added.id);
         created.push(symbol);
       }
       succeeded++;
