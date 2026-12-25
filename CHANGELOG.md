@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SME companies no longer lose their P/E, P/B and dividend yield after the daily price update, and they update when company fundamentals are refreshed. (#766, #684)
+- A 3-for-2 unit split no longer appears as a sharp fall in mutual fund returns, drawdown, charts and SIP results. (#690)
+- Expense ratios are no longer dated today when the source file's date cannot be read. (#690)
+- Stored daily prices update open, high and low along with the close after a price adjustment. (#708)
 - The rate limiter now trusts the client-address headers only where Vercel writes them, so a caller elsewhere can no longer dodge the limit by sending its own. (#670)
 - Five scheduled-job routes (alert evaluation, corpus indexing, screener quote refresh, agent reflection and the agent worker) no longer run without `CRON_SECRET` on a hosted or Vercel deployment that is not a production build; they share one authorisation helper, and a test stops any new job route from writing its own. (#666)
 - Mitra's chat can no longer read the operator routes under `/api/system` (user list with emails, costs, email status) when an admin is signed in. (#725)
@@ -96,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Data refresh jobs no longer send their access token to a default server when the service address is not set. (#767)
 - The encryption key for stored AI keys and notification channels can now be rotated: set the new `SETTINGS_ENC_KEY`, keep the old one in `SETTINGS_ENC_KEY_PREVIOUS` and run `scripts/reencrypt-secrets.mjs`. A secret that cannot be decrypted now says to enter it again instead of silently not working. Rolling back to an earlier build makes secrets saved after this unreadable. (#721)
 - A saved AI key is now shown by its last 4 characters only, and provider error messages no longer echo the key you submitted. (#721)
 - **Breaking:** a self-hosted install now answers only to `localhost`, `*.local`, IP addresses and the host of `NEXT_PUBLIC_APP_URL`, so a website can no longer read it through DNS rebinding; to use any other name, list it in `SELF_HOST_ALLOWED_HOSTS`. (#667)
