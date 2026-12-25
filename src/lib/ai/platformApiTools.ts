@@ -10,7 +10,7 @@ export const PLATFORM_CATALOG: readonly Endpoint[] = buildCatalog(spec as Parame
 export const PLATFORM_CATALOG_TEXT = describeCatalog(PLATFORM_CATALOG);
 
 interface PlatformRequestContext {
-  /** Same-origin base URL of this deployment, from the incoming request. */
+  /** This deployment's base URL, from configuration (`resolveInternalOrigin`): the cookie goes there, so never take it from the request. */
   readonly origin: string;
   /** The caller's own cookie header, so the call runs as the same user. */
   readonly cookie: string | null;

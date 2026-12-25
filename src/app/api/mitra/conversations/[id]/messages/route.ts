@@ -3,6 +3,7 @@ import { mustAskWhichHolding } from '@/lib/mitra-chat/mustAsk';
 import { listHoldings } from '@/lib/holdings';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId, type UIMessage } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { resolveInternalOrigin } from '@/lib/agents/internalOrigin';
 import { withRateLimit } from '@/lib/rateLimit';
 import {
   candidateToAiConfig,
@@ -321,7 +322,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
     canShowCards,
     baseTools: buildChatTools(userId),
     platformTools: prefs.chat.platformAccess
-      ? buildPlatformApiTools({ origin: new URL(request.url).origin, cookie: request.headers.get('cookie') })
+      ? buildPlatformApiTools({ origin: resolveInternalOrigin(process.env, request.url), cookie: request.headers.get('cookie') })
       : undefined,
     askUserTools: canAsk ? buildAskUserTools() : undefined,
     holdingProposalTools: canAsk && !hasAttachments ? buildHoldingProposalTools(userId) : undefined,

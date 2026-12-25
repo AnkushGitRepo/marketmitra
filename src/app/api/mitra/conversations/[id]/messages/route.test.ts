@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UIMessage } from 'ai';
 
 const h = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   appendMessages: vi.fn<(...args: unknown[]) => Promise<boolean>>(),
   planReplacement: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   replaceMessages: vi.fn<(...args: unknown[]) => Promise<boolean>>(),
+  buildPlatformApiTools: vi.fn<(...args: unknown[]) => Record<string, never>>(() => ({})),
   reply: { finishReason: 'stop' as string | undefined },
   saveSummary: vi.fn<(...args: unknown[]) => Promise<void>>(),
   resolveModelCandidates: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
@@ -68,6 +69,7 @@ vi.mock('@/lib/ai/generate', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/ai/generate')>();
   return { ...actual, streamChat: h.streamChat };
 });
+vi.mock('@/lib/ai/platformApiTools', () => ({ PLATFORM_CATALOG_TEXT: '', buildPlatformApiTools: h.buildPlatformApiTools }));
 vi.mock('@/lib/preferences/store', () => ({ getPreferences: h.getPreferences }));
 vi.mock('@/lib/auth/privilegedModes', () => ({ canUsePrivilegedModes: () => false }));
 vi.mock('@/lib/ai/portfolioContext', () => ({ buildPortfolioContext: async () => '' }));
@@ -247,5 +249,23 @@ describe('POST /api/mitra/conversations/[id]/messages (edit & redo)', () => {
       }),
       expect.any(Object)
     );
+  });
+});
+
+describe('where the caller cookie is sent (#753)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('uses the configured app origin, never the one named by the request', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.com/');
+    const prefs = await h.getPreferences();
+    h.getPreferences.mockResolvedValue({ chat: { ...prefs.chat, platformAccess: true } });
+    const request = new Request('https://evil.example/api/mitra/conversations/c1/messages', {
+      method: 'POST',
+      headers: { cookie: '__session=abc' },
+      body: JSON.stringify({ message: { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Next' }] } }),
+    });
+    await (await POST(request, ctx())).text();
+    expect(h.buildPlatformApiTools).toHaveBeenCalledWith({ origin: 'https://app.example.com', cookie: '__session=abc' });
   });
 });
