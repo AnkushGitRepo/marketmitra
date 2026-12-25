@@ -3,6 +3,7 @@
 // the MCP SDK, and separate from the route so `registerMarketMitraTools` can
 // be exercised against a fake server in tests.
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { logEvent } from '@/lib/system/eventLog';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { tools } from './tools';
@@ -34,8 +35,12 @@ export function registerMarketMitraTools(server: McpServer): void {
           message: `Tool ${tool.name} failed`,
           meta: { error: err instanceof Error ? err.message.slice(0, 300) : 'unknown' },
         }).catch(() => undefined);
+        const text =
+          err instanceof DataServiceUnavailableError
+            ? `Error: the data service is not answering, so ${tool.name} has no result. This does not mean there is no data. Try again shortly.`
+            : `Error: ${tool.name} could not complete. Check the arguments and try again.`;
         return {
-          content: [{ type: 'text' as const, text: `Error: ${tool.name} could not complete. Check the arguments and try again.` }],
+          content: [{ type: 'text' as const, text }],
           isError: true,
         };
       }

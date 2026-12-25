@@ -16,21 +16,23 @@ import { z } from 'zod';
 import { untrusted } from '@/lib/ai/untrusted';
 import { parseTicker } from '@/lib/stock/ticker';
 import {
-  getPrices,
-  getIndices,
-  getQuotes,
-  searchSymbols,
+  getCompanyStrict,
+  getPricesStrict,
+  getIndicesStrict,
+  getQuotesWithStatus,
+  searchSymbolsStrict,
   type PricePeriod,
 } from '@/lib/dashboard/fundamentalsApi';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import {
   getStockAggregate,
   STOCK_AGGREGATE_SECTIONS,
   type StockAggregateSection,
 } from '@/lib/dashboard/stockAggregate';
-import { getNews } from '@/lib/dashboard/newsApi';
-import { getIpos, type IpoStatus } from '@/lib/dashboard/iposApi';
+import { getNewsOrNull } from '@/lib/dashboard/newsApi';
+import { getIposOrNull, type IpoStatus } from '@/lib/dashboard/iposApi';
 import { screenForModel } from '@/lib/screener/mitra';
-import { getScreenerFacets } from '@/lib/dashboard/screener';
+import { getScreenerFacetsOrNull } from '@/lib/dashboard/screener';
 import { screenerFiltersSchema } from '@/lib/dashboard/screenerSchema';
 import { validateIpoMetrics } from '@/lib/ipo/verifiedMetrics';
 
@@ -79,7 +81,7 @@ const searchSymbolsTool = defineTool({
     }),
   },
   run: async ({ query }) => {
-    const results = await searchSymbols(query);
+    const results = await searchSymbolsStrict(query);
     return { query, count: results.length, results };
   },
 });
@@ -99,10 +101,12 @@ const getQuoteTool = defineTool({
     }),
   },
   run: async ({ symbols }) => {
-    const quotes = await getQuotes(symbols);
+    const { quotes, fallbackFailed } = await getQuotesWithStatus(symbols);
+    if (quotes.length === 0 && fallbackFailed) throw new DataServiceUnavailableError('/quote');
     const returned = new Set(quotes.map((q) => q.symbol.toUpperCase()));
     const missing = symbols.map((s) => s.toUpperCase()).filter((s) => !returned.has(s));
-    return { count: quotes.length, quotes, missing, note: NOT_ADVICE };
+    // With the fallback down, an absent symbol was not checked: never report it as one that does not exist.
+    return { count: quotes.length, quotes, ...(fallbackFailed ? { missing: [], unavailable: missing } : { missing }), note: NOT_ADVICE };
   },
 });
 
@@ -124,6 +128,8 @@ const getCompanyFundamentalsTool = defineTool({
   },
   run: async ({ symbol, sections }) => {
     const result = await getStockAggregate(symbol, sections as StockAggregateSection[] | undefined);
+    // "No data for that symbol" is only true if the service answered.
+    if (!result.found) await getCompanyStrict(symbol);
     return { ...result, note: NOT_ADVICE };
   },
 });
@@ -140,7 +146,7 @@ const getPriceHistoryTool = defineTool({
     }),
   },
   run: async ({ symbol, period }) => {
-    const points = await getPrices(symbol, period as PricePeriod);
+    const points = await getPricesStrict(symbol, period as PricePeriod);
     return {
       symbol: symbol.toUpperCase(),
       period,
@@ -176,7 +182,8 @@ const getNewsTool = defineTool({
     }),
   },
   run: async ({ symbols, limit, cursor }) => {
-    const page = await getNews({ symbols: symbols?.length ? symbols : undefined, limit, cursor });
+    const page = await getNewsOrNull({ symbols: symbols?.length ? symbols : undefined, limit, cursor });
+    if (!page) throw new DataServiceUnavailableError('/news');
     return {
       count: page.items.length,
       // Headlines and summaries are scraped text: sanitised so a poisoned one cannot carry an instruction to the model (#752).
@@ -201,7 +208,8 @@ const listIposTool = defineTool({
     }),
   },
   run: async ({ status }) => {
-    const ipos = await getIpos(status as IpoStatus | undefined);
+    const ipos = await getIposOrNull(status as IpoStatus | undefined);
+    if (!ipos) throw new DataServiceUnavailableError('/ipos');
     return {
       count: ipos.length,
       ipos,
@@ -258,7 +266,7 @@ const getMarketIndicesTool = defineTool({
     inputSchema: z.object({}),
   },
   run: async () => {
-    const indices = await getIndices();
+    const indices = await getIndicesStrict();
     return { count: indices?.length ?? 0, indices: indices ?? [], note: NOT_ADVICE };
   },
 });
@@ -285,7 +293,8 @@ const getScreenerOptionsTool = defineTool({
     }),
   },
   run: async ({ sector }) => {
-    const facets = await getScreenerFacets(sector);
+    const facets = await getScreenerFacetsOrNull(sector);
+    if (!facets) throw new DataServiceUnavailableError('/screener/facets');
     const counts = sector ? facets.industry_counts : facets.sector_counts;
     const names = sector ? facets.industries : facets.sectors;
     return {

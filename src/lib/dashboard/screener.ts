@@ -59,12 +59,16 @@ export async function runScreenerPage(filters: ScreenerFilters): Promise<Screene
  * whatever the first (nearly empty) scrape had produced. `sector` narrows
  * `industries` to that sector. */
 export async function getScreenerFacets(sector?: string, board?: ScreenerBoard): Promise<ScreenerFacets> {
+  return (await getScreenerFacetsOrNull(sector, board)) ?? { sectors: [], industries: [] };
+}
+
+/** The facets, or null when the data service could not be reached. */
+export async function getScreenerFacetsOrNull(sector?: string, board?: ScreenerBoard): Promise<ScreenerFacets | null> {
   const qs = new URLSearchParams();
   if (sector) qs.set('sector', sector);
   if (board) qs.set('board', board);
   const path = qs.size > 0 ? `/screener/facets?${qs.toString()}` : '/screener/facets';
-  const result = await getJson<ScreenerFacets>(path, 300);
-  return result ?? { sectors: [], industries: [] };
+  return getJson<ScreenerFacets>(path, 300);
 }
 
 /** Coverage + freshness of the screener table; null if fundamentals-api is
