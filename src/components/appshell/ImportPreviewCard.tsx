@@ -5,7 +5,7 @@ import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import { useSymbolSearch } from '@/lib/dashboard/useSymbolSearch';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
 import type { ConfirmedChange, ProposedChange } from '@/lib/portfolio-import/types';
-import { resolveChange, type HeldPosition } from '@/lib/portfolio-import/resolve';
+import { resolveChange, savedBySymbol, type HeldPosition } from '@/lib/portfolio-import/resolve';
 import styles from './ImportPreviewCard.module.css';
 
 // The mandatory preview-and-confirm step for Mitra file-based portfolio
@@ -85,6 +85,9 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
   // Nothing is added while a picked row might replace a holding without saying so.
   const unchecked = includedChanges.length < included.length;
 
+  // Rows for one stock are saved as one holding, so they are shown and counted that way.
+  const saved = savedBySymbol(included.map((c) => ({ symbol: rows[c.tempId].resolvedSymbol as string, after: c.after })));
+
   const confirm = async () => {
     if (includedChanges.length === 0 || unchecked) return;
     const approved: ConfirmedChange[] = includedChanges.map((c) => ({
@@ -145,6 +148,10 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
           const row = rows[original.tempId];
           const checked = resolveChange(original, row.resolvedSymbol, holdings);
           const change = checked ?? original;
+          const combined = row.included && row.resolvedSymbol ? saved.get(row.resolvedSymbol) : undefined;
+          const together = combined && combined.rows > 1 ? combined : null;
+          const after = together?.after ?? change.after;
+          const amounts = `${after.quantity} @ ₹${Number(after.avgPrice.toFixed(2))}`;
           const label = row.resolvedName ?? change.extracted.rawName ?? change.extracted.rawSymbol ?? 'Unknown';
           return (
             <div key={change.tempId} className={styles.row}>
@@ -159,8 +166,9 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
                   <span className={styles.rowName}>{label}</span>
                   <span className={styles.rowNums}>
                     {change.action === 'update' && change.before
-                      ? `${change.before.quantity} @ ₹${change.before.avgPrice} → ${change.after.quantity} @ ₹${change.after.avgPrice}`
-                      : `${change.after.quantity} @ ₹${change.after.avgPrice}`}
+                      ? `${change.before.quantity} @ ₹${change.before.avgPrice} → ${amounts}`
+                      : amounts}
+                    {together && ` (${together.rows} rows for ${row.resolvedSymbol} saved as one holding; this row: ${change.after.quantity} @ ₹${change.after.avgPrice})`}
                   </span>
                 </span>
                 {checked && (
@@ -221,7 +229,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
           onClick={confirm}
           disabled={submitting || unchecked || included.length === 0}
         >
-          {submitting ? 'Adding…' : `Add ${included.length} holding${included.length === 1 ? '' : 's'}`}
+          {submitting ? 'Adding…' : `Add ${saved.size} holding${saved.size === 1 ? '' : 's'}`}
         </button>
       </div>
     </div>

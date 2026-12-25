@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveChange } from './resolve';
+import { resolveChange, savedBySymbol } from './resolve';
 import type { ProposedChange } from './types';
 
 const unmatched: ProposedChange = {
@@ -38,5 +38,20 @@ describe('resolveChange', () => {
 
   it('is unknown, not "new", while the holdings have not loaded', () => {
     expect(resolveChange(unmatched, 'TCS', null)).toBeNull();
+  });
+});
+
+describe('savedBySymbol', () => {
+  const pick = (symbol: string, quantity: number, avgPrice: number) => ({ symbol, after: { quantity, avgPrice } });
+
+  it('gives each stock the one holding confirm will save, and how many rows make it', () => {
+    const saved = savedBySymbol([pick('TCS', 4, 1000), pick('INFY', 1, 10), pick('TCS', 12, 2000)]);
+    expect(saved.size).toBe(2);
+    expect(saved.get('TCS')).toEqual({ after: { quantity: 16, avgPrice: 1750 }, rows: 2 });
+    expect(saved.get('INFY')).toEqual({ after: { quantity: 1, avgPrice: 10 }, rows: 1 });
+  });
+
+  it('is empty when nothing is picked', () => {
+    expect(savedBySymbol([]).size).toBe(0);
   });
 });
