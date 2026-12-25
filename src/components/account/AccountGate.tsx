@@ -3,8 +3,8 @@
 import { useClerk } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { TypedConfirmDialog } from '@/components/common/TypedConfirmDialog';
-import { COPY, deletionDateText } from './copy';
+import { ACCOUNT_DELETED_PATH, COPY, deletionDateText } from './copy';
+import { DeleteNowDialogs } from './DeleteNowDialogs';
 import styles from './AccountGate.module.css';
 import { useVerifiedAccountActions } from './useAccountActions';
 
@@ -34,8 +34,7 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
     setBusy(false);
     if (!result.ok) return setError(result.error ?? 'That did not work.');
     if (body.action === 'delete_now') {
-      router.replace('/');
-      router.refresh();
+      window.location.replace(ACCOUNT_DELETED_PATH);
       return;
     }
     router.refresh(); // active again: the layout renders the app
@@ -68,17 +67,7 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
       </section>
 
-      <TypedConfirmDialog
-        open={confirmDelete}
-        title={COPY.now.title}
-        confirmLabel={COPY.now.button}
-        busyLabel="Deleting…"
-        busy={busy}
-        onConfirm={() => void run({ action: 'delete_now', confirm: 'DELETE' })}
-        onCancel={() => setConfirmDelete(false)}
-      >
-        <p>{COPY.now.body}</p>
-      </TypedConfirmDialog>
+      <DeleteNowDialogs open={confirmDelete} hosted busy={busy} onConfirm={() => void run({ action: 'delete_now', confirm: 'DELETE' })} onCancel={() => setConfirmDelete(false)} />
     </main>
   );
 }

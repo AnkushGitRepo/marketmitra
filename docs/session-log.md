@@ -85,3 +85,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** on the maintainer's approval the old multi-agent system was removed, access tokens became read-only and allow-listed, and account deletion asks for re-verification; also a complete data export, shared menu/tab/status behaviour, 44px touch targets and a catch-up of 20 feature pages. The floating AI widget stays.
 **Verified:** lint, typecheck, tests and CI on each PR; security reviews of the export and token changes found no code blocker.
 **Not verified:** no browser, phone, screen reader, real database or live Clerk check. Nothing deployed.
+
+## 2026-12-25 — Production deploy of #778 to #782 and the earlier fix waves
+
+**What changed:** with the maintainer's go-ahead, deployed the data service (Cloud Run `00015-25w`, rollback `00014-hg7`) and then the app at `d5c7afe` (0.7.0, no release). No migration or new required variable. Removed one identical stray `gmp 2.py` first.
+**Verified:** pytest 694 passed, 22 skipped; data service `/health`, `/ipos`, `/screener/stats`, a company, peers and fund facets; `deploy:prod` smoke test; `/status` shows the three cron sources; anonymous calls to protected routes refused; no error logs in the first minutes.
+**Not verified:** any signed-in page, account re-verification with a Google-only account, phone layout, a scheduled job run after the deploy. The last probe before the deploy had reported the data service not responding (cause not confirmed).
+
+## 2026-12-25 — Second confirmation for "Delete now" (#783)
+
+**What changed:** "Delete now" and "Erase all data" now take two steps (typed word, then an "Are you sure?" screen) and end on `/account-deleted`. The final button is off for 600 ms, because a double click on "Continue" reached it (found in review, reproduced by an end-to-end test). Merged, not deployed.
+**Verified:** end-to-end (self-host, throwaway database, phone width), unit tests, type check, lint. In production, a made-up write token got 403 on the writes tried and on Mitra conversations.
+**Not verified:** the hosted path with Clerk; reading with a real token. **Found on phone width (local), not filed:** the screener "Filters" button is hidden behind the bottom navigation; the "All stocks" pill text is top-aligned; the "Add a free AI key" link on News spreads its lines; some buttons are under 40px.

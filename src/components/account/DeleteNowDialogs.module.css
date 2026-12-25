@@ -1,0 +1,8 @@
+.list {
+  margin: -8px 0 20px;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--app-ink);
+}

@@ -1,0 +1,34 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--app-bg-mid);
+}
+
+.card {
+  width: min(480px, 100%);
+  padding: 32px 28px;
+  border: 1px solid var(--app-border);
+  border-radius: 20px;
+  background: #fff;
+}
+
+.title {
+  margin: 0 0 10px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  color: var(--app-ink);
+}
+
+.text {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--app-text-muted);
+}
+
+.foot {
+  margin: 24px 0 0;
+  font-size: 13px;
+}

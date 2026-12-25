@@ -1,9 +1,9 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { TypedConfirmDialog } from '@/components/common/TypedConfirmDialog';
-import { COPY, deletionDateText } from './copy';
+import { ACCOUNT_DELETED_PATH, COPY, deletionDateText } from './copy';
+import { DeleteNowDialogs } from './DeleteNowDialogs';
 import styles from './AccountPanel.module.css';
 import { useAccountActions, useVerifiedAccountActions } from './useAccountActions';
 
@@ -28,7 +28,6 @@ function LocalPanel() {
 }
 
 function PanelView({ hosted, status, loadError, send }: AccountPanelProps & ReturnType<typeof useAccountActions>) {
-  const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,8 +45,7 @@ function PanelView({ hosted, status, loadError, send }: AccountPanelProps & Retu
     setConfirmingDeactivate(false);
     if (!result.ok) return setError(result.error ?? 'That did not work.');
     if (body.action === 'delete_now') {
-      router.replace('/'); // the account is gone: leave the app for the public home page
-      router.refresh();
+      window.location.replace(ACCOUNT_DELETED_PATH); // a full load: nothing of the erased account stays in memory
       return;
     }
     window.location.reload(); // the layout now shows the deactivated page, or the cancelled state
@@ -140,17 +138,7 @@ function PanelView({ hosted, status, loadError, send }: AccountPanelProps & Retu
         <p>{COPY.schedule.body}</p>
       </TypedConfirmDialog>
 
-      <TypedConfirmDialog
-        open={dialog === 'now'}
-        title={deleteNow.title}
-        confirmLabel={deleteNow.button}
-        busyLabel="Deleting…"
-        busy={busy}
-        onConfirm={() => void run({ action: 'delete_now', confirm: 'DELETE' })}
-        onCancel={() => setDialog(null)}
-      >
-        <p>{deleteNow.body}</p>
-      </TypedConfirmDialog>
+      <DeleteNowDialogs open={dialog === 'now'} hosted={hosted} busy={busy} onConfirm={() => void run({ action: 'delete_now', confirm: 'DELETE' })} onCancel={() => setDialog(null)} />
     </section>
   );
 }
