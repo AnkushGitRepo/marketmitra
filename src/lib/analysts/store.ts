@@ -71,6 +71,8 @@ const journal = async () => (await getDb()).collection<JournalDoc>('analystJourn
 const memoryCol = async () => (await getDb()).collection<MemoryDoc>('analystMemory');
 const activityCol = async () => (await getDb()).collection<ActivityDoc>('analystActivity');
 const usageCol = async () => (await getDb()).collection<UsageDoc>('analystUsage');
+/** Stocks whose analyst the user removed, so the holdings backfill does not bring it back. */
+const removalCol = async () => (await getDb()).collection<{ userId: string; symbol: string; removedAt: Date }>('analystRemovals');
 
 export async function ensureAnalystIndexes(): Promise<void> {
   await (await analysts()).createIndexes([
@@ -86,6 +88,7 @@ export async function ensureAnalystIndexes(): Promise<void> {
     { key: { ts: 1 }, name: 'ts_ttl', expireAfterSeconds: ACTIVITY_TTL_SECONDS },
   ]);
   await (await usageCol()).createIndexes([{ key: { userId: 1, day: 1 }, name: 'user_day_unique', unique: true }]);
+  await (await removalCol()).createIndexes([{ key: { userId: 1, symbol: 1 }, name: 'user_symbol_unique', unique: true }]);
 }
 
 const toRecord = (d: AnalystDoc): AnalystRecord => ({
@@ -114,12 +117,22 @@ const toEntry = (d: JournalDoc): JournalEntry => ({
   sourceUrl: d.sourceUrl ?? null,
 });
 
-/** Creates the analyst if there is none (a second call is a no-op). Null when the user is at the analyst limit. */
+/** Lets a removed stock have an analyst again: the user deployed one, or added the holding anew. */
+export async function forgetRemoval(userId: string, symbol: string): Promise<void> {
+  await (await removalCol()).deleteOne({ userId, symbol: symbol.trim().toUpperCase() });
+}
+
+/**
+ * Creates the analyst if there is none (a second call is a no-op). Null when the user is at the analyst limit, or when an automatic
+ * ('holding') spawn meets a stock whose analyst the user removed.
+ */
 export async function spawnAnalyst(userId: string, symbolRaw: string, source: AnalystSource, now: Date = new Date()): Promise<AnalystRecord | null> {
   const symbol = symbolRaw.trim().toUpperCase();
   const col = await analysts();
   const existing = await col.findOne({ userId, symbol });
   if (existing) return toRecord(existing);
+  if (source === 'watcher') await forgetRemoval(userId, symbol);
+  else if (await (await removalCol()).findOne({ userId, symbol })) return null;
   if ((await col.countDocuments({ userId })) >= MAX_ANALYSTS_PER_USER) return null;
   const doc: AnalystDoc = {
     _id: new ObjectId(),
@@ -134,7 +147,14 @@ export async function spawnAnalyst(userId: string, symbolRaw: string, source: An
     createdAt: now,
     updatedAt: now,
   };
-  await col.insertOne(doc);
+  try {
+    await col.insertOne(doc);
+  } catch (err) {
+    // Two requests at once: the unique index lets one in, and the other gets that one.
+    const winner = (err as { code?: number }).code === 11000 ? await col.findOne({ userId, symbol }) : null;
+    if (winner) return toRecord(winner);
+    throw err;
+  }
   return toRecord(doc);
 }
 
@@ -317,6 +337,7 @@ export async function listDueForHeartbeat(now: Date, limit: number, onlyUserId?:
 export async function deleteAnalyst(userId: string, symbol: string): Promise<boolean> {
   const s = symbol.toUpperCase();
   const res = await (await analysts()).deleteOne({ userId, symbol: s });
+  if (res.deletedCount) await (await removalCol()).updateOne({ userId, symbol: s }, { $set: { removedAt: new Date() } }, { upsert: true });
   await (await journal()).deleteMany({ userId, symbol: s });
   await (await memoryCol()).deleteMany({ userId, symbol: s });
   await (await activityCol()).deleteMany({ userId, symbol: s });

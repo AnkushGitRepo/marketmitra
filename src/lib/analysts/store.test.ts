@@ -250,3 +250,24 @@ describe('claimAnalyst (#748)', () => {
     expect(await store.claimAnalyst('u1', 'ACC', new Date(NOW.getTime() + store.LEASE_MS))).not.toBeNull();
   });
 });
+
+describe('a removed analyst stays removed (#748)', () => {
+  it('is not recreated by the holdings backfill, but can be deployed or added again', async () => {
+    await store.spawnAnalyst('u1', 'ACC', 'holding', NOW);
+    await store.deleteAnalyst('u1', 'ACC');
+    expect(await store.spawnAnalyst('u1', 'ACC', 'holding', NOW)).toBeNull();
+    expect(await store.spawnAnalyst('u2', 'ACC', 'holding', NOW)).not.toBeNull();
+
+    await store.forgetRemoval('u1', 'acc');
+    expect(await store.spawnAnalyst('u1', 'ACC', 'holding', NOW)).not.toBeNull();
+
+    await store.deleteAnalyst('u1', 'ACC');
+    expect(await store.spawnAnalyst('u1', 'ACC', 'watcher', NOW)).not.toBeNull();
+    expect(tables.analystRemovals?.filter((d) => d.userId === 'u1')).toHaveLength(0);
+  });
+
+  it('records nothing for a stock that had no analyst', async () => {
+    await store.deleteAnalyst('u1', 'ACC');
+    expect(tables.analystRemovals ?? []).toHaveLength(0);
+  });
+});
