@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stripCitationMarkers, toCandleSeries } from './transforms';
+import { stripCitationMarkers, toCandleSeries, toRangeSeries } from './transforms';
 import type { PricePointOut } from './fundamentalsApi';
 
 describe('stripCitationMarkers', () => {
@@ -79,5 +79,22 @@ describe('toCandleSeries', () => {
     expect(out[0]).toMatchObject({ open: 1, close: 11, high: 15, low: -4 });
     // Last bucket ends on the most recent close.
     expect(out[9].close).toBe(101);
+  });
+});
+
+describe('toRangeSeries keeps the range extremes (#715)', () => {
+  // Newest first, as the API sends it: one spike and one dip that even sampling would step over.
+  const points = Array.from({ length: 250 }, (_, i) => ({
+    trade_date: new Date(Date.UTC(2026, 0, 250 - i)).toISOString().slice(0, 10),
+    close: i === 101 ? 900 : i === 152 ? 5 : 100 + (i % 7),
+  })) as unknown as Parameters<typeof toRangeSeries>[0];
+
+  it('plots the true high and low while staying a short series in date order', () => {
+    const series = toRangeSeries(points, '1y');
+    expect(Math.max(...series.v)).toBe(900);
+    expect(Math.min(...series.v)).toBe(5);
+    expect(series.v.indexOf(5)).toBeLessThan(series.v.indexOf(900));
+    expect(series.v.length).toBeLessThanOrEqual(16);
+    expect(series.v.at(-1)).toBe(100);
   });
 });

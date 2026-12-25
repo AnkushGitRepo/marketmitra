@@ -1,5 +1,5 @@
 import type { PricePeriod, PricePointOut } from './fundamentalsApi';
-import { downsample, formatPriceLabel } from './transforms';
+import { downsampleKeepingExtremes, formatPriceLabel } from './transforms';
 import type { RangeSeries, SeriesGaps } from './chartMath';
 
 export interface HeldPosition {
@@ -64,11 +64,12 @@ export function buildPortfolioSeries(
 
   const allDates = unique(priced.flatMap((p) => [...p.closes.keys()])).sort();
   const complete = allDates.filter((d) => priced.every((p) => p.closes.has(d)));
-  const dates = downsample(complete);
+  const valueOn = (d: string): number => priced.reduce((sum, p) => sum + p.quantity * p.closes.get(d)!, 0);
+  const dates = downsampleKeepingExtremes(complete, valueOn);
   const gaps = findGaps(priced, missing, allDates, complete);
 
   return {
-    v: dates.map((d) => priced.reduce((sum, p) => sum + p.quantity * p.closes.get(d)!, 0)),
+    v: dates.map(valueOn),
     l: dates.map((d) => formatPriceLabel(d, period)),
     d: dates,
     ...(gaps ? { gaps } : {}),

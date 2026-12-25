@@ -103,3 +103,16 @@ describe('historyGapNote', () => {
     );
   });
 });
+
+describe('buildPortfolioSeries extremes (#715)', () => {
+  it('keeps the highest and lowest day of a long range', () => {
+    const days = Array.from({ length: 250 }, (_, i): [string, number] => [
+      new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+      i === 101 ? 900 : i === 152 ? 5 : 100,
+    ]);
+    const series = buildPortfolioSeries([{ symbol: 'AAA', quantity: 2 }], [rows(...days)], '1y');
+    expect(Math.max(...series.v)).toBe(1800);
+    expect(Math.min(...series.v)).toBe(10);
+    expect(series.d).toEqual([...(series.d ?? [])].sort());
+  });
+});
