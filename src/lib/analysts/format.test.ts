@@ -77,3 +77,17 @@ describe('staleValuationNote', () => {
     expect(staleValuationNote('not a date', NOW, '70.7x')).toBeNull();
   });
 });
+
+describe('sourceHost and istDate (#747)', () => {
+  it('shows the host of a source link and never throws on a malformed one', async () => {
+    const { sourceHost } = await import('./format');
+    expect(sourceHost('https://www.example.com/a?b=1')).toBe('example.com');
+    expect(sourceHost('not a url')).toBe('not a url');
+  });
+  it('dates an entry on the India calendar day, not the UTC day', async () => {
+    const { istDate } = await import('./format');
+    expect(istDate('2026-12-24T20:30:00.000Z')).toBe('2026-12-25');
+    expect(istDate('2026-12-25T02:00:00.000Z')).toBe('2026-12-25');
+    expect(istDate('garbage-value')).toBe('garbage-va');
+  });
+});

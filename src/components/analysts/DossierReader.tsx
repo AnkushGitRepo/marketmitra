@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { agoLabel, kindLabel, staleValuationNote } from '@/lib/analysts/format';
+import { agoLabel, kindLabel, sourceHost, staleValuationNote } from '@/lib/analysts/format';
 import { describeCriterion, type CriterionAction } from '@/lib/analysts/criteria';
 import { classifyEntry } from '@/lib/analysts/dispatch';
 import type { MemoryAction } from '@/lib/analysts/memory';
@@ -226,7 +226,7 @@ export function DossierReader({ symbol, tabbed = false, livePeLabel = null }: Do
               {e.body && <p className={styles.text}>{e.body}</p>}
               {e.sourceUrl && (
                 <a className={styles.linkBtn} href={e.sourceUrl} target="_blank" rel="noopener noreferrer">
-                  Source: {new URL(e.sourceUrl).host.replace(/^www\./, '')}
+                  Source: {sourceHost(e.sourceUrl)}
                 </a>
               )}
             </li>

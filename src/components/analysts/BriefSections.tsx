@@ -1,4 +1,4 @@
-import { kindLabel, withoutSymbol } from '@/lib/analysts/format';
+import { istDate, kindLabel, sourceHost, withoutSymbol } from '@/lib/analysts/format';
 import { positionLine } from '@/lib/analysts/briefEmail';
 import type { Dispatch, DispatchItem } from '@/lib/analysts/dispatch';
 import styles from './MorningBrief.module.css';
@@ -42,7 +42,7 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
               {i.ts && (
                 <div>
                   <dt>When</dt>
-                  <dd>{i.ts.slice(0, 10)}</dd>
+                  <dd>{istDate(i.ts)}</dd>
                 </div>
               )}
               {i.weightPct !== null && (
@@ -67,7 +67,7 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
             <div className={styles.itemActions}>
               {i.sourceUrl && (
                 <a className={styles.link} href={i.sourceUrl} target="_blank" rel="noopener noreferrer">
-                  Source: {new URL(i.sourceUrl).host.replace(/^www\./, '')}
+                  Source: {sourceHost(i.sourceUrl)}
                 </a>
               )}
               <button type="button" className={styles.link} onClick={() => onAsk(i.symbol, i.title)}>

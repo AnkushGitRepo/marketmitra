@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { agoLabel } from '@/lib/analysts/format';
+import { agoLabel, sourceHost } from '@/lib/analysts/format';
 import type { MemoryAction } from '@/lib/analysts/memory';
 import type { AnalystMemory } from '@/lib/analysts/types';
 import styles from './DossierReader.module.css';
@@ -15,18 +15,11 @@ interface MemoryPanelProps {
   readonly onChange: (action: MemoryAction) => void;
 }
 
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).host.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-};
 
 const Source = ({ url }: { readonly url: string | null }) =>
   url ? (
     <a className={styles.linkBtn} href={url} target="_blank" rel="noopener noreferrer">
-      {hostOf(url)}
+      {sourceHost(url)}
     </a>
   ) : null;
 
