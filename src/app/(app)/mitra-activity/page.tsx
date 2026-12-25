@@ -1,3 +1,4 @@
+import { DataUnavailable } from '@/components/common/DataUnavailable';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { listMitraActions, type MitraAction } from '@/lib/mitra/activityLog';
 import styles from './page.module.css';
@@ -43,11 +44,12 @@ export default async function MitraActivityPage() {
     );
   }
 
-  let actions: MitraAction[] = [];
+  // null means the history could not be read, which must not be shown as "nothing happened".
+  let actions: MitraAction[] | null = null;
   try {
     actions = await listMitraActions(userId);
   } catch {
-    // Mongo unreachable — render the shell with an empty list rather than 500.
+    // Database unreachable: keep the page shell and offer a retry instead of a 500.
   }
 
   return (
@@ -62,7 +64,9 @@ export default async function MitraActivityPage() {
         from that page at any time.
       </p>
 
-      {actions.length === 0 ? (
+      {actions === null ? (
+        <DataUnavailable>Mitra&rsquo;s activity could not be loaded just now.</DataUnavailable>
+      ) : actions.length === 0 ? (
         <div className={styles.empty}>Mitra hasn&rsquo;t created or changed any alerts yet.</div>
       ) : (
         <div className={styles.list}>

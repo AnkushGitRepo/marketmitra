@@ -3,6 +3,7 @@
 import type { CachedIpoBrief } from '@/lib/ai/ipoBriefCache';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { DataUnavailable } from '@/components/common/DataUnavailable';
 import { InfoPopover } from '@/components/common/InfoPopover';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import type { IpoWatchParams } from '@/lib/alerts/types';
@@ -23,6 +24,8 @@ import styles from './page.module.css';
 
 interface IposPageClientProps {
   ipos: Ipo[];
+  /** True when the list could not be loaded, which is not the same as there being no IPOs. */
+  unavailable: boolean;
   /** Today's date in India (YYYY-MM-DD), computed on the server. */
   today: string;
   initialWatch: IpoWatchParams | null;
@@ -36,12 +39,13 @@ const DEFAULT_WATCH: IpoWatchParams = {
   ipoType: 'all',
 };
 
-export function IposPageClient({ ipos, today, initialWatch, aiKeyAvailable, briefs }: IposPageClientProps) {
+export function IposPageClient({ ipos, unavailable, today, initialWatch, aiKeyAvailable, briefs }: IposPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [watchOpen, setWatchOpen] = useState(false);
   const [watch, setWatch] = useState<IpoWatchParams>(initialWatch ?? DEFAULT_WATCH);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const watchOn = initialWatch !== null;
 
   // The URL is the source of truth for the view, so a filtered page can be
@@ -66,6 +70,7 @@ export function IposPageClient({ ipos, today, initialWatch, aiKeyAvailable, brie
 
   const saveWatch = async () => {
     setSaving(true);
+    setSaveError(null);
     try {
       const res = await fetch('/api/alerts', {
         method: 'POST',
@@ -75,7 +80,12 @@ export function IposPageClient({ ipos, today, initialWatch, aiKeyAvailable, brie
       if (res.ok) {
         setWatchOpen(false);
         router.refresh();
+      } else {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setSaveError(body?.error ?? 'Could not save your IPO alert. Try again.');
       }
+    } catch {
+      setSaveError('Could not reach the server. Your IPO alert was not saved.');
     } finally {
       setSaving(false);
     }
@@ -142,10 +152,17 @@ export function IposPageClient({ ipos, today, initialWatch, aiKeyAvailable, brie
               {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
+          {saveError && (
+            <p className={styles.watchError} role="alert">
+              {saveError}
+            </p>
+          )}
         </div>
       )}
 
-      {ipos.length === 0 ? (
+      {unavailable ? (
+        <DataUnavailable>The IPO list could not be loaded just now.</DataUnavailable>
+      ) : ipos.length === 0 ? (
         <div className={styles.emptyCard}>
           <p className={styles.emptyTitle}>No IPO data right now</p>
           <p className={styles.emptyText}>The tracker refreshes periodically. Check back shortly.</p>
