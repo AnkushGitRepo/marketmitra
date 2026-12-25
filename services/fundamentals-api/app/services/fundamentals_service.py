@@ -518,7 +518,12 @@ async def get_price_history(
                 )
                 .on_conflict_do_update(
                     index_elements=["company_id", "exchange", "trade_date"],
-                    set_={"close": point["close"], "volume": point["volume"], "fetched_at": func.now()},
+                    # The whole bar: Yahoo re-adjusts past prices after splits and dividends.
+                    set_={
+                        **{key: point[key] for key in ("open", "high", "low", "close", "volume")},
+                        "source_tier": SourceTier.TIER2_YFINANCE.value,
+                        "fetched_at": func.now(),
+                    },
                 )
             )
             await session.execute(stmt)
