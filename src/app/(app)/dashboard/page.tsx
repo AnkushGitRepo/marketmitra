@@ -6,6 +6,7 @@ import { getPortfolioValueHistories } from '@/lib/dashboard/portfolioHistory';
 import { getIndices } from '@/lib/dashboard/fundamentalsApi';
 import { getIpos } from '@/lib/dashboard/iposApi';
 import { getTopMovers } from '@/lib/dashboard/quotes';
+import { listHoldings } from '@/lib/holdings';
 import { getScreenerFacets } from '@/lib/dashboard/screener';
 import { getTopHistoricalSips } from '@/lib/dashboard/stockSip';
 import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
@@ -43,13 +44,18 @@ export default async function DashboardPage() {
     settle(getScreenerFacets(undefined, 'mainboard'), { sectors: [], industries: [] }, 'dashboard:facets'),
   ]);
 
-  const loaded = userId ? await loadEnrichedHoldings(userId) : [];
-  const holdings = loaded ?? [];
-  const positions = holdings.map((h) => ({ symbol: h.symbol, quantity: h.quantity }));
-  const [history, [indices, movers, openIpos, alerts, hasKey, cachedInsight, topStockSips, facets]] = await Promise.all([
-    settle(getPortfolioValueHistories(positions), EMPTY_HISTORY, 'dashboard:history'),
+  // The value history needs only what is held, not the quotes, so it starts as soon as the holdings are read.
+  const stored = userId ? listHoldings(userId) : Promise.resolve([]);
+  const positions = stored.then(
+    (rows) => rows.map((h) => ({ symbol: h.symbol, quantity: h.quantity })),
+    () => [] // loadEnrichedHoldings reports the failed read
+  );
+  const [loaded, history, [indices, movers, openIpos, alerts, hasKey, cachedInsight, topStockSips, facets]] = await Promise.all([
+    userId ? loadEnrichedHoldings(userId, stored) : Promise.resolve([]),
+    settle(positions.then(getPortfolioValueHistories), EMPTY_HISTORY, 'dashboard:history'),
     independent,
   ]);
+  const holdings = loaded ?? [];
 
   return (
     <DashboardPageClient

@@ -18,10 +18,14 @@ export interface EnrichedHolding extends Holding {
  * sources offline, unrecognized symbol) — UI must show that honestly rather
  * than fall back to a stale end-of-day close or a fabricated price. */
 /** The same as `getEnrichedHoldings`, but null (not an empty list) when the holdings could not be read, so a page can tell "no holdings" from "could not load them". */
-export async function loadEnrichedHoldings(userId: string): Promise<EnrichedHolding[] | null> {
+export async function loadEnrichedHoldings(
+  userId: string,
+  /** A read the caller already started, so it can begin other holdings-based work without waiting for the quotes. */
+  stored: Promise<Holding[]> = listHoldings(userId)
+): Promise<EnrichedHolding[] | null> {
   let holdings: Holding[];
   try {
-    holdings = await listHoldings(userId);
+    holdings = await stored;
   } catch {
     return null;
   }

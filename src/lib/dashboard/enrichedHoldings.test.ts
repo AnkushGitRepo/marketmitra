@@ -29,4 +29,11 @@ describe('loadEnrichedHoldings', () => {
     expect(await loadEnrichedHoldings('u')).toBeNull();
     expect(await getEnrichedHoldings('u')).toEqual([]);
   });
+
+  it('uses a holdings read the page already started, so other work can share it', async () => {
+    state.failList = true;
+    const rows = await loadEnrichedHoldings('u', Promise.resolve([{ id: '9', userId: 'u', symbol: 'TCS', quantity: 1, avgPrice: 50, createdAt: new Date(0), updatedAt: new Date(0) }]));
+    expect(rows?.map((r) => r.id)).toEqual(['9']);
+    expect(await loadEnrichedHoldings('u', Promise.reject(new Error('down')))).toBeNull();
+  });
 });
