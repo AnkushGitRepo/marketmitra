@@ -195,7 +195,7 @@ stateDiagram-v2
 - Dividend yield above 25% is treated as a units glitch and dropped (`MAX_PLAUSIBLE_YIELD_PCT`, line 13).
 - Ingest is batched at 500 rows per POST (`INGEST_BATCH_SIZE`, line 10).
 
-**Ownership of fields.** Quote-owned fields are `market_cap`, `current_price`, `pe`, `pb` and `dividend_yield`. On a symbol with a live quote, a Screener.in scrape fills them only where the quote left them empty (`screener_service.py:62-74`). Every other field comes from the scrape. An SME placeholder name never replaces a real name (`is_placeholder_name`, line 68).
+**Ownership of fields.** Quote-owned fields are `market_cap`, `current_price`, `pe`, `pb` and `dividend_yield`. On a main-board symbol with a live quote, a Screener.in scrape fills them only where the quote left them empty (`_scrape_update_cols`). For an SME share only `current_price` is quote-owned, so the scrape keeps its valuation current (#684). A quote clears a stored P/E, P/B or yield only for a main-board company and only when it carries at least one valuation figure; a price-only quote clears nothing (#766). Every other field comes from the scrape. An SME placeholder name never replaces a real name (`is_placeholder_name`, line 68).
 
 **Stale-first scrape.** `stale_symbols` returns companies with the oldest or missing fundamentals first, with bigger companies first inside a tier. SME gets at most 25% of a run (`_SME_STALE_SHARE`, `screener_service.py:45`, `blend_stale`).
 

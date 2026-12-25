@@ -19,7 +19,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
 import httpx
 
@@ -153,16 +153,16 @@ async def fetch_ter_csv(client: httpx.AsyncClient) -> str:
     return body.decode("utf-8")
 
 
-async def fetch_ter_as_of(client: httpx.AsyncClient) -> date:
-    """When the tracker last updated the file (its latest commit); today if that can't be read."""
+async def fetch_ter_as_of(client: httpx.AsyncClient) -> date | None:
+    """When the tracker last updated the file (its latest commit); None if that can't be read."""
     try:
         response = await client.get(TER_COMMITS_URL, timeout=30, headers={"Accept": "application/vnd.github+json"})
         response.raise_for_status()
         stamp = response.json()[0]["commit"]["committer"]["date"]
         return datetime.fromisoformat(stamp).date()
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
-        logger.warning("could not read TER file date, using today: %s", exc)
-        return datetime.now(tz=UTC).date()
+        logger.warning("could not read TER file date, leaving it unknown: %s", exc)
+        return None
 
 
 def make_client() -> httpx.AsyncClient:

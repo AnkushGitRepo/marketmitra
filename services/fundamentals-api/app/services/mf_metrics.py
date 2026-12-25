@@ -25,6 +25,10 @@ RETURN_PERIODS_MONTHS: dict[str, int] = {
 # A fund's NAV does not move this much in a day. Such a jump is a unit split or
 # consolidation (ETFs do both), which would otherwise read as a crash or a rally.
 UNIT_CHANGE_THRESHOLD = 0.40
+# A 3:2 split moves the NAV to two thirds (-33%), under the threshold, so it is recognised by its ratio instead. The
+# tolerance covers the market's own move on that day.
+SPLIT_RATIO_3_FOR_2 = 2 / 3
+SPLIT_RATIO_TOLERANCE = 0.03
 RISK_WINDOW_YEARS = 3
 MIN_RISK_POINTS = 200
 
@@ -37,19 +41,27 @@ def _months_ago(d: date, months: int) -> date:
     return date(year, month, min(d.day, last_day))
 
 
+def _is_unit_change(ratio: float) -> bool:
+    """Whether a day-on-day NAV ratio is a split or consolidation rather than a return."""
+    return (
+        abs(ratio - 1) > UNIT_CHANGE_THRESHOLD
+        or abs(ratio / SPLIT_RATIO_3_FOR_2 - 1) <= SPLIT_RATIO_TOLERANCE
+    )
+
+
 def adjust_for_unit_changes(series: Series) -> Series:
-    """Remove unit splits/consolidations: a single-day move beyond the threshold
-    is treated as no return that day, and the series is rebuilt from the cleaned
+    """Remove unit splits/consolidations: a single-day move beyond the threshold,
+    or one matching a 3:2 split, is treated as no return that day, and the series is rebuilt from the cleaned
     daily returns, scaled to finish at the real last NAV. A series with no such
     jump is returned unchanged."""
     if len(series) < 2:
         return series
     ratios = [b / a if a > 0 else 1.0 for (_, a), (_, b) in pairwise(series)]
-    if all(abs(r - 1) <= UNIT_CHANGE_THRESHOLD for r in ratios):
+    if not any(_is_unit_change(r) for r in ratios):
         return series
     index = [1.0]
     for r in ratios:
-        index.append(index[-1] * (1.0 if abs(r - 1) > UNIT_CHANGE_THRESHOLD else r))
+        index.append(index[-1] * (1.0 if _is_unit_change(r) else r))
     scale = series[-1][1] / index[-1]
     return [(d, v * scale) for (d, _), v in zip(series, index, strict=True)]
 

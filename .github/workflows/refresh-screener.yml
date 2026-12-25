@@ -20,9 +20,9 @@
 #      button fires.
 #   2. Repo secret:  gh secret set SCREENER_INGEST_TOKEN
 #      (same value as SCREENER_INGEST_TOKEN on the fundamentals-api Vercel project)
-#   3. Repo variable: FUNDAMENTALS_API_URL
-#      (e.g. https://marketmitra-fundamentals-api.vercel.app) — or the job
-#      falls back to the default below.
+#   3. Repo variable: FUNDAMENTALS_API_URL (the data service's base URL).
+#      Required: there is no default host, so the token is never sent to a
+#      guessed one.
 
 name: refresh-screener
 
@@ -77,9 +77,13 @@ jobs:
 
       - name: Scrape + ingest
         env:
-          FUNDAMENTALS_API_URL: ${{ vars.FUNDAMENTALS_API_URL || 'https://marketmitra-fundamentals-api.vercel.app' }}
+          FUNDAMENTALS_API_URL: ${{ vars.FUNDAMENTALS_API_URL }}
           SCREENER_INGEST_TOKEN: ${{ secrets.SCREENER_INGEST_TOKEN }}
         run: |
+          if [ -z "$FUNDAMENTALS_API_URL" ]; then
+            echo "::error::FUNDAMENTALS_API_URL repository variable is not set — see this workflow's ACTIVATION notes."
+            exit 1
+          fi
           if [ -z "$SCREENER_INGEST_TOKEN" ]; then
             echo "::error::SCREENER_INGEST_TOKEN secret is not set — see this workflow's ACTIVATION notes."
             exit 1

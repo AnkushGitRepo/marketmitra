@@ -203,21 +203,22 @@ def test_like_pattern_escapes_wildcards():
 class _RecordingSession:
     """Stands in for an AsyncSession: answers the company-name lookup and records every statement."""
 
-    def __init__(self, names):
+    def __init__(self, names, sme=()):
         self._names = names
+        self._sme = set(sme)
         self.statements = []
 
     async def execute(self, statement):
         self.statements.append(statement)
 
         class _Result:
-            def __init__(self, names):
-                self._names = names
+            def __init__(self, rows):
+                self._rows = rows
 
             def all(self):
-                return list(self._names.items())
+                return self._rows
 
-        return _Result(self._names)
+        return _Result([(sym, name, sym in self._sme) for sym, name in self._names.items()])
 
     async def commit(self):
         return None
@@ -252,3 +253,26 @@ async def test_ingest_quotes_keeps_a_stored_market_cap_when_the_quote_lacks_one(
     update_part = upsert.split("DO UPDATE SET", 1)[1].replace(" ", "")
     assert "market_cap=" not in update_part
     assert "pe=" in update_part
+
+
+def _cleared_fields(upsert):
+    update_part = upsert.split("DO UPDATE SET", 1)[1].replace(" ", "")
+    return [f for f in ("pe", "pb", "dividend_yield") if f"{f}=" in update_part]
+
+
+@pytest.mark.asyncio
+async def test_ingest_quotes_price_only_quote_leaves_stored_valuations_alone():
+    """A quote with no valuation at all says nothing about P/E, P/B or yield (#766)."""
+    session = _RecordingSession({"ACME": "Acme Ltd"})
+    await svc.ingest_quotes(session, [{"symbol": "ACME", "current_price": 100.0}])
+    (upsert,) = _upserts(session)
+    assert _cleared_fields(upsert) == []
+
+
+@pytest.mark.asyncio
+async def test_ingest_quotes_never_clears_an_sme_valuation():
+    """SME valuations come from the Screener.in scrape, so a partial Yahoo quote cannot retire them (#766)."""
+    session = _RecordingSession({"TINY": "Tiny Ltd"}, sme={"TINY"})
+    await svc.ingest_quotes(session, [{"symbol": "TINY", "current_price": 50.0, "dividend_yield": 1.0}])
+    (upsert,) = _upserts(session)
+    assert _cleared_fields(upsert) == ["dividend_yield"]  # the value the quote did carry

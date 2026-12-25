@@ -360,3 +360,19 @@ class TestPriceHistoryForSme:
 
     async def test_no_data_anywhere_is_an_empty_list(self):
         assert await self.t2.get_price_history("NOPE", None, "1y", today=self.TODAY) == []
+
+
+class TestSmeValuationOwnership:
+    """Yahoo gives an SME share a price only, so its valuation belongs to the scrape and must refresh (#684)."""
+
+    def test_a_quoted_sme_symbol_takes_the_new_scraped_valuation_and_keeps_the_quote_price(self):
+        from sqlalchemy.dialects.postgresql import insert
+
+        values = {"symbol": "AAKAAR", "name": "Aakaar", "market_cap": 120, "current_price": 66, "pe": 18, "pb": 2,
+                  "dividend_yield": 1}
+        stmt = insert(ScreenerMetricsORM).values(**values)
+        cols = svc._scrape_update_cols(stmt, values, quoted=True, is_sme=True)
+        sql = str(stmt.on_conflict_do_update(index_elements=["symbol"], set_=cols).compile(dialect=postgresql.dialect()))
+        for field in ("market_cap", "pe", "pb", "dividend_yield"):
+            assert f"{field} = excluded.{field}" in sql, field
+        assert "current_price = coalesce(screener_metrics.current_price, excluded.current_price)" in sql

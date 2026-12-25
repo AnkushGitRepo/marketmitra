@@ -270,7 +270,7 @@ async def metrics_queue(session: AsyncSession, after: int, limit: int) -> list[i
     return list(await session.scalars(stmt))
 
 
-async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date) -> dict:
+async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date | None) -> dict:
     """Match community-tracker TER rows to active schemes and store the expense ratio.
 
     Only `expense_ratio`, `as_of` and `source` are written, so AUM, exit load and the
@@ -302,12 +302,18 @@ async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date) -> 
             for code, ter in chunk
         ]
         stmt = insert(MfFactsheetORM).values(values)
+        # With no file date, an unchanged ratio keeps the date it had; a new figure has none to claim.
+        new_as_of = (
+            stmt.excluded.as_of
+            if as_of
+            else case((MfFactsheetORM.expense_ratio == stmt.excluded.expense_ratio, MfFactsheetORM.as_of), else_=None)
+        )
         await session.execute(
             stmt.on_conflict_do_update(
                 index_elements=["scheme_code"],
                 set_={
                     "expense_ratio": stmt.excluded.expense_ratio,
-                    "as_of": stmt.excluded.as_of,
+                    "as_of": new_as_of,
                     "source": stmt.excluded.source,
                     "updated_at": func.now(),
                 },
@@ -323,4 +329,4 @@ async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date) -> 
         .values(expense_ratio=None, updated_at=func.now())
     )
     await session.commit()
-    return {**stats, "cleared": stale.rowcount or 0, "as_of": as_of.isoformat()}
+    return {**stats, "cleared": stale.rowcount or 0, "as_of": as_of.isoformat() if as_of else None}

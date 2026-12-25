@@ -122,3 +122,14 @@ class TestMatch:
 
 def test_as_of_is_a_date_type():
     assert isinstance(date(2026, 11, 18), date)
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_file_date_is_unknown_not_today():
+    """Stamping today would claim a freshness nobody checked (#690)."""
+    import httpx
+
+    from app.ingestion.mf_ter import fetch_ter_as_of
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _req: httpx.Response(403))) as client:
+        assert await fetch_ter_as_of(client) is None

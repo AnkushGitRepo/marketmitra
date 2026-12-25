@@ -189,7 +189,7 @@ async def stage_ter(api: httpx.AsyncClient | None) -> None:
         return
     body = {
         "rows": [{"name": r.name, "regular": r.regular, "direct": r.direct} for r in rows],
-        "as_of": as_of.isoformat(),
+        "as_of": as_of.isoformat() if as_of else None,
     }
     resp = await api.post("/funds/ingest/ter", json=body)
     resp.raise_for_status()

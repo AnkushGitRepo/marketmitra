@@ -165,3 +165,21 @@ describe('adjustForUnitChanges on a long series', () => {
     expect(performance.now() - began).toBeLessThan(250);
   });
 });
+
+describe('a 3:2 split', () => {
+  const series = (ratio: number) => [
+    { date: '2026-01-01', nav: 90 },
+    { date: '2026-01-02', nav: 90 * ratio },
+  ];
+
+  it('is not read as a 33% fall, even with a small market move the same day', () => {
+    for (const ratio of [2 / 3, (2 / 3) * 0.98, (2 / 3) * 1.02]) {
+      const [first, last] = adjustForUnitChanges(series(ratio));
+      expect(first?.nav).toBeCloseTo(last?.nav ?? 0, 6);
+    }
+  });
+
+  it('leaves a fall that is not near that ratio alone', () => {
+    expect(adjustForUnitChanges(series(0.72))).toEqual(series(0.72));
+  });
+});
