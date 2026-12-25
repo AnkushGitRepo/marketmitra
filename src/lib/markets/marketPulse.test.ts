@@ -95,3 +95,19 @@ describe('createTtlCache', () => {
     expect(await cache.get('k', async () => 7)).toBe(7);
   });
 });
+
+describe('createTtlCache size bound (#712)', () => {
+  it('drops the oldest entry past the limit', async () => {
+    let loads = 0;
+    const cache = createTtlCache<number>(1000, () => 0, 2);
+    const load = async () => ++loads;
+    await cache.get('a', load);
+    await cache.get('b', load);
+    await cache.get('c', load);
+    await cache.get('c', load);
+    await cache.get('b', load);
+    expect(loads).toBe(3);
+    await cache.get('a', load);
+    expect(loads).toBe(4);
+  });
+});

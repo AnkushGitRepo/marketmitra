@@ -4,6 +4,7 @@ import { fetchYahooQuotes } from '@/lib/dashboard/yahooQuote';
 import { isMarketOpen, pollIntervalMs } from '@/lib/chart/timeframes';
 import { createTtlCache } from '@/lib/markets/ttlCache';
 import type { QuoteOut } from '@/lib/dashboard/fundamentalsApi';
+import { isListedSymbol } from '@/lib/security/listedSymbol';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tic
   const { ticker } = await params;
   if (!TICKER.test(ticker)) return fail('invalid_ticker', 400);
   const symbol = ticker.toUpperCase();
+  if (!(await isListedSymbol(symbol))) return fail('unknown_symbol', 404);
   const hosted = isHosted();
   try {
     const quote = await (hosted ? caches.hosted : caches.local).get(

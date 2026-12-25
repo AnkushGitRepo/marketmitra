@@ -8740,6 +8740,9 @@
           "400": {
             "description": "invalid_ticker, invalid_interval or invalid_last."
           },
+          "404": {
+            "description": "unknown_symbol: not a listed company or tracked index."
+          },
           "502": {
             "description": "candles_unavailable (retryable)."
           }
@@ -8769,6 +8772,9 @@
           },
           "400": {
             "description": "invalid_ticker."
+          },
+          "404": {
+            "description": "unknown_symbol: not a listed company or tracked index."
           },
           "502": {
             "description": "quote_unavailable (retryable)."
@@ -10794,6 +10800,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "404": {
+            "description": "unknown_symbol: not a listed company or tracked index."
           },
           "502": {
             "description": "sip_history_unavailable."

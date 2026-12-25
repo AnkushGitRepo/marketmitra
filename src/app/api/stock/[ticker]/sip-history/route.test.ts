@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fetchStockSipHistory = vi.fn();
 vi.mock('@/lib/stock/sipHistory', () => ({ fetchStockSipHistory }));
 
+vi.mock('@/lib/security/listedSymbol', () => ({ isListedSymbol: async (symbol: string) => symbol !== 'NOSUCH' }));
+
 const { GET } = await import('./route');
 
 const call = (ticker: string) =>

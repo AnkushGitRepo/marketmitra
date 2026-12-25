@@ -16,6 +16,8 @@ vi.mock('@/lib/dashboard/yahooCandles', () => ({
   },
 }));
 
+vi.mock('@/lib/security/listedSymbol', () => ({ isListedSymbol: async (symbol: string) => symbol !== 'NOSUCH' }));
+
 const { GET } = await import('./route');
 const call = (qs: string, ticker = 'acc') =>
   GET(new Request(`http://x/api/stock/${ticker}/candles?${qs}`), {
@@ -35,6 +37,11 @@ describe('GET /api/stock/[ticker]/candles', () => {
     expect((await call('interval=1m&last=0')).status).toBe(400);
     expect((await call('interval=1m&last=999')).status).toBe(400);
     expect((await call('interval=1m&last=abc')).status).toBe(400);
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it('404s an unlisted symbol without asking Yahoo', async () => {
+    expect((await call('interval=1m', 'nosuch')).status).toBe(404);
     expect(state.calls).toHaveLength(0);
   });
 
