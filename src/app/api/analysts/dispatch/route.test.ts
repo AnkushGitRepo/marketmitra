@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = { userId: 'u1' as string | null, preview: null as null | { title: string; attention: unknown[] }, report: { email: 'sent', detail: null } as { email: string; detail: string | null }, tested: 0 };
 
-vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
+const limiter = vi.hoisted(() => ({ tiers: [] as string[] }));
+vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown, tier: string) => (limiter.tiers.push(tier), h) }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => state.userId }));
 vi.mock('@/lib/analysts/dispatch', () => ({ renderDispatchText: () => 'BODY', upgradeDispatch: (d: { upgraded?: boolean }) => ({ ...d, upgraded: true }) }));
 vi.mock('@/lib/analysts/dispatchStore', () => ({ latestDispatch: async () => ({ day: '2026-11-11', title: 'Old brief', dispatch: { day: '2026-11-11' } }) }));
@@ -19,6 +20,9 @@ beforeEach(() => {
 });
 
 describe('/api/analysts/dispatch', () => {
+  it('limits test emails on their own tier', () => {
+    expect(limiter.tiers).toEqual(['testEmail']);
+  });
   it('is session only', async () => {
     state.userId = null;
     expect((await GET()).status).toBe(401);

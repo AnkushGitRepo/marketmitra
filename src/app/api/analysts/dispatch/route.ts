@@ -41,4 +41,5 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = withRateLimit(handlePOST, 'default');
+// Each test sends a real email, so it has its own small budget.
+export const POST = withRateLimit(handlePOST, 'testEmail');
