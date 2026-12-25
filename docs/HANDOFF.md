@@ -22,15 +22,22 @@ home · 10 Settings, tokens and AI key · 11 Public API and MCP · 12 System sta
 2026-12-25 four reviewers (senior developer, QA, designer, architect) triaged every open issue and two waves of fixes
 were merged (#768 to #776): wrong or wiped numbers, alert delivery, Mitra chat data loss, paused accounts (ADR 0120),
 advisor policy, duplicate holdings, error screens and delete confirmations, research egress, analyst locking, rate
-limits, data-source time limits and parallel loading, dead code. **Merged, not deployed; none of it checked in a
-browser or against a real database.** **Before deploying:** the data service needs redeploying (#769); a rollback past
-ADR 0118 cannot read secrets saved after it.
+limits, data-source time limits and parallel loading, dead code. **Deployed 2026-12-25** (see Production state);
+signed-in pages not checked. A rollback past ADR 0118 cannot read secrets saved after it.
 **Third wave (2026-12-25, #778 to #782), approved by the maintainer:** old multi-agent system removed (ADR 0122), tokens
 read-only and allow-listed (ADR 0119), deletion re-verified (ADR 0121), complete data export (ADR 0123), shared
 menu/tab/status behaviour and 44px touch targets. **The floating AI widget stays (maintainer decision).**
 **After deploying:** check a Google-only account can re-verify before deleting; check the UI on a phone (touch targets
 make toolbars taller); `/status` should show three cron sources; write-scope tokens now only read.
-**In progress:** nothing. The untracked `agent-bootstrap/` is never committed.
+**In progress:** nothing. No open pull requests, `main` is at #782, temporary agent worktrees are removed. The
+untracked `agent-bootstrap/` is never committed.
+
+**Start the next session here:** everything through #782 is deployed; #783 (second confirmation for "Delete now")
+is merged, not deployed. Phone-width faults found and not yet filed are in the last session-log entry. Ask the maintainer for the result of the
+signed-in checks above (not run), or take the decisions in item 1 below; otherwise pick from item 3. Watch the next
+`status-check` run: the one at 11:58 UTC on 2026-12-25, before the deploy, reported the data service "Not responding"
+(cause not confirmed, possibly a Cloud Run cold start); a `down` result now fails the workflow run. These handoff
+edits may be uncommitted: carry them into the next pull request.
 
 **What the review found wrong with the project:** old features were left beside their replacements; shared building
 blocks (response helpers, dialogs, tabs, menus, formatters) were copied instead; speed was never measured; many Mongo
@@ -45,6 +52,19 @@ collections have no index in code; few component or end-to-end tests and no erro
    (#721), one singleton alert (#657 note), missing indexes generally.
 3. **Buildable without decisions:** drawer focus traps and remaining design passes, batch data-service endpoints and
    streaming for speed, component tests, docs drift in wiki pages not re-audited.
+
+**Work with sub-agents (the maintainer asked for this on 2026-12-25; keep doing it):**
+1. For a broad task, first send read-only reviewers in parallel (senior developer, QA, designer, architect), then fix
+   in order of user harm.
+2. Give each implementer its own worktree (`isolation: "worktree"`) and its own files, so two never edit the same area.
+   Its prompt says: fetch and branch from `origin/main`; symlink `node_modules` (never commit it); test first; run
+   typecheck, lint and `env -u MONGODB_URI npx vitest run`; no `.env`, database or network; update the feature docs;
+   no push, and no edits to CHANGELOG, HANDOFF or the session log; reply briefly with a CHANGELOG sentence.
+3. A code or security reviewer checks anything touching access, user data or alerts before it is merged.
+4. The main session opens the pull requests and merges them **one at a time**, then has the next branch rebase onto
+   `main` (CHANGELOG and feature pages conflict otherwise). Keep CHANGELOG sections in Keep a Changelog order.
+5. Before ending, remove the worktrees whose branches are merged, and tell the maintainer in plain language what
+   changed, what was not verified and what needs their decision.
 
 **How a follow-up is done (Phase 2 loop):** pick the issue (it already exists, never create a duplicate; read it and
 its comments) → `git checkout -b fix/<issue#>-slug` from an updated `main` (`feat/` or `chore/` as fits) → read the
@@ -85,19 +105,17 @@ to be restored from git); tests importing `@/lib/mongodb` need `vi.mock`; do not
 
 **Waiting on the maintainer (decisions, not work):** #702 Google News RSS terms; #697 InvestorGain terms and
 User-Agent; #690 AMFI terms; #708 the Screener scraper's spoofed Chrome User-Agent; whether the Vercel project has
-`NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` (never checked; the Advisor and the hosted gate depend on it); **personal access
-tokens: which routes may they reach?** (#665, #721, #726, #753, #758: today a token reaches Mitra chat and an admin's
-Advisor tools); whether Mitra's alert-write tools need a confirmation card (#753); whether hosted should fail closed
+`NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` (a Vercel build now fails without hosted mode, and the 2026-12-25 build
+passed); the per-token rate limit shape (#665; which routes a token may reach is settled, ADR 0119); whether Mitra's alert-write tools need a confirmation card (#753); whether hosted should fail closed
 when the rate limiter is down (#670); the Clerk self-delete setting (#738); that the new Atlas indexes exist
 (#735, #740, `status_attempted` from #747; the code creates none for most advisor and chat collections, #758 to
 #760); ADR 0119 for these decisions; and the post-deploy checks listed in section 15 of each feature page (none have
 been run in production).
 
-**Production state:** the last deploy recorded in `docs/session-log.md` is `669633c` (v0.7.0, 2026-12-21, Analyst
-Desk work). Everything merged after it is **merged, not deployed**: the analyst memory work (#616), every
-feature-page PR with its fixes (#706 to #761) and the Phase 2 fixes (#762, #763). Nothing in those fixes has been checked
-in production. Verify with `git log`, `gh pr list` and the deploy record before trusting this line; deploying
-needs the maintainer's go-ahead.
+**Production state (2026-12-25):** the app runs `d5c7afe` (#782, package version 0.7.0, no new release) and the data
+service runs Cloud Run revision `marketmitra-fundamentals-00015-25w` (rollback target `00014-hg7`). No migration was
+needed. Verified: smoke test, data service endpoints, anonymous callers refused on the protected routes tried, no
+error logs in the first minutes. Not verified: any signed-in page, re-verification before deletion, phone layout.
 
 **Resume prompt for a new session:** "Read AGENTS.md, then the Start here block in docs/HANDOFF.md and
 docs/features/README.md, check `git log --oneline -10`, `gh issue list` and `gh pr list`, then continue the
@@ -246,7 +264,7 @@ lawyer review; production runs on a Clerk *dev* instance.
 From an up-to-date `main` whose CI is green and whose tree has no stray `* 2.*` files:
 
 ```bash
-cd services/fundamentals-api && vercel deploy --prod --yes   # 1. data service first (only if it changed)
+cd services/fundamentals-api && GCP_PROJECT=marketmitra-data-6292 ./deploy-cloud-run.sh   # 1. data service first (only if it changed)
 cd ../..                      && npm run deploy:prod          # 2. the app: deploys main as is (clean tree, equal to origin/main); verifies /api/version by commit; runs the smoke test
 vercel inspect <deployment-url>                               # target=production, status=Ready
 ```
@@ -255,7 +273,8 @@ A deploy does **not** imply a new version ([ADR 0059](./decisions/0059-deploys-d
 `npm run release` (new version + CHANGELOG from the Conventional Commits since the last tag), commit it as exactly `chore(release): vX.Y.Z`, PR, squash-merge; the Release workflow tags it and publishes the GitHub Release.
 
 
-- Both Vercel projects deploy via the CLI (not git integration); the project Node version is 24.x.
+- The app deploys via the Vercel CLI (not git integration), Node 24.x. The data service is on Cloud Run (ADR 0060); set
+  `CLOUDSDK_PYTHON` to `services/fundamentals-api/.venv/bin/python3.12`.
 - **Production DB migrations** (maintainer runs them — they need production credentials) **before** deploying code that
   needs them: `cd services/fundamentals-api && vercel env run -e production -- sh -c 'DATABASE_URL="$DATABASE_URL_UNPOOLED" .venv/bin/alembic upgrade head'`.
   Locally, `alembic upgrade head` uses `.env`; check `alembic current` first.
