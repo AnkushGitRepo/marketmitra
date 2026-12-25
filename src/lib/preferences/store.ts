@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { getDb } from '@/lib/mongodb';
 import { DEFAULT_PREFERENCES, applyPatch, resolvePreferences, type Preferences, type PreferencesPatch } from './schema';
 
@@ -12,8 +13,9 @@ async function collection() {
   return db.collection<PreferencesDoc>('userPreferences');
 }
 
-/** Never throws: a database hiccup falls back to defaults rather than breaking every page. */
-export async function getPreferences(userId: string | null): Promise<Preferences> {
+/** Never throws: a database hiccup falls back to defaults rather than breaking every page.
+ * Read once per page render (layout, page and prompt mode all ask); not cached outside a render. */
+export const getPreferences = cache(async (userId: string | null): Promise<Preferences> => {
   if (!userId) return DEFAULT_PREFERENCES;
   try {
     const doc = await (await collection()).findOne({ userId });
@@ -21,7 +23,7 @@ export async function getPreferences(userId: string | null): Promise<Preferences
   } catch {
     return DEFAULT_PREFERENCES;
   }
-}
+});
 
 /**
  * Writes only the fields in the patch (dotted `$set`), without reading first. Two quick patches therefore

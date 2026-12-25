@@ -6,6 +6,7 @@
 // chain can come up short (e.g. NSE blocked, Screener markup changed), and
 // callers must handle that rather than assume data always arrives.
 
+import { cache } from 'react';
 import { fetchYahooQuotes } from './yahooQuote';
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 import { DataServiceUnavailableError } from './dataServiceError';
@@ -148,9 +149,11 @@ export async function getJson<T>(path: string, revalidateSeconds: number): Promi
   return getJsonOrThrow<T>(path, revalidateSeconds).catch(() => null);
 }
 
-export function getCompany(symbol: string): Promise<CompanyOut | null> {
-  return getJson<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600);
-}
+// cache() shares one read between everything in a request that asks for it (page, metadata, per-holding loops).
+// Outside a Server Component render, as in route handlers and jobs, it does nothing.
+export const getCompany = cache((symbol: string): Promise<CompanyOut | null> =>
+  getJson<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600)
+);
 
 export function getCompanyStrict(symbol: string): Promise<CompanyOut | null> {
   return getJsonOrThrow<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600);
@@ -187,9 +190,9 @@ export function getFinancials(symbol: string, statementType: StatementType): Pro
   return getJson<LineItemOut[]>(`/companies/${encodeURIComponent(symbol)}/financials/${statementType}`, 3600 * 6);
 }
 
-export function getPrices(symbol: string, period: PricePeriod): Promise<PricePointOut[] | null> {
-  return getJson<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900);
-}
+export const getPrices = cache((symbol: string, period: PricePeriod): Promise<PricePointOut[] | null> =>
+  getJson<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900)
+);
 
 export function getPricesStrict(symbol: string, period: PricePeriod): Promise<PricePointOut[] | null> {
   return getJsonOrThrow<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900);
@@ -199,9 +202,7 @@ export function getIndicesStrict(): Promise<IndexQuoteOut[] | null> {
   return getJsonOrThrow<IndexQuoteOut[]>('/indices', 300);
 }
 
-export function getIndices(): Promise<IndexQuoteOut[] | null> {
-  return getJson<IndexQuoteOut[]>('/indices', 300);
-}
+export const getIndices = cache((): Promise<IndexQuoteOut[] | null> => getJson<IndexQuoteOut[]>('/indices', 300));
 
 export interface QuoteOut {
   symbol: string;
