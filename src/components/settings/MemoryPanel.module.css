@@ -73,7 +73,7 @@
 .delete:focus-visible {
   border-color: var(--app-loss-border);
   background: var(--app-loss-bg);
-  color: var(--app-danger, #b4413c);
+  color: var(--app-loss-text);
 }
 
 .add {
@@ -113,5 +113,5 @@
 .error {
   margin: 0;
   font-size: 12.5px;
-  color: var(--app-danger, #b4413c);
+  color: var(--app-loss-text);
 }

@@ -62,7 +62,7 @@
   border-radius: var(--radius-pill); padding: 8px 16px; font-size: 12.5px;
   font-family: var(--font-sans); cursor: pointer; color: var(--app-ink); text-decoration: none;
 }
-.error, .errorList { font-size: 12.5px; color: var(--app-danger, #b4413c); }
+.error, .errorList { font-size: 12.5px; color: var(--app-loss-text); }
 .errorList { margin: 14px 0 0; padding-left: 18px; }
 .ok { font-size: 12.5px; color: var(--app-teal-strong, #0c8a6c); }
 .lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
@@ -106,7 +106,7 @@
 .barTrack { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--app-border-soft); }
 .barFill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background: var(--app-teal-bg-strong); }
 .barFillNear { background: #c98a1b; }
-.barFillOver { background: var(--app-danger, #b4413c); }
+.barFillOver { background: var(--app-loss-text); }
 .barLimit { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--app-ink); }
 .barValue { font-family: var(--font-mono); font-size: 11.5px; color: var(--app-text-muted); text-align: right; }
 .linkRow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
@@ -114,7 +114,7 @@
 .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; font-size: 12.5px; color: var(--app-ink); border: 1px solid var(--app-border); border-radius: var(--radius-pill); background: var(--color-surface); }
 .pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--app-teal-bg-strong); }
 .pillWatch::before { background: #c98a1b; }
-.pillOver::before { background: var(--app-danger, #b4413c); }
+.pillOver::before { background: var(--app-loss-text); }
 .score { margin: 0 0 8px; font-size: 13px; color: var(--app-text-muted); }
 .sleeveGrid { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .sleeve { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--app-border-soft); border-radius: var(--radius-lg); }
@@ -123,5 +123,5 @@
 .stressFigure span { font-size: 12.5px; color: var(--app-text-muted); }
 .verdictOk, .verdictWarn { margin: 8px 0; font-size: 13px; font-weight: 600; }
 .verdictOk { color: var(--app-teal-strong, #0c8a6c); }
-.verdictWarn { color: var(--app-danger, #b4413c); }
+.verdictWarn { color: var(--app-loss-text); }
 @media (max-width: 520px) { .sleeveGrid { grid-template-columns: 1fr; } }

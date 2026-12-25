@@ -10,7 +10,7 @@
   gap: 4px;
   overflow-x: auto;
   padding: 8px 0;
-  background: var(--app-bg, #fbf8f1);
+  background: var(--app-bg-top);
   border-bottom: 1px solid var(--app-border-soft);
   scrollbar-width: none;
 }
