@@ -1,13 +1,13 @@
 # Deployment
 
-MarketMitra deploys as **two Vercel projects** plus two databases. This page covers a production deployment; for local development see [Getting Started](Getting-Started).
+MarketMitra deploys as **a Vercel project (the app) and a Google Cloud Run service (the data service)**, plus two databases. This page covers a production deployment; for local development see [Getting Started](Getting-Started).
 
 ## What gets deployed
 
 | Piece | Where | Notes |
 | --- | --- | --- |
 | Next.js app (`marketmitra-v2`) | Vercel, repo root | the dashboard, API routes and MCP server |
-| Fundamentals service (`marketmitra-fundamentals-api`) | Vercel, `services/fundamentals-api/` | a Python function; trimmed dependency set in `requirements.txt` |
+| Fundamentals service (`services/fundamentals-api/`) | Google Cloud Run | a container built from its `Dockerfile`; trimmed dependency set in `requirements.txt` ([ADR 0060](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0060-data-service-on-cloud-run.md)) |
 | User data | MongoDB Atlas | holdings, alerts, settings, retrieval chunks (needs Atlas Vector Search for retrieval) |
 | Company and market data | PostgreSQL (Neon) | companies, ratios, news, IPOs, `screener_metrics` |
 | Schedulers | GitHub Actions | see [Operations Runbook](Operations-Runbook) |
@@ -17,15 +17,15 @@ MarketMitra deploys as **two Vercel projects** plus two databases. This page cov
 ## First-time setup
 
 1. **Databases.** Create a MongoDB Atlas cluster and a Neon Postgres database.
-2. **Two Vercel projects.** Create one from the repo root and one from `services/fundamentals-api/`. Link each directory with `vercel link`.
-3. **Environment variables.** Set them on each project — see [Configuration](Configuration). In particular:
-   - the shared secrets (`IPO_INGEST_TOKEN`, `SCREENER_INGEST_TOKEN`) must match on both projects;
+2. **Two services.** Create a Vercel project from the repo root and link it with `vercel link`. Create a Google Cloud project for the data service and install the `gcloud` CLI; `upload-cloud-run-secrets.sh` and `deploy-cloud-run.sh` in `services/fundamentals-api/` do the rest.
+3. **Environment variables.** Set the app's in Vercel and the data service's in Google Secret Manager — see [Configuration](Configuration). In particular:
+   - the shared secrets (`IPO_INGEST_TOKEN`, `SCREENER_INGEST_TOKEN`) must match on both;
    - on the app, `FUNDAMENTALS_API_URL` points at the data service's production URL;
    - on the data service, `DATABASE_URL` is the Neon connection string;
    - for a hosted instance, `NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` plus the Clerk keys, `SETTINGS_ENC_KEY` and `ADMIN_USER_IDS`.
 4. **Create the tables** (see *Migrations* below).
 5. **GitHub secrets and variables** for the scheduled jobs — see [Configuration → GitHub Actions](Configuration#github-actions).
-6. **Deploy** both projects, then **trigger the first data loads** (see [Operations Runbook](Operations-Runbook#first-data-load)).
+6. **Deploy** both, then **trigger the first data loads** (see [Operations Runbook](Operations-Runbook#first-data-load)).
 
 ## Releasing
 
@@ -38,7 +38,7 @@ Deploy order matters when a release changes the database:
 
 ```bash
 # from services/fundamentals-api
-vercel deploy --prod --yes
+GCP_PROJECT=<project-id> ./deploy-cloud-run.sh
 
 # from the repo root
 vercel deploy --prod --yes
@@ -47,20 +47,20 @@ vercel deploy --prod --yes
 scripts/smoke-test.sh
 ```
 
-Both projects deploy through the Vercel CLI. Merging to `main` does not by itself deploy.
+The app deploys through the Vercel CLI and the data service through `gcloud`. Merging to `main` does not by itself deploy.
 
 ### Migrations
 
 Migrations are **additive and run out-of-band** — never from inside the deployed function. Apply them to production *before* deploying code that reads the new columns, or the new code will error against the old schema.
 
-Use the *unpooled* Neon URL, injected for the one command so it never touches disk:
+Use the *unpooled* Neon URL, set for the one command only so it never touches disk (keep it out of shell history and logs):
 
 ```bash
 cd services/fundamentals-api
-vercel env run -e production -- sh -c 'DATABASE_URL="$DATABASE_URL_UNPOOLED" .venv/bin/alembic upgrade head'
+DATABASE_URL="<unpooled Neon URL>" .venv/bin/alembic upgrade head
 ```
 
-Check the current revision with `alembic current` using the same wrapper.
+Check the current revision with `alembic current` in the same way. The local `.env` points at a local database, so without this override nothing in production changes.
 
 ### Smoke test
 

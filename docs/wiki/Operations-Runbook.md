@@ -68,7 +68,7 @@ SCREENER_INGEST_TOKEN=<the same throwaway value> \
 
 | Task | How |
 | --- | --- |
-| Rotate a shared secret | Generate a new value (`openssl rand -hex 32`); update it on **every** component that uses it (both Vercel projects and the GitHub secret); redeploy both projects. A mismatch shows up as `401` from the ingest endpoints. |
+| Rotate a shared secret | Generate a new value (`openssl rand -hex 32`); update it on **every** component that uses it (the app in Vercel, the data service in Google Secret Manager, and the GitHub secret); redeploy both. A mismatch shows up as `401` from the ingest endpoints. |
 | Run a migration | See [Deployment → Migrations](Deployment#migrations). Always before deploying code that needs it. |
 | Re-run a failed job | Actions → the workflow → *Re-run*, or Run workflow. Jobs are safe to repeat. |
 | Emails not arriving (e.g. new users get no welcome email) | Open **/system/emails** (admin): the red/amber panel says why. The usual fix: in Resend verify a domain you own, then set `ALERT_EMAIL_FROM` to an address on it (e.g. `MarketMitra <hello@yourdomain.com>`) and `EMAIL_CONTACT_LINE`, redeploy, and press **Send all to me** to confirm. Without a verified sender Resend only delivers to the Resend account owner. Failed sends appear in the System event log as `email:welcome`. |
@@ -93,7 +93,7 @@ SCREENER_INGEST_TOKEN=<the same throwaway value> \
 
 - Free data sources are unofficial and can block or change without notice — see [Data Sources](Data-Sources).
 - A hosted Clerk **development** instance is in use; moving to a production instance is an open item ([Roadmap](Roadmap)).
-- Free-tier hosting means cold starts: the first request to the data service after idle can be slow, and the embedding model downloads once per cold instance.
+- Free-tier hosting means cold starts: the first request to the data service after idle can be slow, and on a Cloud Run image the embedding model is already baked in (elsewhere it downloads once per cold instance).
 
 ## Rotating the encryption key
 

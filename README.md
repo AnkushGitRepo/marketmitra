@@ -112,8 +112,8 @@ A single `DEPLOYMENT_MODE` environment variable gates which one you get at runti
 | Backend   | Next.js API route handlers (no separate server)                  | [ADR 0004](docs/decisions/0004-nextjs-api-routes-as-backend.md)      |
 | Auth      | Clerk, active only in hosted mode                                 | [ADR 0005](docs/decisions/0005-clerk-auth.md), [ADR 0010](docs/decisions/0010-deployment-mode-gate.md) |
 | Database  | MongoDB Atlas, native driver (no Mongoose)                        | [ADR 0007](docs/decisions/0007-mongodb-native-driver.md)             |
-| Data service | `services/fundamentals-api/` — a scoped Python/FastAPI exception | [ADR 0011](docs/decisions/0011-three-tier-fundamentals-data-sourcing.md), [ADR 0013](docs/decisions/0013-fundamentals-api-vercel-hosting.md) |
-| Hosting   | Vercel                                                            | [ADR 0006](docs/decisions/0006-vercel-mongodb-atlas-deployment.md)   |
+| Data service | `services/fundamentals-api/` — a scoped Python/FastAPI exception | [ADR 0011](docs/decisions/0011-three-tier-fundamentals-data-sourcing.md), [ADR 0060](docs/decisions/0060-data-service-on-cloud-run.md) |
+| Hosting   | Vercel (app), Google Cloud Run (data service)                     | [ADR 0006](docs/decisions/0006-vercel-mongodb-atlas-deployment.md), [ADR 0060](docs/decisions/0060-data-service-on-cloud-run.md) |
 | License   | MIT                                                               | [ADR 0009](docs/decisions/0009-mit-license.md)                       |
 
 ## Getting started

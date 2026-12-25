@@ -204,8 +204,7 @@ A fixed-window per-client-IP limiter (`app/rate_limit.py`, ADR 0019),
 applied as HTTP middleware to every route except `/health`. It's a **no-op
 pass-through** unless both Upstash env vars are set, so local dev and
 self-host are never throttled. On the hosted deployment, point these at the
-same Upstash Redis instance the main app uses (`vercel integration add
-upstash/upstash-kv` on this project too, or copy the two vars across).
+same Upstash Redis instance the main app uses (on Cloud Run the two values come from Secret Manager).
 `RATE_LIMIT_PER_MINUTE` defaults to 120. Fails open — a limiter error never
 takes a request down. Uses `httpx` (already a dependency); no `redis`
 package.
@@ -232,7 +231,7 @@ still open.
 
 ## Cloud Run (ADR 0060)
 
-The service also runs as a container on Google Cloud Run (the same code and `requirements.txt` as the Vercel deployment).
+Production runs as a container on Google Cloud Run.
 
 - `Dockerfile` builds it (Python 3.12, the `fastembed` model baked in so there is no cold download); `.dockerignore` keeps tests, migrations and `.env*` out.
 - `./deploy-cloud-run.sh` deploys from source with Cloud Build (no local Docker): `GCP_PROJECT=<id> ./deploy-cloud-run.sh`. Region defaults to
