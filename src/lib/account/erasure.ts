@@ -1,75 +1,17 @@
 import type { Db } from 'mongodb';
+import { GRIDFS_USER_DATA, USER_DATA, type UserDataEntry } from './userDataRegistry';
 
-// Erasing a user's data (#535, ADR 0097). One registry says which MongoDB collections hold per-user documents (every
-// one is keyed by `userId`) and which do not. A test scans the source for collection names and fails when a new one
-// is in neither list, so a future feature cannot quietly leave personal data behind after an account is deleted.
+// Erasing a user's data (#535, ADR 0097). `userDataRegistry.ts` says which MongoDB collections hold per-user documents
+// (every one is keyed by `userId`, ADR 0123) and the list below says which do not. A test scans the source for
+// collection names and fails when a new one is in neither, so a feature cannot quietly leave personal data behind.
 
-/** Per-user collections that no code opens any more. Stored documents must still be erased. */
-export const RETIRED_COLLECTIONS: readonly string[] = [
-  'agentRuns', // multi-agent runs, removed in #777 (ADR 0122)
-];
+/** Per-user collections that no code opens any more (`retired` in the registry). Stored documents must still be erased. */
+export const RETIRED_COLLECTIONS: readonly string[] = Object.entries<UserDataEntry>(USER_DATA)
+  .filter(([, entry]) => entry.retired)
+  .map(([name]) => name);
 
 /** Collections whose documents belong to a user and are removed with `deleteMany({ userId })`. */
-export const ERASABLE_COLLECTIONS: readonly string[] = [
-  ...RETIRED_COLLECTIONS,
-  // Portfolio and money
-  'holdings',
-  'holdingPurchaseDates',
-  'holdingLots',
-  'bookedGains',
-  'cashEntries',
-  'bullionEntries',
-  'whatIfScenarios',
-  'convictionEntries',
-  'tradeJournal',
-  // Watching and alerting
-  'alerts',
-  'userWishlists',
-  'notifications',
-  'stockAnalysts',
-  'analystJournal',
-  'analystUsage',
-  // What each analyst remembers and a log of what it did (#612, ADR 0113); the activity rows also expire by themselves
-  'analystMemory',
-  'analystActivity',
-  'analystDispatches',
-  'analystRemovals',
-  'chart_overlay_runs',
-  // Notes, research and generated text
-  'userNotes',
-  'chunks',
-  'insights',
-  // Mitra chat and what it learned
-  'mitraConversations',
-  'mitraMessages',
-  'mitraChatMigrations',
-  'mitraMemories',
-  'mitraExperience',
-  'mitraReflectionUsage',
-  'mitraFeedback',
-  'mitraTurnLedger',
-  'mitraActions',
-  'chatMessages',
-  'agentSkills',
-  // Advisor
-  'advisor_policies',
-  'advisor_memos',
-  'advisor_journal',
-  'advisor_behaviour',
-  'advisor_acknowledgements',
-  // Settings, keys and access
-  'userSettings',
-  'userPreferences',
-  'userAiKeys',
-  'apiTokens',
-  'welcomeEmails',
-  // Who was mailed which optional email (#648, ADR 0115); keyed by userId
-  'mailingLog',
-  // Usage counters (the operator's rows carry userId 'operator' and are never matched by a user's erase)
-  'costDaily',
-  // The user's daily count of web-search service calls (#607, ADR 0111); the rows also expire by themselves after 3 days
-  'web_provider_user_usage',
-];
+export const ERASABLE_COLLECTIONS: readonly string[] = Object.keys(USER_DATA);
 
 /** Collections that hold no per-user documents, each with the reason it is left alone. */
 export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
@@ -81,7 +23,7 @@ export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
 };
 
 /** GridFS buckets whose `.files` documents carry `metadata.userId`; the bytes live in `<bucket>.chunks`. */
-export const GRIDFS_BUCKETS: readonly string[] = ['mitraFiles'];
+export const GRIDFS_BUCKETS: readonly string[] = Object.keys(GRIDFS_USER_DATA);
 
 /** Removes one user's files from a GridFS bucket (chunks first, so a retry still finds the records). */
 async function eraseGridFsBucket(db: Pick<Db, 'collection'>, bucket: string, userId: string): Promise<number> {
