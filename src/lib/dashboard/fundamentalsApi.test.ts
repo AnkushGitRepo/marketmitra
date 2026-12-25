@@ -6,7 +6,7 @@ vi.mock('./yahooQuote', () => ({
   fetchYahooQuotes: fetchYahooQuotesMock,
 }));
 
-const { getQuotes, getAnnouncements, getInsights } = await import('./fundamentalsApi');
+const { getQuotes, getAnnouncements, getInsights, searchSymbols } = await import('./fundamentalsApi');
 
 const okJson = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
 
@@ -97,5 +97,22 @@ describe('announcements and insights (#365)', () => {
     const rows = [{ kind: 'con', text: 'Company has high debtors of 164 days.', source_tier: 'tier3_screener' }];
     vi.mocked(fetch).mockResolvedValue(okJson(rows));
     expect(await getInsights('NEWGEN')).toEqual(rows);
+  });
+});
+
+describe('timeouts (#680)', () => {
+  it('puts a time limit on the data-service read, the quote fallback and search', async () => {
+    fetchYahooQuotesMock.mockResolvedValue(new Map());
+    vi.mocked(fetch).mockResolvedValue(okJson([]));
+    await getInsights('TCS');
+    await getQuotes(['TCS']);
+    await searchSymbols('tcs');
+    expect(vi.mocked(fetch).mock.calls.map(([, init]) => init?.signal instanceof AbortSignal)).toEqual([true, true, true]);
+  });
+
+  it('answers a timed-out read like any other unreachable service', async () => {
+    vi.mocked(fetch).mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
+    expect(await getInsights('TCS')).toBeNull();
+    expect(await searchSymbols('tcs')).toEqual([]);
   });
 });

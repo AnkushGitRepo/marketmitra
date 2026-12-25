@@ -3,6 +3,7 @@
 // Returns [] on failure; callers render an honest empty state.
 
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+import { DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
 import { currentStatus, istToday } from './ipoFilters';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
@@ -49,7 +50,7 @@ export interface Ipo {
 export async function getIposOrNull(status?: IpoStatus): Promise<Ipo[] | null> {
   try {
     const path = '/ipos';
-    const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 600));
+    const response = await fetch(`${BASE_URL}${path}`, { ...dataServiceFetchInit(path, 600), signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
     if (!response.ok) return null;
     const today = istToday(new Date());
     const ipos = ((await response.json()) as Ipo[]).map((ipo) => ({ ...ipo, status: currentStatus(ipo, today) }));

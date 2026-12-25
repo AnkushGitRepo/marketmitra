@@ -9,6 +9,7 @@
 import { fetchYahooQuotes } from './yahooQuote';
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 import { DataServiceUnavailableError } from './dataServiceError';
+import { DATA_SERVICE_TIMEOUT_MS, LIVE_DATA_TIMEOUT_MS } from '@/lib/net/timeouts';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -129,7 +130,10 @@ export type PricePeriod = '1mo' | '6mo' | '1y' | '5y';
 async function getJsonOrThrow<T>(path: string, revalidateSeconds: number): Promise<T | null> {
   let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, revalidateSeconds));
+    response = await fetch(`${BASE_URL}${path}`, {
+      ...dataServiceFetchInit(path, revalidateSeconds),
+      signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS),
+    });
     if (response.ok) return (await response.json()) as T;
   } catch {
     throw new DataServiceUnavailableError(path);
@@ -220,7 +224,7 @@ async function fetchFundamentalsApiQuotes(symbols: string[]): Promise<QuoteOut[]
   try {
     const response = await fetch(
       `${BASE_URL}/quote?symbols=${encodeURIComponent(symbols.join(','))}`,
-      { cache: 'no-store' }
+      { cache: 'no-store', signal: AbortSignal.timeout(LIVE_DATA_TIMEOUT_MS) }
     );
     if (!response.ok) return null;
     return (await response.json()) as QuoteOut[];
@@ -270,7 +274,7 @@ export async function searchSymbolsStrict(query: string): Promise<SearchResultOu
   // No caching: search results must reflect the live query string.
   const path = `/search?q=${encodeURIComponent(query)}`;
   try {
-    const response = await fetch(`${BASE_URL}${path}`, { cache: 'no-store' });
+    const response = await fetch(`${BASE_URL}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(LIVE_DATA_TIMEOUT_MS) });
     if (response.ok) return (await response.json()) as SearchResultOut[];
   } catch {
     /* reported below */
