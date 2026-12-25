@@ -96,6 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The encryption key for stored AI keys and notification channels can now be rotated: set the new `SETTINGS_ENC_KEY`, keep the old one in `SETTINGS_ENC_KEY_PREVIOUS` and run `scripts/reencrypt-secrets.mjs`. A secret that cannot be decrypted now says to enter it again instead of silently not working. Rolling back to an earlier build makes secrets saved after this unreadable. (#721)
+- A saved AI key is now shown by its last 4 characters only, and provider error messages no longer echo the key you submitted. (#721)
 - **Breaking:** a self-hosted install now answers only to `localhost`, `*.local`, IP addresses and the host of `NEXT_PUBLIC_APP_URL`, so a website can no longer read it through DNS rebinding; to use any other name, list it in `SELF_HOST_ALLOWED_HOSTS`. (#667)
 - A Vercel build that is not in hosted mode (the `NEXT_PUBLIC_DEPLOYMENT_MODE` setting missing or mistyped) now fails instead of going live, because such a build would treat every visitor as the local admin. Set `ALLOW_SELFHOST_ON_VERCEL=1` to build a self-host copy on Vercel on purpose. (#664)
 - Access tokens can no longer reach any `/api/system` operator route (users, costs, email tests); before, only logs and cache clearing were blocked. (#664)

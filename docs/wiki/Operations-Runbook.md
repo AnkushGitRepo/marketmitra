@@ -94,3 +94,13 @@ SCREENER_INGEST_TOKEN=<the same throwaway value> \
 - Free data sources are unofficial and can block or change without notice — see [Data Sources](Data-Sources).
 - A hosted Clerk **development** instance is in use; moving to a production instance is an open item ([Roadmap](Roadmap)).
 - Free-tier hosting means cold starts: the first request to the data service after idle can be slow, and the embedding model downloads once per cold instance.
+
+## Rotating the encryption key
+
+`SETTINGS_ENC_KEY` protects users' AI keys and notification channels ([ADR 0118](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0118-encryption-key-rotation.md)).
+
+1. Generate a new key. Set it as `SETTINGS_ENC_KEY` and put the old one in `SETTINGS_ENC_KEY_PREVIOUS`, then redeploy. Everything keeps working.
+2. With the same two variables, `MONGODB_URI` and `MONGODB_DB` (the deployment's database name) in your shell, run `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/reencrypt-secrets.mjs` (dry run), then add `--apply`. Unreadable values usually mean a missing or mistyped previous key.
+3. Only when a new dry run reports **0 to re-encrypt and 0 unreadable** for both collections (and the totals match what you expect), remove `SETTINGS_ENC_KEY_PREVIOUS` and redeploy.
+
+A lost key cannot be recovered: users see **Re-enter key** and save theirs again. Rolling the app back to a build from before key ids makes values saved since then unreadable.

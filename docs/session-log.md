@@ -93,3 +93,10 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Decisions:** IP addresses are allowed, which is wider than the issue proposed: rebinding needs a domain name, and LAN use by IP keeps working.
 **Verified:** lint, typecheck, 4,841 tests, a production build in a clone, and forged Host headers against that build (403), with local and listed names answered. One read-only security review: no bypass; its three low items fixed.
 **Not verified:** a browser-driven rebinding attempt, LAN access from a second machine, CI at the time of writing.
+
+## 2026-12-25 — Follow-up: encryption-key rotation and key exposure (#721, part)
+
+**What changed:** ADR 0118. Stored secrets are `v1.<key id>.…`, bound to user and field; `SETTINGS_ENC_KEY_PREVIOUS` still decrypts; unreadable keys and channels ask to be re-entered; `scripts/reencrypt-secrets.mjs` moves values to the current key. Keys are masked to the last 4 characters and removed from provider error text.
+**Decisions:** kept the `SETTINGS_ENC_KEY` name. The erase-window race in #721 was already fixed. Export coverage belongs to #739 and re-verification to #738.
+**Verified:** lint, typecheck, unit tests; the script against a throwaway local database (dry run, apply, read back with the new key only).
+**Not verified:** the Settings, onboarding and Alerts screens in a browser with an unreadable value; nothing on production, and the script was never run there. A rollback past this change cannot read secrets saved after it.

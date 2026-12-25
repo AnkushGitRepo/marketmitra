@@ -413,7 +413,7 @@ Admin only. Sends an announcement to users who opted in, once per `campaign`; 40
 ### `GET|PUT /api/settings/notifications`
 - **Purpose:** Manage the signed-in user's notification delivery channels — Slack, Telegram, WhatsApp, and a custom webhook (ADR 0028). Values are stored **AES-256-GCM-encrypted** in the same `userSettings` collection/key as the BYO AI key above; never returned to the browser.
 - **Auth:** required.
-- **GET:** `data` = `{ slack: {configured}, telegram: {configured, chatId}, whatsapp: {configured}, webhook: {configured}, updatedAt }`. `meta.encConfigured` reflects whether `SETTINGS_ENC_KEY` is set.
+- **GET:** `data` = `{ slack: {configured}, telegram: {configured, chatId}, whatsapp: {configured}, webhook: {configured}, updatedAt }`. `meta.encConfigured` reflects whether `SETTINGS_ENC_KEY` is set. A channel also carries `needsReentry: true` when its stored value can no longer be decrypted (ADR 0118).
 - **PUT:** body — any of `slackWebhookUrl`, `telegramBotToken`, `telegramChatId`, `whatsappWebhookUrl`, `customWebhookUrl` (all optional strings). A field present with a non-empty value sets/replaces that channel; present as an empty string clears it; omitted fields are left untouched. `503` when `SETTINGS_ENC_KEY` is unset, `422` on a malformed URL or bad body.
 
 ### `POST /api/settings/notifications/test`
@@ -666,7 +666,7 @@ Blocked from Mitra's `call_platform_api` under `/api/mitra/*`. Auth required (`4
 
 ## Multi-key AI provider vault (#493)
 
-Browser-session only (blocked for personal access tokens under `/api/settings/*`). Keys are encrypted at rest with `SETTINGS_ENC_KEY` (AES-256-GCM) and never returned in responses or exports.
+Browser-session only (blocked for personal access tokens under `/api/settings/*`). Keys are encrypted at rest with `SETTINGS_ENC_KEY` (AES-256-GCM) and never returned in responses or exports. A key saved under an encryption key the server no longer has reads with status `undecryptable` and should be replaced (ADR 0118).
 
 - `GET /api/settings/ai/keys` — list all saved credentials (`id, provider, label, maskedKey, model, priority, isEnabled, status, cooldownUntil, lastError, requestCountToday, lastUsedAt`), ordered by priority, transparently migrating any legacy single key from `userSettings`.
 - `POST /api/settings/ai/keys` — `{ provider, label?, apiKey, model? }`; validates with a live call before storing (`201` with masked key view, `400` if rejected, `503` without `SETTINGS_ENC_KEY`).
