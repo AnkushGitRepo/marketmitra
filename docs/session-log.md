@@ -4,37 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-14 — `/ipo` skill hardening and `validate_ipo_metrics` (#540)
-
-**What changed:** Rewrote `skills/ipo-rhp-analyzer/SKILL.md` (v2): one parallel retrieval round (`list_ipos`, peers, four `web_search` queries, `fetch_page` on broker RHP summaries), a zero-surrender rule, Reg 6(1)/6(2) quota check, a loss-making P/E rule and a fixed 7-section output. Added `src/lib/ipo/verifiedMetrics.ts` (pure: subscription range and same-day check, market cap, EV, P/S, EV/Sales, P/E label, contingent liability % of net worth) and registered it as the `validate_ipo_metrics` tool in `src/lib/mcp/tools.ts`, so MCP and Mitra chat both get it.
-**Decisions:** A TypeScript tool in the shared registry, not a Python CLI, because the chat already wraps that registry. The skill body must stay under the 6,000-character activation limit (a test enforces it). No new ADR: no new decision beyond ADR 0092's skills engine.
-**Verified:** lint, typecheck, `npm test` (4,036 passed). Ran the retrieval by hand for Atomberg (web search plus broker pages) and fed the figures to the helper: market cap ₹6,968.7 Cr, FY26 P/S 5.39x, P/E `N/A (Loss-making)`, contingent ₹393.81 Cr = 145% of net worth (₹271.48 Cr); Day 1 total 2.42x passes against 0.97x–4.94x, and a 9x total (Day 2 headline, or same-day) is withheld.
-**Not verified:** a live `/ipo` run through Mitra chat with an AI key (the model's prose and whether it obeys the skill), `npm run build` (left to CI), and production. The Atomberg sources disagreed on net worth (₹271.48 Cr vs ₹264.74 Cr) and Day 1 QIB (0.97x ex-anchor vs ~0.66x), which is what the skill's "report with source and time" rule is for.
-
-## 2026-12-14 (later) — Mitra chat web limits raised for `/ipo` (#542)
-
-**What changed:** A live `/ipo Atomberg Technologies` run in Mitra chat (after #540) still surrendered sections 2, 3, 5 and 6 and left the issuer row blank: the chat allowed 3 searches and 2 pages per reply, refused 3 of the model's 6 searches and read no page. Raised `CHAT_WEB_BUDGET` to 12 searches / 10 pages, `MAX_TOOL_STEPS` 9 -> 30 and `maxDuration` 120 -> 300 s (a first re-run with 15 steps still cut off at section 2 because Gemini made one call per step). The `fetch_page` allow-list is unchanged.
-**Decisions:** Amended ADR 0082's budget line in place rather than a new ADR; the exfiltration protection rests on the allow-list, not on the small budget. The limits apply to every chat reply, not only `/ipo`, so heavier questions can cost more tokens and time.
-**Also found:** the real chat route (`api/mitra/conversations/[id]/messages`) had its own `MAX_TOOL_STEPS = 9` and `maxDuration = 120`, separate from `/api/ai/chat`; both now read one `MAX_TOOL_STEPS` (30) and `CHAT_WEB_BUDGET` from `lib/mitra-chat/limits.ts`. The web-search prompt said "a few times per reply"; it now states the real budget and tells the model to read the page when a snippet lacks the figure.
-**Verified:** lint, typecheck, `npm test` (4,041 passed). Live `/ipo Atomberg Technologies` re-runs (4): the step-limit cut-off and the quota/fresh-OFS/corrupted-total handling improved in one run, but the sections stayed "Not disclosed" because the model made 10 searches and **0 `fetch_page` calls**.
-**Root cause, not fixed:** `html.duckduckgo.com` answers with an anti-bot challenge (HTTP 202, "anomaly"), so `web_search` only returns `news.google.com` links, which `fetch_page` cannot open (can_open=false). `fetch_page` itself works on Multibagg and Groww when given the address. Bypassing the challenge is not allowed (AGENTS.md). Separately, `fetch_page` rejects Zerodha because it redirects to http ("URL must use https").
-**Not verified:** hosted behaviour and cost under the new limits.
-
-## 2026-12-14 (evening) — Find IPO pages without a search key (#544, ADR 0099)
-
-**What changed:** Added the `find_ipo_pages` chat tool (`lib/mitra-chat/webTools.ts`, candidate builder `lib/ai/research/ipoPages.ts`): from a plain company name it builds addresses on seven broker hosts, opens them, keeps only pages that open and mention the company, and adds those to the reply's `fetch_page` allow-list. `fetch_page` now upgrades an https -> http same-host redirect to https. `web_search` returns `openable` and says when nothing can be opened; the prompt and the `/ipo` skill route that case to `find_ipo_pages` or to asking the user for a link. ADR 0099 amends 0082; `docs/data-sources.md`, HANDOFF and changelog updated.
-**Decisions:** No stealth browser (AGENTS.md forbids bypassing bot checks), no keyed search API (maintainer's call), no Crawl4AI / Firecrawl / SearXNG (they read pages or sit on a blocked backend; reading was not the bottleneck). `source_url` from `list_ipos` was dropped: it points at InvestorGain/Chittorgarh, whose terms restrict reuse. Stacked on #542 (same prompt and skill lines).
-**Verified:** lint, typecheck, `npm test` (4,059 passed). Against the live sites the tool opened 6 of 7 candidate pages for Atomberg, `fetch_page` read all six, and an unverified address was still refused.
-**Not verified:** see the PR for the live Mitra chat re-run result; the broker sites' terms were not reviewed one by one.
-
-## 2026-12-15 — Grainy teal app background, design kit and accessibility fixes (#549, ADR 0100)
-
-**What changed:** The app shell now sits on a radial teal-to-cream wash with a sparse SVG-noise grain (teal at the top, `50% 90%` origin, fixed), and the sidebar and header drop to a 30% cream layer so it shows through. `docs/design-kit.md` is a full rulebook for the app (canvas, colour roles with measured contrast, type, shape, elevation, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift). Contrast was measured at the gradient's greenest point (`rgb(209,237,225)`): muted, faint, subtle and teal-strong text were darkened to 4.6-5.2:1. The design pass then fixed what the kit found: one `--focus-ring` (was 2.2:1), `--focus-glow` on all 13 input modules, `--app-gain` darkened to `#0a7a60` (4.3:1 to 4.8:1 on its chip), a new `--app-border-control` `#b4ad9b` for 64 field rules (1.2:1 to 2.2:1), `visibility: hidden` on closed FAQ answers, and `--shadow-menu/-overlay/-drawer` and `--radius-xs` tokens.
-**Decisions:** ADR 0100. The gradient stays literal in the module (bespoke composition). The field edge is 2.2:1 by taste; `#9a9484` (3.0:1) would meet WCAG 1.4.11 in full. Left open and listed in the kit (section 17): touch-sized buttons, one shared `Button`, raw radii and type sizes without tokens, a dark theme, toasts.
-**Verified:** lint, typecheck, `npm test` (4,059 passed), `npm run build` in a scratchpad clone, and the dashboard and a focused control in a browser on the local dev server (desktop width only).
-**Not verified:** phone widths, every other page, production (Vercel is paused; checks added to `docs/POST-PAUSE-CHECKS.md` section 6b).
-
-
 ## 2026-12-16 — Reply languages, natural voices and Gemini Decision 2 (#559, #560, #561; ADRs 0102 to 0104)
 
 **What changed:** Three issues, three PRs (#562, #563, #564), all squash-merged. (1) A reply-language setting (English, Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, or mirror the user) in the system prompt and in dictation. (2) Natural voices for Listen through a server route that uses the user's own Gemini, Sarvam or OpenAI key, chunked playback, and a best-installed-voice browser fallback. (3) A typed Gemini Decision 2 client, used for opt-in router intent and a reply advice check, and an on-demand news tone re-read.
@@ -112,4 +81,11 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Decisions:** larger findings became #738 (re-authentication, notification emails, API pause, purge resilience; needs ADR 0117), #739 (export from the erasure registry, completeness and scale), #740 (design, copy, indexes, tests). The erasure registry itself was found complete.
 **Verified:** lint, typecheck, vitest and pytest, CI on the PR.
 **Not verified:** the opt-in integration test against a real MongoDB, a browser, Atlas indexes, anything in production; none is deployed.
+
+## 2026-12-25 — Feature docs programme, feature 14 Research (#742)
+
+**What changed:** The Research feature page (company, sector, portfolio and compare reports, themes, notes vault, exports) with a five-agent review in section 15, and the fixes: retrieved passages fenced as untrusted, annual-only figures in the brief, a closed report stream stops and a cut-off one says so, note edits past the limit answer 422, a loss-maker's P/E is no longer "best".
+**Decisions:** larger findings became #743 (design and accessibility), #744 (egress policy, abort, concurrency and quota limits, notes hardening; needs ADR 0117), #745 (one shared pipeline, speed, notes list scale, docs and tests). The SSRF guard and export escaping were found sound; the main risk is exfiltration through web tools after a prompt injection.
+**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
+**Not verified:** a real report against a live model, a browser, anything in production; none is deployed.
 
