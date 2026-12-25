@@ -24,8 +24,8 @@ export function sortSymbols(symbols: readonly string[], quotes: Record<string, Q
   return symbols
     .map((symbol, index) => ({ symbol, index, pct: quotes[symbol]?.changePct }))
     .sort((a, b) => {
-      const aMissing = a.pct === undefined;
-      const bMissing = b.pct === undefined;
+      const aMissing = a.pct == null;
+      const bMissing = b.pct == null;
       if (aMissing || bMissing) return aMissing === bMissing ? a.index - b.index : aMissing ? 1 : -1;
       return dir * ((a.pct as number) - (b.pct as number)) || a.index - b.index;
     })

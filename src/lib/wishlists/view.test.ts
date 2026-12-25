@@ -67,3 +67,11 @@ describe('validateWatchlistName', () => {
     expect(isReservedName('My holdings')).toBe(false);
   });
 });
+
+describe('sortSymbols with an unknown day change (#715)', () => {
+  const quotes = { AAA: { changePct: null }, BBB: { changePct: -2 }, CCC: { changePct: 3 } } as unknown as Parameters<typeof sortSymbols>[1];
+  it('puts it last in both directions', () => {
+    expect(sortSymbols(['AAA', 'BBB', 'CCC'], quotes, 'gain')).toEqual(['CCC', 'BBB', 'AAA']);
+    expect(sortSymbols(['AAA', 'BBB', 'CCC'], quotes, 'loss')).toEqual(['BBB', 'CCC', 'AAA']);
+  });
+});
