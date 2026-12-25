@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { TypedConfirmDialog } from '@/components/common/TypedConfirmDialog';
 import { COPY, deletionDateText } from './copy';
 import styles from './AccountGate.module.css';
-import { useAccountActions } from './useAccountActions';
+import { useVerifiedAccountActions } from './useAccountActions';
 
 interface AccountGateProps {
   readonly status: 'deactivated' | 'pending_deletion';
@@ -20,7 +20,7 @@ interface AccountGateProps {
 export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGateProps) {
   const router = useRouter();
   const clerk = useClerk();
-  const { send } = useAccountActions();
+  const { send } = useVerifiedAccountActions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -29,9 +29,9 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
   const run = async (body: Parameters<typeof send>[0]) => {
     setBusy(true);
     setError(null);
+    setConfirmDelete(false); // a modal <dialog> would sit on top of the verification modal
     const result = await send(body);
     setBusy(false);
-    setConfirmDelete(false);
     if (!result.ok) return setError(result.error ?? 'That did not work.');
     if (body.action === 'delete_now') {
       router.replace('/');

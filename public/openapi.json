@@ -5730,7 +5730,7 @@
           "Settings"
         ],
         "summary": "Deactivate, schedule deletion of, or delete your account",
-        "description": "Owner only: the account acted on is the signed-in user, never named in the body (an extra field is a 400). Session only; a personal access token is rejected. Actions: `deactivate` pauses the account and keeps all data (background work and tokens stop; sign in to reactivate); `reactivate` ends a deactivation or cancels a scheduled deletion; `schedule_deletion` pauses the account and erases it permanently after 30 days unless cancelled; `delete_now` erases everything immediately and removes the sign-in account. Both deletions require `confirm: \"DELETE\"`. Self-hosted installs offer only `delete_now`. Erased: the user's documents in every per-user collection. A partial failure queues a retry and never leaves the sign-in deleted with data behind.",
+        "description": "Owner only: the account acted on is the signed-in user, never named in the body (an extra field is a 400). Session only; a personal access token is rejected. Actions: `deactivate` pauses the account and keeps all data (background work and tokens stop; sign in to reactivate); `reactivate` ends a deactivation or cancels a scheduled deletion; `schedule_deletion` pauses the account and erases it permanently after 30 days unless cancelled; `delete_now` erases everything immediately and removes the sign-in account. Both deletions require `confirm: \"DELETE\"`. Self-hosted installs offer only `delete_now`. Erased: the user's documents in every per-user collection. A partial failure queues a retry and never leaves the sign-in deleted with data behind. On hosted, `delete_now` and `schedule_deletion` also need a sign-in verified in the last 10 minutes (Clerk reverification, `strict`): otherwise the answer is 403 with `clerk_error`, and nothing changes.",
         "security": [
           {
             "cookieAuth": []
@@ -5796,6 +5796,9 @@
           },
           "401": {
             "description": "Not signed in."
+          },
+          "403": {
+            "description": "Hosted, deletions only: verify your identity again. Body `{ clerk_error: { type: \"forbidden\", reason: \"reverification-error\", metadata } }` (no `success` envelope; `useReverification` reads it)."
           },
           "409": {
             "description": "The change does not apply (already deactivated, deletion already scheduled, already active)."

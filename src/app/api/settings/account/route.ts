@@ -8,12 +8,25 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 //
 // Owner only: the user comes from the session, never from the request body (the schema rejects any extra field), and a
 // personal access token is refused here and by the proxy (the path sits under /api/settings). Both deletions need
-// the typed phrase. Cross-site writes and bursts are already refused by the proxy.
+// the typed phrase, and on hosted a recent sign-in (ADR 0121). Cross-site writes and bursts are already refused by
+// the proxy.
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
+/** `strict`: verified in the last 10 minutes, with the second factor when the user has one. */
+const REVERIFICATION = 'strict';
+
+/** Clerk's "verify again" answer when the session has not been verified recently, else null. */
+async function staleSignIn(): Promise<Response | null> {
+  const { auth, reverificationErrorResponse } = await import('@clerk/nextjs/server');
+  const { has } = await auth();
+  if (has({ reverification: REVERIFICATION })) return null;
+  const response = reverificationErrorResponse(REVERIFICATION);
+  response.headers.set('Cache-Control', NO_STORE['Cache-Control']);
+  return response;
+}
 
 async function owner(): Promise<string | null> {
   return getCurrentUserId({ allowPat: false });
@@ -42,7 +55,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: message }, { status: 400, headers: NO_STORE });
   }
 
-  const result = await applyAccountAction(realAccountDeps(), userId, parsed.data);
+  const deps = realAccountDeps();
+  const deletes = parsed.data.action === 'delete_now' || parsed.data.action === 'schedule_deletion';
+  if (deps.hosted && deletes) {
+    const refused = await staleSignIn();
+    if (refused) return refused;
+  }
+
+  const result = await applyAccountAction(deps, userId, parsed.data);
   if (!result.ok) return NextResponse.json({ success: false, error: result.error }, { status: result.httpStatus, headers: NO_STORE });
   const data =
     'erased' in result

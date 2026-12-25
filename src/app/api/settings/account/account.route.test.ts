@@ -2,12 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountLifecycle } from '@/lib/account/lifecycle';
 import type { AccountDeps } from '@/lib/account/service';
 
-const { getCurrentUserId, realAccountDeps } = vi.hoisted(() => ({
+const { getCurrentUserId, realAccountDeps, has } = vi.hoisted(() => ({
+  has: vi.fn<(params: unknown) => boolean>(),
   getCurrentUserId: vi.fn<(opts?: unknown) => Promise<string | null>>(),
   realAccountDeps: vi.fn<() => AccountDeps>(),
 }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId }));
 vi.mock('@/lib/account/deps', () => ({ realAccountDeps }));
+// The response has the shape `useReverification` looks for (Clerk's `reverificationError`).
+vi.mock('@clerk/nextjs/server', () => ({
+  auth: async () => ({ has }),
+  reverificationErrorResponse: (level: unknown) =>
+    Response.json({ clerk_error: { type: 'forbidden', reason: 'reverification-error', metadata: { reverification: level } } }, { status: 403 }),
+}));
 
 import { GET, POST } from './route';
 
@@ -53,6 +60,7 @@ const post = (body: unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUserId.mockResolvedValue('user_a');
+  has.mockReturnValue(true);
 });
 
 describe('GET /api/settings/account', () => {
@@ -144,5 +152,39 @@ describe('POST /api/settings/account', () => {
     setup(false);
     expect((await POST(post({ action: 'deactivate' }))).status).toBe(400);
     expect((await POST(post({ action: 'delete_now', confirm: 'DELETE' }))).status).toBe(200);
+  });
+});
+
+describe('deleting needs a recent sign-in (ADR 0121)', () => {
+  const deletions = [
+    { action: 'delete_now', confirm: 'DELETE' },
+    { action: 'schedule_deletion', confirm: 'DELETE' },
+  ];
+
+  it.each(deletions)('asks to re-verify before $action and changes nothing', async (body) => {
+    const { erased, records } = setup();
+    has.mockReturnValue(false);
+    const res = await POST(post(body));
+    expect(res.status).toBe(403);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toMatchObject({ clerk_error: { reason: 'reverification-error' } });
+    expect(has).toHaveBeenCalledWith({ reverification: 'strict' });
+    expect(erased).toEqual([]);
+    expect(records.size).toBe(0);
+  });
+
+  it.each(['deactivate', 'reactivate'])('does not ask for %s, which can be undone', async (action) => {
+    setup();
+    has.mockReturnValue(false);
+    expect((await POST(post({ action }))).status).not.toBe(403);
+    expect(has).not.toHaveBeenCalled();
+  });
+
+  it('does not ask on self-hosted, which has no sign-in', async () => {
+    const { erased } = setup(false);
+    has.mockReturnValue(false);
+    expect((await POST(post({ action: 'delete_now', confirm: 'DELETE' }))).status).toBe(200);
+    expect(erased).toContain('data:user_a');
+    expect(has).not.toHaveBeenCalled();
   });
 });

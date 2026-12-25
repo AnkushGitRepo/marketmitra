@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { TypedConfirmDialog } from '@/components/common/TypedConfirmDialog';
 import { COPY, deletionDateText } from './copy';
 import styles from './AccountPanel.module.css';
-import { useAccountActions } from './useAccountActions';
+import { useAccountActions, useVerifiedAccountActions } from './useAccountActions';
 
 type Dialog = 'schedule' | 'now' | null;
 
@@ -15,8 +15,20 @@ interface AccountPanelProps {
 
 /** Deactivate, delete after 30 days, or delete now (Settings > Data & Privacy, #535). */
 export function AccountPanel({ hosted }: AccountPanelProps) {
+  // Two components because only hosted has the ClerkProvider that reverification needs.
+  return hosted ? <HostedPanel /> : <LocalPanel />;
+}
+
+function HostedPanel() {
+  return <PanelView hosted {...useVerifiedAccountActions()} />;
+}
+
+function LocalPanel() {
+  return <PanelView hosted={false} {...useAccountActions()} />;
+}
+
+function PanelView({ hosted, status, loadError, send }: AccountPanelProps & ReturnType<typeof useAccountActions>) {
   const router = useRouter();
-  const { status, loadError, send } = useAccountActions();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,9 +40,9 @@ export function AccountPanel({ hosted }: AccountPanelProps) {
   const run = async (body: Parameters<typeof send>[0]) => {
     setBusy(true);
     setError(null);
+    setDialog(null); // a modal <dialog> would sit on top of the verification modal
     const result = await send(body);
     setBusy(false);
-    setDialog(null);
     setConfirmingDeactivate(false);
     if (!result.ok) return setError(result.error ?? 'That did not work.');
     if (body.action === 'delete_now') {
