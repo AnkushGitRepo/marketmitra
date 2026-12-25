@@ -2,6 +2,7 @@
 // Uses yahoo-finance2 `chart()` (`close` is split/bonus-adjusted without dividend deflation).
 
 import YahooFinance from 'yahoo-finance2';
+import { yahooCallOptions } from '@/lib/net/timeouts';
 import { isHosted } from '@/lib/deployment-mode';
 import { createTtlCache } from '@/lib/markets/ttlCache';
 import type { StockPricePoint } from './sip';
@@ -50,7 +51,7 @@ async function fetchYahooDailyCloses(yahooSymbol: string, since: Date): Promise<
   const result = (await yahooFinance.chart(
     yahooSymbol,
     { period1: since, interval: '1d' },
-    { validateResult: false },
+    { validateResult: false, ...yahooCallOptions() },
   )) as { quotes?: RawChartQuote[] };
   return toDailyCloses(result.quotes ?? []);
 }

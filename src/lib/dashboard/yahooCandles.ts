@@ -3,6 +3,7 @@
 // and a small tail (polled), each with an in-flight guard, so N viewers cost one upstream call per window.
 
 import YahooFinance from 'yahoo-finance2';
+import { yahooCallOptions } from '@/lib/net/timeouts';
 import { isHosted } from '@/lib/deployment-mode';
 import type { Bar } from '@/lib/chart/bars';
 import {
@@ -76,7 +77,7 @@ async function fetchRows(
   const result = (await yahooFinance.chart(
     yahooSymbol,
     { period1: since, interval: timeframeDef(timeframe).interval },
-    { validateResult: false },
+    { validateResult: false, ...yahooCallOptions() },
   )) as { quotes?: ChartRow[] };
   return result.quotes ?? [];
 }

@@ -18,3 +18,8 @@ export function timedFetch(timeoutMs: number, deadline?: AbortSignal): typeof fe
     return fetch(input, { ...init, signal: AbortSignal.any(signals) });
   };
 }
+
+/** Third argument of a yahoo-finance2 call. The library queues requests, so the limit starts when each one is sent. */
+export function yahooCallOptions(deadline?: AbortSignal): { fetch: typeof fetch } {
+  return { fetch: timedFetch(YAHOO_TIMEOUT_MS, deadline) };
+}

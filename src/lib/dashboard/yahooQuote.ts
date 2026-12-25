@@ -5,6 +5,7 @@
 // server-only module — never a client component.
 
 import YahooFinance from 'yahoo-finance2';
+import { YAHOO_BATCH_DEADLINE_MS, yahooCallOptions } from '@/lib/net/timeouts';
 import type { PricePeriod, PricePointOut, QuoteOut } from './fundamentalsApi';
 import { isFreshQuote } from './quoteFreshness';
 
@@ -70,23 +71,53 @@ function toQuoteOut(originalSymbol: string, q: Record<string, unknown>): QuoteOu
 /** One quote for an exact Yahoo ticker ("GC=F", "USDINR=X"): unlike the symbol helpers it never adds `.NS`. Null when
  * Yahoo has nothing (never a made-up price). */
 export async function fetchYahooTicker(ticker: string): Promise<QuoteOut | null> {
-  const q = await yahooFinance.quote(ticker).catch(() => undefined);
+  const q = await yahooFinance.quote(ticker, {}, yahooCallOptions()).catch(() => undefined);
   return q ? toQuoteOut(ticker, q as Record<string, unknown>) : null;
 }
 
 /** The live quote for one symbol, or null. A quote older than a week is a dead line, not a price: Yahoo keeps serving
  * stale plain `SYMBOL.NS` tickers for NSE SME stocks, which trade under `SYMBOL-SM.NS` / `SYMBOL-ST.NS`. So when the
  * plain ticker has no live quote, the series-suffixed ones are tried (a main-board stock never gets this far). */
-async function liveQuote(original: string, now: Date): Promise<Record<string, unknown> | null> {
+async function liveQuote(original: string, now: Date, deadline: AbortSignal): Promise<Record<string, unknown> | null> {
   const key = original.trim().toUpperCase();
-  const plain = await yahooFinance.quote(toYahooSymbol(original)).catch(() => undefined);
-  if (plain && (plain as Record<string, unknown>).regularMarketPrice != null && isFreshQuote(plain as Record<string, unknown>, now)) {
-    return plain as Record<string, unknown>;
-  }
+  const ask = (ticker: string) =>
+    yahooFinance.quote(ticker, {}, yahooCallOptions(deadline)).catch(() => undefined) as Promise<Record<string, unknown> | undefined>;
+  const plain = await ask(toYahooSymbol(original));
+  if (plain && isLiveQuote(plain, now)) return plain;
   if (key in TRACKED_INDICES) return null;
-  const suffixed = await Promise.all(['SM', 'ST'].map((series) => yahooFinance.quote(`${key}-${series}.NS`).catch(() => undefined)));
-  const live = suffixed.find((q) => q && (q as Record<string, unknown>).regularMarketPrice != null && isFreshQuote(q as Record<string, unknown>, now));
-  return (live as Record<string, unknown> | undefined) ?? null;
+  const suffixed = await Promise.all(['SM', 'ST'].map((series) => ask(`${key}-${series}.NS`)));
+  return suffixed.find((q) => q && isLiveQuote(q, now)) ?? null;
+}
+
+function isLiveQuote(q: Record<string, unknown>, now: Date): boolean {
+  return q.regularMarketPrice != null && isFreshQuote(q, now);
+}
+
+const LIVE_BATCH_SIZE = 100;
+
+/** The live quotes one request per 100 symbols can answer, keyed by Yahoo ticker. A failed request yields none of its
+ * symbols (one ticker that fails validation fails them all), and the caller then asks symbol by symbol. */
+async function batchQuotes(symbols: string[], now: Date, deadline: AbortSignal): Promise<Map<string, Record<string, unknown>>> {
+  const found = new Map<string, Record<string, unknown>>();
+  const tickers = [...new Set(symbols.map(toYahooSymbol))];
+  if (tickers.length < 2) return found;
+  const chunks = Array.from({ length: Math.ceil(tickers.length / LIVE_BATCH_SIZE) }, (_, i) =>
+    tickers.slice(i * LIVE_BATCH_SIZE, (i + 1) * LIVE_BATCH_SIZE)
+  );
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const quotes: unknown = await yahooFinance.quote(chunk, {}, yahooCallOptions(deadline));
+        if (!Array.isArray(quotes)) return;
+        for (const q of quotes as Record<string, unknown>[]) {
+          if (isLiveQuote(q, now)) found.set(String(q.symbol).toUpperCase(), q);
+        }
+      } catch {
+        // Left out of the map: these symbols are asked for one by one.
+      }
+    })
+  );
+  return found;
 }
 
 /** One quote per requested symbol, keyed by the caller's original spelling.
@@ -96,8 +127,14 @@ async function liveQuote(original: string, now: Date): Promise<Record<string, un
  * fabricated price. */
 export async function fetchYahooQuotes(symbols: string[], now: Date = new Date()): Promise<Map<string, QuoteOut>> {
   const result = new Map<string, QuoteOut>();
+  // One budget for the whole lookup: with calls queued four at a time, a per-request limit alone would add up.
+  const deadline = AbortSignal.timeout(YAHOO_BATCH_DEADLINE_MS);
+  const batched = await batchQuotes(symbols, now, deadline);
   const settled = await Promise.allSettled(
-    symbols.map(async (original) => ({ original, quote: await liveQuote(original, now) }))
+    symbols.map(async (original) => ({
+      original,
+      quote: batched.get(toYahooSymbol(original)) ?? (await liveQuote(original, now, deadline)),
+    }))
   );
 
   for (const outcome of settled) {
@@ -117,7 +154,7 @@ export async function fetchYahooQuotes(symbols: string[], now: Date = new Date()
  * those symbols just keep their previous values until the next run. */
 export async function fetchYahooQuoteChunk(symbols: string[]): Promise<Record<string, unknown>[]> {
   try {
-    const result = await yahooFinance.quote(symbols.map(toYahooSymbol), {}, { validateResult: false });
+    const result = await yahooFinance.quote(symbols.map(toYahooSymbol), {}, { validateResult: false, ...yahooCallOptions() });
     return Array.isArray(result) ? (result as Record<string, unknown>[]) : [];
   } catch {
     return [];
@@ -128,7 +165,7 @@ export async function fetchYahooQuoteChunk(symbols: string[]): Promise<Record<st
  * appends `.NS`. A ticker that fails to resolve is absent from the result. */
 export async function fetchYahooTickerQuotes(tickers: readonly string[]): Promise<Record<string, unknown>[]> {
   try {
-    const result = await yahooFinance.quote([...tickers], {}, { validateResult: false });
+    const result = await yahooFinance.quote([...tickers], {}, { validateResult: false, ...yahooCallOptions() });
     return Array.isArray(result) ? (result as Record<string, unknown>[]) : [];
   } catch {
     return [];
@@ -155,7 +192,7 @@ export async function fetchIndexHistory(name: string, period: PricePeriod): Prom
   const symbol = toYahooSymbol(name);
   const period1 = new Date(Date.now() - PERIOD_DAYS[period] * 24 * 60 * 60 * 1000);
   try {
-    const result = await yahooFinance.chart(symbol, { period1, interval: '1d' });
+    const result = await yahooFinance.chart(symbol, { period1, interval: '1d' }, yahooCallOptions());
     return result.quotes
       .filter((q) => q.close !== null)
       .map((q) => ({
