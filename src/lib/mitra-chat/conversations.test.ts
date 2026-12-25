@@ -48,9 +48,10 @@ function fakeCollection(rows: Row[]) {
       apply(row, u);
       return o?.returnDocument === 'before' ? before : row;
     },
-    updateOne: async (f: Record<string, unknown>, u: Record<string, Record<string, unknown>>) => {
+    updateOne: async (f: Record<string, unknown>, u: Record<string, Record<string, unknown>>, o?: { upsert?: boolean }) => {
       const row = rows.find((r) => matches(r, f));
       if (row) apply(row, u);
+      else if (o?.upsert) rows.push({ ...f, ...(u.$set ?? {}) });
     },
     deleteOne: async (f: Record<string, unknown>) => {
       const i = rows.findIndex((r) => matches(r, f));
@@ -70,6 +71,7 @@ const stores = {
   mitraConversations: fakeCollection([]),
   mitraMessages: fakeCollection([]),
   chatMessages: fakeCollection([]),
+  mitraChatMigrations: fakeCollection([]),
 };
 vi.mock('@/lib/mongodb', () => ({
   getDb: async () => ({ collection: (name: string) => stores[name as keyof typeof stores] ?? fakeCollection([]) }),
@@ -239,5 +241,26 @@ describe('migrateLegacyThread', () => {
   it('does nothing without legacy history', async () => {
     expect(await repo.migrateLegacyThread('u1')).toBeNull();
     expect(stores.mitraConversations.rows).toHaveLength(0);
+  });
+});
+
+describe('deleted history stays deleted (#753)', () => {
+  const legacy = (role: 'user' | 'assistant', content: string, t: number) => ({ userId: 'u1', role, content, createdAt: new Date(t) });
+
+  it('does not bring the old thread back after its conversation is deleted, and removes the old rows', async () => {
+    stores.chatMessages.rows.push(legacy('user', 'old q', 1), legacy('assistant', 'old a', 2));
+    const first = (await repo.migrateLegacyThread('u1'))!;
+    stores.chatMessages.rows.push(legacy('user', 'later widget question', Date.now() + 60_000));
+    await repo.deleteConversation('u1', first.id);
+    expect(await repo.migrateLegacyThread('u1')).toBeNull();
+    expect(stores.chatMessages.rows.map((r) => r.content)).toEqual(['later widget question']);
+  });
+
+  it('does not import the widget thread after any chat is deleted, and leaves the widget history alone', async () => {
+    const c = (await repo.createConversation('u1'))!;
+    stores.chatMessages.rows.push(legacy('user', 'widget question', 1));
+    await repo.deleteConversation('u1', c.id);
+    expect(await repo.migrateLegacyThread('u1')).toBeNull();
+    expect(stores.chatMessages.rows).toHaveLength(1);
   });
 });

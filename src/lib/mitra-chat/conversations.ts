@@ -39,6 +39,9 @@ interface LegacyChatDoc {
   createdAt: Date;
 }
 
+/** Message ids of the carried-over thread, which is how its conversation is recognised. */
+const LEGACY_ID_PREFIX = 'legacy-';
+
 const toConversation = (d: ConversationDoc): Conversation => ({
   id: d._id.toString(),
   title: d.title,
@@ -72,6 +75,7 @@ async function cols() {
     conversations: db.collection<ConversationDoc>('mitraConversations'),
     messages: db.collection<MessageDoc>('mitraMessages'),
     legacy: db.collection<LegacyChatDoc>('chatMessages'),
+    migrations: db.collection<{ userId: string; closedAt: Date }>('mitraChatMigrations'),
   };
 }
 
@@ -141,10 +145,21 @@ export async function setGeneratedTitle(userId: string, id: string, title: strin
   return getConversation(userId, id);
 }
 
-/** Deletes the conversation and its messages; the caller removes its files. */
+/**
+ * Deletes the conversation and its messages; the caller removes its files. Deleting also closes the legacy carry-over for
+ * good (#753): an empty list must never re-import what the user removed. If the chat was the carried-over one, the old
+ * rows it came from go too; later widget turns are kept.
+ */
 export async function deleteConversation(userId: string, id: string): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false;
-  const { conversations, messages } = await cols();
+  const { conversations, messages, legacy, migrations } = await cols();
+  const conversation = await conversations.findOne({ _id: new ObjectId(id), userId });
+  if (!conversation) return false;
+  await migrations.updateOne({ userId }, { $set: { closedAt: new Date() } }, { upsert: true });
+  const first = await messages.find({ userId, conversationId: id }).sort({ seq: 1 }).limit(1).toArray();
+  if (first[0]?.message.id?.startsWith(LEGACY_ID_PREFIX)) {
+    await legacy.deleteMany({ userId, createdAt: { $lte: conversation.createdAt } });
+  }
   const res = await conversations.deleteOne({ _id: new ObjectId(id), userId });
   if (!res.deletedCount) return false;
   await messages.deleteMany({ userId, conversationId: id });
@@ -280,17 +295,18 @@ export async function saveSummary(
 /**
  * One-time carry-over of the widget's single thread (`chatMessages`) into a first
  * conversation, so history isn't lost when the full chat page ships. Runs only for
- * a user with no conversations yet; returns the created conversation or null.
+ * a user with no conversations who has never deleted one; returns the created conversation or null.
  */
 export async function migrateLegacyThread(userId: string): Promise<Conversation | null> {
-  const { conversations, legacy } = await cols();
+  const { conversations, legacy, migrations } = await cols();
   if ((await conversations.countDocuments({ userId })) > 0) return null;
+  if (await migrations.findOne({ userId })) return null;
   const rows = await legacy.find({ userId }).sort({ createdAt: 1 }).toArray();
   if (rows.length === 0) return null;
   const created = await createConversation(userId, 'Earlier chat');
   if (!created) return null;
   const converted: UIMessage[] = rows.map((r, i) => ({
-    id: `legacy-${i}`,
+    id: `${LEGACY_ID_PREFIX}${i}`,
     role: r.role,
     parts: [{ type: 'text', text: r.content }],
   }));
