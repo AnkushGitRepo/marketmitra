@@ -5,7 +5,7 @@ import { isEncKeyConfigured } from '@/lib/crypto';
 import { validateAiKey } from '@/lib/ai/generate';
 import {
   MAX_KEY_LABEL_LENGTH,
-  getUserAiKeySecretById,
+  findUserAiKey,
   removeUserAiKey,
   updateUserAiKey,
 } from '@/lib/ai/keyVault';
@@ -51,7 +51,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
         { status: 503 }
       );
     }
-    const existing = await getUserAiKeySecretById(userId, id);
+    const existing = await findUserAiKey(userId, id);
     if (!existing) {
       return NextResponse.json({ success: false, data: null, error: 'Key not found' }, { status: 404 });
     }

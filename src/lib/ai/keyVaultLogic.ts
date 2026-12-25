@@ -5,7 +5,7 @@ export const MAX_KEYS_PER_USER = 25;
 export const MAX_KEY_LABEL_LENGTH = 60;
 export const RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000;
 
-export type KeyHealthStatus = 'active' | 'cooldown' | 'invalid' | 'disabled';
+export type KeyHealthStatus = 'active' | 'cooldown' | 'invalid' | 'disabled' | 'undecryptable';
 
 export interface UserAiKeyDoc {
   _id?: ObjectId;
@@ -78,13 +78,9 @@ export interface UpdateUserAiKeyPatch {
   readonly clearCooldown?: boolean;
 }
 
-/** Masks an API key so only a short prefix/suffix preview is exposed to the client. */
+/** Masks an API key so only its last 4 characters are exposed to the client. */
 export function maskApiKey(apiKey: string): string {
-  const trimmed = apiKey.trim();
-  if (trimmed.length >= 10) {
-    return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
-  }
-  return `••••${trimmed.slice(-4)}`;
+  return `••••${apiKey.trim().slice(-4)}`;
 }
 
 /** UTC YYYY-MM-DD key used to reset `requestCountToday` cleanly at UTC midnight. */
@@ -103,18 +99,19 @@ export function deriveKeyStatus(
   return 'active';
 }
 
-/** Projects a stored credential document to a safe client DTO. */
-export function toKeyView(doc: UserAiKeyDoc, now: Date = new Date()): UserAiKeyView {
+/** Projects a stored credential document to a safe client DTO. `readable` is false when it cannot be decrypted. */
+export function toKeyView(doc: UserAiKeyDoc, now: Date = new Date(), readable = true): UserAiKeyView {
   const today = utcDayKey(now);
   return {
     id: doc._id ? doc._id.toHexString() : '',
     provider: doc.provider,
     label: doc.label,
-    maskedKey: doc.maskedKey,
+    // Masks stored before only the last 4 were shown also carry a prefix.
+    maskedKey: maskApiKey(doc.maskedKey),
     model: doc.model ?? null,
     priority: doc.priority,
     isEnabled: doc.isEnabled,
-    status: deriveKeyStatus(doc, now),
+    status: readable ? deriveKeyStatus(doc, now) : 'undecryptable',
     cooldownUntil: doc.cooldownUntil ? doc.cooldownUntil.toISOString() : null,
     lastError: doc.lastError ?? null,
     requestCountToday: doc.requestDateUtc === today ? doc.requestCountToday : 0,
@@ -154,6 +151,7 @@ export function selectPrimaryKey(keys: readonly UserAiKeySecret[], now: Date = n
 /** Human-readable health pill label shared by Settings and Onboarding key lists. */
 export function formatKeyStatus(k: Pick<UserAiKeyView, 'status' | 'cooldownUntil'>, nowMs: number = Date.now()): string {
   if (k.status === 'disabled') return 'Disabled';
+  if (k.status === 'undecryptable') return 'Re-enter key';
   if (k.status === 'invalid') return 'Invalid key';
   if (k.status === 'cooldown' && k.cooldownUntil) {
     const mins = Math.max(1, Math.ceil((Date.parse(k.cooldownUntil) - nowMs) / 60_000));

@@ -3,6 +3,7 @@ import { withRateLimit } from '@/lib/rateLimit';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { validateAiKey } from '@/lib/ai/generate';
 import {
+  findUserAiKey,
   getUserAiKeySecretById,
   listUserAiKeys,
   markKeyHealthy,
@@ -21,6 +22,12 @@ async function handlePOST(_request: Request, ctx?: unknown) {
   const { id } = await (ctx as Ctx).params;
   const secret = await getUserAiKeySecretById(userId, id).catch(() => null);
   if (!secret) {
+    if (await findUserAiKey(userId, id)) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'This saved key can no longer be read. Edit it and enter it again.' },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ success: false, data: null, error: 'Key not found' }, { status: 404 });
   }
 

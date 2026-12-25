@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
-import { decrypt, encrypt } from '@/lib/crypto';
+import { encrypt, openSecret, secretContext } from '@/lib/crypto';
 import { clearAiSettings, getAiSettings } from '@/lib/userSettings';
 import {
   MAX_KEYS_PER_USER,
@@ -36,27 +36,32 @@ function toObjectId(id: string): ObjectId | null {
   return ObjectId.isValid(id) ? new ObjectId(id) : null;
 }
 
+const KEY_FIELD = 'aiKey';
+
+const seal = (apiKey: string, userId: string) => encrypt(apiKey, secretContext(userId, KEY_FIELD));
+const unseal = (doc: UserAiKeyDoc) => openSecret(doc.encryptedKey, doc.userId, KEY_FIELD);
+
+/** The client view, flagged when the stored key can no longer be decrypted. */
+const viewOf = (doc: UserAiKeyDoc, now: Date) => toKeyView(doc, now, unseal(doc) !== null);
+
 function toSecret(doc: UserAiKeyDoc, now: Date): UserAiKeySecret | null {
-  try {
-    const apiKey = decrypt(doc.encryptedKey);
-    const today = utcDayKey(now);
-    return {
-      id: doc._id ? doc._id.toHexString() : '',
-      provider: doc.provider,
-      label: doc.label,
-      apiKey,
-      model: doc.model ?? null,
-      priority: doc.priority,
-      isEnabled: doc.isEnabled,
-      status: deriveKeyStatus(doc, now),
-      cooldownUntil: doc.cooldownUntil ?? null,
-      lastError: doc.lastError ?? null,
-      requestCountToday: doc.requestDateUtc === today ? doc.requestCountToday : 0,
-      lastUsedAt: doc.lastUsedAt ?? null,
-    };
-  } catch {
-    return null;
-  }
+  const apiKey = unseal(doc);
+  if (apiKey === null) return null;
+  const today = utcDayKey(now);
+  return {
+    id: doc._id ? doc._id.toHexString() : '',
+    provider: doc.provider,
+    label: doc.label,
+    apiKey,
+    model: doc.model ?? null,
+    priority: doc.priority,
+    isEnabled: doc.isEnabled,
+    status: deriveKeyStatus(doc, now),
+    cooldownUntil: doc.cooldownUntil ?? null,
+    lastError: doc.lastError ?? null,
+    requestCountToday: doc.requestDateUtc === today ? doc.requestCountToday : 0,
+    lastUsedAt: doc.lastUsedAt ?? null,
+  };
 }
 
 /**
@@ -78,7 +83,7 @@ export async function ensureMigratedLegacyKey(userId: string, now: Date = new Da
         userId,
         provider: legacy.provider,
         label: defaultKeyLabel(legacy.provider, 0),
-        encryptedKey: encrypt(legacy.apiKey),
+        encryptedKey: seal(legacy.apiKey, userId),
         maskedKey: maskApiKey(legacy.apiKey),
         model: legacy.model ?? null,
         priority: 1,
@@ -103,7 +108,7 @@ export async function listUserAiKeys(userId: string, now: Date = new Date()): Pr
   await ensureMigratedLegacyKey(userId, now);
   const col = await collection();
   const docs = await col.find({ userId }).sort({ priority: 1, createdAt: 1 }).toArray();
-  return docs.map((d) => toKeyView(d, now));
+  return docs.map((d) => viewOf(d, now));
 }
 
 /** Server-only listing of decrypted credentials ordered by priority. */
@@ -136,6 +141,18 @@ export async function getUserAiKeySecretById(
   return doc ? toSecret(doc, now) : null;
 }
 
+/** What replacing a key needs to know, available even when the stored key cannot be decrypted. */
+export async function findUserAiKey(
+  userId: string,
+  keyId: string
+): Promise<Pick<UserAiKeyDoc, 'provider' | 'model'> | null> {
+  const _id = toObjectId(keyId);
+  if (!_id) return null;
+  const col = await collection();
+  const doc = await col.findOne({ _id, userId });
+  return doc ? { provider: doc.provider, model: doc.model ?? null } : null;
+}
+
 /** Adds a new encrypted AI credential to the user's vault. */
 export async function addUserAiKey(
   userId: string,
@@ -157,7 +174,7 @@ export async function addUserAiKey(
     userId,
     provider: input.provider,
     label: normalizeKeyLabel(input.label, input.provider, sameProviderCount),
-    encryptedKey: encrypt(trimmedKey),
+    encryptedKey: seal(trimmedKey, userId),
     maskedKey: maskApiKey(trimmedKey),
     model: input.model?.trim() || null,
     priority: maxPriority + 1,
@@ -173,7 +190,7 @@ export async function addUserAiKey(
   };
 
   const res = await col.insertOne(doc);
-  return toKeyView({ ...doc, _id: res.insertedId }, now);
+  return viewOf({ ...doc, _id: res.insertedId }, now);
 }
 
 /** Updates a stored credential's metadata, priority, status, or key material. */
@@ -205,7 +222,7 @@ export async function updateUserAiKey(
   }
   if (patch.apiKey !== undefined && patch.apiKey.trim()) {
     const trimmed = patch.apiKey.trim();
-    set.encryptedKey = encrypt(trimmed);
+    set.encryptedKey = seal(trimmed, userId);
     set.maskedKey = maskApiKey(trimmed);
     set.cooldownUntil = null;
     set.lastError = null;
@@ -220,7 +237,7 @@ export async function updateUserAiKey(
     { $set: set },
     { returnDocument: 'after' }
   );
-  return updated ? toKeyView(updated, now) : null;
+  return updated ? viewOf(updated, now) : null;
 }
 
 /** Reorders all keys owned by `userId` to match `orderedIds` priority `1..N`. */
@@ -250,7 +267,7 @@ export async function reorderUserAiKeys(
   if (ops.length > 0) await col.bulkWrite(ops);
 
   const refreshed = await col.find({ userId }).sort({ priority: 1, createdAt: 1 }).toArray();
-  return refreshed.map((d) => toKeyView(d, now));
+  return refreshed.map((d) => viewOf(d, now));
 }
 
 /** Deletes a single credential owned by `userId`. Returns true if a key was deleted. */

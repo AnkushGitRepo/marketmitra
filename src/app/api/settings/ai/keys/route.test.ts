@@ -10,6 +10,7 @@ const reorderUserAiKeys = vi.fn();
 const updateUserAiKey = vi.fn();
 const removeUserAiKey = vi.fn();
 const getUserAiKeySecretById = vi.fn<() => Promise<UserAiKeySecret | null>>();
+const findUserAiKey = vi.fn();
 const markKeyHealthy = vi.fn();
 const markKeyInvalid = vi.fn();
 
@@ -26,6 +27,7 @@ vi.mock('@/lib/ai/keyVault', () => ({
   updateUserAiKey,
   removeUserAiKey,
   getUserAiKeySecretById,
+  findUserAiKey,
   markKeyHealthy,
   markKeyInvalid,
 }));
@@ -165,5 +167,30 @@ describe('/api/settings/ai/keys', () => {
     });
     expect(res.status).toBe(400);
     expect(markKeyInvalid).toHaveBeenCalledWith('u1', sampleView.id);
+  });
+
+  it('PATCH [id] can replace a key that can no longer be decrypted', async () => {
+    findUserAiKey.mockResolvedValue({ provider: 'gemini', model: null });
+    getUserAiKeySecretById.mockResolvedValue(null);
+    validateAiKey.mockResolvedValue({ ok: true });
+    updateUserAiKey.mockResolvedValue(sampleView);
+    const res = await PATCH_ID(
+      new Request(`http://localhost/api/settings/ai/keys/${sampleView.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ apiKey: 'AIzaSyReplacement1' }),
+      }),
+      { params: Promise.resolve({ id: sampleView.id }) }
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it('POST [id]/test says to re-enter a key that cannot be decrypted', async () => {
+    findUserAiKey.mockResolvedValue({ provider: 'gemini', model: null });
+    getUserAiKeySecretById.mockResolvedValue(null);
+    const res = await TEST_ID(new Request(`http://localhost/api/settings/ai/keys/${sampleView.id}/test`, { method: 'POST' }), {
+      params: Promise.resolve({ id: sampleView.id }),
+    });
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toMatchObject({ error: expect.stringMatching(/enter it again/) });
   });
 });

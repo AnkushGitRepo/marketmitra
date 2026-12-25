@@ -3143,6 +3143,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         }
                       }
                     },
@@ -3151,6 +3155,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         },
                         "chatId": {
                           "type": "string",
@@ -3163,6 +3171,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         }
                       }
                     },
@@ -3171,6 +3183,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         }
                       }
                     },
@@ -3240,6 +3256,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         }
                       }
                     },
@@ -3248,6 +3268,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         },
                         "chatId": {
                           "type": "string",
@@ -3260,6 +3284,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         }
                       }
                     },
@@ -3268,6 +3296,10 @@
                       "properties": {
                         "configured": {
                           "type": "boolean"
+                        },
+                        "needsReentry": {
+                          "type": "boolean",
+                          "description": "A value is stored but can no longer be decrypted; enter it again."
                         }
                       }
                     },
@@ -10760,7 +10792,7 @@
           "Settings"
         ],
         "summary": "List stored AI provider keys",
-        "description": "Returns masked previews, status, priority, and daily request counts for all saved BYO keys. Never returns decrypted keys.",
+        "description": "Returns masked previews, status, priority, and daily request counts for all saved BYO keys. Never returns decrypted keys. A key with status `undecryptable` was saved under an encryption key the server no longer has: replace it.",
         "security": [
           {
             "cookieAuth": []
@@ -11042,6 +11074,9 @@
           },
           "404": {
             "description": "Key not found."
+          },
+          "409": {
+            "description": "The saved key can no longer be decrypted; enter it again."
           },
           "429": {
             "description": "Rate limited."
