@@ -112,15 +112,15 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
     wanted = {str(r.get("symbol", "")).upper() for r in rows if r.get("symbol")}
     if not wanted:
         return {"ingested": 0, "skipped": 0}
-    names = dict(
-        (
-            await session.execute(
-                select(CompanyMasterORM.symbol, CompanyMasterORM.name).where(
-                    CompanyMasterORM.symbol.in_(wanted)
-                )
+    companies = (
+        await session.execute(
+            select(CompanyMasterORM.symbol, CompanyMasterORM.name, CompanyMasterORM.is_sme).where(
+                CompanyMasterORM.symbol.in_(wanted)
             )
-        ).all()
-    )
+        )
+    ).all()
+    names = {symbol: name for symbol, name, _ in companies}
+    sme = {symbol for symbol, _, is_sme in companies if is_sme}
     now = datetime.now(tz=UTC)
     count = skipped = 0
     renamed = False
@@ -144,7 +144,11 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
         # A quote with a price but no positive P/E, P/B or yield means the company no longer has one (it turned
         # loss-making, or stopped paying), so the stored figure is cleared, not kept: otherwise "P/E under 20" keeps
         # matching a company on a P/E it had months ago. Market cap is left alone: a missing one is a feed gap.
-        cleared = {f: None for f in _CLEARABLE_QUOTE_FIELDS if f not in quote}
+        # That reading needs a quote that carries valuations. A price-only one says nothing about them, and an SME
+        # share's come from the Screener.in scrape, not from Yahoo, so neither clears anything.
+        has_valuation = any(f in quote for f in ("market_cap", *_CLEARABLE_QUOTE_FIELDS))
+        can_clear = has_valuation and symbol not in sme
+        cleared = {f: None for f in _CLEARABLE_QUOTE_FIELDS if can_clear and f not in quote}
         set_cols = {**quote, **cleared, "quote_updated_at": now}
         if not is_placeholder_name(symbol, names[symbol]):
             set_cols["name"] = names[symbol]
