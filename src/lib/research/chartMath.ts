@@ -36,7 +36,10 @@ export function donutArcs(slices: readonly DonutSlice[]): DonutArc[] {
 
 /** Indexes of the best cell(s) in a column. Needs two figures to compare, so a lone value is not "best". */
 export function bestRows(values: readonly TableCell[], best: 'high' | 'low'): ReadonlySet<number> {
-  const numeric = values.map((v, i) => [v, i] as const).filter((p): p is readonly [number, number] => typeof p[0] === 'number');
+  // A zero or negative figure is never "best" when lower wins: a loss-maker's P/E or negative equity is not a bargain.
+  const numeric = values
+    .map((v, i) => [v, i] as const)
+    .filter((p): p is readonly [number, number] => typeof p[0] === 'number' && (best === 'high' || p[0] > 0));
   if (numeric.length < 2) return new Set();
   const target = best === 'high' ? Math.max(...numeric.map((p) => p[0])) : Math.min(...numeric.map((p) => p[0]));
   return new Set(numeric.filter((p) => p[0] === target).map((p) => p[1]));
