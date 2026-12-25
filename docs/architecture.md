@@ -164,6 +164,9 @@ implemented natively with fonts swapped to Manrope / JetBrains Mono.
   System status. The floating widget bubble is hidden on phones, the header bell goes straight to `/alerts`, and page
   content reserves `calc(4.5rem + env(safe-area-inset-bottom))` (the root layout sets `viewport-fit=cover` so the
   safe-area insets are real on iOS). The sidebar is tablet/desktop-only by design.
+- **Shared interaction behaviour** (`src/components/common/`): menus use `useMenu`, popovers `useDismiss`, tab lists
+  and radio groups `onRovingKeys` (index maths in `src/lib/a11y/roving.ts`), async messages `LiveStatus`; the 44px
+  touch-target rule and `.sr-only` live in `src/app/globals.css`. Components keep their own markup and CSS.
 - **Shared pieces:** `src/components/dashboard-charts/` (`LineChart`, `PillTabs`, `IndexCard`,
   `MoverPanel`, `CompanyLogo`, `NewsList`, `IpoOpenCard`; the old `InsightCard` was removed in #603, see [archive](./archive/insight-card.md)) and
   `src/lib/dashboard/` (`fundamentalsApi.ts`, `newsApi.ts`, `iposApi.ts`, `transforms.ts`,

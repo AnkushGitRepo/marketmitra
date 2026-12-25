@@ -241,7 +241,7 @@ All buttons: **pill**, `font-family: var(--font-sans)`, 13.5px, weight 600, no u
 - **Pressed**: no movement. Colour change only (primary → `#16191c` stays; secondary → `--app-border` fill).
 - **Disabled**: `opacity: .6; cursor: not-allowed`; keep the label. Explain why in adjacent text (`aria-describedby`), not a tooltip alone.
 - **Loading**: keep the width, swap the label for the progressive verb ("Saving…"), `cursor: progress`, `aria-busy="true"`; do not show a spinner inside a pill smaller than the label.
-- **Tap target**: ≥ 44px tall on touch (`@media (pointer: coarse) { min-height: 44px }`); the visible pill may be smaller if the hit area (padding or `::before` inset) reaches 44px.
+- **Tap target**: ≥ 44px on touch. `app/globals.css` already gives every button, select, tab and text input that minimum height on a coarse pointer, so a module needs no rule of its own. A **fixed-size** control (round icon button, chip ×, dot) also takes `data-touch`, or the minimum height would stretch it: `"grow"` makes it 44 × 44 on touch, `"halo"` keeps its look and widens only the hit area, `"halo-y"` only upwards and downwards (controls side by side). `role="switch"` gets the halo by itself.
 
 **Do not**: put two primaries side by side; use teal as a button fill; use red fills outside a confirm; use all-caps labels; ship an icon-only button without `aria-label`.
 
@@ -304,6 +304,7 @@ Use a collapse when content is **secondary, long, or repeated** (FAQ, filters, m
 - **Page tabs** (Settings): same pill language as the sidebar: selected = ink fill + cream text (the rule; check `SettingsTabs.tsx` matches when you touch it).
 - **Filter chips**: pill, `--app-pill-bg` off, ink fill on, ≥ 32px tall, ≥ 44px hit area on touch.
 - Tabs switch **views of the same thing**; they are not navigation between pages (use links).
+- **Keyboard**: a `tablist` or `radiogroup` puts `onKeyDown={onRovingKeys}` (`components/common/rovingKeys.ts`) on the container and `tabIndex={selected ? 0 : -1}` on each choice: one Tab stop, arrows, Home and End.
 
 ### 8.7 Badges, pills and status
 
@@ -329,6 +330,12 @@ Delta chips carry a **glyph and sign**: `▲ +₹20 (0.0%)`.
 | **Drawer** | Right-aligned, `width: min(480px, 100%)`, full height, white, 20px padding, left hairline, scrim .32; slides in 24px / 220ms (motion-safe). Header: mono symbol + 20px name + 36px close. | Detail of one item without leaving the page (holding, skill vault). |
 | **Menu** (kebab, export) | White, `--radius-sm`, padding 6, level-2 shadow, rows 10×12 padding with 8px radius, hover `--app-pill-bg`, `min-width: 150px`. Opens below-right, 6px offset. | Row actions. |
 | **Popover / info** | Same surface as a menu, max 280px, arrow-less. | Explaining a term. |
+
+**Shared behaviour** (keep your own markup and CSS, do not write another dismiss effect):
+
+- A menu or option list uses `useMenu` (focus moves to the first or chosen item, arrows, Home and End, Esc and Tab return to the button). `KebabMenu` is the ready-made row menu.
+- A popover with other content (form controls, links, a list to read) uses `useDismiss` and does **not** claim `role="menu"`.
+- `ConfirmDialog` and `TypedConfirmDialog` take `busyLabel` with the verb in progress ("Deleting…", "Removing…"); the default is "Working…".
 
 All overlays: `Esc` closes; focus moves in and returns to the trigger; focus is trapped in modals; scrim click closes non-destructive ones only; `aria-modal="true"` (or native `<dialog>`); the page behind does not scroll. A menu or popover closes on outside click and on `Esc`.
 
@@ -430,7 +437,7 @@ Every data surface designs all four.
 | **Error** | Plain words: what failed, whether the data is safe, what to do. A secondary "Try again" button. Never a stack trace, never blame. Network failure of one card must not blank the page. |
 | **Unavailable data** | `—` plus a muted reason ("Not reported yet"). **Never `0`, never a guess.** Use the shared `DataUnavailable` pattern. |
 | **Stale** | Warning chip with the as-of time ("Prices as of 3:30 pm, 15 Dec"). Market data without a timestamp is not allowed. |
-| **Success** | Inline confirmation next to the action ("Saved"), `role="status"`. There is no global toast system today; do not add one without a design pass. |
+| **Success** | Inline confirmation next to the action ("Saved"), through `LiveStatus` (`components/common`): it stays mounted and changes its text, which screen readers announce reliably. Without a `className` it announces but shows nothing. There is no global toast system today; do not add one without a design pass. |
 
 Progress for long jobs (research reports, imports): a determinate bar when the total is known, otherwise a labelled step list; always cancellable.
 
@@ -561,7 +568,7 @@ Found while writing this kit. Each is a real mismatch between the rules above an
 | 2 | `--app-gain` on `--app-teal-bg` chips | 4.3:1. | §3.3 | **Fixed**: `--app-gain` is now `#0a7a60` (4.8:1). |
 | 3 | Inputs: focus | Focus swapped to a 1.3:1 pale border. | §8.5 | **Fixed**: teal-strong border + 3px glow in all 13 modules. |
 | 3b | Inputs: resting border | `--app-border` was 1.2:1 on white. | §8.5, §11 | **Improved**: fields use `--app-border-control` `#b4ad9b` (2.2:1) in 64 rules. Full WCAG 1.4.11 (3:1) is `#9a9484`: a one-value change if wanted. |
-| 4 | App buttons (`.btnPrimary` etc.) | About 38-40px tall; no touch min-height. Drawer close is 36px. | §8.1, §11 | Open |
+| 4 | App buttons (`.btnPrimary` etc.) | About 38-40px tall; no touch min-height. Drawer close is 36px. | §8.1, §11 | **Fixed**: one coarse-pointer rule in `globals.css` (#722). Not yet checked on a device. |
 | 5 | About 23 button class names across modules | Same look re-declared per file; values drift. Candidate for one shared `Button`. | §8.1 | Open |
 | 6 | Raw radii (`8px` ×24, `12px` ×22, `10px` ×20, `14px` ×17, `999px` ×31) | Outside the radius ladder. Menu and kebab now use `--radius-sm`/`--radius-xs`. | §6 | Partly fixed |
 | 7 | Type sizes `13.5px`, `12.5px`, `11.5px`, `14px` hardcoded | The app scale has no tokens. | §4 | Open |

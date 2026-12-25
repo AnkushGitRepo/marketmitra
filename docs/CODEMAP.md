@@ -131,7 +131,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 `advisor` · `alerts` · `analysts` · `appshell` (Sidebar, AppHeader, MobileTabBar, `navItems.ts`, notifications, AI widget) ·
-`auth` (Clerk wrappers, `clerkAppearance.ts`) · `changelog` (`ChangelogView`) · `common` (ConfirmDialog, KebabMenu, DataUnavailable, InfoPopover) ·
+`auth` (Clerk wrappers, `clerkAppearance.ts`) · `changelog` (`ChangelogView`) · `common` (ConfirmDialog, TypedConfirmDialog, KebabMenu, DataUnavailable, InfoPopover, LiveStatus, and the keyboard helpers `useMenu`, `useDismiss`, `rovingKeys` over the pure `lib/a11y`) ·
 `dashboard-charts` (cards and chart widgets used on dashboard/stock pages) · `ipos` · `landing` (public site) ·
 `markets` · `mitra` (the one Mitra mascot, `MitraOrb`, its pose mapping and pointer gaze; ADR 0110) · `mitra-chat` · `news` · `portfolio` · `pro-chart` (lightweight-charts workspace) ·
 `screener` · `settings` · `status` (`UptimeCard`) · `stock` (deep dive, financials, peers, signal matrix) · `watchlists`.

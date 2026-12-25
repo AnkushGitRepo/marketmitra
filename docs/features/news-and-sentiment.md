@@ -428,7 +428,7 @@ performance). Every finding was checked against the code before a decision. **Fi
 | 10 | Google News terms: the 2026-09-06 review allows storing and re-serving; the 2026-11-25 note says personal, non-commercial use | senior dev | High | Issue, **maintainer decision** | #702 |
 | 11 | Real-SQL tests never run in CI; bulk store; corpus retention clocks; index-corpus auth without a secret | senior dev, security, performance | Medium | Issue | #703 |
 | 12 | Page awaits serially, card re-renders, pulse hash churn, cache keys differ across callers | performance | Medium / Low | Issue | #704 |
-| 13 | Error and stale states, skeleton, tabs semantics, URL state, 44px targets, tokens, link cue, tone badge, popover focus, AI card labelling | design | High / Medium | Issue | #705 |
+| 13 | Error and stale states, skeleton, tabs semantics, URL state, 44px targets, tokens, link cue, tone badge, popover focus, AI card labelling | design | High / Medium | Issue | #705; tab keys, popover focus, touch targets and result announcement fixed |
 | 14 | No XSS, SQL injection, SSRF or XML risk found; cron auth, key handling, brief cache per user | security | n/a | Reject: checked and sound | `safeHref`, `cronAuth.ts`, `news_decision.py` |
 
 **Verified after the fixes:** `npm run lint`, `npm run typecheck`, `npm test` (also with `MONGODB_URI` unset) and

@@ -423,7 +423,7 @@ performance). Every finding was checked against the code before a decision. **Fi
 | 8 | Identity by slug only, rows never pruned unless listed, three lifecycle owners, SME and over-2-lakh odds, window alerts, GMP join, API gap | senior dev, code | Medium | **Partly fixed** in #770 (status from dates, SME odds removed, retail over the limit unavailable, GMP discount signed). The rest stays open | #770, #696 |
 | 9 | Ingest has no schema or size cap, one bad row fails the batch, no real-SQL tests, refresh pipeline drift, redirects, workflow pins | security, senior dev | Medium / Low | Issue | #697 |
 | 10 | AI grounding runs before the cache check and busts the hash; per-IPO brief queries; payload; bundle; serial awaits | performance, security | High / Medium | Issue | #698 |
-| 11 | Error and stale states, freshness, timeline and expand semantics, AI tag, tokens, 44px targets, copy | design | High / Medium | Issue | #699 |
+| 11 | Error and stale states, freshness, timeline and expand semantics, AI tag, tokens, 44px targets, copy | design | High / Medium | Issue | #699; tab keys and touch targets fixed |
 | 12 | InvestorGain's terms never reviewed (docs are headed Chittorgarh); spoofed browser User-Agent against AGENTS.md | security, senior dev | Medium | Issue, **maintainer decision** | #697 |
 | 13 | Unrestricted mode, prompt-injection handling, XSS, cron auth, SQL, ingest auth | security | n/a | Reject: checked and sound | `promptModeStore.ts`, `untrusted.ts`, `safeHref`, `cronAuth.ts` |
 | 14 | Dead "Source" link: `source_url` is stored relative and `safeHref` rejects it | security | Low | Issue | #696 |
