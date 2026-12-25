@@ -10,6 +10,8 @@ import styles from './advisor.module.css';
 interface Props {
   initial: InvestmentPolicy;
   hasSaved: boolean;
+  /** The stored policy is invalid and the user chose to write a new one over it. */
+  replaceUnreadable?: boolean;
 }
 
 const num = (v: string) => (v === '' ? 0 : Number(v));
@@ -19,7 +21,7 @@ const csv = (v: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export function PolicyForm({ initial, hasSaved }: Props) {
+export function PolicyForm({ initial, hasSaved, replaceUnreadable = false }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [p, setP] = useState<InvestmentPolicy>(initial);
@@ -42,7 +44,7 @@ export function PolicyForm({ initial, hasSaved }: Props) {
     setErrors([]);
     const body = { ...p, excludedSectors: csv(sectors), excludedTickers: csv(tickers).map((t) => t.toUpperCase()) };
     try {
-      const res = await fetch('/api/advisor/policy', {
+      const res = await fetch(replaceUnreadable ? '/api/advisor/policy?replace=1' : '/api/advisor/policy', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

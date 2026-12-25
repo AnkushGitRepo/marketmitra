@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/mongodb';
 import { DISCLAIMER_VERSION } from '../disclaimer';
+import { PolicyUnreadableError } from './readError';
 import { policySchema, type InvestmentPolicy } from './schema';
 
 interface PolicyDocument {
@@ -21,12 +22,14 @@ async function acknowledgements() {
   return (await getDb()).collection<AcknowledgementDocument>('advisor_acknowledgements');
 }
 
+/** Null only when nothing is saved. A failed read or an invalid stored policy throws, so it is never taken for "none". */
 export async function getPolicy(userId: string): Promise<InvestmentPolicy | null> {
   const doc = await (await policies()).findOne({ userId });
   if (!doc) return null;
   // Re-validate on read: a hand-edited document must not bypass the rulebook.
   const parsed = policySchema.safeParse(doc.policy);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) throw new PolicyUnreadableError();
+  return parsed.data;
 }
 
 export async function savePolicy(userId: string, policy: InvestmentPolicy): Promise<void> {

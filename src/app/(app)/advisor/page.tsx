@@ -27,7 +27,8 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
 
   const [overview, saved, monitor] = await Promise.all([
     loadOverview(userId, profile).catch(() => null),
-    getPolicy(userId).catch(() => null),
+    // `undefined` is "could not be read", which must not look like "none saved" (#758).
+    getPolicy(userId).catch(() => undefined),
     latestEventPerSource([ADVISOR_REVIEW_SOURCE]).catch(() => ({ [ADVISOR_REVIEW_SOURCE]: null })),
   ]);
   const monitorLastRunAt = monitor[ADVISOR_REVIEW_SOURCE]?.ts.toISOString() ?? null;
@@ -41,6 +42,7 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
   }
 
   const { rules, audit, drawdowns, tracker, holdings } = overview;
+  const unreadable = saved === undefined;
   const usingPreset = rules.source === 'preset';
   const summary = guardrailSummary({
     audit,
@@ -52,12 +54,12 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
     <>
       <div className={styles.headRow}>
         <div>
-          <p className={styles.eyebrow}>Advisor · {usingPreset ? PROFILES[profile].label : 'Your saved rules'}</p>
+          <p className={styles.eyebrow}>Advisor · {usingPreset ? PROFILES[profile].label : 'Your saved rules'}{unreadable ? ' (saved rules not loaded)' : ''}</p>
           <h1 className={styles.h1}>Your portfolio against your own limits</h1>
         </div>
         <div className={styles.formActions}>
           <Link href="/advisor/performance" className={styles.btnGhost}>Benchmark vs Nifty</Link>
-          <RulesDrawer initial={saved ?? policyFromProfile(profile, DEFAULT_POLICY)} hasSaved={saved !== null} />
+          {saved !== undefined && <RulesDrawer initial={saved ?? policyFromProfile(profile, DEFAULT_POLICY)} hasSaved={saved !== null} />}
         </div>
       </div>
 
@@ -83,8 +85,15 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
           </ul>
         </>
       )}
+      {unreadable && (
+        <p className={styles.error} role="alert">
+          Your saved policy could not be read, so nothing here is measured against it. <Link href="/advisor/policy">Open the Policy page</Link>.
+        </p>
+      )}
       <p className={styles.muted}>
-        {usingPreset
+        {unreadable
+          ? `The ${PROFILES[profile].label} preset applies for now: ${rules.limits.maxStockPct}% per stock, ${rules.limits.maxSectorPct}% per sector.`
+          : usingPreset
           ? `No policy saved, so the ${PROFILES[profile].label} preset applies: ${rules.limits.maxStockPct}% per stock, ${rules.limits.maxSectorPct}% per sector. Open Allocation rules to write your own.`
           : `Using your saved policy: ${rules.limits.maxStockPct}% per stock, ${rules.limits.maxSectorPct}% per sector.`}{' '}
         Everything below is computed from your holdings.

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { advisorGate } from '@/lib/advisor/guard';
 import { getPolicy } from '@/lib/advisor/policy/store';
+import { policyReadFailure } from '@/lib/advisor/policy/readError';
 import { computeMonthlyPlan } from '@/lib/advisor/allocation/core';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,12 @@ export async function GET(request: Request) {
   const gate = await advisorGate({ requireAck: true });
   if (!gate.ok) return gate.response;
 
-  const policy = await getPolicy(gate.userId);
+  let policy;
+  try {
+    policy = await getPolicy(gate.userId);
+  } catch (error) {
+    return policyReadFailure(error);
+  }
   if (!policy) {
     return NextResponse.json({ success: false, error: 'Save an Investment Policy first.' }, { status: 409 });
   }

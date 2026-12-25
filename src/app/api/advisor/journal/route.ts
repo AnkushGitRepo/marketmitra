@@ -6,6 +6,7 @@ import { createEntry, listEntries } from '@/lib/advisor/journal/store';
 import type { StoredKill } from '@/lib/advisor/journal/types';
 import { getMemoById } from '@/lib/advisor/memo/store';
 import { getPolicy } from '@/lib/advisor/policy/store';
+import { policyReadFailure } from '@/lib/advisor/policy/readError';
 import { getQuotes } from '@/lib/dashboard/fundamentalsApi';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,12 @@ export async function POST(request: Request) {
   if (!body.success) return NextResponse.json({ success: false, error: 'Invalid request.' }, { status: 422 });
 
   if (body.data.kind === 'plan') {
-    const policy = await getPolicy(gate.userId);
+    let policy;
+    try {
+      policy = await getPolicy(gate.userId);
+    } catch (error) {
+      return policyReadFailure(error);
+    }
     if (!policy) return NextResponse.json({ success: false, error: 'Save an Investment Policy first.' }, { status: 409 });
     const plan = computeMonthlyPlan({ policy, asOf: new Date().toISOString().slice(0, 10) });
     const amount = plan.lines.filter((l) => l.kind === 'buy_index').reduce((a, l) => a + l.amountINR, 0);
