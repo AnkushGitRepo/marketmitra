@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Simultaneous account requests can no longer cancel a deletion in progress or move its date, and accounts whose deletion keeps failing no longer block other deletions. (#738)
+- A saved Advisor policy that cannot be read is no longer replaced by the default when you press Save. (#758)
+- Adding a stock you already hold asks you to edit the existing holding instead of creating a duplicate. (#677)
+- Importing several rows for one stock adds them together, and the preview shows exactly what will be saved, including when it replaces a holding you have. (#677)
+- Portfolio import asks you to choose the company when a match is not near certain. (#678)
 - An IPO's open or closed status now follows its bidding dates, so closed issues no longer show as open. (#696)
 - Allotment odds are no longer estimated for SME issues, or for retail when one lot costs more than 2 lakh. (#696)
 - A grey-market discount no longer fires the "premium crossed" IPO alert. (#696)
@@ -113,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- A deactivated or pending-deletion account can no longer make changes or use AI features from a browser that is still signed in. (#738)
 - Data refresh jobs no longer send their access token to a default server when the service address is not set. (#767)
 - The encryption key for stored AI keys and notification channels can now be rotated: set the new `SETTINGS_ENC_KEY`, keep the old one in `SETTINGS_ENC_KEY_PREVIOUS` and run `scripts/reencrypt-secrets.mjs`. A secret that cannot be decrypted now says to enter it again instead of silently not working. Rolling back to an earlier build makes secrets saved after this unreadable. (#721)
 - A saved AI key is now shown by its last 4 characters only, and provider error messages no longer echo the key you submitted. (#721)
