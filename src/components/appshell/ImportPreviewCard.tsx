@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import { useSymbolSearch } from '@/lib/dashboard/useSymbolSearch';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
 import type { ConfirmedChange, ProposedChange } from '@/lib/portfolio-import/types';
+import { resolveChange, type HeldPosition } from '@/lib/portfolio-import/resolve';
 import styles from './ImportPreviewCard.module.css';
 
 // The mandatory preview-and-confirm step for Mitra file-based portfolio
@@ -41,6 +42,25 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [failedSymbols, setFailedSymbols] = useState<readonly string[]>([]);
 
+  // Needed to say whether a hand-picked stock is new or replaces a holding.
+  const [holdings, setHoldings] = useState<HeldPosition[] | null>(null);
+  const [holdingsFailed, setHoldingsFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/holdings')
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok || !Array.isArray(body?.data)) throw new Error('holdings unavailable');
+        if (active) setHoldings(body.data);
+      })
+      .catch(() => {
+        if (active) setHoldingsFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const toggleIncluded = (tempId: string) =>
     setRows((r) => ({ ...r, [tempId]: { ...r[tempId], included: !r[tempId].included } }));
 
@@ -59,10 +79,14 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
   const toggleSearch = (tempId: string) =>
     setRows((r) => ({ ...r, [tempId]: { ...r[tempId], searching: !r[tempId].searching } }));
 
-  const includedChanges = changes.filter((c) => rows[c.tempId]?.included && rows[c.tempId]?.resolvedSymbol);
+  const included = changes.filter((c) => rows[c.tempId]?.included && rows[c.tempId]?.resolvedSymbol);
+  const resolved = included.map((c) => resolveChange(c, rows[c.tempId].resolvedSymbol, holdings));
+  const includedChanges = resolved.filter((c): c is ProposedChange => c !== null);
+  // Nothing is added while a picked row might replace a holding without saying so.
+  const unchecked = includedChanges.length < included.length;
 
   const confirm = async () => {
-    if (includedChanges.length === 0) return;
+    if (includedChanges.length === 0 || unchecked) return;
     const approved: ConfirmedChange[] = includedChanges.map((c) => ({
       matchedSymbol: rows[c.tempId].resolvedSymbol as string,
       action: c.action,
@@ -117,8 +141,10 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
       </p>
 
       <div className={styles.rows}>
-        {changes.map((change) => {
-          const row = rows[change.tempId];
+        {changes.map((original) => {
+          const row = rows[original.tempId];
+          const checked = resolveChange(original, row.resolvedSymbol, holdings);
+          const change = checked ?? original;
           const label = row.resolvedName ?? change.extracted.rawName ?? change.extracted.rawSymbol ?? 'Unknown';
           return (
             <div key={change.tempId} className={styles.row}>
@@ -137,9 +163,11 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
                       : `${change.after.quantity} @ ₹${change.after.avgPrice}`}
                   </span>
                 </span>
-                <span className={change.action === 'update' ? styles.tagUpdate : styles.tagNew}>
-                  {change.action === 'update' ? 'Update' : 'New'}
-                </span>
+                {checked && (
+                  <span className={change.action === 'update' ? styles.tagUpdate : styles.tagNew}>
+                    {change.action === 'update' ? 'Update' : 'New'}
+                  </span>
+                )}
               </label>
 
               {!row.resolvedSymbol && (
@@ -177,6 +205,11 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
       </div>
 
       {error && <p className={styles.formError}>{error}</p>}
+      {unchecked && holdingsFailed && (
+        <p className={styles.formError} role="alert">
+          Could not check your current holdings, so the stocks you picked cannot be added. Close this and import again.
+        </p>
+      )}
 
       <div className={styles.actions}>
         <button type="button" className={styles.btnSecondary} onClick={onDone} disabled={submitting}>
@@ -186,9 +219,9 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
           type="button"
           className={styles.btnPrimary}
           onClick={confirm}
-          disabled={submitting || includedChanges.length === 0}
+          disabled={submitting || unchecked || included.length === 0}
         >
-          {submitting ? 'Adding…' : `Add ${includedChanges.length} holding${includedChanges.length === 1 ? '' : 's'}`}
+          {submitting ? 'Adding…' : `Add ${included.length} holding${included.length === 1 ? '' : 's'}`}
         </button>
       </div>
     </div>
