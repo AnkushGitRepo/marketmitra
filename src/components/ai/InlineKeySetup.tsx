@@ -67,7 +67,7 @@ export function InlineKeySetup({ benefit, onSaved }: InlineKeySetupProps) {
   return (
     <div className={styles.wrap}>
       <p className={styles.lead}>
-        <button type="button" className={styles.open} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <button type="button" data-touch="halo-y" className={styles.open} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           Add a free AI key
         </button>{' '}
         {benefit}

@@ -6,7 +6,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .pageRoot {
-    animation: pageRise 0.34s ease both;
+    animation: pageRise 0.34s ease backwards;
   }
 }
 
