@@ -13,6 +13,12 @@ function memoryStore(initial: AccountLifecycle[] = []): LifecycleStore & { recor
     get: async (id) => records.get(id) ?? null,
     set: async (state) => void records.set(state.userId, state),
     clear: async (id) => void records.delete(id),
+    claimForPurge: async (id, now) => {
+      const r = records.get(id);
+      if (!r || r.status !== 'pending_deletion' || r.deleteAfter!.getTime() > now.getTime()) return false;
+      records.set(id, { ...r, forced: true });
+      return true;
+    },
     listPurgeDue: async (now, limit) => [...records.values()].filter((r) => r.status === 'pending_deletion' && r.deleteAfter!.getTime() <= now.getTime()).slice(0, limit),
   };
 }
@@ -157,7 +163,37 @@ describe('purgeDueAccounts', () => {
     const summary = await purgeDueAccounts(deps, 50);
     expect(summary).toEqual({ due: 1, purged: 1, failed: 0 });
     expect(order).toEqual(['erase:due', 'signin:due']);
-    expect([...store.records.keys()].sort()).toEqual(['later', 'paused']);
+    // The erased account leaves the one-hour "being deleted" marker; the others are untouched.
+    expect([...store.records.keys()].sort()).toEqual(['due', 'later', 'paused']);
+    expect(store.records.get('due')?.forced).toBe(true);
+  });
+
+  it('locks the deletion before erasing, so a reactivation arriving mid-erase cannot cancel it', async () => {
+    const { deps } = setup({ records: [pending('a', NOW)] });
+    vi.mocked(deps.erase).mockImplementationOnce(async () => {
+      const reactivated = await applyAccountAction(deps, 'a', { action: 'reactivate' });
+      expect(reactivated.ok).toBe(false);
+      return { collections: {}, total: 0 };
+    });
+    await purgeDueAccounts(deps, 50);
+    expect(deps.erase).toHaveBeenCalledWith('a');
+  });
+
+  it('leaves a failed purge locked for the retry, not reactivatable', async () => {
+    const { deps, store } = setup({ records: [pending('a', NOW)], eraseFails: true });
+    expect(await purgeDueAccounts(deps, 50)).toEqual({ due: 1, purged: 0, failed: 1 });
+    expect(store.records.get('a')?.forced).toBe(true);
+  });
+
+  it('locks a delete-now account before erasing it', async () => {
+    const { deps, store } = setup();
+    let lockedDuringErase: boolean | undefined;
+    vi.mocked(deps.erase).mockImplementationOnce(async () => {
+      lockedDuringErase = store.records.get('u1')?.forced;
+      return { collections: {}, total: 0 };
+    });
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(lockedDuringErase).toBe(true);
   });
 
   it('keeps a failed account for the next run and carries on with the others', async () => {
@@ -166,7 +202,7 @@ describe('purgeDueAccounts', () => {
     const summary = await purgeDueAccounts(deps, 50);
     expect(summary).toEqual({ due: 2, purged: 1, failed: 1 });
     expect(store.records.has('a')).toBe(true);
-    expect(store.records.has('b')).toBe(false);
+    expect(store.records.get('b')?.forced).toBe(true); // erased, marker left for the sweep
   });
 
   it('re-checks each account right before erasing it, so one who just reactivated is left alone', async () => {

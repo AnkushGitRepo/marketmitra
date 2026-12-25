@@ -72,8 +72,9 @@ Diagrams are Mermaid, as in [`../mitra-harness.md`](../mitra-harness.md) and
 | 9 | Dashboard home | [dashboard-home.md](./dashboard-home.md) | [#714](https://github.com/AnkushGitRepo/marketmitra/issues/714) | 2026-12-25 (merged; follow-ups #715 to #718) |
 | 10 | Settings, tokens and AI key | [settings-tokens-and-ai-key.md](./settings-tokens-and-ai-key.md) | [#720](https://github.com/AnkushGitRepo/marketmitra/issues/720) | 2026-12-25 (merged; follow-ups #721 to #723) |
 | 11 | Public API and MCP | [public-api-and-mcp.md](./public-api-and-mcp.md) | [#725](https://github.com/AnkushGitRepo/marketmitra/issues/725) | 2026-12-25 (merged; follow-ups #726 to #728) |
-| 12 | System status | [system-status.md](./system-status.md) | [#730](https://github.com/AnkushGitRepo/marketmitra/issues/730) | 2026-12-25 (in PR; follow-ups #733 to #735) |
+| 12 | System status | [system-status.md](./system-status.md) | [#730](https://github.com/AnkushGitRepo/marketmitra/issues/730) | 2026-12-25 (merged; follow-ups #733 to #735) |
+| 13 | Account lifecycle | [account-lifecycle.md](./account-lifecycle.md) | [#737](https://github.com/AnkushGitRepo/marketmitra/issues/737) | 2026-12-25 (in PR; follow-ups #738 to #740) |
 
-Planned order after feature 12 (revisable by the maintainer): Account
-lifecycle · Research · Analyst desk · Mitra chat · Mitra Advisor. The two largest (Mitra chat,
+Planned order after feature 13 (revisable by the maintainer):
+Research · Analyst desk · Mitra chat · Mitra Advisor. The two largest (Mitra chat,
 Research) are split into sub-pages when their turn comes.

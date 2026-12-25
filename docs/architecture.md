@@ -495,6 +495,7 @@ Every holding gets a persistent analyst (`stockAnalysts`) with a dossier, a jour
 
 ## Shipped features (see `/docs/archive/` for detail)
 
+- **Account lifecycle** — feature page with diagrams, failure modes and review log: [features/account-lifecycle.md](./features/account-lifecycle.md).
 - **System status** — feature page with diagrams, failure modes and review log: [features/system-status.md](./features/system-status.md).
 - **Public API and MCP** — feature page with diagrams, failure modes and review log: [features/public-api-and-mcp.md](./features/public-api-and-mcp.md).
 

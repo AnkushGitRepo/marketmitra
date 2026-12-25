@@ -135,8 +135,14 @@ async function loadSettings(db: Db): Promise<SettingsTotals | null> {
 }
 
 async function loadLifecycle(db: Db): Promise<Map<string, LifecycleStatus> | null> {
-  const rows = await ignore(db.collection('accountLifecycle').find({}, { projection: { _id: 0, userId: 1, status: 1 } }).toArray());
-  return rows && new Map(rows.map((r) => [r.userId as string, r.status as LifecycleStatus]));
+  // The user id is the document's _id (lifecycleStore.ts); there is no userId field.
+  const rows = await ignore(db.collection('accountLifecycle').find({}, { projection: { _id: 1, status: 1 } }).toArray());
+  return rows && lifecycleByUser(rows);
+}
+
+/** Maps lifecycle documents (keyed by _id = user id) to a status per user. */
+export function lifecycleByUser(rows: readonly { _id: unknown; status?: unknown }[]): Map<string, LifecycleStatus> {
+  return new Map(rows.map((r) => [String(r._id), r.status as LifecycleStatus]));
 }
 
 export async function computeUserReport(now: Date = new Date()): Promise<UserReport> {

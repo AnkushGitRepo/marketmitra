@@ -106,3 +106,10 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Verified:** lint, typecheck, vitest and pytest, CI on each PR.
 **Not verified:** a browser, the live probe, Atlas indexes, anything in production; none is deployed.
 
+## 2026-12-25 — Feature docs programme, feature 13 Account lifecycle (#737)
+
+**What changed:** The Account lifecycle feature page with a five-agent review in section 15, and the fixes: optional emails skip paused accounts, deletion locks before erasing (atomic `claimForPurge`, forced marker before `delete_now`, one-hour marker after a first purge), the admin users page reads lifecycle ids from `_id`, a failed export is logged.
+**Decisions:** larger findings became #738 (re-authentication, notification emails, API pause, purge resilience; needs ADR 0117), #739 (export from the erasure registry, completeness and scale), #740 (design, copy, indexes, tests). The erasure registry itself was found complete.
+**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
+**Not verified:** the opt-in integration test against a real MongoDB, a browser, Atlas indexes, anything in production; none is deployed.
+

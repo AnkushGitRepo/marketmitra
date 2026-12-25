@@ -2,7 +2,7 @@ import { isHosted } from '@/lib/deployment-mode';
 import { normaliseAppUrl, type RenderedEmail } from '@/emails/emails';
 import { lookupClerkRecipient, type Recipient } from '@/lib/email/recipient';
 import { sendHtmlEmail } from '@/lib/email/send';
-import { listOptedIn } from '@/lib/userSettings';
+import { mailingAudience } from './audienceQuery';
 import type { MailingCategory } from './categories';
 import { claimMailing, releaseMailing } from './ledger';
 import { runMailing, type MailingReport } from './run';
@@ -44,7 +44,7 @@ export async function sendMailing(job: MailingJob): Promise<MailingReport> {
   const unsubscribeFor = (userId: string) => urls.get(userId) ?? urls.set(userId, unsubscribeUrlFor(appUrl, userId, job.category, secret)).get(userId)!;
 
   return runMailing({
-    audience: () => listOptedIn(job.category, isHosted() ? undefined : 'local'),
+    audience: () => mailingAudience(job.category, isHosted() ? undefined : 'local'),
     recipient: recipientFor,
     build: (userId, recipient) => Promise.resolve(job.build({ userId, recipient, appUrl, contactLine, unsubscribeUrl: unsubscribeFor(userId) })),
     claim: (userId) => claimMailing(userId, job.category, job.key),

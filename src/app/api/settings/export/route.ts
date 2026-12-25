@@ -57,7 +57,8 @@ export async function GET() {
         'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch {
+  } catch (err) {
+    console.error('[export] could not build the export', err instanceof Error ? err.message : 'unknown error');
     return NextResponse.json({ success: false, data: null, error: 'Could not build your export. Please try again.' }, { status: 500 });
   }
 }
