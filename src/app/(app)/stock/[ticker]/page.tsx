@@ -18,6 +18,7 @@ import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { pivotFinancials, groupShareholding } from '@/lib/dashboard/transforms';
 import { toBars } from '@/lib/chart/bars';
 import { resolveRange52 } from '@/lib/stock/range52';
+import { headerCloses } from '@/lib/stock/headerCloses';
 import { buildSignals } from '@/lib/stock/signals';
 import { parseTicker } from '@/lib/stock/ticker';
 import type { PromptMode } from '@/lib/ai/promptMode';
@@ -112,8 +113,6 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
 
   // /prices returns newest-first (see fundamentals-api's get_price_history).
   const recentCloses = (fiveYearPrices ?? []).filter((p) => p.close !== null);
-  const latestPrice = recentCloses[0] ?? null;
-  const previousPrice = recentCloses[1] ?? null;
 
   // A live quote (ADR 0024) takes priority over yesterday's close — falling
   // back to the EOD close only when a live price wasn't available at all,
@@ -125,8 +124,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
     .then((quotes) => {
       const live = quotes[0] ?? null;
       return {
-        latestClose: live?.price ?? latestPrice?.close ?? null,
-        previousClose: live?.prev_close ?? previousPrice?.close ?? null,
+        ...headerCloses(live, recentCloses),
         week52High: live?.week52_high ?? null,
         week52Low: live?.week52_low ?? null,
       };
