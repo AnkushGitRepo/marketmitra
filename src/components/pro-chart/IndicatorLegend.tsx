@@ -7,6 +7,7 @@ import { indicatorTitle, type StoredParams } from '@/lib/chart/indicatorParams';
 import { computeIndicator, type IndicatorOutput } from './indicatorRegistry';
 import type { ChartHandle } from './ChartCanvas';
 import styles from './ProChart.module.css';
+import { formatUpTo2 } from '@/lib/format/money';
 
 interface IndicatorLegendProps {
   bars: Bar[];
@@ -16,7 +17,6 @@ interface IndicatorLegendProps {
   hover: Bar | null;
 }
 
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const compact = (n: number) =>
   new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 2 }).format(n);
 
@@ -57,11 +57,11 @@ function Values({ row, bars, at }: { row: Row; bars: Bar[]; at: number }) {
         const v = l.values[at];
         return v === null || v === undefined ? null : (
           <span key={`${l.name}-${l.color}`} className={styles.indValue} style={{ color: l.color }}>
-            {fmt(v)}
+            {formatUpTo2(v)}
           </span>
         );
       })}
-      {hist !== null && hist !== undefined && <span className={styles.indValue}>{fmt(hist)}</span>}
+      {hist !== null && hist !== undefined && <span className={styles.indValue}>{formatUpTo2(hist)}</span>}
     </>
   );
 }

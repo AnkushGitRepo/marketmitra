@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { stressTest } from '@/lib/advisor/diagnostics/stress';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import styles from './advisor.module.css';
+import { formatInrRounded } from '@/lib/format/money';
 
 interface Props {
   holdings: readonly HoldingLike[];
@@ -12,7 +13,6 @@ interface Props {
 
 const FALLS = [10, 15, 25] as const;
 const WHOLE_MARKET = '';
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export function StressTester({ holdings, tolerancePct }: Props) {
   const [fall, setFall] = useState<number>(15);
@@ -39,7 +39,7 @@ export function StressTester({ holdings, tolerancePct }: Props) {
           {sectors.map((s) => <option key={s} value={s}>{s} only</option>)}
         </select>
       </div>
-      <p className={styles.stressFigure}>-{inr(result.lossINR)} <span>({result.lossPct.toFixed(1)}% of {inr(result.totalValue)})</span></p>
+      <p className={styles.stressFigure}>-{formatInrRounded(result.lossINR)} <span>({result.lossPct.toFixed(1)}% of {formatInrRounded(result.totalValue)})</span></p>
       <p className={result.withinTolerance ? styles.ok : styles.error}>
         {result.withinTolerance ? 'Within' : 'Beyond'} your {result.tolerancePct}% drawdown tolerance.
       </p>

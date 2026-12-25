@@ -1,7 +1,7 @@
 import type { PaperReport } from '@/lib/advisor/performance/paper';
 import styles from './advisor.module.css';
+import { formatInrRounded } from '@/lib/format/money';
 
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const sgn = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 
 export function PerformanceView({ report, benchmark }: { report: PaperReport; benchmark: string }) {
@@ -38,18 +38,18 @@ export function PerformanceView({ report, benchmark }: { report: PaperReport; be
               <li className={styles.line}>
                 <span className={styles.tag}>Invested</span>
                 <span className={styles.lineTarget}>Paper money in</span>
-                <span className={styles.lineAmount}>{inr(t.investedINR)}</span>
+                <span className={styles.lineAmount}>{formatInrRounded(t.investedINR)}</span>
               </li>
               <li className={styles.line}>
                 <span className={styles.tag}>Sleeve</span>
                 <span className={styles.lineTarget}>Advisor stock picks</span>
-                <span className={styles.lineAmount}>{inr(t.sleeveValueINR)}{t.sleeveReturnPct !== null && ` (${sgn(t.sleeveReturnPct)})`}</span>
+                <span className={styles.lineAmount}>{formatInrRounded(t.sleeveValueINR)}{t.sleeveReturnPct !== null && ` (${sgn(t.sleeveReturnPct)})`}</span>
                 {t.sleeveXirrPct !== null && <span className={styles.lineRule}>Annualised: {sgn(t.sleeveXirrPct)}</span>}
               </li>
               <li className={styles.line}>
                 <span className={styles.tag}>Index</span>
                 <span className={styles.lineTarget}>Same rupees in {benchmark}</span>
-                <span className={styles.lineAmount}>{inr(t.benchmarkValueINR)}{t.benchmarkReturnPct !== null && ` (${sgn(t.benchmarkReturnPct)})`}</span>
+                <span className={styles.lineAmount}>{formatInrRounded(t.benchmarkValueINR)}{t.benchmarkReturnPct !== null && ` (${sgn(t.benchmarkReturnPct)})`}</span>
                 {t.benchmarkXirrPct !== null && <span className={styles.lineRule}>Annualised: {sgn(t.benchmarkXirrPct)}</span>}
               </li>
               <li className={styles.line}>
@@ -91,7 +91,7 @@ export function PerformanceView({ report, benchmark }: { report: PaperReport; be
                   {report.series.map((r) => (
                     <tr key={r.date} className={r.excessPts < 0 ? styles.losing : undefined}>
                       <td>{r.date}</td>
-                      <td>{inr(r.investedINR)}</td>
+                      <td>{formatInrRounded(r.investedINR)}</td>
                       <td>{sgn(r.sleeveReturnPct)}</td>
                       <td>{sgn(r.benchmarkReturnPct)}</td>
                       <td>{r.excessPts >= 0 ? '+' : ''}{r.excessPts.toFixed(1)} pts</td>

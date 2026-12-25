@@ -5,6 +5,7 @@ import { simulateDeployment } from '@/lib/advisor/diagnostics/deployment';
 import type { Limits, Target } from '@/lib/advisor/diagnostics/profiles';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import styles from './advisor.module.css';
+import { formatInrRounded } from '@/lib/format/money';
 
 interface Props {
   holdings: readonly HoldingLike[];
@@ -13,7 +14,6 @@ interface Props {
 }
 
 const DEFAULT_AMOUNT = 10000;
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export function DeploymentSimulator({ holdings, limits, target }: Props) {
   const [raw, setRaw] = useState(String(DEFAULT_AMOUNT));
@@ -35,7 +35,7 @@ export function DeploymentSimulator({ holdings, limits, target }: Props) {
           {view.sleeves.map((s) => (
             <li key={s.label} className={styles.sleeve}>
               <span className={styles.tag}>{s.label}</span>
-              <span className={styles.sleeveAmount}>{inr(s.amountINR)}</span>
+              <span className={styles.sleeveAmount}>{formatInrRounded(s.amountINR)}</span>
               <span className={styles.lineRule}>{Math.round((s.amountINR / amount) * 100)}% of the amount</span>
             </li>
           ))}
@@ -50,7 +50,7 @@ export function DeploymentSimulator({ holdings, limits, target }: Props) {
           </summary>
           {view.gaps.length > 0 && <ul className={styles.claims}>{view.gaps.map((g) => <li key={`${g.kind}-${g.name}`} className={styles.claim}>{g.text}</li>)}</ul>}
           {view.room.length > 0 && (
-            <p className={styles.note}>Sectors with room: {view.room.map((r) => `${r.sector} (up to ${inr(r.roomINR)})`).join(', ')}.</p>
+            <p className={styles.note}>Sectors with room: {view.room.map((r) => `${r.sector} (up to ${formatInrRounded(r.roomINR)})`).join(', ')}.</p>
           )}
         </details>
       )}

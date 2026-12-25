@@ -2,6 +2,7 @@
 // ids are stable (a label or the trendline's end times, never a position), so removing one does not renumber the rest. Pure.
 
 import type { ChartOverlay } from './aiOverlay';
+import { formatInrUpTo2 } from '@/lib/format/money';
 
 export interface OverlayItem {
   id: string;
@@ -9,20 +10,19 @@ export interface OverlayItem {
   detail: string;
 }
 
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const trendId = (t: ChartOverlay['trendlines'][number]) => `trend:${t.a.time}|${t.b.time}`;
 
 export function overlayItems(overlay: ChartOverlay): OverlayItem[] {
   const items: OverlayItem[] = overlay.levels.map((l) => ({
     id: `level:${l.label}`,
     name: `${l.kind === 'support' ? 'Support' : 'Resistance'} ${l.label}`,
-    detail: rupees(l.price),
+    detail: formatInrUpTo2(l.price),
   }));
   for (const t of overlay.trendlines) {
     items.push({
       id: trendId(t),
       name: 'Trendline',
-      detail: `${rupees(t.a.price)} → ${rupees(t.b.price)}`,
+      detail: `${formatInrUpTo2(t.a.price)} → ${formatInrUpTo2(t.b.price)}`,
     });
   }
   if (overlay.setup) {
@@ -30,7 +30,7 @@ export function overlayItems(overlay: ChartOverlay): OverlayItem[] {
     items.push({
       id: 'setup',
       name: s.direction === 'long' ? 'Long setup' : 'Short setup',
-      detail: `Entry ${rupees(s.entry)} · Stop ${rupees(s.stop)} · Target ${rupees(s.target)}`,
+      detail: `Entry ${formatInrUpTo2(s.entry)} · Stop ${formatInrUpTo2(s.stop)} · Target ${formatInrUpTo2(s.target)}`,
     });
   }
   return items;

@@ -17,6 +17,7 @@ import { getNews } from '@/lib/dashboard/newsApi';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import { summariseTechnicals } from './indicators';
 import type { AnalystRole } from './types';
+import { formatInrExact } from '@/lib/format/money';
 
 export interface AnalystSlice {
   text: string;
@@ -24,7 +25,7 @@ export interface AnalystSlice {
 }
 export type AnalystContext = Record<AnalystRole, AnalystSlice>;
 
-const money = (n: number | null | undefined) => (n == null ? '—' : `₹${n.toLocaleString('en-IN')}`);
+const money = (n: number | null | undefined) => (n == null ? '—' : formatInrExact(n));
 const HEADLINE_LABELS = ['Sales', 'Revenue', 'Net Profit', 'Operating Profit', 'EPS'];
 
 function financialsPivot(

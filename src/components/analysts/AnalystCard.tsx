@@ -3,6 +3,7 @@ import { attentionReason, deskTone, menuActions, primaryAction, problemReason, q
 import { agoLabel, withoutSymbol } from '@/lib/analysts/format';
 import { CardMenu } from './CardMenu';
 import styles from './AnalystDesk.module.css';
+import { formatInrUpTo2 } from '@/lib/format/money';
 
 interface AnalystCardProps {
   readonly analyst: RosterAnalyst;
@@ -18,8 +19,6 @@ interface AnalystCardProps {
   /** When false, a card without a dossier offers Generate dossier instead of waiting on the schedule. */
   readonly auto: boolean;
 }
-
-const formatPrice = (n: number): string => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 const TONE_VIEW: Record<DeskTone, { label: string; style: 'bad' | 'good' | 'muted' | 'warn' | 'wait' }> = {
   attention: { label: 'Needs attention', style: 'bad' },
@@ -60,7 +59,7 @@ export function AnalystCard({ analyst: a, all, usage, now, busy, auto, onRead, o
         )}
         {a.quote && (
           <span className={styles.price}>
-            {formatPrice(a.quote.price)}
+            {formatInrUpTo2(a.quote.price)}
             {a.quote.changePct !== null && (
               <span className={up ? styles.up : styles.down}>
                 {' '}
