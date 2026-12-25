@@ -249,6 +249,8 @@ Each feed is parsed on its own. A failing feed is logged and skipped (`news.py`,
 
 **Tone (Gemini Decision 2).** One `choice` question per headline with criteria for positive, neutral and negative, the same wording as the Next-side task (`tasks.ts`). A reply counts only when the label is one of the three and the confidence is at least `MIN_CONFIDENCE = 0.6` (`news_decision.py`, `parse_tones`; `tasks.ts:12`). The stored score is the confidence, signed by the label. The VADER compound is on the same -1 to 1 range, so the column mixes two methods; `sentiment_source` says which one wrote the row. Neutral answers get a score of 0.
 
+**Impact on a holding's news (portfolio news view, `src/lib/portfolio/newsView.ts`).** `classifyImpact` gives each linked story `high`, `material` or `routine` (#770). Neutral tone is always `routine`. For a VADER story, `high` needs a strength of at least 0.5 and a position of at least 10% of the book, and `material` needs a strength of at least 0.3. A Gemini score is the model's confidence in the label, not the strength of the news (never below 0.6), so for a Gemini story only the position size counts: `material` at 10% or more, otherwise `routine`, and never `high`. Before #770 every non-neutral Gemini story was `material`, and `high` on a 10% position.
+
 **Topics.** Keyword rules, first match wins, on the title only (`topics.ts`): regulatory (SEBI, penalty, probe, ban and similar), then earnings (results, quarterly, PAT, dividend and similar), then technical (pattern, RSI, MACD, moving average, support and similar), then macro (RBI, inflation, crude, Fed, rupee and similar). An untagged story is shown only under All.
 
 **Trending tickers.** Counted over the loaded stories published in the last 24 hours, once per symbol per story, top five by count (ties: most recent, then name) (`feed.ts`, `trendingTickers`). The count is over the loaded page of 50, not the whole table.
@@ -437,3 +439,10 @@ the store, staleness queries and pruning were not run against a database, and no
 the data service stopped briefly, the page shows "Could not load the news" and Try again, not an empty feed; (3) the
 next `index-corpus` run is much faster (check its logs for `changed` close to 0 on a quiet run); (4) the portfolio
 news filters read Positive tone and Negative tone.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#770 (part of #715):** the impact labels above. A Gemini-scored story is no longer rated material or high for every non-neutral tone; only the position size counts.
+- **#776 (part of #680, #710, #716):** the news read from the data service has a 15-second budget (`DATA_SERVICE_TIMEOUT_MS`, `src/lib/dashboard/newsApi.ts`). A timeout takes the same path as an unreachable service: the feed shows its empty state.
+- **Still open:** the review findings in section 15 that are not listed here.
+

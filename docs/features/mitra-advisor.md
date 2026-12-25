@@ -20,8 +20,8 @@ What it does today, in one line each:
 | API | 11 route files, 15 method handlers under `/api/advisor/*` plus the cron route (section 6) |
 | Scheduled work | Thesis (kill-criteria) review every 6 hours, **local install only**, run by the in-process local scheduler (section 5.9) |
 | Recommend-only | Yes. No broker, no order code, no write tool for Mitra (section 11) |
-| This page | Written from the code on branch `docs/757-mitra-advisor-feature-docs`; not yet reviewed |
-| Five-agent review | Pending, issue [#757](https://github.com/AnkushGitRepo/marketmitra/issues/757) (section 15) |
+| This page | Written from the code, then reviewed (section 15). Updated 2026-12-25 for #771 (policy read failures) |
+| Five-agent review | Done 2026-12-25 under issue [#757](https://github.com/AnkushGitRepo/marketmitra/issues/757) (section 15); follow-ups #758 to #760 |
 
 ## 2. Goals and non-goals
 
@@ -44,7 +44,7 @@ What it does today, in one line each:
 
 1. **First visit.** The layout shows the acceptance gate until the disclaimer is accepted (`src/app/(app)/advisor/layout.tsx:16-23`, `src/components/advisor/AcknowledgeGate.tsx`). Acceptance is stored with a version number; a bump in `DISCLAIMER_VERSION` re-prompts everyone (`src/lib/advisor/disclaimer.ts:5`, `src/lib/advisor/policy/store.ts:42`).
 2. **Overview (`/advisor`).** Works with no saved policy: a preset (Conservative, Balanced, Aggressive) supplies limits until the user saves one. Shows limit bars, a holdings-synced decision tracker, a drawdown review, a deployment simulator and a stress tester (ADR 0064; `src/app/(app)/advisor/page.tsx`).
-3. **Policy (`/advisor/policy`).** Edit the form or import a JSON file. The page parses the file, then sends it to `PUT /api/advisor/policy`, which validates it again on the server (`src/components/advisor/PolicyForm.tsx`, `src/app/api/advisor/policy/route.ts:33-50`).
+3. **Policy (`/advisor/policy`).** Edit the form or import a JSON file. The page parses the file, then sends it to `PUT /api/advisor/policy`, which validates it again on the server (`src/components/advisor/PolicyForm.tsx`, `src/app/api/advisor/policy/route.ts:33-50`). A saved policy that cannot be read shows no form, so one Save cannot overwrite it. A read that fails on the database answers 503 and PUT refuses. A stored policy that no longer passes validation answers 409 on reads and PUT, and is replaced only when the user asks (`PUT ...?replace=1`) (#771; `src/lib/advisor/policy/readError.ts`).
 4. **Screen (`/advisor/screen`).** Enter an NSE symbol. The page shows every gate with its measured value and whether the company is eligible (`src/components/advisor/ScreenClient.tsx`).
 5. **Research memo (`/advisor/research`).** Write a memo for a symbol (needs an AI key). Stored memos are shown back by symbol (`src/components/advisor/MemoClient.tsx`).
 6. **Record a recommendation.** From a memo, record the stock with its price at that moment and its kill criteria, or record "this month's plan". Recording is not executing (`src/app/api/advisor/journal/route.ts:28-83`).
@@ -333,7 +333,7 @@ Every route below starts with `advisorGate` (section 11). "Ack" means the route 
 | GET `/api/advisor/acknowledge` | no ack | `acknowledge/route.ts:8-13` | listed | returns acceptance and version |
 | POST `/api/advisor/acknowledge` | no ack | `acknowledge/route.ts:15-20` | listed | records acceptance |
 | GET `/api/advisor/policy` | ack | `policy/route.ts:14-31` | listed | `?format=file` downloads JSON (in the description, not a parameter) |
-| PUT `/api/advisor/policy` | ack | `policy/route.ts:33-50` | listed, body schema not described (verify) | Zod, 422 with issues |
+| PUT `/api/advisor/policy` | ack | `policy/route.ts:33-50` | listed, body schema not described (verify) | Zod, 422 with issues. 503 when the saved policy cannot be read, 409 when it is stored but invalid; `?replace=1` overrides the 409 (#771) |
 | GET `/api/advisor/plan` | ack | `plan/route.ts:22-51` | listed, **no query parameters** | accepts five query parameters (V11) |
 | GET `/api/advisor/screen?symbol=` | ack | `screen/route.ts:14-27` | listed | 422 bad symbol, 502 data failure |
 | GET `/api/advisor/memo?symbol=` | ack | `memo/route.ts:50-60` | listed | latest stored memo or null |
@@ -498,7 +498,7 @@ Every body and query is validated with Zod at the route, and the failure message
 | Flag off, or user not allowed | API 404 empty, page 404, no chat tools | section 11.1 |
 | No disclaimer | API 403, page shows the gate, chat gets no advisor | `guard.ts:24-31`, `layout.tsx:16-23` |
 | No policy | plan 409 "Save an Investment Policy first", chat gets no addendum | `plan/route.ts:26-29`, `chat.ts:28-29` |
-| Stored policy fails validation | reads back as "no policy" silently | `policy/store.ts:27-29` |
+| Stored policy fails validation | `getPolicy` throws `PolicyUnreadableError`. Overview, Policy, plan and journal answer 409 or show that the saved rules were not loaded. Nothing is treated as "no policy" (#771) | `policy/store.ts:26-33`, `policy/readError.ts`, `advisor/page.tsx` |
 | No AI key | memo 412 "Add an AI key in Settings first" | `memo/service.ts:27` |
 | Stock fails the screen | memo 409 unless `allowIneligible` | `memo/service.ts:31-37` |
 | No annual report on file | memo 424, asks for a URL or pasted text | `memo/service.ts:51-53` |
@@ -566,3 +566,10 @@ Reviewed on 2026-12-25 under issue #757 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint`, `npx tsc --noEmit`, `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,784 tests pass and 679 Python tests pass. Not run: `npm run build` (CI), a browser, a live memo or review, anything against a production or hosted deployment.
 
 **Production checks for the maintainer after deploy:** (1) with `ADVISOR_MODE` unset on the hosted site, open `/advisor` and `/api/advisor/overview` signed in as an ordinary user and signed out: both must be 404 or the sign-in redirect; (2) confirm `NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` is set on the Vercel project, because the gate depends on it; (3) on a local install record a bank stock and run "Check theses now": the debt/equity rule must not fire; (4) call the cron without `CRON_SECRET` set: it must answer 503, not run; (5) run the review twice at once and confirm a criterion notifies once.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#771 (part of #758):** a saved policy that cannot be read is no longer shown as "none saved" (finding 8's "stored policy" part). Reads and PUT refuse it with 409 or 503 as described in section 5 and section 12, and `?replace=1` is needed to overwrite an invalid one. The journal and plan routes answer the same way.
+- **#771 (ADR 0120):** for a paused account, advisor writes return 423 from the proxy, like every other API write (`src/proxy.ts`, `src/lib/account/pausedGate.ts`).
+- **Still open:** the server-side dedupe of journal records (finding 5, #758), the token reach to advisor tools (finding 9, #758), and the rest of finding 8.
+

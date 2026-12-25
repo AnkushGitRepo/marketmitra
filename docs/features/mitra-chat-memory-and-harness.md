@@ -119,7 +119,7 @@ restores the built-in default (`skillStore.ts:262-266`).
 
 **The user runs a skill.** Typing a matching slash command (for example `/ipo`) loads that skill's full text into this
 turn (`messages/route.ts:303-307`). Otherwise the model sees a short index of enabled skills and may call `load_skill`
-(`skillFormat.ts:218-228`, `skillTools.ts:26-46`).
+(`skillFormat.ts:218-228`, `skillTools.ts:26-46`). The skill text is fenced as data (#773): it sits between `<skill_body>` tags below a policy anchor, any copy of those tags inside the text is removed, each index description is reduced to one tag-free line, and `load_skill` returns the same fenced text (`formatActivatedSkillPrompt`, `skillFormat.ts`). The guardrail is still appended after it.
 
 **Mitra learns from a bad turn (opt-in).** The user turns on adaptive learning in Settings (default off). A thumbs-down
 on a reply, a Redo, a tool failure or a step-limit hit can trigger one reflection call. If the model returns a valid

@@ -4,11 +4,12 @@ How to keep a MarketMitra deployment healthy. Written for whoever operates it.
 
 ## Scheduled jobs
 
-All jobs run as **GitHub Actions** (times are UTC; GitHub only runs `schedule:` triggers from the default branch). Each can also be started by hand from **Actions → the workflow → Run workflow**.
+Most jobs run as **GitHub Actions** (times are UTC; GitHub only runs `schedule:` triggers from the default branch). Alert evaluation is the exception: Google Cloud Scheduler calls it every 10 minutes, because GitHub's cron ran far less often than asked (#569). Its jobs are created by `scripts/setup-cloud-scheduler.sh`, and Vercel's cron keeps one daily run at 04:05 UTC as a floor (#772). Each can also be started by hand from **Actions → the workflow → Run workflow**.
 
 | Workflow | Schedule | What it does | Needs |
 | --- | --- | --- | --- |
-| `evaluate-alerts` | every 10 min, 03:00–10:59, Mon–Fri | Evaluates every active alert against live prices and delivers notifications | `CRON_SECRET` |
+| `evaluate-alerts` | Cloud Scheduler: every 10 min, 03:00–10:59 UTC, Mon–Fri (plus a Vercel cron at 04:05 UTC daily) | Evaluates every active alert against live prices and delivers notifications. A failed delivery is kept and retried, up to five attempts (#772) | `CRON_SECRET` |
+| `ipo-briefs` | Cloud Scheduler: 03:30 and every 2 hours to 15:30 UTC | Writes the AI brief for IPOs in the calendar (`/api/cron/ipo-briefs`) | `CRON_SECRET` |
 | `index-corpus` | every 2 hours | Re-indexes news into the retrieval corpus (re-embeds only changed items) | `CRON_SECRET` |
 | `refresh-ipos` | every 2 hours, 03:00–15:00 | Scrapes the IPO calendar, subscription and GMP into the data service | `IPO_INGEST_TOKEN` |
 | `refresh-screener-quotes` | weekdays 11:00 | Daily Yahoo quotes → market cap, price, P/E, P/B, yield for **all** listed companies | `CRON_SECRET` (+ `SCREENER_INGEST_TOKEN` on the app) |

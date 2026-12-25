@@ -64,7 +64,7 @@ Non-goals (as implemented today):
 
 **Asking a market question.** The user types a question. The model answers from the tools it chooses. Read-only tools return facts in the same reply. The tool activity row (`ToolActivity.tsx`) lists the tools used, with a running and failed state, and no inputs or outputs (`toolActivity.ts:120-124`).
 
-**Researching the web.** With web search on (the preference default is on), the model may call `web_search` and then `fetch_page`. The reply cites sources inline or in a Sources line. The verifier checks this and only logs a warning when it is missing (`verify.ts:78-85`).
+**Researching the web.** With web search on (the preference default is on), the model may call `web_search` and then `fetch_page`. `fetch_page` opens only an address that a search of the same run returned, the stored search result is what is fetched, and an address with credentials is refused (#775, `src/lib/ai/research/urlGuard.ts`, shared with the research reports under ADR 0082). The reply cites sources inline or in a Sources line. The verifier checks this and only logs a warning when it is missing (`verify.ts:78-85`).
 
 **Proposing a holding change.** The model calls `propose_holding_change`. A card appears with the current holding and editable shares and average price. The user edits the numbers and presses Confirm, which calls `/api/holdings` (POST, PATCH or DELETE). Only then does the card send a confirmation message to the chat (`HoldingProposalCard.tsx:33-35`). Cancelling sends a message saying nothing changed.
 
@@ -312,7 +312,7 @@ Tools read existing collections and write only through the paths named in sectio
 | Broker pages (`find_ipo_pages`) | A fixed set of address patterns built from the company name | The broker hosts themselves, plus any page provider | See T2. |
 | Fundamentals service `/embed` | The `search_context` query | Our own Python service at `FUNDAMENTALS_API_URL` (default localhost) (`rag/embed.ts:13`, `41`) | Our service, not a third party. |
 | Market data (MCP tools) | Symbols and parameters | Our own data layer (`fundamentalsApi`, `newsApi`, screener) | Their upstream sources are not checked here. |
-| Own origin (`call_platform_api`) | The path and query the model chose, plus the user's cookie | This deployment | Same-origin only (`platformApiTools.ts:36`). |
+| Own origin (`call_platform_api`) | The path and query the model chose, plus the user's cookie | This deployment, at the configured origin (`resolveInternalOrigin`: `NEXT_PUBLIC_APP_URL`, then Vercel's production URL, then loopback; the request's Host is used only in development). The cookie never goes to the origin of a forged Host (#773) | `messages/route.ts`, `platformApiTools.ts` |
 
 ## 9. Configuration
 
@@ -371,14 +371,14 @@ Attachments cannot unlock writes or web search (section 4). A file's text can st
 | `list_alerts` | Yes | No | No | No | Low |
 | `create_alert`, `update_alert_params`, `set_alert_status` | Yes | No | Model reason is logged | Yes, at once, logged (T6) | High |
 | `web_search` | Query may hold holdings | Query to search services (T1) | Yes, fenced | No | High |
-| `fetch_page` | No | Address (allow-listed) to page providers | Yes, fenced | No | Medium |
+| `fetch_page` | No | Address (only one a search returned) to page providers | Yes, fenced | No | Medium |
 | `find_ipo_pages` | Company name may hold data | Broker URL path (T2) | Titles, fenced | No | High |
 | `remember`, `forget` | Yes (memory) | No | No | Yes, at once, no card (T7) | Medium |
 | `ask_user` | No | No | No | No | Low |
 | `propose_holding_change` | Yes (holdings) | No | No | Only after the user confirms on the card | Medium |
 | `create_skill`, `update_skill` | Yes (skills) | No | No | Only after the user confirms on the card | Medium |
 | `load_skill`, `list_skills` | Yes (skills) | No | Skill text | No | Low |
-| `call_platform_api` | Yes (any allowed GET) | Own origin only | Sanitised since #752 (T5) | No, by design | Medium |
+| `call_platform_api` | Yes (any allowed GET) | Own origin only (configured origin, #773) | Sanitised since #752 (T5) | No, by design | Medium |
 | `show_notes`, `show_portfolio_snapshot` | Yes | No | Note titles only, clipped | No | Low |
 
 **Exfiltration paths.** The portfolio context is in the system prompt on every turn (`composePrompt.ts:104-106`), so the model can read holdings. Anything it puts in a search query leaves the app (section 8). Nothing checks the content of a query (T1). Anything it puts in a company name for `find_ipo_pages` becomes part of a broker URL (T2). The address allow-list (`mitra-chat/webTools.ts:78-81`) closes the route for `fetch_page`, because only addresses from search results or the user's text may be opened. That check does not cover queries or the company name, which the design treats as bounded by the prompt.

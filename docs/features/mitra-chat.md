@@ -15,7 +15,7 @@ Things that matter most on this surface:
 - **The AI key is the user's own on the hosted site.** The messages route resolves candidates from the caller's stored keys, and never from the operator key (`src/lib/ai/modelRouter.ts:41-53`, `src/app/api/mitra/conversations/[id]/messages/route.ts:140-159`).
 - **Guarded by default.** The unrestricted mode is decided on the server (`route.ts:335`). A hosted user who is not in `ADMIN_USER_IDS` can never get it (ADR 0054, 0070).
 - **A personal access token reaches most of this surface.** Only the speech route refuses tokens. This is finding C1, and it needs a maintainer decision.
-- **A failed or aborted redo deletes the old reply before the new one exists** (finding C5).
+- **Redo and edit keep the old turn until the new reply is saved** (#773, finding C5 fixed). A save that fails is shown as an error with Retry, and a deleted chat stays deleted (#773, C3 fixed).
 
 | Item | Value |
 | --- | --- |
@@ -32,7 +32,7 @@ Status of the parts covered here:
 | Part | State in code |
 | --- | --- |
 | Conversation list, create, rename, delete, search by title | Built (`conversations/route.ts`, `conversations/[id]/route.ts`). |
-| Send, edit last user turn, redo last reply, retry after provider error | Built (`messages/route.ts`, `messageInput.ts`). Redo is lossy (C5). |
+| Send, edit last user turn, redo last reply, retry after provider error | Built (`messages/route.ts`, `messageInput.ts`). Redo and edit keep the old turn until the new one is saved (#773). |
 | Context window and running summary | Built (`window.ts`, `summarize.ts`). The fallback when summarising fails is unbounded (C6). |
 | Generated titles (one model call, short chats only) | Built (`title/route.ts`, `generateTitle.ts`). Called from the client after activity. |
 | Feedback (thumbs and tags) | Built (`feedback/route.ts`). A thumbs-down can trigger a model call (C8). |
@@ -42,7 +42,7 @@ Status of the parts covered here:
 | Guardrail and unrestricted gate | Built, server-side (`route.ts:335`, `promptMode.ts`, `privilegedModes.ts`). |
 | Orb (mascot and presence) | Built (`src/components/mitra/`, ADR 0110). Pose timers in `useMitraPresence.ts`. |
 | `GET /api/mitra/context` | Built, but no caller was found in `src/components` or `src/lib` (not traced further). |
-| Legacy single-thread migration | Built, but it re-runs after every chat is deleted (C3). |
+| Legacy single-thread migration | Built. Runs once per user: any chat delete records the carry-over as closed in `mitraChatMigrations`, so it does not come back (#773, C3 fixed). |
 
 ## 2. Goals and non-goals
 
@@ -65,13 +65,13 @@ Non-goals (as implemented today):
 
 **Start a chat.** The page renders with the user's preferences (`mitra/page.tsx:20-23`). The first send creates the conversation through the list route, or the client waits for the first send. The conversation list is loaded with `GET /api/mitra/conversations`. When that list is empty, the legacy thread migration runs once (`conversations/route.ts:18-22`, see C3).
 
-**Send a message.** The composer posts only the newest message to `POST .../messages`, with the model choice (`ChatThread.tsx:119-133`). The server stores the user turn before it calls the model (`route.ts:238-241`). The reply streams back and is stored when it completes (`route.ts:457-459`).
+**Send a message.** The composer posts only the newest message to `POST .../messages`, with the model choice (`ChatThread.tsx:119-133`). The draft and attachments are cleared only after the chat exists (`composerSend.ts`, #773). If the chat cannot be created the text stays and the thread shows why. A failed upload blocks Send until the file is removed. The server stores the user turn before it calls the model (`route.ts:238-241`). The reply streams back and is stored when it completes (`route.ts:457-459`).
 
 **Retry after an error.** The client resends the last stored user turn. The server recognises it and does not store it again (`messageInput.ts:93-96`, `route.ts:237-242`).
 
-**Edit the last user message.** The turn and everything after it are deleted, then the edited turn is stored and a new reply is generated (`route.ts:170-187`). Only the last user message can be edited (`conversations.ts:219-264`).
+**Edit the last user message.** The route plans the replacement read-only (`planReplacement`, `conversations.ts`). It generates the new reply, then writes the edited turn and the reply and only then removes the old turn (`replaceMessages`). If the reply fails, the old turn stays (#773). Only the last user message can be edited.
 
-**Redo the last reply.** The last assistant reply is deleted, a "down" feedback row is written, and a new reply is generated at a higher temperature (`route.ts:188-234`, `REDO_TEMPERATURE`). The deletion happens before the new reply exists (C5).
+**Redo the last reply.** The route plans the replacement read-only, generates a new reply at a higher temperature (`REDO_TEMPERATURE`), and after the reply is saved replaces the old one. The "down" feedback is recorded only when the replacement is saved (`route.ts`, `saveReply`, #773). A Retry after a redo repeats the redo (#773).
 
 **Rename.** `PATCH` sets the title and marks it `user`, so no generated title will replace it (`conversations.ts:120-130`).
 
@@ -223,7 +223,7 @@ sequenceDiagram
   alt no candidate
     R-->>U: 400 no_ai_key or 422 attachment_unsupported
   else candidates
-    R->>C: append user turn (409 when full), or truncate for edit and redo
+    R->>C: append user turn (409 when full), or for edit and redo only plan the replacement (read only)
     R->>W: planWindow over all messages
     opt older turns not yet summarised
       W->>K: summarise slice on primary candidate only
@@ -377,7 +377,8 @@ Other disagreements found while checking:
 | `mitraConversations` | `userId`, `title`, `titleSource` (auto, generated, user), `messageCount`, `summary` (3000 characters), `summarizedThrough`, `createdAt`, `updatedAt` | `userId, updatedAt` | Until deleted or the account is erased. |
 | `mitraMessages` | `userId`, `conversationId`, `seq`, `message` (UI message), `createdAt` | `conversationId, seq`; `userId, conversationId` | Until the conversation is deleted. |
 | `mitraFiles.files` and `mitraFiles.chunks` (GridFS bucket `mitraFiles`) | `metadata.userId`, `metadata.conversationId`, `metadata.mediaType`, `metadata.kind`, `metadata.attachedAt`, `length` | `metadata.userId, metadata.conversationId` | Until the conversation is deleted. An unsent upload has no expiry (C12 relates to quota, not expiry). |
-| `chatMessages` (legacy single thread, read only) | `userId`, `role`, `content`, `createdAt` | none in this module | Never deleted by code. Read only once, when a user has no chat (C3). |
+| `chatMessages` (legacy single thread) | `userId`, `role`, `content`, `createdAt` | none in this module | Read once, when a user has no chat and no closed carry-over. Deleting the carried-over chat removes the legacy rows it was built from, up to its creation time (#773). |
+| `mitraChatMigrations` | `userId`, `closedAt` | upsert by `userId` | Set by any chat delete, so the legacy thread is not carried over again. Included in account erasure (#773). |
 | `mitraFeedback` | Written by the feedback store (`mitra-harness/feedbackStore.ts`) | Not read for this page | Removed with a conversation by the single delete (`feedbackStore.ts:101`), not by the bulk delete (C2). |
 | `mitraTurnLedger` | One row per reply, with `conversationId` and `messageId` (`messages/route.ts:432-454`) | Not read for this page | Not removed by any chat delete in this module (C2). Erased with the account. |
 
@@ -440,10 +441,10 @@ Findings are numbered C1 to C16 for the review log. Each was read from the code,
 | # | Finding | Where | Impact |
 | --- | --- | --- | --- |
 | C1 | **Tokens reach the chat.** Only speech refuses a token. A write token can send, rename, delete one chat or delete every chat. | `patPolicy.ts:5-10`, `currentUserId.ts:19-38`, every route except `speech/route.ts:30` | High (scope and design, needs a decision) |
-| C2 | **Bulk delete keeps feedback, and no delete removes the turn ledger.** Single delete removes feedback, bulk delete does not. `mitraTurnLedger` rows carry `conversationId` and are not removed by any chat delete. | `conversations/route.ts:48-62`, `[id]/route.ts:53-56`, `messages/route.ts:432` | Medium (data kept after the user deleted the chat) |
-| C3 | **Legacy thread comes back.** `migrateLegacyThread` runs whenever the list is empty, and it runs again if every chat was deleted, because `chatMessages` is never cleared. | `conversations/route.ts:18-22`, `conversations.ts:285-287` | Medium (deleted history reappears as "Earlier chat") |
-| C4 | **A failed save of the reply is silent.** `appendMessages` returns `false` when the chat is full (2000 messages), and the route discards that. A rejection is caught and returns `false` too, so the `logEvent` in the catch never runs. | `messages/route.ts:457-464`, `conversations.ts:189` | Medium (reply shown but not kept, no log) |
-| C5 | **Redo is lossy.** The old reply is deleted before the new one exists. If the new reply errors or is aborted, nothing is stored and the old one is gone. The "down" feedback is written before success. | `messages/route.ts:216-234`, `457-458` | Medium (user loses a reply) |
+| C2 | **No delete removes the turn ledger (bulk delete feedback fixed in #773).** Single and bulk delete now both remove feedback. `mitraTurnLedger` rows carry `conversationId` and are not removed by any chat delete. | `conversations/route.ts:48-62`, `[id]/route.ts:53-56`, `messages/route.ts:432` | Medium (data kept after the user deleted the chat) |
+| C3 | **Fixed in #773.** The legacy thread is carried over once: any chat delete records `mitraChatMigrations`, and deleting the carried-over chat removes its legacy rows. | `conversations/route.ts`, `conversations.ts` (`deleteConversation`, `migrateLegacyThread`) | Was Medium (deleted history came back as "Earlier chat") |
+| C4 | **Fixed in #773 (the stream now ends with an error when the save fails, `saveTurn.ts`).** Was: a failed save of the reply was silent. `appendMessages` returns `false` when the chat is full (2000 messages), and the route discards that. A rejection is caught and returns `false` too, so the `logEvent` in the catch never runs. | `messages/route.ts:457-464`, `conversations.ts:189` | Medium (reply shown but not kept, no log) |
+| C5 | **Fixed in #773: redo and edit keep the old turn until the new one is saved; the "down" feedback is written only then.** Was: the old reply was deleted before the new one existed. | `messages/route.ts:216-234`, `457-458` | Medium (user loses a reply) |
 | C6 | **Summary failure removed the window cap (fixed in #752).** When summarising failed, the whole gap was sent verbatim with no cap. `gapFallbackStart` now keeps the gap but never more than one extra window. The summary is still a blocking call retried on later turns (#755). | `window.ts`, `messages/route.ts` | Fixed; remainder in #755 |
 | C7 | **Step limit drift (fixed in #752).** The feedback route now imports the shared `MAX_TOOL_STEPS` (30) instead of its own 9. | `feedback/route.ts` | Fixed |
 | C8 | **A thumbs-down can cost a model call with no handler limit.** The feedback POST has no `ai` tier. It may schedule a reflection that calls the model. Only the proxy `default` tier applies, and only on hosted. | `feedback/route.ts:50`, `64-108` | Medium (cost) |
@@ -468,7 +469,6 @@ Degradation:
 Open questions:
 
 - Should a token be allowed on chat at all, and should bulk delete require the session (C1)?
-- Should a redo keep the old reply until the new one is stored (C5)?
 - Should the summary fallback be capped, and skipped after a failure rather than retried each turn (C6)?
 - Is billing the self-host env key to `local` intended (C11)?
 

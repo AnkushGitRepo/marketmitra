@@ -24,10 +24,10 @@
 | `services/fundamentals-api/` | Standalone Python/FastAPI data service (ingestion + serving), Postgres via Alembic. Hosted on Cloud Run (ADR 0060). |
 | `public/` | Static assets, `openapi.json` (every API route must be listed — a test enforces it), `llms.txt`, `og-image.png`, `email/` images. |
 | `docs/` | All project docs (see [Docs](#docs)). |
-| `scripts/` | `deploy-prod.sh`, `release.mjs`, `smoke-test.sh`. |
+| `scripts/` | `deploy-prod.sh`, `release.mjs`, `smoke-test.sh`, `setup-cloud-scheduler.sh` (alert and IPO-brief Cloud Scheduler jobs, #772), `reencrypt-secrets.mjs` (rotate the settings encryption key, ADR 0118, #765). |
 | `evals/` | Offline Mitra golden eval suite (`mitra-eval/`: `28` cases, Vite/Vitest runner) and isolated Python `Harness²` `Propose–Probe–Compose` adapter (`harness2_adapter/`: allowlisted to `playbooks/*.ts` + `EXPERIENCE.md`). |
 | `.github/` | CI + scheduled workflows (`mitra-harness-eval.yml` for harness checks), issue/PR templates, security/contributing docs. |
-| `vercel.json` | Vercel config (one daily cron: `evaluate-alerts`). |
+| `vercel.json` | Vercel config (one daily cron, `evaluate-alerts` at 04:05 UTC, a floor under the Cloud Scheduler jobs). |
 | `package.json` | Scripts: `dev`, `build`, `lint`, `typecheck`, `test` (vitest), `eval:mitra:deterministic`, `release`, `deploy:prod`. |
 | `next.config.ts`, `eslint.config.mjs`, `vitest.config.mts`, `tsconfig.json` | Tooling config. |
 | `.env.local.example` | Names of every env var (never values). |
@@ -38,6 +38,7 @@
 | --- | --- |
 | `src/proxy.ts` | The Next 16 middleware: Clerk auth (hosted), PAT check, CSRF, rate limits. Its protected-route list must match `src/lib/routes.ts` (a test enforces it). |
 | `src/instrumentation.ts` | Server start-up hook. |
+| `src/app/(app)/error.tsx`, `src/app/global-error.tsx` | Error boundaries: the signed-in shell's error page, and the last-resort page when the root layout itself fails (#768). |
 | `src/app/` | Routes. `(app)/` = signed-in pages, `api/` = route handlers, plus public pages (`page.tsx` landing, `changelog`, `privacy`, `terms`, `status`, `sign-in`, `sign-up`). |
 | `src/components/` | React components, one folder per feature (see [Components](#srccomponents)). |
 | `src/lib/` | All non-UI logic, one folder per domain (see [Lib](#srclib)). Pure functions with the clock/network passed in. |
@@ -97,20 +98,20 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | Folder | What lives there |
 | --- | --- |
 | `advisor/` | Local-only Mitra Advisor (ADR 0035/0064). Sub-folders: `allocation`, `behaviour` (dip + trade checks), `diagnostics` (fit, stress, drawdown, deployment), `journal` (+ kill monitor, review job), `memo`, `performance` (paper), `policy`, `screen`; plus `guard.ts`, `flag.ts`, `pageGuard.ts`, `disclaimer.ts`, `chatTools.ts`. |
-| `ai/` | AI SDK layer (`ai/research/` = the research agent's web search and page-reading tools and the runner that uses them, #364, ADR 0081; `ai/research/providers/` = the provider chain behind `web_search` and `fetch_page`: `chain` (order, rests, daily cap, deadline), `classify` (quota vs rate limit vs bad key), `health` + `mongoHealthStore` (shared state), `tinyfish`/`tavily`/`firecrawl`/`langsearch` adapters, `hosts` (BSE/NSE never go to a provider), `index` (plain fetch first, notice when degraded), #607, ADR 0111): `providerCatalog` (the eleven providers and their model lists), `providerLogos` (Logo.dev domain map and publishable-token URL builder, #502), `modelList`/`pickerModels` (the live model list and picker grouping, #333), `keyVault` (`userAiKeys` encrypted multi-key vault, health/cooldown state, UTC counters, legacy migration, #493), `modelRouter` (`Auto` intent classifier, capability-aware model selection, `429`/auth key failover stream wrapper, #494), `providers`, `client`, `userAiConfig` (bring-your-own key), `prompts` (holds `GUARDRAIL`), `tradeActionCheck` (scan for buy, sell or target wording), `generate`/`structuredGenerate`, `stockBrief`/`structuredBrief`, `brief*`, `chatTools` (+ `askUserTool`, `a2uiTools`: tools that answer with an A2UI card, for Mitra chat and the Analyst Desk chat), `platformApi*`, `untrusted.ts` (prompt-injection fencing). |
+| `ai/` | AI SDK layer (`ai/research/` = the research agent's web search and page-reading tools and the runner that uses them, #364, ADR 0081; `urlGuard.ts` checks every page the research tools fetch (#775); `ai/research/providers/` = the provider chain behind `web_search` and `fetch_page`: `chain` (order, rests, daily cap, deadline), `classify` (quota vs rate limit vs bad key), `health` + `mongoHealthStore` (shared state), `tinyfish`/`tavily`/`firecrawl`/`langsearch` adapters, `hosts` (BSE/NSE never go to a provider), `index` (plain fetch first, notice when degraded), #607, ADR 0111): `providerCatalog` (the eleven providers and their model lists), `providerLogos` (Logo.dev domain map and publishable-token URL builder, #502), `modelList`/`pickerModels` (the live model list and picker grouping, #333), `keyVault` (`userAiKeys` encrypted multi-key vault, health/cooldown state, UTC counters, legacy migration, #493), `modelRouter` (`Auto` intent classifier, capability-aware model selection, `429`/auth key failover stream wrapper, #494), `providers`, `client`, `userAiConfig` (bring-your-own key), `prompts` (holds `GUARDRAIL`), `tradeActionCheck` (scan for buy, sell or target wording), `generate`/`structuredGenerate`, `stockBrief`/`structuredBrief`, `brief*`, `chatTools` (+ `askUserTool`, `a2uiTools`: tools that answer with an A2UI card, for Mitra chat and the Analyst Desk chat), `platformApi*`, `untrusted.ts` (prompt-injection fencing). |
 | `commodities/` | Precious metals (ADR 0086): `view` (GST toggle, ETF sort), `convert` (parity price, duty constant), `rates` (view builder, ETF list), `getCommodities` (server fetch + cache). |
 | `bullion/` | Physical gold, silver and platinum (#454, ADR 0087): `schema`, `store` (`bullionEntries`), `value` (estimated valuation). |
-| `alerts/` | Alert evaluation: `evaluate`, `delivery` (claim, send, retry), `evaluators`, `guardrails`, `ipoAlerts`, `marketHours`, `mitraBounds`, `portfolioMetrics`, `portfolioRules` (user rules, #442), `rulesForm`. |
+| `alerts/` | Alert evaluation: `evaluate`, `delivery` (claim, send, retry; #772), `evaluators`, `guardrails`, `ipoAlerts`, `marketHours`, `mitraBounds`, `portfolioMetrics`, `portfolioRules` (user rules, #442), `rulesForm`. |
 | `analysts/` | Per-stock analyst desk: `engine`, `dispatch*`, `sweep*`, `caps*`, `criteria`, `evidence` (what a breached criterion rests on), `briefEmail` (brief → designed email), `memo`, `retry`, `store`, `desk*`, chat prompts/context. |
 | `api-docs/` | Data behind the `/api-docs` page: categories, checks, MCP clients/tools. |
 | `auth/` | `accounts` (Clerk account helpers), `admin`, `clientSession`. |
 | `chart/` | Pro chart logic: `bars`, `drawings`, `indicators`, `fallback`. |
-| `chat/`, `mitra-chat/`, `mitra-skills/`, `mitra-harness/`, `mitra/` | Chat history; Mitra workspace (conversations, attachments, file stores, summarise, windowing, starters); `mitra-skills` (`skillFormat`, `builtInSkills`, `skillStore`, `skillProposal`, `skillTools` for progressive `SKILL.md` loading and `[ Save Skill ]` confirmation cards, #495); Mitra harness (PII-free trajectory ledger, message feedback, modular `H0` playbooks, declarative `toolSurface`, `composePrompt`, deterministic `verify`, opt-in online `experience/` loop); activity log. |
+| `chat/`, `mitra-chat/` (`composerSend.ts` keeps a draft through a failed send, `saveTurn.ts` reports a reply that could not be saved, #773), `mitra-skills/`, `mitra-harness/`, `mitra/` | Chat history; Mitra workspace (conversations, attachments, file stores, summarise, windowing, starters); `mitra-skills` (`skillFormat`, `builtInSkills`, `skillStore`, `skillProposal`, `skillTools` for progressive `SKILL.md` loading and `[ Save Skill ]` confirmation cards, #495); Mitra harness (PII-free trajectory ledger, message feedback, modular `H0` playbooks, declarative `toolSurface`, `composePrompt`, deterministic `verify`, opt-in online `experience/` loop); activity log. |
 | `dashboard/` | Client-side data layer: fundamentals/IPO/news/Yahoo clients, `quotes`, `stockAggregate`, `enrichedHoldings`, `heroMetrics`, formatting, search hook, mask/page contexts. |
 | `email/`, `notifications/`, `welcome/` | Email sending + diagnosis; notification channels, delivery, store; one-time welcome email. |
 | `mailings/` | Optional emails (ADR 0115): categories and opt-in, signed unsubscribe token, the send ledger, the `runMailing` runner, `job.ts` wiring, what's-new, digest and Mitra-summary content. |
 | `github/`, `release/`, `version.ts` | Repo stats, release/changelog view helpers (`changelogView.ts`, `loadChangelog.ts`), version. |
-| `http/`, `net/` | Shared HTTP error mapping; `retry`. |
+| `http/`, `net/` | Shared HTTP error mapping; `retry`; `timeouts.ts` (the time budgets for data-service, live, bulk and Yahoo calls, #776); `mapWithConcurrency` (bounded parallel loops, #776). |
 | `markets/`, `news/`, `stock/`, `screener/` | Market overview/pulse + TTL cache; news feed/topics; stock-page helpers (ranges, key ratios, sensitivity, signals); screener columns, params, presets, CSV, bulk quotes, Mitra screener. |
 | `mcp/` | `server.ts` + `tools.ts`: read-only MCP tools wrapping `dashboard/*` clients (ADR 0019). |
 | `mic/`, `shortcuts/` | Dictation guidance; keyboard shortcuts. |
@@ -120,8 +121,8 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `portfolio/`, `portfolio-import/` | Portfolio metrics; file import (structured/unstructured extract, match, diff). |
 | `rag/` | Retrieval: `chunk`, `embed` (calls the data service `/embed`), `indexer`, `retrieve`, `userSync`, `pdfTextClient`. |
 | `scheduler/` | Local (self-host) schedules: `localSchedule`, `localAiSchedule`. |
-| `security/` | `cronAuth`, `csrf`, `internalOrigin` (where the server calls its own API), `outbound` (SSRF defence), `safeHref`, `secrets`. |
-| `account/` | Account lifecycle (ADR 0097): `lifecycle` (pure states, 30-day date, request schema), `erasure` (the per-user collection registry and the erase), `service` (what each action does, in order), `lifecycleStore` (`accountLifecycle`), `deps` (Mongo, Clerk, event log). |
+| `security/` | `cronAuth`, `csrf`, `internalOrigin` (where the server calls its own API), `outbound` (SSRF defence), `safeHref`, `secrets`, `hostGuard` (self-host Host allow list, ADR 0117, #764), `listedSymbol` (404 for unknown symbols, #775), `reencrypt` (key rotation, ADR 0118, #765). |
+| `account/` | Account lifecycle (ADR 0097; `pausedGate.ts` refuses writes and AI routes for a paused account with 423, ADR 0120, #771): `lifecycle` (pure states, 30-day date, request schema), `erasure` (the per-user collection registry and the erase), `service` (what each action does, in order), `lifecycleStore` (`accountLifecycle`), `deps` (Mongo, Clerk, event log). |
 | `cache/` | `dataCache`: cache tags for every data-service fetch, and the validated `symbol` / `tag` request for clearing them (ADR 0096). |
 | `system/` | `eventLog`, `health`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
 

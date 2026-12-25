@@ -280,7 +280,7 @@ Variable names only. Values are not shown.
 | `REFRESH_SCREENER_QUOTES_URL` (GitHub repo variable) | `refresh-screener-quotes.yml:37` | Overrides the cron target URL. Default is the production site. |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | `rateLimit.ts:21-22` | Hosted rate-limit store. Not screener-specific. |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | `deployment-mode.ts` (not read here) | Hosted or self-host. |
-| `FUNDAMENTALS_API_URL` (workflow variable for the scrape) | `refresh-screener.yml` | Scrape job target. Default is the production fundamentals host. |
+| `FUNDAMENTALS_API_URL` (workflow variable for the scrape) | `refresh-screener.yml` | Scrape job target. Required: there is no default host, and the job fails with an error naming the variable when it is unset (#769, closes #767). |
 
 No other screener-specific variables were found. The Screener.in scraper's own settings were not read.
 
@@ -353,13 +353,13 @@ performance). Every finding was checked against the code before a decision. **Fi
 | # | Finding | Source | Severity | Decision | Where |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Backend outage looks like "no matches": page, `/api/screener`, export (header-only CSV) and Mitra | code, senior dev, doc | High | Fix now | `unavailable` flag; 502 in both routes; error banner; Mitra hint |
-| 2 | A stored P/E, P/B or yield is never cleared when the quote has none (loss-maker keeps old P/E; contradicts ADR 0033) | code, senior dev | High | Fix now | `ingest_quotes` writes NULL for the three fields; market cap left alone on purpose |
-| 3 | Quote cron succeeds with `quoted: 0` when Yahoo is blocked | senior dev, doc | High | Fix now (total outage); ratio gate in #684 | `refreshScreenerQuotes` throws |
+| 2 | A stored P/E, P/B or yield is never cleared when the quote has none (loss-maker keeps old P/E; contradicts ADR 0033) | code, senior dev | High | Fix now, refined in #769 | `ingest_quotes` writes NULL for the three fields when the quote carries at least one valuation figure, for a main-board company only; a price-only quote clears nothing (#766, closes it) |
+| 3 | Quote cron succeeds with `quoted: 0` when Yahoo is blocked | senior dev, doc | High | Fix now (total outage); ratio gate in #684. Yahoo calls now time out and are batched in #776 | `refreshScreenerQuotes` throws |
 | 4 | Results table not keyboard-scrollable, no caption or name | design | High | Fix now | focusable region, hidden caption with sort |
 | 5 | Prev button's name differs from its visible text | design | Medium | Fix now | "Previous" |
 | 6 | Whitespace-only range bound in a URL becomes 0 | code | Low | Fix now | `params.ts` trims |
 | 7 | Mitra coverage note uses the main board's stats for any board | code, doc | Medium | Fix now | `screenForModel` passes the board |
-| 8 | SME market cap, P/E, P/B never refresh after the first scrape (coalesce rule, ADR 0066) | senior dev | High | Issue (needs ADR amend) | #684 |
+| 8 | SME market cap, P/E, P/B never refresh after the first scrape (coalesce rule, ADR 0066) | senior dev | High | **Fixed** in #769 (for SME only the price is quote-owned, so the scrape overwrites the valuations; ADR 0066 and 0033 amended). The other #684 items stay open | #769, #684 |
 | 9 | Company master never refreshed after first load; delisted rows stay listed | senior dev | High | Issue | #684 |
 | 10 | Always-failing symbols hog the stalest-first queue; main-board quotes skip the freshness check; "Prices as of" is a MAX | senior dev, code | Medium | Issue | #684 |
 | 11 | Ingest rows unvalidated; one bad value aborts the nightly run; row-by-row upserts; TS/Python schema drift; test gaps | senior dev, code, security, perf | Medium | Issue | #685 |
@@ -375,3 +375,10 @@ compiles the statement, it does not execute it).
 **Production checks for the maintainer after deploy:** (1) `/screener` still lists companies; (2) with
 `FUNDAMENTALS_API_URL` pointed at a dead host in a preview, `/api/screener` answers 502 and the page shows the error;
 (3) after the next quote cron run, a loss-making company's P/E is empty; (4) the cron run reports `quoted` above 0.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#766 and #769 (closes #766, #767; part of #684 and #690):** price-only quotes no longer clear SME valuations; SME market cap, P/E and P/B refresh with each scrape; the refresh workflows no longer fall back to a paused host and fail when `FUNDAMENTALS_API_URL` is unset.
+- **#776 (part of #680, #710, #716):** the bulk quote job (`src/lib/screener/bulkQuotes.ts`) has a 60-second budget (`BULK_JOB_TIMEOUT_MS`), the screener's data-service reads have a 15-second budget, and the Yahoo calls behind them have a 10-second per-request limit and a batch deadline (`src/lib/net/timeouts.ts`). A timeout takes the same empty-state path as an unreachable service.
+- **Still open:** the localhost fallback in the Next code (`FUNDAMENTALS_API_URL ?? 'http://localhost:8420'`, section 12, item 3), the partial-outage ratio gate and the other items in #684, #685, #686 and #687.
+

@@ -7,7 +7,7 @@ The account lifecycle lets a user pause their account, schedule its deletion wit
 Three things on this surface need special care, and this page covers them:
 
 - **Three actions, one record.** `POST /api/settings/account` takes `deactivate`, `reactivate`, `schedule_deletion` (30-day grace) and `delete_now`. A paused account has one record in `accountLifecycle`. No record means active.
-- **Erasure is a registry.** Every per-user collection is listed in `ERASABLE_COLLECTIONS` (46 names, plus the `mitraFiles` GridFS bucket). A test fails when the source opens a collection that is in neither that list nor `NOT_PER_USER_COLLECTIONS`. Erasure runs every collection, reports failures by name, and a failed hosted deletion is finished by a daily purge job.
+- **Erasure is a registry.** Every per-user collection is listed in `ERASABLE_COLLECTIONS` (48 names, plus the `mitraFiles` GridFS bucket; #773 added `mitraChatMigrations` and #775 `analystRemovals`). A test fails when the source opens a collection that is in neither that list nor `NOT_PER_USER_COLLECTIONS`. Erasure runs every collection, reports failures by name, and a failed hosted deletion is finished by a daily purge job.
 - **Paused means paused, for some surfaces only.** Alert evaluation, analyst sweeps, queued agent runs, the advisor journal and personal access tokens skip a paused user. The app screens show a gate instead. The scheduled email digests do not skip a paused user (section 12).
 
 | Item | Value |
@@ -26,7 +26,7 @@ Status of the parts covered here:
 | Forced (locked) deletion after an erasure has started | Built. Cannot be cancelled. |
 | Delete now (hosted, typed `DELETE`) | Built. No re-login (section 11). |
 | Erase all data (self-host, delete now) | Built. The only action on a self-host install. |
-| Daily purge of due accounts (`account-purge` workflow) | Built. 25 accounts per run. |
+| Daily purge of due accounts (`account-purge` workflow) | Built. 25 accounts per run, no new erasure after 80 s of the 120 s run (#771). A failed account backs off (one hour, doubling, at most a day) and is never given up. |
 | One-hour "being deleted" marker after a hosted deletion | Built. Removed by the next daily purge run, not after one hour (section 12). |
 | Pause for background jobs (alerts, analysts, agents, advisor journal, tokens) | Built. |
 | Pause for scheduled email digests and mailings | **Not built.** Paused users still receive them (section 12). |
@@ -190,12 +190,12 @@ sequenceDiagram
   C->>P: daily 02:17 UTC, bearer CRON_SECRET
   P->>S: purgeDueAccounts, limit 25
   S->>L: list pending records with deleteAfter at or before now
-  loop each due record
+  loop each due record, not past the 80 second budget
     S->>L: claimForPurge, atomic, marks the record forced if still due
     S->>E: erase data (every registered collection)
     E-->>S: counts, or failed collection names
     S->>K: delete sign-in (hosted, 404 counts as done)
-    S->>L: clear record
+    S->>L: clear record, or record attempts and next attempt time on failure
   end
   P-->>C: 200 counts only
 ```
@@ -265,6 +265,8 @@ Constants (`src/lib/account/lifecycle.ts`):
 | `TOMBSTONE_MS` | 1 hour | How long the forced marker outlives a completed hosted deletion (`:14`). |
 | `CONFIRM_PHRASE` | `DELETE` | Imported from `src/lib/settings/confirm.ts:3`. Same word as the other Danger Zone actions. |
 | Purge batch | 25 accounts per run | `src/app/api/cron/account-purge/route.ts:13`. |
+| Purge retry | First retry after one hour, doubling per failure, at most one day (`retryDelayMs`). Never-tried accounts run first (#771) | `src/lib/account/lifecycle.ts`, `lifecycleStore.ts` |
+| Purge time budget | No new erasure starts after 80 seconds of the 120-second route limit (`PURGE_BUDGET_MS`) | `src/lib/account/service.ts` |
 
 Transition rules (`nextState`, `lifecycle.ts:51-70`):
 
@@ -286,7 +288,7 @@ Account status view (`getAccountStatus`, `service.ts:50-59`): returns `status` (
 
 Erasure rules (`erasure.ts:112-131`): refuses an empty user id; runs every collection with `deleteMany({ userId })` in parallel through `Promise.allSettled`; GridFS files are found by `metadata.userId`, and chunks are removed before their file records; a failure is collected and thrown as `ErasureIncompleteError` with the names; the report carries counts per collection and a total.
 
-Erasure registry: 46 collection names in `ERASABLE_COLLECTIONS` (`erasure.ts:13-70`), grouped as portfolio and money, watching and alerting, analysts, notes and research, Mitra, advisor, settings and keys, mailing log, and usage. One of them, `agentRuns`, is in `RETIRED_COLLECTIONS` (`erasure.ts:8-10`): no code writes it since [ADR 0122](../decisions/0122-remove-multi-agent-runs.md), and stored documents are still erased. `NOT_PER_USER_COLLECTIONS` (`:75-81`) lists five with a reason: `costControls`, `systemEvents`, `systemUptimeDays`, `web_provider_state`, `accountLifecycle`.
+Erasure registry: 48 collection names in `ERASABLE_COLLECTIONS` (46 before #773 and #775) (`erasure.ts`), grouped as portfolio and money, watching and alerting, analysts, notes and research, Mitra, advisor, settings and keys, mailing log, and usage. `NOT_PER_USER_COLLECTIONS` (`:68-74`) lists five with a reason: `costControls`, `systemEvents`, `systemUptimeDays`, `web_provider_state`, `accountLifecycle`. `agentRuns` is in `RETIRED_COLLECTIONS`: no code writes it since [ADR 0122](../decisions/0122-remove-multi-agent-runs.md), and stored documents are still erased.
 
 ## 6. API reference (checked against `public/openapi.json`)
 
@@ -317,9 +319,9 @@ Export document (`buildExportDocument`, `exportData.ts:54-77`): `app`, `version`
 | `deleteAfter` | Date or null | Null for a deactivation. Set for a pending deletion and a tombstone. |
 | `forced` | boolean | Written as `true` or `false`. Read back as `forced: true` only when true. |
 
-Queries in code: lookup by `_id` (`get`, `isUserPaused`), `find({ status: 'pending_deletion', deleteAfter: { $lte: now } })` with a limit (`listPurgeDue`, `:46-48`), and a projection of every `_id` for the paused-user list (`listPausedUserIds`, `:58-61`). **Indexes are not declared in these files. Whether a `status` and `deleteAfter` index exists was not verified.**
+Queries in code: lookup by `_id` (`get`, `isUserPaused`), `find({ status: 'pending_deletion', deleteAfter: { $lte: now }, nextAttemptAt not set or at or before now })`, sorted by `nextAttemptAt` then `deleteAfter`, with a limit (`listPurgeDue`, `lifecycleStore.ts`; changed in #771), and a projection of every `_id` for the paused-user list (`listPausedUserIds`, `:58-61`). **Indexes are not declared in these files. Whether a `status` and `deleteAfter` index exists was not verified.**
 
-**Per-user data.** All 46 registry collections, the GridFS bucket and their fields are described in `docs/features/*.md` and the ADRs for each feature. This page does not repeat them. The list of what erasure removes is section 5.
+**Per-user data.** All 48 registry collections, the GridFS bucket and their fields are described in `docs/features/*.md` and the ADRs for each feature. This page does not repeat them. The list of what erasure removes is section 5.
 
 ## 8. External dependencies and channels
 
@@ -365,7 +367,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 - A failed deletion writes a forced record already due (`service.ts:68-74`). The purge job finishes it. A forced record cannot be reactivated, and the user is told "being deleted".
 - If even the retry record cannot be written, the request still answers cleanly. The user is asked to press delete again (`service.ts:68-74`).
 - Running the erase twice is safe: `deleteMany` on an empty set deletes nothing, and a Clerk 404 counts as done.
-- Two concurrent `delete_now` requests are not locked. Both run the same idempotent erase. A purge that reads a record as due and then erases it is not atomic with a reactivation (`service.ts:163`). The window is small, and it was not exercised. Since #737 a purge claims the record atomically first (`claimForPurge`) and `delete_now` writes its forced marker before erasing, so a reactivation can no longer cancel an erase in progress; two concurrent `delete_now` requests are still unlocked but idempotent.
+- Two concurrent `delete_now` requests are not locked. Both run the same idempotent erase. A purge that reads a record as due and then erases it is not atomic with a reactivation (`service.ts:163`). The window is small, and it was not exercised. Since #771 every state change is a conditional write on the record as read (`replaceIfUnchanged`), so a lost race answers 409 and a forced record is never changed by a normal action. Since #737 a purge claims the record atomically first (`claimForPurge`) and `delete_now` writes its forced marker before erasing, so a reactivation can no longer cancel an erase in progress; two concurrent `delete_now` requests are still unlocked but idempotent.
 
 **Audit trail.** There is no per-user audit record. A deletion leaves only (a) the operator event log, which holds the source `account`, a level and a message with counts or collection names, and never a user id (`service.ts:126-130`, `:173-176`), and (b) for a pending deletion, the `requestedAt` and `deleteAfter` fields on the record until the purge clears it.
 
@@ -381,7 +383,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 **Background jobs that skip a paused user** (all with `pausedUsersExcluded`): alert evaluation (`alerts/store.ts:114`), analyst sweeps and dispatch (`analysts/store.ts:163`, `:239`, `:258`, `:264`), and the advisor journal (`advisor/journal/store.ts:63`). Each job call adds an extra query, and the list of paused users is read in full every time (`lifecycleStore.ts:58-61`). The ADR says the list stays small. The advisor review cron and the stock and IPO crons were not traced.
 
-**Live browser session.** A paused user's signed-in browser can still call `/api/*` routes (`currentUserId.ts:39-41` checks the pause only for tokens). The ADR accepts this. The privacy page says "everything is paused and kept" (`src/app/privacy/page.tsx:73`), which says more than the code does.
+**Live browser session (changed in #771, ADR 0120).** A paused user's signed-in browser can still read `/api/*` routes, but the proxy answers API writes and the AI routes with 423 (`src/proxy.ts`, `src/lib/account/pausedGate.ts`). `getCurrentUserId` checks the pause for tokens only (`currentUserId.ts`). Tested by unit tests, not in a browser. The privacy page says "everything is paused and kept" (`src/app/privacy/page.tsx:73`), which says more than the code does.
 
 **The one-hour marker lasts longer than an hour.** After a hosted deletion the tombstone waits one hour (`lifecycle.ts:14`), but only the daily purge removes it (`account-purge.yml:14`). It can remain for up to about a day. The gate text stays "being deleted" for that time, which is accurate. The ADR and `service.ts:134-139` say the record "stays for an hour", which is not the full picture.
 
@@ -389,7 +391,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 **Panel banners may never show.** For a hosted user who is paused, the layout shows the gate and not the Settings page, so the deactivated and pending banners in `AccountPanel.tsx:55-79` are reached only when the lifecycle read fails and the status read succeeds. **Read from code; not confirmed in a browser.**
 
-**Purge backlog.** `listPurgeDue` has a limit of 25 and no sort (`lifecycleStore.ts:46-48`). Accounts that fail on every run stay due. If 25 or more fail, the ones behind them may wait. Whether the database returns them in a stable order was not verified.
+**Purge backlog (fixed in #771).** `listPurgeDue` sorts by `nextAttemptAt` then `deleteAfter`, skips accounts still backing off, and a failure records `attempts` and `nextAttemptAt`. A run that keeps failing on one account no longer blocks the others. Whether a `status` and `deleteAfter` index exists is still not verified (see the next paragraph).
 
 **Unhandled errors.** `POST` calls `applyAccountAction` without a try around it, so a store failure gives a generic 500 with no JSON body (`route.ts:45`). `GET` has the same gap (`route.ts:25`). The export route catches every error and answers 500 without logging anything (`export/route.ts:60-61`). The guideline in this repo is to log server-side context, so this is a gap.
 
@@ -440,7 +442,7 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 | 5 | Admin users page read `userId` from `accountLifecycle` (documents keep it in `_id`): deactivated and pending counts always 0 | senior dev | Medium | Fix now | `admin/userStatsLoad.ts`; test |
 | 6 | A failed export was swallowed with no log | writer | Low | Fix now | `settings/export/route.ts` |
 | 7 | `delete_now` and `schedule_deletion` need no re-authentication; the user is never emailed; no reminder | security, design, senior dev | High | Issue (ADR 0117) | #738 |
-| 8 | Paused user's signed-in browser still calls `/api/*`; no Clerk `user.deleted` webhook; purge starvation and no attempt counter; non-atomic state transitions; no erasure receipt; self-host exposure; GitHub-cron-only schedule | security, senior dev, code | Medium | Issue | #738 |
+| 8 | Paused user's signed-in browser still calls `/api/*`; no Clerk `user.deleted` webhook; purge starvation and no attempt counter; non-atomic state transitions; no erasure receipt; self-host exposure; GitHub-cron-only schedule | security, senior dev, code | Medium | **Partly fixed** in #771: paused browser writes and AI routes refused (423), purge attempt counter and back-off, conditional state writes. Still open in #738: the Clerk `user.deleted` webhook, an erasure receipt, self-host exposure and the GitHub-cron-only schedule | #771, #738 |
 | 9 | Export omits about 30 erased collections and is a second hand-kept list; built in memory, can exceed the response limit | security, code, senior dev, perf | Medium | Issue | #739 |
 | 10 | Dialog ids and busy label, no success announcement, gate lacks export link and sign-out, copy omits backups, kit drift, privacy page date and contact channel | design | High / Medium | Issue | #740 |
 | 11 | About 25 collections lack a `userId` index (unverified in Atlas), 50 parallel deletes, registry test blind spots, opt-in integration test | perf, senior dev | Medium | Issue | #740 |
@@ -450,5 +452,11 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint`, `npx tsc --noEmit`, `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,724 tests pass, 679 Python tests pass. Not run: `npm run build` (CI), the opt-in integration test against a real MongoDB, a browser, anything in production.
 
 **Production checks for the maintainer after deploy:** (1) with a test account, deactivate it and confirm the next digest or what's-new run does not email it; (2) schedule deletion, press Reactivate, confirm it cancels; (3) after the first purge run with a due test account, confirm a "being deleted" record remains for about an hour and is then swept; (4) the admin Users page now counts deactivated and pending accounts; (5) in Atlas, `db.<collection>.getIndexes()` for the holdings, notes, userSettings and costDaily collections to see which lack a `userId` index (#740); (6) in the Clerk dashboard, check whether users can delete themselves from the profile UI (#738).
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#771 (part of #738):** conditional state writes (a lost race answers 409), purge back-off and budget, paused-browser refusal for writes and AI routes (see finding 8 above). Also records purge failures without a migration: the fields are added as failures happen.
+- **#773 and #775:** `mitraChatMigrations` (chat carry-over closed for a user) and `analystRemovals` (removed analysts) are in the erasure registry.
+- Not verified: production behaviour, a browser, and any real MongoDB index.
 
 **2026-12-25, #777:** the multi-agent run system was removed (ADR 0122). `agentRuns` moved to `RETIRED_COLLECTIONS` and is still erased, and the job that skipped paused users for queued runs and reflection no longer exists. No production check is needed for erasure; line references to `erasure.ts` were updated.

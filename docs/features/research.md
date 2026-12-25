@@ -13,7 +13,7 @@ A report can be saved to the **Notes** vault (`/notes`) as a research note, expo
 Three things on this surface need special care, and this page covers them:
 
 - **Numbers come from code, prose comes from the model.** The model is given the computed tables as markdown and told not to invent figures. No code checks the prose against the figures (section 5).
-- **The AI call is the user's own key** (BYOK) on the hosted site. Self-host uses the single local user's env key, counted against the operator cost gate. The web-search services are operator-paid free plans, and research calls do not pass a user id to their daily cap (section 9, finding R1).
+- **The AI call is the user's own key** (BYOK) on the hosted site. Self-host uses the single local user's env key, counted against the operator cost gate. The web-search services are operator-paid free plans. Since #775 the four report types pass the user id to their daily cap, as chat and the analysts do (section 9, finding R1).
 - **Research is always guarded.** Every research system prompt appends the investment-advice guardrail. No research path has an unrestricted variant (section 5).
 
 | Item | Value |
@@ -37,10 +37,10 @@ Status of the parts covered here:
 | Theme and sector suggestions | Built. `GET /api/research/themes`, public, read-only. |
 | Symbol and name resolution (aliases, then live search) | Built. Hand-kept alias map of 11 entries (`symbolAliases.ts:4-16`). |
 | Keyless and provider-backed web search and page reading | Built. Provider chain with four optional services (section 8). |
-| Cancel on client disconnect (stops model calls) | **Not built.** Client abort closes the stream, but in-flight model calls run on (finding R2). |
+| Cancel on client disconnect (stops model calls) | Built (#775). Cancelling the stream stops the generator and fires an AbortController that every model call of the report receives. An aborted provider search does not fall back to a second keyless run. |
 | Save to Notes (research note, 100,000 characters) | Built. |
 | Export: PDF (print), Word, Markdown, plain text | Built for reports and for notes. |
-| Per-user daily cap on research web-search quota | **Not applied** to research, by design (finding R1). It applies to Mitra chat and the analysts. |
+| Per-user daily cap on research web-search quota | Applied (#775): the four report types pass `liveWebDeps(userId)`, so the daily per-user share of the free search quotas applies, as in Mitra chat and the analysts. Finding R1 is fixed. |
 | Unrestricted research output | **Not built** by design. Research is guarded (section 5). |
 
 ## 2. Goals and non-goals
@@ -353,7 +353,7 @@ Note fields are normalised in `normalize` (`userNotes.ts:81-89`): title trimmed 
 | Self-host env key | Same, on a self-host install | `AI_PROVIDER`, `AI_API_KEY`, optional `AI_MODEL` | Billed to `operator` and counted by the cost gate (section 9). |
 | Keyless search | `web_search` for providers without search (OpenRouter, Groq, Mistral, DeepSeek and others) | None | DuckDuckGo HTML and Google News RSS (`webTools.ts:121-142`), 8-second timeout. Fixed hosts, not user-supplied. |
 | Free-plan search and page services | Search and page reading when the keyless path is not enough, in a chain | Operator keys: `TINYFISH_API_KEY`, `TAVILY_API_KEY`, `FIRECRAWL_API_KEY`, `LANGSEARCH_API_KEY` | Chain and rest logic in `providers/chain.ts` and `index.ts`. Documented in [data-sources](../data-sources.md) under "Hosted search and page-reading services". |
-| Page fetch (own) | `fetch_page` | None | `fetchDocument.ts`, guarded (section 11). Google News links are refused (`webTools.ts:99-102`). |
+| Page fetch (own) | `fetch_page` | None | `fetchDocument.ts`, guarded (section 11). Only an address that a search of the same run returned is opened, and the stored search result is what is fetched; an address with credentials is refused (#775, `src/lib/ai/research/urlGuard.ts`, the guard shared with Mitra chat, ADR 0082). Google News links are refused (`webTools.ts:99-102`). |
 | Data service | Company, ratios, statements, shareholding, peers, prices, announcements, insights, screener facets, holdings | Internal | `src/lib/dashboard/fundamentalsApi.ts`, `screener.ts`, `enrichedHoldings.ts`. |
 | Retrieval (indexed corpus) | Passages for each task | Internal | `retrieveInsightGrounding` (`src/lib/rag/insightContext.ts`). The embedding path is not traced here. |
 | Operator cost controls | Stop switch and daily limit for operator-paid AI | Internal (MongoDB) | `costs/gate.ts`, `costs/controls.ts`. |
@@ -420,7 +420,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 **Rate and spend.**
 - Research POST routes: `withRateLimit(…, 'ai')`, 15 a minute for a signed-in user (`rateLimit.ts:42`).
 - The proxy's default API tier applies to `/api` paths outside its exempt list (`src/proxy.ts`). The exempt list was read in part only, and the research routes were not in the part read.
-- Research calls pass no user id to the web-search quota, by design (finding R1). Each user can therefore use up the operator's free-plan quota.
+- Research calls pass the user id to the web-search quota since #775 (finding R1 fixed). The operator's free-plan quota is still shared by all users, each limited by their daily share.
 - Native search quota is not capped for OpenAI and Gemini (finding R15).
 
 **Notes.** The reader draws markdown with the lightweight parser. Whether it can ever emit raw HTML from a note was not verified. Ticker tags are checked only in the browser (finding R7).
@@ -444,7 +444,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | Brief reply not the JSON | Summary is salvaged or the whole reply is shown as markdown, `meta.structured` false | `route.ts:283-285`. |
 | Stream cut by a crash | An `error` event "The report stopped unexpectedly" | `ndjsonResponse.ts:10-12`. |
 | Line in the stream is not JSON | The line is dropped, not fatal | `stream.ts:57-71`. |
-| Client closes the tab | Stream stops on the client | Server keeps its model calls until they finish. Finding R2. |
+| Client closes the tab | Stream stops on the client and the server stops the generator (#742) and aborts running model calls (#775). | Finding R2 fixed in #742 and #775. |
 | Search services down | Results are headlines only, and the model is told | Notices `DEGRADED_NOTICE` or `USER_CAP_NOTICE` (`providers/index.ts:33-36`, `:117`). |
 | Page cannot be read | The model is told the reason and asked to ask the user for a link | `webTools.ts:109-111`. |
 | Note save at the cap | "Note limit reached (200)." | 409 (`api/notes/route.ts:23-27`). |
@@ -494,11 +494,11 @@ Reviewed on 2026-12-25 under issue #742 by five read-only agents (code, security
 | --- | --- | --- | --- | --- | --- |
 | 1 | Retrieved news, filings and notes went into report prompts raw, beside tool-using calls and the holdings table (R3) | security, code, senior dev | High | Fix now (sanitised and fenced) | `research/grounding.ts`, four `tasks.ts`, `researchPrompts.ts`; test |
 | 2 | The brief compared quarterly and annual rows together ("Sales 250, prior 1000") | code | High | Fix now (annual rows only) | `api/research/route.ts`; test |
-| 3 | A closed tab did not stop the report generator; an error path enqueued twice (R2) | code, perf, senior dev, writer | Medium | Fix now for the generator (stops on cancel); aborting in-flight model calls is #744 | `report/ndjsonResponse.ts`; test |
+| 3 | A closed tab did not stop the report generator; an error path enqueued twice (R2) | code, perf, senior dev, writer | Medium | **Fixed**: the generator stops on cancel (#742), and in-flight model calls are aborted (#775, part of #744) | `report/ndjsonResponse.ts`; test |
 | 4 | A stream cut off at the time limit looked finished, with no message | code, perf, senior dev | Medium | Fix now | `useCompanyReport.ts` |
 | 5 | PATCH on a manual note over 4,000 characters answered 200 and cut the text (R6) | code, writer, senior dev | Medium | Fix now (422 with the limit) | `userNotes.ts`, `notes/[id]/route.ts`; test |
 | 6 | A zero or negative P/E or debt-to-equity was highlighted as the "best" holding | code | Medium | Fix now | `chartMath.ts`; test |
-| 7 | `fetch_page` and `web_search` can send anything out; the portfolio report searches named holdings against rule 5; no abort signal; no per-user concurrency cap; no per-user web quota (R1); extracted tables are model-written; notes `source` is client-asserted; hardening items | security, code, senior dev, perf | High / Medium | Issue (ADR 0117) | #744 |
+| 7 | `fetch_page` and `web_search` can send anything out; the portfolio report searches named holdings against rule 5; no abort signal; no per-user concurrency cap; no per-user web quota (R1). **Part fixed in #775 (part of #744):** `fetch_page` opens only searched addresses, the abort signal and the per-user quota; extracted tables are model-written; notes `source` is client-asserted; hardening items | security, code, senior dev, perf | High / Medium | Issue (ADR 0117) | #744 |
 | 8 | No Stop button, no incomplete banner, disclaimer buried and shown only at the end, data versus prose not labelled, chart text alternatives and contrast, combobox and menu semantics, notes focus | design | High / Medium | Issue | #743 |
 | 9 | Four copies of one pipeline, latency (concurrency 2, risk call last, blocking retrieval), no deadline guard, notes list unbounded, strict JSON parsing, compare projection misaligned, docs and ADR 0081 stale, openapi inaccuracies (R11, R13), tests missing | senior dev, perf, code, writer | Medium | Issue | #745 |
 | 10 | Dead legacy branch in the page, `/api/research` has no UI caller (R16); `JPL` alias unverified (R9); data-service outage read as "not found" (R4) | writer, code, design | Low | Issue / maintainer decision | #743, #745 |
@@ -507,3 +507,11 @@ Reviewed on 2026-12-25 under issue #742 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint`, `npx tsc --noEmit`, `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,736 tests pass, 679 Python tests pass. Not run: `npm run build` (CI), a real report against a live model, a browser, anything in production. The cancel fix stops new chapters from being sent; model calls already running still finish until #744.
 
 **Production checks for the maintainer after deploy:** (1) run a company report and close the tab at the first chapter, then confirm the provider usage shows no further chapters started; (2) a PATCH to a manual note with a 5,000-character body answers 422; (3) open the portfolio report and confirm the retrieved context still reads naturally (it is now fenced); (4) check that a report cut off by the platform shows "The report was cut off"; (5) in Atlas check for an index on `userNotes` `{ userId, updatedAt }`.
+
+### Later fixes (from the PR log, checked in code on 2026-12-25)
+
+- **#775 (part of #744):** `fetch_page` opens only addresses a search of the same run returned (`urlGuard.ts`); closing a report aborts its model calls; the four report types apply the per-user web-search quota; an aborted provider search does not retry without a key.
+- **#775 (part of #744):** the stored search result is what is fetched, so a variant of the address cannot carry extra text out in a query string.
+- **#776 (part of #680, #710, #716):** the company and price reads that research makes through the data-service client have a time limit (`src/lib/net/timeouts.ts`, 15 s for a read the service may scrape first).
+- **Still open:** the rest of finding 7 (concurrency cap, the portfolio report's search of holdings, model-written tables), and findings 8 to 10 (#743, #745).
+

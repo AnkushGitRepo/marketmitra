@@ -9,7 +9,7 @@ Users create alerts on prices, moves, 52-week levels, P&L, drawdowns, P/E, mutua
 | Owner area | Alerts and notifications (`src/lib/alerts`, `src/lib/notifications`, `src/lib/email`, `src/emails`) |
 | ADRs | [0014](../decisions/0014-alerts-engine-scope.md) (engine and delivery), [0017](../decisions/0017-ipo-tracker-gmp-scope.md) (IPO), [0028](../decisions/0028-user-wishlists-and-notification-channels.md) (channels), [0030](../decisions/0030-intelligent-stop-loss-and-mitra-alert-tools.md) (guardrails), [0040](../decisions/0040-email-design-system.md) and [0114](../decisions/0114-every-notification-email-is-designed.md) (email design), [0049](../decisions/0049-alert-email-guarantee-and-alerts-page.md) (email guarantee), [0085](../decisions/0085-portfolio-guardrail-rules.md) (portfolio rules), [0093](../decisions/0093-pe-valuation-alerts.md) (P/E), [0095](../decisions/0095-funds-on-the-conviction-board.md) (NAV), [0115](../decisions/0115-opt-in-mailings.md) (opt-in mailings) |
 | Issue | #656 |
-| Last reviewed | 2026-12-24 (read from code; no database or network calls were made for this review) |
+| Last reviewed | 2026-12-24 (read from code; no database or network calls were made for this review). Updated 2026-12-25 for #772 (delivery order, lease and retry, missing-data skips, input hardening). |
 
 ## 2. Goals and non-goals
 
@@ -33,7 +33,7 @@ Non-goals (as implemented today):
 
 **Create an alert.** The user opens the Alerts page (`src/app/(app)/alerts/page.tsx`, `AlertForm.tsx`). A settings drawer for alerts also exists (`src/components/alerts/AlertSettingsDrawer.tsx`). `AlertForm` posts to `POST /api/alerts`. The body is validated by `createAlertSchema` in `src/lib/alerts/schemas.ts`. The route returns `201` with the stored alert. `source` is never accepted from the client, so every public alert is `user`.
 
-**Alert fires.** The evaluation cycle (section 4) finds the condition true, claims the alert transition (compare-and-set, so only one overlapping run wins), then calls `deliverNotification`. An unsent message stays on the alert and a later cycle retries it (ADR 0014, amendment of 2026-12-25). The user sees a bell count (the bell polls `GET /api/notifications` every 60 seconds while the tab is visible and once when it is shown again, `src/components/appshell/NotificationsProvider.tsx`) and, if configured, receives the external messages.
+**Alert fires.** The evaluation cycle (section 4) finds the condition true, claims the alert transition (compare-and-set, so only one overlapping run wins, and the messages are stored on the alert as `pendingDelivery`), then delivers them (`claimAndDeliver` in `src/lib/alerts/delivery.ts`, which calls `deliverNotification`) and clears each message that went out. An unsent message stays on the alert and a later cycle retries it (ADR 0014, amendment of 2026-12-25). The user sees a bell count (the bell polls `GET /api/notifications` every 60 seconds while the tab is visible and once when it is shown again, `src/components/appshell/NotificationsProvider.tsx`) and, if configured, receives the external messages.
 
 **Read a notification.** `NotificationBell.tsx` lists recent items. Clicking an unread item calls `POST /api/notifications/read` with `{ id }` (`NotificationBell.tsx`). The bell's mark-all control was not checked for its body. The API also accepts `{ all: true }` and `{}`, both of which mark everything. Each item links to its `href`, for example `/stock/<SYMBOL>`, `/funds/<schemeCode>`, `/ipos` or `/portfolio`.
 
@@ -162,6 +162,7 @@ sequenceDiagram
     Route-->>Sched: 200 with ran false
   else inside the session or forced
     Route->>Eval: evaluateAlerts(now)
+  Eval->>Mongo: retry pending deliveries first (lease 5 minutes, 5 attempts)
     Eval->>Mongo: listActiveAlerts (active, paused accounts excluded, this deployment's users)
     Eval->>Mongo: listHoldings for each user with a portfolio alert
     Eval->>Data: getQuotes (Yahoo, then fundamentals-api), getIpos, getPrices 1mo, getRatios, getFund
@@ -174,6 +175,7 @@ sequenceDiagram
         Deliver->>Mongo: insert notifications row (in-app)
         Deliver->>Out: email (claimEmail, retries), then webhook, Slack, Telegram, WhatsApp
         Deliver->>Mongo: record last alert email outcome
+        Eval->>Mongo: completeDelivery clears each message that went out
       end
     end
     Eval-->>Route: EvaluateSummary
@@ -370,7 +372,8 @@ What the code does today:
 - Webhook URLs are validated when saved and again before each send (`validateOutboundUrl`). Responses from user URLs are never returned to the client.
 - Channel secrets are stored encrypted with `SETTINGS_ENC_KEY`. The save route refuses to store them without it.
 - The alert creation route does not accept `source`, so clients cannot mark an alert as created by Mitra or by guardrails (`src/lib/alerts/schemas.ts`).
-- Fallback HTML escapes its values. Telegram text escapes Markdown special characters.
+- Fallback HTML escapes its values. Telegram text escapes Markdown special characters. Slack text escapes `&`, `<` and `>` so titles cannot form links or mentions (#772).
+- Provider error text is not stored or shown: a failed email shows a fixed status, and the detail goes to the event log with addresses removed (#772).
 - Log lines mask the address (`maskEmail`).
 - Every email and message carries the "Not investment advice" line. Alert copy quotes the user's threshold and the observed number only.
 - Settings routes refuse personal access tokens. Alert and notification routes accept them.
@@ -408,8 +411,8 @@ Privacy points to note:
 
 Open questions:
 
-- **Lost notification after a state change.** Resolved in #657: the message is stored with the claim and retried until the in-app record is written.
-- **Duplicate messages for `ipo_watch`.** Resolved in #657: keys are claimed before sending, and an empty or failed IPO list skips the save.
+- **Lost notification after a state change.** Resolved in #772 (closes #657): the message is stored with the claim and retried, at most five attempts, until it is sent. Delivery is at-least-once only when a run dies between the in-app write and the clear.
+- **Duplicate messages for `ipo_watch`.** Resolved in #772 (closes #657): keys are claimed before sending, and an empty or failed IPO list skips the alert instead of forgetting what was announced.
 - **Peak reset on resume.** Resolved in #656: editing an alert's parameters now clears `peakPrice`. Resuming without editing still keeps the old peak, which matches the comment on `TrailingStopParams` only partly; decide in [#657](https://github.com/AnkushGitRepo/marketmitra/issues/657).
 - **Timestamp inconsistency.** `evaluateWatchAlert` stamps `new Date()` instead of the cycle's `now`. Minor, but it differs from every other branch.
 - **Cycle time.** Every alert runs sequentially with its own writes, email retries (up to about 1.6 seconds of waits plus provider time) and lookups. No measurement was found in code for a cycle with many alerts, so the 60 second limit may be reached. Not verified.
@@ -471,9 +474,9 @@ Reviewed 2026-12-24 by five read-only reviewers (code, security, design, senior 
 
 | # | Finding (reviewer) | Verified | Decision | Where |
 | --- | --- | --- | --- | --- |
-| 1 | Overlapping runs can double-fire; no compare-and-set; delivery order differs by branch; Vercel and Cloud Scheduler both fire at 04:00 UTC (code, senior dev) | Yes | New issue (needs an ADR amendment; changes delivery semantics) | [#657](https://github.com/AnkushGitRepo/marketmitra/issues/657) |
-| 2 | Portfolio rules and IPO watch re-announce after a data gap (code, page author) | Yes | New issue | [#657](https://github.com/AnkushGitRepo/marketmitra/issues/657) |
-| 3 | `total_value` alert can fire on a partial total (senior dev) | Yes, but a test asserts it as design | New issue (a decision, not a typo) | [#658](https://github.com/AnkushGitRepo/marketmitra/issues/658) |
+| 1 | Overlapping runs can double-fire; no compare-and-set; delivery order differs by branch; Vercel and Cloud Scheduler both fire at 04:00 UTC (code, senior dev) | Yes | **Fixed** in #772: compare-and-set claim, one delivery order, Vercel cron moved to 04:05 UTC (ADR 0014 amendment) | #772 (closes #657) |
+| 2 | Portfolio rules and IPO watch re-announce after a data gap (code, page author) | Yes | **Fixed** in #772: sent keys survive a gap, and weights are judged only when every holding is priced | #772 (closes #657) |
+| 3 | `total_value` alert can fire on a partial total (senior dev) | Yes, but a test asserted it as design | **Fixed** in #772: rupee total and unrealised P&L are skipped while any holding is unpriced (counted in `skippedNoData`); the percentage metric still uses priced holdings | #772 (closes #658) |
 | 4 | No indexes on `alerts` and `notifications` (optimizer, senior dev) | Yes | **Fixed** (non-unique indexes) | commit 804cc60 |
 | 5 | A failed shared prefetch aborts the whole cycle (code, optimizer) | Yes | **Fixed** with tests | commit 804cc60 |
 | 6 | Per-alert catch swallows the error (code, senior dev) | Yes | **Fixed**: logged with alert id and type | commit 804cc60 |
@@ -482,20 +485,21 @@ Reviewed 2026-12-24 by five read-only reviewers (code, security, design, senior 
 | 9 | `EMPTY` summary returned by reference (code) | Yes | **Fixed** | commit 804cc60 |
 | 10 | Bell polls in hidden tabs (optimizer) | Yes | **Fixed** | commit 7fadf6d |
 | 11 | Form error not announced; native validation pre-empts it; toggle has no catch; emoji as icons (design) | Yes | **Fixed** | commit 7fadf6d |
-| 12 | Hosted `ALERT_WEBHOOK_URL` receives every user's alerts (found while writing this page) | Yes | **Fixed** with tests | this PR |
+| 12 | Hosted `ALERT_WEBHOOK_URL` receives every user's alerts (found while writing this page) | Yes | **Fixed** with tests | alerts review PR of 2026-12-24 |
 | 13 | Evaluation loop is sequential, per-fire lookups, unbounded quote fan-out, no time budget (optimizer, senior dev) | Yes | New issue (larger refactor) | [#659](https://github.com/AnkushGitRepo/marketmitra/issues/659) |
 | 14 | Notification retention and heavy `meta` in the bell list (optimizer, senior dev) | Yes | New issue (needs a retention decision) | [#660](https://github.com/AnkushGitRepo/marketmitra/issues/660) |
-| 15 | Cron route has its own dev-open `authorize()`; unsubscribe key falls back to `CRON_SECRET`; Slack not escaped; raw provider error shown; symbol pattern; Zod dump; `new Date()` vs `now` (security, code, senior dev) | Yes | New issue (low; the dev-open path is documented in ADR 0014 and must be checked against the local scheduler first) | [#661](https://github.com/AnkushGitRepo/marketmitra/issues/661) |
+| 15 | Cron route has its own dev-open `authorize()`; unsubscribe key falls back to `CRON_SECRET`; Slack not escaped; raw provider error shown; symbol pattern; Zod dump; `new Date()` vs `now` (security, code, senior dev) | Yes | **Partly fixed** in #772: Slack escaping, provider error text, symbol shape and the Zod dump. Still open in #661: the dev-open cron `authorize()`, the unsubscribe key fallback (needs a maintainer decision and a variable) and `new Date()` vs `now` | #772, [#661](https://github.com/AnkushGitRepo/marketmitra/issues/661) |
 | 16 | Bell menu semantics, touch targets, tokens, glyph icons, confirmations, validation on blur (design) | Yes | New issue | [#662](https://github.com/AnkushGitRepo/marketmitra/issues/662) |
 | 17 | Webhook and WhatsApp relay receive the full `meta`, including holding detail (page author) | Yes | Accepted as is: the user chose that endpoint; documented in section 11 | n/a |
-| 18 | `getQuotes` per-symbol Yahoo calls without a timeout (senior dev) | Yes | Folded into #659 | [#659](https://github.com/AnkushGitRepo/marketmitra/issues/659) |
+| 18 | `getQuotes` per-symbol Yahoo calls without a timeout (senior dev) | Yes | **Partly fixed** in #776 (Yahoo requests time out after 10 s); the sequential loop and fan-out remain in #659 | #776, [#659](https://github.com/AnkushGitRepo/marketmitra/issues/659) |
 
 Rejected outright: none. Two items were downgraded: the security reviewer's SSRF and IDOR checks found nothing, so they are listed as solid, not as findings.
 
 ### Outcome
 
 - Fixes: 9 code fixes plus one privacy fix, all with tests where logic changed (4,589 tests pass; lint and typecheck clean).
-- Follow-ups: #657 to #662.
+- Follow-ups: #657 to #662. #657 and #658 are closed by #772; #661 is partly done.
+- Later PRs on this page: #772 (delivery and missing-data fixes, ADR 0014 amendment of 2026-12-25), #776 (Yahoo timeouts). Verified in code by reading, not by running production or a browser.
 - To confirm after the maintainer deploys (not verified yet):
   - `alerts` and `notifications` in Atlas show the new indexes (`user_created`, `status`; `user_created`, `user_read`), built on first use.
   - The 101st alert on the hosted site is refused with "You can keep up to 100 alerts".

@@ -47,7 +47,8 @@ un-blocked PDF host.
 - **Auth:** Clerk v7 ([ADR 0005](./decisions/0005-clerk-auth.md))
 - **Database:** MongoDB Atlas via native driver, cached connection helper at `src/lib/mongodb.ts` with a 5 s `serverSelectionTimeoutMS` so an unreachable cluster fails fast ([ADR 0007](./decisions/0007-mongodb-native-driver.md)). `services/fundamentals-api/` uses Postgres (Neon) — a per-service exception ([ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md))
 - **Data-service cache:** every call from the app to `fundamentals-api` is cached by Next with a per-call `revalidate` and carries cache tags (`fundamentals`, `fundamentals:<SYMBOL>`, `ipos`, `news`, `funds`, `screener`, `sip`, `indices`) from `src/lib/cache/dataCache.ts`; `POST /api/system/revalidate` expires them on demand ([ADR 0096](./decisions/0096-on-demand-data-cache-clearing.md)). No CDN sits in front of `/api/stock/*`.
-- **Account lifecycle:** a user can deactivate, schedule deletion (30 days) or delete now from Settings > Data & Privacy ([ADR 0097](./decisions/0097-account-deactivation-and-deletion.md)); a paused user's jobs and tokens stop and the app shows a gate page, and a daily job erases accounts past their grace period. The per-user collection list is a tested registry in `src/lib/account/erasure.ts`.
+- **Account lifecycle:** a user can deactivate, schedule deletion (30 days) or delete now from Settings > Data & Privacy ([ADR 0097](./decisions/0097-account-deactivation-and-deletion.md)); a paused user's jobs and tokens stop and the app shows a gate page, and a daily job erases accounts past their grace period. A paused account's browser gets 423 on API writes and AI routes (`src/lib/account/pausedGate.ts`, #771). The per-user collection list is a tested registry in `src/lib/account/erasure.ts`.
+- **Time limits on outside calls:** every data-service read, the live-quote and Yahoo calls and the bulk quote job have a budget (`src/lib/net/timeouts.ts`, #776). A timeout takes the same empty-state path as an unreachable service.
 - **Hosting:** the Next app on Vercel, deployed with the Vercel CLI ([ADR 0006](./decisions/0006-vercel-mongodb-atlas-deployment.md)); the data service on Google Cloud Run, deployed with `services/fundamentals-api/deploy-cloud-run.sh` ([ADR 0060](./decisions/0060-data-service-on-cloud-run.md))
 - **License:** MIT ([ADR 0009](./decisions/0009-mit-license.md))
 - **Deployment mode:** `NEXT_PUBLIC_DEPLOYMENT_MODE` (`hosted` | `selfhost`, defaults to `selfhost`) gates Clerk auth and the marketing-only landing sections. **Not** a billing switch — MarketMitra has no paid tier ([ADR 0010](./decisions/0010-deployment-mode-gate.md), [ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md), [ADR 0016](./decisions/0016-landing-page-no-paid-tier-reconciliation.md))
@@ -98,6 +99,8 @@ sees a dev-instance handshake/rewrite that only a real browser completes.
 ## Deployment mode gate (`isHosted()`)
 
 > Full feature page with diagrams, token rules, rate limits, failure modes and review log: [`features/auth-and-hosted-gate.md`](./features/auth-and-hosted-gate.md).
+>
+> Self-hosted installs answer only to local names, IP addresses, the app URL's host and `SELF_HOST_ALLOWED_HOSTS` (`src/lib/security/hostGuard.ts`, ADR 0117, #764). Not applied on Vercel or in hosted mode.
 
 Full detail: [ADR 0010](./decisions/0010-deployment-mode-gate.md). Load-bearing pattern
 every new feature must respect. Where the gate is checked:
@@ -221,9 +224,8 @@ deployment-wide `ALERT_WEBHOOK_URL` env var for the generic webhook slot only. `
 `notifications` MongoDB collections. Pure evaluators + `decideAlertTransition` (one-shot vs
 re-arm, cooldown, hysteresis) in `src/lib/alerts/`, unit-tested with no I/O. The cycle
 (`evaluate.ts`) batches one `GET /quote`, degrades gracefully on missing data
-(`skippedNoData`, never fires). `GET|POST /api/cron/evaluate-alerts` is `CRON_SECRET`-guarded;
-`vercel.json` declares a once-daily cron (Hobby ceiling), real ~10-min cadence needs an
-external scheduler. UI: `/alerts` (alert list + a collapsible
+(`skippedNoData`, never fires). Delivery claims each state change first, keeps unsent messages for a retry pass and is at-least-once (`src/lib/alerts/delivery.ts`, ADR 0014 amendment, #772). `GET|POST /api/cron/evaluate-alerts` is `CRON_SECRET`-guarded;
+`vercel.json` declares a once-daily cron at 04:05 UTC (Hobby ceiling) as a floor only (#772), and the real ~10-min cadence comes from a Cloud Scheduler job set up by `scripts/setup-cloud-scheduler.sh`. UI: `/alerts` (alert list + a collapsible
 `NotificationChannelsCard` for Slack/Telegram/WhatsApp/webhook setup, each with a real
 "send test" round-trip) + a `NotificationBell` in `AppHeader`. The IPO tracker (Phase 7)
 reuses this engine — see below. **Email transport is a config-gated no-throw stub** pending
@@ -396,7 +398,7 @@ in [`/docs/api-surface.md`](./api-surface.md). All live in production.
   `get_market_indices`. No auth in v1 (public data; per-user tools deferred). Every result
   carries "not investment advice" / "headline tone" / "unofficial GMP" framing.
   `public/llms.txt` points agents here.
-- **Rate limiting** — `@upstash/ratelimit` on `/api/*` (via `src/proxy.ts` middleware) +
+- **Rate limiting** (IP from Vercel's headers only on Vercel, IPv6 keyed by /64, and a per-token IP pre-guard on the exempt routes; #763, #775) — `@upstash/ratelimit` on `/api/*` (via `src/proxy.ts` middleware) +
   `/api/mcp` + the AI routes (`src/lib/rateLimit.ts`), and a fixed-window limiter on the
   fundamentals-api public endpoints (`app/rate_limit.py` + middleware). Keyed by Clerk
   `userId` else client IP, fails open, no-op when no Upstash creds (self-host). Reads
