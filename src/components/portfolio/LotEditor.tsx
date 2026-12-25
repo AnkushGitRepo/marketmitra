@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { savingStatus } from '@/lib/ui/savingStatus';
 import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -90,7 +91,7 @@ export function LotEditor({ holding, today, boughtOn, onClose }: LotEditorProps)
         <button type="button" className={styles.link} onClick={onClose}>Cancel</button>
       </div>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
-      {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
+      <LiveStatus className={styles.status}>{error ? null : savingLabel}</LiveStatus>
     </form>
   );
 }

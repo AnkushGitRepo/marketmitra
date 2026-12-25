@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useEffect, useRef, useState } from 'react';
 import { MAX_FEEDBACK_NOTE_CHARS, MAX_FEEDBACK_TAGS } from '@/lib/mitra-harness/feedback';
 import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
@@ -226,7 +227,7 @@ export function FeedbackBar({
           </>
         )}
 
-        {savedText && <span className={styles.status} role="status">{savedText}</span>}
+        <LiveStatus as="span" className={styles.status}>{savedText}</LiveStatus>
         {error && <span className={styles.error} role="alert">{error}</span>}
       </div>
 

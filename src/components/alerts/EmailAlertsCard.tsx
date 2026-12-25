@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
 import { relativeTime } from '@/app/(app)/alerts/alertText';
@@ -113,11 +114,9 @@ export function EmailAlertsCard({ initial }: EmailAlertsCardProps) {
         <button type="button" className={styles.testBtn} onClick={() => void sendTest()} disabled={test.state === 'sending' || !status.enabled}>
           {test.state === 'sending' ? 'Sending…' : 'Send test email'}
         </button>
-        {test.state === 'done' && (
-          <span className={test.ok ? styles.ok : styles.bad} role="status">
-            {test.text}
-          </span>
-        )}
+        <LiveStatus as="span" className={test.state === 'done' && test.ok ? styles.ok : styles.bad}>
+          {test.state === 'done' ? test.text : null}
+        </LiveStatus>
       </div>
       {error && (
         <p className={styles.bad} role="alert">

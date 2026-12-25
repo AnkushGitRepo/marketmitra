@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NewsFilters, type NewsView } from '@/components/news/NewsFilters';
 import { StoryCard } from '@/components/news/StoryCard';
@@ -165,6 +166,8 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
           ))}
         </ul>
       )}
+
+      <LiveStatus>{loading ? 'Loading stories…' : `${shown.length} ${shown.length === 1 ? 'story' : 'stories'} shown`}</LiveStatus>
 
       {(hasMoreLoaded || cursor) && (
         <button type="button" className={styles.loadMore} onClick={showMore} disabled={loading}>

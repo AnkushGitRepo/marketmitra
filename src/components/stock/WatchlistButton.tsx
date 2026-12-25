@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import Link from 'next/link';
 import { useState } from 'react';
 import { WatchlistNameDialog } from '@/components/watchlists/WatchlistNameDialog';
@@ -93,7 +94,8 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
       update([...current, { ...created.data, symbols: added.ok ? [symbol] : [] }]);
       setMessage(added.ok ? `Created “${name}” and added ${symbol}.` : `Created “${name}”, but could not add ${symbol}.`);
       setCreating(false);
-      close();
+      // Not close(): this handler was made while the dialog was up, when closing is held off.
+      setOpen(false);
     } catch {
       setServerError('Could not reach the server. Try again.');
     } finally {
@@ -137,11 +139,7 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
           )}
         </div>
       )}
-      {message && (
-        <span className={styles.message} role="status">
-          {message}
-        </span>
-      )}
+      <LiveStatus as="span" className={styles.message}>{message}</LiveStatus>
       <WatchlistNameDialog
         open={creating}
         mode="create"

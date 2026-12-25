@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
 import type { FitCheck } from '@/lib/advisor/diagnostics/fit';
 import styles from './advisor.module.css';
@@ -52,11 +53,11 @@ export function FitChecker({ profile }: Props) {
         <button type="submit" className={styles.btnPrimary} disabled={busy || symbol.trim() === ''}>{busy ? 'Checking…' : 'Check'}</button>
       </form>
       {error && <p className={styles.error} role="alert">{error}</p>}
+      <LiveStatus className={result?.breaches === 0 ? styles.verdictOk : styles.verdictWarn}>
+        {result ? (result.breaches === 0 ? `Passes all ${result.checks.length} rules` : `Over ${result.breaches === 1 ? 'one rule' : `${result.breaches} rules`}`) : null}
+      </LiveStatus>
       {result && (
         <>
-          <p className={result.breaches === 0 ? styles.verdictOk : styles.verdictWarn} role="status">
-            {result.breaches === 0 ? `Passes all ${result.checks.length} rules` : `Over ${result.breaches === 1 ? 'one rule' : `${result.breaches} rules`}`}
-          </p>
           <ul className={styles.pills} aria-label="Rule results">
             {result.checks.map((c) => (
               <li key={c.id} className={`${styles.pill} ${c.status === 'fail' ? styles.pillOver : c.status === 'unknown' ? styles.pillWatch : ''}`}>{c.chip}</li>

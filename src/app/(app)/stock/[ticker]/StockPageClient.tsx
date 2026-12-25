@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useLiveQuote } from '@/components/stock/useLiveQuote';
 import { useRouter } from 'next/navigation';
 import { Suspense, use, useEffect, useMemo, useState } from 'react';
@@ -191,11 +192,13 @@ export function StockPageClient({
           >
             + Set alert
           </button>
-          {alertCreated && (
-            <span className={styles.alertNote} role="status">
-              Alert created. <Link href="/alerts">View alerts</Link>
-            </span>
-          )}
+          <LiveStatus as="span" className={styles.alertNote}>
+            {alertCreated && (
+              <>
+                Alert created. <Link href="/alerts">View alerts</Link>
+              </>
+            )}
+          </LiveStatus>
         </div>
       </div>
 

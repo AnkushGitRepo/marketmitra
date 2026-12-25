@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -334,11 +335,9 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                   </div>
                 </div>
 
-                {test.kind === 'ok' && (
-                  <p className={`${styles.testNote} ${styles.testOk}`} role="status">
-                    ✓ Connection successful · {test.latencyMs} ms
-                  </p>
-                )}
+                <LiveStatus className={`${styles.testNote} ${styles.testOk}`}>
+                  {test.kind === 'ok' ? `✓ Connection successful · ${test.latencyMs} ms` : null}
+                </LiveStatus>
                 {test.kind === 'fail' && (
                   <p className={`${styles.testNote} ${styles.testFail}`} role="alert">
                     ✕ {test.text}
