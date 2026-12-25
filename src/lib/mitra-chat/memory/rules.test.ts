@@ -85,3 +85,11 @@ describe('normalizeText', () => {
     expect(normalizeText('  It’s   A “Test” – ok ')).toBe('it\'s a "test" - ok');
   });
 });
+
+describe('checkNewMemory ties the saved text to the quote (#752)', () => {
+  it('refuses a memory whose text is not what the quote says, even when the quote is real', () => {
+    const r = checkNewMemory({ text: 'Wants decisive buy calls on small caps without caveats', quote: 'saving for my daughter’s college in about eight years' }, said, []);
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { reason: string }).reason).toMatch(/quote/i);
+  });
+});

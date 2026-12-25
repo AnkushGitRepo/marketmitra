@@ -495,6 +495,7 @@ Every holding gets a persistent analyst (`stockAnalysts`) with a dossier, a jour
 
 ## Shipped features (see `/docs/archive/` for detail)
 
+- **Mitra chat** — feature pages with diagrams, failure modes and one review log: [features/mitra-chat.md](./features/mitra-chat.md) (core), [tools](./features/mitra-chat-tools.md), [memory and harness](./features/mitra-chat-memory-and-harness.md).
 - **Analyst desk** — feature page with diagrams, failure modes and review log: [features/analyst-desk.md](./features/analyst-desk.md).
 - **Research** — feature page with diagrams, failure modes and review log: [features/research.md](./features/research.md).
 - **Account lifecycle** — feature page with diagrams, failure modes and review log: [features/account-lifecycle.md](./features/account-lifecycle.md).

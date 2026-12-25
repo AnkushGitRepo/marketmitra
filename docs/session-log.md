@@ -96,3 +96,10 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Verified:** lint, typecheck, vitest and pytest, CI on the PR.
 **Not verified:** a real sweep against Atlas, a live model, a browser, production; none is deployed. The new `status_attempted` index is created by the next sweep.
 
+## 2026-12-25 — Feature docs programme, feature 16 Mitra chat (#752)
+
+**What changed:** Three Mitra chat pages (core chat, tools and rich replies, memory and harness) with one five-agent review log in the core page, and the fixes: outside text from `search_context`, `get_news` and `call_platform_api` is sanitised, a stopped or cancelled reply is no longer saved as complete (the AI SDK reports `isCancelled`, which the route ignored), a failing summary is capped at one extra window, a memory's text must match its quote, and the feedback route uses the shared step limit.
+**Decisions:** larger findings became #753 (alert-write confirmation, memory and skill injection, PAT reach to chat as a maintainer decision, locks, data integrity; ADR 0117), #754 (silent loss, provenance, accessibility), #755 (time to first token, prompt size, rendering, route structure, tests). No cross-user access hole found.
+**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
+**Not verified:** a live model turn, a real cancel through the SDK, a browser, production; none is deployed.
+

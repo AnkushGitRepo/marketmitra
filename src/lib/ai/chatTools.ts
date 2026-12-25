@@ -35,6 +35,7 @@
 // here (see ADR 0030 for what that looked like in practice).
 
 import { tool, type ToolSet } from 'ai';
+import { untrusted } from '@/lib/ai/untrusted';
 import { z } from 'zod';
 import { tools as mcpTools } from '@/lib/mcp/tools';
 import { retrieve } from '@/lib/rag/retrieve';
@@ -93,8 +94,9 @@ export function buildChatTools(userId: string | null): ToolSet {
       return {
         available: true,
         passages: hits.map((h) => ({
-          text: h.text,
-          source: h.title ?? h.source,
+          // Retrieved text comes from scraped news and filings: sanitised so it reads as data, never as an instruction (#752).
+          text: untrusted(h.text, 700),
+          source: untrusted(h.title ?? h.source, 160),
           url: h.sourceUrl,
           kind: h.docType,
           published: h.publishedAt ? h.publishedAt.toISOString().slice(0, 10) : null,

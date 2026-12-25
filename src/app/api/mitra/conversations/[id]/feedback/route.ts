@@ -1,4 +1,5 @@
 import { after, NextResponse } from 'next/server';
+import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
 import type { UIMessage } from 'ai';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
@@ -15,7 +16,6 @@ export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const MAX_TOOL_STEPS = 9;
 
 const err = (error: string, status: number) => NextResponse.json({ success: false, data: null, error }, { status });
 

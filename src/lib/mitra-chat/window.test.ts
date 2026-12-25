@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UIMessage } from 'ai';
-import { planWindow, messageChars } from './window';
+import { gapFallbackStart, planWindow, messageChars } from './window';
 import { CONTEXT_MAX_CHARS, CONTEXT_MAX_MESSAGES } from './limits';
 
 const msg = (role: 'user' | 'assistant', text: string, id = Math.random().toString()): UIMessage => ({
@@ -55,5 +55,23 @@ describe('planWindow', () => {
 
   it('handles an empty conversation', () => {
     expect(planWindow([], 0)).toEqual({ keepFrom: 0, unsummarized: { from: 0, to: 0 } });
+  });
+});
+
+describe('gapFallbackStart (#752)', () => {
+  const msgs = (n: number): UIMessage[] => Array.from({ length: n }, (_, i) => ({ id: String(i), role: i % 2 === 0 ? 'user' : 'assistant', parts: [{ type: 'text', text: 'x' }] }) as UIMessage);
+
+  it('never sends more than one extra window of unsummarised history when summarising fails', () => {
+    const all = msgs(400);
+    const plan = planWindow(all, 0);
+    const start = gapFallbackStart(all, plan.unsummarized.from, plan.keepFrom);
+    expect(plan.keepFrom - start).toBeLessThanOrEqual(CONTEXT_MAX_MESSAGES + 1);
+    expect(all[start].role).toBe('user');
+  });
+
+  it('keeps a small gap whole', () => {
+    const all = msgs(40);
+    const plan = planWindow(all, 4);
+    expect(gapFallbackStart(all, plan.unsummarized.from, plan.keepFrom)).toBe(plan.unsummarized.from);
   });
 });

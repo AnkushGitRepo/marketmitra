@@ -25,7 +25,7 @@ import { logEvent } from '@/lib/system/eventLog';
 import { checkReplyForAdvice, refineTaskIntent } from '@/lib/ai/decision/use';
 import { extractCopyableResponse } from '@/lib/mitra-chat/responseText';
 import { supportsKind, unsupportedReason } from '@/lib/mitra-chat/attachments';
-import { ASK_USER_TOOL, hasReplyContent } from '@/lib/mitra-chat/askUser';
+import { ASK_USER_TOOL } from '@/lib/mitra-chat/askUser';
 import { stopWhenCardShown } from '@/lib/mitra-chat/holdingProposal';
 import { buildHoldingProposalTools } from '@/lib/ai/holdingProposalTool';
 import { appendMessages, getConversation, loadMessages, saveSummary, truncateFromMessage } from '@/lib/mitra-chat/conversations';
@@ -39,7 +39,8 @@ import { buildMemoryContext } from '@/lib/mitra-chat/memory/context';
 import { buildMemoryTools } from '@/lib/mitra-chat/memory/tools';
 import { listNoteSummaries } from '@/lib/mitra-chat/notesList';
 import { listNotes } from '@/lib/notes/userNotes';
-import { planWindow } from '@/lib/mitra-chat/window';
+import { shouldSaveReply } from '@/lib/mitra-chat/replyPolicy';
+import { gapFallbackStart, planWindow } from '@/lib/mitra-chat/window';
 import { composeMitraPrompt } from '@/lib/mitra-harness/composePrompt';
 import { buildExperienceContext } from '@/lib/mitra-harness/experience/context';
 import { reflectContrastiveTurn } from '@/lib/mitra-harness/experience/reflector';
@@ -257,7 +258,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
   if (to > from) {
     const folded = await summariseSlice(primaryConfig, summary, all.slice(from, to));
     if (folded === null) {
-      keepFrom = from;
+      keepFrom = gapFallbackStart(all, from, plan.keepFrom);
     } else {
       summary = folded;
       await saveSummary(userId, id, folded, to);
@@ -408,20 +409,20 @@ async function handleMessage(request: Request, ctx?: unknown) {
           },
         });
       },
-      onEnd: async ({ responseMessage, isAborted, finishReason }) => {
+      onEnd: async ({ responseMessage, isAborted, isCancelled, finishReason }) => {
         const toolCalls = extractToolOutcomes(responseMessage.parts);
         const verification = verifyFromParts(responseMessage.parts, {
           promptMode: composed.promptMode,
           toolCalls,
           stepsCount: Math.max(stepsCompleted, toolCalls.length > 0 ? 1 : 0),
           maxSteps: MAX_TOOL_STEPS,
-          aborted: isAborted,
+          aborted: isAborted || Boolean(isCancelled),
         });
         if (!verification.passed) {
           const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
           void logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` });
         }
-        if (!isAborted) {
+        if (!isAborted && !isCancelled) {
           void checkReplyForAdvice({
             userId,
             enabled: prefs.chat.decisionChecks,
@@ -445,7 +446,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
             maxSteps: MAX_TOOL_STEPS,
             toolCalls,
             retried: retry || isRedo,
-            aborted: isAborted,
+            aborted: isAborted || Boolean(isCancelled),
             finishReason: finishReason ?? null,
             latencyMs: Date.now() - turnStartedAt,
             verification,
@@ -455,7 +456,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
 
         // Only a completed reply is stored: a partial one would make a client retry look like a new turn.
         try {
-          if (isAborted || finishReason === 'error' || !hasReplyContent(responseMessage.parts)) return;
+          if (!shouldSaveReply({ isAborted, isCancelled: Boolean(isCancelled), finishReason, parts: responseMessage.parts })) return;
           await appendMessages(userId, id, [responseMessage]).catch(() => false);
         } catch (error) {
           // An exception here would cut the response off mid-stream, so log it (type and message only, never chat text).
@@ -465,7 +466,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
 
         const stepsUsed = Math.max(stepsCompleted, 1);
         const toolErrorCount = toolCalls.reduce((sum, t) => sum + t.failed, 0);
-        if (adaptiveLearningOn && !isAborted && finishReason !== 'error' && (retry || isRedo || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
+        if (adaptiveLearningOn && !isAborted && !isCancelled && finishReason !== 'error' && (retry || isRedo || toolErrorCount > 0 || stepsUsed >= MAX_TOOL_STEPS)) {
           await reflectContrastiveTurn(
             {
               userId,
