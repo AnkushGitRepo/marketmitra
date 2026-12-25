@@ -95,7 +95,7 @@ export function describeAlert(alert: Alert): string {
         p.triggers.opens && 'opens',
         p.triggers.lastDay && 'last day',
         p.triggers.allotmentListing && 'allotment/listing',
-        p.gmpThresholdPct !== undefined && `GMP ±${p.gmpThresholdPct}%`,
+        p.gmpThresholdPct !== undefined && `GMP premium ≥${p.gmpThresholdPct}%`,
       ].filter(Boolean);
       const scope = p.ipoType === 'mainboard' ? 'Mainboard IPOs' : 'All IPOs';
       return `${scope} — ${on.length ? on.join(', ') : 'no triggers'}`;
@@ -104,7 +104,7 @@ export function describeAlert(alert: Alert): string {
       const p = alert.params as IpoAlertParams;
       const extra =
         p.trigger === 'gmp_threshold' && p.gmpThresholdPct !== undefined
-          ? ` (±${p.gmpThresholdPct}%)`
+          ? ` (premium ≥${p.gmpThresholdPct}%)`
           : '';
       return `${p.ipoSlug.replace(/-ipo$/, '').replace(/-/g, ' ')} — ${IPO_TRIGGER_TEXT[p.trigger]}${extra}`;
     }

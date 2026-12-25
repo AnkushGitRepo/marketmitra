@@ -103,6 +103,17 @@ export function downsample<T>(items: T[], maxPoints: number = MAX_CHART_POINTS):
   return sampled;
 }
 
+/** `downsample` for a price line: the highest and lowest items are always kept, so the High and Low read off
+ * the chart are the range's, not those of whichever points the sampling happened to land on (#715). */
+export function downsampleKeepingExtremes<T>(items: T[], valueOf: (item: T) => number): T[] {
+  if (items.length === 0) return [];
+  const values = items.map(valueOf);
+  const high = items[values.indexOf(values.reduce((a, b) => Math.max(a, b)))];
+  const low = items[values.indexOf(values.reduce((a, b) => Math.min(a, b)))];
+  const keep = new Set<T>([...downsample(items), high, low]);
+  return items.filter((item) => keep.has(item));
+}
+
 export function toRangeSeries(points: PricePointOut[], period: PricePeriod): RangeSeries {
   // fundamentals-api's /prices returns newest-first; a time-series chart
   // reads old → new left to right, so reverse to chronological order.
@@ -110,7 +121,7 @@ export function toRangeSeries(points: PricePointOut[], period: PricePeriod): Ran
   const withClose = points.filter((p) => p.close !== null).slice().reverse();
   if (withClose.length === 0) return { v: [], l: [] };
 
-  const sampled = downsample(withClose);
+  const sampled = downsampleKeepingExtremes(withClose, (p) => Number(p.close));
 
   return {
     v: sampled.map((p) => Number(p.close)),

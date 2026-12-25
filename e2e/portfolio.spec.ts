@@ -18,7 +18,8 @@ test('a cash entry can be added, survives a reload and can be removed', async ({
   await expect(show).not.toBeChecked();
   await page.getByRole('button', { name: /remove|delete/i }).first().click();
   await page.getByRole('button', { name: 'Remove entry' }).click();
-  await expect(page.getByText('E2E savings')).toBeHidden();
+  // The closing confirm dialog names the entry too, so count only what is on screen.
+  await expect(page.getByText('E2E savings').filter({ visible: true })).toHaveCount(0);
 });
 
 test('adding a holding writes a journal snapshot', async ({ request }) => {

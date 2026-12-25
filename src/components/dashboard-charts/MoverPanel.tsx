@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import type { Quote } from '@/lib/dashboard/quotes';
+import type { Mover } from '@/lib/dashboard/quotes';
 import { CompanyLogo } from './CompanyLogo';
 import styles from './MoverPanel.module.css';
 
-export function MoverPanel({ title, rows }: { title: string; rows: Quote[] }) {
+export function MoverPanel({ title, rows }: { title: string; rows: Mover[] }) {
   return (
     <div className={styles.panel}>
       <div className={styles.header}>

@@ -182,3 +182,12 @@ describe('coverage', () => {
     expect(JSON.stringify(base)).toBe(before);
   });
 });
+
+describe('growth labelled 3y (#709)', () => {
+  const growth = (ends: string[]) => buildSignals({ ...base, profitAndLoss: ends.map((end, i) => line('Sales', end, String(100 + i * 10))) }).growth.salesCagr3y;
+  it('is given only when the four annual points really span about three years', () => {
+    expect(growth(['2022-03-31', '2023-03-31', '2024-03-31', '2025-03-31'])).not.toBeNull();
+    expect(growth(['2022-12-31', '2023-03-31', '2024-03-31', '2025-03-31'])).toBeNull();
+    expect(growth(['2019-03-31', '2020-03-31', '2021-03-31', '2025-03-31'])).toBeNull();
+  });
+});

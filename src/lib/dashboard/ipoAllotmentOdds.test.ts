@@ -17,8 +17,10 @@ describe('applicationSizes', () => {
     expect(applicationSizes({ price: 100, lotSize: null })).toBeNull();
     expect(applicationSizes({ price: 0, lotSize: 150 })).toBeNull();
   });
-  it('lets retail apply for one lot even when a lot costs more than ₹2L', () => {
-    expect(applicationSizes({ price: 5_000, lotSize: 50 })?.retail).toEqual({ minLots: 1, maxLots: 1, minInvestment: 250_000 });
+  it('has no retail application when one lot costs more than ₹2L', () => {
+    const sizes = applicationSizes({ price: 5_000, lotSize: 50 });
+    expect(sizes?.retail).toBeNull();
+    expect(sizes?.snii).toMatchObject({ minLots: 1, minInvestment: 250_000 });
   });
 });
 
@@ -57,6 +59,11 @@ describe('allotmentOdds', () => {
   });
   it('breaks a tie towards the smaller application (retail)', () => {
     expect(odds({ retail: 5, snii: 5, bnii: null, qib: null }).bestChance).toBe('retail');
+  });
+  it('gives no retail odds when retail cannot apply at all', () => {
+    const r = allotmentOdds({ retail: 4, snii: 10, bnii: null, qib: null }, applicationSizes({ price: 5_000, lotSize: 50 }));
+    expect(r.retail).toBeNull();
+    expect(r.bestChance).toBe('snii');
   });
   it('still gives the odds when the application sizes are unknown, with the sizes left null', () => {
     const r = allotmentOdds({ retail: 4, snii: null, bnii: null, qib: null }, null);

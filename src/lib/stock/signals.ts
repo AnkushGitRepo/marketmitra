@@ -83,14 +83,14 @@ function latestOf(items: readonly LineItemOut[], label: string): { period: strin
   return series(items, [label]).at(-1) ?? null;
 }
 
-/** Compound annual growth, in percent, across the last four points. Null if the history is short or the base is not positive. */
+/** Compound annual growth, in percent, across the last four points. Null unless they span about three years (it is shown as "3y") and the base is positive. */
 function cagr(points: Array<{ period: string; value: number }>): number | null {
   if (points.length < CAGR_POINTS) return null;
   const window = points.slice(-CAGR_POINTS);
   const start = window[0];
   const end = window[window.length - 1];
   const years = (new Date(end.period).getTime() - new Date(start.period).getTime()) / MS_PER_YEAR;
-  if (!(years >= 2) || start.value <= 0 || end.value <= 0) return null;
+  if (Math.round(years) !== 3 || start.value <= 0 || end.value <= 0) return null;
   return (Math.pow(end.value / start.value, 1 / years) - 1) * 100;
 }
 

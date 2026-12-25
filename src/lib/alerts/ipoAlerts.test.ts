@@ -63,10 +63,11 @@ describe('evaluateIpoAlert', () => {
     expect(evaluateIpoAlert(p, ipo({ allotment_date: '2026-09-08', listing_date: '2026-09-12' }), TODAY)?.triggered).toBe(false);
   });
 
-  it('gmp_threshold: crossing on abs gmp% ; null when GMP unknown', () => {
+  it('gmp_threshold: crossing on a premium only; null when GMP unknown', () => {
     const p: IpoAlertParams = { ipoSlug: 'acme-ipo', trigger: 'gmp_threshold', gmpThresholdPct: 20 };
     expect(evaluateIpoAlert(p, ipo({ gmp_pct: 25 }), TODAY)?.triggered).toBe(true);
-    expect(evaluateIpoAlert(p, ipo({ gmp_pct: -30 }), TODAY)?.triggered).toBe(true); // magnitude
+    expect(evaluateIpoAlert(p, ipo({ gmp_pct: -30 }), TODAY)?.triggered).toBe(false); // a discount is not a premium
+    expect(evaluateIpoAlert({ ...p, gmpThresholdPct: undefined, gmpThresholdAbs: 50 }, ipo({ gmp: -60 }), TODAY)?.triggered).toBe(false);
     expect(evaluateIpoAlert(p, ipo({ gmp_pct: 10 }), TODAY)?.triggered).toBe(false);
     expect(evaluateIpoAlert(p, ipo({ gmp_pct: null, gmp: null }), TODAY)).toBeNull();
   });

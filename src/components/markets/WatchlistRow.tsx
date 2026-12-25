@@ -18,7 +18,8 @@ interface WatchlistRowProps {
 
 export function WatchlistRow({ symbol, quote, spark, listName, onRemove }: WatchlistRowProps) {
   const router = useRouter();
-  const up = quote ? quote.changePct >= 0 : true;
+  const pct = quote?.changePct ?? null;
+  const up = pct === null || pct >= 0;
 
   return (
     <div className={`mm-row ${styles.row}`}>
@@ -37,10 +38,14 @@ export function WatchlistRow({ symbol, quote, spark, listName, onRemove }: Watch
         {quote ? (
           <span className={styles.priceCol}>
             <span className={styles.price}>₹{quote.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-            <span className={`${styles.chg} ${up ? styles.gain : styles.loss}`}>
-              <span aria-hidden="true">{up ? '▲' : '▼'}</span> {up ? '+' : ''}
-              {quote.changePct.toFixed(2)}%
-            </span>
+            {pct === null ? (
+              <span className={styles.ticker}>Change not available</span>
+            ) : (
+              <span className={`${styles.chg} ${up ? styles.gain : styles.loss}`}>
+                <span aria-hidden="true">{up ? '▲' : '▼'}</span> {up ? '+' : ''}
+                {pct.toFixed(2)}%
+              </span>
+            )}
           </span>
         ) : (
           <span className={styles.priceCol}>

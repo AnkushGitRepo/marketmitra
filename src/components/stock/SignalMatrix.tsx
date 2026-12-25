@@ -110,7 +110,7 @@ export function SignalMatrix({ signals: s }: SignalMatrixProps) {
       <section className={styles.block} aria-label="Technical range">
         <h3 className={styles.title}>Technical range</h3>
         <dl className={styles.list}>
-          <Row label="vs 52-week high" value={fmtSigned(s.technical.fromHighPct, 1, '%')} tone={tone(s.technical.fromHighPct)} />
+          <Row label="vs 52-week high" value={fmtSigned(s.technical.fromHighPct, 1, '%')} />
           <Row label="vs 200-day average" value={fmtSigned(s.technical.vs200dmPct, 1, '%')} tone={tone(s.technical.vs200dmPct)} />
         </dl>
       </section>

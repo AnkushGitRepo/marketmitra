@@ -5,7 +5,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { DASHBOARD_BRIEF_SYSTEM } from '@/lib/ai/prompts';
 import { DASHBOARD_SPEC } from '@/lib/ai/briefSpecs';
-import { buildDashboardBriefPrompt, buildPortfolioFacts } from '@/lib/ai/briefPrompts';
+import { buildDashboardBriefPrompt, buildPortfolioFacts, holdingsFingerprint } from '@/lib/ai/briefPrompts';
 import { generateStructuredBrief } from '@/lib/ai/structuredGenerate';
 import { listAlerts } from '@/lib/alerts/store';
 import { getOrGenerate, getRecentInsight, hashInput } from '@/lib/insights';
@@ -55,6 +55,7 @@ async function handlePOST(request: Request) {
     // Rounded so a one-tick move does not bust the cache; the version marker retires pre-#125 prose briefs.
     inputHash: hashInput({
       v: 2,
+      held: holdingsFingerprint(holdings),
       day: facts.dayChangeAmount === null ? null : Math.round(facts.dayChangeAmount / 100),
       top: [facts.topContributor?.symbol, facts.topDetractor?.symbol, facts.biggestHolding?.symbol, facts.topSector?.sector],
       near: facts.alertsNear.map((a) => [a.symbol, a.threshold]),

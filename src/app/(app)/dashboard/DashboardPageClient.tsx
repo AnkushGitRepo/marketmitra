@@ -13,7 +13,7 @@ import { StructuredBriefCard } from '@/components/dashboard-charts/StructuredBri
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { IndexQuoteOut, PricePeriod } from '@/lib/dashboard/fundamentalsApi';
 import type { Ipo } from '@/lib/dashboard/iposApi';
-import type { Quote } from '@/lib/dashboard/quotes';
+import type { Mover } from '@/lib/dashboard/quotes';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import type { RangeSeries } from '@/lib/dashboard/chartMath';
 import type { Notification } from '@/lib/notifications/types';
@@ -26,8 +26,8 @@ interface DashboardPageClientProps {
   holdingsFailed: boolean;
   history: Record<PricePeriod, RangeSeries>;
   indices: IndexQuoteOut[];
-  gainers: Quote[];
-  losers: Quote[];
+  gainers: Mover[];
+  losers: Mover[];
   openIpos: Ipo[];
   alerts: Notification[];
   now: Date;
