@@ -11,3 +11,14 @@ export function authorizeCron(request: Request, secret: string | undefined): Cro
   if (!bearerMatches(request.headers.get('authorization'), secret)) return { ok: false, status: 401, error: 'Unauthorized' };
   return { ok: true };
 }
+
+/**
+ * Like authorizeCron, but a self-host install with no secret may run its own jobs (the Agents desk kicks its own worker, and a
+ * self-hoster hits the routes by hand), but only in development: never hosted, never on Vercel (previews have VERCEL set), never in a
+ * production build. Read from the operator's environment only, never from anything the caller sends.
+ */
+export function authorizeCronOrSelfHost(request: Request, secret: string | undefined, env: NodeJS.ProcessEnv = process.env): CronAuth {
+  const selfHost = env.NEXT_PUBLIC_DEPLOYMENT_MODE !== 'hosted' && !env.VERCEL && env.NODE_ENV !== 'production';
+  if (!secret && selfHost) return { ok: true };
+  return authorizeCron(request, secret);
+}

@@ -1,6 +1,6 @@
 import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
-import { bearerMatches } from '@/lib/security/secrets';
+import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { evaluateAlerts } from '@/lib/alerts/evaluate';
 import { isNseSession } from '@/lib/alerts/marketHours';
 import { logEvent } from '@/lib/system/eventLog';
@@ -15,27 +15,8 @@ const SOURCE = 'cron:evaluate-alerts';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-function authorize(request: Request): { ok: true } | { ok: false; status: number; error: string } {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      return {
-        ok: false,
-        status: 503,
-        error: 'CRON_SECRET is not configured — refusing to run the evaluation loop unauthenticated',
-      };
-    }
-    return { ok: true }; // local dev convenience
-  }
-  const header = request.headers.get('authorization');
-  if (!bearerMatches(header, secret)) {
-    return { ok: false, status: 401, error: 'Unauthorized' };
-  }
-  return { ok: true };
-}
-
 async function handle(request: Request) {
-  const auth = authorize(request);
+  const auth = authorizeCronOrSelfHost(request, process.env.CRON_SECRET);
   if (!auth.ok) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
