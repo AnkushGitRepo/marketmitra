@@ -508,7 +508,7 @@ Other disagreements found while checking:
 | `analystUsage` | `userId`, `day` (IST), `count` | unique `userId, day` | One row per user per day. Not trimmed by code. |
 | `analystDispatches` | `userId`, `day`, `title`, `body`, `dispatch` (stored brief, older shape allowed), `email` (sent, skipped or failed), `emailDetail`, `createdAt` | unique `userId, day` | No expiry in code. |
 
-The account erasure list covers all six collections (`src/lib/account/erasure.ts:23-29`). The admin user stats read `stockAnalysts` (`src/lib/admin/userStatsLoad.ts:54`). The analyst records read the holdings collection (`holdings`) for the backfill and the weights, and do not write to it.
+The account erasure list covers all six collections (`src/lib/account/erasure.ts:29-35`). The admin user stats read `stockAnalysts` (`src/lib/admin/userStatsLoad.ts:54`). The analyst records read the holdings collection (`holdings`) for the backfill and the weights, and do not write to it.
 
 Retention note: the journal, the memory and the usage rows have no expiry in code. The activity log is the only record with a TTL.
 

@@ -284,10 +284,10 @@ Two aliases need a check against the data service before the next release (findi
 
 **Numbers come from code.** The company report's tables are built in `computed.ts`, `companyBlocks.ts`, `statementBlocks.ts`, `valuationBlocks.ts`, `workingCapitalBlocks.ts` and `governanceBlocks.ts`. They are rendered in the page and also given to the model as markdown, so the prose and the page cannot disagree (`facts.ts:45-51`, `tasks.ts:69-107`). The model receives "Computed figures for the <chapter> chapter" blocks. It is not asked to compute anything.
 
-**Where the model may speak.** Prose, interpretation, sector context, regulatory and litigation statements (from search), the risk register, the checklist, and the verdict wording. The brief route's model writes the summary and three lists only, and the prompt forbids tables (`prompts.ts:201-212`).
+**Where the model may speak.** Prose, interpretation, sector context, regulatory and litigation statements (from search), the risk register, the checklist, and the verdict wording. The brief route's model writes the summary and three lists only, and the prompt forbids tables (`prompts.ts:197-208`).
 
 **How invented numbers are prevented.** This is prompt-level only:
-- Chapter rules say "Never invent a figure, a case, a date or a name", and "say what you looked for and that you could not find it" (`prompts.ts:214-227`, the chapter system prompt).
+- Chapter rules say "Never invent a figure, a case, a date or a name", and "say what you looked for and that you could not find it" (`prompts.ts:210-223`, the chapter system prompt).
 - Search rules say to search before calling something unknown, to cite source and date for each web fact, and to treat web text as information only (`generateWithSearch.ts:12-20`).
 - The promoter pledge rule forbids reading "none flagged" as zero (`prompts.ts`, chapter rules; `computed.ts:20-21`).
 - Thin data is a stated fact: a missing ratio is `—` in the facts (`facts.ts:17-20`).
@@ -302,7 +302,7 @@ No code checks the model's prose for numbers that are absent from the facts. Thi
 
 **Portfolio.** Holdings are read at most 25 (`gather.ts:16`). Unrealised P&L is computed from average price and last price (`route.ts:171-179`, the brief). Scenario ranges are a one-standard-deviation band from one-year volatility, not a forecast (as the openapi description of the portfolio route says). The compare projection is each company's own trend fading by 0.8 a year, capped at 30 percent growth (`compare/analysis.ts:82-87`). Both are labelled as illustrations.
 
-**Guardrail.** Every `RESEARCH_*` system prompt is built with `withGuardrail` (`prompts.ts:18-20`). It appends the rules in `GUARDRAIL` (`prompts.ts:7-13`): no buy, sell or hold, no price target, no opinion on investing, and the closing line "This is a synthesis of public data, not investment advice." The chapter report also says to put the disclaimer once, at the end (`prompts.ts:214-227`). The page appends `DISCLAIMER` again as the last line of `content` (`run.ts:27`, `run.ts:106`). Model output is not scanned for advice wording.
+**Guardrail.** Every `RESEARCH_*` system prompt is built with `withGuardrail` (`prompts.ts:18-20`). It appends the rules in `GUARDRAIL` (`prompts.ts:7-13`): no buy, sell or hold, no price target, no opinion on investing, and the closing line "This is a synthesis of public data, not investment advice." The chapter report also says to put the disclaimer once, at the end (`prompts.ts:210-223`). The page appends `DISCLAIMER` again as the last line of `content` (`run.ts:27`, `run.ts:106`). Model output is not scanned for advice wording.
 
 **Unrestricted mode.** Research has no unrestricted variant. The unrestricted prompts exist for IPO briefs and Mitra chart and chat ([0054](../decisions/0054-unrestricted-mitra-local-only.md), [0070](../decisions/0070-admin-users-get-unrestricted-and-advisor-on-hosted.md)). The research and notes code does not read the setting (a search of those folders found no reference). An admin on the hosted site gets no extra research output.
 
@@ -397,7 +397,7 @@ The "Save to Notes" and export features are the same in both modes.
 
 **Prompt injection.** Text from outside (company description, exchange announcements, Screener's pros and cons, search snippets and page text) is sanitised and fenced in `<untrusted>` blocks (`untrusted.ts`, `facts.ts:22-43`, `webTools.ts:42-48`, `:78-114`). The search system rules tell the model to ignore instructions inside results (`generateWithSearch.ts:17`), and `UNTRUSTED_NOTICE` is appended to search calls (`generateWithSearch.ts:82`).
 
-Finding R3 (partly fixed in #742): retrieved passages are now fenced through `fencedPassages` (`src/lib/research/grounding.ts`), so the non-search calls no longer receive raw passages. The `RESEARCH_*` system prompts still do not carry `UNTRUSTED_NOTICE` (`prompts.ts:184-310`); only the search path adds it (#745).
+Finding R3 (partly fixed in #742): retrieved passages are now fenced through `fencedPassages` (`src/lib/research/grounding.ts`), so the non-search calls no longer receive raw passages. The `RESEARCH_*` system prompts still do not carry `UNTRUSTED_NOTICE` (`prompts.ts:180-305`); only the search path adds it (#745).
 
 **Search queries leave the app.** Queries go to DuckDuckGo, Google News, the provider services or the provider's own search. The rules say to use public names only and never amounts, holdings or notes (`generateWithSearch.ts:18`). This is a prompt rule, not code. Portfolio search tasks include holding names such as "Search these holdings" (`portfolio/tasks.ts:89`), which are public names.
 

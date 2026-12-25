@@ -7,7 +7,7 @@ and only a short summary stays here (see the context maintenance protocol in `/A
 ## Status: Phases 0–11 signed off and live in production
 
 v2 is a teardown-and-rebuild of the v1 Financial-Dashboard repo ([ADR 0001](./decisions/0001-teardown-and-rebuild.md)).
-Every feature phase through **Phase 11 (multi-agent analysis)** is built, deployed to
+Every feature phase through **Phase 11** is built, deployed to
 production, and signed off. `v2` is kept identical to `main` so the GitHub Actions cron
 schedulers can fire from the default branch. A Mitra navigation + file-import build
 (ADR 0022) is also live — merged, deployed, and awaiting review before its own
@@ -335,7 +335,7 @@ audio, text) and mic dictation. History is server-authoritative — the client p
 `/api/mitra/conversations/{id}/messages`; `src/lib/mitra-chat/` loads stored `UIMessage`s (`mitraMessages`), plans
 the context window (`window.ts`: newest ≤30 messages/60k chars, older turns folded into a stored summary by
 `summarize.ts`), resolves file references to bytes (`prepareMessages.ts`, newest 3 attachment turns, 10 MB budget)
-and streams through `streamChat` with `MITRA_WORKSPACE_SYSTEM` + the widget's tool allow-list. Files live in GridFS
+and streams through `streamChat` with the `composeMitraPrompt` system prompt (ADR 0089) + the widget's tool allow-list. Files live in GridFS
 behind the `FileStore` interface; uploads are validated by magic bytes (`attachments.ts`, `upload.ts`) and scoped
 to owner + conversation. UI in `src/components/mitra-chat/`. The widget stays and links to the full page.
 

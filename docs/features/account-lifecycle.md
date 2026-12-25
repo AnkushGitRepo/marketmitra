@@ -284,9 +284,9 @@ Schema (`accountActionSchema`, `lifecycle.ts:96-107`): a strict discriminated un
 
 Account status view (`getAccountStatus`, `service.ts:50-59`): returns `status` (`active`, `deactivated` or `pending_deletion`), `hosted`, `locked` (forced), `daysUntilDeletion` and `deleteAfter`. The browser uses it to pick the panel text.
 
-Erasure rules (`erasure.ts:107-126`): refuses an empty user id; runs every collection with `deleteMany({ userId })` in parallel through `Promise.allSettled`; GridFS files are found by `metadata.userId`, and chunks are removed before their file records; a failure is collected and thrown as `ErasureIncompleteError` with the names; the report carries counts per collection and a total.
+Erasure rules (`erasure.ts:112-131`): refuses an empty user id; runs every collection with `deleteMany({ userId })` in parallel through `Promise.allSettled`; GridFS files are found by `metadata.userId`, and chunks are removed before their file records; a failure is collected and thrown as `ErasureIncompleteError` with the names; the report carries counts per collection and a total.
 
-Erasure registry: 46 collection names in `ERASABLE_COLLECTIONS` (`erasure.ts:8-65`), grouped as portfolio and money, watching and alerting, analysts, notes and research, Mitra, advisor, settings and keys, mailing log, and usage. `NOT_PER_USER_COLLECTIONS` (`:68-74`) lists five with a reason: `costControls`, `systemEvents`, `systemUptimeDays`, `web_provider_state`, `accountLifecycle`.
+Erasure registry: 46 collection names in `ERASABLE_COLLECTIONS` (`erasure.ts:13-70`), grouped as portfolio and money, watching and alerting, analysts, notes and research, Mitra, advisor, settings and keys, mailing log, and usage. One of them, `agentRuns`, is in `RETIRED_COLLECTIONS` (`erasure.ts:8-10`): no code writes it since [ADR 0122](../decisions/0122-remove-multi-agent-runs.md), and stored documents are still erased. `NOT_PER_USER_COLLECTIONS` (`:75-81`) lists five with a reason: `costControls`, `systemEvents`, `systemUptimeDays`, `web_provider_state`, `accountLifecycle`.
 
 ## 6. API reference (checked against `public/openapi.json`)
 
@@ -361,7 +361,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 **Partial failure and idempotency.**
 
 - Data is erased first, then the Clerk user (`service.ts:78-94`). The sign-in is never deleted while data is left behind.
-- Every collection is attempted even if one fails. The failed names go to the caller and to the event log (`erasure.ts:118-123`).
+- Every collection is attempted even if one fails. The failed names go to the caller and to the event log (`erasure.ts:123-128`).
 - A failed deletion writes a forced record already due (`service.ts:68-74`). The purge job finishes it. A forced record cannot be reactivated, and the user is told "being deleted".
 - If even the retry record cannot be written, the request still answers cleanly. The user is asked to press delete again (`service.ts:68-74`).
 - Running the erase twice is safe: `deleteMany` on an empty set deletes nothing, and a Clerk 404 counts as done.
@@ -401,12 +401,12 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 ## 13. User collections not covered by the export
 
-The registry test checks that every collection the source opens is in one of the two lists, so no collection name in `src` is unaccounted for (`erasure.test.ts`, the scan at its lines 16-23). A literal scan of `src` for `collection(...)` names, including the constant-named collections, found no name outside the two lists except the GridFS `mitraFiles.files`, which is handled by the bucket list.
+The registry test checks that every collection the source opens is in one of the two lists, so no collection name in `src` is unaccounted for (`erasure.test.ts`, the scan at its lines 17-26). The reverse check, that no listed name is unused, skips `RETIRED_COLLECTIONS`. A literal scan of `src` for `collection(...)` names, including the constant-named collections, found no name outside the two lists except the GridFS `mitraFiles.files`, which is handled by the bucket list.
 
 The collections that are **erased on delete but not in the export**, by design or by omission:
 
 - Analysts: `stockAnalysts`, `analystJournal`, `analystUsage`, `analystMemory`, `analystActivity`, `analystDispatches`.
-- Agents and research: `agentRuns`, `agentSkills`, `chart_overlay_runs`, `insights`, `chunks` (whether `chunks` holds user content was not verified).
+- Agents and research: `agentRuns` (retired, ADR 0122), `agentSkills`, `chart_overlay_runs`, `insights`, `chunks` (whether `chunks` holds user content was not verified).
 - Mitra: `mitraReflectionUsage`, `mitraFeedback`, `mitraTurnLedger`, `mitraActions`, `chatMessages` (whether `chatMessages` is still written was not verified).
 - Advisor: `advisor_policies`, `advisor_memos`, `advisor_journal`, `advisor_behaviour`, `advisor_acknowledgements`.
 - Notifications: `notifications`.
@@ -450,3 +450,5 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint`, `npx tsc --noEmit`, `npx vitest run` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,724 tests pass, 679 Python tests pass. Not run: `npm run build` (CI), the opt-in integration test against a real MongoDB, a browser, anything in production.
 
 **Production checks for the maintainer after deploy:** (1) with a test account, deactivate it and confirm the next digest or what's-new run does not email it; (2) schedule deletion, press Reactivate, confirm it cancels; (3) after the first purge run with a due test account, confirm a "being deleted" record remains for about an hour and is then swept; (4) the admin Users page now counts deactivated and pending accounts; (5) in Atlas, `db.<collection>.getIndexes()` for the holdings, notes, userSettings and costDaily collections to see which lack a `userId` index (#740); (6) in the Clerk dashboard, check whether users can delete themselves from the profile UI (#738).
+
+**2026-12-25, #777:** the multi-agent run system was removed (ADR 0122). `agentRuns` moved to `RETIRED_COLLECTIONS` and is still erased, and the job that skipped paused users for queued runs and reflection no longer exists. No production check is needed for erasure; line references to `erasure.ts` were updated.

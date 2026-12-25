@@ -537,14 +537,14 @@ POST and PATCH entries only where the table says so.
 
 | Collection | Key fields | Scope and index | Retention |
 | --- | --- | --- | --- |
-| `mitraMemories` | `_id`, `userId`, `text` (300 max), `kind`, `source` (`chat` or `manual`), `createdAt`, `updatedAt` | Every query filters by `userId` (`memory/store.ts:33-58`). No index created in the store. | No TTL. Removed by erasure (`erasure.ts:39`). |
-| `agentSkills` | `userId`, `name` (unique per user), `description`, `slashCommand`, `category`, `markdownBody`, `isBuiltIn`, `enabled`, `version`, `versions` (up to 15 snapshots), timestamps | Unique index on `{ userId, name }` (`skillStore.ts:36`). | No TTL. Snapshots kept until the skill is deleted. Removed by erasure (`erasure.ts:46`). |
-| `mitraExperience` | `userId`, `scope`, `trigger`, `rule`, `evidence`, `status` (`active` or `paused`), `hitCount`, timestamps | Index on `{ userId, updatedAt }` (`experience/store.ts:75`). | No TTL. Removed by erasure (`erasure.ts:40`). |
+| `mitraMemories` | `_id`, `userId`, `text` (300 max), `kind`, `source` (`chat` or `manual`), `createdAt`, `updatedAt` | Every query filters by `userId` (`memory/store.ts:33-58`). No index created in the store. | No TTL. Removed by erasure (`erasure.ts:44`). |
+| `agentSkills` | `userId`, `name` (unique per user), `description`, `slashCommand`, `category`, `markdownBody`, `isBuiltIn`, `enabled`, `version`, `versions` (up to 15 snapshots), timestamps | Unique index on `{ userId, name }` (`skillStore.ts:36`). | No TTL. Snapshots kept until the skill is deleted. Removed by erasure (`erasure.ts:51`). |
+| `mitraExperience` | `userId`, `scope`, `trigger`, `rule`, `evidence`, `status` (`active` or `paused`), `hitCount`, timestamps | Index on `{ userId, updatedAt }` (`experience/store.ts:75`). | No TTL. Removed by erasure (`erasure.ts:45`). |
 | `mitraReflectionUsage` | `userId`, `day` (UTC), `count`, `expiresAt` | Unique on `{ userId, day }`. TTL on `expiresAt`, 7 days (`experience/store.ts:76-77`, `:148`). | 7 days. Removed by erasure. |
-| `mitraFeedback` | `userId`, `conversationId`, `messageId`, `rating`, `tags`, `note` (240 max), timestamps | Unique on `{ userId, conversationId, messageId }` (`feedbackStore.ts:35`). | No TTL. Removed with the conversation (`conversations/[id]/route.ts:55`) and by erasure (`erasure.ts:42`). |
-| `mitraTurnLedger` | `userId`, `surface`, `conversationId`, `messageId`, `provider`, `model`, `promptMode`, tool counts, step and latency fields, verification issues, `createdAt` | Index on `{ userId, createdAt }` and TTL on `createdAt` (`ledgerStore.ts:38-39`). | 90 days (`ledger.ts:8`). Removed by erasure (`erasure.ts:43`). |
-| `mitraActions` | Alert action records with `reason`, `before`, `after`, `source` | Read by `userId` (`activityLog.ts:101-107`). | Not reviewed here. Removed by erasure (`erasure.ts:44`). |
-| `mailingLog` | `userId`, `category`, `key`, `claimedAt` | Unique on `{ userId, category, key }` (`ledger.ts:17-18`). | No TTL. Removed by erasure (`erasure.ts:60`). |
+| `mitraFeedback` | `userId`, `conversationId`, `messageId`, `rating`, `tags`, `note` (240 max), timestamps | Unique on `{ userId, conversationId, messageId }` (`feedbackStore.ts:35`). | No TTL. Removed with the conversation (`conversations/[id]/route.ts:55`) and by erasure (`erasure.ts:47`). |
+| `mitraTurnLedger` | `userId`, `surface`, `conversationId`, `messageId`, `provider`, `model`, `promptMode`, tool counts, step and latency fields, verification issues, `createdAt` | Index on `{ userId, createdAt }` and TTL on `createdAt` (`ledgerStore.ts:38-39`). | 90 days (`ledger.ts:8`). Removed by erasure (`erasure.ts:48`). |
+| `mitraActions` | Alert action records with `reason`, `before`, `after`, `source` | Read by `userId` (`activityLog.ts:101-107`). | Not reviewed here. Removed by erasure (`erasure.ts:49`). |
+| `mailingLog` | `userId`, `category`, `key`, `claimedAt` | Unique on `{ userId, category, key }` (`ledger.ts:17-18`). | No TTL. Removed by erasure (`erasure.ts:65`). |
 | `mitraMessages` (read only for the summary) | `conversationId`, `seq`, `userId`, `message.role`, `message.parts` | Read in `mitraStats.ts:21-30`. | Owned by the core chat page. |
 | `notifications` (read only for the summary) | `userId`, `kind`, `createdAt` | Count of `kind` alert in the week (`mitraStats.ts:31`). | Owned by the alerts page. |
 
