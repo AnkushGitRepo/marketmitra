@@ -40,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A page that crashes, or an app-wide failure, now offers "Try again". (#672)
+- The IPO list and Mitra activity pages say when data could not be loaded instead of showing it as empty, and a failed IPO alert save shows an error. (#699, #754)
+- Removing a cash entry, a saved scenario or something an analyst remembers now asks you to confirm. (#681, #749)
+- Muted and error text use the intended colours, and keyboard focus rings that were hard to see now use the standard ring. (#662)
+- Hiding values now also hides the change and percentage on the portfolio value chart. (#717)
+- In the shortcuts editor, Tab ends key capture and Cancel works with Enter or Space. (#722)
 - The rate limiter now trusts the client-address headers only where Vercel writes them, so a caller elsewhere can no longer dodge the limit by sending its own. (#670)
 - Five scheduled-job routes (alert evaluation, corpus indexing, screener quote refresh, agent reflection and the agent worker) no longer run without `CRON_SECRET` on a hosted or Vercel deployment that is not a production build; they share one authorisation helper, and a test stops any new job route from writing its own. (#666)
 - Mitra's chat can no longer read the operator routes under `/api/system` (user list with emails, costs, email status) when an admin is signed in. (#725)
