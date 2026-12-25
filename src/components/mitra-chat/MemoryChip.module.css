@@ -57,5 +57,5 @@
 
 .error {
   font-size: 12px;
-  color: var(--app-danger, #b4413c);
+  color: var(--app-loss-text);
 }
