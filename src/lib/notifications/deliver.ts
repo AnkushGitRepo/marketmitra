@@ -5,7 +5,7 @@ import { logEvent } from '@/lib/system/eventLog';
 import { decideEmailRoute, describeEmailSkip, type EmailRoute, type EmailSkipReason } from './emailPolicy';
 import { emailConfigured, sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsapp } from './channels';
 import { insertNotification } from './store';
-import type { ChannelResult, Notification, NotificationPayload } from './types';
+import type { ChannelResult, DeliveryChannel, Notification, NotificationPayload } from './types';
 
 export interface ChannelConfig {
   /** External email recipient, or false/undefined to skip email. */
@@ -40,29 +40,43 @@ export async function deliverNotification(
   channels: ChannelConfig = {}
 ): Promise<DeliveryOutcome> {
   const notification = await insertNotification(userId, payload);
+  // From here nothing throws: the alert cycle retries only when the in-app record was never written (#657).
   const results: ChannelResult[] = [{ channel: 'in_app', status: 'sent' }];
-
-  if (channels.email) {
-    const result = await sendEmail(channels.email, payload);
+  const send = async (channel: DeliveryChannel, run: () => Promise<ChannelResult>): Promise<ChannelResult> => {
+    const result = await run().catch((): ChannelResult => ({ channel, status: 'error', detail: 'delivery failed' }));
     results.push(result);
-    await recordEmailOutcome(userId, channels.email, result);
-  } else if (channels.emailSkipped) {
-    await recordAlertEmailResult(userId, { status: 'skipped', detail: describeEmailSkip(channels.emailSkipped) });
+    return result;
+  };
+
+  const { email, emailSkipped, webhook, slack, telegram, whatsapp } = channels;
+  if (email) {
+    const result = await send('email', () => sendEmail(email, payload));
+    await bestEffort(() => recordEmailOutcome(userId, email, result));
+  } else if (emailSkipped) {
+    await bestEffort(() => recordAlertEmailResult(userId, { status: 'skipped', detail: describeEmailSkip(emailSkipped) }));
   }
-  if (channels.webhook) {
-    results.push(await sendWebhook(channels.webhook, payload));
-  }
-  if (channels.slack) {
-    results.push(await sendSlack(channels.slack, payload));
-  }
-  if (channels.telegram) {
-    results.push(await sendTelegram(channels.telegram.botToken, channels.telegram.chatId, payload));
-  }
-  if (channels.whatsapp) {
-    results.push(await sendWhatsapp(channels.whatsapp, payload));
+  if (webhook) await send('webhook', () => sendWebhook(webhook, payload));
+  if (slack) await send('slack', () => sendSlack(slack, payload));
+  if (telegram) await send('telegram', () => sendTelegram(telegram.botToken, telegram.chatId, payload));
+  if (whatsapp) await send('whatsapp', () => sendWhatsapp(whatsapp, payload));
+
+  // Email failures are logged above; the other channels would otherwise fail without a trace.
+  for (const failure of results.filter((r) => r.status === 'error' && r.channel !== 'email')) {
+    await bestEffort(() =>
+      logEvent({ level: 'warn', source: 'alerts:delivery', message: `${failure.channel} delivery failed: ${failure.detail ?? 'unknown error'}` })
+    );
   }
 
   return { notification, results };
+}
+
+/** Bookkeeping after a send: its failure must not make the caller send again. */
+async function bestEffort(run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    console.error('[notifications] could not record a delivery outcome', error);
+  }
 }
 
 /**
@@ -109,7 +123,7 @@ export async function resolveEmailRoute(userId: string): Promise<EmailRoute> {
   return decideEmailRoute({ enabled, providerConfigured, address });
 }
 
-/** Records the outcome for the user and logs a failure; never throws, so recording cannot lose a notification. */
+/** Records the outcome for the user and logs a failure. */
 async function recordEmailOutcome(userId: string, to: string, result: ChannelResult): Promise<void> {
   if (result.status === 'sent') return void (await recordAlertEmailResult(userId, { status: 'sent', detail: null }));
   if (result.status === 'skipped') return void (await recordAlertEmailResult(userId, { status: 'skipped', detail: result.detail ?? null }));

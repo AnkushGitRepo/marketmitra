@@ -17,6 +17,9 @@ vi.mock('@/lib/security/outbound', async (importOriginal) => ({
   safeOutboundFetch: (...args: unknown[]) => safeFetch(...args),
 }));
 
+const logEvent = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: (input: unknown) => logEvent(input) }));
+
 const { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsapp } = await import('./channels');
 
 const payload: NotificationPayload = {
@@ -74,14 +77,14 @@ describe('sendEmail', () => {
     vi.stubEnv('RESEND_API_KEY', 're_test');
     send.mockResolvedValue({ data: null, error: { message: 'domain not verified' } });
     const r = await sendEmail('u@example.com', payload);
-    expect(r).toEqual({ channel: 'email', status: 'error', detail: 'domain not verified' });
+    expect(r).toEqual({ channel: 'email', status: 'error', detail: 'The email provider did not accept the message.' });
   });
 
   it('catches an SDK throw', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_test');
     send.mockRejectedValue(new Error('network down'));
     const r = await sendEmail('u@example.com', payload, { sleep: noSleep });
-    expect(r).toEqual({ channel: 'email', status: 'error', detail: 'network down' });
+    expect(r).toEqual({ channel: 'email', status: 'error', detail: 'The email provider did not accept the message.' });
   });
 
   it('retries a transient failure and reports "sent" when a later attempt succeeds', async () => {
@@ -101,7 +104,7 @@ describe('sendEmail', () => {
     vi.stubEnv('RESEND_API_KEY', 're_test');
     send.mockResolvedValue({ data: null, error: { message: 'Resend is down', name: 'internal_server_error', statusCode: 503 } });
     const r = await sendEmail('u@example.com', payload, { sleep: noSleep });
-    expect(r).toEqual({ channel: 'email', status: 'error', detail: 'Resend is down' });
+    expect(r).toEqual({ channel: 'email', status: 'error', detail: 'The email provider did not accept the message.' });
     expect(send).toHaveBeenCalledTimes(3);
   });
 
@@ -126,6 +129,18 @@ describe('sendEmail', () => {
 const ok = () => ({ ok: true, status: 200, body: { cancel: async () => {} } });
 const fail = (status: number) => ({ ok: false, status, body: { cancel: async () => {} } });
 const sentBody = () => JSON.parse(safeFetch.mock.calls[0][1].body);
+
+describe('sendEmail error detail (#661)', () => {
+  it('logs what the provider said, without addresses, and returns only fixed text', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    send.mockResolvedValue({ data: null, error: { message: 'You can only send to owner@example.com (key re_abc)' } });
+    const r = await sendEmail('u@example.com', payload);
+    expect(r.detail).toBe('The email provider did not accept the message.');
+    const logged = JSON.stringify(logEvent.mock.calls.at(-1));
+    expect(logged).toContain('You can only send to [address]');
+    expect(logged).not.toContain('owner@example.com');
+  });
+});
 
 describe('sendWebhook', () => {
   beforeEach(() => {
@@ -207,6 +222,17 @@ describe('sendSlack', () => {
     safeFetch.mockResolvedValue({ ...fail(404), text: async () => 'internal-service-secret' });
     const r = await sendSlack('https://hooks.slack.com/services/x', payload);
     expect(r).toEqual({ channel: 'slack', status: 'error', detail: 'HTTP 404' });
+  });
+});
+
+describe('sendSlack escaping (#661)', () => {
+  it('escapes control characters so text cannot ping a channel or forge a link', async () => {
+    safeFetch.mockResolvedValue(new Response('ok'));
+    await sendSlack('https://hooks.slack.com/services/x', { ...payload, title: 'M&M <!channel>', body: '<https://evil.example|click>' });
+    const { text } = JSON.parse(safeFetch.mock.calls.at(-1)![1].body as string) as { text: string };
+    expect(text).toContain('*M&amp;M &lt;!channel&gt;*');
+    expect(text).toContain('&lt;https://evil.example|click&gt;');
+    expect(text).toContain('|Open in MarketMitra>');
   });
 });
 

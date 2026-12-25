@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/cron/evaluate-alerts",
-      "schedule": "0 4 * * *"
+      "schedule": "5 4 * * *"
     }
   ]
 }

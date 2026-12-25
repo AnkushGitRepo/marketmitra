@@ -41,6 +41,12 @@ describe('computePortfolioMetrics', () => {
     expect(m).toEqual({ totalValue: 1200, unrealizedPnl: 200, unrealizedPnlPct: 20 });
   });
 
+  it('has no figure when a full total is required and any holding is unpriced (#658)', () => {
+    const holds = [holding({ symbol: 'A' }), holding({ symbol: 'B' })];
+    expect(computePortfolioMetrics(holds, prices({ A: 120, B: null }), { requireAll: true })).toBeNull();
+    expect(computePortfolioMetrics(holds, prices({ A: 120, B: 90 }), { requireAll: true })?.totalValue).toBe(2100);
+  });
+
   it('returns null when nothing can be priced', () => {
     expect(computePortfolioMetrics([holding({ symbol: 'A' })], prices({ B: 100 }))).toBeNull();
     expect(computePortfolioMetrics([], prices({}))).toBeNull();

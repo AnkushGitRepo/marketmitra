@@ -61,3 +61,32 @@ describe('wording', () => {
     for (const hit of r.hits) expect(hit.line).not.toMatch(/\b(buy|sell|book|exit|hold|should)\b/i);
   });
 });
+
+describe('evaluatePortfolioRules with missing data', () => {
+  const rules = { profitMilestonesPct: [100], costDrawdownPct: [10], maxPositionWeightPct: 50, week52High: true };
+  const row = (symbol: string, price: number | null, week52High: number | null = null) => ({ symbol, quantity: 1, avgPrice: 100, price, week52High });
+
+  it('remembers what was announced for a holding that has no price this cycle', () => {
+    const sent = ['ms:A:100', 'wt:A', 'hi:A'];
+    const out = evaluatePortfolioRules(rules, [row('A', null)], sent);
+    expect(out.hits).toEqual([]);
+    expect([...out.keptKeys].sort()).toEqual([...sent].sort());
+  });
+
+  it('judges no weight on a partial total and keeps the weight keys', () => {
+    const out = evaluatePortfolioRules(rules, [row('A', 100), row('B', null)], ['wt:B']);
+    expect(out.hits).toEqual([]);
+    expect(out.keptKeys).toEqual(['wt:B']);
+  });
+
+  it('keeps a 52-week key while the 52-week figure is missing', () => {
+    const out = evaluatePortfolioRules({ ...rules, maxPositionWeightPct: null }, [row('A', 120, null)], ['hi:A']);
+    expect(out.keptKeys).toEqual(['hi:A']);
+  });
+
+  it('still forgets a condition that was priced and has cleared, and a holding that was sold', () => {
+    const out = evaluatePortfolioRules(rules, [row('A', 120, 200), row('B', 120, 200)], ['ms:A:100', 'ms:SOLD:100']);
+    expect(out.keptKeys).not.toContain('ms:A:100');
+    expect(out.keptKeys).not.toContain('ms:SOLD:100');
+  });
+});

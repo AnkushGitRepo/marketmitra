@@ -1,6 +1,7 @@
 import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import type { NotificationPayload } from '@/lib/notifications/types';
 import { isHosted } from '@/lib/deployment-mode';
 import { servesUser } from '@/lib/system/sharedData';
 import { statusAfterEdit } from './editRules';
@@ -26,6 +27,16 @@ interface AlertDocument {
   source: AlertSource;
   createdAt: Date;
   updatedAt: Date;
+  /** Messages claimed by a cycle and not yet confirmed as sent (delivery.ts). */
+  pendingDelivery?: PendingDelivery[];
+}
+
+export interface PendingDelivery {
+  id: string;
+  payload: NotificationPayload;
+  /** When the cycle now responsible for sending it took it. */
+  claimedAt: Date;
+  attempts: number;
 }
 
 function toAlert(doc: AlertDocument): Alert {
@@ -67,6 +78,7 @@ async function collection() {
     .createIndexes([
       { key: { userId: 1, createdAt: -1 }, name: 'user_created' },
       { key: { status: 1 }, name: 'status' },
+      { key: { 'pendingDelivery.claimedAt': 1 }, name: 'pending_delivery', sparse: true },
     ])
     .catch(() => {
       indexPromise = undefined;
@@ -275,28 +287,70 @@ export async function updateAlert(
   return result ? toAlert(result) : null;
 }
 
-/** Applied by the evaluation cron after each cycle (see
- * `decideAlertTransition`). Not user-facing. */
-export async function applyAlertTransition(
-  id: string,
-  patch: Partial<
-    Pick<
-      Alert,
-      | 'status'
-      | 'armed'
-      | 'cooldownUntil'
-      | 'triggeredAt'
-      | 'lastEvaluatedAt'
-      | 'lastObservedValue'
-      | 'sentKeys'
-      | 'peakPrice'
-      | 'updatedAt'
-    >
+export type AlertTransitionPatch = Partial<
+  Pick<
+    Alert,
+    | 'status'
+    | 'armed'
+    | 'cooldownUntil'
+    | 'triggeredAt'
+    | 'lastEvaluatedAt'
+    | 'lastObservedValue'
+    | 'sentKeys'
+    | 'peakPrice'
+    | 'updatedAt'
   >
-): Promise<void> {
-  if (!ObjectId.isValid(id)) return;
+>;
+
+/**
+ * The evaluation cycle's only state write (see `decideAlertTransition`): a compare-and-set against the alert as the
+ * cycle read it. False means another cycle or a user edit got there first, so the caller must send nothing.
+ */
+export async function claimAlertTransition(
+  alert: Pick<Alert, 'id' | 'armed' | 'updatedAt'>,
+  patch: AlertTransitionPatch,
+  deliveries: readonly PendingDelivery[] = []
+): Promise<boolean> {
+  if (!ObjectId.isValid(alert.id)) return false;
   const col = await collection();
-  await col.updateOne({ _id: new ObjectId(id) }, { $set: patch });
+  const result = await col.updateOne(
+    { _id: new ObjectId(alert.id), status: 'active', armed: alert.armed, updatedAt: alert.updatedAt },
+    { $set: patch, ...(deliveries.length > 0 ? { $push: { pendingDelivery: { $each: [...deliveries] } } } : {}) }
+  );
+  return result.modifiedCount === 1;
+}
+
+/** Messages claimed before `claimedBefore` and still not sent, for the users this deployment serves. */
+export async function listPendingDeliveries(
+  claimedBefore: Date
+): Promise<{ alertId: string; userId: string; delivery: PendingDelivery }[]> {
+  const col = await collection();
+  const docs = await col
+    .find({ 'pendingDelivery.claimedAt': { $lte: claimedBefore }, ...(await pausedUsersExcluded()) })
+    .toArray();
+  const hosted = isHosted();
+  return docs
+    .filter((d) => servesUser(d.userId, hosted))
+    .flatMap((d) =>
+      (d.pendingDelivery ?? [])
+        .filter((delivery) => delivery.claimedAt <= claimedBefore)
+        .map((delivery) => ({ alertId: d._id.toString(), userId: d.userId, delivery }))
+    );
+}
+
+/** Takes over one unsent message. False when another cycle took it first. */
+export async function reclaimDelivery(alertId: string, delivery: PendingDelivery, now: Date): Promise<boolean> {
+  const col = await collection();
+  const result = await col.updateOne(
+    { _id: new ObjectId(alertId), pendingDelivery: { $elemMatch: { id: delivery.id, claimedAt: delivery.claimedAt } } },
+    { $set: { 'pendingDelivery.$.claimedAt': now }, $inc: { 'pendingDelivery.$.attempts': 1 } }
+  );
+  return result.modifiedCount === 1;
+}
+
+export async function completeDelivery(alertId: string, deliveryId: string): Promise<void> {
+  const col = await collection();
+  await col.updateOne({ _id: new ObjectId(alertId) }, { $pull: { pendingDelivery: { id: deliveryId } } });
 }
 
 export async function deleteAlert(userId: string, id: string): Promise<boolean> {

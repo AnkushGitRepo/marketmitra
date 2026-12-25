@@ -10,7 +10,6 @@ import { alertEmailData } from './emailModel';
 import type { FundDetail } from '@/lib/funds/types';
 import { peFromRatios } from '@/lib/stock/pe';
 import { logEvent } from '@/lib/system/eventLog';
-import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import {
   closeNSessionsAgo,
@@ -34,7 +33,8 @@ import {
 } from './ipoAlerts';
 import { evaluatePortfolioRules, type RuleHolding } from './portfolioRules';
 import { computeHoldingMetrics, computePortfolioMetrics, type PriceLookup } from './portfolioMetrics';
-import { applyAlertTransition, listActiveAlerts } from './store';
+import { claimAndDeliver, retryPendingDeliveries, type DeliveryCount } from './delivery';
+import { listActiveAlerts, type AlertTransitionPatch } from './store';
 import type {
   Alert,
   CumulativeDrawdownParams,
@@ -74,20 +74,34 @@ const EMPTY: EvaluateSummary = {
 };
 
 export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSummary> {
+  // First, what an earlier cycle claimed but did not get out: a fired one-shot alert is no longer in the active list.
+  let retried: DeliveryCount = { sent: 0, failed: 0 };
+  let retryErrors = 0;
+  try {
+    retried = await retryPendingDeliveries(now);
+  } catch (error) {
+    retryErrors = 1;
+    await logEvent({ level: 'error', source: 'alerts.evaluate', message: `retrying unsent alerts failed: ${errorText(error)}` });
+  }
+  const carried = { notified: retried.sent, errors: retried.failed + retryErrors };
+
   const alerts = await listActiveAlerts();
-  if (alerts.length === 0) return { ...EMPTY };
+  if (alerts.length === 0) return { ...EMPTY, ...carried };
 
   // Holdings for every user with a portfolio alert (loaded once per user).
   const portfolioUserIds = [
     ...new Set(alerts.filter((a) => a.type === 'portfolio_pnl' || a.type === 'portfolio_rules').map((a) => a.userId)),
   ];
+  // A user whose holdings could not be read has no entry: their portfolio alerts are skipped, not judged as empty.
   const holdingsByUser = new Map<string, Holding[]>();
+  let prefetchErrors = 0;
   await Promise.all(
     portfolioUserIds.map(async (uid) => {
       try {
         holdingsByUser.set(uid, await listHoldings(uid));
-      } catch {
-        holdingsByUser.set(uid, []);
+      } catch (error) {
+        prefetchErrors += 1;
+        await logEvent({ level: 'error', source: 'alerts.evaluate', message: `holdings lookup failed: ${errorText(error)}` });
       }
     })
   );
@@ -100,7 +114,6 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
   }
 
   // A failed shared lookup must not abort every alert: the affected alerts are skipped as "no data" and the failure is logged.
-  let prefetchErrors = 0;
   const guarded = async <T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> => {
     try {
       return await run();
@@ -160,18 +173,32 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     activeAlerts: alerts.length,
     symbolsQuoted: quotes.length,
     iposFetched: ipos.length,
-    errors: prefetchErrors,
+    notified: carried.notified,
+    errors: prefetchErrors + carried.errors,
+  };
+
+  /** Claim the alert's new state, then send. Returns how many messages went out. */
+  const commit = async (alert: Alert, patch: AlertTransitionPatch, payloads: NotificationPayload[] = []): Promise<number> => {
+    const { sent, failed } = await claimAndDeliver(alert, patch, payloads, now);
+    summary.errors += failed;
+    return sent;
   };
 
   for (const alert of alerts) {
     try {
       if (alert.type === 'ipo_watch') {
-        if (iposUnavailable) continue;
-        summary.notified += await evaluateWatchAlert(alert, ipos, today);
+        // An empty list is treated like an unreachable service: it would forget every sent key.
+        if (iposUnavailable || ipos.length === 0) continue;
+        summary.notified += await evaluateWatchAlert(alert, ipos, today, now, commit);
         continue;
       }
       if (alert.type === 'portfolio_rules') {
-        summary.notified += await evaluateRulesAlert(alert, holdingsByUser.get(alert.userId) ?? [], quoteBySymbol, now);
+        const holdings = holdingsByUser.get(alert.userId);
+        if (!holdings) {
+          summary.skippedNoData += 1;
+          continue;
+        }
+        summary.notified += await evaluateRulesAlert(alert, holdings, quoteBySymbol, now, commit);
         continue;
       }
       if (alert.type === 'ipo') {
@@ -179,17 +206,12 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         const result = evaluateIpoAlert(p, ipoBySlug.get(p.ipoSlug), today);
         if (result === null) summary.skippedNoData += 1;
         const { notify, patch } = decideAlertTransition(alert, result, now);
-        await applyAlertTransition(alert.id, patch);
-        if (notify && result) {
-          const channels = await resolveChannels(alert.userId);
-          await deliverNotification(alert.userId, buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug)), channels);
-          summary.notified += 1;
-        }
+        summary.notified += await commit(alert, patch, notify && result ? [buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug))] : []);
         continue;
       }
 
       if (alert.type === 'trailing_stop') {
-        summary.notified += await evaluateTrailingStopAlert(alert, quoteBySymbol, now, summary);
+        summary.notified += await evaluateTrailingStopAlert(alert, quoteBySymbol, now, summary, commit);
         continue;
       }
       if (alert.type === 'cumulative_drawdown') {
@@ -198,7 +220,8 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
           quoteBySymbol,
           drawdownHistoryBySymbol,
           now,
-          summary
+          summary,
+          commit
         );
         continue;
       }
@@ -209,12 +232,11 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         const navResult = evaluateNavThreshold(p, fund?.nav ?? null);
         if (navResult === null) summary.skippedNoData += 1;
         const decision = decideAlertTransition(alert, navResult, now);
-        await applyAlertTransition(alert.id, decision.patch);
-        if (decision.notify && navResult) {
-          const channels = await resolveChannels(alert.userId);
-          await deliverNotification(alert.userId, buildNavPayload(alert, p, navResult.observedValue, fund?.nav_date ?? null), channels);
-          summary.notified += 1;
-        }
+        summary.notified += await commit(
+          alert,
+          decision.patch,
+          decision.notify && navResult ? [buildNavPayload(alert, p, navResult.observedValue, fund?.nav_date ?? null)] : []
+        );
         continue;
       }
 
@@ -225,14 +247,8 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
       if (result === null) summary.skippedNoData += 1;
 
       const { notify, patch } = decideAlertTransition(alert, result, now);
-      await applyAlertTransition(alert.id, patch);
-
-      if (notify && result) {
-        const payload = await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now);
-        const channels = await resolveChannels(alert.userId);
-        await deliverNotification(alert.userId, payload, channels);
-        summary.notified += 1;
-      }
+      const payloads = notify && result ? [await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now)] : [];
+      summary.notified += await commit(alert, patch, payloads);
     } catch (error) {
       summary.errors += 1;
       await logEvent({
@@ -247,30 +263,16 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
   return summary;
 }
 
-async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string): Promise<number> {
+type Commit = (alert: Alert, patch: AlertTransitionPatch, payloads?: NotificationPayload[]) => Promise<number>;
+
+async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string, now: Date, commit: Commit): Promise<number> {
   const { hits, keptKeys } = evaluateIpoWatch(
     alert.params as IpoWatchParams,
     ipos,
     alert.sentKeys ?? [],
     today
   );
-  const channels = await resolveChannels(alert.userId);
-  // Remember a key only once its notification went out, so one failing delivery neither loses the others' keys nor
-  // makes the ones already sent go out again next cycle.
-  const failed = new Set<string>();
-  for (const hit of hits) {
-    try {
-      await deliverNotification(alert.userId, buildIpoWatchPayload(hit), channels);
-    } catch {
-      failed.add(hit.key);
-    }
-  }
-  await applyAlertTransition(alert.id, {
-    sentKeys: keptKeys.filter((k) => !failed.has(k)),
-    lastEvaluatedAt: new Date(),
-    updatedAt: new Date(),
-  });
-  return hits.length - failed.size;
+  return commit(alert, { sentKeys: keptKeys, lastEvaluatedAt: now, updatedAt: now }, hits.map(buildIpoWatchPayload));
 }
 
 /** The user's portfolio rules (#442): one grouped, factual notification per cycle, so a rule that is already true on
@@ -279,7 +281,8 @@ async function evaluateRulesAlert(
   alert: Alert,
   holdings: Holding[],
   quoteBySymbol: QuoteBySymbol,
-  now: Date
+  now: Date,
+  commit: Commit
 ): Promise<number> {
   const rows: RuleHolding[] = holdings.map((h) => {
     const quote = quoteBySymbol.get(h.symbol.toUpperCase());
@@ -287,23 +290,15 @@ async function evaluateRulesAlert(
     return { symbol: h.symbol, quantity: h.quantity, avgPrice: h.avgPrice, price: snap?.price ?? null, week52High: snap?.week52High ?? null };
   });
   const { hits, keptKeys } = evaluatePortfolioRules(alert.params as PortfolioRulesParams, rows, alert.sentKeys ?? []);
-  await applyAlertTransition(alert.id, { sentKeys: [...keptKeys], lastEvaluatedAt: now, updatedAt: now });
-  if (hits.length === 0) return 0;
-
-  const channels = await resolveChannels(alert.userId);
   const single = hits.length === 1 ? hits[0] : null;
-  await deliverNotification(
-    alert.userId,
-    {
-      kind: 'alert',
-      title: single ? single.line.replace(/\.$/, '') : `${hits.length} of your portfolio rules were crossed`,
-      body: hits.map((hit) => hit.line).join('\n'),
-      href: single ? `/stock/${single.symbol}` : '/portfolio',
-      meta: { alertId: alert.id, alertType: alert.type, symbols: hits.map((hit) => hit.symbol), source: alert.source },
-    },
-    channels
-  );
-  return 1;
+  const payload: NotificationPayload = {
+    kind: 'alert',
+    title: single ? single.line.replace(/\.$/, '') : `${hits.length} of your portfolio rules were crossed`,
+    body: hits.map((hit) => hit.line).join('\n'),
+    href: single ? `/stock/${single.symbol}` : '/portfolio',
+    meta: { alertId: alert.id, alertType: alert.type, symbols: hits.map((hit) => hit.symbol), source: alert.source },
+  };
+  return commit(alert, { sentKeys: [...keptKeys], lastEvaluatedAt: now, updatedAt: now }, hits.length > 0 ? [payload] : []);
 }
 
 function buildIpoWatchPayload(hit: IpoWatchHit): NotificationPayload {
@@ -386,14 +381,14 @@ async function evaluateTrailingStopAlert(
   alert: Alert,
   quoteBySymbol: QuoteBySymbol,
   now: Date,
-  summary: EvaluateSummary
+  summary: EvaluateSummary,
+  commit: Commit
 ): Promise<number> {
   const quote = alert.symbol ? quoteBySymbol.get(alert.symbol.toUpperCase()) : undefined;
   const snap = quote ? snapshotFromQuote(quote) : null;
   if (!snap) {
     summary.skippedNoData += 1;
-    await applyAlertTransition(alert.id, { lastEvaluatedAt: now, updatedAt: now });
-    return 0;
+    return commit(alert, { lastEvaluatedAt: now, updatedAt: now });
   }
 
   const { result, peakPrice } = evaluateTrailingStop(
@@ -402,15 +397,9 @@ async function evaluateTrailingStopAlert(
     alert.peakPrice
   );
   const { notify, patch } = decideAlertTransition(alert, result, now);
-  patch.peakPrice = peakPrice;
-  await applyAlertTransition(alert.id, patch);
-
-  if (!notify) return 0;
   // The stored peak is the one the stop was judged against.
-  const payload = await withEmailData(buildPayload(alert, result), { ...alert, peakPrice }, result, quoteBySymbol, now);
-  const channels = await resolveChannels(alert.userId);
-  await deliverNotification(alert.userId, payload, channels);
-  return 1;
+  const payloads = notify ? [await withEmailData(buildPayload(alert, result), { ...alert, peakPrice }, result, quoteBySymbol, now)] : [];
+  return commit(alert, { ...patch, peakPrice }, payloads);
 }
 
 /** `cumulative_drawdown` needs its own branch because it evaluates against
@@ -421,7 +410,8 @@ async function evaluateCumulativeDrawdownAlert(
   quoteBySymbol: QuoteBySymbol,
   drawdownHistoryBySymbol: Map<string, PricePointOut[] | null>,
   now: Date,
-  summary: EvaluateSummary
+  summary: EvaluateSummary,
+  commit: Commit
 ): Promise<number> {
   const sym = alert.symbol?.toUpperCase();
   const quote = sym ? quoteBySymbol.get(sym) : undefined;
@@ -436,13 +426,8 @@ async function evaluateCumulativeDrawdownAlert(
   if (result === null) summary.skippedNoData += 1;
 
   const { notify, patch } = decideAlertTransition(alert, result, now);
-  await applyAlertTransition(alert.id, patch);
-
-  if (!notify || !result) return 0;
-  const payload = await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now);
-  const channels = await resolveChannels(alert.userId);
-  await deliverNotification(alert.userId, payload, channels);
-  return 1;
+  const payloads = notify && result ? [await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now)] : [];
+  return commit(alert, patch, payloads);
 }
 
 function evaluateOne(
@@ -460,7 +445,7 @@ function evaluateOne(
       const metrics = computeHoldingMetrics(held, prices);
       return metrics ? evaluatePortfolioPnl(params, metrics) : null;
     }
-    const metrics = computePortfolioMetrics(holds, prices);
+    const metrics = computePortfolioMetrics(holds, prices, { requireAll: params.metric !== 'unrealized_pnl_pct' });
     return metrics ? evaluatePortfolioPnl(params, metrics) : null;
   }
 

@@ -3,7 +3,17 @@ import type { AlertType } from './types';
 
 // Wire-shape validation for the /api/alerts routes (ADR 0014 §5, §6).
 
-const symbolSchema = z.string().trim().min(1).max(20).toUpperCase();
+// The ticker characters of lib/stock/ticker.ts, plus what index names need: a leading ^ and single spaces.
+const SYMBOL_PATTERN = /^\^?[A-Za-z0-9&._-]+( [A-Za-z0-9&._-]+)*$/;
+const symbolSchema = z.string().trim().min(1).max(20).regex(SYMBOL_PATTERN, 'Enter a valid symbol.').toUpperCase();
+
+/** One line naming the first bad field, for a route's `error`. */
+export function validationMessage(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return 'Invalid request.';
+  const field = issue.path.join('.');
+  return field ? `${field}: ${issue.message}` : issue.message;
+}
 
 export const priceThresholdParamsSchema = z.object({
   direction: z.enum(['above', 'below']),
