@@ -63,6 +63,7 @@ export function HeroPortfolioCard({ totalValue, invested, investedPriced, todayC
       ) : (
         <p className={styles.empty}>Not enough price history yet for this range.</p>
       )}
+      {series.v.length > 1 ? <p className={styles.gapNote}>Past values use what you hold today, not your transaction history.</p> : null}
       {gapNote ? <p className={styles.gapNote}>{gapNote}</p> : null}
     </section>
   );
