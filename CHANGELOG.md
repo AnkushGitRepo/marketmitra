@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On phones, the screener's Filters button is no longer hidden behind the bottom navigation, the selected board pill has its text centred, and the "Add a free AI key" link no longer spreads out its sentence. (#785)
 - Menus, tabs and provider choices now work with the arrow, Home, End and Escape keys. (#722)
 - Buttons, tabs and fields are now at least 44px tall on touch screens.
 - Confirmation dialogs name the action in progress instead of always saying Deleting.
