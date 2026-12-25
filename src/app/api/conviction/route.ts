@@ -7,7 +7,7 @@ import { convictionInputSchema, MAX_ENTRIES_PER_USER } from '@/lib/conviction/sc
 import { listEntries, upsertEntry } from '@/lib/conviction/store';
 
 export async function GET() {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   try {
     return NextResponse.json({ success: true, data: await listEntries(userId), error: null });

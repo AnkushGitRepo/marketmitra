@@ -5,7 +5,7 @@ import { MAX_ALERTS_PER_USER, countAlerts, createAlert, listAlerts, upsertIpoWat
 import type { AlertParams, IpoWatchParams, PortfolioRulesParams } from '@/lib/alerts/types';
 
 export async function GET() {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) {
     return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   }

@@ -6,11 +6,8 @@ import {
   expiryFor,
   generateToken,
   hashToken,
-  isPatBlockedPath,
   isUsable,
   parseBearer,
-  scopeAllows,
-  scopeOf,
 } from './pat';
 
 const bytes = (n: number) => Uint8Array.from({ length: 32 }, (_, i) => (i * 7 + n) % 256);
@@ -29,20 +26,12 @@ describe('generateToken', () => {
   });
 });
 
-describe('hashToken / scopeOf', () => {
+describe('hashToken', () => {
   it('is a stable 64-char hex sha256 and never contains the token', () => {
     const t = generateToken('read', bytes(3));
     expect(hashToken(t)).toMatch(/^[0-9a-f]{64}$/);
     expect(hashToken(t)).toBe(hashToken(t));
     expect(hashToken(t)).not.toContain(t.slice(9, 20));
-  });
-  it('reads scope from the prefix, and flipping it changes the hash (so it cannot be forged)', () => {
-    const t = generateToken('read', bytes(4));
-    expect(scopeOf(t)).toBe('read');
-    const forged = t.replace('mm_pat_r_', 'mm_pat_w_');
-    expect(scopeOf(forged)).toBe('write');
-    expect(hashToken(forged)).not.toBe(hashToken(t));
-    expect(scopeOf('Bearer nope')).toBeNull();
   });
 });
 
@@ -57,44 +46,6 @@ describe('parseBearer', () => {
     expect(parseBearer(`Basic ${t}`)).toBeNull();
     expect(parseBearer('Bearer eyJhbGciOi.clerk.jwt')).toBeNull();
     expect(parseBearer(`Bearer ${t} extra`)).toBeNull();
-  });
-});
-
-describe('scopeAllows', () => {
-  it('read allows only safe methods; write allows everything', () => {
-    for (const m of ['GET', 'HEAD', 'OPTIONS']) expect(scopeAllows('read', m)).toBe(true);
-    for (const m of ['POST', 'PUT', 'PATCH', 'DELETE']) expect(scopeAllows('read', m)).toBe(false);
-    for (const m of ['GET', 'POST', 'DELETE']) expect(scopeAllows('write', m)).toBe(true);
-  });
-});
-
-describe('isPatBlockedPath', () => {
-  it('blocks token management, settings/keys, cron, advisor and system logs', () => {
-    for (const p of ['/api/settings', '/api/settings/tokens', '/api/settings/ai', '/api/settings/export', '/api/cron/evaluate-alerts', '/api/advisor/plan', '/api/system/logs'])
-      expect(isPatBlockedPath(p), p).toBe(true);
-  });
-  it('blocks the cache-clearing route and its case, slash and encoding variants (#523)', () => {
-    for (const p of ['/api/system/revalidate', '/API/system/Revalidate', '/api/system//revalidate/', '/api/system/%72evalidate'])
-      expect(isPatBlockedPath(p), p).toBe(true);
-  });
-  it('blocks every operator route under /api/system, so an admin token cannot send email or read users', () => {
-    for (const p of ['/api/system/users', '/api/system/costs', '/api/system/emails/test', '/api/system/emails/status'])
-      expect(isPatBlockedPath(p), p).toBe(true);
-  });
-  it('allows the data API and does not match on string prefixes alone', () => {
-    for (const p of ['/api/watchlists', '/api/holdings', '/api/stock/TCS', '/api/alerts/abc', '/api/settingsx', '/api/systemx', '/api/status'])
-      expect(isPatBlockedPath(p), p).toBe(false);
-  });
-});
-
-describe('path normalisation (cannot be used to dodge the blocklist)', () => {
-  it('blocks case, double-slash, trailing-slash and percent-encoded variants', () => {
-    for (const p of ['/API/settings', '/api//settings/tokens', '/api/settings/', '/api/%73ettings/tokens', '/api/%63ron/x', '/api/Settings', '/api/settings%2Ftokens'])
-      expect(isPatBlockedPath(p), p).toBe(true);
-  });
-  it('treats an undecodable or double-encoded path as blocked', () => {
-    expect(isPatBlockedPath('/api/%E0%A4%A')).toBe(true);
-    expect(isPatBlockedPath('/api/%2573ettings')).toBe(true);
   });
 });
 
@@ -115,27 +66,31 @@ describe('expiryFor / isUsable', () => {
 });
 
 describe('createTokenSchema', () => {
-  it('accepts a named token and defaults', () => {
-    expect(createTokenSchema.parse({ name: ' cron ', scope: 'read' })).toEqual({ name: 'cron', scope: 'read', expiry: '90d' });
+  it('accepts a named token and defaults to read', () => {
+    expect(createTokenSchema.parse({ name: ' cron ' })).toEqual({ name: 'cron', scope: 'read', expiry: '90d' });
+    expect(createTokenSchema.parse({ name: 'cron', scope: 'read' }).scope).toBe('read');
+  });
+  it('no longer issues write tokens', () => {
+    expect(createTokenSchema.safeParse({ name: 'x', scope: 'write' }).success).toBe(false);
   });
   it('rejects empty names, unknown scopes and unknown expiry', () => {
-    expect(createTokenSchema.safeParse({ name: '', scope: 'read' }).success).toBe(false);
+    expect(createTokenSchema.safeParse({ name: '' }).success).toBe(false);
     expect(createTokenSchema.safeParse({ name: 'x', scope: 'admin' }).success).toBe(false);
-    expect(createTokenSchema.safeParse({ name: 'x', scope: 'read', expiry: '1d' }).success).toBe(false);
+    expect(createTokenSchema.safeParse({ name: 'x', expiry: '1d' }).success).toBe(false);
   });
   it('caps active tokens at 10', () => expect(MAX_ACTIVE_TOKENS).toBe(10));
 });
 
 describe('checkPatRequest (proxy pre-check, no database)', () => {
   const read = generateToken('read', bytes(6));
-  const write = generateToken('write', bytes(7));
+  const oldWrite = generateToken('write', bytes(7));
   const req = (method: string, path: string, authorization: string | null) => ({ method, path, authorization });
 
   it('passes through requests with no PAT', () => {
     expect(checkPatRequest(req('GET', '/api/holdings', null)).kind).toBe('none');
-    expect(checkPatRequest(req('GET', '/api/holdings', 'Bearer other.jwt')).kind).toBe('none');
+    expect(checkPatRequest(req('POST', '/api/ai/chat', 'Bearer other.jwt')).kind).toBe('none');
   });
-  it('allows a read token on GET and keys rate limiting by token hash, not by the token', () => {
+  it('allows a token on a listed read and keys rate limiting by token hash, not by the token', () => {
     const d = checkPatRequest(req('GET', '/api/holdings', `Bearer ${read}`));
     expect(d.kind).toBe('allow');
     if (d.kind === 'allow') {
@@ -143,24 +98,19 @@ describe('checkPatRequest (proxy pre-check, no database)', () => {
       expect(d.rateKey).not.toContain(read.slice(9, 20));
     }
   });
-  it('denies a read token on writes with 403', () => {
-    const d = checkPatRequest(req('POST', '/api/watchlists', `Bearer ${read}`));
-    expect(d).toMatchObject({ kind: 'deny', status: 403 });
+  it('treats an existing write token exactly like a read token', () => {
+    expect(checkPatRequest(req('GET', '/api/holdings', `Bearer ${oldWrite}`)).kind).toBe('allow');
+    expect(checkPatRequest(req('POST', '/api/holdings', `Bearer ${oldWrite}`))).toMatchObject({ kind: 'deny', status: 403 });
   });
-  it('lets a write token write', () => {
-    expect(checkPatRequest(req('POST', '/api/watchlists', `Bearer ${write}`)).kind).toBe('allow');
+  it('denies every write with 403', () => {
+    expect(checkPatRequest(req('POST', '/api/watchlists', `Bearer ${read}`))).toMatchObject({ kind: 'deny', status: 403 });
   });
-  it('denies an encoded blocked path through the full gate', () => {
-    expect(checkPatRequest(req('GET', '/api/%73ettings/tokens', `Bearer ${write}`))).toMatchObject({ kind: 'deny', status: 403 });
-    // Routing is case-sensitive, so a differently-cased prefix is not an API path and is refused.
-    expect(checkPatRequest(req('GET', '/API/holdings', `Bearer ${read}`)).kind).toBe('deny');
+  it('denies AI, chat, MCP, settings and unknown routes', () => {
+    for (const p of ['/api/ai/chat', '/api/mitra/conversations', '/api/mcp', '/api/settings/tokens', '/api/%73ettings/tokens', '/api/new-route'])
+      expect(checkPatRequest(req('GET', p, `Bearer ${oldWrite}`)), p).toMatchObject({ kind: 'deny', status: 403 });
   });
   it('denies tokens on non-API paths such as pages', () => {
     expect(checkPatRequest(req('GET', '/settings', `Bearer ${read}`))).toMatchObject({ kind: 'deny', status: 403 });
     expect(checkPatRequest(req('GET', '/api', `Bearer ${read}`))).toMatchObject({ kind: 'deny', status: 403 });
-  });
-  it('denies blocked paths for any token, including token management', () => {
-    expect(checkPatRequest(req('GET', '/api/settings/tokens', `Bearer ${write}`))).toMatchObject({ kind: 'deny', status: 403 });
-    expect(checkPatRequest(req('GET', '/api/cron/evaluate-alerts', `Bearer ${read}`))).toMatchObject({ kind: 'deny', status: 403 });
   });
 });

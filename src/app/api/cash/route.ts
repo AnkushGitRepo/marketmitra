@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 const fail = (error: string, status: number) => NextResponse.json({ success: false, data: null, error }, { status });
 
 export async function GET() {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return fail('Not authenticated', 401);
   try {
     return NextResponse.json({ success: true, data: await listCash(userId), error: null });

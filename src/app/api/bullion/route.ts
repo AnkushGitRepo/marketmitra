@@ -11,7 +11,7 @@ const fail = (error: string, status: number) => NextResponse.json({ success: fal
 
 /** The user's physical metals, valued at the estimated Indian price (ADR 0086, 0087). Values are null when no price is available. */
 export async function GET() {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return fail('Not authenticated', 401);
   try {
     const [entries, commodities] = await Promise.all([listBullion(userId), getCommodities().catch(() => null)]);

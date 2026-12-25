@@ -20,7 +20,7 @@ Status of the parts covered here:
 | Route protection (proxy) | Built. Page list and API default tier are enforced in `src/proxy.ts`. |
 | Rate limiting (Upstash) | Built. A no-op when no Upstash REST credentials are set. |
 | CSRF (cross-site write check) | Built. Runs in both modes. |
-| Personal access tokens | Built (hosted only). Create, list and revoke in the API; the Settings UI was not read for this page. |
+| Personal access tokens | Built (hosted only). Read-only, on a listed set of routes (ADR 0119). Create, list and revoke in the API. |
 | Admin gating (`ADMIN_USER_IDS`) | Built. Closed by default on hosted. |
 | Self-host Host allow list (DNS rebinding) | Built (#764, [ADR 0117](../decisions/0117-self-host-host-allow-list.md)). Self-host only, and not on Vercel. |
 | Paused account, API writes and AI routes | Built (#771, [ADR 0120](../decisions/0120-paused-accounts-cannot-write-or-use-ai.md)). Hosted only, enforced in the proxy. |
@@ -59,9 +59,9 @@ Non-goals (as implemented today):
 
 **Switch accounts (Settings).** Settings > Account & security uses the pure helpers in `src/lib/auth/accounts.ts`. They list only active Clerk sessions, put the current account first, and report whether Clerk's `singleSessionMode` is on, off or unknown. The React card that calls Clerk was not read for this page.
 
-**Create a personal access token.** In hosted mode, the user opens Settings and creates a token with a name, a scope (`read` or `write`) and an expiry (`never`, `30d`, `90d` or `365d`, default `90d`). The browser calls `POST /api/settings/tokens`. The plaintext is shown once in the response. The user copies it into a script. The bearer header on the openapi scheme says the token is created under Settings > Account > API access tokens. That wording was not checked against the UI component.
+**Create a personal access token.** In hosted mode, the user opens Settings and creates a token with a name and an expiry (`never`, `30d`, `90d` or `365d`, default `90d`). Every token is read-only. The browser calls `POST /api/settings/tokens`. The plaintext is shown once in the response. The user copies it into a script.
 
-**Use a token.** A script sends `Authorization: Bearer mm_pat_r_...` (or `mm_pat_w_...`) to a data endpoint such as `GET /api/holdings`. The proxy checks scope and path without a database call. The route resolves the owner through `getCurrentUserId()`. Section 4 shows the request path.
+**Use a token.** A script sends `Authorization: Bearer mm_pat_r_...` to a listed data route such as `GET /api/holdings`. The proxy checks the method and path without a database call. The handler resolves the owner through `getCurrentUserId({ allowPat: true })`. Section 4 shows the request path.
 
 **Revoke a token.** The user clicks revoke in Settings. The browser calls `DELETE /api/settings/tokens/{id}`. The token stops working on the next request, because revocation is a field update checked on every lookup.
 
@@ -175,7 +175,7 @@ sequenceDiagram
     P-->>H: "NextResponse.next (no auth, no limit)"
   else "hosted"
     P->>PG: "checkPatRequest (no database)"
-    alt "bearer mm_pat_ on a blocked path, non-API path, or write with read token"
+    alt "bearer mm_pat_ and not GET or HEAD on a listed route"
       P-->>C: "403 with a fixed message"
     end
     alt "default tier and not exempt"
@@ -204,8 +204,8 @@ sequenceDiagram
       P-->>H: "pass through"
     end
   end
-  H->>GU: "getCurrentUserId(allowPat)"
-  alt "bearer mm_pat_ and allowPat not false"
+  H->>GU: "getCurrentUserId(allowPat, default false)"
+  alt "bearer mm_pat_ and the handler passes allowPat true"
     GU->>DB: "resolveToken (hash lookup, best effort lastUsedAt)"
     GU->>GU: "isUserPaused check"
     GU-->>H: "owner id, or null when unknown, revoked, expired or paused"
@@ -251,7 +251,7 @@ sequenceDiagram
   S->>DB: "findOne by hash"
   S->>S: "isUsable: not revoked and not expired"
   S->>DB: "update lastUsedAt at most every 5 minutes (errors ignored)"
-  S-->>G: "owner id and scope"
+  S-->>G: "owner id"
   G-->>X: "owner id, or null (401 in the route)"
   U->>R: "DELETE /api/settings/tokens/{id}"
   R->>S: "revokeToken(userId, id)"
@@ -289,13 +289,13 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | Public pages | `/`, `/privacy`, `/terms`, `/status`, `/changelog`, `/unsubscribe`, `/sign-in`, `/sign-up` (hosted) | Open | Not applicable | Not in the proxy matcher, so no Clerk middleware. Sign-in and sign-up redirect to `/dashboard` when self-hosted. |
 | Protected pages | `/dashboard`, `/portfolio`, `/markets`, `/screener`, `/funds`, `/ipos`, `/news`, `/research`, `/agents`, `/notes`, `/alerts`, `/mitra`, `/mitra-activity`, `/advisor`, `/settings`, `/system`, `/stock`, `/index`, `/api-docs`, `/onboarding` | Clerk `auth.protect()` (redirect to sign-in) | Not applicable | `isProtectedRoute` in `src/proxy.ts`. A test in `src/lib/routes.test.ts` checks that every `(app)` folder is registered. |
-| Data API | `/api/*` except the exempt list below | Clerk session cookie | Bearer PAT, scope and path rules below | Handler calls `getCurrentUserId()`. No `auth.protect()` for API paths. Unknown caller gets 401 from the handler. A paused account gets 423 on writes from the proxy (#771); reads stay open. |
+| Data API | `/api/*` except the exempt list below | Clerk session cookie | `GET`/`HEAD` on the listed routes only (section 5.2) | Handler calls `getCurrentUserId()`. No `auth.protect()` for API paths. Unknown caller gets 401 from the handler. A paused account gets 423 on writes from the proxy (#771); reads stay open. |
 | MCP | `/api/mcp*` | Not used | Not used | Anonymous and public by design. Exempt from the default tier and from CSRF. Uses the `mcp` tier. |
-| Insights and AI | `/api/insights*`, `/api/ai*` | Clerk session | Bearer PAT | Exempt from the default tier. Use the `ai` tier inside the handler (section 5.3). Refused with 423 for a paused account, whatever the method (#771). |
-| Cron | `/api/cron*` | Not used | Refused by the proxy | Bearer `CRON_SECRET` via `authorizeCron` (section 5.4). |
-| Settings and token management | `/api/settings/*` | Clerk session | Refused (`/api/settings` is blocked for tokens) | Token routes also pass `allowPat: false`, so they stay closed even if the proxy rule changes. |
-| Operator | everything under `/api/system` (logs, revalidate, users, costs, emails) | Admin only | Refused (since #664; before, only logs and revalidate were blocked) | The whole tree is in `BLOCKED`. Admin check in each handler (confirmed for `emails/test`). |
-| Advisor | `/api/advisor*` | Clerk session | Refused | Blocked for tokens. Mitra Advisor is local-only by ADR 0035 and admin-only on hosted by ADR 0070. |
+| Insights and AI | `/api/insights*`, `/api/ai*` | Clerk session | Refused (403) | Exempt from the default tier. Use the `ai` tier inside the handler (section 5.3). Refused with 423 for a paused account, whatever the method (#771). |
+| Cron | `/api/cron*` | Not used | Refused by the proxy (not listed) | Bearer `CRON_SECRET` via `authorizeCron` (section 5.4). |
+| Settings and token management | `/api/settings/*` | Clerk session | Refused (not listed) | A handler refuses a token unless it opts in, so these stay closed even if the proxy rule changes. |
+| Operator | everything under `/api/system` (logs, revalidate, users, costs, emails) | Admin only | Refused (not listed) | Admin check in each handler. |
+| Advisor | `/api/advisor*` | Clerk session | Refused (not listed) | Mitra Advisor is local-only by ADR 0035 and admin-only on hosted by ADR 0070. |
 
 Exempt from the default `/api/*` rate limit, by the proxy's `isRateLimitExempt` list: `/api/mcp`, `/api/insights`, `/api/ai`, `/api/cron`. A well-formed PAT on those routes still gets the IP pre-guard at the signed-in budget before any database lookup (#775).
 
@@ -303,16 +303,16 @@ Exempt from the default `/api/*` rate limit, by the proxy's `isRateLimitExempt` 
 
 | Rule | Value | Source |
 | --- | --- | --- |
-| Format | `mm_pat_<r or w>_<43 base64url characters>` (32 random bytes). The scope letter is inside the token. | `TOKEN_PREFIX`, `TOKEN_RE`, `generateToken` in `src/lib/tokens/pat.ts` |
+| Format | `mm_pat_r_<43 base64url characters>` (32 random bytes). Tokens made before ADR 0119 may carry `w`; they behave the same. | `TOKEN_PREFIX`, `TOKEN_RE`, `generateToken` in `src/lib/tokens/pat.ts` |
 | Storage | SHA-256 hex hash only. The first 13 characters are kept as a display `prefix`. | `hashToken`, `PREFIX_LENGTH` in `src/lib/tokens/store.ts` |
-| Scopes | `read`: GET, HEAD, OPTIONS. `write`: all methods. | `scopeAllows` |
+| Scope | Read only. `write` is refused at creation (422). | `createTokenSchema` |
 | Expiry | `never`, `30d`, `90d` or `365d`. Default `90d` when omitted. | `createTokenSchema` |
 | Active cap | 10 per user, counted with `countDocuments` (revoked and expired tokens do not count). Re-checked after insert. | `MAX_ACTIVE_TOKENS`, `createToken` |
 | Name | 1 to 60 characters after trimming. | `createTokenSchema` |
 | Revocation | Immediate. Owner only. | `revokeToken` |
-| Where a token is refused | Not `/api/*` paths (403). Blocked paths (403). Write methods with a read token (403). Malformed or unknown token (401 from the route, never a browser fallback). Revoked or expired token (401). Owner paused (401, from `getCurrentUserId`, not the 423 of the proxy). | `checkPatRequest`, `getCurrentUserId` |
-| Routes that never accept a token | Everything under `/api/settings`, `/api/cron`, `/api/advisor`, `/api/system`. Not blocked, and so default-allow: `/api/mitra/*`, `/api/ai/chat`, `/api/notifications` (policy decision tracked in [#665](https://github.com/AnkushGitRepo/marketmitra/issues/665)). | `BLOCKED` in `src/lib/tokens/pat.ts` |
-| Blocked-path matching | Path is decoded once, lower-cased, slashes collapsed, trailing slash removed. Double-encoded paths are refused. Unreadable paths are treated as blocked. | `normalizePath`, `isPatBlockedPath` |
+| Where a token is refused | Anything but `GET`/`HEAD` on a listed route, non-`/api` paths included (403). Malformed or unknown token (401 from the route, never a browser fallback). Revoked or expired token (401). Owner paused (401, from `getCurrentUserId`, not the 423 of the proxy). | `checkPatRequest`, `getCurrentUserId` |
+| Routes that accept a token | Holdings, watchlists, wishlists, alerts, notes, notifications, tax, cash, bullion, journal, conviction, what-if scenarios, and the public stock, screener, fund, news, market and status routes. Full table in [ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md). | `PAT_SESSION_ROUTES`, `PAT_PUBLIC_ROUTES` in `src/lib/tokens/patPolicy.ts` |
+| Path matching | The raw path, split on `/`. Nothing is decoded, lower-cased or collapsed, so an unusual spelling matches nothing and is refused. A trailing slash is allowed; dot segments are not. | `isPatReadRoute` |
 | `lastUsedAt` | Written at most every 5 minutes. A failed write is ignored. | `LAST_USED_REFRESH_MS` |
 
 ### 5.3 Rate-limit tiers
@@ -371,7 +371,7 @@ Response envelope: `{ success, data }` on success and `{ success: false, error }
 
 Authentication endpoints: MarketMitra exposes none of its own. Sign-in, sign-up, sessions and the Clerk proxy path `/__clerk/*` (in the proxy matcher) belong to Clerk. The app pages `/sign-in` and `/sign-up` are UI only.
 
-Bearer scheme: the openapi `bearerAuth` scheme (`mm_pat_r_…` or `mm_pat_w_…`) is attached to about 100 data operations. The openapi scheme text says tokens are rejected on `/api/settings`, `/api/cron`, `/api/advisor` and `/api/system`. Two operations, `GET` and `POST /api/cron/advisor-review`, list `bearerAuth` alone. That contradicts the rule above: the real credential is `CRON_SECRET` (tracked in [#666](https://github.com/AnkushGitRepo/marketmitra/issues/666)).
+Bearer scheme: the openapi `bearerAuth` scheme (`mm_pat_r_…`) is attached only to the `GET` operations on the owner's data that a token can read ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)); a test keeps the two in step.
 
 ## 7. Data model
 
@@ -445,7 +445,7 @@ Changing any of these needs a redeploy. Values for hosted deployments are set in
 - Unknown bearer tokens are rejected with 401 and never fall back to a Clerk session. A PAT on a page path is refused.
 - Token plaintext is shown once. Only the SHA-256 hash is stored. The hash is never returned by any route. Logs record the token id and scope, never the secret (`createToken`, `revokeToken` log calls).
 - Tokens are 256-bit random values. The hash is fast on purpose, because there is nothing to brute-force (ADR 0053).
-- The proxy's token check needs no database, so random strings cannot cost a lookup on default-tier routes (section 5.3). See section 12 for routes that do not have this protection.
+- The proxy's token check needs no database, and it refuses every route that is not listed, so a random string cannot cost a lookup on the AI or MCP routes.
 - Token management is reachable only from a browser session. A stolen token cannot create or list tokens.
 - Constant-time comparison for `CRON_SECRET` (`bearerMatches`, `secretsEqual`), with both sides hashed first so length does not leak.
 - Cron routes fail closed: no secret means 503, and the comment says there is no development bypass.
@@ -480,8 +480,8 @@ Changing any of these needs a redeploy. Values for hosted deployments are set in
 
 Open questions (not resolved from the code read):
 
-1. **Unthrottled token lookups on exempt routes.** Fixed in #775: the proxy now applies the IP pre-guard to a well-formed token on `/api/ai*`, `/api/insights*` and `/api/mcp*` as well (`src/proxy.ts`, `proxyTokenGuard.test.ts`).
-2. **OpenAPI conflict.** `bearerAuth` is listed on `GET` and `POST /api/cron/advisor-review`, but `/api/cron` is blocked for tokens. Either the spec or the `BLOCKED` list is wrong.
+1. **Unthrottled token lookups on exempt routes.** Closed by ADR 0119: the proxy refuses a token on those routes before any lookup.
+2. **OpenAPI conflict.** Closed: `/api/cron/advisor-review` is now labelled `cronBearer`.
 3. **Admin check on `POST /api/system/emails/test`.** Confirmed in the review: the handler returns 403 for a non-admin.
 4. **Root layout.** ADR 0010 says `src/app/layout.tsx` mounts `ClerkProvider`. This page did not read the root layout. The current code mounts `HostedClerkProvider` in the (app), sign-in and sign-up layouts.
 5. **Clerk session check on API.** The proxy calls `auth()` on default-tier API requests but does not enforce it. Handlers do. Since #664 `src/app/api/apiGuard.test.ts` fails when a route file has no guard and is not in its short public list.
@@ -518,7 +518,7 @@ Tests next to the code (names read from the files; all are unit tests, none run 
 Gaps (from the file list):
 
 - `src/proxy.ts` has partial behavioural tests since #775 (`proxyTokenGuard.test.ts`, `proxyPaused.test.ts`, `proxyHost.test.ts`). No single test covers the whole order of CSRF, PAT, rate limit, paused check and Clerk wiring. `routes.test.ts` covers only the matcher list.
-- `apiGuard.test.ts` (#664) checks that every API route has a guard; no test checks every route in `BLOCKED` end to end. `deploymentGuard.test.ts` covers the build guard.
+- `apiGuard.test.ts` (#664) checks that every API route has a guard. `patPolicy.test.ts` checks every documented operation against the token list and that only the listed `GET` handlers opt in. `deploymentGuard.test.ts` covers the build guard.
 - No test for `HostedClerkProvider`, the sign-in and sign-up pages, or the `(app)` layout gate.
 - No test that `public/openapi.json` token paths match the route handlers. The openapi test (if any) was not read.
 - No end-to-end test (Playwright) of sign-in or token use. The project rules require E2E for critical flows.
@@ -526,7 +526,7 @@ Gaps (from the file list):
 
 ## 14. Related ADRs and archive
 
-- ADRs: [0005](../decisions/0005-clerk-auth.md), [0010](../decisions/0010-deployment-mode-gate.md), [0019](../decisions/0019-phase-9-api-surface-mcp-rate-limiting.md), [0032](../decisions/0032-security-hardening-pass.md), [0053](../decisions/0053-personal-access-tokens.md), [0070](../decisions/0070-admin-users-get-unrestricted-and-advisor-on-hosted.md), [0035](../decisions/0035-mitra-advisor.md), [0054](../decisions/0054-unrestricted-mitra-local-only.md).
+- ADRs: [0005](../decisions/0005-clerk-auth.md), [0010](../decisions/0010-deployment-mode-gate.md), [0019](../decisions/0019-phase-9-api-surface-mcp-rate-limiting.md), [0032](../decisions/0032-security-hardening-pass.md), [0053](../decisions/0053-personal-access-tokens.md), [0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md), [0070](../decisions/0070-admin-users-get-unrestricted-and-advisor-on-hosted.md), [0035](../decisions/0035-mitra-advisor.md), [0054](../decisions/0054-unrestricted-mitra-local-only.md).
 - ADR conflicts with code (code is treated as the truth here):
   - ADR 0010 names `DEPLOYMENT_MODE`. The code and `AGENTS.md` use `NEXT_PUBLIC_DEPLOYMENT_MODE`.
   - ADR 0010 says `src/app/layout.tsx` mounts `ClerkProvider` and that `/dashboard` is middleware-protected. The code uses `HostedClerkProvider` in nested layouts and `src/proxy.ts` protects a list of routes.
@@ -572,3 +572,5 @@ Rejected outright: none. Two security checks found nothing: no IDOR (every token
 - Follow-ups: #665 to #672.
 - Later fixes on this page (not in the table above): #764 (finding 6), #771 (paused browser session), #775 (exempt-route token pre-guard and IPv6 /64 keys, open question 1 above). Tests for these were run by the authors; this page did not re-run them.
 - To confirm after the maintainer deploys (not verified yet): the next production build still succeeds with `NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` (the new guard reads it); a read or write token now gets 403 on `/api/system/users`; the carousel Pause button and reduced-motion behaviour on `/sign-in`; and a System-log warning appears only if the rate-limit store fails. From #764 and #771: a self-host opened under an unlisted name gets 403 until `SELF_HOST_ALLOWED_HOSTS` lists it, and a paused account's Settings page still shows the gate with writes refused.
+
+**Update, 2026-12-25 (#665):** row 3 is fixed. Token access is now a listed set of read routes, enforced in the proxy and in `getCurrentUserId` ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). Not checked against production.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryLabel, lastUsedLabel, scopeLabel } from './display';
+import { expiryLabel, lastUsedLabel } from './display';
 
 const NOW = new Date('2026-11-11T00:00:00.000Z');
 
@@ -19,12 +19,5 @@ describe('lastUsedLabel', () => {
   it('handles never used and a date', () => {
     expect(lastUsedLabel(null)).toBe('Never used');
     expect(lastUsedLabel(new Date('2026-11-10T08:30:00Z'))).toBe('Last used 2026-11-10');
-  });
-});
-
-describe('scopeLabel', () => {
-  it('explains the scopes in plain words', () => {
-    expect(scopeLabel('read')).toBe('Read only');
-    expect(scopeLabel('write')).toBe('Read & write');
   });
 });

@@ -417,7 +417,7 @@ The thresholds are described in code as a starting point, not tuned on labelled 
 
 ## 6. API reference
 
-Checked against `public/openapi.json`. Auth is a Clerk session cookie or a personal access token (`cookieAuth` or
+Checked against `public/openapi.json`. Auth is a Clerk session cookie. A personal access token can only `GET` holdings and watchlists here ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
 `bearerAuth` in the spec). Envelopes are `{ success, data, error }` unless stated.
 
 | Method and path | Handler | Rate tier | Body or query | openapi | Notes |
@@ -515,14 +515,14 @@ the code, not environment variables. A change to a rate needs a code change (see
 
 | Topic | Hosted (`NEXT_PUBLIC_DEPLOYMENT_MODE=hosted`) | Self-host (variable unset) |
 | --- | --- | --- |
-| User id for every route | The signed-in Clerk user id, or the owner of a valid personal access token | `'local'` |
+| User id for every route | The signed-in Clerk user id (or a token's owner on the listed reads) | `'local'` |
 | Import AI key | Only the user's own stored key. No deployment fallback (`getUserAiConfig` passes `allowEnv: false`) | The user's stored key, then `AI_PROVIDER` and `AI_API_KEY` |
 | Rate limit on routes | Proxy default tier on `/api/*` for every route, plus the `ai` tier on the two import routes | The `ai` tier on the two import routes still runs when Upstash is configured, because `checkRateLimit` in `src/lib/rateLimit.ts` has no mode check. The proxy default tier does not run |
 
 Conflict: the auth page (`docs/features/auth-and-hosted-gate.md`, section 3) says nothing is rate limited in self-host.
 That is true for the proxy default tier. The `ai` tier on the import routes is still applied in self-host whenever the
 Upstash variables are set. The auth page should be checked against this.
-| Personal access tokens | Accepted on these routes, subject to the token scope (GET needs read; POST, PATCH, DELETE and PUT need write) | Token routes report that tokens are not used |
+| Personal access tokens | Read only: `GET` on holdings and watchlists. Imports and every write are refused | Token routes report that tokens are not used |
 | Data | The same collections, keyed by Clerk id | The same collections, keyed by `'local'` |
 | Mitra proposal | Same card and route | Same card and route |
 | Default guardrail alerts | Same | Same |

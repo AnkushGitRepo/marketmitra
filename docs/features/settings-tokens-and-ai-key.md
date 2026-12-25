@@ -5,7 +5,7 @@
 Settings is the signed-in hub at `/settings`. It has five tabs (Account, AI and Models, Preferences, Alerts and Channels, Data and Privacy) and stores the user's own AI provider keys, preferences, notification channels, email and guardrail switches, and the account lifecycle controls. Three things on this surface need special care, and this page covers them:
 
 - **The BYO AI key.** Up to 25 provider keys per user are stored in `userAiKeys`, encrypted with AES-256-GCM under `SETTINGS_ENC_KEY`. A key is validated with a live provider call before it is saved. The browser never receives a stored key back: only a masked preview.
-- **Personal access tokens (ADR 0053).** Hosted only. A token is `mm_pat_<r|w>_<43 chars>`, shown once, stored as a SHA-256 hash, and accepted only on `/api/*` routes outside a fixed deny-list. Settings itself is on that deny-list, so a token can never read or change the key, the tokens, or the account.
+- **Personal access tokens (ADR 0053, 0119).** Hosted only. A token is `mm_pat_r_<43 chars>`, shown once, stored as a SHA-256 hash, and read-only: it can only `GET` a listed set of data routes. Settings is not on the list, so a token can never read or change the key, the tokens, or the account.
 - **Who may use the opt-in unrestricted Mitra mode.** Self-host always. Hosted only for a user id listed in `ADMIN_USER_IDS` (ADR 0070). The check is on the server, against the session id.
 
 Settings pages render on the server with `force-dynamic`. The tabs are client components that call the `/api/settings/*` routes directly. Nothing here calls an external service except the live key checks and model listings (section 8).
@@ -27,7 +27,7 @@ Status of the parts covered here:
 | Key health: active, cooldown, invalid, disabled, with daily request count | Built (`keyVaultLogic.ts` `deriveKeyStatus`). Cooldown is set on provider rate limits (the setter was not traced). |
 | Model picker with live model list and curated fallback | Built (`ModelPicker.tsx`, `/api/settings/ai/models`, `modelList.ts`). |
 | Auto model router across keys | Built (`modelRouter.ts`, `modelRouterLogic.ts`). Its behaviour is not traced in this page. |
-| Personal access tokens: create once, list, revoke, scopes, expiry | Built (hosted only). |
+| Personal access tokens: create once, list, revoke, expiry | Built (hosted only). Read-only. |
 | Token lifetime count and last-used stamp | Built. Last-used is written at most every 5 minutes. |
 | Account activate, deactivate, schedule deletion, delete | Built (`AccountSection.tsx`, `/api/settings/account`). Lifecycle is covered in [auth-and-hosted-gate.md](./auth-and-hosted-gate.md). |
 | Export all data as one JSON download | Built (`/api/settings/export`): every exported registry collection, streamed, 5 per hour (section 5). |
@@ -37,7 +37,7 @@ Status of the parts covered here:
 | Usage note: 30-day model calls on the user's keys | Built (`/api/settings/usage`, `AiUsageNote.tsx`). |
 | Mitra memory and learned habits, shown in Settings | Built as panels (`MemoryPanel.tsx`, `ExperiencePanel.tsx`). They call `/api/mitra/*`, not `/api/settings/*`, and are not covered here. |
 | Key rotation, key versioning, or a re-encryption job | **Built** (#765, [ADR 0118](../decisions/0118-encryption-key-rotation.md)). Ciphertext carries a key id, `SETTINGS_ENC_KEY_PREVIOUS` keeps retired keys readable, and `scripts/reencrypt-secrets.mjs` moves stored values to the current key (dry run unless `--apply`). A value that cannot be read shows **Re-enter key**. |
-| Token scopes narrower than read and write, or per-route token allow-lists | **Not built.** |
+| Per-token route selection | **Not built.** Every token reads the same listed routes (ADR 0119). |
 | Token use shown in the UI beyond last-used | **Not built.** There is no per-token request log. |
 
 ## 2. Goals and non-goals
@@ -53,7 +53,7 @@ Goals (as implemented):
 Non-goals (as implemented today):
 
 - No sharing of keys between users, and no team or organisation keys.
-- No token for the settings API, the cron routes, the advisor or the system routes (`pat.ts:50-56`).
+- No token for anything but the listed read routes (`patPolicy.ts`, ADR 0119).
 - No recovery of a lost token. The plaintext is not stored.
 - No email or SMS confirmation for key changes or token creation.
 - No key import or export. The data export never includes keys (section 9).
@@ -70,7 +70,7 @@ Non-goals (as implemented today):
 
 **Enable unrestricted Mitra.** `AiPanel` shows the switch only when `!hosted || isAdmin` (`SettingsTabs.tsx:96`). Turning it on asks for confirmation. The server refuses it for anyone else (section 10).
 
-**Create a token (hosted).** Data and Account tabs, then the Tokens section. The user gives a name (1 to 60 characters), a scope (`read` or `write`) and an expiry (`never`, `30d`, `90d` (default), `365d`). The response carries the token once. The UI offers Copy and says the token cannot be retrieved later (`TokensSection.tsx:35`). Creation is refused at 10 live tokens (HTTP 409).
+**Create a token (hosted).** Data and Account tabs, then the Tokens section. The user gives a name (1 to 60 characters) and an expiry (`never`, `30d`, `90d` (default), `365d`). The response carries the token once. The UI offers Copy and says the token cannot be retrieved later (`TokensSection.tsx:35`). Creation is refused at 10 live tokens (HTTP 409).
 
 **Revoke a token.** Delete on the token row calls `DELETE /api/settings/tokens/{id}`. The token stops working on the next request. Revoking a token that is already revoked, or belongs to someone else, returns 404.
 
@@ -252,11 +252,11 @@ Personal access token lifecycle. Creation and revocation are browser-session act
 ```mermaid
 flowchart TD
   subgraph Create["Create (browser session, hosted only)"]
-    C1["POST /api/settings/tokens {name, scope, expiry}"]
+    C1["POST /api/settings/tokens {name, expiry}"]
     C2{"getCurrentUserId allowPat false: signed in?"}
     C3{"live tokens under 10?"}
-    C4["randomBytes(32) -> mm_pat_r_ or mm_pat_w_ + base64url"]
-    C5["store {prefix (first 13 chars), SHA-256 hash, scope, expiresAt, revokedAt null}"]
+    C4["randomBytes(32) -> mm_pat_r_ + base64url"]
+    C5["store {prefix (first 13 chars), SHA-256 hash, scope read, expiresAt, revokedAt null}"]
     C6["201: plaintext shown once, never stored"]
     C1 --> C2
     C2 -- no --> E401["401"]
@@ -268,8 +268,7 @@ flowchart TD
   subgraph Use["Use (Authorization: Bearer mm_pat_...)"]
     U1["proxy: parseBearer, shape check"]
     U2{"path starts with /api/ ?"}
-    U3{"path on blocked list? (fails closed on bad encoding)"}
-    U4{"scope allows method? read: GET, HEAD, OPTIONS only"}
+    U3{"GET or HEAD on a listed route? (raw path)"}
     U5["rate limit keyed pat:<hash prefix> after per-IP guard"]
     U6["getCurrentUserId: resolveToken (hash lookup, usable?)"]
     U7{"account paused? (isUserPaused)"}
@@ -277,10 +276,8 @@ flowchart TD
     U1 --> U2
     U2 -- no --> D403a["403 only on /api"]
     U2 -- yes --> U3
-    U3 -- blocked --> D403b["403 not available to tokens"]
-    U3 -- ok --> U4
-    U4 -- no --> D403c["403 read-only token"]
-    U4 -- yes --> U5 --> U6
+    U3 -- no --> D403b["403 not available to tokens"]
+    U3 -- yes --> U5 --> U6
     U6 -- unknown, revoked, expired --> D401["401 (no fall-through to session)"]
     U6 -- live --> U7
     U7 -- paused --> D401
@@ -336,11 +333,11 @@ Saving a new key for an existing row, or clearing the cooldown, clears `lastErro
 
 **Legacy single key.** Before the vault, one key sat on `userSettings`. On first vault read, `ensureMigratedLegacyKey` copies it into `userAiKeys` once with `source: 'legacy_migration'`, then clears the legacy field (`keyVault.ts:66-99`). The migration runs on any vault read, not only on the Settings page.
 
-**Token format and hashing** (`pat.ts`). `mm_pat_` + scope tag (`r` or `w`) + `_` + 43 base64url characters (32 random bytes). The scope tag is part of the string, so it is part of the hash and cannot be changed without changing the hash. The hash is SHA-256 hex. The token list shows the first 13 characters (`mm_pat_r_` plus four more).
+**Token format and hashing** (`pat.ts`). `mm_pat_` + scope tag (`r`; `w` on tokens made before ADR 0119) + `_` + 43 base64url characters (32 random bytes). The scope tag is part of the string, so it is part of the hash and cannot be changed without changing the hash. The hash is SHA-256 hex. The token list shows the first 13 characters (`mm_pat_r_` plus four more).
 
-**Token scopes.** `read` allows GET, HEAD and OPTIONS. `write` allows all methods. Neither scope covers the blocked paths (below).
+**Token scope.** Read only: `GET` and `HEAD` on the listed routes. Tokens stored as `write` behave and are listed as read.
 
-**Token blocked paths** (`pat.ts:50-56`): `/api/settings`, `/api/cron`, `/api/advisor`, `/api/system`. Matching is case-insensitive, after one level of URL decoding and slash collapsing. A path that still contains `%` after decoding, or that cannot be decoded, is treated as blocked.
+**Token routes** (`patPolicy.ts`): an allow-list, matched on the raw path, so an unusual spelling is refused. The proxy checks it, and `getCurrentUserId` accepts a token only from the listed `GET` handlers (ADR 0119).
 
 **Token expiry.** `never`, `30d`, `90d` (default), `365d`. The expiry is checked on each use. There is no refresh.
 
@@ -382,7 +379,7 @@ Checked against `public/openapi.json`. Every route below has `cookieAuth` as its
 | GET, POST `/api/settings/tokens` | session | default | List tokens (GET) and create one (POST) | Hosted only. Self-host GET returns `enabled: false`; POST is 400. `Cache-Control: no-store`. |
 | DELETE `/api/settings/tokens/{id}` | session | default | Revoke one token | Hosted only. 404 when not the owner's or already revoked. |
 | GET, PATCH `/api/settings/preferences` | session | default | Read and partly update preferences | PATCH 422 on a bad shape, 403 for unrestricted without privilege, 500 on a write error. |
-| GET, POST `/api/settings/account` | session | default | Account status (GET); activate, deactivate, schedule deletion, or delete (POST) | Owner only. A bearer token is refused. Deletion needs the typed phrase. Lifecycle in [auth-and-hosted-gate.md](./auth-and-hosted-gate.md). |
+| GET, POST `/api/settings/account` | session | default | Account status (GET); activate, deactivate, schedule deletion, or delete (POST) | Owner only. A bearer token is refused. Deletion needs the typed phrase and, on hosted, a recent sign-in (403, ADR 0121). Lifecycle in [auth-and-hosted-gate.md](./auth-and-hosted-gate.md). |
 | GET `/api/settings/export` | session | default | One JSON download of the user's data | Streamed `Content-Disposition` attachment. 429 over 5 per hour. 500 with a generic message if loading fails. |
 | GET `/api/settings/usage` | session | default | 30-day model call count and token totals on the user's own keys | 503 on a read error. |
 | GET, PUT `/api/settings/notifications` | session | default | Channel view (secrets never returned) and save | PUT 503 without `SETTINGS_ENC_KEY`. Webhook URLs checked against the outbound rules. |
@@ -401,7 +398,7 @@ Collections are named as in code. Field names are as stored. Nothing here is cop
 | --- | --- | --- | --- |
 | `userAiKeys` | `userId` | `provider`, `label`, `encryptedKey` (secret, AES-GCM), `maskedKey`, `model`, `priority`, `isEnabled`, `cooldownUntil`, `lastError`, `requestCountToday`, `requestDateUtc`, `lastUsedAt`, `source` (`vault` or `legacy_migration`), `createdAt`, `updatedAt` | `{userId, priority, createdAt}` (created once per process, `keyVault.ts:23-33`). |
 | `userSettings` | `userId` | Legacy `aiKeyEnc` (secret), channel secrets `slackWebhookEnc`, `telegramBotTokenEnc`, `whatsappWebhookEnc`, `customWebhookEnc` (all secret, AES-GCM), Telegram chat id, email-alert switch and last result, guardrail switch, mailing switches. | Not traced here. |
-| `apiTokens` | `userId` | `name`, `scope` (`read` or `write`), `prefix`, `hash` (SHA-256 hex, the secret is not stored), `createdAt`, `expiresAt` (null for never), `lastUsedAt`, `revokedAt` | `hash` unique (`hash_unique`), `{userId, createdAt}` (`store.ts:73-79`). |
+| `apiTokens` | `userId` | `name`, `scope` (`read`; `write` on rows made before ADR 0119), `prefix`, `hash` (SHA-256 hex, the secret is not stored), `createdAt`, `expiresAt` (null for never), `lastUsedAt`, `revokedAt` | `hash` unique (`hash_unique`), `{userId, createdAt}` (`store.ts:73-79`). |
 | `userPreferences` | `userId` | `prefs` (object, validated on read), `updatedAt` | Not traced here. |
 
 The export (section 9) reads from many more collections, owned by the features that write them. They are listed in `src/lib/account/userDataRegistry.ts`.
@@ -464,7 +461,7 @@ Mixed-mode edge: `GET /api/settings/tokens` on self-host reports `enabled: false
 
 **Logging.** Not verified in full. `validateAiKey` logs a failure through `logFailure` (`generate.ts:236`). The log content was not inspected. The token store logs create, revoke and failures with the token id, never the token (`store.ts:138`, `:147`).
 
-**Token protection.** Plaintext is shown once. Only the SHA-256 hash is stored, which is adequate for 256-bit random values. The hash lookup is indexed and unique. A token cannot list, create or revoke tokens, read or change keys, reach the cron, advisor or system routes, or call any non-`GET` route with a `read` scope. A bad or unknown bearer header is a 401 on the session path, never a fall-through to a browser session (`currentUserId.ts:26-34`).
+**Token protection.** Plaintext is shown once. Only the SHA-256 hash is stored, which is adequate for 256-bit random values. The hash lookup is indexed and unique. A token cannot list, create or revoke tokens, read or change keys, change any data, or use AI or Mitra (ADR 0119). A bad or unknown bearer header is a 401 on the session path, never a fall-through to a browser session (`currentUserId.ts:26-34`).
 
 **Rate limits as protection.** The default tier allows 120 calls per minute signed in and 30 anonymous. The `ai` tier allows 15 signed in and 6 anonymous. Key creation, the test routes and the model list use the `ai` tier. A token is counted per token after an IP check, so random bearer strings cannot get a free database lookup (`proxy.ts:52-61`).
 
@@ -537,10 +534,12 @@ Coverage was not measured. The 80% target in the project rules is not claimed.
 | [0035](../decisions/0035-mitra-advisor.md) and [0054](../decisions/0054-unrestricted-mitra-local-only.md) | Opt-in modes that carry advice risk. |
 | [0038](../decisions/0038-settings-and-preferences.md) | Settings page, per-user preferences, export scope. |
 | [0050](../decisions/0050-settings-tabbed-hub.md) | Tabbed hub, the key card, and the fenced danger zone. |
-| [0053](../decisions/0053-personal-access-tokens.md) | Personal access tokens: format, scopes, blocked paths, hashing. |
+| [0053](../decisions/0053-personal-access-tokens.md) | Personal access tokens: format, hashing, limits. |
+| [0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md) | Which routes a token may read; no write scope. |
 | [0070](../decisions/0070-admin-users-get-unrestricted-and-advisor-on-hosted.md) | Admin users get unrestricted Mitra and the advisor on hosted. |
 | [0083](../decisions/0083-mitra-memory.md) | Memory in the export. |
 | [0092](../decisions/0092-multi-provider-byok-router-and-skills.md) | Multi-key vault, router, and the provider list. |
+| [0121](../decisions/0121-deleting-an-account-needs-a-recent-sign-in.md) | Deleting the account needs a recent sign-in on hosted. |
 | [0097](../decisions/0097-account-deactivation-and-deletion.md) | Account lifecycle that the account routes and the token pause rely on. |
 | [0115](../decisions/0115-opt-in-mailings.md) | Opt-in mailings. |
 
@@ -573,6 +572,8 @@ Reviewed on 2026-12-25 under issue #720 by five read-only agents (code, security
 | F5, F6, F8, F9, F10 | Guardrail default on read failure; `console.error`; test route metering; stale test name; rate limit off without Upstash | author | Low / Medium | Issue | #723 |
 
 **Verified after the fixes:** `npm run lint`, `npm run typecheck`, `npm test` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,683 tests pass, 679 Python tests pass. Not run: `npm run build` (CI), a browser, a real provider, a real database. The UI changes (labels, error text, rollback) have no component test.
+
+**Update, 2026-12-25 (#665, #738):** row 8's allow-list and row 9's re-verification are built (ADR 0119, 0121); `never` expiry remains. Not checked against production.
 
 **Production checks for the maintainer after deploy:** (1) change two preferences quickly, reload, both persist; (2) the hosted `ADMIN_USER_IDS` list is as intended; (3) `SETTINGS_ENC_KEY` is set on hosted and is the same on every function that reads keys; (4) the Upstash variables are set so rate limiting is active; (5) delete a throwaway test account that has an uploaded chat file and confirm the file is gone from `mitraFiles.files` (maintainer-only, production data).
 

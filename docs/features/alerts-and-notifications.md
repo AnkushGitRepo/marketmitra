@@ -232,7 +232,7 @@ Other rules that apply to every type:
 
 ## 6. API reference
 
-All routes answer `{ success, data, error }` (the cron route also returns `data`). Auth is the session cookie through `getCurrentUserId`. `/api/alerts` and `/api/notifications` also accept a personal access token (`allowPat` defaults to true). The `/api/settings/*` routes refuse tokens (`allowPat: false`). Cron routes need `Authorization: Bearer <CRON_SECRET>`.
+All routes answer `{ success, data, error }` (the cron route also returns `data`). Auth is the session cookie through `getCurrentUserId`. A personal access token can only `GET /api/alerts` and `GET /api/notifications` ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)); it cannot create, change or mark anything. The `/api/settings/*` routes refuse tokens (`allowPat: false`). Cron routes need `Authorization: Bearer <CRON_SECRET>`.
 
 | Method and path | Auth | Request | Response | Source file |
 | --- | --- | --- | --- | --- |
@@ -376,7 +376,7 @@ What the code does today:
 - Provider error text is not stored or shown: a failed email shows a fixed status, and the detail goes to the event log with addresses removed (#772).
 - Log lines mask the address (`maskEmail`).
 - Every email and message carries the "Not investment advice" line. Alert copy quotes the user's threshold and the observed number only.
-- Settings routes refuse personal access tokens. Alert and notification routes accept them.
+- Personal access tokens can read alerts and notifications only. Settings routes and every write refuse them.
 
 Privacy points to note:
 

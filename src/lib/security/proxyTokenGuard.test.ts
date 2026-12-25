@@ -25,9 +25,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe('token requests to routes that limit in their own handler', () => {
-  it.each(['/api/mcp', '/api/ai/chat', '/api/insights/stock'])('are limited by IP before %s can look the token up', async (path) => {
+describe('token requests to routes outside the allow-list', () => {
+  it.each(['/api/mcp', '/api/ai/chat', '/api/insights/stock', '/api/mitra/conversations'])('are refused at %s before anything can look the token up', async (path) => {
     const res = await call(path, { authorization: `Bearer ${TOKEN}` });
+    expect(res?.status).toBe(403);
+    expect(limit.check).not.toHaveBeenCalled();
+  });
+
+  it('limits a listed read by IP before the per-token bucket', async () => {
+    const res = await call('/api/holdings', { authorization: `Bearer ${TOKEN}` });
     expect(res?.status).toBe(429);
     expect(limit.check).toHaveBeenCalledWith(expect.anything(), 'default', { userId: null, ipAtAuthedRate: true });
   });

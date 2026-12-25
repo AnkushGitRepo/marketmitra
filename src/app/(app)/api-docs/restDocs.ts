@@ -1,6 +1,6 @@
 // Pure OpenAPI helpers + code-sample builders for the REST reference (no React).
 
-import { isPatBlockedPath } from '@/lib/tokens/patPolicy';
+import { isPatReadRoute } from '@/lib/tokens/patPolicy';
 
 export interface JsonSchema {
   type?: string;
@@ -62,9 +62,9 @@ export interface Endpoint {
   id: string;
 }
 
-/** True when a personal access token can call this path (see `isPatBlockedPath`), so samples may show a token. */
-export function tokenReachable(path: string): boolean {
-  return !isPatBlockedPath(path);
+/** True when a personal access token can call this operation (see `isPatReadRoute`), so samples may show a token. */
+export function tokenReachable(method: Method, path: string): boolean {
+  return isPatReadRoute(method.toUpperCase(), path);
 }
 
 /** No security requirement declared (the spec has no global one) means anyone can call it. */
@@ -185,7 +185,7 @@ export function curlSample(path: string, method: Method, op: Operation, host: st
     parts.push(`-H 'Content-Type: application/json'`);
     parts.push(`-d '${body.replace(/\n\s*/g, ' ')}'`);
   }
-  if (!isPublic(op)) parts.push(tokenReachable(path) ? `-H 'Authorization: Bearer $MARKETMITRA_TOKEN'` : `--cookie 'your Clerk session'`);
+  if (!isPublic(op)) parts.push(tokenReachable(method, path) ? `-H 'Authorization: Bearer $MARKETMITRA_TOKEN'` : `--cookie 'your Clerk session'`);
   return parts.join(' \\\n  ');
 }
 
@@ -194,8 +194,8 @@ export function jsSample(path: string, method: Method, op: Operation, host: stri
   const body = jsonExample(op);
   const lines = [`const res = await fetch('${url}', {`, `  method: '${method.toUpperCase()}',`];
   const headers: string[] = [];
-  if (!isPublic(op) && tokenReachable(path)) headers.push('Authorization: `Bearer ${process.env.MARKETMITRA_TOKEN}`');
-  if (!isPublic(op) && !tokenReachable(path)) lines.push(`  credentials: 'include', // sends your Clerk session cookie`);
+  if (!isPublic(op) && tokenReachable(method, path)) headers.push('Authorization: `Bearer ${process.env.MARKETMITRA_TOKEN}`');
+  if (!isPublic(op) && !tokenReachable(method, path)) lines.push(`  credentials: 'include', // sends your Clerk session cookie`);
   if (body) headers.push(`'Content-Type': 'application/json'`);
   if (headers.length) lines.push(`  headers: { ${headers.join(', ')} },`);
   if (body) {
@@ -228,13 +228,13 @@ export function pySample(path: string, method: Method, op: Operation, host: stri
   }
   if (!isPublic(op)) {
     lines.push(
-      tokenReachable(path)
+      tokenReachable(method, path)
         ? `    headers={'Authorization': f'Bearer {os.environ["MARKETMITRA_TOKEN"]}'},`
         : `    cookies={'__session': 'your Clerk session'},`
     );
   }
   lines.push(')', 'data = res.json()');
-  if (!isPublic(op) && tokenReachable(path)) lines[0] = 'import os\nimport requests';
+  if (!isPublic(op) && tokenReachable(method, path)) lines[0] = 'import os\nimport requests';
   return lines.join('\n');
 }
 

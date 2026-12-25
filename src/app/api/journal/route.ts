@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 /** The decision journal, newest first; `?symbol=` narrows it to one stock. */
 export async function GET(request: Request) {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
   const symbol = new URL(request.url).searchParams.get('symbol')?.trim().slice(0, 30) || undefined;
   try {

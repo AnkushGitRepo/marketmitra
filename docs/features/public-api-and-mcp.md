@@ -27,8 +27,8 @@ Status of the parts covered here:
 | MCP rate limit (`mcp` tier, per IP or per signed-in user) | Built (`rateLimit.ts`, `route.ts:27`). Active only when Upstash credentials are set. |
 | REST rate limit (`default` tier, per IP, per user, per token) | Built in `src/proxy.ts`. Hosted only, and active only when Upstash credentials are set. |
 | AI routes with the `ai` tier | Built (31 route files call `withRateLimit` or `checkRateLimit`; `ai` tier on the insight, research and key-test routes). |
-| Personal access tokens: format, scopes, expiry, blocked paths, 10-token cap | Built (`pat.ts`, `store.ts`). Hosted only. Section 5. |
-| PAT accepted on the public MCP endpoint | Partly. The proxy's PAT gate runs on `/api/mcp` too, and the MCP handler resolves a PAT as a user for rate limiting. The MCP path is never a PAT-blocked path, but a read token is refused on `POST` (section 12). |
+| Personal access tokens: format, expiry, listed read routes, 10-token cap | Built (`pat.ts`, `patPolicy.ts`, `store.ts`). Hosted only, read-only (ADR 0119). Section 5. |
+| PAT accepted on the public MCP endpoint | No. The proxy refuses a token on `/api/mcp` with 403; the endpoint needs none. |
 | OpenAPI document `public/openapi.json` (3.1.0, info version 0.7.0) | Built. Route-to-path agreement is enforced by a test (`openapi.test.ts`). Security labels, the `/api/mcp` method list and some PAT claims are wrong (section 15). |
 | API reference page `/api-docs` with MCP hub, REST explorer, Try it, schemas, agent prompt | Built. |
 | Public tokens for MCP, OAuth, per-user MCP tools (portfolio, alerts) | **Not built.** ADR 0019 and `api-surface.md` defer per-user MCP tools until an MCP auth design exists. |
@@ -42,7 +42,7 @@ Goals (as implemented):
 - Let an agent or script read public market data with no key. The ten MCP tools are all reads of public data, and each result carries a short "not investment advice" note where the data could be mistaken for a signal (`tools.ts:36`, `NOT_ADVICE`; news and IPO notes).
 - Give one place for the data behind the dashboard. MCP tools call the same `src/lib/dashboard/*` clients as the pages, so a `GET /api/stock/{ticker}` and `get_company_fundamentals` return the same picture (`api-surface.md`, stock section).
 - Keep per-user data out of the public surface. The MCP tool list has no portfolio, alert, settings or key tool (`tools.ts:12-13`).
-- Let a signed-in user give a script a token that can read or write their own data, without giving the script the settings, keys, cron or system routes (ADR 0053).
+- Let a signed-in user give a script a token that can read their own data and nothing else (ADR 0053, 0119).
 - Keep the spec and the code in step, so a route cannot ship undocumented (`openapi.test.ts`).
 
 Non-goals (as implemented today):
@@ -62,9 +62,9 @@ Non-goals (as implemented today):
 
 **A developer calls a REST route.** The REST tab (`RestReference.tsx`) groups the 207 operations into categories (`categories.ts`). Public routes run with no header. Session routes use the browser cookie when the page is open. `AuthSection.tsx` explains how each kind of caller authenticates (the cron bearer and PAT entries were read; the rest of the array was not). The Try It panel runs the request from the browser, so for a session route it uses the signed-in cookie (hosted) or the local user (self-host).
 
-**A user creates a PAT (hosted).** Settings, Account, API access tokens (ADR 0053 and the settings feature page, section 3). The token is shown once. It begins `mm_pat_r_` (read) or `mm_pat_w_` (write). The user copies it into a script's `Authorization: Bearer` header.
+**A user creates a PAT (hosted).** Settings, Account, API access tokens (ADR 0053 and the settings feature page, section 3). The token is shown once. It begins `mm_pat_r_` and is read-only. The user copies it into a script's `Authorization: Bearer` header.
 
-**A script calls a data route with a PAT.** The request goes through `src/proxy.ts`. A read token passes `GET`, `HEAD` and `OPTIONS` only. A write token passes every method. A token on a blocked path is refused with 403 before any database lookup (section 4, sequence B).
+**A script calls a data route with a PAT.** The request goes through `src/proxy.ts`. Only `GET` and `HEAD` on a listed route pass; everything else is refused with 403 before any database lookup (section 4, sequence B).
 
 **A user revokes or the account is paused.** Revoking a token takes effect on the next request, because `resolveToken` reads the database each time. A paused or pending-deletion account has its tokens refused as well (`currentUserId.ts:35-37`, `isUserPaused`).
 
@@ -210,26 +210,21 @@ sequenceDiagram
     PAT-->>P: deny 403 "Access tokens only work on /api endpoints"
     P-->>C: 403 {success:false, error}
   end
-  PAT->>PAT: normalise path (decode once, lower-case, collapse slashes), fail closed
-  alt path is settings, cron, advisor or system
+  PAT->>PAT: isPatReadRoute: GET or HEAD, raw path on the list
+  alt anything else
     PAT-->>P: deny 403 "not available to access tokens"
-    P-->>C: 403
-  end
-  PAT->>PAT: scopeAllows: read token and POST, PUT, PATCH or DELETE is refused
-  alt method not allowed for a read token
-    PAT-->>P: deny 403 "This token is read-only"
     P-->>C: 403
   end
   PAT-->>P: allow, rateKey pat:(first 16 hex of SHA-256)
   P->>CL: hostedProxy (Clerk middleware)
-  alt default-tier route (not mcp, insights, ai, cron)
+  alt listed routes are all on the default tier
     CL->>RL: checkRateLimit(ip, default, ipAtAuthedRate) (guard before any lookup)
     RL-->>CL: ok or 429
     CL->>RL: checkRateLimit(default, userId = pat:(hash prefix))
     RL-->>CL: ok or 429 with RateLimit-* headers
   end
   CL->>Rt: forward
-  Rt->>I: getCurrentUserId (route decides allowPat)
+  Rt->>I: getCurrentUserId (allowPat true only on listed GET handlers)
   I->>DB: resolveToken (hash lookup, revoked, expired or unknown gives null)
   DB-->>I: userId or none
   I->>I: isUserPaused? a paused account gives null
@@ -281,9 +276,9 @@ Key modules and their roles:
 | `src/lib/api-docs/mcpClients.ts` | Builds client config snippets for four clients from the URL. | `mcpUrl(origin)`. |
 | `src/proxy.ts` | Single gate for `/api/*` and the app pages. Holds the cross-site write check, the PAT gate (hosted), Clerk middleware (hosted), and the default rate-limit tier. | Self-host returns early at `proxy.ts:98`, so no PAT gate, no Clerk and no limit run. |
 | `src/lib/rateLimit.ts` | Tiers, the Upstash sliding window, the per-IP key for anonymous and pre-check calls, and the 429 body. | No-op when no Upstash credentials (`rateLimit.ts:25`, `137`). |
-| `src/lib/tokens/pat.ts` | Pure policy: token format, scope tag, SHA-256 hash, blocked paths, scope and method check, the proxy decision. | No database, no network. |
+| `src/lib/tokens/pat.ts`, `patPolicy.ts` | Pure policy: token format, SHA-256 hash, the listed read routes, the proxy decision. | No database, no network. |
 | `src/lib/tokens/store.ts` | MongoDB `apiTokens`: create (10-token cap), list, revoke, resolve, touch. | Section 7. |
-| `src/lib/currentUserId.ts` | One identity function for route handlers. Accepts a PAT, else the Clerk session, else `local` in self-host. | `allowPat: false` lets a route refuse tokens even if the proxy changes (`currentUserId.ts:23-29`). |
+| `src/lib/currentUserId.ts` | One identity function for route handlers. Accepts a PAT only when the handler opts in, else the Clerk session, else `local` in self-host. | Default deny, so a token is refused even if the proxy rule changes. |
 
 ## 5. Domain rules
 
@@ -299,11 +294,11 @@ Key modules and their roles:
 
 **IPO arithmetic.** `validate_ipo_metrics` is deterministic. It takes subscription multiples and valuation inputs and returns `reportable_total` (null when the total is outside the category range or was read on another day), market cap, enterprise value, price to sales, EV to sales, and P/E. P/E is the text `N/A (Loss-making)` when profit after tax is negative. Anything it cannot compute is null (`tools.ts`, `lib/ipo/verifiedMetrics.ts`, not read in full).
 
-**PAT format.** `mm_pat_<r|w>_<43 base64url characters>`, from 32 random bytes (`pat.ts:10-23`). The scope letter is inside the token, so it is part of the hash (`pat.ts:30`). `parseBearer` accepts only the `Bearer` scheme with exactly that shape (`pat.ts:38-43`).
+**PAT format.** `mm_pat_r_<43 base64url characters>`, from 32 random bytes (`pat.ts`). Tokens made before ADR 0119 may carry `w`. `parseBearer` accepts only the `Bearer` scheme with exactly that shape.
 
-**PAT scopes.** `read` allows `GET`, `HEAD` and `OPTIONS`. `write` allows all methods (`pat.ts:45-48`). Expiry is `never`, `30d`, `90d` (default) or `365d`. A token is usable when it is not revoked and not past expiry (`pat.ts:84-87`).
+**PAT scope.** Read only. Expiry is `never`, `30d`, `90d` (default) or `365d`. A token is usable when it is not revoked and not past expiry.
 
-**PAT blocked paths.** The list is `/api/settings`, `/api/cron`, `/api/advisor` and `/api/system` (`pat.ts:51-56`). The match prefix-checks each entry, so every route under those folders is blocked, not only the ones named in the docs. Normalisation decodes once, lower-cases and collapses slashes. A path with a leftover `%` after one decode is blocked (fail closed, `pat.ts:59-77`).
+**PAT allow-list.** `PAT_SESSION_ROUTES` and `PAT_PUBLIC_ROUTES` in `patPolicy.ts`; the table and everything a token can no longer do are in [ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md). The raw path is matched without decoding, so an unusual spelling is refused.
 
 **PAT limits.** At most 10 active tokens per user (`MAX_ACTIVE_TOKENS`, `pat.ts:11`), re-checked after the insert (ADR 0053). Last-used is written at most every 5 minutes (`store.ts:55`).
 
@@ -427,10 +422,10 @@ Self-host therefore has no PAT and no limit. The MCP tools still call the same f
 
 - **No secret in any tool result.** Tools take no user id and read no key. Reviewed by reading `tools.ts`; no tool returns a user field.
 - **Public data only.** The MCP tool list has no per-user tool. Adding one needs the MCP auth design that ADR 0019 defers.
-- **Blocked paths fail closed.** A path that cannot be decoded, or that still has `%` after one decode, is treated as blocked (`pat.ts:59-77`). A PAT can never reach settings, cron, advisor or system routes (`pat.ts:51-56`), so it cannot read the stored AI key, change notification channels or delete the account.
+- **Default deny.** A token reaches only the listed read routes, so a new route is closed to it until someone adds it (ADR 0119).
 - **Tokens are hashed.** SHA-256 of the full token, with 256 random bits, so a database leak does not reveal a usable token (ADR 0053).
 - **Cross-site writes.** The CSRF check (`isCrossSiteWrite`) runs on `/api/*` except `/api/mcp`, which is deliberately anonymous (`proxy.ts:84`). The MCP route has no cookie-based identity to protect. Batched JSON-RPC requests are refused (`withoutBatches`), because the limiter counts HTTP requests and the SDK allows 100 messages per POST.
-- **Random bearer strings.** The proxy's IP guard runs before any token lookup on routes covered by the default tier (`proxy.ts:55-59`). It does not run on `/api/mcp`, `/api/insights*` or `/api/ai*` (section 15, finding 1).
+- **Random bearer strings.** On a listed route the proxy's IP guard runs before any token lookup; on every other route the proxy refuses the token without one.
 - **Headers.** Global security headers come from `next.config.ts:56-95`. CSP is production only.
 - **No CORS.** Browsers on other origins cannot call the MCP endpoint (section 5). This limits browser-based abuse, but it is not an access control.
 - **Privacy.** The rate-limit key holds an IP or user id for one window. The `apiTokens` document holds the user id and hash, not the token. The export route (`/api/settings/export`) is blocked for tokens.
@@ -443,7 +438,7 @@ Self-host therefore has no PAT and no limit. The MCP tools still call the same f
 | Upstash fails at run time | Fails open: the request passes and one warning is written per process. | `rateLimit.ts:158-161` |
 | Fundamentals service down | Tools that call it throw; MCP returns `isError` text saying the data service is not answering (no result, not an empty one), and logs the detail (#775). `get_quote` reports the symbols as `unavailable`. | `server.ts:29-41`, `tools.ts` |
 | Tool name not found | Handled by the MCP SDK (not verified here). | `route.ts` |
-| Read token sends `POST` to `/api/mcp` | Refused 403 by the proxy with "This token is read-only", although the endpoint is public (section 15, finding 2). | `proxy.ts:102-105`, `pat.ts:112-113` |
+| A token is sent to `/api/mcp` | Refused 403 by the proxy, although the endpoint is public: the client must drop the header. | `proxy.ts`, `patPolicy.ts` |
 | Revoked, expired or unknown token on a data route | `resolveToken` returns none, so `getCurrentUserId` returns null and the route answers 401. | `currentUserId.ts:33-34` |
 | Paused or pending-deletion account | Its tokens return null, so 401. | `currentUserId.ts:35-37` |
 | 10 active tokens | Creation returns 409 (`TokenLimitError`). | `store.ts:46-51`, ADR 0053 |
@@ -486,6 +481,7 @@ Gaps (from reading the tests' scope, not from a run):
 - [0052 API reference redesign: MCP hub, categorised REST view, `/watchlists` rename](../decisions/0052-api-reference-redesign.md). Accepted 2026-11-11. Source of the explorer tabs and the watchlists alias.
 - [0053 Personal access tokens for the session-scoped API](../decisions/0053-personal-access-tokens.md). Accepted 2026-11-11. Format, scopes, blocked paths, per-token limits, the 10-token cap.
 - [0010 Deployment-mode gate](../decisions/0010-deployment-mode-gate.md). Self-host `local` user and the mode check.
+- [0119 Access tokens reach only listed read routes](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md). Accepted 2026-12-25. Replaces 0053's deny-list and `write` scope.
 - [0036 Mitra chat workspace](../decisions/0036-mitra-chat-workspace.md). The deny-list that the PAT blocked list mirrors.
 - [0051 Version management](../decisions/0051-version-management.md) and [0059 deploys do not imply a version](../decisions/0059-deploys-do-not-imply-a-version.md). The product version the spec follows.
 - [0024 live quotes and the stock aggregate endpoint](../decisions/0024-live-quote-yahoo-finance2-and-stock-aggregate-endpoint.md). The REST and MCP stock data.
@@ -526,3 +522,4 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 - **#763 and #764 (before this range and inside it):** the rate limiter reads client-address headers only on Vercel (#763), and self-hosted installs refuse unknown Host names (#764). See [`auth-and-hosted-gate.md`](./auth-and-hosted-gate.md).
 - **Still open:** finding 8's other items, the explorer confirm for DELETE and the public spec items in #726.
 
+**Update, 2026-12-25 (#665):** the token part of rows 8 and 9 is decided and built: an allow-list of read routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). Write tokens reach no AI route, and a token is refused on `/api/mcp`, which replaces the #775 pre-guard for tokens on the AI, insights and MCP routes. Not checked against production.

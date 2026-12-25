@@ -31,7 +31,9 @@ Every feature in MarketMitra ships with a documented API endpoint next to its UI
 
 ### Personal access tokens (hosted)
 
-For your own scripts and cron jobs, create a token in **Settings > Account > API access tokens** (read only, or read & write; optional expiry; shown once) and send it as `Authorization: Bearer <token>`. Tokens cannot reach Settings, cron, Advisor or system logs, and cannot create other tokens. See [ADR 0053](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0053-personal-access-tokens.md).
+For your own scripts and cron jobs, create a token in **Settings > Account > API access tokens** (optional expiry; shown once) and send it as `Authorization: Bearer <token>`. Tokens are **read-only**: they can `GET` your portfolio, watchlists, alerts, notes, notifications, tax, cash, metals, journal, conviction and what-if scenarios, plus the public market-data routes. Everything else is refused, including every change, AI, research, Mitra, Advisor, Settings and MCP (which needs no token). The [API reference](https://marketmitra-v2.vercel.app/api-docs) marks the routes that accept a token. See [ADR 0119](https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/decisions/0119-access-tokens-are-an-allow-list-of-reads.md).
+
+On the hosted site, deleting your account asks you to confirm it is you again.
 
 ```bash
 curl -s https://marketmitra-v2.vercel.app/api/holdings -H "Authorization: Bearer $MM_TOKEN"

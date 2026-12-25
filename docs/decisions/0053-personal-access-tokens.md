@@ -1,6 +1,7 @@
 # 0053 — Personal access tokens for the session-scoped API
 
-Status: accepted (2026-11-11, issue #91)
+Status: accepted (2026-11-11, issue #91). **Amended by [0119](./0119-access-tokens-are-an-allow-list-of-reads.md):** the
+deny-list and the `write` scope below are replaced by a listed set of read routes (default deny).
 
 ## Context
 

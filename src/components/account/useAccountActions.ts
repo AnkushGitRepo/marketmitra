@@ -1,23 +1,14 @@
 'use client';
 
+import { useReverification } from '@clerk/nextjs';
 import { useCallback, useEffect, useState } from 'react';
 import type { AccountStatusView } from '@/lib/account/service';
+import { postAccountAction, sendAccountAction, type AccountActionBody, type ApiResult, type PostAccountAction } from './accountRequest';
 
 // Calls the account API from the browser (#535). Shared by the Settings panel and the deactivated-account gate.
 
-export type AccountActionBody =
-  | { action: 'deactivate' }
-  | { action: 'reactivate' }
-  | { action: 'schedule_deletion'; confirm: string }
-  | { action: 'delete_now'; confirm: string };
-
-interface ApiResult {
-  readonly ok: boolean;
-  readonly error?: string;
-  readonly data?: { status?: string; erased?: number };
-}
-
-export function useAccountActions() {
+/** For self-hosted, which has no sign-in (and no ClerkProvider). Hosted uses `useVerifiedAccountActions`. */
+export function useAccountActions(post: PostAccountAction = postAccountAction) {
   const [status, setStatus] = useState<AccountStatusView | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -39,16 +30,12 @@ export function useAccountActions() {
     };
   }, []);
 
-  const send = useCallback(async (body: AccountActionBody): Promise<ApiResult> => {
-    try {
-      const res = await fetch('/api/settings/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const json = (await res.json().catch(() => null)) as { success?: boolean; error?: string; data?: ApiResult['data'] } | null;
-      if (res.ok && json?.success) return { ok: true, data: json.data };
-      return { ok: false, error: json?.error ?? 'That did not work. Please try again.' };
-    } catch {
-      return { ok: false, error: 'Could not reach the server. Please try again.' };
-    }
-  }, []);
+  const send = useCallback((body: AccountActionBody): Promise<ApiResult> => sendAccountAction(post, body), [post]);
 
   return { status, loadError, send };
+}
+
+/** Opens Clerk's "confirm it is you" modal when the server asks for a recent sign-in, then retries (ADR 0121). */
+export function useVerifiedAccountActions() {
+  return useAccountActions(useReverification(postAccountAction));
 }

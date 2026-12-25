@@ -82,6 +82,12 @@ describe('code samples for signed-in endpoints show the token form where a token
     }
   });
 
+  it('keeps the session form for writes on a route a token can read', () => {
+    for (const method of ['post', 'patch', 'delete'] as const) {
+      expect(curlSample('/api/holdings', method, signedIn, host)).not.toContain('Bearer');
+    }
+  });
+
   it('adds nothing for public endpoints', () => {
     expect(curlSample('/api/search', 'get', searchOp, host)).not.toMatch(/Bearer|cookie/);
   });

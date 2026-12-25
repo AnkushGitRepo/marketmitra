@@ -69,8 +69,8 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "mm_pat_r_… (read) / mm_pat_w_… (write)",
-        "description": "Personal access token, hosted mode only. Create one in Settings > Account > API access tokens; it is shown once. A read token allows GET only, a write token allows all methods. Tokens work on the data API and are rejected on /api/settings, /api/cron, /api/advisor and /api/system. Rate limited per token."
+        "bearerFormat": "mm_pat_r_…",
+        "description": "Personal access token, hosted mode only, read-only. Create one in Settings > Account > API access tokens; it is shown once. A token can only GET (or HEAD) a fixed list of data routes: the operations that show this scheme, plus the public market-data routes. Everything else is refused with 403, including every write, AI, insights, research generation, Mitra, analysts, Advisor, Settings, cron, system and MCP (which needs no token). Older mm_pat_w_ tokens behave the same way. Rate limited per token. See ADR 0119."
       }
     },
     "schemas": {
@@ -807,9 +807,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -875,9 +872,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -944,9 +938,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -1039,9 +1030,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1119,9 +1107,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -1180,9 +1165,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -1240,9 +1222,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1290,9 +1269,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -1341,9 +1317,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -1379,9 +1352,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -1482,9 +1452,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1638,9 +1605,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1693,9 +1657,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1740,9 +1701,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1795,9 +1753,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1884,9 +1839,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -1953,9 +1905,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -2024,9 +1973,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -2065,9 +2011,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -2211,9 +2154,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -2284,9 +2224,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -2456,9 +2393,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -2509,9 +2443,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -2651,9 +2582,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -2704,9 +2632,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -2762,9 +2687,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -2800,9 +2722,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -2894,9 +2813,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -4346,9 +4262,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Three plain findings about one fund set against the caller's own portfolio and the fund's peers: `role` (kind of fund and 3-year volatility against the peer median), `overlap` (the portfolio weight already in the sectors the fund's theme invests in; sector level only, because a fund's own holdings are not loaded, so stock-level overlap is never claimed) and `cost` (expense ratio and worst 3-year fall against the peer medians). Computed from stored figures, with no AI and no AI key. Each item has a `tone` (positive / neutral / warning).",
@@ -4918,7 +4831,7 @@
         "description": "Runs the kill-criteria review for all journal entries. Not registered in vercel.json or any workflow; call it from your own scheduler with the CRON_SECRET bearer. Returns 404 unless ADVISOR_MODE=enabled and the caller is a local user or a hosted admin (ADMIN_USER_IDS, ADR 0070).",
         "security": [
           {
-            "bearerAuth": []
+            "cronBearer": []
           }
         ],
         "responses": {
@@ -4941,7 +4854,7 @@
         "description": "Runs the kill-criteria review for all journal entries. Not registered in vercel.json or any workflow; call it from your own scheduler with the CRON_SECRET bearer. Returns 404 unless ADVISOR_MODE=enabled and the caller is a local user or a hosted admin (ADMIN_USER_IDS, ADR 0070).",
         "security": [
           {
-            "bearerAuth": []
+            "cronBearer": []
           }
         ],
         "responses": {
@@ -4997,9 +4910,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Newest first. `q` filters by title. On a user's first visit the old single widget thread is migrated into a first conversation \"Earlier chat\".",
@@ -5030,9 +4940,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -5075,9 +4982,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -5102,9 +5006,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Returns the conversation and its stored AI SDK UI messages (text, file and tool parts), oldest first.",
@@ -5138,9 +5039,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -5195,9 +5093,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Deletes the conversation, its messages and its stored attachments.",
@@ -5233,9 +5128,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Server-authoritative history: send only the new or edited user message (or the preceding user message when regenerating via `mode: 'redo'`). Attachments are references (`/api/mitra/files/{id}`) returned by the upload endpoint and must belong to the caller and this conversation. Streams the AI SDK UI-message format (SSE), runs the investing-focused agentic loop (same read-only tool allow-list and guardrail as the widget), and persists turns. Supports `mode: 'edit'` (edits the last user message and truncates any subsequent reply) and `mode: 'redo'` (truncates the latest assistant reply, injects an anti-repetition prompt context with higher sampling temperature, records an implicit negative feedback signal, and triggers contrastive reflection when adaptive learning is enabled). Long conversations are windowed, with older turns folded into a stored summary. Rate limited (ai tier).",
@@ -5364,9 +5256,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "multipart/form-data with `file` and `conversationId`. Allowed: images (PNG/JPEG/GIF/WebP), PDF, audio (MP3/WAV/OGG/FLAC/M4A/WebM) and .txt/.csv/.md. The type is decided from the file's bytes, not its name. Max 4 MB per file, 50 MB per user.",
@@ -5427,9 +5316,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Owner-only. Supports `Range` requests (206) so audio can seek. Served with nosniff and a sandbox CSP.",
@@ -5469,9 +5355,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Only for files not yet part of a sent message.",
@@ -5847,7 +5730,7 @@
           "Settings"
         ],
         "summary": "Deactivate, schedule deletion of, or delete your account",
-        "description": "Owner only: the account acted on is the signed-in user, never named in the body (an extra field is a 400). Session only; a personal access token is rejected. Actions: `deactivate` pauses the account and keeps all data (background work and tokens stop; sign in to reactivate); `reactivate` ends a deactivation or cancels a scheduled deletion; `schedule_deletion` pauses the account and erases it permanently after 30 days unless cancelled; `delete_now` erases everything immediately and removes the sign-in account. Both deletions require `confirm: \"DELETE\"`. Self-hosted installs offer only `delete_now`. Erased: the user's documents in every per-user collection. A partial failure queues a retry and never leaves the sign-in deleted with data behind.",
+        "description": "Owner only: the account acted on is the signed-in user, never named in the body (an extra field is a 400). Session only; a personal access token is rejected. Actions: `deactivate` pauses the account and keeps all data (background work and tokens stop; sign in to reactivate); `reactivate` ends a deactivation or cancels a scheduled deletion; `schedule_deletion` pauses the account and erases it permanently after 30 days unless cancelled; `delete_now` erases everything immediately and removes the sign-in account. Both deletions require `confirm: \"DELETE\"`. Self-hosted installs offer only `delete_now`. Erased: the user's documents in every per-user collection. A partial failure queues a retry and never leaves the sign-in deleted with data behind. On hosted, `delete_now` and `schedule_deletion` also need a sign-in verified in the last 10 minutes (Clerk reverification, `strict`): otherwise the answer is 403 with `clerk_error`, and nothing changes.",
         "security": [
           {
             "cookieAuth": []
@@ -5914,6 +5797,9 @@
           "401": {
             "description": "Not signed in."
           },
+          "403": {
+            "description": "Hosted, deletions only: verify your identity again. Body `{ clerk_error: { type: \"forbidden\", reason: \"reverification-error\", metadata } }` (no `success` envelope; `useReverification` reads it)."
+          },
           "409": {
             "description": "The change does not apply (already deactivated, deletion already scheduled, already active)."
           },
@@ -5958,9 +5844,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -5986,9 +5869,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -6072,9 +5952,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -6122,9 +5999,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -6249,9 +6123,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -6274,9 +6145,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -6342,9 +6210,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -6444,9 +6309,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -6481,9 +6343,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -6592,9 +6451,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -6642,9 +6498,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -6665,9 +6518,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -6696,9 +6546,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -6720,9 +6567,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -6758,9 +6602,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -7038,9 +6879,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -7092,9 +6930,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -7151,9 +6986,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -7191,9 +7023,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -7286,9 +7115,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -7453,7 +7279,7 @@
           "Settings"
         ],
         "summary": "Create an access token",
-        "description": "Browser session only. Body `{ name, scope: read|write, expiry?: never|30d|90d|365d }` (default 90d). The plaintext `token` is returned once, here, and never again; only its SHA-256 hash is stored. At most 10 active tokens per user. Hosted mode only.",
+        "description": "Browser session only. Body `{ name, scope?: read, expiry?: never|30d|90d|365d }` (default 90d). The plaintext `token` is returned once, here, and never again; only its SHA-256 hash is stored. At most 10 active tokens per user. Hosted mode only. Tokens are read-only: `write` is refused with 422.",
         "security": [
           {
             "cookieAuth": []
@@ -7466,8 +7292,7 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "name",
-                  "scope"
+                  "name"
                 ],
                 "properties": {
                   "name": {
@@ -7477,8 +7302,7 @@
                   "scope": {
                     "type": "string",
                     "enum": [
-                      "read",
-                      "write"
+                      "read"
                     ]
                   },
                   "expiry": {
@@ -7564,9 +7388,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -7618,9 +7439,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "description": "Mitra words the three Fund X-Ray findings (role, portfolio fit, cost and downside) in plain language, with the caller's own AI key (BYOK; hosted never uses the operator's key). It is given only the findings computed by `GET /api/funds/{code}/xray`, so it cannot invent figures or a stock-level overlap, and it stays on the guarded prompt (no buy / sell / hold, no verdict on the fund) in every mode. Cached for 12 hours per user and fund. Body `{ code, force? }`.",
@@ -8419,9 +8237,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -8485,9 +8300,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -8636,9 +8448,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -8755,9 +8564,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -8795,9 +8601,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -8834,9 +8637,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -9230,9 +9030,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -9280,9 +9077,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -9391,9 +9185,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -9469,9 +9260,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -9547,9 +9335,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -9607,9 +9392,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -9739,9 +9521,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -9860,9 +9639,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -10045,9 +9821,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10082,9 +9855,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -10258,9 +10028,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -10391,9 +10158,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -10575,9 +10339,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -11223,9 +10984,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -11332,9 +11090,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
@@ -11370,9 +11125,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "requestBody": {
@@ -11471,9 +11223,6 @@
         "security": [
           {
             "cookieAuth": []
-          },
-          {
-            "bearerAuth": []
           }
         ],
         "parameters": [
