@@ -169,7 +169,8 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
     onEnd,
     onError: (err) => {
       const detail = err instanceof Error ? err.message : String(err);
-      void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat stream failed: ${detail.slice(0, 400)}` });
+      const redact = (text: string) => opts.candidates.reduce((t, c) => t.split(c.apiKey || '[key]').join('[key]'), text);
+      void logEvent({ level: 'error', source: 'api:mitra/messages', message: `Mitra chat stream failed: ${redact(detail).slice(0, 400)}` });
       return errorText ?? 'The AI provider returned an error. Check your key and model in Settings, then try again.';
     },
     execute: async ({ writer }) => {
@@ -191,7 +192,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
           const uiStream = result.toUIMessageStream({
             onError: (err) => {
               capturedRawError = err;
-              return normalizeAiError(err);
+              return normalizeAiError(err, candidate.apiKey);
             },
           });
 
@@ -270,7 +271,7 @@ export function createFailoverUIMessageStream(opts: StreamWithFailoverOptions): 
           }
         } catch (err) {
           const failureKind = classifyProviderFailure(err);
-          lastErrorText = normalizeAiError(err);
+          lastErrorText = normalizeAiError(err, candidate.apiKey);
           if (
             !emittedVisible &&
             hasMore &&

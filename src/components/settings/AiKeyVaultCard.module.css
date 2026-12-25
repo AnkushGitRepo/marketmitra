@@ -134,7 +134,8 @@
   color: var(--color-amber-text);
 }
 
-.status_invalid {
+.status_invalid,
+.status_undecryptable {
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
 }

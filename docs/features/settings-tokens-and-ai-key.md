@@ -45,7 +45,7 @@ Status of the parts covered here:
 Goals (as implemented):
 
 - The user brings their own key, and every per-user AI call uses it. Hosted deployments never spend the operator's key on a per-user surface (`userAiConfig.ts:79-87`).
-- A key is never shown again after it is saved, and is never returned to the browser, even to its owner. Only the masked form (first four and last four characters, `keyVaultLogic.ts:82-88`) and a status are returned.
+- A key is never shown again after it is saved, and is never returned to the browser, even to its owner. Only the masked form (the last four characters, `maskApiKey`) and a status are returned.
 - A key is checked before it is stored, so a typo is reported at once instead of failing later in a chat.
 - A personal access token is useful for scripts and agents on the read-only API, and cannot manage itself or reach the account, the keys, or the admin surfaces.
 - Each preference is saved on its own and rolls back on failure (`usePreferenceSaver.ts`).
@@ -455,7 +455,7 @@ Mixed-mode edge: `GET /api/settings/tokens` on self-host reports `enabled: false
 
 ## 11. Security and privacy
 
-**Encryption at rest.** AES-256-GCM (`crypto.ts`). Each value gets a new random 12-byte IV, and the output is `iv.ciphertext.tag` in base64url. The tag is the GCM default length, and a tampered value fails to decrypt. The key comes from `SETTINGS_ENC_KEY` and must decode to exactly 32 bytes. The key is read from the environment on every call, never cached in a module variable. There is no key id in the ciphertext, so a changed `SETTINGS_ENC_KEY` makes every stored secret unreadable (section 12). No rotation path exists.
+**Encryption at rest.** AES-256-GCM (`crypto.ts`, [ADR 0118](../decisions/0118-encryption-key-rotation.md)). Each value gets a new random 12-byte IV; the stored form is `v1.<key id>.<iv>.<ciphertext>.<tag>`, with the user id and field name as additional data. `SETTINGS_ENC_KEY` (32 bytes, base64) encrypts; keys in `SETTINGS_ENC_KEY_PREVIOUS` can still decrypt, and `scripts/reencrypt-secrets.mjs` moves stored values to the current key. Values written before key ids (`iv.ciphertext.tag`) are still read.
 
 **Never returned to the browser.** The `UserAiKeyView` type has no ciphertext and no plaintext field (`keyVaultLogic.ts:31-46`). Views are built only by `toKeyView`. The model list, the test routes, the legacy GET and the channel view return masked or boolean data. The channel view returns whether a channel is set, not its value (`getNotificationChannelSettingsView`; the shape was not tested).
 
@@ -482,7 +482,7 @@ Mixed-mode edge: `GET /api/settings/tokens` on self-host reports `enabled: false
 | Situation | What happens | Where |
 | --- | --- | --- |
 | `SETTINGS_ENC_KEY` missing | Save routes answer 503 with a clear message. Reads that need decryption throw; the key is then dropped (see the next row) and `getAiConfig` falls through to the deployment key or to "no key". How the card displays the 503 was not traced. | `keys/route.ts:46`, `ai/route.ts:44`, `notifications/route.ts:38` |
-| `SETTINGS_ENC_KEY` changed or wrong | `toSecret` catches the decrypt error and drops that key silently. The user sees "add your key" (hosted) or the env key (self-host). Nothing tells the user why. | `keyVault.ts:39-59` (see finding F2) |
+| `SETTINGS_ENC_KEY` changed without the old one in `SETTINGS_ENC_KEY_PREVIOUS` | The key is left out of routing and shows **Re-enter key**; it can be replaced or removed. A channel shows **Re-enter to reconnect**. The server logs it once per field. | `keyVault.ts`, `userSettings.ts`, ADR 0118 |
 | Provider refuses the key during save | 400 with a normalised message. Nothing is stored. | `keys/route.ts:60-63` |
 | Provider refuses a stored key on test | Since #720 `invalid_key` is set only when the normalised message says the key was rejected; the router's classifier reads the HTTP status first and a model-scoped 403 is `model_unavailable`. The key stays out of the active set until a new key is saved or the cooldown is cleared. | `keys/[id]/test/route.ts`, `modelRouterLogic.ts` `classifyProviderFailure` (finding F4, fixed) |
 | Provider rate limit on a stored key | The key is meant to be cooled down for `RATE_LIMIT_COOLDOWN_MS` (15 minutes); the code that sets the cooldown was not traced. Selection skips it while cooling. | `keyVaultLogic.ts:6`, `keyVault.ts:273` |
@@ -560,12 +560,12 @@ Reviewed on 2026-12-25 under issue #720 by five read-only agents (code, security
 | 6 | GCM tag length not pinned; a truncated tag or short IV was accepted | security | Low | Fix now | `crypto.ts`; tests |
 | 7 | Every ConfirmDialog shared one title id; per-key buttons had no key name; key reorder never rolled back; a failed preference save on the AI tab was silent; error text contrast 3.8:1 | design, code | High / Medium | Fix now | `ConfirmDialog`, `AiKeyVaultCard`, `AiPanel`, `Settings.module.css` |
 | 8 | PAT policy is a deny-list: any new route is open to a write token; `never` expiry; no AI-spend scope | security | Medium | Issue (ADR 0053) | #721 |
-| 9 | Account deletion needs only the typed word, no re-verification; erase-window race | security, code | Medium | Issue | #721 |
-| 10 | No key rotation or key id; undecryptable keys vanish silently; no AAD | security, code, senior dev | High / Low | Issue (ADR) | #721 |
+| 9 | Account deletion needs only the typed word, no re-verification; erase-window race | security, code | Medium | Erase-window race already fixed (the account is locked before erasing); re-verification open in #738 | #721 |
+| 10 | No key rotation or key id; undecryptable keys vanish silently; no AAD | security, code, senior dev | High / Low | Fixed in the follow-up (ADR 0118) | #721 |
 | 11 | Export covers about 16 of 45 collections, no limit, in memory; missing indexes; duplicate-document races; token lookup before rate limits; chat vs insights key choice; legacy endpoints; error envelopes | senior dev, perf, code | Medium / Low | Issue | #721 |
 | 12 | Design and accessibility: ModelPicker semantics and focus ring, tabs, switch contrast and hit area, save feedback, key form, token form, shortcuts editor, loading.tsx, per-tab loading, dynamic imports | design, perf | High / Medium | Issue | #722 |
 | 13 | Tests and docs: no tests for most settings routes, export-versus-erasure test, stale docs, F5, F6, F9, F10 | senior dev, code | Low / Medium | Issue | #723 |
-| 14 | Mask shows 8 of 10 characters of a short key; provider error text returned to the browser; unsubscribe secret fallback | security | Low | Issue | #721 |
+| 14 | Mask shows 8 of 10 characters of a short key; provider error text returned to the browser; unsubscribe secret fallback | security | Low | Mask and error redaction fixed in the follow-up; unsubscribe secret fallback still open | #721 |
 | 15 | Settings page reads, SSRF in the model list, secrets in responses, PAT hashing, CSRF, unrestricted gate, guardrails route | security | n/a | Reject: checked and sound | `crypto.ts`, `tokens/*`, `outbound.ts`, `admin.ts` |
 | F1 | Comment says unrestricted is "ignored when read back" | author | Low | Issue (comment fix) | #723 |
 | F5, F6, F8, F9, F10 | Guardrail default on read failure; `console.error`; test route metering; stale test name; rate limit off without Upstash | author | Low / Medium | Issue | #723 |

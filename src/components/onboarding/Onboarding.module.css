@@ -901,7 +901,8 @@
   color: var(--color-amber-text-soft);
 }
 
-.keyState_invalid {
+.keyState_invalid,
+.keyState_undecryptable {
   background: var(--app-loss-bg);
   color: var(--app-loss);
 }
@@ -925,7 +926,8 @@
   background: var(--color-amber-text-soft);
 }
 
-.dot_invalid {
+.dot_invalid,
+.dot_undecryptable {
   background: var(--app-loss);
 }
 

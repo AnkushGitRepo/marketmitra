@@ -29,6 +29,11 @@ const EMPTY_DRAFTS: Drafts = {
 
 type TestState = { status: 'idle' | 'sending' | 'sent' | 'error'; detail?: string };
 
+function statusText(channel: { configured: boolean; needsReentry: boolean } | undefined): string {
+  if (channel?.needsReentry) return 'Re-enter to reconnect';
+  return channel?.configured ? 'Connected' : 'Not connected';
+}
+
 export function NotificationChannelsCard({ initialView, encConfigured }: Props) {
   const [view, setView] = useState(initialView);
   const [open, setOpen] = useState(false);
@@ -142,7 +147,7 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
             <div className={styles.channelHead}>
               <p className={styles.channelName}>Slack</p>
               <span className={`${styles.status} ${view?.slack.configured ? styles.statusOn : ''}`}>
-                {view?.slack.configured ? 'Connected' : 'Not connected'}
+                {statusText(view?.slack)}
               </span>
             </div>
             <p className={styles.channelHelp}>
@@ -168,14 +173,14 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
                 Save
               </button>
               {view?.slack.configured && (
-                <>
-                  <button type="button" className={styles.smallBtn} onClick={() => runTest('slack')}>
-                    {testLabel('slack')}
-                  </button>
-                  <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('slack')}>
-                    Disconnect
-                  </button>
-                </>
+                <button type="button" className={styles.smallBtn} onClick={() => runTest('slack')}>
+                  {testLabel('slack')}
+                </button>
+              )}
+              {(view?.slack.configured || view?.slack.needsReentry) && (
+                <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('slack')}>
+                  Disconnect
+                </button>
               )}
             </div>
           </div>
@@ -185,7 +190,7 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
             <div className={styles.channelHead}>
               <p className={styles.channelName}>Telegram</p>
               <span className={`${styles.status} ${view?.telegram.configured ? styles.statusOn : ''}`}>
-                {view?.telegram.configured ? 'Connected' : 'Not connected'}
+                {statusText(view?.telegram)}
               </span>
             </div>
             <p className={styles.channelHelp}>
@@ -223,14 +228,14 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
                 Save
               </button>
               {view?.telegram.configured && (
-                <>
-                  <button type="button" className={styles.smallBtn} onClick={() => runTest('telegram')}>
-                    {testLabel('telegram')}
-                  </button>
-                  <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('telegram')}>
-                    Disconnect
-                  </button>
-                </>
+                <button type="button" className={styles.smallBtn} onClick={() => runTest('telegram')}>
+                  {testLabel('telegram')}
+                </button>
+              )}
+              {(view?.telegram.configured || view?.telegram.needsReentry) && (
+                <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('telegram')}>
+                  Disconnect
+                </button>
               )}
             </div>
             {view?.telegram.configured && view.telegram.chatId && (
@@ -243,7 +248,7 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
             <div className={styles.channelHead}>
               <p className={styles.channelName}>WhatsApp</p>
               <span className={`${styles.status} ${view?.whatsapp.configured ? styles.statusOn : ''}`}>
-                {view?.whatsapp.configured ? 'Connected' : 'Not connected'}
+                {statusText(view?.whatsapp)}
               </span>
             </div>
             <p className={styles.channelHelp}>
@@ -267,14 +272,14 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
                 Save
               </button>
               {view?.whatsapp.configured && (
-                <>
-                  <button type="button" className={styles.smallBtn} onClick={() => runTest('whatsapp')}>
-                    {testLabel('whatsapp')}
-                  </button>
-                  <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('whatsapp')}>
-                    Disconnect
-                  </button>
-                </>
+                <button type="button" className={styles.smallBtn} onClick={() => runTest('whatsapp')}>
+                  {testLabel('whatsapp')}
+                </button>
+              )}
+              {(view?.whatsapp.configured || view?.whatsapp.needsReentry) && (
+                <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('whatsapp')}>
+                  Disconnect
+                </button>
               )}
             </div>
           </div>
@@ -284,7 +289,7 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
             <div className={styles.channelHead}>
               <p className={styles.channelName}>Custom webhook</p>
               <span className={`${styles.status} ${view?.webhook.configured ? styles.statusOn : ''}`}>
-                {view?.webhook.configured ? 'Connected' : 'Not connected'}
+                {statusText(view?.webhook)}
               </span>
             </div>
             <p className={styles.channelHelp}>
@@ -307,14 +312,14 @@ export function NotificationChannelsCard({ initialView, encConfigured }: Props) 
                 Save
               </button>
               {view?.webhook.configured && (
-                <>
-                  <button type="button" className={styles.smallBtn} onClick={() => runTest('webhook')}>
-                    {testLabel('webhook')}
-                  </button>
-                  <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('webhook')}>
-                    Disconnect
-                  </button>
-                </>
+                <button type="button" className={styles.smallBtn} onClick={() => runTest('webhook')}>
+                  {testLabel('webhook')}
+                </button>
+              )}
+              {(view?.webhook.configured || view?.webhook.needsReentry) && (
+                <button type="button" className={styles.smallBtnDanger} onClick={() => disconnect('webhook')}>
+                  Disconnect
+                </button>
               )}
             </div>
           </div>

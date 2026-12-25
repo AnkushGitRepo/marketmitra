@@ -53,7 +53,7 @@ async function runExtraction(
     });
     return { ok: true, holdings: object.holdings };
   } catch (err) {
-    return { ok: false, error: normalizeAiError(err) };
+    return { ok: false, error: normalizeAiError(err, config.apiKey) };
   }
 }
 

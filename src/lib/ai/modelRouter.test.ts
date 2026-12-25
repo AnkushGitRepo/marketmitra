@@ -122,6 +122,11 @@ describe('classifyProviderFailure', () => {
 });
 
 describe('buildAvailableModelGroups', () => {
+  it('offers nothing for a key that cannot be decrypted', () => {
+    const view = { id: '1', provider: 'gemini', isEnabled: true, status: 'undecryptable', model: null } as UserAiKeyView;
+    expect(buildAvailableModelGroups([view])).toEqual([]);
+  });
+
   it('groups models by provider with active key counts', () => {
     const views: UserAiKeyView[] = [
       {

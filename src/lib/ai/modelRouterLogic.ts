@@ -291,7 +291,7 @@ export function classifyProviderFailure(err: unknown): ProviderFailureKind {
 export function buildAvailableModelGroups(views: readonly UserAiKeyView[]): AvailableProviderGroup[] {
   const byProvider = new Map<AiProvider, UserAiKeyView[]>();
   for (const v of views) {
-    if (!v.isEnabled || v.status === 'invalid') continue;
+    if (!v.isEnabled || v.status === 'invalid' || v.status === 'undecryptable') continue;
     const list = byProvider.get(v.provider) ?? [];
     list.push(v);
     byProvider.set(v.provider, list);

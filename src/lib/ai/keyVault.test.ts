@@ -55,11 +55,11 @@ function makeSecret(overrides: Partial<UserAiKeySecret> = {}): UserAiKeySecret {
 }
 
 describe('maskApiKey', () => {
-  it('shows prefix and suffix for keys >= 10 chars', () => {
-    expect(maskApiKey('AIzaSyD123456789xQ2')).toBe('AIza••••9xQ2');
+  it('shows only the last 4 characters', () => {
+    expect(maskApiKey('AIzaSyD123456789xQ2')).toBe('••••9xQ2');
   });
 
-  it('shows only last 4 chars for shorter strings', () => {
+  it('does the same for shorter strings', () => {
     expect(maskApiKey('12345678')).toBe('••••5678');
   });
 });
@@ -88,7 +88,9 @@ describe('toKeyView', () => {
   it('projects safe fields without encryptedKey and resets count across UTC days', () => {
     const sameDay = toKeyView(makeDoc(), baseNow);
     expect(sameDay.requestCountToday).toBe(7);
-    expect(sameDay.maskedKey).toBe('AIza••••9xQ2');
+    // A mask stored before only the last 4 were shown is trimmed on the way out.
+    expect(sameDay.maskedKey).toBe('••••9xQ2');
+    expect(toKeyView(makeDoc(), baseNow, false).status).toBe('undecryptable');
     expect('encryptedKey' in sameDay).toBe(false);
 
     const nextDay = toKeyView(makeDoc(), new Date('2026-12-10T00:05:00.000Z'));

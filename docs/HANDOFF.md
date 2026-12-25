@@ -20,17 +20,19 @@ home · 10 Settings, tokens and AI key · 11 Public API and MCP · 12 System sta
 
 **Phase 2, done so far:** #666 cron routes share one auth helper (PR #762, closed) · #670 rate limiter trusts
 address headers only on Vercel (PR #763, **issue still open**, three items left, see the issue's last comment) · #667 self-host answers only to known
-hostnames ([ADR 0117](./decisions/0117-self-host-host-allow-list.md)).
+hostnames ([ADR 0117](./decisions/0117-self-host-host-allow-list.md)) · #721 encryption-key rotation, key masking and error redaction
+([ADR 0118](./decisions/0118-encryption-key-rotation.md), **issue still open**). **Before deploying 0118:** a rollback past it cannot read
+secrets saved after it.
 **In progress:** nothing. Working tree is on `main`; the only untracked item is `agent-bootstrap/` (never commit it).
 
 **Still to do (about 60 open issues; list them with `gh issue list --state open --limit 100`).** Suggested order:
-1. **Security that needs no decision:** #721 settings hardening
-   (encryption key rotation, export coverage, deletion re-verification; some items need an ADR), #661 alerts API and
+1. **Security that needs no decision:** #721 rest of settings hardening
+   (see the issue's last comment), #661 alerts API and
    delivery hardening, #657 exactly-once alert delivery, #712 stock-page abuse limits, #744 Research egress and limits,
    #748 Analyst desk cross-instance lock, #758 Advisor items (kill criteria, eligibility gate, plan state).
 2. **Needs the maintainer first (do not guess):** #665 and #721/#726/#753/#758 PAT policy (allow-list vs deny-list; do
    tokens reach chat, Mitra and the Advisor?), #753 whether alert-write tools need a confirmation card, #670 whether
-   hosted should fail closed when the limiter is down, ADR 0118 (next free number) for those decisions.
+   hosted should fail closed when the limiter is down, ADR 0119 (next free number) for those decisions.
 3. **Data correctness:** #715, #658, #684, #690, #696, #702 (several need source-terms decisions below).
 4. **Speed, then design and accessibility passes, then tests and docs drift** (each area has one issue per kind:
    e.g. #680, #686, #692, #698, #704, #710, #716 speed; #681, #687, #693, #699, #705, #711, #717, #722, #754, #759 design).
@@ -79,7 +81,7 @@ tokens: which routes may they reach?** (#665, #721, #726, #753, #758: today a to
 Advisor tools); whether Mitra's alert-write tools need a confirmation card (#753); whether hosted should fail closed
 when the rate limiter is down (#670); the Clerk self-delete setting (#738); that the new Atlas indexes exist
 (#735, #740, `status_attempted` from #747; the code creates none for most advisor and chat collections, #758 to
-#760); ADR 0118 for these decisions; and the post-deploy checks listed in section 15 of each feature page (none have
+#760); ADR 0119 for these decisions; and the post-deploy checks listed in section 15 of each feature page (none have
 been run in production).
 
 **Production state:** the last deploy recorded in `docs/session-log.md` is `669633c` (v0.7.0, 2026-12-21, Analyst

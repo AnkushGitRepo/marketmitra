@@ -1,5 +1,5 @@
 import { getDb } from '@/lib/mongodb';
-import { decrypt, encrypt } from '@/lib/crypto';
+import { encrypt, openSecret, secretContext } from '@/lib/crypto';
 
 import type { AiProvider } from '@/lib/ai/providerCatalog';
 import { normalisePrefs, type MailingCategory, type MailingPrefs } from '@/lib/mailings/categories';
@@ -35,14 +35,23 @@ export interface NotificationChannelSettings {
   telegramChatId: string | null;
   whatsappWebhookUrl: string | null;
   customWebhookUrl: string | null;
+  /** Channels with a stored value that can no longer be decrypted. */
+  unreadable: readonly ChannelName[];
   updatedAt: Date | null;
 }
 
+type ChannelName = 'slack' | 'telegram' | 'whatsapp' | 'webhook';
+
+interface ChannelState {
+  configured: boolean;
+  needsReentry: boolean;
+}
+
 export interface NotificationChannelSettingsView {
-  slack: { configured: boolean };
-  telegram: { configured: boolean; chatId: string | null };
-  whatsapp: { configured: boolean };
-  webhook: { configured: boolean };
+  slack: ChannelState;
+  telegram: ChannelState & { chatId: string | null };
+  whatsapp: ChannelState;
+  webhook: ChannelState;
   updatedAt: Date | null;
 }
 
@@ -86,9 +95,11 @@ async function collection() {
 export async function getAiSettings(userId: string): Promise<AiSettings | null> {
   const doc = await (await collection()).findOne({ userId });
   if (!doc?.aiKeyEnc || !doc.aiProvider) return null;
+  const apiKey = openSecret(doc.aiKeyEnc, userId, 'aiKey');
+  if (apiKey === null) return null;
   return {
     provider: doc.aiProvider,
-    apiKey: decrypt(doc.aiKeyEnc),
+    apiKey,
     model: doc.aiModel ?? null,
     updatedAt: doc.updatedAt,
   };
@@ -115,7 +126,7 @@ export async function setAiSettings(
     {
       $set: {
         aiProvider: input.provider,
-        aiKeyEnc: encrypt(input.apiKey),
+        aiKeyEnc: encrypt(input.apiKey, secretContext(userId, 'aiKey')),
         aiModel: input.model?.trim() || null,
         updatedAt: now,
       },
@@ -138,12 +149,24 @@ export async function clearAiSettings(userId: string): Promise<void> {
 
 export async function getNotificationChannelSettings(userId: string): Promise<NotificationChannelSettings> {
   const doc = await (await collection()).findOne({ userId });
+  const read = (payload: string | null | undefined, field: string) => (payload ? openSecret(payload, userId, field) : null);
+  const slackWebhookUrl = read(doc?.slackWebhookEnc, 'slackWebhook');
+  const telegramBotToken = read(doc?.telegramBotTokenEnc, 'telegramBotToken');
+  const whatsappWebhookUrl = read(doc?.whatsappWebhookEnc, 'whatsappWebhook');
+  const customWebhookUrl = read(doc?.customWebhookEnc, 'customWebhook');
+  const stored: readonly [ChannelName, string | null | undefined, string | null][] = [
+    ['slack', doc?.slackWebhookEnc, slackWebhookUrl],
+    ['telegram', doc?.telegramBotTokenEnc, telegramBotToken],
+    ['whatsapp', doc?.whatsappWebhookEnc, whatsappWebhookUrl],
+    ['webhook', doc?.customWebhookEnc, customWebhookUrl],
+  ];
   return {
-    slackWebhookUrl: doc?.slackWebhookEnc ? decrypt(doc.slackWebhookEnc) : null,
-    telegramBotToken: doc?.telegramBotTokenEnc ? decrypt(doc.telegramBotTokenEnc) : null,
+    slackWebhookUrl,
+    telegramBotToken,
     telegramChatId: doc?.telegramChatId ?? null,
-    whatsappWebhookUrl: doc?.whatsappWebhookEnc ? decrypt(doc.whatsappWebhookEnc) : null,
-    customWebhookUrl: doc?.customWebhookEnc ? decrypt(doc.customWebhookEnc) : null,
+    whatsappWebhookUrl,
+    customWebhookUrl,
+    unreadable: stored.filter(([, payload, value]) => payload && value === null).map(([name]) => name),
     updatedAt: doc?.channelsUpdatedAt ?? null,
   };
 }
@@ -152,11 +175,15 @@ export async function getNotificationChannelSettingsView(
   userId: string
 ): Promise<NotificationChannelSettingsView> {
   const s = await getNotificationChannelSettings(userId);
+  const state = (name: ChannelName, configured: boolean): ChannelState => ({
+    configured,
+    needsReentry: s.unreadable.includes(name),
+  });
   return {
-    slack: { configured: Boolean(s.slackWebhookUrl) },
-    telegram: { configured: Boolean(s.telegramBotToken && s.telegramChatId), chatId: s.telegramChatId },
-    whatsapp: { configured: Boolean(s.whatsappWebhookUrl) },
-    webhook: { configured: Boolean(s.customWebhookUrl) },
+    slack: state('slack', Boolean(s.slackWebhookUrl)),
+    telegram: { ...state('telegram', Boolean(s.telegramBotToken && s.telegramChatId)), chatId: s.telegramChatId },
+    whatsapp: state('whatsapp', Boolean(s.whatsappWebhookUrl)),
+    webhook: state('webhook', Boolean(s.customWebhookUrl)),
     updatedAt: s.updatedAt,
   };
 }
@@ -176,22 +203,22 @@ export async function setNotificationChannels(userId: string, input: Notificatio
   const unset: Record<string, ''> = {};
 
   if (input.slackWebhookUrl !== undefined) {
-    if (input.slackWebhookUrl.trim()) set.slackWebhookEnc = encrypt(input.slackWebhookUrl.trim());
+    if (input.slackWebhookUrl.trim()) set.slackWebhookEnc = encrypt(input.slackWebhookUrl.trim(), secretContext(userId, 'slackWebhook'));
     else unset.slackWebhookEnc = '';
   }
   if (input.telegramBotToken !== undefined) {
-    if (input.telegramBotToken.trim()) set.telegramBotTokenEnc = encrypt(input.telegramBotToken.trim());
+    if (input.telegramBotToken.trim()) set.telegramBotTokenEnc = encrypt(input.telegramBotToken.trim(), secretContext(userId, 'telegramBotToken'));
     else unset.telegramBotTokenEnc = '';
   }
   if (input.telegramChatId !== undefined) {
     set.telegramChatId = input.telegramChatId.trim() || null;
   }
   if (input.whatsappWebhookUrl !== undefined) {
-    if (input.whatsappWebhookUrl.trim()) set.whatsappWebhookEnc = encrypt(input.whatsappWebhookUrl.trim());
+    if (input.whatsappWebhookUrl.trim()) set.whatsappWebhookEnc = encrypt(input.whatsappWebhookUrl.trim(), secretContext(userId, 'whatsappWebhook'));
     else unset.whatsappWebhookEnc = '';
   }
   if (input.customWebhookUrl !== undefined) {
-    if (input.customWebhookUrl.trim()) set.customWebhookEnc = encrypt(input.customWebhookUrl.trim());
+    if (input.customWebhookUrl.trim()) set.customWebhookEnc = encrypt(input.customWebhookUrl.trim(), secretContext(userId, 'customWebhook'));
     else unset.customWebhookEnc = '';
   }
 
