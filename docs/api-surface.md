@@ -480,7 +480,12 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **`GET /api/settings/preferences`** — `{ chat: { platformAccess, sendOnEnter, showToolActivity, dictationLanguage, memory, adaptiveLearning, webSearch, richReplies }, display: { hideValuesByDefault }, shortcuts: { enabled } }`, always complete (defaults fill anything unset; `adaptiveLearning` defaults to `false`).
 - **`PATCH /api/settings/preferences`** — send any subset; unknown groups/fields or wrong types → `422`. The `onboarding` group (`riskProfile`, `completed`, `dismissed`) is part of it.
 - **`POST /api/onboarding`** _(ADR 0075, #306)_ — body `{ riskProfile?: 'conservative'|'balanced'|'aggressive', status?: 'completed'|'dismissed' }` (at least one; extra keys → `422`). Saves it and answers `{ riskProfile, completed, dismissed, holdings, hasAiKey, analystsQueued }`; `analystsQueued` is 0 without a saved AI key or with automatic analysts off.
-- **`GET /api/settings/export`** — a JSON attachment of your holdings, notes, alerts, wishlists, Mitra conversations (attachments by reference), learned Mitra experience habits (`experience`), and preferences. Never includes API keys or notification secrets.
+- **`GET /api/settings/export`** _(ADR 0123)_ — everything you own as one compact, streamed JSON attachment (`version: 1`). Errors: `401`, `429` (5 per user per hour), `500`. A failure after streaming starts breaks the download. Stored API keys, token hashes and notification secrets are never included, and no field name matches `key|secret|token|hash|webhook`.
+  - Portfolio: `holdings`, `purchaseDates`, `purchaseLots`, `bookedGains`, `cash`, `bullion`, `scenarios`, `conviction`, `tradeJournal`.
+  - Watching: `alerts`, `wishlists`, `notifications`, `analysts`, `analystJournal`, `analystMemory`, `analystActivity`, `analystDispatches`, `analystUsage`, `agentRuns`, `chartOverlays`.
+  - Notes and Mitra: `notes`, `insights`, `conversations` (with messages), `files` (base64), `memories`, `experience`, `skills`, `feedback`, `turnLedger`, `mitraActions`, `chatMessages`.
+  - Advisor: `advisorPolicies`, `advisorMemos`, `advisorJournal`, `advisorBehaviour`, `advisorAcknowledgements`.
+  - Account: `preferences`, `settings`, `programmaticAccess` (token names and dates only), `welcomeEmail`, `mailings`, `usage`.
 - **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages and files → `{ removed }`.
 
 ### `POST /api/portfolio-import/extract`  _(ADR 0022)_

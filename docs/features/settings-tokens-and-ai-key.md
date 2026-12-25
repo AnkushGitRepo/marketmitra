@@ -12,7 +12,7 @@ Settings pages render on the server with `force-dynamic`. The tabs are client co
 
 | Item | Value |
 | --- | --- |
-| Owner area | Page: `src/app/(app)/settings/` (`page.tsx`, `SettingsTabs` wiring, `AccountSection.tsx`, `DataAndAboutSections.tsx`, `TokensSection.tsx`, `usePreferenceSaver.ts`, CSS modules). Components: `src/components/settings/` (`SettingsTabs`, `AiPanel`, `AiKeyVaultCard`, `ModelPicker`, `PreferencesPanel`, `ExperiencePanel`, `ShortcutsEditor`, `MemoryPanel`, `DataPanel`, `AlertsSummaryPanel`, `AiUsageNote`). Routes: `src/app/api/settings/` (17 route files, section 6). Key vault: `src/lib/ai/keyVault.ts`, `keyVaultLogic.ts`. Config resolution: `src/lib/ai/userAiConfig.ts`. Model choice: `modelRouter.ts`, `modelRouterLogic.ts`, `modelList.ts`, `modelAvailability.ts`. Providers: `providerCatalog.ts`, `providers.ts`, `inlineKeySetup.ts`. Crypto: `src/lib/crypto.ts`. Tokens: `src/lib/tokens/pat.ts` (pure), `store.ts` (MongoDB), `display.ts`. Preferences: `src/lib/preferences/schema.ts`, `store.ts`. Settings helpers: `src/lib/settings/tabs.ts`, `exportData.ts`, `confirm.ts`. Account and notification settings: `src/lib/userSettings.ts`. Identity: `src/lib/currentUserId.ts`, `src/lib/auth/admin.ts`, `src/lib/auth/privilegedModes.ts`. Request gate: `src/proxy.ts`. |
+| Owner area | Page: `src/app/(app)/settings/` (`page.tsx`, `SettingsTabs` wiring, `AccountSection.tsx`, `DataAndAboutSections.tsx`, `TokensSection.tsx`, `usePreferenceSaver.ts`, CSS modules). Components: `src/components/settings/` (`SettingsTabs`, `AiPanel`, `AiKeyVaultCard`, `ModelPicker`, `PreferencesPanel`, `ExperiencePanel`, `ShortcutsEditor`, `MemoryPanel`, `DataPanel`, `AlertsSummaryPanel`, `AiUsageNote`). Routes: `src/app/api/settings/` (17 route files, section 6). Key vault: `src/lib/ai/keyVault.ts`, `keyVaultLogic.ts`. Config resolution: `src/lib/ai/userAiConfig.ts`. Model choice: `modelRouter.ts`, `modelRouterLogic.ts`, `modelList.ts`, `modelAvailability.ts`. Providers: `providerCatalog.ts`, `providers.ts`, `inlineKeySetup.ts`. Crypto: `src/lib/crypto.ts`. Tokens: `src/lib/tokens/pat.ts` (pure), `store.ts` (MongoDB), `display.ts`. Preferences: `src/lib/preferences/schema.ts`, `store.ts`. Settings helpers: `src/lib/settings/tabs.ts`, `exportData.ts`, `exportSources.ts`, `confirm.ts`. Account and notification settings: `src/lib/userSettings.ts`. Identity: `src/lib/currentUserId.ts`, `src/lib/auth/admin.ts`, `src/lib/auth/privilegedModes.ts`. Request gate: `src/proxy.ts`. |
 | ADRs | [0038](../decisions/0038-settings-and-preferences.md) (settings and preferences), [0050](../decisions/0050-settings-tabbed-hub.md) (tabbed hub, key card, fenced danger zone), [0053](../decisions/0053-personal-access-tokens.md) (personal access tokens), [0092](../decisions/0092-multi-provider-byok-router-and-skills.md) (multi-key BYOK vault and router), [0018](../decisions/0018-ai-insights-scope.md) (AI key handling and the env fallback), [0070](../decisions/0070-admin-users-get-unrestricted-and-advisor-on-hosted.md) (admin gating on hosted), [0010](../decisions/0010-deployment-mode-gate.md) (deployment mode and the self-host `local` user). Full list in section 14. |
 | Issue | [#720](https://github.com/AnkushGitRepo/marketmitra/issues/720) |
 | Last reviewed | 2026-12-25, read from code. No database, network, test or environment calls were made. No `.env` file was read. ADR files were identified from their titles and status lines and not read in full. `public/openapi.json` was compared by path and method, and spot-checked for response codes. Live provider behaviour and production data were not inspected. |
@@ -30,7 +30,7 @@ Status of the parts covered here:
 | Personal access tokens: create once, list, revoke, scopes, expiry | Built (hosted only). |
 | Token lifetime count and last-used stamp | Built. Last-used is written at most every 5 minutes. |
 | Account activate, deactivate, schedule deletion, delete | Built (`AccountSection.tsx`, `/api/settings/account`). Lifecycle is covered in [auth-and-hosted-gate.md](./auth-and-hosted-gate.md). |
-| Export all data as one JSON download | Built (`/api/settings/export`). No pagination (section 5). |
+| Export all data as one JSON download | Built (`/api/settings/export`): every exported registry collection, streamed, 5 per hour (section 5). |
 | Notification channels: Slack, Telegram, WhatsApp, custom webhook; test send | Built (`/api/settings/notifications*`). Delivery is covered in [alerts-and-notifications.md](./alerts-and-notifications.md). |
 | Email alert switch, opt-in mailings | Built (`/api/settings/email-alerts`, `/api/settings/mailings`). |
 | Auto-guardrails switch (ADR 0030) | Built (`/api/settings/guardrails`). |
@@ -360,7 +360,7 @@ Saving a new key for an existing row, or clearing the cooldown, clears `lastErro
 
 **Opt-in mailings.** All off until the user turns one on (ADR 0115). Only categories that have a sender are offered.
 
-**Export.** Built from the lists in section 9. Internal `userId` fields are stripped; dates become ISO strings.
+**Export.** One loader per `exported` entry of the account data registry ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)), streamed as compact JSON. Internal `userId` fields and anything named like a credential are stripped; dates become ISO strings. The flow is drawn in [account lifecycle](./account-lifecycle.md).
 
 ## 6. API reference
 
@@ -383,7 +383,7 @@ Checked against `public/openapi.json`. Every route below has `cookieAuth` as its
 | DELETE `/api/settings/tokens/{id}` | session | default | Revoke one token | Hosted only. 404 when not the owner's or already revoked. |
 | GET, PATCH `/api/settings/preferences` | session | default | Read and partly update preferences | PATCH 422 on a bad shape, 403 for unrestricted without privilege, 500 on a write error. |
 | GET, POST `/api/settings/account` | session | default | Account status (GET); activate, deactivate, schedule deletion, or delete (POST) | Owner only. A bearer token is refused. Deletion needs the typed phrase. Lifecycle in [auth-and-hosted-gate.md](./auth-and-hosted-gate.md). |
-| GET `/api/settings/export` | session | default | One JSON download of the user's data | `Content-Disposition` attachment. 500 with a generic message on failure. |
+| GET `/api/settings/export` | session | default | One JSON download of the user's data | Streamed `Content-Disposition` attachment. 429 over 5 per hour. 500 with a generic message if loading fails. |
 | GET `/api/settings/usage` | session | default | 30-day model call count and token totals on the user's own keys | 503 on a read error. |
 | GET, PUT `/api/settings/notifications` | session | default | Channel view (secrets never returned) and save | PUT 503 without `SETTINGS_ENC_KEY`. Webhook URLs checked against the outbound rules. |
 | POST `/api/settings/notifications/test` | session | default | One real test message on one saved channel | 409 when the channel is not set up. |
@@ -404,7 +404,7 @@ Collections are named as in code. Field names are as stored. Nothing here is cop
 | `apiTokens` | `userId` | `name`, `scope` (`read` or `write`), `prefix`, `hash` (SHA-256 hex, the secret is not stored), `createdAt`, `expiresAt` (null for never), `lastUsedAt`, `revokedAt` | `hash` unique (`hash_unique`), `{userId, createdAt}` (`store.ts:73-79`). |
 | `userPreferences` | `userId` | `prefs` (object, validated on read), `updatedAt` | Not traced here. |
 
-The export (section 9) reads from many more collections, owned by the features that write them. They are listed in `exportData.ts`.
+The export (section 9) reads from many more collections, owned by the features that write them. They are listed in `src/lib/account/userDataRegistry.ts`.
 
 Schema notes:
 
@@ -472,7 +472,7 @@ Mixed-mode edge: `GET /api/settings/tokens` on self-host reports `enabled: false
 
 **Input validation.** Zod schemas on each route. Key length 10 to 400 characters. Labels 60 characters. Model ids limited by a regex. Token names 1 to 60 characters. The preference patch is strict (unknown keys refused). Webhook URLs are checked by `validateOutboundUrl` on save and again on send.
 
-**Export privacy.** The export omits AI keys, channel secrets, chat attachment bytes (references only), and every `userId` field. It includes the user's own chat conversations and messages, memories and learned habits. The file is downloaded by the browser and not stored on the server.
+**Export privacy.** The export omits AI keys, channel secrets, token hashes and every `userId` field. It includes the user's own chats, uploaded files, memories, analyst and advisor records. The file is downloaded by the browser and not stored on the server.
 
 **Privilege.** Unrestricted mode is checked on save against the session id, not a request field, and again when a chat turn builds its prompt (`messages/route.ts:335`).
 
@@ -494,7 +494,8 @@ Mixed-mode edge: `GET /api/settings/tokens` on self-host reports `enabled: false
 | Token create fails at the limit | 409 with the limit message. | `tokens/route.ts:42` |
 | Token create fails otherwise | 500, logged. | `tokens/route.ts:43-44` |
 | Token last-used write fails | Ignored. The request still succeeds. | `store.ts:162` |
-| Export fails | 500 with a generic message. No partial file. | `export/route.ts:60-61` |
+| Export fails while loading | 500 with a generic message. No file. | `export/route.ts` |
+| Export fails while streaming messages or files | The download breaks; the file is not valid JSON. | `export/route.ts` `toStream` |
 | Usage ledger read fails | 503 with a message. | `usage/route.ts:17-19` |
 | Save of one preference fails | Saves run one after another; the failed save restores only the fields it touched and shows the message (on the Preferences and AI tabs). The server writes only the patched fields, so two quick saves, or a failed read before a save, cannot overwrite stored preferences (fixed in #720, finding F7). | `usePreferenceSaver.ts`, `rollbackPatch.ts`, `preferences/store.ts` |
 | Legacy `PUT /api/settings/ai` at the 25-key cap | Answers 400 with the message (fixed in #720); a failed key list now fails the request instead of adding a duplicate. | `ai/route.ts` (finding F3) |
@@ -574,3 +575,5 @@ Reviewed on 2026-12-25 under issue #720 by five read-only agents (code, security
 **Verified after the fixes:** `npm run lint`, `npm run typecheck`, `npm test` (also with `MONGODB_URI` unset) and `pytest` (no Python changed); 4,683 tests pass, 679 Python tests pass. Not run: `npm run build` (CI), a browser, a real provider, a real database. The UI changes (labels, error text, rollback) have no component test.
 
 **Production checks for the maintainer after deploy:** (1) change two preferences quickly, reload, both persist; (2) the hosted `ADMIN_USER_IDS` list is as intended; (3) `SETTINGS_ENC_KEY` is set on hosted and is the same on every function that reads keys; (4) the Upstash variables are set so rate limiting is active; (5) delete a throwaway test account that has an uploaded chat file and confirm the file is gone from `mitraFiles.files` (maintainer-only, production data).
+
+**Update for #739 (2026-12-25).** The export part of finding 11 is addressed ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)). The other items in that row are unchanged.

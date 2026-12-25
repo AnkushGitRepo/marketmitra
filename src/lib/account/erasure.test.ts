@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ErasureIncompleteError, ERASABLE_COLLECTIONS, eraseUserData, NOT_PER_USER_COLLECTIONS, RETIRED_COLLECTIONS } from './erasure';
+import { GRIDFS_USER_DATA, USER_DATA } from './userDataRegistry';
 
 const SRC = join(process.cwd(), 'src');
 
@@ -50,7 +51,7 @@ describe('the erasure registry covers every collection in the app (#535)', () =>
     const unaccounted = [...collectionsUsedInSource()].filter((c) => !accounted.has(c)).sort();
     expect(
       unaccounted,
-      `New collection(s) ${unaccounted.join(', ')}: add each to ERASABLE_COLLECTIONS (it holds a userId) or to NOT_PER_USER_COLLECTIONS with a reason, in src/lib/account/erasure.ts`
+      `New collection(s) ${unaccounted.join(', ')}: add each to USER_DATA with an export disposition (it holds a userId; src/lib/account/userDataRegistry.ts) or to NOT_PER_USER_COLLECTIONS with a reason (src/lib/account/erasure.ts)`
     ).toEqual([]);
   });
 
@@ -72,6 +73,25 @@ describe('the erasure registry covers every collection in the app (#535)', () =>
     for (const c of ['holdings', 'userAiKeys', 'apiTokens', 'userNotes', 'mitraMessages', 'mitraMemories', 'alerts', 'stockAnalysts', 'userSettings', 'chunks']) {
       expect(ERASABLE_COLLECTIONS, c).toContain(c);
     }
+  });
+});
+
+describe('every per-user collection says what the data export does with it (#739)', () => {
+  it('gives each a disposition, with the export field or the reason it is left out', () => {
+    for (const [name, entry] of Object.entries({ ...USER_DATA, ...GRIDFS_USER_DATA })) {
+      expect(['exported', 'secret', 'derived', 'operational'], name).toContain(entry.disposition);
+      if (entry.disposition === 'exported') expect(entry.field, name).toMatch(/^[a-zA-Z]+$/);
+      else expect(entry.reason.length, name).toBeGreaterThan(10);
+    }
+  });
+
+  it('never names an export field so that it looks like a secret', () => {
+    const fields = Object.values({ ...USER_DATA, ...GRIDFS_USER_DATA }).flatMap((e) => (e.disposition === 'exported' ? [e.field] : []));
+    expect(fields.filter((f) => /key|secret|token|hash|webhook/i.test(f))).toEqual([]);
+  });
+
+  it('erases exactly the registered collections', () => {
+    expect([...ERASABLE_COLLECTIONS].sort()).toEqual(Object.keys(USER_DATA).sort());
   });
 });
 

@@ -5684,7 +5684,7 @@
           "Settings"
         ],
         "summary": "Export my data (JSON download)",
-        "description": "Holdings, notes, alerts, watchlists, Mitra conversations (attachments by reference only) and preferences, as one versioned JSON file. API keys and notification secrets are never included.",
+        "description": "Everything you own as one versioned, compact JSON document, streamed (ADR 0123). Fields: app, version, exportedAt, note, holdings, notes, memories, experience, alerts, wishlists, tradeJournal, cash, bullion, purchaseDates, bookedGains, scenarios, purchaseLots, conviction, conversations (each with its messages), preferences, notifications, analysts, analystJournal, analystUsage, analystMemory, analystActivity, analystDispatches, agentRuns, chartOverlays, insights, feedback, turnLedger, mitraActions, chatMessages, skills, advisorPolicies, advisorMemos, advisorJournal, advisorBehaviour, advisorAcknowledgements, settings, programmaticAccess, welcomeEmail, mailings, usage and files (uploaded files, base64). Stored API keys, token hashes and notification secrets are never included. Limited to 5 per user per hour. A failure after streaming starts breaks the download.",
         "security": [
           {
             "cookieAuth": []
@@ -5696,6 +5696,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "description": "Rate limit exceeded (5 exports per hour). Retry after the Retry-After header."
           },
           "500": {
             "description": "Export failed."

@@ -25,7 +25,7 @@ const REST_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_RE
 /** True when a limiter store is configured. When false, everything passes. */
 export const rateLimitEnabled = Boolean(REST_URL && REST_TOKEN);
 
-export type RateLimitTier = 'default' | 'ai' | 'mcp' | 'testEmail';
+export type RateLimitTier = 'default' | 'ai' | 'mcp' | 'testEmail' | 'export';
 
 interface TierConfig {
   /** requests per window for a signed-in caller */
@@ -43,6 +43,8 @@ const TIERS: Record<RateLimitTier, TierConfig> = {
   ai: { authed: 15, anon: 6, window: '60 s' },
   mcp: { authed: 120, anon: 60, window: '60 s' },
   testEmail: { authed: 3, anon: 1, window: '60 m' },
+  // A data export reads every collection the user owns (#739).
+  export: { authed: 5, anon: 1, window: '60 m' },
 };
 
 export interface RateLimitResult {

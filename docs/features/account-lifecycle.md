@@ -7,12 +7,12 @@ The account lifecycle lets a user pause their account, schedule its deletion wit
 Three things on this surface need special care, and this page covers them:
 
 - **Three actions, one record.** `POST /api/settings/account` takes `deactivate`, `reactivate`, `schedule_deletion` (30-day grace) and `delete_now`. A paused account has one record in `accountLifecycle`. No record means active.
-- **Erasure is a registry.** Every per-user collection is listed in `ERASABLE_COLLECTIONS` (48 names, plus the `mitraFiles` GridFS bucket; #773 added `mitraChatMigrations` and #775 `analystRemovals`). A test fails when the source opens a collection that is in neither that list nor `NOT_PER_USER_COLLECTIONS`. Erasure runs every collection, reports failures by name, and a failed hosted deletion is finished by a daily purge job.
+- **Erasure is a registry.** Every per-user collection is listed once, with what the data export does with it, in `userDataRegistry.ts` (48 collections, plus the `mitraFiles` GridFS bucket, [0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)). `ERASABLE_COLLECTIONS` is derived from it. A test fails when the source opens a collection that is in neither the registry nor `NOT_PER_USER_COLLECTIONS`. Erasure runs every collection, reports failures by name, and a failed hosted deletion is finished by a daily purge job.
 - **Paused means paused, for some surfaces only.** Alert evaluation, analyst sweeps, queued agent runs, the advisor journal and personal access tokens skip a paused user. The app screens show a gate instead. The scheduled email digests do not skip a paused user (section 12).
 
 | Item | Value |
 | --- | --- |
-| Owner area | Domain: `src/lib/account/` (`lifecycle.ts` pure rules, `lifecycleStore.ts` MongoDB record and pause helpers, `erasure.ts` registry and erase, `service.ts` action and purge orchestration, `deps.ts` real dependencies, five `*.test.ts` files). Routes: `src/app/api/settings/account/route.ts`, `src/app/api/settings/export/route.ts`, `src/app/api/cron/account-purge/route.ts`. Job: `.github/workflows/account-purge.yml`. UI: `src/components/account/` (`AccountPanel.tsx`, `AccountGate.tsx`, `useAccountActions.ts`, `copy.ts`, two CSS modules). Mounted by `src/components/settings/DataPanel.tsx:107`, and by the `(app)` layout guard `src/app/(app)/layout.tsx:21-31`. Pause check for tokens: `src/lib/currentUserId.ts:26-38`. Privacy wording: `src/app/privacy/page.tsx:72-78`. |
+| Owner area | Domain: `src/lib/account/` (`lifecycle.ts` pure rules, `lifecycleStore.ts` MongoDB record and pause helpers, `userDataRegistry.ts` collection registry, `erasure.ts` erase, `service.ts` action and purge orchestration, `deps.ts` real dependencies, five `*.test.ts` files). Routes: `src/app/api/settings/account/route.ts`, `src/app/api/settings/export/route.ts`, `src/app/api/cron/account-purge/route.ts`. Job: `.github/workflows/account-purge.yml`. UI: `src/components/account/` (`AccountPanel.tsx`, `AccountGate.tsx`, `useAccountActions.ts`, `copy.ts`, two CSS modules). Mounted by `src/components/settings/DataPanel.tsx:107`, and by the `(app)` layout guard `src/app/(app)/layout.tsx:21-31`. Pause check for tokens: `src/lib/currentUserId.ts:26-38`. Privacy wording: `src/app/privacy/page.tsx:72-78`. |
 | ADRs | [0097](../decisions/0097-account-deactivation-and-deletion.md) (deactivation and deletion). Related: [0010](../decisions/0010-deployment-mode-gate.md) (deployment mode, self-host `local` user), [0053](../decisions/0053-personal-access-tokens.md) (tokens), [0115](../decisions/0115-opt-in-mailings.md) (opt-in mailings, the audience this page flags). Full list in section 14. |
 | Issue | [#737](https://github.com/AnkushGitRepo/marketmitra/issues/737) (documentation). Earlier build issue #535. |
 | Last reviewed | 2026-12-25, read from code. No tests were run, no database or network calls were made, and no `.env` file was read. `public/openapi.json` was compared by path and method, and by the response codes and description text. The test files were identified by name and by the registry test's scan logic, but their bodies were not read in full. Production data, Clerk dashboard settings and the live cron runs were not inspected. |
@@ -32,7 +32,7 @@ Status of the parts covered here:
 | Pause for scheduled email digests and mailings | **Not built.** Paused users still receive them (section 12). |
 | Pause for API calls from a live browser session | **Not built** (by design, ADR 0097 consequences). Only personal access tokens are refused. |
 | Audit record of who deleted what and when | **Not built.** Only counts go to the operator event log (section 11). |
-| Data export of every user collection | **Partly built.** The export omits about 30 user collections (section 5). |
+| Data export of every user collection | Built. Secrets, the derived search index and bookkeeping are left out by design (section 13). |
 
 ## 2. Goals and non-goals
 
@@ -98,7 +98,9 @@ flowchart LR
     Svc["service.ts (applyAccountAction, purgeDueAccounts)"]
     Life["lifecycle.ts (nextState, schema, pure rules)"]
     Store["lifecycleStore.ts (accountLifecycle)"]
-    Eras["erasure.ts (registry, eraseUserData)"]
+    Eras["erasure.ts (eraseUserData)"]
+    Reg["userDataRegistry.ts (collections and export disposition)"]
+    Exp["settings/exportSources.ts, exportData.ts (loaders, streamed JSON)"]
     Deps["deps.ts (real dependencies)"]
   end
 
@@ -121,7 +123,10 @@ flowchart LR
   Layout --> Gate
 
   RAcc --> Svc
-  RExp --> DB
+  RExp --> Exp
+  Exp --> Reg
+  Exp --> DB
+  Eras --> Reg
   Svc --> Life
   Svc --> Store
   Svc --> Eras
@@ -286,9 +291,9 @@ Schema (`accountActionSchema`, `lifecycle.ts:96-107`): a strict discriminated un
 
 Account status view (`getAccountStatus`, `service.ts:50-59`): returns `status` (`active`, `deactivated` or `pending_deletion`), `hosted`, `locked` (forced), `daysUntilDeletion` and `deleteAfter`. The browser uses it to pick the panel text.
 
-Erasure rules (`erasure.ts:112-131`): refuses an empty user id; runs every collection with `deleteMany({ userId })` in parallel through `Promise.allSettled`; GridFS files are found by `metadata.userId`, and chunks are removed before their file records; a failure is collected and thrown as `ErasureIncompleteError` with the names; the report carries counts per collection and a total.
+Erasure rules (`eraseUserData`): refuses an empty user id; runs every collection with `deleteMany({ userId })` in parallel through `Promise.allSettled`; GridFS files are found by `metadata.userId`, and chunks are removed before their file records; a failure is collected and thrown as `ErasureIncompleteError` with the names; the report carries counts per collection and a total.
 
-Erasure registry: 48 collection names in `ERASABLE_COLLECTIONS` (46 before #773 and #775) (`erasure.ts`), grouped as portfolio and money, watching and alerting, analysts, notes and research, Mitra, advisor, settings and keys, mailing log, and usage. `NOT_PER_USER_COLLECTIONS` (`:68-74`) lists five with a reason: `costControls`, `systemEvents`, `systemUptimeDays`, `web_provider_state`, `accountLifecycle`. `agentRuns` is in `RETIRED_COLLECTIONS`: no code writes it since [ADR 0122](../decisions/0122-remove-multi-agent-runs.md), and stored documents are still erased.
+Registry: 48 collections in `USER_DATA` (`userDataRegistry.ts`), grouped as portfolio and money, watching and alerting, analysts, notes and research, Mitra, advisor, settings and keys, mailing log, and usage. `NOT_PER_USER_COLLECTIONS` (`erasure.ts`) lists five with a reason: `costControls`, `systemEvents`, `systemUptimeDays`, `web_provider_state`, `accountLifecycle`. `agentRuns` is marked `retired`: no code writes it since [ADR 0122](../decisions/0122-remove-multi-agent-runs.md), and stored documents are still erased and exported.
 
 ## 6. API reference (checked against `public/openapi.json`)
 
@@ -296,16 +301,36 @@ Erasure registry: 48 collection names in `ERASABLE_COLLECTIONS` (46 before #773 
 | --- | --- | --- | --- | --- |
 | GET `/api/settings/account` | Session cookie (`allowPat: false`) | Account status view | 200, 401 (no 500 path: a store read failure is not caught, `route.ts:22-27`) | 200, 401. Agrees. |
 | POST `/api/settings/account` | Session cookie | Run one action | 200, 400 (bad JSON or schema), 401, 409 (state), 500 (erase incomplete) | 200, 400, 401, 409, 500, with a JSON body. Agrees on codes. The body schema was not compared field by field. |
-| GET `/api/settings/export` | Session cookie | One JSON download of the user's data | 200 attachment, 401, 500 | 200, 401, 500. Agrees on codes. **Description disagrees** (below). |
+| GET `/api/settings/export` | Session cookie | One streamed JSON download of the user's data | 200 attachment, 401, 429, 500 | 200, 401, 429, 500. Agrees. |
 | GET and POST `/api/cron/account-purge` | Bearer `CRON_SECRET` | Purge due accounts, counts only | 200, 401, 503 (secret unset) | **Only POST is listed.** The route exports `GET` as well (`route.ts:22-23`). Disagreement. |
 
 Disagreements to fix in a follow-up (not changed here):
 
-1. `public/openapi.json` describes the export as "Holdings, notes, alerts, watchlists, Mitra conversations and preferences". The route also returns memories, learned experience, trade journal, cash, bullion, purchase dates, booked gains, scenarios, purchase lots and conviction (`export/route.ts:30-52`, `exportData.ts:54-77`). `docs/api-surface.md:481` lists experience but not the rest.
-2. `openapi.json` omits the `GET` method on `/api/cron/account-purge` (section 6 table).
-3. `GET /api/settings/account` can return 500 when the lifecycle read fails, but the spec lists only 200 and 401.
+1. `openapi.json` omits the `GET` method on `/api/cron/account-purge` (section 6 table).
+2. `GET /api/settings/account` can return 500 when the lifecycle read fails, but the spec lists only 200 and 401.
 
-Export document (`buildExportDocument`, `exportData.ts:54-77`): `app`, `version` (1), `exportedAt`, `note`, then `holdings`, `notes`, `memories`, `experience`, `alerts`, `wishlists`, `tradeJournal`, `cash`, `bullion`, `purchaseDates`, `bookedGains`, `scenarios`, `purchaseLots`, `conviction`, `conversations` (each with its messages) and `preferences`. Every `userId` is stripped. The file name is `marketmitra-export-YYYY-MM-DD.json`. The response is `no-store`.
+Export (`GET /api/settings/export`, [0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)): session check, then the `export` rate limit (5 per user per hour), then the plain sections are loaded together (a failure is a 500). The response is compact JSON written in pieces: conversations with their messages (read 20 conversations per query), then uploaded files (base64, one at a time). A failure at that stage breaks the download. The top-level fields are `app`, `version` (1), `exportedAt`, `note`, one field per `exported` registry entry, and `files`. No field name matches `key|secret|token|hash|webhook` and no `userId` is written. The file name is `marketmitra-export-YYYY-MM-DD.json`. The response is `no-store`.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant R as /api/settings/export
+  participant S as exportSources
+  participant DB as MongoDB
+  B->>R: GET
+  R->>R: session, then rate limit
+  R->>S: load sections, list conversations and files
+  S->>DB: find by userId, once per exported collection
+  R-->>B: 200, header and sections
+  loop 20 conversations per query
+    S->>DB: find messages by userId and conversation ids
+    R-->>B: conversations
+  end
+  loop each file
+    S->>DB: read bytes
+    R-->>B: file as base64
+  end
+```
 
 ## 7. Data model
 
@@ -363,7 +388,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 **Partial failure and idempotency.**
 
 - Data is erased first, then the Clerk user (`service.ts:78-94`). The sign-in is never deleted while data is left behind.
-- Every collection is attempted even if one fails. The failed names go to the caller and to the event log (`erasure.ts:123-128`).
+- Every collection is attempted even if one fails. The failed names go to the caller and to the event log (`erasure.ts` `eraseUserData`).
 - A failed deletion writes a forced record already due (`service.ts:68-74`). The purge job finishes it. A forced record cannot be reactivated, and the user is told "being deleted".
 - If even the retry record cannot be written, the request still answers cleanly. The user is asked to press delete again (`service.ts:68-74`).
 - Running the erase twice is safe: `deleteMany` on an empty set deletes nothing, and a Clerk 404 counts as done.
@@ -373,7 +398,7 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 
 **What a deletion does not remove.** Backups outside the app. The shared insight cache (`userId: null`). The system event log and uptime history. Data a user shared with another user, if any exists (not checked). Clerk data other than the user record (not checked).
 
-**Export contents and secrets.** The export never includes AI keys, notification channel secrets, attachment bytes, tokens or the user settings document (`exportData.ts:3-4`, `:59`). Chat attachments are listed by reference only.
+**Export contents and secrets.** Stored AI keys, notification channel secrets and token hashes are never exported. Documents that sit beside credentials are read through an allow-list, and a last filter drops any field named like a credential ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)).
 
 ## 12. Failure modes and degradation (and open questions)
 
@@ -399,23 +424,20 @@ The 30-day window, the one-hour marker, the batch size of 25 and the `DELETE` wo
 - Resolved in #737: paused accounts are excluded from the mailing audience.
 - Should a hosted deletion require a fresh Clerk session?
 - Should the tombstone be removed by its own timer rather than the daily purge?
-- Should the export cover the collections listed in section 13?
+- Is the 60-second export limit enough for the largest account? Not measured.
 
-## 13. User collections not covered by the export
+## 13. What the export leaves out
 
-The registry test checks that every collection the source opens is in one of the two lists, so no collection name in `src` is unaccounted for (`erasure.test.ts`, the scan at its lines 17-26). The reverse check, that no listed name is unused, skips `RETIRED_COLLECTIONS`. A literal scan of `src` for `collection(...)` names, including the constant-named collections, found no name outside the two lists except the GridFS `mitraFiles.files`, which is handled by the bucket list.
+| Collection | Disposition | Why |
+| --- | --- | --- |
+| `userAiKeys` | secret | Stored AI provider credentials. |
+| `chunks` | derived | Search index built from notes, holdings and chat, which are exported. |
+| `analystRemovals` | operational | Markers that stop a removed analyst being recreated. |
+| `mitraChatMigrations` | operational | Marker that old widget chat was carried over. |
+| `mitraReflectionUsage` | operational | Short-lived daily counter. |
+| `web_provider_user_usage` | operational | Daily quota counter, expires after 3 days. |
 
-The collections that are **erased on delete but not in the export**, by design or by omission:
-
-- Analysts: `stockAnalysts`, `analystJournal`, `analystUsage`, `analystMemory`, `analystActivity`, `analystDispatches`.
-- Agents and research: `agentRuns` (retired, ADR 0122), `agentSkills`, `chart_overlay_runs`, `insights`, `chunks` (whether `chunks` holds user content was not verified).
-- Mitra: `mitraReflectionUsage`, `mitraFeedback`, `mitraTurnLedger`, `mitraActions`, `chatMessages` (whether `chatMessages` is still written was not verified).
-- Advisor: `advisor_policies`, `advisor_memos`, `advisor_journal`, `advisor_behaviour`, `advisor_acknowledgements`.
-- Notifications: `notifications`.
-- Settings: `userSettings` (the export includes preferences but not this document, which holds alert and mailing switches). `userAiKeys` and `apiTokens` are excluded by design, because they hold secrets.
-- Mailing and usage: `welcomeEmails`, `mailingLog`, `costDaily`, `web_provider_user_usage`. These are counters and send logs more than user content.
-
-The export also covers collections that **are** in the registry: `holdings`, `holdingPurchaseDates`, `holdingLots`, `bookedGains`, `cashEntries`, `bullionEntries`, `whatIfScenarios`, `convictionEntries`, `tradeJournal`, `alerts`, `userWishlists`, `userNotes`, `mitraConversations`, `mitraMessages`, `mitraMemories`, `mitraExperience`, `userPreferences`.
+Within exported collections, secrets, token hashes and prefixes, provider error text, internal locks and de-duplication fields are left out. Shared rows (`userId: null`) are not the user's and are not exported.
 
 Not checked: `services/fundamentals-api` (Postgres, out of scope for this page). Whether it holds any per-user rows was not verified.
 
@@ -459,4 +481,8 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 - **#773 and #775:** `mitraChatMigrations` (chat carry-over closed for a user) and `analystRemovals` (removed analysts) are in the erasure registry.
 - Not verified: production behaviour, a browser, and any real MongoDB index.
 
-**2026-12-25, #777:** the multi-agent run system was removed (ADR 0122). `agentRuns` moved to `RETIRED_COLLECTIONS` and is still erased, and the job that skipped paused users for queued runs and reflection no longer exists. No production check is needed for erasure; line references to `erasure.ts` were updated.
+**2026-12-25, #777:** the multi-agent run system was removed (ADR 0122). `agentRuns` moved to `RETIRED_COLLECTIONS` (since #739 a `retired` entry in the registry) and is still erased, and the job that skipped paused users for queued runs and reflection no longer exists. No production check is needed for erasure; line references to `erasure.ts` were updated.
+
+**Update for #739 (2026-12-25).** Finding 9 is addressed: the export is derived from the erasure registry, streamed and rate limited ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)). Verified with lint, typecheck and Vitest against an in-memory database, including a heavy-account case over 4.5 MB. Not verified: a real MongoDB, a browser, the streamed response on Vercel.
+
+**Production check:** download the export from a real account, confirm the file opens as JSON and holds analysts, notifications and uploaded files.

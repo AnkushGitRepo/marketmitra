@@ -380,7 +380,7 @@ Collections are named as in code. Nothing here is copied from a live database.
 
 Schema notes:
 
-- `systemEvents` holds no user content by design (`erasure.ts:75`). The `costs` and `revalidate` routes put operator input into `meta` or `message`.
+- `systemEvents` holds no user content by design (`erasure.ts`, `NOT_PER_USER_COLLECTIONS`). The `costs` and `revalidate` routes put operator input into `meta` or `message`.
 - `systemUptimeDays` holds only counts and sanitised notes, never raw errors (`uptimeStore.ts:1-3`).
 - `costDaily` rows for a user (not `operator`) exist only when a user's own AI call is metered. The operator report reads `operator` rows only (`report.ts:59`).
 
