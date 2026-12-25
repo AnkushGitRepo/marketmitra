@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Analyst Desk now counts alike everywhere: the header, the filters and the morning brief use one rule, so "Needs attention" can no longer say 0 while the brief says 2. The morning memo shows each item's time, the analyst's reading, your weight in the holding and a neutral point to check; quiet holdings are chips; a recent-activity list shows what the analysts did; the roster is sorted by what needs a look and no longer repeats the dossier summary; the dossier has four tabs. The "Deep dive on any stock" section is gone from this page. (#611)
 - Stock search now answers as you type: the company list is loaded once and searched in your browser. (#597)
 
+### Removed
+
+- **Breaking:** The old multi-agent analysis API (`/api/agents/*`, `/api/cron/agents-reflect`) and its scheduled jobs were removed; use the Analyst Desk instead. (#777)
+
 ### Fixed
 
 - The analyst dossier's styles after the memory input apply again. (#749)
@@ -143,10 +147,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Vercel build that is not in hosted mode (the `NEXT_PUBLIC_DEPLOYMENT_MODE` setting missing or mistyped) now fails instead of going live, because such a build would treat every visitor as the local admin. Set `ALLOW_SELFHOST_ON_VERCEL=1` to build a self-host copy on Vercel on purpose. (#664)
 - Access tokens can no longer reach any `/api/system` operator route (users, costs, email tests); before, only logs and cache clearing were blocked. (#664)
 - On the hosted site, an operator's shared `ALERT_WEBHOOK_URL` no longer receives other people's alerts; it now applies to self-hosted installs only. (#656)
-
-### Removed
-
-- **Breaking:** The old multi-agent analysis API (`/api/agents/*`, `/api/cron/agents-reflect`) and its scheduled jobs were removed; use the Analyst Desk instead. (#777)
 
 ## [0.7.0] - 2026-12-15
 
