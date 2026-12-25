@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanForTradeActions } from '@/lib/agents/tradeActionCheck';
+import { scanForTradeActions } from '@/lib/ai/tradeActionCheck';
 import { HOLDINGS } from './fixtures';
 import { simulateDeployment } from './deployment';
 

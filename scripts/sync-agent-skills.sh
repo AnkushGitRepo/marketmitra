@@ -2,7 +2,7 @@
 # Mirrors the canonical project skills (.claude/skills) into the other agents' folders:
 #   .cursor/skills  (Cursor)   .agent/skills  (Antigravity)   .agents/skills  (Codex; plural, not the same as .agent)
 # Each tool only reads its own directory, so the same files live in all four. Edit .claude/skills, then run `npm run agents:sync`.
-# A test (src/lib/agents/agentFolders.test.ts) fails when the copies differ.
+# A test (src/lib/agentFolders.test.ts) fails when the copies differ.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

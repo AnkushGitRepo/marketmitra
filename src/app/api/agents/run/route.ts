@@ -1,5 +1,5 @@
 import { NextResponse, after } from 'next/server';
-import { resolveInternalOrigin } from '@/lib/agents/internalOrigin';
+import { resolveInternalOrigin } from '@/lib/security/internalOrigin';
 import { z } from 'zod';
 import { withRateLimit } from '@/lib/rateLimit';
 import { getCurrentUserId } from '@/lib/currentUserId';

@@ -150,7 +150,7 @@ sequenceDiagram
 
 - **What changed:** Multi-agent synthesis (`orchestrator.ts`) ran `scanForTradeActions` and `tradeAdviceCheck`, while Mitra chat streamed straight to storage with zero post-turn checks.
 - **How it works now:** `src/lib/mitra-harness/verify.ts` runs synchronously in <1ms across **all 11 AI providers** at **zero extra API cost**:
-  - **`guarded_trade_actions`:** In `guarded` mode, runs `scanForTradeActions(body)` (reused from `src/lib/agents/tradeActionCheck.ts`) to catch buy/sell/price-target leakage.
+  - **`guarded_trade_actions`:** In `guarded` mode, runs `scanForTradeActions(body)` (reused from `src/lib/ai/tradeActionCheck.ts`) to catch buy/sell/price-target leakage.
   - **`disclaimer_present`:** Checks that substantive prose replies (not `ask_user` / `propose_holding_change` stops or short clarifications) end with the required `GUARDRAIL` or `UNRESTRICTED_DISCLAIMER` line.
   - **`web_sources_cited`:** When `web_search` or `fetch_page` succeeded on the turn, verifies a `Sources:` line or source attribution is present.
   - **`follow_ups_well_formed`:** Flags unclosed `<follow_ups>` tags that would swallow trailing text.

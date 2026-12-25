@@ -1,5 +1,5 @@
 import { NextResponse, after } from 'next/server';
-import { resolveInternalOrigin } from '@/lib/agents/internalOrigin';
+import { resolveInternalOrigin } from '@/lib/security/internalOrigin';
 import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { advanceRun } from '@/lib/agents/runner';
 import { claimNextRun, ensureAgentRunsIndexes } from '@/lib/agents/store';

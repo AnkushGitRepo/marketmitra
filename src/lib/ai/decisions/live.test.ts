@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scanForTradeActions } from '@/lib/agents/tradeActionCheck';
+import { scanForTradeActions } from '@/lib/ai/tradeActionCheck';
 import { isDipRequest } from '@/lib/advisor/behaviour/guard';
 import { DIP_THRESHOLD, TRADE_ADVICE_THRESHOLD, modelSaysDipRequest, modelSaysTradeAdvice } from './screens';
 

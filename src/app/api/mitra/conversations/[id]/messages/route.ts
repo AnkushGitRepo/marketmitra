@@ -3,7 +3,7 @@ import { mustAskWhichHolding } from '@/lib/mitra-chat/mustAsk';
 import { listHoldings } from '@/lib/holdings';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId, type UIMessage } from 'ai';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { resolveInternalOrigin } from '@/lib/agents/internalOrigin';
+import { resolveInternalOrigin } from '@/lib/security/internalOrigin';
 import { withRateLimit } from '@/lib/rateLimit';
 import {
   candidateToAiConfig,
