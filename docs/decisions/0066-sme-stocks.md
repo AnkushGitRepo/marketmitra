@@ -49,3 +49,9 @@ SME stocks were missing from search, the screener and the quote feed alike.
 - Price history is thin for SME on Yahoo (the suffixed line often has only recent bars); the chart shows what exists.
 - A company created on first view could carry just its symbol as its name; `GET /companies/{symbol}` now prefers the master's name.
 - The screener's opening size floor (market cap ≥ ₹5,000 Cr) steps aside when the user picks SME, since it would hide nearly every SME company.
+
+## Amendment (#766, #684)
+
+An SME share's valuation figures (market cap, P/E, P/B, yield) belong to the Screener.in scrape, which now overwrites them; only the price
+stays quote-owned. A bulk quote never clears an SME valuation, and a price-only quote clears nothing on either board. This also amends
+[0033](./0033-screener-hybrid-refresh-and-ranked-search.md).

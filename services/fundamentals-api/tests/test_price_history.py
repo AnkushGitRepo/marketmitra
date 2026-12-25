@@ -116,3 +116,28 @@ async def test_get_price_history_skips_ingest_when_cache_is_warm(monkeypatch):
 
     assert calls == []
     assert result == [recent_point]
+
+
+@pytest.mark.asyncio
+async def test_a_refetched_bar_replaces_the_whole_stored_bar(monkeypatch):
+    """Yahoo re-adjusts history after splits and dividends; updating only close leaves it outside high/low."""
+    from sqlalchemy.dialects import postgresql
+
+    async def fake_history(*_args):
+        return [{"trade_date": date(2026, 12, 1), "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.5, "volume": 5}]
+
+    class _Recording(_FakeSession):
+        statements: list = []
+
+        async def execute(self, stmt):
+            self.statements.append(stmt)
+            return await super().execute(stmt)
+
+    monkeypatch.setattr(svc.tier2_yfinance, "get_price_history", fake_history)
+    session = _Recording([_Scalar(None), None, _Scalars([])])
+    await svc.get_price_history(session, CompanyORM(id=1, nse_symbol="ACME"), period="1y")
+
+    upsert = str(session.statements[1].compile(dialect=postgresql.dialect()))
+    update_part = upsert.split("DO UPDATE SET", 1)[1].replace(" ", "")
+    for column in ("open", "high", "low", "close", "volume", "source_tier"):
+        assert f"{column}=" in update_part, column

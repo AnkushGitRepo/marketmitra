@@ -196,7 +196,7 @@ stateDiagram-v2
 
 Windows: 1M, 3M, 6M, 1Y, 3Y, 5Y and 10Y (`RETURN_PERIODS_MONTHS`, `:21-24`).
 
-**Unit changes.** A one-day move beyond ±40% (`UNIT_CHANGE_THRESHOLD`, `:27`) is treated as a split or consolidation, not a return. The series is rebuilt from the cleaned daily returns and scaled to the real last NAV (`adjust_for_unit_changes`, `:40-54`). All metrics use the adjusted series.
+**Unit changes.** A one-day move beyond ±40% (`UNIT_CHANGE_THRESHOLD`), or a NAV ratio within 3% of 2/3 (a 3:2 split, `_is_unit_change`), is treated as a split or consolidation, not a return. The series is rebuilt from the cleaned daily returns and scaled to the real last NAV (`adjust_for_unit_changes`, `:40-54`). All metrics use the adjusted series.
 
 **Risk (3-year window).** Daily returns over the last three years (`RISK_WINDOW_YEARS = 3`, `:28`). At least 200 daily returns are required (`MIN_RISK_POINTS`, `:29`), or all three risk figures are null.
 - Periods per year: `count / span_years`. The annualisation comes from the data, not a fixed 252.
@@ -347,7 +347,7 @@ Problems found in the code, with their location. Items marked *fixed in #689* we
 8. **Workflow and script stage mismatch.** The workflow default stages exclude `backfill`, and `factsheet` is accepted as a stage name (`refresh-funds.yml:26`, `:68`), but the workflow passes no `--factsheet-file`, so a `factsheet` run exits with "factsheet stage needs --factsheet-file" (`refresh_funds.py:227-228`). This is a dispatch mistake, not a daily-run failure.
 9. **Peer group regex.** `mf_peer_group.py:37` matches the standalone word `comma` for "Energy and resources". It looks like an abbreviation or a typo for `commodit…` (which the same pattern already covers). Not verified against real fund names, so the intent is unclear.
 10. **Compare silently drops codes.** `parseCompareCodes` keeps the first three valid, distinct codes and ignores the rest, and the compare route answers only for fewer than two (`compare/route.ts:13-15`). A URL with four codes shows three funds without a note.
-11. **TER date falls back to today (open, #690).** `fetch_ter_as_of` answers today's date when the commits API fails (`mf_ter.py:163-165`). The "as of" for the expense ratio then shows the run date, not the tracker's date.
+11. **TER date fell back to today (fixed, #690).** `fetch_ter_as_of` now answers `None` when the commits API fails. An unchanged ratio keeps its stored date and a new figure is stored with none.
 12. **Default sort is not indexed.** See section 7. The most common list request sorts on `sharpe_3y`, which the model does not index. Not measured.
 13. **Open questions.** (a) Whether fundamentals-api is reachable from the public internet, which decides whether the unauthenticated read routes are exposed. (b) Whether AMFI's terms of use cover storing NAVAll (section 8). (c) Whether the per-NAV `ON CONFLICT` upserts (`mf_ingest.py:118-122`) are fast enough for full backfills (not measured). (d) Next's caching of `GET` route handlers without a request read (`/api/funds/facets`) was not verified against the installed Next version.
 

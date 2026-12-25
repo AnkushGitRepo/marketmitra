@@ -108,3 +108,19 @@ def test_all_metrics_are_finite_or_none_and_bounded():
     near_flat = [(date(2023, 1, 1) + timedelta(days=i), 10.0 + (i % 2) * 1e-7) for i in range(1500)]
     for value in compute_metrics(near_flat).values():
         assert value is None or (math.isfinite(value) and abs(value) < 1e5)
+
+
+@pytest.mark.parametrize("day_move", [-0.02, 0.0, 0.02])
+def test_a_three_for_two_split_is_not_a_crash(day_move):
+    """NAV x 2/3 (give or take the market's move that day) is a unit split, though it is under 40% (#690)."""
+    base = _series(1500)
+    split = [(d, nav if i < 750 else nav * (2 / 3) * (1 + day_move)) for i, (d, nav) in enumerate(base)]
+    assert compute_metrics(split)["max_drawdown_3y"] == pytest.approx(0.0, abs=1e-6)
+    assert compute_metrics(split)["ret_3y"] == pytest.approx(compute_metrics(base)["ret_3y"], rel=0.05)
+
+
+@pytest.mark.parametrize("ratio", [0.62, 0.72, 0.75])
+def test_a_large_fall_that_is_not_a_split_ratio_still_counts(ratio):
+    base = _series(1500)
+    crashed = [(d, nav if i < 750 else nav * ratio) for i, (d, nav) in enumerate(base)]
+    assert compute_metrics(crashed)["max_drawdown_3y"] < -20

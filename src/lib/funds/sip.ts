@@ -48,14 +48,21 @@ export interface SipResult {
 const DAY_MS = 86_400_000;
 /** Same threshold as the data service (mf_metrics.UNIT_CHANGE_THRESHOLD). */
 const UNIT_CHANGE_THRESHOLD = 0.4;
+/** A 3:2 split (NAV to two thirds) is under the threshold, so it is matched by ratio (mf_metrics.SPLIT_RATIO_3_FOR_2). */
+const SPLIT_RATIO_3_FOR_2 = 2 / 3;
+const SPLIT_RATIO_TOLERANCE = 0.03;
+
+/** Whether a day-on-day NAV ratio is a split or consolidation rather than a return. */
+const isUnitChange = (ratio: number): boolean =>
+  Math.abs(ratio - 1) > UNIT_CHANGE_THRESHOLD || Math.abs(ratio / SPLIT_RATIO_3_FOR_2 - 1) <= SPLIT_RATIO_TOLERANCE;
 
 const toMs = (iso: string): number => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 const toIso = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /**
  * Remove unit splits and consolidations the way the data service does (mf_metrics.
- * adjust_for_unit_changes): a one-day move beyond the threshold counts as no return that
- * day, and the series is rebuilt from the cleaned daily returns, scaled to end at the real
+ * adjust_for_unit_changes): a one-day move beyond the threshold, or one matching a 3:2
+ * split, counts as no return that day, and the series is rebuilt from the cleaned daily returns, scaled to end at the real
  * last NAV. A series with no such jump comes back unchanged.
  */
 export function adjustForUnitChanges(series: readonly NavPoint[]): readonly NavPoint[] {
@@ -64,10 +71,10 @@ export function adjustForUnitChanges(series: readonly NavPoint[]): readonly NavP
     const before = (series[i] as NavPoint).nav;
     return before > 0 ? p.nav / before : 1;
   });
-  if (ratios.every((r) => Math.abs(r - 1) <= UNIT_CHANGE_THRESHOLD)) return series;
+  if (!ratios.some(isUnitChange)) return series;
   const index: number[] = [1];
   for (const r of ratios) {
-    index.push((index[index.length - 1] as number) * (Math.abs(r - 1) > UNIT_CHANGE_THRESHOLD ? 1 : r));
+    index.push((index[index.length - 1] as number) * (isUnitChange(r) ? 1 : r));
   }
   const scale = (series[series.length - 1] as NavPoint).nav / (index[index.length - 1] as number);
   return series.map((p, i) => ({ date: p.date, nav: (index[i] as number) * scale }));

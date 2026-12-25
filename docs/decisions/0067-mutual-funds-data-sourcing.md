@@ -32,6 +32,8 @@ Equity / Debt / Hybrid / Solution Oriented / Other (index funds, ETFs, fund-of-f
 any metric is computed, a single-day NAV move beyond 40% is treated as a unit change (no return that day) and the series is rebuilt from the
 cleaned daily returns. The NAV chart still shows the raw stored NAVs, so a split appears there as a step. Limitation: a real >40% one-day loss
 (for example a segregated portfolio) is neutralised the same way.
+Amendment (#690): a 3:2 split is a 33% step, under that line, so a day-on-day ratio within 3% of 2/3 is also treated as a unit change. A real
+one-day fall of 31% to 35% is neutralised too.
 
 **Guardrails.** Returns are shown with a past-performance notice; no "best fund" or "buy" wording; Mitra's no-advice default is unchanged.
 
