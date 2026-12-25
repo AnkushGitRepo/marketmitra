@@ -58,8 +58,13 @@ const deps = (): EngineDeps => ({
   appendActivity: async (e) => void activity.push({ action: e.action, summary: e.summary, callsUsed: e.callsUsed }),
   dailyCap: () => DAILY_AI_CAP,
   getUsage: async () => usage,
-  bumpUsage: async () => {
+  reserveCall: async (_u, _now, cap) => {
+    if (usage.count >= cap) return false;
     usage = { day: usage.day, count: usage.count + 1 };
+    return true;
+  },
+  releaseCall: async () => {
+    usage = { day: usage.day, count: usage.count - 1 };
   },
   appendJournal: async (e) => void journal.push({ ...e, id: String(journal.length) }),
   saveDossier: async (_u, _s, dossier, watch) => void Object.assign(saved, { dossier, watch, status: 'active' }),
@@ -336,5 +341,19 @@ describe('heartbeat with web search (#612)', () => {
     await heartbeat(analyst(), deps());
     expect(researchCalls).toBe(0);
     expect(journal.every((j) => j.body === null)).toBe(true);
+  });
+});
+
+describe('a call is counted before it is made (#748)', () => {
+  it('still counts a call that throws', async () => {
+    const throwing: EngineDeps = { ...deps(), generate: async () => Promise.reject(new Error('socket hang up')) };
+    await expect(initiate(analyst({ status: 'initializing', dossier: null }), throwing)).rejects.toThrow('socket hang up');
+    expect(usage.count).toBe(1);
+  });
+
+  it('makes no call when another run took the last one', async () => {
+    const full: EngineDeps = { ...deps(), reserveCall: async () => false };
+    expect(await initiate(analyst({ status: 'initializing', dossier: null }), full)).toBe('deferred');
+    expect(calls).toBe(0);
   });
 });

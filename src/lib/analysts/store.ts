@@ -284,11 +284,22 @@ export async function getUsage(userId: string, now: Date = new Date()): Promise<
   return { day, count: d?.count ?? 0 };
 }
 
-export async function bumpUsage(userId: string, now: Date = new Date()): Promise<void> {
+/**
+ * Counts one AI call BEFORE it is made, so a call that throws is still counted and parallel runs cannot pass the cap together.
+ * False, with nothing counted, when the day's cap is used up.
+ */
+export async function reserveCall(userId: string, cap: number, now: Date = new Date()): Promise<boolean> {
   const day = istDay(now);
-  const col = await usageCol();
   // One atomic increment: parallel calls cannot lose a count, and two first calls of the day cannot collide on the unique index.
-  await col.updateOne({ userId, day }, { $inc: { count: 1 }, $setOnInsert: { _id: new ObjectId() } }, { upsert: true });
+  const d = await (await usageCol()).findOneAndUpdate({ userId, day }, { $inc: { count: 1 }, $setOnInsert: { _id: new ObjectId() } }, { upsert: true, returnDocument: 'after' });
+  if ((d?.count ?? 1) <= cap) return true;
+  await releaseCall(userId, now);
+  return false;
+}
+
+/** Gives back a reserved call that was never made. */
+export async function releaseCall(userId: string, now: Date = new Date()): Promise<void> {
+  await (await usageCol()).updateOne({ userId, day: istDay(now) }, { $inc: { count: -1 } });
 }
 
 /** Analysts waiting for their first memo, longest-waiting first; one that was passed over goes to the back (deferAnalyst). */

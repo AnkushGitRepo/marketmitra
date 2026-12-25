@@ -36,6 +36,15 @@ const col = (name: string) => ({
       return { modifiedCount: d ? 1 : 0 };
     }
   ),
+  findOneAndUpdate: vi.fn(async (f: Record<string, unknown>, u: { $inc: { count: number }; $setOnInsert: Record<string, unknown> }) => {
+    let d = (tables[name] ?? []).find((x) => match(x, f));
+    if (!d) {
+      d = { ...f, ...u.$setOnInsert } as Doc;
+      (tables[name] ??= []).push(d);
+    }
+    d.count = ((d.count as number | undefined) ?? 0) + u.$inc.count;
+    return { ...d };
+  }),
   deleteOne: vi.fn(async (f: Record<string, unknown>) => {
     const i = (tables[name] ?? []).findIndex((x) => match(x, f));
     if (i >= 0) tables[name].splice(i, 1);
@@ -160,10 +169,17 @@ describe('journal', () => {
 
 describe('daily usage', () => {
   it('counts per India day and starts again the next day', async () => {
-    await store.bumpUsage('u1', NOW);
-    await store.bumpUsage('u1', NOW);
+    await store.reserveCall('u1', 20, NOW);
+    await store.reserveCall('u1', 20, NOW);
     expect(await store.getUsage('u1', NOW)).toEqual({ day: '2026-11-11', count: 2 });
     expect(await store.getUsage('u1', new Date('2026-11-12T11:00:00Z'))).toEqual({ day: '2026-11-12', count: 0 });
+  });
+  it('refuses a call over the cap without counting it, and gives back one never made', async () => {
+    expect(await store.reserveCall('u1', 1, NOW)).toBe(true);
+    expect(await store.reserveCall('u1', 1, NOW)).toBe(false);
+    expect((await store.getUsage('u1', NOW)).count).toBe(1);
+    await store.releaseCall('u1', NOW);
+    expect((await store.getUsage('u1', NOW)).count).toBe(0);
   });
 });
 
@@ -186,7 +202,7 @@ describe('queue fairness and guards (#747)', () => {
   const dossier = { summary: 's', business: 'b', strengths: [], vulnerabilities: [], notAvailable: [], generatedAt: '', model: '' };
 
   it('counts daily usage with one atomic increment, so parallel bumps are not lost', async () => {
-    await Promise.all([store.bumpUsage('u1', NOW), store.bumpUsage('u1', NOW), store.bumpUsage('u1', NOW)]);
+    await Promise.all([store.reserveCall('u1', 20, NOW), store.reserveCall('u1', 20, NOW), store.reserveCall('u1', 20, NOW)]);
     expect((await store.getUsage('u1', NOW)).count).toBe(3);
     expect(tables.analystUsage).toHaveLength(1);
   });
