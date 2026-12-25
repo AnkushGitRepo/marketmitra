@@ -105,6 +105,14 @@ export async function createNote(userId: string, input: NoteInput): Promise<User
   return toNote(doc);
 }
 
+/** An edit whose body is longer than the note's limit; refused rather than silently cut (#742). */
+export class NoteTooLongError extends Error {
+  constructor(readonly limit: number) {
+    super(`This note can hold up to ${limit.toLocaleString('en-IN')} characters.`);
+    this.name = 'NoteTooLongError';
+  }
+}
+
 export async function updateNote(
   userId: string,
   id: string,
@@ -115,6 +123,8 @@ export async function updateNote(
   // The size limit follows the note's source, and the source itself never changes.
   const existing = await col.findOne({ _id: new ObjectId(id), userId });
   if (!existing) return null;
+  const limit = bodyLimit(existing.source ?? 'manual');
+  if (input.body.trim().length > limit) throw new NoteTooLongError(limit);
   const res = await col.findOneAndUpdate(
     { _id: new ObjectId(id), userId },
     { $set: { ...normalize(input, existing.source ?? 'manual'), updatedAt: new Date() } },
