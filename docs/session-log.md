@@ -4,33 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-16 (evening): open issues
-
-Merged #586 to #594 (question card, empty replies, Gemini 4 Argon retired, IPO brief figures, fund what-if, Playwright, cash switch, IPO schedule). Closed #412 and #414. **Not deployed**; see POST-PAUSE-CHECKS for what to check after the next deploy.
-
-Later: deployed `6c086c3`; checked on production: question card, rewritten IPO briefs, fund what-if. Closed #410, #413, #573. Not checked: a research turn on the new model list.
-
-## 2026-12-17 — IPO GMP from ipomarket.in (#599)
-
-**What changed:** InvestorGain removed its GMP column, so GMP now comes from ipomarket.in (PR #600, ADR 0109); rating parses again. Merged; data service deployed (`00014-hg7`).
-**Decisions:** ipomarket's terms forbid scraping: accepted at the maintainer's direction. Joined on name and upper price; a miss keeps the stored value.
-**Verified:** lint, typecheck, tests, build, CI; after deploy, a `refresh-ipos` run matched 16 IPOs and live `GET /ipos` shows them; smoke passes.
-**Not verified:** the signed-in IPO page, ipomarket's answer to Cloud Run addresses, `refresh-ipos` often times out (separate, not filed).
-
-## 2026-12-19 — Mitra orb mascot (#601) and InsightCard removal (#603)
-
-**What changed:** Mitra's face is now one component, `MitraOrb` (teal orb, ten poses, eyes follow the pointer, crisp below 28px, reduced-motion safe), replacing the mint visor character everywhere (PR #602, ADR 0110, design kit 8.14). Poses are driven by `presenceState` / `useMitraPresence`: reply stages, typing, dictation, failure, a 2.6s `done` hold and sleep after 2 minutes idle; Mitra chat has one header orb for the whole conversation. The unused `InsightCard` and its mapper were deleted and archived (PR #604). Deployed `e5c0b8b` with the maintainer's go-ahead.
-**Decisions:** one component, never redrawn; poses chosen only through the tested mappers; amber only for `alert`; `/api/insights/*` routes left alone. `POST /api/insights/stock` looked dead but is an intentional REST-only endpoint (ADR 0056, #152): kept, and documented so it is not mistaken for dead code again (#605). It is not an MCP tool.
-**Verified:** lint, typecheck, 4283 tests, build, CI on both PRs; in a local dev server with the chat request faked (no model call, no writes): focus, thinking, done, alert, sleeping; the maintainer confirmed dictation shows listening; after deploy, production reports `e5c0b8b` and smoke passes 6/6.
-**Not verified:** the signed-in production UI, the 2-minute sleep timer itself, the writing pose inside the app.
-
-## 2026-12-21 — Analyst Desk redesign: one status rule, memory and search, slim layout (#611, #612, #614, #617, #619)
-
-**What changed:** PR #613 (ADR 0112): one status rule for the desk, the header, the memo and the filters; a detailed morning memo; a 4-tab dossier; priority-sorted compact roster. PR #615: the Mitra orb now shows while an analyst or CIO chat is thinking. PR #616 (ADR 0113): chat grounding and the daily check search the web through the ADR 0111 chain and count against the existing cap; per-analyst memory (facts must cite a page that run's searches returned; only the check writes it; the user can edit) and a 30-day activity record. PR #618: one header and toolbar, quiet holdings as a table, breach evidence (figure against limit and the negative headlines), no doubled ticker. PR #621: compact memo on the page and full memo in the drawer, Watch stock autocomplete, even card grid, a designed `morning-brief` email (preview on `/system/emails`, used for the real send), holder's cost and gain in the brief, and the journal prompt no longer pads price-only moves.
-**Decisions:** Harness² in this repo is the offline prompt-eval tooling, so "memory" was built as its own store. The brief stays free of new AI spend: its depth follows the search-grounded journal entries. Rebased branches were published as merges because force-push is denied. #620 closed when its base branch was deleted; #621 replaced it.
-**Verified:** lint, typecheck, 4421 tests, `npm run eval:mitra:deterministic`, CI green on every PR; browser on the dev server (header, memo, table, grid, breach evidence from the API, autocomplete, email preview). Deployed `669633c` (0.7.0) with `npm run deploy:prod`; smoke 6/6.
-**Not verified:** a live search-grounded check or chat turn (spends the key), the memory add/edit buttons against the database, a real brief email being delivered (the sender address `ALERT_EMAIL_FROM` is reported invalid on `/system/emails`), the signed-in production UI. Sector-index comparison and the multi-agent deep dive button (`/api/agents/run` has no page button) are open.
-
 ## 2026-12-25 — Feature docs programme, features 7 to 11 (#701, #707, #714, #720, #725)
 
 **What changed:** One feature page each for news and sentiment, the stock page, the dashboard home, settings (tokens and AI key) and the public API and MCP, each with a five-agent review in section 15 and the small verified fixes made in the same PR (PRs #706, #713, #719, #724 and the one for #725). Highlights: unknown day change and unpriced holdings no longer shown as zero (dashboard); preferences written field by field and the saver queued; account deletion also deletes uploaded chat files; a request id or "invalid model" no longer disables a working AI key; MCP refuses batches, validates symbols and hides tool error text; Mitra's platform tool can no longer reach `/api/system`; API reference samples show a bearer token. `docs/HANDOFF.md` got a short "Start here" progress block and its old dated notes moved to `docs/archive/handoff-status-notes-2026-12.md`.
