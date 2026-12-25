@@ -9,11 +9,24 @@ const col = (name: string) => ({
   findOne: vi.fn(async (f: Record<string, unknown>) => (tables[name] ?? []).find((d) => match(d, f)) ?? null),
   countDocuments: vi.fn(async (f: Record<string, unknown>) => (tables[name] ?? []).filter((d) => match(d, f)).length),
   insertOne: vi.fn(async (d: Doc) => void (tables[name] ??= []).push(d)),
-  updateOne: vi.fn(async (f: Record<string, unknown>, u: { $set: Record<string, unknown> }) => {
-    const d = (tables[name] ?? []).find((x) => match(x, f));
-    if (d) Object.assign(d, u.$set);
-    return { modifiedCount: d ? 1 : 0 };
-  }),
+  updateOne: vi.fn(
+    async (
+      f: Record<string, unknown>,
+      u: { $set?: Record<string, unknown>; $inc?: Record<string, number>; $setOnInsert?: Record<string, unknown> },
+      o?: { upsert?: boolean }
+    ) => {
+      let d = (tables[name] ?? []).find((x) => match(x, f));
+      if (!d && o?.upsert) {
+        d = { ...f, ...u.$setOnInsert } as Doc;
+        (tables[name] ??= []).push(d);
+      }
+      if (d) {
+        Object.assign(d, u.$set ?? {});
+        for (const [k, n] of Object.entries(u.$inc ?? {})) d[k] = ((d[k] as number | undefined) ?? 0) + n;
+      }
+      return { modifiedCount: d ? 1 : 0 };
+    }
+  ),
   deleteOne: vi.fn(async (f: Record<string, unknown>) => {
     const i = (tables[name] ?? []).findIndex((x) => match(x, f));
     if (i >= 0) tables[name].splice(i, 1);
@@ -156,5 +169,47 @@ describe('what the cron picks up', () => {
     await store.saveDossier('u1', 'DONE', dossier, watch, new Date('2026-11-11T10:45:00Z'));
     expect((await store.listInitializing(10)).map((a) => a.symbol)).toEqual(['NEW']);
     expect((await store.listDueForHeartbeat(NOW, 10)).map((a) => a.symbol)).toEqual(['DUE']);
+  });
+});
+
+describe('queue fairness and guards (#747)', () => {
+  const watch = { seenNewsUrls: [], seenDocUrls: [], resultsKey: null, atRangeHigh: false, atRangeLow: false };
+  const dossier = { summary: 's', business: 'b', strengths: [], vulnerabilities: [], notAvailable: [], generatedAt: '', model: '' };
+
+  it('counts daily usage with one atomic increment, so parallel bumps are not lost', async () => {
+    await Promise.all([store.bumpUsage('u1', NOW), store.bumpUsage('u1', NOW), store.bumpUsage('u1', NOW)]);
+    expect((await store.getUsage('u1', NOW)).count).toBe(3);
+    expect(tables.analystUsage).toHaveLength(1);
+  });
+
+  it('moves a waiting analyst to the back of the dossier queue when it is passed over', async () => {
+    await store.spawnAnalyst('u1', 'OLD', 'holding', new Date('2026-11-01T00:00:00Z'));
+    await store.spawnAnalyst('u2', 'NEWER', 'holding', new Date('2026-11-02T00:00:00Z'));
+    await store.deferAnalyst('u1', 'OLD', NOW);
+    expect((await store.listInitializing(1)).map((a) => a.symbol)).toEqual(['NEWER']);
+  });
+
+  it('moves an analyst whose check did not complete behind the others', async () => {
+    await store.spawnAnalyst('u1', 'BROKEN', 'holding', NOW);
+    await store.spawnAnalyst('u2', 'HEALTHY', 'holding', NOW);
+    const yesterday = new Date('2026-11-10T11:00:00Z');
+    await store.saveDossier('u1', 'BROKEN', dossier, watch, new Date('2026-11-09T11:00:00Z'));
+    await store.saveDossier('u2', 'HEALTHY', dossier, watch, yesterday);
+    await store.markAttempt('u1', 'BROKEN', NOW);
+    expect((await store.listDueForHeartbeat(NOW, 1)).map((a) => a.symbol)).toEqual(['HEALTHY']);
+  });
+
+  it('a built dossier does not un-pause a paused analyst', async () => {
+    await store.spawnAnalyst('u1', 'ACC', 'watcher', NOW);
+    await store.setStatus('u1', 'ACC', 'paused', 'Paused by you', NOW);
+    await store.saveDossier('u1', 'ACC', dossier, watch, NOW);
+    expect((await store.getAnalyst('u1', 'ACC'))?.status).toBe('paused');
+  });
+
+  it('an unexpected failure never knocks a built analyst back out of service', async () => {
+    await store.spawnAnalyst('u1', 'ACC', 'watcher', NOW);
+    await store.saveDossier('u1', 'ACC', dossier, watch, NOW);
+    expect(await store.markFailure('u1', 'ACC', NOW)).toBe('active');
+    expect((await store.getAnalyst('u1', 'ACC'))?.status).toBe('active');
   });
 });
