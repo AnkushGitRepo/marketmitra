@@ -144,7 +144,7 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
 
       <p className={`${styles.banner} ${banner.on ? '' : styles.bannerOff}`}>
         <span>{banner.text}</span>
-        <button type="button" className={styles.bannerLink} onClick={() => setSettingsOpen(true)}>
+        <button type="button" data-touch="halo-y" className={styles.bannerLink} onClick={() => setSettingsOpen(true)}>
           Manage
         </button>
       </p>

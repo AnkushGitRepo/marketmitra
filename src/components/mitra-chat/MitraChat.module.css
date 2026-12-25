@@ -212,3 +212,11 @@
     margin-bottom: 28px;
   }
 }
+
+/* A finger needs 44px (design kit §8.1). Last, so it wins over the sizes above. */
+@media (pointer: coarse) {
+  .skillsBtn,
+  .railToggle {
+    min-height: 44px;
+  }
+}

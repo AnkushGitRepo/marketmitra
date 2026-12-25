@@ -38,3 +38,27 @@ test('the AI key link does not stretch its sentence on News', async ({ page }) =
   await expect(link).toBeVisible();
   expect((await link.boundingBox())!.height).toBeLessThan(30);
 });
+
+test('the Manage link does not stretch its sentence on Alerts', async ({ page }) => {
+  await page.goto('/alerts');
+  const link = page.getByRole('button', { name: 'Manage', exact: true });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())!.height).toBeLessThan(30);
+});
+
+// 44px for a finger (design kit §8.1), counting a `data-touch` halo that widens the hit area without changing the look (#787).
+for (const path of ['/news', '/alerts', '/screener', '/mitra', '/settings']) {
+  test(`every control on ${path} has a 44px touch target`, async ({ page }) => {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    const tooSmall = await page.evaluate(() =>
+      [...document.querySelectorAll('button, [role=tab], select')].flatMap((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        const halo = getComputedStyle(el, '::before');
+        const hit = Math.max(height, halo.content === 'none' ? 0 : parseFloat(halo.height));
+        return width && height && hit < 43.5 ? [`${el.getAttribute('aria-label') ?? el.textContent?.trim()} (${Math.round(hit)}px)`] : [];
+      })
+    );
+    expect(tooSmall).toEqual([]);
+  });
+}

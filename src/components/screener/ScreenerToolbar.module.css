@@ -170,3 +170,11 @@
     display: block;
   }
 }
+
+/* A finger needs 44px (design kit §8.1). Last, so it wins over the sizes above. */
+@media (pointer: coarse) {
+  .chip,
+  .clear {
+    min-height: 44px;
+  }
+}
