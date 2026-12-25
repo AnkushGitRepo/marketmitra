@@ -5,6 +5,7 @@ import type { RangeSeries } from '@/lib/dashboard/chartMath';
 import {
   areaPath, nearestIndex, niceTicks, plotPoints, seriesStats, smoothPath, valueDomain, visibleTicks, yFor, type Padding,
 } from '@/lib/dashboard/chartGeometry';
+import { formatRangeChange } from '@/lib/dashboard/chartChange';
 import styles from './LineChart.module.css';
 
 interface LineChartProps {
@@ -18,6 +19,8 @@ interface LineChartProps {
   formatAxis?: (v: number) => string;
   /** Show High, Low and Change for the range above the chart. */
   showStats?: boolean;
+  /** Values are hidden: the change since the start is hidden too, sign and percentage included. */
+  masked?: boolean;
   /** This chart is the primary way to see the trend: a screen reader can't parse the SVG, so it needs a real description. */
   ariaLabel: string;
 }
@@ -35,13 +38,11 @@ const TOOLTIP_GAP = 16;
 const TOOLTIP_HEIGHT = 84;
 const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 
-const sign = (n: number) => (n >= 0 ? '+' : '-');
-
 /**
  * The value chart. Drawn at its real pixel width (nothing is stretched), a smooth line that is brand teal when the range
  * is up and the loss colour when it is down, with a crosshair that follows the pointer, a finger or the arrow keys.
  */
-export function LineChart({ series, height, formatValue, deltaLabel, formatAxis, showStats = false, ariaLabel }: LineChartProps) {
+export function LineChart({ series, height, formatValue, deltaLabel, formatAxis, showStats = false, masked = false, ariaLabel }: LineChartProps) {
   const gradientId = useId();
   const frameRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -86,8 +87,8 @@ export function LineChart({ series, height, formatValue, deltaLabel, formatAxis,
     if (deltaLabel) return deltaLabel(v);
     if (!stats) return '';
     const diff = v - stats.first;
-    const pct = stats.first === 0 ? '' : ` (${sign(diff)}${Math.abs((diff / stats.first) * 100).toFixed(1)}%)`;
-    return `${sign(diff)}${formatValue(Math.abs(diff))}${pct} since the start`;
+    const pct = stats.first === 0 ? null : (diff / stats.first) * 100;
+    return `${formatRangeChange(diff, pct, formatValue, masked)} since the start`;
   };
 
   // The tooltip sits beside the cursor, on whichever side has room, so it never covers the line it is describing.
@@ -101,11 +102,10 @@ export function LineChart({ series, height, formatValue, deltaLabel, formatAxis,
         <dl className={styles.stats}>
           <div><dt>High</dt><dd><Amount value={stats.high.value} long={formatValue} short={formatAxis} /></dd></div>
           <div><dt>Low</dt><dd><Amount value={stats.low.value} long={formatValue} short={formatAxis} /></dd></div>
-          <div data-tone={up ? 'up' : 'down'}>
+          <div data-tone={masked ? undefined : up ? 'up' : 'down'}>
             <dt>Change</dt>
             <dd>
-              {sign(stats.change)}<Amount value={Math.abs(stats.change)} long={formatValue} short={formatAxis} />
-              {stats.changePct === null ? '' : ` (${sign(stats.change)}${Math.abs(stats.changePct).toFixed(1)}%)`}
+              <Amount value={stats.change} long={(v) => formatRangeChange(v, stats.changePct, formatValue, masked)} short={formatAxis && ((v) => formatRangeChange(v, stats.changePct, formatAxis, masked))} />
             </dd>
           </div>
         </dl>

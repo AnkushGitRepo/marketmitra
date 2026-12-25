@@ -59,7 +59,7 @@ export function HeroPortfolioCard({ totalValue, invested, investedPriced, todayC
       </div>
 
       {series.v.length > 1 ? (
-        <LineChart series={series} height={240} formatValue={(v) => formatInr(v, 0, masked)} formatAxis={masked ? () => '•••' : compactInr} showStats ariaLabel={`Portfolio value chart, ${HERO_RANGE_LABELS[range]}`} />
+        <LineChart series={series} height={240} formatValue={(v) => formatInr(v, 0, masked)} formatAxis={masked ? () => '•••' : compactInr} showStats masked={masked} ariaLabel={`Portfolio value chart, ${HERO_RANGE_LABELS[range]}`} />
       ) : (
         <p className={styles.empty}>Not enough price history yet for this range.</p>
       )}
