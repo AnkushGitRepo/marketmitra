@@ -1,4 +1,5 @@
 import { tool, type ToolSet } from 'ai';
+import { untrusted } from '@/lib/ai/untrusted';
 import { z } from 'zod';
 import spec from '../../../public/openapi.json';
 import { buildCatalog, describeCatalog, resolveRequest, truncateBody, type Endpoint } from './platformApi';
@@ -40,7 +41,8 @@ export function buildPlatformApiTools(ctx: PlatformRequestContext): ToolSet {
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
           const { text, truncated } = truncateBody(await res.text());
-          return { ok: res.ok, status: res.status, truncated, body: text };
+          // The body can hold scraped text (news, notes), so it is sanitised like any outside text (#752).
+          return { ok: res.ok, status: res.status, truncated, body: untrusted(text, text.length + 1) };
         } catch {
           return { ok: false, error: 'The request failed or timed out.' };
         }

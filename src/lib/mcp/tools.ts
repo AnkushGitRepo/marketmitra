@@ -13,6 +13,7 @@
 // settings tools in v1 — those need an MCP auth design first.
 
 import { z } from 'zod';
+import { untrusted } from '@/lib/ai/untrusted';
 import { parseTicker } from '@/lib/stock/ticker';
 import {
   getPrices,
@@ -178,7 +179,8 @@ const getNewsTool = defineTool({
     const page = await getNews({ symbols: symbols?.length ? symbols : undefined, limit, cursor });
     return {
       count: page.items.length,
-      items: page.items,
+      // Headlines and summaries are scraped text: sanitised so a poisoned one cannot carry an instruction to the model (#752).
+      items: page.items.map((i) => ({ ...i, title: untrusted(i.title, 300), summary: i.summary ? untrusted(i.summary, 600) : i.summary })),
       next_cursor: page.next_cursor,
       note: 'sentiment = headline tone (generic lexicon, skews optimistic on financial text), not analysis and not a signal.',
     };
