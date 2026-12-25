@@ -24,7 +24,8 @@ async function handlePOST(): Promise<Response> {
   const inputs = await gatherPortfolioInputs(livePortfolioGetters(userId));
   if (!inputs) return fail('Your portfolio has no holdings yet. Add some on the Portfolio page first.', 404);
 
-  return ndjsonResponse(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId)));
+  const abort = new AbortController();
+  return ndjsonResponse(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId, abort.signal)), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

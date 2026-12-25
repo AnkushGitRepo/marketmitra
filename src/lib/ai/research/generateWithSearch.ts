@@ -42,6 +42,8 @@ export interface SearchRunOptions {
   /** Use our tools even when the provider has its own (for tests and a provider whose search is switched off). */
   readonly preferKeyless?: boolean;
   readonly webDeps?: WebToolDeps;
+  /** Stops the model loop, for a reader who has gone. */
+  readonly abortSignal?: AbortSignal;
 }
 
 const DEFAULT_STEPS = 10;
@@ -84,6 +86,8 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
   const model = config.model?.trim() || `${config.provider} (default)`;
 
   const attempt = async (tools: ToolSet, mode: SearchMode, ours: () => readonly ToolCallRecord[]): Promise<Run> => {
+    // Checked per attempt: an abort fails the provider-search attempt, and the fallback must not start a second paid one.
+    if (opts.abortSignal?.aborted) return { ok: false, error: 'The request was cancelled.' };
     try {
       const result = await generateText({
         model: resolveModel(config),
@@ -92,6 +96,7 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
         temperature: 0.3,
         maxOutputTokens: opts.maxOutputTokens ?? DEFAULT_OUTPUT,
         tools,
+        abortSignal: opts.abortSignal,
         stopWhen: stepCountIs(maxSteps),
         // The last step may not call a tool, so the run always ends with an answer and not with a search.
         prepareStep: ({ stepNumber }) => (stepNumber >= maxSteps - 1 ? { toolChoice: 'none' as const } : {}),

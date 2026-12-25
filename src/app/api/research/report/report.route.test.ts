@@ -68,7 +68,7 @@ describe('POST /api/research/report', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/x-ndjson');
     expect(h.gatherReportInputs.mock.calls[0][0]).toBe('BHARTIARTL');
-    expect(h.liveRunDeps).toHaveBeenCalledWith({ provider: 'gemini', apiKey: 'k', model: null }, 'u1', 'BHARTIARTL');
+    expect(h.liveRunDeps).toHaveBeenCalledWith({ provider: 'gemini', apiKey: 'k', model: null }, 'u1', 'BHARTIARTL', expect.any(AbortSignal));
 
     const lines = (await res.text()).trim().split('\n').map((l) => JSON.parse(l) as { type: string });
     expect(lines.map((l) => l.type)).toEqual(['start', 'done']);

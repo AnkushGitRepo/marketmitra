@@ -31,7 +31,8 @@ async function handlePOST(request: Request): Promise<Response> {
   const inputs = await gatherSectorInputs(parsed.data.theme, { facets: () => getScreenerFacets(), page: runScreenerPage });
   if (!inputs) return fail(`No listed theme or sector matches "${parsed.data.theme}". Pick one from the suggestions.`, 404);
 
-  return ndjsonResponse(runSectorReport(inputs, liveSectorDeps(aiConfig, userId)));
+  const abort = new AbortController();
+  return ndjsonResponse(runSectorReport(inputs, liveSectorDeps(aiConfig, userId, abort.signal)), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

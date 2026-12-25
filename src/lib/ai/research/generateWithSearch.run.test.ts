@@ -24,4 +24,16 @@ describe('generateWithSearch page reads', () => {
     expect(run.ok).toBe(true);
     expect(fetchPage).not.toHaveBeenCalled();
   });
+
+  it('passes the abort signal to the model, and starts no call once aborted', async () => {
+    h.generateText.mockResolvedValue({ text: 'done', steps: [], sources: [] });
+    const abort = new AbortController();
+    await generateWithSearch(config, 's', 'p', { webDeps, preferKeyless: true, abortSignal: abort.signal });
+    expect(h.generateText.mock.calls[0][0].abortSignal).toBe(abort.signal);
+
+    abort.abort();
+    const run = await generateWithSearch(config, 's', 'p', { webDeps, preferKeyless: true, abortSignal: abort.signal });
+    expect(run.ok).toBe(false);
+    expect(h.generateText).toHaveBeenCalledTimes(1);
+  });
 });

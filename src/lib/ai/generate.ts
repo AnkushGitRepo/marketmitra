@@ -51,7 +51,7 @@ export async function generateInsightText(
   config: AiConfig,
   system: string,
   prompt: string,
-  opts: { maxOutputTokens?: number; tools?: ToolSet; thinkingLevel?: ThinkingLevel } = {}
+  opts: { maxOutputTokens?: number; tools?: ToolSet; thinkingLevel?: ThinkingLevel; abortSignal?: AbortSignal } = {}
 ): Promise<GenerateResult | GenerateError> {
   try {
     const model = resolveModel(config);
@@ -61,6 +61,7 @@ export async function generateInsightText(
       prompt,
       temperature: 0.4,
       maxOutputTokens: opts.maxOutputTokens ?? MAX_OUTPUT_TOKENS,
+      abortSignal: opts.abortSignal,
       ...(opts.tools ? { tools: opts.tools } : {}),
       ...(opts.thinkingLevel && config.provider === 'gemini' ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: opts.thinkingLevel } } } } : {}),
     });
