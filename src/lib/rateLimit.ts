@@ -86,20 +86,17 @@ function getLimiter(tier: RateLimitTier, authed: boolean): Ratelimit {
   return rl;
 }
 
-/** The caller's IP for rate limiting. Platform-set headers win: on Vercel
- * `x-vercel-forwarded-for` / `x-real-ip` are written by the edge and can't be
- * forged by the client, whereas a client can put anything in the *first* hop of
- * `x-forwarded-for` and rotate it to dodge the limit. That header is only a
- * last resort. */
+/** The caller's IP for rate limiting. `x-vercel-forwarded-for` / `x-real-ip` are written by Vercel's edge and cannot be forged, but
+ * only there: anywhere else a client can send them, so they are read only when the platform marks the process (`VERCEL`). Off
+ * Vercel the last `x-forwarded-for` hop is used, the address the nearest proxy saw, because a client can only prepend to the left.
+ * With no usable header every caller shares one `unknown-ip` bucket, which is the safe side of a spoof. */
 function clientIp(req: Request): string {
-  const trusted = req.headers.get('x-vercel-forwarded-for') || req.headers.get('x-real-ip');
-  if (trusted?.trim()) return trusted.split(',')[0].trim();
-  const xff = req.headers.get('x-forwarded-for');
-  if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first;
+  if (process.env.VERCEL) {
+    const trusted = req.headers.get('x-vercel-forwarded-for') || req.headers.get('x-real-ip');
+    if (trusted?.trim()) return trusted.split(',')[0].trim();
   }
-  return 'unknown-ip';
+  const hops = req.headers.get('x-forwarded-for')?.split(',').map((h) => h.trim()).filter(Boolean) ?? [];
+  return hops.at(-1) ?? 'unknown-ip';
 }
 
 /**

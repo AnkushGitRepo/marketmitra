@@ -52,11 +52,30 @@ describe('rateLimit — enabled', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'tok');
   });
 
-  it('keys anonymous callers by the first x-forwarded-for hop', async () => {
-    limitFn.mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: Date.now() + 60_000 });
+  const ok = () => limitFn.mockResolvedValue({ success: true, limit: 30, remaining: 29, reset: Date.now() + 60_000 });
+
+  it('off Vercel, keys anonymous callers by the last x-forwarded-for hop, which the nearest proxy wrote', async () => {
+    ok();
     const rl = await import('./rateLimit');
-    await rl.checkRateLimit(req({ 'x-forwarded-for': '9.9.9.9, 10.0.0.1' }), 'default', { userId: null });
+    await rl.checkRateLimit(req({ 'x-forwarded-for': '6.6.6.6, 9.9.9.9' }), 'default', { userId: null });
     expect(limitFn).toHaveBeenCalledWith('ip:9.9.9.9');
+  });
+
+  it('off Vercel, ignores x-real-ip and x-vercel-forwarded-for, which the caller could send', async () => {
+    ok();
+    const rl = await import('./rateLimit');
+    await rl.checkRateLimit(req({ 'x-real-ip': '1.1.1.1', 'x-vercel-forwarded-for': '2.2.2.2' }), 'default', { userId: null });
+    expect(limitFn).toHaveBeenCalledWith('ip:unknown-ip');
+  });
+
+  it('on Vercel, trusts the edge-written x-vercel-forwarded-for, then x-real-ip', async () => {
+    vi.stubEnv('VERCEL', '1');
+    ok();
+    const rl = await import('./rateLimit');
+    await rl.checkRateLimit(req({ 'x-vercel-forwarded-for': '2.2.2.2', 'x-real-ip': '1.1.1.1', 'x-forwarded-for': '6.6.6.6' }), 'default', { userId: null });
+    expect(limitFn).toHaveBeenLastCalledWith('ip:2.2.2.2');
+    await rl.checkRateLimit(req({ 'x-real-ip': '1.1.1.1' }), 'default', { userId: null });
+    expect(limitFn).toHaveBeenLastCalledWith('ip:1.1.1.1');
   });
 
   it('keys signed-in callers by user id and uses the authed budget', async () => {

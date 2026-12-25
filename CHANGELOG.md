@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The rate limiter now trusts the client-address headers only where Vercel writes them, so a caller elsewhere can no longer dodge the limit by sending its own. (#670)
 - Five scheduled-job routes (alert evaluation, corpus indexing, screener quote refresh, agent reflection and the agent worker) no longer run without `CRON_SECRET` on a hosted or Vercel deployment that is not a production build; they share one authorisation helper, and a test stops any new job route from writing its own. (#666)
 - Mitra's chat can no longer read the operator routes under `/api/system` (user list with emails, costs, email status) when an admin is signed in. (#725)
 - The MCP endpoint refuses JSON-RPC batches, so one request is one call under the rate limit; its symbol inputs are checked like the REST routes (no path characters, at most 25 quotes and 10 news symbols), tool errors no longer echo internal text, and every tool is marked read-only with compact output. (#725)
