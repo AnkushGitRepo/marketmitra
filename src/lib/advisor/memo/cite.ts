@@ -11,8 +11,6 @@ import {
 // by a verbatim quote from a source we actually supplied, or explicitly marked
 // "not found" — and no number appears that isn't in a cited quote.
 
-export const NOT_FOUND_TEXT = 'not found in provided material';
-
 const normalise = (s: string) =>
   s
     .toLowerCase()

@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toBars, type Bar } from '@/lib/chart/bars';
-import type { PricePointOut } from '@/lib/dashboard/fundamentalsApi';
+import type { Bar } from '@/lib/chart/bars';
 import { fetchJsonWithTimeout, isRetryableError, retryWithBackoff } from '@/lib/net/retry';
 
 export type ChartDataStatus = 'ready' | 'loading' | 'error';
@@ -63,6 +62,3 @@ export function useChartBars(symbol: string, initialBars: Bar[]): { bars: Bar[];
 
   return { bars, status, retry };
 }
-
-/** Exposed for tests: the same conversion the server uses, for API rows that arrive un-barred. */
-export const barsFromPoints = (points: PricePointOut[]): Bar[] => toBars(points);

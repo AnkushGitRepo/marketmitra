@@ -1,4 +1,3 @@
-import { formatBytes } from '@/lib/mitra-chat/uiHelpers';
 import styles from './Chat.module.css';
 
 interface AttachmentViewProps {
@@ -32,8 +31,4 @@ export function AttachmentView({ url, mediaType, filename }: AttachmentViewProps
       <span className={styles.fileName}>{name}</span>
     </a>
   );
-}
-
-export function PendingAttachmentSize({ size }: { readonly size: number }) {
-  return <span className={styles.fileSize}>{formatBytes(size)}</span>;
 }

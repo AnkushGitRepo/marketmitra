@@ -473,7 +473,7 @@ unavailable.
 - **Research surface (Phase 10b)** — `POST /api/research` + `/research`: a longer
   **structured** brief (fixed markdown sections) on a company / theme / portfolio /
   comparison. Retrieval + synthesis only — no agentic loop (that's Phase 11). Ephemeral (not
-  stored). `src/lib/ai/researchPrompts.ts` (pure) + `RESEARCH_SYSTEM`; `MarkdownLite`
+  stored). `src/lib/ai/researchPrompts.ts` (pure); `MarkdownLite`
   renders the result. Degrades to structured-data-only when retrieval is empty.
 
 ## Multi-agent analysis (Phase 11)

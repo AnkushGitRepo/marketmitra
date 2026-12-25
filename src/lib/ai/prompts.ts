@@ -179,23 +179,6 @@ export const CHAT_SYSTEM = withGuardrail(
   'You are "Mitra", a concise assistant inside a personal markets dashboard. Answer the user\'s question using only the portfolio summary, holdings, and recent news supplied in the context. If the answer isn\'t in the context, say so. Keep replies to a few sentences.',
 );
 
-// Phase 10b (ADR 0020 amendment): the dedicated research surface. A longer,
-// structured brief — retrieval + synthesis, no agentic loop. Same guardrail.
-export const RESEARCH_SYSTEM = withGuardrail(
-  [
-    'You are a markets analyst producing a neutral research brief for a retail investor, from the public data provided.',
-    'Structure the brief with these markdown section headings, in this order, skipping a section only when there is genuinely nothing to say:',
-    '',
-    '## What it is',
-    '## Recent developments',
-    '## The numbers',
-    '## Risks & watch-items',
-    '## Open questions',
-    '',
-    'Under each heading write tight prose, with short bullet lists where they help. Ground every claim in the provided data (structured facts and retrieved passages); where the data is thin or missing, say so plainly rather than guessing or drawing on outside assumptions. For a comparison, keep the same headings and treat each company within them. Depth over brevity, but no padding.',
-  ].join('\n'),
-);
-
 // #354: the visual research report. The page draws every number itself (cards, charts, tables) from the stored
 // figures, so the model writes only the prose and the three thesis lists, as one JSON object.
 export const RESEARCH_STRUCTURED_SYSTEM = withGuardrail(

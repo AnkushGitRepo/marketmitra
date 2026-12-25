@@ -34,7 +34,6 @@ export const DEFAULT_SIP_MIN_MARKET_CAP = 1000; // ₹1,000 Cr floor (penny-stoc
 export const DEFAULT_SIP_MIN_AVG_VOLUME = 50000; // >50k shares/day trailing 30d liquidity floor
 export const DEFAULT_SIP_LIMIT = 50;
 export const MAX_SIP_LIMIT = 500;
-export const SIP_BASELINE_MONTHLY = 5000;
 
 export const SEBI_SIP_DISCLAIMER =
   'Past XIRR is computed on split-adjusted historical closes (₹5,000/month whole-share baseline, excluding dividends, brokerage, and taxes) and does not indicate future returns.';
