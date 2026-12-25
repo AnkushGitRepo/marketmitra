@@ -16,11 +16,11 @@ import type { ExtractedHolding, MatchStatus } from './types';
 // not derived from a labeled dataset, so treat as a starting point to
 // revisit once real imports show false matches/misses.
 //
-// Ambiguity means "two+ candidates both plausible", not "the top score is
-// merely below some absolute bar" — a lone confident-enough candidate with
-// no serious competitor is a match, however unremarkable its raw score,
-// since there's nothing left to disambiguate *against*.
+// A row is matched on its own only for the exact ticker or a near-identical
+// ticker or name. Anything weaker is offered to the user to pick, even when it
+// is the only candidate: a lone look-alike is often a different company (#678).
 const LOW_CONFIDENCE = 0.55;
+const AUTO_ACCEPT = 0.9;
 // A top candidate must clear the next-best one by this margin to count as
 // the clear pick — otherwise two close candidates both look plausible.
 const CONFIDENT_MARGIN = 0.1;
@@ -58,6 +58,16 @@ function wordBoundaryPrefixBonus(query: string, candidate: string): number {
 
 function similarity(a: string, b: string): number {
   return Math.max(editDistanceSimilarity(a, b), wordBoundaryPrefixBonus(a, b));
+}
+
+/** "Infosys Ltd." and "Infosys Limited" are the same name. */
+function companyName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[.,()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/ (limited|ltd)$/, '');
 }
 
 /** Query fragments to try against the substring-matching `/search` — the
@@ -99,10 +109,16 @@ export async function matchHolding(extracted: ExtractedHolding): Promise<MatchRe
       candidate,
       score: Math.max(
         extracted.rawSymbol ? similarity(extracted.rawSymbol, candidate.symbol) : 0,
-        extracted.rawName ? similarity(extracted.rawName, candidate.name) : 0
+        extracted.rawName ? similarity(companyName(extracted.rawName), companyName(candidate.name)) : 0
       ),
     }))
     .sort((a, b) => b.score - a.score);
+
+  const ticker = extracted.rawSymbol?.trim().toUpperCase();
+  const exact = candidates.find((c) => c.symbol.toUpperCase() === ticker);
+  if (exact) {
+    return { matchStatus: 'matched', matchedSymbol: exact.symbol, matchedName: exact.name, candidates: [] };
+  }
 
   // Only candidates that clear the bar at all are real contenders — a weak
   // runner-up (e.g. a same-conglomerate sibling that merely shares a
@@ -114,7 +130,7 @@ export async function matchHolding(extracted: ExtractedHolding): Promise<MatchRe
   }
 
   const [top, runnerUp] = contenders;
-  if (contenders.length === 1 || top.score - runnerUp.score > CONFIDENT_MARGIN) {
+  if (top.score >= AUTO_ACCEPT && (!runnerUp || top.score - runnerUp.score > CONFIDENT_MARGIN)) {
     return {
       matchStatus: 'matched',
       matchedSymbol: top.candidate.symbol,

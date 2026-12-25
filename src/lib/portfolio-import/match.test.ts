@@ -71,4 +71,31 @@ describe('matchHolding', () => {
     const result = await matchHolding({ rawSymbol: 'NIFTY50', rawName: null, quantity: 1, avgPrice: 1 });
     expect(result.matchStatus).toBe('unmatched');
   });
+
+  it('does not accept a lone partial name match on its own', async () => {
+    searchSymbols.mockResolvedValue([{ type: 'company', symbol: 'TATAMOTORS', name: 'Tata Motors Limited' }]);
+    const result = await matchHolding({ rawSymbol: null, rawName: 'Tata', quantity: 1, avgPrice: 1 });
+    expect(result).toMatchObject({ matchStatus: 'ambiguous', matchedSymbol: null, candidates: [{ symbol: 'TATAMOTORS' }] });
+  });
+
+  it('does not accept a lone look-alike ticker', async () => {
+    searchSymbols.mockResolvedValue([{ type: 'company', symbol: 'HDFCAMC', name: 'HDFC Asset Management' }]);
+    const result = await matchHolding({ rawSymbol: 'HDFC', rawName: null, quantity: 1, avgPrice: 1 });
+    expect(result.matchStatus).not.toBe('matched');
+  });
+
+  it('matches a name that differs only by the company suffix', async () => {
+    searchSymbols.mockResolvedValue([{ type: 'company', symbol: 'INFY', name: 'Infosys Limited' }]);
+    const result = await matchHolding({ rawSymbol: null, rawName: 'Infosys Ltd.', quantity: 1, avgPrice: 1 });
+    expect(result).toMatchObject({ matchStatus: 'matched', matchedSymbol: 'INFY' });
+  });
+
+  it('prefers the exact ticker over a closer-looking name', async () => {
+    searchSymbols.mockResolvedValue([
+      { type: 'company', symbol: 'ITC', name: 'ITC Limited' },
+      { type: 'company', symbol: 'ITCHOTELS', name: 'ITC Hotels Limited' },
+    ]);
+    const result = await matchHolding({ rawSymbol: 'itc', rawName: 'ITC Hotels', quantity: 1, avgPrice: 1 });
+    expect(result).toMatchObject({ matchStatus: 'matched', matchedSymbol: 'ITC' });
+  });
 });
