@@ -3,6 +3,7 @@ import {
   daysUntilDeletion,
   isPurgeDue,
   nextState,
+  retryDelayMs,
   retryRecord,
   tombstoneRecord,
   type AccountActionRequest,
@@ -15,8 +16,19 @@ import {
 
 export interface LifecycleStore {
   get(userId: string): Promise<AccountLifecycle | null>;
+  /** Unconditional. Only for the forced records of a deletion, which win over anything else. */
   set(state: AccountLifecycle): Promise<void>;
+  /**
+   * Writes `next` only if the record is still `previous` (null: still none) and no erasure has started.
+   * False when something else changed it first.
+   */
+  replaceIfUnchanged(previous: AccountLifecycle | null, next: AccountLifecycle): Promise<boolean>;
+  /** Removes the record unless an erasure has started. False when nothing was removed. */
+  cancel(userId: string): Promise<boolean>;
+  recordPurgeFailure(userId: string, failure: { attempts: number; nextAttemptAt: Date }): Promise<void>;
+  /** Unconditional removal, once the erasure is complete. */
   clear(userId: string): Promise<void>;
+  /** Due and not backing off; never tried first, then by next attempt. */
   listPurgeDue(now: Date, limit: number): Promise<AccountLifecycle[]>;
   /**
    * Atomically marks a due pending deletion as forced, so a reactivation arriving mid-erase can no longer cancel it.
@@ -65,6 +77,9 @@ export async function getAccountStatus(deps: AccountDeps, userId: string): Promi
 
 const INCOMPLETE = 'We could not finish deleting your account. Nothing more is needed from you: we will retry automatically, and you can also try again.';
 
+const CHANGED = 'Your account changed while this was being saved. Reload the page and try again.';
+const conflict: ActionResult = { ok: false, httpStatus: 409, error: CHANGED };
+
 /**
  * Puts the account in a state the purge job picks up immediately, so a partial failure is finished, not forgotten. It
  * is forced, so the half-erased account cannot be reactivated. If even this write fails (the database is down) the
@@ -110,7 +125,7 @@ export async function applyAccountAction(deps: AccountDeps, userId: string, requ
   if (transition.kind === 'reject') return { ok: false, httpStatus: 409, error: transition.reason };
 
   if (transition.kind === 'set') {
-    await deps.store.set(transition.state);
+    if (!(await deps.store.replaceIfUnchanged(current, transition.state))) return conflict;
     return {
       ok: true,
       status: transition.state.status,
@@ -120,7 +135,8 @@ export async function applyAccountAction(deps: AccountDeps, userId: string, requ
   }
 
   if (transition.kind === 'clear') {
-    await deps.store.clear(userId);
+    // Nothing removed and nothing left means another request already reactivated it.
+    if (!(await deps.store.cancel(userId)) && (await deps.store.get(userId))) return conflict;
     return { ok: true, status: 'active', daysUntilDeletion: null, deleteAfter: null };
   }
 
@@ -158,6 +174,9 @@ export interface PurgeSummary {
   readonly failed: number;
 }
 
+/** No new erasure is started after this long; the cron route has 120 seconds. */
+const PURGE_BUDGET_MS = 80_000;
+
 /** Erases the accounts whose 30-day grace period has passed. A failed one stays queued for the next run. */
 export async function purgeDueAccounts(deps: AccountDeps, limit: number): Promise<PurgeSummary> {
   const now = deps.now();
@@ -165,6 +184,7 @@ export async function purgeDueAccounts(deps: AccountDeps, limit: number): Promis
   let purged = 0;
   let failed = 0;
   for (const record of due) {
+    if (deps.now().getTime() - now.getTime() >= PURGE_BUDGET_MS) break;
     // Claim it atomically right before erasing: a user who reactivated since the list was read is left alone, and one
     // who reactivates after this point finds the deletion locked. A failed erase stays claimed, so it is retried.
     if (!(await deps.store.claimForPurge(record.userId, deps.now()))) continue;
@@ -176,6 +196,11 @@ export async function purgeDueAccounts(deps: AccountDeps, limit: number): Promis
       purged += 1;
     } else {
       failed += 1;
+      const attempts = (record.attempts ?? 0) + 1;
+      // Best effort: without it the account is only retried sooner.
+      await deps.store
+        .recordPurgeFailure(record.userId, { attempts, nextAttemptAt: new Date(deps.now().getTime() + retryDelayMs(attempts)) })
+        .catch(() => undefined);
     }
   }
   if (due.length > 0) {

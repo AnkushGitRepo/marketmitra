@@ -23,6 +23,12 @@ function setup(hosted = true) {
       get: async (id) => records.get(id) ?? null,
       set: async (s) => void records.set(s.userId, s),
       clear: async (id) => void records.delete(id),
+      replaceIfUnchanged: async (_previous, next) => {
+        records.set(next.userId, next);
+        return true;
+      },
+      cancel: async (id) => records.delete(id),
+      recordPurgeFailure: async () => undefined,
       listPurgeDue: async () => [],
       claimForPurge: async () => false,
     },

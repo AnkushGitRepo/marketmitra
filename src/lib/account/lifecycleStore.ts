@@ -14,6 +14,8 @@ interface LifecycleDoc {
   requestedAt: Date;
   deleteAfter: Date | null;
   forced?: boolean;
+  attempts?: number;
+  nextAttemptAt?: Date;
 }
 
 const toState = (doc: LifecycleDoc): AccountLifecycle => ({
@@ -22,7 +24,18 @@ const toState = (doc: LifecycleDoc): AccountLifecycle => ({
   requestedAt: doc.requestedAt,
   deleteAfter: doc.deleteAfter,
   ...(doc.forced ? { forced: true } : {}),
+  ...(doc.attempts ? { attempts: doc.attempts } : {}),
+  ...(doc.nextAttemptAt ? { nextAttemptAt: doc.nextAttemptAt } : {}),
 });
+
+const toDoc = (state: AccountLifecycle): Omit<LifecycleDoc, '_id'> => ({
+  status: state.status,
+  requestedAt: state.requestedAt,
+  deleteAfter: state.deleteAfter,
+  forced: state.forced === true,
+});
+
+const isDuplicateKey = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === 11000;
 
 async function collection() {
   return (await getDb()).collection<LifecycleDoc>(COLLECTION);
@@ -34,11 +47,31 @@ export const mongoLifecycleStore: LifecycleStore = {
     return doc ? toState(doc) : null;
   },
   async set(state) {
-    await (await collection()).replaceOne(
-      { _id: state.userId },
-      { status: state.status, requestedAt: state.requestedAt, deleteAfter: state.deleteAfter, forced: state.forced === true },
-      { upsert: true }
+    await (await collection()).replaceOne({ _id: state.userId }, toDoc(state), { upsert: true });
+  },
+  async replaceIfUnchanged(previous, next) {
+    const col = await collection();
+    if (!previous) {
+      try {
+        await col.insertOne({ _id: next.userId, ...toDoc(next) });
+        return true;
+      } catch (error) {
+        if (isDuplicateKey(error)) return false;
+        throw error;
+      }
+    }
+    const res = await col.replaceOne(
+      { _id: next.userId, status: previous.status, requestedAt: previous.requestedAt, forced: { $ne: true } },
+      toDoc(next)
     );
+    return res.matchedCount > 0;
+  },
+  async cancel(userId) {
+    const res = await (await collection()).deleteOne({ _id: userId, forced: { $ne: true } });
+    return res.deletedCount > 0;
+  },
+  async recordPurgeFailure(userId, failure) {
+    await (await collection()).updateOne({ _id: userId }, { $set: failure });
   },
   async clear(userId) {
     await (await collection()).deleteOne({ _id: userId });
@@ -51,7 +84,12 @@ export const mongoLifecycleStore: LifecycleStore = {
     return res.matchedCount > 0;
   },
   async listPurgeDue(now, limit) {
-    const docs = await (await collection()).find({ status: 'pending_deletion', deleteAfter: { $lte: now } }).limit(limit).toArray();
+    // A record that has never failed has no `nextAttemptAt`, and MongoDB sorts a missing field first.
+    const docs = await (await collection())
+      .find({ status: 'pending_deletion', deleteAfter: { $lte: now }, $or: [{ nextAttemptAt: { $exists: false } }, { nextAttemptAt: { $lte: now } }] })
+      .sort({ nextAttemptAt: 1, deleteAfter: 1 })
+      .limit(limit)
+      .toArray();
     return docs.map(toState);
   },
 };
