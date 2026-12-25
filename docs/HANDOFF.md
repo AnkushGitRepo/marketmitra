@@ -16,11 +16,11 @@
 
 **Done (merged, one PR each):** 1 Alerts and notifications · 2 Auth and hosted gate · 3 Portfolio and import ·
 4 Screener · 5 Mutual funds · 6 IPO tracker · 7 News and sentiment (#701) · 8 Stock page and brief (#707) ·
-9 Dashboard home (#714) · 10 Settings, tokens and AI key (#720) · 11 Public API and MCP (#725) · 12 System status (#730) · 13 Account lifecycle (#737) · 14 Research (#742) · 15 Analyst desk (#747) · 16 Mitra chat (#752, three pages, in the PR that carries this edit). Each page lives in `docs/features/`.
-**In progress:** none once the PR for 16 is merged; start 17.
-**Left, in this order (the maintainer may change it):** 17 Mitra Advisor. After that: work through the follow-up
+9 Dashboard home (#714) · 10 Settings, tokens and AI key (#720) · 11 Public API and MCP (#725) · 12 System status (#730) · 13 Account lifecycle (#737) · 14 Research (#742) · 15 Analyst desk (#747) · 16 Mitra chat (#752, three pages) · 17 Mitra Advisor (#757, in the PR that carries this edit). Each page lives in `docs/features/`.
+**In progress:** none once the PR for 17 is merged; the feature-docs programme is complete.
+**Left, in this order (the maintainer may change it):** (none: all 17 features are documented). Next: work through the follow-up
 issues the reviews filed (open ones carry the milestone; the newest are #702 to #705, #708 to #712, #715 to #718,
-#721 to #723, #726 to #728, #733 to #735, #738 to #740, #743 to #745, #748 to #750, #753 to #755) in priority order, security first (#721 holds encryption-key rotation, the token
+#721 to #723, #726 to #728, #733 to #735, #738 to #740, #743 to #745, #748 to #750, #753 to #755, #758 to #760) in priority order, security first (#721 holds encryption-key rotation, the token
 allow-list and account-deletion re-verification; #726 holds the AI-route token policy, the Mitra platform-catalog
 allow-list and the rate-limiter gaps; #733 holds the status-history and probe-reliability decisions, an ADR is needed).
 

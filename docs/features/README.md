@@ -76,6 +76,7 @@ Diagrams are Mermaid, as in [`../mitra-harness.md`](../mitra-harness.md) and
 | 13 | Account lifecycle | [account-lifecycle.md](./account-lifecycle.md) | [#737](https://github.com/AnkushGitRepo/marketmitra/issues/737) | 2026-12-25 (merged; follow-ups #738 to #740) |
 | 14 | Research | [research.md](./research.md) | [#742](https://github.com/AnkushGitRepo/marketmitra/issues/742) | 2026-12-25 (merged; follow-ups #743 to #745) |
 | 15 | Analyst desk | [analyst-desk.md](./analyst-desk.md) | [#747](https://github.com/AnkushGitRepo/marketmitra/issues/747) | 2026-12-25 (merged; follow-ups #748 to #750) |
-| 16 | Mitra chat (three pages) | [mitra-chat.md](./mitra-chat.md), [tools](./mitra-chat-tools.md), [memory and harness](./mitra-chat-memory-and-harness.md) | [#752](https://github.com/AnkushGitRepo/marketmitra/issues/752) | 2026-12-25 (in PR; follow-ups #753 to #755) |
+| 16 | Mitra chat (three pages) | [mitra-chat.md](./mitra-chat.md), [tools](./mitra-chat-tools.md), [memory and harness](./mitra-chat-memory-and-harness.md) | [#752](https://github.com/AnkushGitRepo/marketmitra/issues/752) | 2026-12-25 (merged; follow-ups #753 to #755) |
+| 17 | Mitra Advisor | [mitra-advisor.md](./mitra-advisor.md) | [#757](https://github.com/AnkushGitRepo/marketmitra/issues/757) | 2026-12-25 (in PR; follow-ups #758 to #760) |
 
-Planned order after feature 16 (revisable by the maintainer): Mitra Advisor.
+Planned order: all 17 features are done. Next: work through the follow-up issues the reviews filed, security first.

@@ -243,7 +243,7 @@ async function handleMessage(request: Request, ctx?: unknown) {
     all = retry ? [...history] : [...history, incoming.message];
   }
 
-  const advisor = await prepareAdvisorChat(userId, userText, new Date()).catch(() => null);
+  const advisor = await prepareAdvisorChat(userId, userText, new Date(), primaryConfig).catch(() => null);
   if (advisor?.blockedReply) {
     await appendMessages(userId, id, [{ id: generateId(), role: 'assistant', parts: [{ type: 'text', text: advisor.blockedReply }] }]);
     return textReply(advisor.blockedReply);

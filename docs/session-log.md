@@ -103,3 +103,10 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Verified:** lint, typecheck, vitest and pytest, CI on the PR.
 **Not verified:** a live model turn, a real cancel through the SDK, a browser, production; none is deployed.
 
+## 2026-12-25 — Feature docs programme, feature 17 Mitra Advisor (#757)
+
+**What changed:** One Mitra Advisor page with the access gate traced route by route, plus the fixes: the Advisor gate and page guard refuse tokens themselves, the review cron needs `CRON_SECRET` and reviews only the local user (it swept every user's journal and was open without a secret), a firing is recorded once so two overlapping reviews cannot notify twice, the standing debt/equity rule no longer fires for lenders, the Record button locks after success, the workspace chat detects dips like the drawer, and a test forces every advisor route and page through the gate.
+**Decisions:** no path to the Advisor for an ordinary hosted user was found. Larger findings became #758 (no stock can be eligible, kill criteria, plan state, memo injection, PAT reach through chat, data integrity; ADR 0117), #759 (design and accessibility), #760 (speed, indexes, shared criteria engine, tests, docs). This completes the 17-feature programme.
+**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
+**Not verified:** a browser, a live memo or review, the hosted deployment; none is deployed.
+

@@ -194,7 +194,7 @@ export function MemoClient() {
           </p>
           <div className={styles.formRow}>
             <input className={`${styles.input} ${styles.narrow}`} type="number" aria-label="Amount in rupees" placeholder="₹ amount" value={recordAmount} onChange={(e) => { setRecorded(null); setRecordAmount(e.target.value); }} />
-            <button type="button" className={styles.btnGhost} disabled={busy || !(Number(recordAmount) > 0)} onClick={record}>Record in journal</button>
+            <button type="button" className={styles.btnGhost} disabled={busy || Boolean(recorded) || !(Number(recordAmount) > 0)} onClick={record}>Record in journal</button>
             {recorded && <span className={styles.ok}>{recorded}</span>}
           </div>
         </div>

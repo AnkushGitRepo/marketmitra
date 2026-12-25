@@ -5,7 +5,7 @@ import type { JournalEntry } from './types';
 const entries: Array<JournalEntry & { userId: string }> = [];
 vi.mock('./store', () => ({
   listMonitoredEntries: vi.fn(async () => entries),
-  appendFiring: vi.fn(async () => undefined),
+  appendFiring: vi.fn(async () => true),
 }));
 vi.mock('../screen/fetch', () => ({ loadScreenData: vi.fn() }));
 vi.mock('@/lib/notifications/deliver', () => ({
@@ -52,6 +52,15 @@ describe('runKillReview', () => {
     const payload = vi.mocked(deliverNotification).mock.calls[0][1];
     expect(payload.title).toContain('ABC');
     expect(payload.body).toMatch(/nothing has been sold/);
+  });
+
+  it('does not notify when another run recorded the same firing first', async () => {
+    entries.push(entry());
+    vi.mocked(loadScreenData).mockResolvedValue(okData(weak));
+    vi.mocked(appendFiring).mockResolvedValueOnce(false);
+    const s = await runKillReview('2026-11-07');
+    expect(s.fired).toEqual([]);
+    expect(deliverNotification).not.toHaveBeenCalled();
   });
 
   it('does not repeat a criterion that already fired', async () => {

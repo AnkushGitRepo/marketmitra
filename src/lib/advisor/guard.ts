@@ -11,7 +11,8 @@ type Refused = { ok: false; response: NextResponse };
  * demands the disclaimer has been accepted. */
 export async function advisorGate(opts: { requireAck?: boolean } = {}): Promise<Ok | Refused> {
   // Who is asking decides whether the Advisor exists for them (hosted: admins only, ADR 0070); to anyone else it is a plain 404.
-  const userId = await getCurrentUserId();
+  // A personal access token never opens the Advisor, even if the proxy path policy changes (ADR 0053).
+  const userId = await getCurrentUserId({ allowPat: false });
   if (!isAdvisorEnabled(userId)) {
     return { ok: false, response: new NextResponse(null, { status: 404 }) };
   }

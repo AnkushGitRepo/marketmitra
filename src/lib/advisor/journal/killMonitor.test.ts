@@ -30,6 +30,11 @@ describe('evaluateKill', () => {
     const d = healthy({ annual: [year(0, { borrowings: 900 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
     expect(evaluateKill(rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 }), d).status).toBe('fired');
   });
+  it('debt/equity is not judged for lenders, whose debt is the business', () => {
+    const d = healthy({ sector: 'Financial Services', annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
+    const r = rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 });
+    expect(evaluateKill(r, d).status).toBe('unknown');
+  });
   it('pledge: fires above the ceiling, unknown when no source supplies it', () => {
     const r = rule({ metric: 'promoter_pledge_pct', operator: '>', threshold: 10, consecutivePeriods: 1, periodUnit: 'quarter' });
     expect(evaluateKill(r, healthy({ promoterPledgePct: 15 })).status).toBe('fired');

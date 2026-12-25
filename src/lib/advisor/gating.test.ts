@@ -33,7 +33,8 @@ vi.mock('@/lib/advisor/performance/service', () => ({
   getPerformance: vi.fn(),
   BENCHMARK_SYMBOL: 'NIFTYBEES',
 }));
-vi.mock('@/lib/advisor/journal/review', () => ({ runKillReview: vi.fn() }));
+vi.mock('@/lib/advisor/journal/review', () => ({ runKillReview: vi.fn(async () => ({ criteriaChecked: 0, entriesChecked: 0, fired: [], unknown: 0, errors: [] })) }));
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => undefined) }));
 vi.mock('@/lib/advisor/memo/service', () => ({ createMemo: vi.fn() }));
 vi.mock('@/lib/advisor/memo/store', () => ({
   latestMemo: vi.fn(async () => null),
@@ -128,6 +129,18 @@ describe('advisor flag gating', () => {
     vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'hosted');
     vi.stubEnv('ADMIN_USER_IDS', 'user_admin');
     expect((await cronGet(req('/api/cron/advisor-review'))).status).toBe(404);
+  });
+
+  it('the cron refuses to run without a configured secret, and reviews only the local user', async () => {
+    vi.stubEnv('ADVISOR_MODE', 'enabled');
+    vi.stubEnv('CRON_SECRET', '');
+    expect((await cronGet(req('/api/cron/advisor-review'))).status).toBe(503);
+    expect(runKillReview).not.toHaveBeenCalled();
+    vi.stubEnv('CRON_SECRET', 's3cret');
+    expect((await cronGet(req('/api/cron/advisor-review'))).status).toBe(401);
+    const ok = await cronGet(req('/api/cron/advisor-review', { headers: { authorization: 'Bearer s3cret' } }));
+    expect(ok.status).toBe(200);
+    expect(vi.mocked(runKillReview).mock.calls[0][1]).toBe('local');
   });
 
   it('routes work when enabled locally', async () => {
