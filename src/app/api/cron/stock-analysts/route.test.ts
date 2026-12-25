@@ -32,6 +32,8 @@ vi.mock('@/lib/analysts/store', () => ({
   spawnAnalyst: async (u: string, s: string) => (state.spawned.push(`${u}:${s}`), null),
   listInitializing: async (_n: number, only?: string) => (state.scopes.push(only), state.pending.filter((a) => !only || a.userId === only)),
   listDueForHeartbeat: async (_n: Date, _l: number, only?: string) => (state.scopes.push(only), state.due.filter((a) => !only || a.userId === only)),
+  deferAnalyst: async () => undefined,
+  markAttempt: async () => undefined,
   markFailure: async (_u: string, symbol: string) => (state.failed.push(symbol), 'initializing'),
   requeueRetryable: async (only?: string) => (state.requeueScopes.push(only), state.requeued),
 }));
