@@ -30,7 +30,7 @@ describe('sendAccountAction', () => {
     // What `useReverification` rejects with when its modal is closed.
     const cancelled = new ClerkRuntimeError('User cancelled attempted verification', { code: 'reverification_cancelled' });
     const result = await sendAccountAction(async () => Promise.reject(cancelled), BODY);
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/nothing was changed/i) });
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/nothing was changed.*sign in again/i) });
   });
 
   it('reports a network failure', async () => {

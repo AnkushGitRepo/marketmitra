@@ -43,7 +43,7 @@ export async function sendAccountAction(post: PostAccountAction, body: AccountAc
     if (answer.success) return { ok: true, data: answer.data };
     return { ok: false, error: answer.error ?? 'That did not work. Please try again.' };
   } catch (e) {
-    if (isReverificationCancelledError(e)) return { ok: false, error: 'Nothing was changed: you need to confirm it is you first.' };
+    if (isReverificationCancelledError(e)) return { ok: false, error: 'Nothing was changed: you need to confirm it is you first. If you were not offered a way to, sign out, sign in again and retry within 10 minutes.' };
     return { ok: false, error: 'Could not reach the server. Please try again.' };
   }
 }

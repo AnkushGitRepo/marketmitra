@@ -522,4 +522,4 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 - **#763 and #764 (before this range and inside it):** the rate limiter reads client-address headers only on Vercel (#763), and self-hosted installs refuse unknown Host names (#764). See [`auth-and-hosted-gate.md`](./auth-and-hosted-gate.md).
 - **Still open:** finding 8's other items, the explorer confirm for DELETE and the public spec items in #726.
 
-**Update, 2026-12-25 (#665):** the token part of rows 8 and 9 is decided and built: an allow-list of read routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). Write tokens reach no AI route, and a token is refused on `/api/mcp`. Not checked against production.
+**Update, 2026-12-25 (#665):** the token part of rows 8 and 9 is decided and built: an allow-list of read routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). Write tokens reach no AI route, and a token is refused on `/api/mcp`, which replaces the #775 pre-guard for tokens on the AI, insights and MCP routes. Not checked against production.
