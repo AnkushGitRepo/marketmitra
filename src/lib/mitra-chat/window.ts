@@ -10,6 +10,16 @@ export function messageChars(message: UIMessage): number {
   }, 0);
 }
 
+/**
+ * Where to start the verbatim history when folding the gap into the summary failed. The whole gap is kept so nothing is
+ * forgotten, but never more than one extra window of it, so a failing summariser cannot send a thousand messages (#752).
+ */
+export function gapFallbackStart(messages: readonly UIMessage[], from: number, keepFrom: number): number {
+  let start = Math.max(from, keepFrom - CONTEXT_MAX_MESSAGES);
+  while (start < keepFrom && messages[start]?.role !== 'user') start += 1;
+  return start;
+}
+
 export interface WindowPlan {
   /** Index of the first message sent to the model verbatim. */
   readonly keepFrom: number;
