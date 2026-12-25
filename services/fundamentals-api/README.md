@@ -15,8 +15,7 @@ ADR 0011 for why this needed an explicit, scoped exception to
 
 - FastAPI (async), served with uvicorn
 - PostgreSQL via SQLAlchemy (async) + asyncpg, migrations via Alembic
-- pydantic v2 for validation, polars available for heavier tabular work,
-  httpx for concurrent requests, orjson for fast response serialization
+- pydantic v2 for validation, httpx for concurrent requests, orjson for fast response serialization
 - Ingestion: `nsepython` / `bsedata` (Tier 1), `yfinance` (Tier 2),
   `scrapling` against Screener.in (Tier 3, isolated —
   see `app/ingestion/tier3_screener_scrapling/README.md`)
