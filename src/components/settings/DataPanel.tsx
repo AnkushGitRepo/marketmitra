@@ -69,8 +69,8 @@ export function DataPanel({ hosted }: { readonly hosted: boolean }) {
           <div>
             <p className={rowStyles.rowLabel}>Export my data (JSON)</p>
             <p className={rowStyles.rowHint}>
-              One file with your holdings, decision journal, notes, alerts, watchlists, Mitra conversations and preferences. API keys and notification secrets are never included, and chat
-              attachments are listed by reference only.
+              One file with everything you have saved or that was made for you: portfolio, journals, notes, alerts, analysts, advisor records, Mitra chats and uploaded files, and settings. API keys
+              and notification secrets are never included.
             </p>
           </div>
           <a className={styles.exportBtn} href="/api/settings/export" download>

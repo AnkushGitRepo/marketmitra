@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { EXPORT_VERSION, buildExportDocument, exportFilename, stripInternal } from './exportData';
+import { EXPORT_VERSION, exportChunks, exportFilename, stripInternal } from './exportData';
 
 const NOW = new Date('2026-11-10T10:00:00Z');
-const empty = { holdings: [], notes: [], memories: [], experience: [], alerts: [], wishlists: [], tradeJournal: [], cash: [], bullion: [], purchaseDates: {}, bookedGains: [], scenarios: [], purchaseLots: {}, conviction: [], conversations: [], preferences: {} };
+
+async function* items<T>(...values: T[]) {
+  yield* values;
+}
+
+const build = async (input: Parameters<typeof exportChunks>[0]) => {
+  let out = '';
+  for await (const chunk of exportChunks(input, NOW)) out += chunk;
+  return out;
+};
 
 describe('stripInternal', () => {
   it('removes userId at any depth and leaves the rest', () => {
@@ -10,6 +19,10 @@ describe('stripInternal', () => {
       symbol: 'TCS',
       nested: [{ qty: 2 }],
     });
+  });
+
+  it('removes anything named like a credential', () => {
+    expect(stripInternal({ apiKey: 'a', clientSecret: 'b', inputTokens: 1, inputHash: 'c', slackWebhookEnc: 'd', name: 'n' })).toEqual({ name: 'n' });
   });
 
   it('turns dates into ISO strings and id-like objects into strings', () => {
@@ -24,20 +37,27 @@ describe('stripInternal', () => {
   });
 });
 
-describe('buildExportDocument', () => {
-  it('is versioned, timestamped and carries every section', () => {
-    const doc = buildExportDocument(empty, NOW);
-    expect(doc).toMatchObject({ app: 'MarketMitra', version: EXPORT_VERSION, exportedAt: '2026-11-10T10:00:00.000Z' });
-    for (const key of ['holdings', 'notes', 'memories', 'experience', 'alerts', 'wishlists', 'tradeJournal', 'cash', 'bullion', 'purchaseDates', 'bookedGains', 'scenarios', 'purchaseLots', 'conviction', 'conversations', 'preferences']) expect(doc).toHaveProperty(key);
+describe('exportChunks', () => {
+  it('writes one compact, versioned document with every section and list', async () => {
+    const out = await build({ sections: { holdings: [{ symbol: 'TCS' }], settings: null }, lists: { conversations: items({ n: 1 }, { n: 2 }), files: items() } });
+    expect(out).not.toContain('\n');
+    expect(JSON.parse(out)).toMatchObject({
+      app: 'MarketMitra',
+      version: EXPORT_VERSION,
+      exportedAt: '2026-11-10T10:00:00.000Z',
+      holdings: [{ symbol: 'TCS' }],
+      settings: null,
+      conversations: [{ n: 1 }, { n: 2 }],
+      files: [],
+    });
   });
 
-  it('never leaks a userId, and does not mutate its input', () => {
-    const parts = { ...empty, holdings: [{ userId: 'u1', symbol: 'TCS' }], conversations: [{ conversation: { userId: 'u1', title: 't' }, messages: [] }] };
-    const before = JSON.stringify(parts);
-    const json = JSON.stringify(buildExportDocument(parts, NOW));
-    expect(json).not.toContain('userId');
-    expect(json).toContain('TCS');
-    expect(JSON.stringify(parts)).toBe(before);
+  it('never leaks a userId, and does not mutate its input', async () => {
+    const sections = { holdings: [{ userId: 'u1', symbol: 'TCS' }] };
+    const out = await build({ sections, lists: { conversations: items({ userId: 'u1' }) } });
+    expect(out).not.toContain('userId');
+    expect(out).toContain('TCS');
+    expect(sections.holdings[0]).toEqual({ userId: 'u1', symbol: 'TCS' });
   });
 });
 

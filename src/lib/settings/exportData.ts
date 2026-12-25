@@ -1,11 +1,12 @@
-// Shapes the "export my data" download (ADR 0038). Pure: the route gathers the lists,
-// this strips internal identifiers and wraps them in a versioned document.
-// Deliberately NOT included: API keys, notification channel secrets, attachment bytes
-// (conversations keep only the file references).
+// Shapes the "export my data" download (ADR 0038, 0123). Pure: the route gathers the data, this removes internal
+// identifiers and anything that looks like a credential, and writes one versioned JSON document piece by piece, so a
+// large account is never held as a single string.
 
 const INTERNAL_KEYS = new Set(['userId']);
+/** No exported object may carry a field named like this, whatever put it there (ADR 0123). */
+export const FORBIDDEN_KEY = /key|secret|token|hash|webhook/i;
 
-/** Deep copy without internal identifiers; Dates become ISO strings, ObjectId-like values become strings. */
+/** Deep copy without internal or credential-like fields; Dates become ISO strings, ObjectId-like values become strings. */
 export function stripInternal(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripInternal);
   if (value instanceof Date) return value.toISOString();
@@ -14,66 +15,44 @@ export function stripInternal(value: unknown): unknown {
     if (typeof obj.toHexString === 'function') return String(obj);
     return Object.fromEntries(
       Object.entries(obj)
-        .filter(([k]) => !INTERNAL_KEYS.has(k))
+        .filter(([k]) => !INTERNAL_KEYS.has(k) && !FORBIDDEN_KEY.test(k))
         .map(([k, v]) => [k, stripInternal(v)])
     );
   }
   return value;
 }
 
-export interface ExportParts {
-  readonly holdings: readonly unknown[];
-  readonly notes: readonly unknown[];
-  /** What Mitra remembers about the user (ADR 0083). */
-  readonly memories: readonly unknown[];
-  /** Learned workflow/tool/format habits (ADR 0090). */
-  readonly experience: readonly unknown[];
-  readonly alerts: readonly unknown[];
-  readonly wishlists: readonly unknown[];
-  /** Decision and trade journal snapshots (#412). */
-  readonly tradeJournal: readonly unknown[];
-  /** Cash and liquid funds kept outside the holdings (#413). */
-  readonly cash: readonly unknown[];
-  readonly bullion: readonly unknown[];
-  /** Purchase dates the user gave their holdings: holding id to YYYY-MM-DD (#414). */
-  readonly purchaseDates: Readonly<Record<string, string>>;
-  /** Booked capital gains the user typed in, per financial year (#421). */
-  readonly bookedGains: readonly unknown[];
-  /** Saved what-if scenarios (#421). */
-  readonly scenarios: readonly unknown[];
-  /** Purchase lots the user entered: holding id to lots (#414). */
-  readonly purchaseLots: Readonly<Record<string, unknown>>;
-  /** Conviction board entries (#411). */
-  readonly conviction: readonly unknown[];
-  readonly conversations: ReadonlyArray<{ readonly conversation: unknown; readonly messages: readonly unknown[] }>;
-  readonly preferences: unknown;
-}
-
 export const EXPORT_VERSION = 1;
 
-export function buildExportDocument(parts: ExportParts, now: Date) {
-  return {
+export interface ExportInput {
+  /** Fields already loaded: name to value. */
+  readonly sections: Readonly<Record<string, unknown>>;
+  /** Large fields, read one item at a time while the response is being sent: name to items. */
+  readonly lists: Readonly<Record<string, AsyncIterable<unknown>>>;
+}
+
+const json = (value: unknown): string => JSON.stringify(stripInternal(value)) ?? 'null';
+
+/** The export document as compact JSON, in pieces. */
+export async function* exportChunks({ sections, lists }: ExportInput, now: Date): AsyncGenerator<string> {
+  const header = {
     app: 'MarketMitra',
     version: EXPORT_VERSION,
     exportedAt: now.toISOString(),
-    note: 'Your data only. API keys and notification secrets are never exported, and chat attachments are listed by reference, not included.',
-    holdings: stripInternal(parts.holdings),
-    notes: stripInternal(parts.notes),
-    memories: stripInternal(parts.memories),
-    experience: stripInternal(parts.experience),
-    alerts: stripInternal(parts.alerts),
-    wishlists: stripInternal(parts.wishlists),
-    tradeJournal: stripInternal(parts.tradeJournal),
-    cash: stripInternal(parts.cash),
-    bullion: stripInternal(parts.bullion),
-    purchaseDates: stripInternal(parts.purchaseDates),
-    bookedGains: stripInternal(parts.bookedGains),
-    scenarios: stripInternal(parts.scenarios),
-    purchaseLots: stripInternal(parts.purchaseLots),
-    conviction: stripInternal(parts.conviction),
-    conversations: stripInternal(parts.conversations),
-    preferences: stripInternal(parts.preferences),
+    note: 'Your data only. Stored credentials and notification secrets are never exported. Uploaded files are under "files" as base64.',
   };
+  yield JSON.stringify(header).slice(0, -1);
+  for (const [name, value] of Object.entries(sections)) yield `,${JSON.stringify(name)}:${json(value)}`;
+  for (const [name, items] of Object.entries(lists)) {
+    yield `,${JSON.stringify(name)}:[`;
+    let separator = '';
+    for await (const item of items) {
+      yield separator + json(item);
+      separator = ',';
+    }
+    yield ']';
+  }
+  yield '}';
 }
 
 export function exportFilename(now: Date): string {

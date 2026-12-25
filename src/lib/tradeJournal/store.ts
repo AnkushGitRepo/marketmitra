@@ -57,10 +57,10 @@ export async function insertSnapshot(userId: string, snapshot: NewSnapshot, now:
 }
 
 /** Newest first, optionally for one symbol. */
-export async function listSnapshots(userId: string, symbol?: string): Promise<JournalSnapshot[]> {
+export async function listSnapshots(userId: string, symbol?: string, limit = 500): Promise<JournalSnapshot[]> {
   const col = await collection();
   const filter = symbol ? { userId, symbol: symbol.trim().toUpperCase() } : { userId };
-  return (await col.find(filter).sort({ at: -1 }).limit(500).toArray()).map(toSnapshot);
+  return (await col.find(filter).sort({ at: -1 }).limit(limit).toArray()).map(toSnapshot);
 }
 
 export interface EditableText {
