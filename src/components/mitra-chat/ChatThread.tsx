@@ -17,6 +17,7 @@ import type { StarterPrompt } from '@/lib/mitra-chat/starters';
 import type { SlashCommandItem } from '@/lib/mitra-skills/slashPalette';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { effectiveDictationLanguage } from '@/lib/mitra-chat/languages';
+import { chatStartError } from '@/lib/mitra-chat/composerSend';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
 import { stopSpeech } from './useSpeechSynthesis';
@@ -201,15 +202,19 @@ export function ChatThread({
     return () => stopSpeech();
   }, [initialConversationId]);
 
+  const [startError, setStartError] = useState<string | null>(null);
+
   const send = useCallback(
-    async (text: string, files: readonly UploadedFile[]) => {
+    async (text: string, files: readonly UploadedFile[]): Promise<boolean> => {
       stopSpeech();
       clearError();
       setStuck(true);
+      setStartError(null);
       try {
         await ensureConversation();
-      } catch {
-        return;
+      } catch (e) {
+        setStartError(chatStartError(e));
+        return false;
       }
       lastRetryBodyRef.current = null;
       void sendMessage(
@@ -219,6 +224,7 @@ export function ChatThread({
         },
         { body: { modelSelection } }
       );
+      return true;
     },
     [clearError, ensureConversation, modelSelection, sendMessage]
   );
@@ -404,6 +410,12 @@ export function ChatThread({
         </div>
       )}
 
+      {startError && (
+        <div className={styles.error} role="alert">
+          <span>{startError}</span>
+        </div>
+      )}
+
       <Composer
         ref={composer}
         sendOnEnter={chatPrefs.sendOnEnter}
@@ -418,7 +430,7 @@ export function ChatThread({
         showPinnedChips={messages.length === 0}
         onOpenSkillsVault={onOpenSkillsVault}
         ensureConversation={ensureConversation}
-        onSend={(t, f) => void send(t, f)}
+        onSend={send}
         onStop={stop}
         onPresenceChange={setCompose}
       />

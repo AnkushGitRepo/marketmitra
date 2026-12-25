@@ -4,6 +4,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import { MAX_FILES_PER_MESSAGE, MAX_FILE_BYTES, MAX_MESSAGE_CHARS } from '@/lib/mitra-chat/limits';
 import { formatBytes } from '@/lib/mitra-chat/uiHelpers';
+import { draftAfterSend, pendingAfterSend } from '@/lib/mitra-chat/composerSend';
 import {
   extractSlashQuery,
   filterSlashCommands,
@@ -54,7 +55,8 @@ interface ComposerProps {
   readonly onOpenSkillsVault: () => void;
   /** Resolves the conversation id, creating the conversation on first use. */
   readonly ensureConversation: () => Promise<string>;
-  readonly onSend: (text: string, files: readonly UploadedFile[]) => void;
+  /** Resolves false when the message could not be sent, so the draft and attachments are kept. */
+  readonly onSend: (text: string, files: readonly UploadedFile[]) => Promise<boolean>;
   readonly onStop: () => void;
   /** Tells the thread when the user is composing (box focused, text in it) or dictating, for Mitra's mascot. */
   readonly onPresenceChange?: (presence: ComposerPresence) => void;
@@ -84,6 +86,7 @@ export function Composer({
   const [notice, setNotice] = useState<string | null>(null);
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [activeSlashIdx, setActiveSlashIdx] = useState(0);
+  const [sending, setSending] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -159,7 +162,9 @@ export function Composer({
 
   const ready = pending.filter((p): p is Extract<Pending, { status: 'ready' }> => p.status === 'ready');
   const uploading = pending.some((p) => p.status === 'uploading');
-  const canSend = !disabled && !busy && !uploading && (draft.trim().length > 0 || ready.length > 0);
+  // A failed upload is never left out of a message silently: the user removes it first.
+  const failedUpload = pending.some((p) => p.status === 'error');
+  const canSend = !disabled && !busy && !sending && !uploading && !failedUpload && (draft.trim().length > 0 || ready.length > 0);
 
   const composing = focused && draft.trim().length > 0;
   const listening = dictation.listening;
@@ -193,7 +198,7 @@ export function Composer({
     textarea.current?.focus();
   };
 
-  const send = () => {
+  const send = async () => {
     if (!canSend) return;
     if (draft.trim().toLowerCase() === '/skills') {
       setDraft('');
@@ -201,9 +206,16 @@ export function Composer({
       onOpenSkillsVault();
       return;
     }
-    onSend(draft.trim(), ready.map((p) => p.file));
-    setDraft('');
-    setPending([]);
+    const sentDraft = draft;
+    const sentKeys = ready.map((p) => p.key);
+    setSending(true);
+    const sent = await onSend(
+      sentDraft.trim(),
+      ready.map((p) => p.file)
+    ).finally(() => setSending(false));
+    if (!sent) return;
+    setDraft((current) => draftAfterSend(current, sentDraft));
+    setPending((current) => pendingAfterSend(current, sentKeys));
     setNotice(null);
     setSlashDismissed(false);
   };
@@ -240,7 +252,7 @@ export function Composer({
     const wantsSend = sendOnEnter ? !e.shiftKey : modifier;
     if (e.key === 'Enter' && wantsSend && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      send();
+      void send();
     }
   };
 
@@ -374,14 +386,14 @@ export function Composer({
             </button>
           )}
           <span className={styles.hint} role="status">
-            {dictation.error ?? notice ?? (sendOnEnter ? 'Enter to send · Type / for skills' : 'Ctrl/Cmd+Enter to send · Type / for skills')}
+            {dictation.error ?? notice ?? (failedUpload ? 'Remove the failed file to send' : null) ?? (sendOnEnter ? 'Enter to send · Type / for skills' : 'Ctrl/Cmd+Enter to send · Type / for skills')}
           </span>
           {busy ? (
             <button type="button" className={`${styles.sendBtn} ${styles.sendReady}`} onClick={onStop} aria-label="Stop generating">
               Stop
             </button>
           ) : (
-            <button type="button" className={`${styles.sendBtn} ${canSend ? styles.sendReady : ''}`} onClick={send} disabled={!canSend} aria-label="Send message">
+            <button type="button" className={`${styles.sendBtn} ${canSend ? styles.sendReady : ''}`} onClick={() => void send()} disabled={!canSend} aria-label="Send message">
               Send
             </button>
           )}
