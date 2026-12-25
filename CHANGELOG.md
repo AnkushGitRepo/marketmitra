@@ -40,6 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An IPO's open or closed status now follows its bidding dates, so closed issues no longer show as open. (#696)
+- Allotment odds are no longer estimated for SME issues, or for retail when one lot costs more than 2 lakh. (#696)
+- A grey-market discount no longer fires the "premium crossed" IPO alert. (#696)
+- Chart High and Low reflect the whole selected range, a missing day change is no longer shown as 0.00%, and the stock page no longer compares a live price with a close from another session. (#715)
+- News scored by Gemini is no longer rated high or material impact from the model's confidence alone. (#715)
+- Three-year growth is shown only when the figures span about three years. (#715)
+- The portfolio brief is rewritten when your holdings change, and the dashboard value chart says it uses today's holdings. (#715)
 - A page that crashes, or an app-wide failure, now offers "Try again". (#672)
 - The IPO list and Mitra activity pages say when data could not be loaded instead of showing it as empty, and a failed IPO alert save shows an error. (#699, #754)
 - Removing a cash entry, a saved scenario or something an analyst remembers now asks you to confirm. (#681, #749)
