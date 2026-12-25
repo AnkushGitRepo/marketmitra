@@ -106,3 +106,9 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **What changed:** four read-only reviewers triaged the open issues; engineers in separate worktrees fixed them in non-overlapping areas, and a code reviewer checked the alert, account and rate-limit changes before merge. See the Start here block for what was fixed and what is left. New issues #766 and #767 were filed and closed; #657 and #658 closed.
 **Verified:** each PR passed lint, typecheck, tests and CI (build, e2e, python, CodeQL) before merging.
 **Not verified:** nothing was checked in a browser, against a real database or live data source, or in production. No speed-up was measured. Nothing was deployed.
+
+## 2026-12-25 — Approved removals, token rules, export and shared controls (#778 to #782)
+
+**What changed:** on the maintainer's approval the old multi-agent system was removed, access tokens became read-only and allow-listed, and account deletion asks for re-verification; also a complete data export, shared menu/tab/status behaviour, 44px touch targets and a catch-up of 20 feature pages. The floating AI widget stays.
+**Verified:** lint, typecheck, tests and CI on each PR; security reviews of the export and token changes found no code blocker.
+**Not verified:** no browser, phone, screen reader, real database or live Clerk check. Nothing deployed.
