@@ -854,6 +854,9 @@
           "201": {
             "description": "Created."
           },
+          "409": {
+            "description": "The symbol is already held, or the holdings limit is reached."
+          },
           "401": {
             "description": "Not authenticated."
           },

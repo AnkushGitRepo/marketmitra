@@ -26,7 +26,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Auth:** required (see above).
 - **Request:** body `{ symbol: string, quantity: number > 0, avgPrice: number > 0 }`, validated with Zod.
 - **Response:** `data`: the created holding, `201` on success.
-- **Errors:** `401` unauthenticated, `422` on invalid input (message from the Zod error).
+- **Errors:** `401` unauthenticated, `409` when the symbol is already held or the holdings limit is reached, `422` on invalid input (message from the Zod error).
 
 ### `PATCH /api/holdings/[id]`
 - **Purpose:** Update a holding's quantity/average price.
