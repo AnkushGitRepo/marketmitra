@@ -10,6 +10,7 @@ import {
   type StockSipRow,
 } from '@/lib/screener/sipSchema';
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+import { DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
 
 const FUNDAMENTALS_BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -19,7 +20,7 @@ export async function runStockSipPage(filters: StockSipFilters = {}): Promise<St
   const query = buildStockSipQuery(effective);
   const path = query ? `/screener/sip?${query}` : '/screener/sip';
   try {
-    const response = await fetch(`${FUNDAMENTALS_BASE_URL}${path}`, dataServiceFetchInit(path, 300));
+    const response = await fetch(`${FUNDAMENTALS_BASE_URL}${path}`, { ...dataServiceFetchInit(path, 300), signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
     if (!response.ok) return { rows: [], total: 0 };
     const rows = (await response.json()) as StockSipRow[];
     const total = Number(response.headers.get('x-total-count'));

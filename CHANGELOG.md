@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The dashboard, portfolio and stock pages load their data side by side and give up on a slow data source instead of waiting indefinitely. (#680)
 - You can keep up to 100 alerts; adding more asks you to delete one first, so the daily check stays fast for everyone. (#656)
 - The Financials charts now draw losses in red and profits in green (two shades, for operating and net profit), leave half-year columns out of the yearly charts and name them, show the last five years by default with an All years switch, split sales (with a growth line) from profit, add a ₹ Cr / % mix switch on the balance sheet and summary figures on the P&L and cash flow, switch series on and off from the legend, and read out each year in a tooltip that follows the cursor, with a turnaround shown as "Turned positive" instead of a percentage. (#639)
 - The Financials charts now name a missing financial year (such as Mar 17) instead of silently joining its neighbours, label fixed assets as including work in progress, show each part's share of the total on stacked bars, give margins a change in percentage points, write large axis values in lakh crore, and shade the year being read. (#642)
@@ -40,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The analyst dossier's styles after the memory input apply again. (#749)
 - Closing a research report stops its model calls, and report searches count against your daily web-search share. (#744)
 - The same analyst is no longer run twice at once, failed analyst calls count against the daily cap, a removed analyst is not recreated, and the test email is limited to three an hour. (#748)
 - MCP tools report a data-service outage as an error instead of "no data". (#726)

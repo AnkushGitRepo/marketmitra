@@ -3,6 +3,7 @@
 // price, P/E, P/B and dividend yield; the stalest-first Screener.in job owns
 // everything else (ROE, ROCE, debt/equity, growth, sector).
 
+import { BULK_JOB_TIMEOUT_MS } from '@/lib/net/timeouts';
 import { isFreshQuote } from '@/lib/dashboard/quoteFreshness';
 import { fetchYahooQuoteChunk, fetchYahooTickerQuotes } from '@/lib/dashboard/yahooQuote';
 
@@ -122,7 +123,10 @@ export async function refreshScreenerQuotes(env: {
   baseUrl: string;
   token: string;
 }): Promise<BulkQuoteResult> {
-  const masterResponse = await fetch(`${env.baseUrl}/companies/master?board=all`, { cache: 'no-store' });
+  const masterResponse = await fetch(`${env.baseUrl}/companies/master?board=all`, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(BULK_JOB_TIMEOUT_MS),
+  });
   if (!masterResponse.ok) throw new Error(`companies/master returned ${masterResponse.status}`);
   const universe = (await masterResponse.json()) as UniverseEntry[];
 
@@ -136,6 +140,7 @@ export async function refreshScreenerQuotes(env: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.token}` },
       body: JSON.stringify({ rows: batch }),
+      signal: AbortSignal.timeout(BULK_JOB_TIMEOUT_MS),
     });
     if (!response.ok) throw new Error(`screener/quotes returned ${response.status}`);
     const result = (await response.json()) as { ingested: number; skipped: number };

@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const quoteMock = vi.fn();
 const chartMock = vi.fn();
+const moduleFetches: string[] = [];
 
 vi.mock('yahoo-finance2', () => ({
   default: class {
-    quote(symbol: string) {
+    quote(symbol: string | string[], _query?: unknown, moduleOptions?: { fetch?: unknown }) {
+      moduleFetches.push(typeof moduleOptions?.fetch);
       return quoteMock(symbol);
     }
     chart(symbol: string, options: unknown) {
@@ -21,6 +23,7 @@ const { fetchYahooQuotes, fetchIndexHistory, isTrackedIndexName, TRACKED_INDEX_N
 beforeEach(() => {
   quoteMock.mockReset();
   chartMock.mockReset();
+  moduleFetches.length = 0;
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -104,6 +107,44 @@ describe('fetchYahooQuotes', () => {
     const result = await fetchYahooQuotes(['BOOM', 'OK']);
     expect(result.has('BOOM')).toBe(false);
     expect(result.get('OK')?.price).toBe('500');
+  });
+});
+
+describe('fetchYahooQuotes batching and timeouts (#680)', () => {
+  const live = (symbol: string, price: number) => ({ symbol, regularMarketPrice: price, regularMarketTime: new Date() });
+
+  it('asks for several symbols in one request, indices included, and keeps the requested order', async () => {
+    quoteMock.mockResolvedValue([live('TCS.NS', 3000), live('^NSEI', 24500), live('RELIANCE.NS', 1400)]);
+    const result = await fetchYahooQuotes(['RELIANCE', 'NIFTY 50', 'TCS']);
+    expect(quoteMock).toHaveBeenCalledTimes(1);
+    expect(quoteMock).toHaveBeenCalledWith(['RELIANCE.NS', '^NSEI', 'TCS.NS']);
+    expect([...result.keys()]).toEqual(['RELIANCE', 'NIFTY 50', 'TCS']);
+    expect(result.get('NIFTY 50')?.price).toBe('24500');
+  });
+
+  it('looks up on its own only what the batch did not answer with a live price', async () => {
+    quoteMock.mockImplementation(async (t: string | string[]) => {
+      if (Array.isArray(t)) return [live('TCS.NS', 3000), { symbol: 'ORIANA.NS', regularMarketPrice: 9, regularMarketTime: new Date('2024-01-01') }];
+      return t === 'ORIANA-SM.NS' ? live(t, 212) : undefined;
+    });
+    const result = await fetchYahooQuotes(['TCS', 'ORIANA']);
+    expect(result.get('ORIANA')?.price).toBe('212');
+    expect(quoteMock).not.toHaveBeenCalledWith('TCS.NS');
+  });
+
+  it('still answers symbol by symbol when the batch fails', async () => {
+    quoteMock.mockImplementation(async (t: string | string[]) => {
+      if (Array.isArray(t)) throw new Error('one bad ticker');
+      return live(t, 500);
+    });
+    expect((await fetchYahooQuotes(['A', 'B'])).size).toBe(2);
+  });
+
+  it('gives every call a fetch that can time out', async () => {
+    quoteMock.mockResolvedValue(undefined);
+    await fetchYahooQuotes(['A', 'B']);
+    expect(moduleFetches.length).toBeGreaterThan(0);
+    expect(new Set(moduleFetches)).toEqual(new Set(['function']));
   });
 });
 

@@ -1,3 +1,4 @@
+import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
 import { getCompany, getQuotes as getFundamentalsQuotes } from './fundamentalsApi';
 import { WATCHLIST } from './watchlist';
 
@@ -39,7 +40,7 @@ export async function getQuote(symbol: string, displayName?: string): Promise<Qu
 
 export async function getQuotes(symbols: string[]): Promise<Quote[]> {
   const [companies, quotes] = await Promise.all([
-    Promise.all(symbols.map((s) => getCompany(s))),
+    mapWithConcurrency(symbols, DATA_SERVICE_CONCURRENCY, (s) => getCompany(s)),
     getFundamentalsQuotes(symbols),
   ]);
   const quoteBySymbol = new Map(quotes.map((q) => [q.symbol.toUpperCase(), q]));

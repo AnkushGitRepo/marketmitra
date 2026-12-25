@@ -267,6 +267,8 @@
   font: inherit;
   font-size: 13px;
   color: var(--app-ink);
+}
+
 .breachBox {
   padding: 12px 14px;
   border: 1px solid var(--app-loss-bg);

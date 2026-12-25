@@ -5,7 +5,7 @@
 > fell into. Rules and workflow live in [`AGENTS.md`](../AGENTS.md); this file is the *state*.
 > **Keep the "Start here" block current** — update it at the end of every feature and session (see AGENTS.md).
 
-## Start here: progress and how we work (updated 2026-12-25, after the follow-up phase began)
+## Start here: progress and how we work (updated 2026-12-25, after the triage and fix waves)
 
 > **Where we are.** Phase 1 is finished: the maintainer's *feature documentation and review programme* covered
 > all 17 features, one page each in [`docs/features/`](./features/README.md) (status table, the loop, the page
@@ -18,30 +18,38 @@ import · 4 Screener · 5 Mutual funds · 6 IPO tracker · 7 News and sentiment 
 home · 10 Settings, tokens and AI key · 11 Public API and MCP · 12 System status · 13 Account lifecycle ·
 14 Research · 15 Analyst desk · 16 Mitra chat (three pages) · 17 Mitra Advisor.
 
-**Phase 2, done so far:** #666 cron routes share one auth helper (PR #762, closed) · #670 rate limiter trusts
-address headers only on Vercel (PR #763, **issue still open**, three items left, see the issue's last comment) · #667 self-host answers only to known
-hostnames ([ADR 0117](./decisions/0117-self-host-host-allow-list.md)) · #721 encryption-key rotation, key masking and error redaction
-([ADR 0118](./decisions/0118-encryption-key-rotation.md), **issue still open**). **Before deploying 0118:** a rollback past it cannot read
-secrets saved after it.
-**In progress:** nothing. Working tree is on `main`; the only untracked item is `agent-bootstrap/` (never commit it).
+**Phase 2, done so far:** #762, #763, #764 (self-host Host check, ADR 0117), #765 (encryption-key rotation, ADR 0118). On
+2026-12-25 four reviewers (senior developer, QA, designer, architect) triaged every open issue and two waves of fixes
+were merged (#768 to #776): wrong or wiped numbers, alert delivery, Mitra chat data loss, paused accounts (ADR 0120),
+advisor policy, duplicate holdings, error screens and delete confirmations, research egress, analyst locking, rate
+limits, data-source time limits and parallel loading, dead code. **Merged, not deployed; none of it checked in a
+browser or against a real database.** **Before deploying:** the data service needs redeploying (#769); a rollback past
+ADR 0118 cannot read secrets saved after it.
+**In progress:** nothing. The untracked `agent-bootstrap/` is never committed.
 
-**Still to do (about 60 open issues; list them with `gh issue list --state open --limit 100`).** Suggested order:
-1. **Security that needs no decision:** #721 rest of settings hardening
-   (see the issue's last comment), #661 alerts API and
-   delivery hardening, #657 exactly-once alert delivery, #712 stock-page abuse limits, #744 Research egress and limits,
-   #748 Analyst desk cross-instance lock, #758 Advisor items (kill criteria, eligibility gate, plan state).
-2. **Needs the maintainer first (do not guess):** #665 and #721/#726/#753/#758 PAT policy (allow-list vs deny-list; do
-   tokens reach chat, Mitra and the Advisor?), #753 whether alert-write tools need a confirmation card, #670 whether
-   hosted should fail closed when the limiter is down, ADR 0119 (next free number) for those decisions.
-3. **Data correctness:** #715, #658, #684, #690, #696, #702 (several need source-terms decisions below).
-4. **Speed, then design and accessibility passes, then tests and docs drift** (each area has one issue per kind:
-   e.g. #680, #686, #692, #698, #704, #710, #716 speed; #681, #687, #693, #699, #705, #711, #717, #722, #754, #759 design).
+**What the review found wrong with the project:** old features were left beside their replacements; shared building
+blocks (response helpers, dialogs, tabs, menus, formatters) were copied instead; speed was never measured; many Mongo
+collections have no index in code; few component or end-to-end tests and no error tracker.
+
+**Still to do** (`gh issue list --state open --limit 100`; many are now partly done, so read the merged PRs first):
+1. **Needs the maintainer (do not guess):** personal-access-token policy (#665, #721, #726, #753, #758); re-sign-in and
+   emails on account deletion (#738); confirmation card for Mitra alert writes (#753); fail closed when the limiter is
+   down (#670); whether research may send holdings in search queries, and a research concurrency cap (#744); the
+   Advisor pledge gate, which currently makes no stock eligible (#758); removing the old `/api/agents` system (about
+   2,000 lines, no button, but in `openapi.json`), the floating AI widget and the wishlists alias; source terms
+   (#690, #697, #702, #708). ADR 0119 is free for the token decision.
+2. **Needs a production data migration (maintainer runs it):** one holding per symbol (#677), unique settings indexes
+   (#721), one singleton alert (#657 note), missing indexes generally.
+3. **Buildable without decisions:** export coverage (#739), shared tabs/menu/drawer components, touch targets and the
+   other design passes, batch data-service endpoints and streaming for speed, component tests and docs drift.
+   Unused chat prompts still tested in `prompts.test.ts` (`CHAT_SYSTEM*`, `MITRA_WORKSPACE_SYSTEM`): move the safety
+   checks to the live prompt, then delete them.
 
 **How a follow-up is done (Phase 2 loop):** pick the issue (it already exists, never create a duplicate; read it and
 its comments) → `git checkout -b fix/<issue#>-slug` from an updated `main` (`feat/` or `chore/` as fits) → read the
 code at the cited file:line first (review claims can be wrong; verify before changing) → **test first (RED), then
 the fix (GREEN)**, one commit per logical change, multi-line body (~72 columns) with the why, any ADR and
-`Part of #N` or `Closes #N`, trailer `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` → add a CHANGELOG
+`Part of #N` or `Closes #N`, the agent's own `Co-Authored-By` trailer → add a CHANGELOG
 `[Unreleased]` line (human sentence, with `(#N)`) → `npm run lint`, `npx tsc --noEmit`,
 `env -u MONGODB_URI npx vitest run`, `npx vitest run` (and `cd services/fundamentals-api && .venv/bin/python -m pytest -q`
 if Python changed) → push, `gh pr create` with `--body-file` (fill the template; labels, milestone "Feature docs

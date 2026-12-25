@@ -57,15 +57,14 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
     );
   }
 
-  // Resolved first (cheap: a header/JWT read, no network) so the MongoDB-backed
-  // AI-card lookups below can run in the same round as the data fetches instead
-  // of after them — they were an extra sequential hop on the critical path.
-  const userId = await getCurrentUserId();
-  const aiState = Promise.all([
-    userId ? resolveHasAiKey(getUserAiConfig(userId)) : Promise.resolve(false),
-    userId ? getCachedInsight('stock_brief', symbol, userId).catch(() => null) : Promise.resolve(null),
-    userId ? resolvePromptMode(userId) : Promise.resolve('guarded' as const),
-  ]);
+  // Who is asking is only needed by the AI cards, so the market data does not wait for it.
+  const aiState = getCurrentUserId().then((userId) =>
+    Promise.all([
+      userId ? resolveHasAiKey(getUserAiConfig(userId)) : Promise.resolve(false),
+      userId ? getCachedInsight('stock_brief', symbol, userId).catch(() => null) : Promise.resolve(null),
+      userId ? resolvePromptMode(userId) : Promise.resolve('guarded' as const),
+    ])
+  );
 
   const [company, ratios, shareholding, peers, documents, news, pl, bs, cf, fiveYearPrices, [hasKey, cachedBrief, promptMode]] =
     await Promise.all([
