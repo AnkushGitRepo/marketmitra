@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { agoLabel, sourceHost } from '@/lib/analysts/format';
 import type { MemoryAction } from '@/lib/analysts/memory';
 import type { AnalystMemory } from '@/lib/analysts/types';
@@ -27,6 +28,8 @@ const Source = ({ url }: { readonly url: string | null }) =>
 export function MemoryPanel({ memory, now, gaps, error, onChange }: MemoryPanelProps) {
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [draft, setDraft] = useState('');
+  // Removals wait here until confirmed: the analyst's memory cannot be restored.
+  const [removal, setRemoval] = useState<{ action: MemoryAction; kind: string; text: string } | null>(null);
 
   return (
     <>
@@ -59,7 +62,7 @@ export function MemoryPanel({ memory, now, gaps, error, onChange }: MemoryPanelP
                       <button type="button" className={styles.linkBtn} onClick={() => setEditing({ id: f.id, text: f.fact })}>
                         Edit
                       </button>
-                      <button type="button" className={styles.linkBtn} onClick={() => onChange({ action: 'remove', id: f.id })}>
+                      <button type="button" className={styles.linkBtn} onClick={() => setRemoval({ action: { action: 'remove', id: f.id }, kind: 'fact', text: f.fact })}>
                         Remove
                       </button>
                     </div>
@@ -101,7 +104,7 @@ export function MemoryPanel({ memory, now, gaps, error, onChange }: MemoryPanelP
                 <div className={styles.criterionActions}>
                   <span className={styles.when}>{agoLabel(d.detectedAt, now)}</span>
                   <Source url={d.source} />
-                  <button type="button" className={styles.linkBtn} onClick={() => onChange({ action: 'removeDelta', id: d.id })}>
+                  <button type="button" className={styles.linkBtn} onClick={() => setRemoval({ action: { action: 'removeDelta', id: d.id }, kind: 'change', text: d.now })}>
                     Dismiss
                   </button>
                 </div>
@@ -120,7 +123,7 @@ export function MemoryPanel({ memory, now, gaps, error, onChange }: MemoryPanelP
             {memory.openQuestions.map((q, i) => (
               <li key={q} className={styles.entry}>
                 {q}{' '}
-                <button type="button" className={styles.linkBtn} onClick={() => onChange({ action: 'removeQuestion', index: i })}>
+                <button type="button" className={styles.linkBtn} onClick={() => setRemoval({ action: { action: 'removeQuestion', index: i }, kind: 'question', text: q })}>
                   Remove
                 </button>
               </li>
@@ -138,6 +141,17 @@ export function MemoryPanel({ memory, now, gaps, error, onChange }: MemoryPanelP
           {error}
         </p>
       )}
+      <ConfirmDialog
+        open={removal !== null}
+        title={`Remove this ${removal?.kind ?? 'item'}?`}
+        message={`“${removal?.text ?? ''}” will be removed from the analyst’s memory. This cannot be undone.`}
+        confirmLabel={`Remove ${removal?.kind ?? 'item'}`}
+        onConfirm={() => {
+          if (removal) onChange(removal.action);
+          setRemoval(null);
+        }}
+        onCancel={() => setRemoval(null)}
+      />
       <p className={styles.note}>Facts come only from pages a search returned, each with its link. Anything you edit becomes yours and the analyst will not overwrite it.</p>
     </>
   );

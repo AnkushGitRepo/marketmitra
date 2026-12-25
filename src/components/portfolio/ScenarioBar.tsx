@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import type { WhatIfLeg } from '@/lib/portfolio/rebalance';
 import { MAX_SCENARIO_NAME, type Scenario } from '@/lib/portfolio/scenarios';
 import styles from './RebalanceSandbox.module.css';
@@ -21,6 +22,7 @@ async function errorOf(res: Response, fallback: string): Promise<string> {
 export function ScenarioBar({ initial, legs, onLoad }: ScenarioBarProps) {
   const [saved, setSaved] = useState(initial);
   const [name, setName] = useState('');
+  const [removing, setRemoving] = useState<Scenario | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const exists = saved.some((s) => s.name === name.trim());
@@ -52,12 +54,14 @@ export function ScenarioBar({ initial, legs, onLoad }: ScenarioBarProps) {
     );
   };
 
-  const remove = (id: string) =>
-    void run(
+  const remove = async (id: string) => {
+    await run(
       () => fetch(`/api/what-if/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       'Could not delete this scenario.',
       async () => setSaved((all) => all.filter((s) => s.id !== id))
     );
+    setRemoving(null);
+  };
 
   return (
     <div className={styles.scenarios}>
@@ -66,7 +70,7 @@ export function ScenarioBar({ initial, legs, onLoad }: ScenarioBarProps) {
           {saved.map((s) => (
             <li key={s.id} className={styles.savedItem}>
               <button type="button" className={styles.link} onClick={() => { onLoad(s.legs); setName(s.name); }}>{s.name}</button>
-              <button type="button" className={styles.remove} disabled={busy} onClick={() => remove(s.id)} aria-label={`Delete scenario ${s.name}`}>×</button>
+              <button type="button" className={styles.remove} disabled={busy} onClick={() => setRemoving(s)} aria-label={`Delete scenario ${s.name}`}>×</button>
             </li>
           ))}
         </ul>
@@ -78,6 +82,15 @@ export function ScenarioBar({ initial, legs, onLoad }: ScenarioBarProps) {
         </form>
       ) : null}
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
+      <ConfirmDialog
+        open={removing !== null}
+        title="Delete this scenario?"
+        message={`“${removing?.name ?? ''}” will be deleted. This cannot be undone.`}
+        confirmLabel="Delete scenario"
+        busy={busy}
+        onConfirm={() => removing && void remove(removing.id)}
+        onCancel={() => setRemoving(null)}
+      />
     </div>
   );
 }
