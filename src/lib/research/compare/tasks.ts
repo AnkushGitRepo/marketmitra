@@ -6,6 +6,7 @@ import type { FactBlock } from '@/lib/ai/researchPrompts';
 import type { SearchBudget } from '@/lib/ai/research/webTools';
 import { untrusted } from '@/lib/ai/untrusted';
 import type { GroundingPassage } from '@/lib/rag/insightContext';
+import { fencedPassages } from '../grounding';
 import { blocksToMarkdown } from '../blocksMarkdown';
 import type { ResearchBlock } from '../blocks';
 import { formatNumber } from '../formatters';
@@ -52,7 +53,7 @@ const factsText = (blocks: readonly FactBlock[]): string => blocks.map((b) => `#
 const groundingText = (passages: readonly GroundingPassage[]): string =>
   passages.length === 0
     ? 'Retrieved context: none was found in the indexed news, filings or notes.'
-    : `Retrieved context (indexed news, filings and notes):\n${passages.map((p) => `- (${p.source}) ${p.text}`).join('\n')}`;
+    : `Retrieved context (indexed news, filings and notes):\n${fencedPassages(passages)}`;
 
 const chapterList = (ids: readonly CompareChapterId[]): string => ids.map((id) => `## CHAPTER: ${id}\n(${chapterMeta(id).title}) ${GUIDANCE[id]}`).join('\n\n');
 
