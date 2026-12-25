@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { paramsSchemaForType, updateAlertSchema } from '@/lib/alerts/schemas';
+import { paramsSchemaForType, updateAlertSchema, validationMessage } from '@/lib/alerts/schemas';
 import { deleteAlert, getAlertById, updateAlert } from '@/lib/alerts/store';
 import type { AlertParams } from '@/lib/alerts/types';
 
@@ -14,7 +14,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await request.json().catch(() => null);
   const parsed = updateAlertSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const existing = await getAlertById(userId, id);
@@ -28,7 +28,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const paramsParsed = paramsSchemaForType(existing.type).safeParse(parsed.data.params);
     if (!paramsParsed.success) {
       return NextResponse.json(
-        { success: false, error: paramsParsed.error.message },
+        { success: false, error: validationMessage(paramsParsed.error) },
         { status: 422 }
       );
     }

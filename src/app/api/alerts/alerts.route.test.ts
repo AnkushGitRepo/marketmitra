@@ -106,6 +106,11 @@ describe('POST /api/alerts', () => {
     expect(res.status).toBe(422);
   });
 
+  it('answers a validation error as one readable line (#661)', async () => {
+    const res = await post({ type: 'price_threshold', symbol: 'A/B', params: { direction: 'above', threshold: 1 } });
+    expect((await res.json()).error).toBe('symbol: Enter a valid symbol.');
+  });
+
   it('allows a whole-portfolio alert with no symbol', async () => {
     store.createAlert.mockResolvedValue(sampleAlert({ type: 'portfolio_pnl', symbol: null }));
     const res = await post({

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { createAlertSchema } from '@/lib/alerts/schemas';
+import { createAlertSchema, validationMessage } from '@/lib/alerts/schemas';
 import { MAX_ALERTS_PER_USER, countAlerts, createAlert, listAlerts, upsertIpoWatch, upsertPortfolioRules } from '@/lib/alerts/store';
 import type { AlertParams, IpoWatchParams, PortfolioRulesParams } from '@/lib/alerts/types';
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = createAlertSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const d = parsed.data;

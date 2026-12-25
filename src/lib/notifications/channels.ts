@@ -7,6 +7,7 @@ import { describeOutboundError, safeOutboundFetch, type OutboundOptions } from '
 import type { ChannelResult, NotificationPayload } from './types';
 import { renderDesignedAlert } from './alertEmail';
 import { claimEmail } from '@/lib/costs/gate';
+import { logEvent } from '@/lib/system/eventLog';
 
 const WEBHOOK_TIMEOUT_MS = 5_000;
 
@@ -64,12 +65,17 @@ export async function sendWebhook(
   }
 }
 
+/** Slack reads <...> as links and mentions, so the three control characters are sent as entities. */
+function escapeSlack(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 /** Slack incoming-webhook format — a plain `{text}` payload renders as a
  * message in the channel the webhook was created for. Real Slack markdown
  * (`*bold*`, `<url|label>` links), not the generic JSON `sendWebhook` posts. */
 export async function sendSlack(webhookUrl: string, payload: NotificationPayload): Promise<ChannelResult> {
   const link = payload.href ? `${APP_URL}${payload.href}` : APP_URL;
-  const text = `*${payload.title}*\n${payload.body}\n<${link}|Open in MarketMitra>`;
+  const text = `*${escapeSlack(payload.title)}*\n${escapeSlack(payload.body)}\n<${link}|Open in MarketMitra>`;
   try {
     const response = await safeOutboundFetch(
       webhookUrl,
@@ -236,10 +242,9 @@ export async function sendEmail(
     );
     return { channel: 'email', status: 'sent' };
   } catch (err) {
-    return {
-      channel: 'email',
-      status: 'error',
-      detail: err instanceof Error ? err.message : 'unknown error',
-    };
+    // The provider's own text can name accounts and addresses: it goes to the log, not to the stored, displayed status.
+    const reason = err instanceof Error ? err.message : 'unknown error';
+    await logEvent({ level: 'error', source: 'alerts:email', message: `Email provider error: ${reason.replace(/[^\s()<>]+@[^\s()<>]+/g, '[address]')}` });
+    return { channel: 'email', status: 'error', detail: 'The email provider did not accept the message.' };
   }
 }
