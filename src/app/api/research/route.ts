@@ -53,9 +53,10 @@ const bodySchema = z.object({
 const HEADLINE_LABELS = ['Sales', 'Revenue', 'Net Profit', 'Operating Profit', 'EPS', 'Profit before tax'];
 
 /** Latest + prior for a few headline P&L line items. */
-function pivotFinancials(pl: { label: string; period_end: string; value: string | null }[] | null): string {
+export function pivotFinancials(pl: { label: string; period_end: string; value: string | null; period_type?: string }[] | null): string {
   const byLabel = new Map<string, { period_end: string; value: string | null }[]>();
-  for (const item of pl ?? []) {
+  // Annual rows only: a quarter set beside a year would read as a collapse (#742).
+  for (const item of (pl ?? []).filter((r) => r.period_type === undefined || r.period_type === 'annual')) {
     if (!byLabel.has(item.label)) byLabel.set(item.label, []);
     byLabel.get(item.label)!.push(item);
   }
