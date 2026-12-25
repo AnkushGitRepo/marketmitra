@@ -1,6 +1,7 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { isHosted } from '@/lib/deployment-mode';
+import { refusePaused } from '@/lib/account/pausedGate';
 import { isCrossSiteWrite } from '@/lib/security/csrf';
 import { isAllowedSelfHostName } from '@/lib/security/hostGuard';
 import { checkPatRequest } from '@/lib/tokens/pat';
@@ -43,6 +44,15 @@ const isRateLimitExempt = createRouteMatcher([
   '/api/cron(.*)',
 ]);
 
+/** A paused account's signed-in browser may read, but not write or use AI (ADR 0120). */
+function pausedRefusal(req: NextRequest, sessionUserId: () => Promise<string | null>) {
+  return refusePaused({ method: req.method, path: req.nextUrl.pathname }, sessionUserId, async (userId) => {
+    // Imported here so a request the rule does not cover never loads the database driver.
+    const { isUserPaused } = await import('@/lib/account/lifecycleStore');
+    return isUserPaused(userId);
+  });
+}
+
 // Only wraps the request in Clerk's middleware when running in hosted mode —
 // in selfhost mode every request passes through untouched, so the app pages are
 // open directly with no login (and nothing is rate limited).
@@ -60,10 +70,16 @@ const hostedProxy = clerkMiddleware(async (auth, req) => {
     }
     const result = await checkRateLimit(req, 'default', { userId: pat.kind === 'allow' ? pat.rateKey : userId });
     if (!result.ok) return rateLimitResponse(result);
+    const refused = await pausedRefusal(req, async () => userId);
+    if (refused) return refused;
     const res = NextResponse.next();
     for (const [k, v] of Object.entries(rateLimitHeaders(result))) res.headers.set(k, v);
     return res;
   }
+
+  // The rate-limit-exempt API routes (AI among them) still follow the paused rule.
+  const refused = await pausedRefusal(req, async () => (await auth()).userId);
+  if (refused) return refused;
 
   if (isProtectedRoute(req)) {
     await auth.protect();
