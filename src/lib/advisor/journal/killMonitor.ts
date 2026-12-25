@@ -1,6 +1,7 @@
 import { deriveRoce } from '../screen/rules';
 import type { ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
+import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
 
 // Thesis monitoring: decides whether a kill criterion has fired, from the same
 // normalised data the screen uses. Pure and LLM-free — a criterion is a number
@@ -41,6 +42,8 @@ export function seriesFor(metric: KillMetric, data: ScreenData): Series {
     case 'roce_pct':
       return { unit: 'year', values: data.annual.map(deriveRoce) };
     case 'debt_to_equity':
+      // Debt is the business for lenders: the screen does not judge them on it, so neither does the monitor.
+      if (DEFAULT_SCREEN_CONFIG.debtToEquityExemptSectors.includes(data.sector ?? '')) return { unit: 'year', values: [] };
       return {
         unit: 'year',
         values: data.annual.map((y) => {

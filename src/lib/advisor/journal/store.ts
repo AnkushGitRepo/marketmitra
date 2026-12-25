@@ -65,6 +65,11 @@ export async function listMonitoredEntries(userId?: string): Promise<Array<Journ
   return docs.map((d) => ({ ...toEntry(d), userId: d.userId }));
 }
 
-export async function appendFiring(id: string, firing: KillFiring): Promise<void> {
-  await (await col()).updateOne({ _id: new ObjectId(id) }, { $push: { killFired: firing } });
+/** Records a firing once. False when it was already recorded (another review run got there first), so the caller does not notify twice. */
+export async function appendFiring(id: string, firing: KillFiring): Promise<boolean> {
+  const res = await (await col()).updateOne(
+    { _id: new ObjectId(id), 'killFired.key': { $ne: firing.key } },
+    { $push: { killFired: firing } },
+  );
+  return res.modifiedCount === 1;
 }

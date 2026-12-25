@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getCurrentUserId = vi.fn(async (_opts?: { allowPat?: boolean }) => 'local' as string | null);
+const getCurrentUserId = vi.fn<(opts?: { allowPat?: boolean }) => Promise<string | null>>(async () => 'local');
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: (o?: { allowPat?: boolean }) => getCurrentUserId(o) }));
 vi.mock('@/lib/advisor/flag', () => ({ isAdvisorEnabled: () => true }));
 vi.mock('@/lib/advisor/policy/store', () => ({ hasAcknowledged: vi.fn(async () => true) }));

@@ -42,8 +42,9 @@ export async function runKillReview(asOf: string, userId?: string): Promise<Revi
 
       const firing = { key, description: rule.description, at: new Date().toISOString(), observed: check.observed };
       // Record first: a delivery failure must never cause a repeat notification.
-      await appendFiring(entry.id, firing);
+      const recorded = await appendFiring(entry.id, firing);
       already.add(key);
+      if (!recorded) continue;
       summary.fired.push({ symbol: entry.symbol, description: rule.description });
       await deliverNotification(
         entry.userId,
