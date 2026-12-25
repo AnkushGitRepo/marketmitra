@@ -49,6 +49,12 @@ export function ipoPhase(
   return status;
 }
 
+/** The source's status vocabulary, corrected by the dates ("allotted" is a closed issue to anyone filtering by status). */
+export function currentStatus(ipo: Parameters<typeof ipoPhase>[0], today: string): Ipo['status'] {
+  const phase = ipoPhase(ipo, today);
+  return phase === 'allotted' ? 'closed' : phase;
+}
+
 export function groupOf(phase: IpoPhase): IpoGroup {
   if (phase === 'open' || phase === 'upcoming') return 'live';
   return phase === 'listed' ? 'listed' : 'closed';

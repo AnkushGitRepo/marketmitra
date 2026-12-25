@@ -3,6 +3,7 @@
 // Returns [] on failure; callers render an honest empty state.
 
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+import { currentStatus, istToday } from './ipoFilters';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -43,14 +44,16 @@ export interface Ipo {
 }
 
 /** The IPO list, or null when the data service could not be reached: "no IPOs" and "service down" are different
- * answers, and callers that remember state (alert dedupe keys) must not treat an outage as an empty list. */
+ * answers, and callers that remember state (alert dedupe keys) must not treat an outage as an empty list.
+ * The stored status can lag the calendar, so it is derived from the dates here, before any filtering (#696). */
 export async function getIposOrNull(status?: IpoStatus): Promise<Ipo[] | null> {
-  const qs = status ? `?status=${status}` : '';
   try {
-    const path = `/ipos${qs}`;
+    const path = '/ipos';
     const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, 600));
     if (!response.ok) return null;
-    return (await response.json()) as Ipo[];
+    const today = istToday(new Date());
+    const ipos = ((await response.json()) as Ipo[]).map((ipo) => ({ ...ipo, status: currentStatus(ipo, today) }));
+    return status ? ipos.filter((ipo) => ipo.status === status) : ipos;
   } catch {
     return null;
   }
