@@ -100,3 +100,9 @@ Later: deployed `6c086c3`; checked on production: question card, rewritten IPO b
 **Decisions:** kept the `SETTINGS_ENC_KEY` name. The erase-window race in #721 was already fixed. Export coverage belongs to #739 and re-verification to #738.
 **Verified:** lint, typecheck, unit tests; the script against a throwaway local database (dry run, apply, read back with the new key only).
 **Not verified:** the Settings, onboarding and Alerts screens in a browser with an unreadable value; nothing on production, and the script was never run there. A rollback past this change cannot read secrets saved after it.
+
+## 2026-12-25 — Triage of all open issues and two waves of fixes (#768 to #776)
+
+**What changed:** four read-only reviewers triaged the open issues; engineers in separate worktrees fixed them in non-overlapping areas, and a code reviewer checked the alert, account and rate-limit changes before merge. See the Start here block for what was fixed and what is left. New issues #766 and #767 were filed and closed; #657 and #658 closed.
+**Verified:** each PR passed lint, typecheck, tests and CI (build, e2e, python, CodeQL) before merging.
+**Not verified:** nothing was checked in a browser, against a real database or live data source, or in production. No speed-up was measured. Nothing was deployed.
