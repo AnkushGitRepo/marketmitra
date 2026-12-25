@@ -127,6 +127,7 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
         title="Remove this cash entry?"
         message={`“${removing?.label ?? ''}” will be removed from your cash total. This cannot be undone.`}
         confirmLabel="Remove entry"
+        busyLabel="Removing…"
         busy={busy}
         onConfirm={() => void confirmRemove()}
         onCancel={() => setRemoving(null)}

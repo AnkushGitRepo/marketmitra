@@ -486,6 +486,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
         title={confirmRemove ? `Remove "${confirmRemove.label}"?` : 'Remove AI key?'}
         message="This removes the stored credential from your vault. Other saved keys remain active."
         confirmLabel="Remove key"
+        busyLabel="Removing…"
         busy={confirmRemove ? busy === `delete:${confirmRemove.id}` : false}
         onConfirm={() => confirmRemove && void removeKey(confirmRemove.id)}
         onCancel={() => setConfirmRemove(null)}

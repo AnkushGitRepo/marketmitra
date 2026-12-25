@@ -152,6 +152,7 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
         title={removing ? `Remove ${removing.label}?` : 'Remove?'}
         message="This entry is removed from your metals. Nothing else is affected."
         confirmLabel="Remove"
+        busyLabel="Removing…"
         busy={working}
         onConfirm={() => void (removing && run(() => send(`/api/bullion/${removing.entry.id}`, 'DELETE')).then(() => setRemoving(null)))}
         onCancel={() => setRemoving(null)}

@@ -87,6 +87,7 @@ export function ScenarioBar({ initial, legs, onLoad }: ScenarioBarProps) {
         title="Delete this scenario?"
         message={`“${removing?.name ?? ''}” will be deleted. This cannot be undone.`}
         confirmLabel="Delete scenario"
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={() => removing && void remove(removing.id)}
         onCancel={() => setRemoving(null)}

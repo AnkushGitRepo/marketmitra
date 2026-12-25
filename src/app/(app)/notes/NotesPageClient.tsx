@@ -239,6 +239,7 @@ export function NotesPageClient({ notes, initialId = null }: Props) {
         title="Delete this note?"
         message={toDelete ? `“${toDelete.title}” will be removed, and Mitra will stop using it.` : ''}
         confirmLabel="Delete"
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={remove}
         onCancel={() => setDeleteId(null)}

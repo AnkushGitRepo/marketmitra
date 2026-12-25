@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { DELETE_PHRASE, isPhraseConfirmed } from '@/lib/settings/confirm';
 import styles from './TypedConfirmDialog.module.css';
 
@@ -10,14 +10,18 @@ interface TypedConfirmDialogProps {
   readonly children: ReactNode;
   readonly confirmLabel: string;
   readonly busy?: boolean;
+  /** Shown on the confirm button while busy, e.g. "Deleting…". */
+  readonly busyLabel?: string;
   readonly phrase?: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }
 
 /** A modal for an irreversible action: the confirm button stays disabled until the user types the phrase. */
-export function TypedConfirmDialog({ open, title, children, confirmLabel, busy = false, phrase = DELETE_PHRASE, onConfirm, onCancel }: TypedConfirmDialogProps) {
+export function TypedConfirmDialog({ open, title, children, confirmLabel, busy = false, busyLabel = 'Working…', phrase = DELETE_PHRASE, onConfirm, onCancel }: TypedConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const messageId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -30,7 +34,8 @@ export function TypedConfirmDialog({ open, title, children, confirmLabel, busy =
     <dialog
       ref={ref}
       className={styles.dialog}
-      aria-labelledby="typed-confirm-title"
+      aria-labelledby={titleId}
+      aria-describedby={messageId}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onCancel();
@@ -38,7 +43,7 @@ export function TypedConfirmDialog({ open, title, children, confirmLabel, busy =
     >
       {/* Mounted only while open, so the typed text starts empty every time. */}
       {open && (
-        <Body title={title} confirmLabel={confirmLabel} busy={busy} phrase={phrase} onConfirm={onConfirm} onCancel={onCancel}>
+        <Body titleId={titleId} messageId={messageId} title={title} confirmLabel={confirmLabel} busy={busy} busyLabel={busyLabel} phrase={phrase} onConfirm={onConfirm} onCancel={onCancel}>
           {children}
         </Body>
       )}
@@ -46,7 +51,9 @@ export function TypedConfirmDialog({ open, title, children, confirmLabel, busy =
   );
 }
 
-function Body({ title, children, confirmLabel, busy, phrase, onConfirm, onCancel }: Omit<TypedConfirmDialogProps, 'open'> & { busy: boolean; phrase: string }) {
+type BodyProps = Omit<TypedConfirmDialogProps, 'open'> & { busy: boolean; busyLabel: string; phrase: string; titleId: string; messageId: string };
+
+function Body({ title, children, confirmLabel, busy, busyLabel, phrase, titleId, messageId, onConfirm, onCancel }: BodyProps) {
   const [typed, setTyped] = useState('');
   const ok = isPhraseConfirmed(typed, phrase);
 
@@ -57,10 +64,10 @@ function Body({ title, children, confirmLabel, busy, phrase, onConfirm, onCancel
         if (ok && !busy) onConfirm();
       }}
     >
-      <h2 id="typed-confirm-title" className={styles.title}>
+      <h2 id={titleId} className={styles.title}>
         {title}
       </h2>
-      <div className={styles.message}>{children}</div>
+      <div id={messageId} className={styles.message}>{children}</div>
       <label className={styles.label}>
         <span>
           Type <strong>{phrase}</strong> to confirm
@@ -72,7 +79,7 @@ function Body({ title, children, confirmLabel, busy, phrase, onConfirm, onCancel
           Cancel
         </button>
         <button type="submit" className={styles.danger} disabled={!ok || busy}>
-          {busy ? 'Deleting…' : confirmLabel}
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </form>

@@ -236,6 +236,7 @@ export function ExperiencePanel({ enabled }: ExperiencePanelProps) {
         title="Reset all learned habits?"
         message="Every workflow, tool, and formatting habit Mitra saved for you will be deleted. This cannot be undone."
         confirmLabel="Reset all"
+        busyLabel="Resetting…"
         busy={busy}
         onConfirm={async () => {
           await call('/api/mitra/experience', { method: 'DELETE' });

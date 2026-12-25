@@ -287,6 +287,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
         title="Delete Watchlist?"
         message={`“${active?.name ?? ''}” and its ${active?.symbols.length ?? 0} symbols will be removed. This cannot be undone.`}
         confirmLabel="Delete Watchlist"
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={() => void deleteActive()}
         onCancel={() => setConfirmDelete(false)}

@@ -9,6 +9,8 @@ interface ConfirmDialogProps {
   readonly message: string;
   readonly confirmLabel: string;
   readonly busy?: boolean;
+  /** Shown on the confirm button while busy, e.g. "Deleting…". */
+  readonly busyLabel?: string;
   /** Extra content under the message, e.g. an optional field. */
   readonly children?: ReactNode;
   readonly onConfirm: () => void;
@@ -16,9 +18,10 @@ interface ConfirmDialogProps {
 }
 
 /** A modal confirmation for destructive actions. Uses the native <dialog>, so focus is trapped and Esc cancels. */
-export function ConfirmDialog({ open, title, message, confirmLabel, busy = false, children, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, message, confirmLabel, busy = false, busyLabel = 'Working…', children, onConfirm, onCancel }: ConfirmDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const messageId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -28,18 +31,18 @@ export function ConfirmDialog({ open, title, message, confirmLabel, busy = false
   }, [open]);
 
   return (
-    <dialog ref={ref} className={styles.dialog} onCancel={(e) => { e.preventDefault(); onCancel(); }} aria-labelledby={titleId}>
+    <dialog ref={ref} className={styles.dialog} onCancel={(e) => { e.preventDefault(); onCancel(); }} aria-labelledby={titleId} aria-describedby={messageId}>
       <h2 id={titleId} className={styles.title}>
         {title}
       </h2>
-      <p className={styles.message}>{message}</p>
+      <p id={messageId} className={styles.message}>{message}</p>
       {children}
       <div className={styles.actions}>
         <button type="button" className={styles.cancel} onClick={onCancel} disabled={busy} autoFocus>
           Cancel
         </button>
         <button type="button" className={styles.danger} onClick={onConfirm} disabled={busy}>
-          {busy ? 'Deleting…' : confirmLabel}
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </dialog>

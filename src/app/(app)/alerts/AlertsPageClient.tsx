@@ -232,6 +232,7 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
         title="Delete alert?"
         message={deleting ? `"${alertTitle(deleting)}" will be removed. This cannot be undone.` : ''}
         confirmLabel="Delete alert"
+        busyLabel="Deleting…"
         busy={busyId !== null}
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleting(null)}

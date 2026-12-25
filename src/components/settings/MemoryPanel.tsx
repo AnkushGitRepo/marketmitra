@@ -128,6 +128,7 @@ export function MemoryPanel({ enabled }: MemoryPanelProps) {
         title="Forget everything?"
         message="Every memory Mitra has of you will be deleted. This cannot be undone."
         confirmLabel="Forget everything"
+        busyLabel="Forgetting…"
         busy={busy}
         onConfirm={async () => {
           await call('/api/mitra/memories', { method: 'DELETE' });
