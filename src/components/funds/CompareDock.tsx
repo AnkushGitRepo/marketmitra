@@ -28,7 +28,7 @@ export function CompareDock() {
             {compare.selected.map((item) => (
               <li key={item.scheme_code} className={styles.pick}>
                 <span className={styles.name} title={item.name}>{item.name}</span>
-                <button type="button" className={styles.remove} aria-label={`Remove ${item.name}`} onClick={() => compare.remove(item.scheme_code)}>
+                <button data-touch="grow" type="button" className={styles.remove} aria-label={`Remove ${item.name}`} onClick={() => compare.remove(item.scheme_code)}>
                   ×
                 </button>
               </li>

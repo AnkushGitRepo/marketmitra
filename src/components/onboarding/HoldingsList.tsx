@@ -118,10 +118,10 @@ export function HoldingsList({ holdings, analystsActive, activeIds, onChanged }:
                   <input className={`${styles.input} ${styles.inputCompact}`} aria-label={`${h.symbol} quantity`} inputMode="numeric" value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: e.target.value })} autoFocus />
                   <span aria-hidden="true">@ ₹</span>
                   <input className={`${styles.input} ${styles.inputCompact}`} aria-label={`${h.symbol} average price in rupees`} inputMode="decimal" value={draft.avgPrice} onChange={(e) => setDraft({ ...draft, avgPrice: e.target.value })} />
-                  <button type="submit" className={styles.iconButton} aria-label={`Save ${h.symbol}`} disabled={busy}>
+                  <button data-touch="grow" type="submit" className={styles.iconButton} aria-label={`Save ${h.symbol}`} disabled={busy}>
                     <CheckIcon size={16} />
                   </button>
-                  <button type="button" className={styles.iconButton} aria-label="Cancel editing" onClick={() => setDraft(null)} disabled={busy}>
+                  <button data-touch="grow" type="button" className={styles.iconButton} aria-label="Cancel editing" onClick={() => setDraft(null)} disabled={busy}>
                     <XIcon size={16} />
                   </button>
                 </form>
@@ -147,10 +147,10 @@ export function HoldingsList({ holdings, analystsActive, activeIds, onChanged }:
                     </span>
                   ) : (
                   <span className={styles.rowActions}>
-                    <button type="button" className={styles.iconButton} aria-label={`Edit ${h.symbol}`} onClick={() => setDraft({ id: h.id, quantity: String(h.quantity), avgPrice: String(h.avgPrice) })} disabled={busy}>
+                    <button data-touch="grow" type="button" className={styles.iconButton} aria-label={`Edit ${h.symbol}`} onClick={() => setDraft({ id: h.id, quantity: String(h.quantity), avgPrice: String(h.avgPrice) })} disabled={busy}>
                       <PencilIcon size={16} />
                     </button>
-                    <button type="button" className={styles.iconButton} aria-label={`Remove ${h.symbol}`} onClick={() => (activeIds.has(h.id) ? setConfirmRemoveId(h.id) : void remove(h))} disabled={busy}>
+                    <button data-touch="grow" type="button" className={styles.iconButton} aria-label={`Remove ${h.symbol}`} onClick={() => (activeIds.has(h.id) ? setConfirmRemoveId(h.id) : void remove(h))} disabled={busy}>
                       <TrashIcon size={16} />
                     </button>
                   </span>

@@ -93,6 +93,7 @@ export function AiRunsMenu({
                 </button>
                 <span className={styles.drawingActions}>
                   <button
+                    data-touch="grow"
                     type="button"
                     className={styles.drawingRemove}
                     aria-label={`Delete the Auto-Chart from ${d.when}`}

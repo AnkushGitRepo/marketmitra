@@ -308,7 +308,7 @@ export function Composer({
                 <span className={styles.chipMeta}>
                   {p.status === 'uploading' ? 'Uploading…' : p.status === 'error' ? p.error : formatBytes(p.size)}
                 </span>
-                <button type="button" className={styles.chipRemove} onClick={() => remove(p)} aria-label={`Remove ${p.name}`}>
+                <button data-touch="halo" type="button" className={styles.chipRemove} onClick={() => remove(p)} aria-label={`Remove ${p.name}`}>
                   ×
                 </button>
               </li>
@@ -371,6 +371,7 @@ export function Composer({
           />
           {dictation.supported && (
             <button
+              data-touch="grow"
               type="button"
               className={`${styles.iconBtn} ${dictation.listening ? styles.listening : ''}`}
               onClick={dictation.listening ? dictation.stop : dictation.start}

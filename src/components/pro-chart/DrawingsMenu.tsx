@@ -98,6 +98,7 @@ export function DrawingsMenu({
                     <span className={styles.menuHint}>{detail}</span>
                     <span className={styles.drawingActions}>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`${d.hidden ? 'Show' : 'Hide'} ${name}`}
@@ -108,6 +109,7 @@ export function DrawingsMenu({
                         <EyeIcon off={Boolean(d.hidden)} />
                       </button>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`Remove ${name}`}
@@ -139,6 +141,7 @@ export function DrawingsMenu({
                     <span className={styles.menuHint}>{item.detail}</span>
                     <span className={styles.drawingActions}>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`${hidden ? 'Show' : 'Hide'} AI ${item.name}`}
@@ -149,6 +152,7 @@ export function DrawingsMenu({
                         <EyeIcon off={hidden} />
                       </button>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`Remove AI ${item.name}`}

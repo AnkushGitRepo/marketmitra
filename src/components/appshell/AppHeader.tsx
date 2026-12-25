@@ -94,7 +94,7 @@ export function AppHeader({ onToggleMask }: AppHeaderProps) {
         </Link>
         <div className={styles.mobileActions}>
           <NotificationBell goTo="/alerts" />
-          <button onClick={onToggleMask} className={styles.iconButtonSmall} type="button">
+          <button data-touch="grow" onClick={onToggleMask} className={styles.iconButtonSmall} type="button">
             ₹
           </button>
         </div>

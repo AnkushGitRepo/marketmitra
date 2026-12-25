@@ -117,6 +117,7 @@ export function IndicatorMenu({ active, params, onToggle, onParams }: IndicatorM
                       </label>
                       {specs && (
                         <button
+                          data-touch="grow"
                           type="button"
                           className={`${styles.gearBtn} ${editing === i.id ? styles.topBtnActive : ''}`}
                           aria-label={`${i.label} settings`}

@@ -115,6 +115,7 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
                     editing !== c.id && (
                       <span className={styles.actions}>
                         <button
+                          data-touch="grow"
                           type="button"
                           className={styles.action}
                           aria-label={`Rename ${c.title}`}
@@ -127,7 +128,7 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
                             <path d="m11 2.5 2.5 2.5-8 8H3v-2.5l8-8Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
                           </svg>
                         </button>
-                        <button type="button" className={styles.action} aria-label={`Delete ${c.title}`} onClick={() => setConfirming(c.id)}>
+                        <button data-touch="grow" type="button" className={styles.action} aria-label={`Delete ${c.title}`} onClick={() => setConfirming(c.id)}>
                           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                             <path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>

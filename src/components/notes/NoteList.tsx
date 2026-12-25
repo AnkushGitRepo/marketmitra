@@ -35,7 +35,7 @@ export function NoteList({ notes, selectedId, now, onSelect, onDelete }: NoteLis
                 <span className={styles.time}>{timeAgo(n.updatedAt, now)}</span>
               </span>
             </button>
-            <button type="button" className={styles.itemDelete} aria-label={`Delete ${n.title}`} title="Delete note" onClick={() => onDelete(n.id)}>
+            <button data-touch="grow" type="button" className={styles.itemDelete} aria-label={`Delete ${n.title}`} title="Delete note" onClick={() => onDelete(n.id)}>
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8.5h5l.5-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
               </svg>

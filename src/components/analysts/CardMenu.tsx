@@ -40,7 +40,7 @@ export function CardMenu({ label, items, disabled = false, onSelect }: CardMenuP
   if (items.length === 0) return null;
   return (
     <div className={styles.root} ref={root}>
-      <button ref={button} type="button" className={styles.button} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={id} disabled={disabled} onClick={() => setOpen((o) => !o)}>
+      <button data-touch="grow" ref={button} type="button" className={styles.button} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={id} disabled={disabled} onClick={() => setOpen((o) => !o)}>
         <span aria-hidden="true">⋯</span>
       </button>
       {open && (

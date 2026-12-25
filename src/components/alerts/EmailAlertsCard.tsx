@@ -89,7 +89,7 @@ export function EmailAlertsCard({ initial }: EmailAlertsCardProps) {
               : 'Off: alerts appear in MarketMitra only.'}
           </p>
         </div>
-        <label className={styles.switchLabel}>
+        <label data-touch="halo" className={styles.switchLabel}>
           <input type="checkbox" checked={status.enabled} disabled={busy} onChange={() => void toggle()} aria-label="Email me when an alert triggers" />
           <span className={styles.track} />
         </label>

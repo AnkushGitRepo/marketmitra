@@ -48,7 +48,7 @@ export function GuardrailsToggle({ initialEnabled }: Props) {
         </p>
         {error && <p className={styles.error}>{error}</p>}
       </div>
-      <label className={styles.switchLabel}>
+      <label data-touch="halo" className={styles.switchLabel}>
         <input
           type="checkbox"
           checked={enabled}

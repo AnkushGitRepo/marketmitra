@@ -161,6 +161,7 @@ export function FeatureCarousel() {
           )}
           {SLIDES.map((slide, i) => (
             <button
+              data-touch="halo-y"
               key={slide.title}
               type="button"
               aria-label={`Show slide: ${slide.title}`}

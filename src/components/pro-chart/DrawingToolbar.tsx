@@ -60,6 +60,7 @@ export function DrawingToolbar({ tool, onTool, hasDrawings, onClear }: DrawingTo
     >
       {TOOLS.map((t) => (
         <button
+          data-touch="grow"
           key={t.id}
           type="button"
           aria-label={t.label}
@@ -73,6 +74,7 @@ export function DrawingToolbar({ tool, onTool, hasDrawings, onClear }: DrawingTo
       ))}
       <span className={styles.toolSpacer} />
       <button
+        data-touch="grow"
         type="button"
         aria-label="Remove all drawings"
         className={styles.toolBtn}

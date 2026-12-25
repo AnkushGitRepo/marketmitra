@@ -64,6 +64,7 @@ export function SetupMenu({ active, params, custom, onApply, onSave, onDelete }:
         {removable && (
           <span className={styles.drawingActions}>
             <button
+              data-touch="grow"
               type="button"
               className={styles.drawingRemove}
               aria-label={`Delete the setup ${s.name}`}

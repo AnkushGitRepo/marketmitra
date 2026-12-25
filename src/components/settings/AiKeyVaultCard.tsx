@@ -280,6 +280,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
 
                   <div className={styles.keyControls}>
                     <button
+                      data-touch="grow"
                       type="button"
                       className={styles.iconBtn}
                       onClick={() => void movePriority(index, -1)}
@@ -290,6 +291,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                       ↑
                     </button>
                     <button
+                      data-touch="grow"
                       type="button"
                       className={styles.iconBtn}
                       onClick={() => void movePriority(index, 1)}

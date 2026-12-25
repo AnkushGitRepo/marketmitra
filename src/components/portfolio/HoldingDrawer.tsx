@@ -61,7 +61,7 @@ export function HoldingDrawer({ holding, news, peak, onClose }: HoldingDrawerPro
             <h2 className={styles.name}>{holding.name}</h2>
             {peak ? <p className={styles.peak}>{peakLabel(peak, (v) => formatInr(v, 0, masked))} since you bought</p> : null}
           </div>
-          <button ref={closeRef} type="button" className={styles.close} aria-label="Close details" onClick={onClose}>×</button>
+          <button data-touch="grow" ref={closeRef} type="button" className={styles.close} aria-label="Close details" onClick={onClose}>×</button>
         </header>
 
         <ThesisCard symbol={symbol} />

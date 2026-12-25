@@ -47,6 +47,7 @@ export function Sidebar({ advisorEnabled = false, shortcuts = DEFAULT_BINDINGS }
         {collapsed ? (
           // Collapsed: the logo is the expand button. Hovering or focusing it swaps the logo for the panel icon (Gemini-style).
           <button
+            data-touch="grow"
             onClick={toggleCollapsed}
             className={styles.expandSlot}
             type="button"
@@ -68,6 +69,7 @@ export function Sidebar({ advisorEnabled = false, shortcuts = DEFAULT_BINDINGS }
               <span className={styles.brandName}>MarketMitra</span>
             </Link>
             <button
+              data-touch="grow"
               onClick={toggleCollapsed}
               className={styles.collapseToggle}
               type="button"

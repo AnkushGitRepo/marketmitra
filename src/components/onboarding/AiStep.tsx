@@ -233,6 +233,7 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiS
                       </span>
                     ) : (
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.iconButton}
                         aria-label={`Remove ${k.label}`}

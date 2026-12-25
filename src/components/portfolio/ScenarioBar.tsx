@@ -70,7 +70,7 @@ export function ScenarioBar({ initial, legs, onLoad }: ScenarioBarProps) {
           {saved.map((s) => (
             <li key={s.id} className={styles.savedItem}>
               <button type="button" className={styles.link} onClick={() => { onLoad(s.legs); setName(s.name); }}>{s.name}</button>
-              <button type="button" className={styles.remove} disabled={busy} onClick={() => setRemoving(s)} aria-label={`Delete scenario ${s.name}`}>×</button>
+              <button data-touch="grow" type="button" className={styles.remove} disabled={busy} onClick={() => setRemoving(s)} aria-label={`Delete scenario ${s.name}`}>×</button>
             </li>
           ))}
         </ul>
