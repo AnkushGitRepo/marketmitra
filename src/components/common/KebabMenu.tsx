@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import styles from './KebabMenu.module.css';
+import { useMenu } from './useMenu';
 
 export interface KebabItem {
   readonly label: string;
@@ -10,31 +11,18 @@ export interface KebabItem {
   readonly disabled?: boolean;
 }
 
-/** A three-dot menu of a few actions. Closes on Escape or an outside click. */
+/** A three-dot menu of a few actions, with the keyboard behaviour of `useMenu`. */
 export function KebabMenu({ label, items, disabled = false }: { readonly label: string; readonly items: readonly KebabItem[]; readonly disabled?: boolean }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  const { rootRef, triggerRef, menuRef, close, onTriggerKeyDown, onMenuKeyDown } = useMenu({ open, onOpen: () => setOpen(true), onClose: () => setOpen(false) });
 
   return (
-    <div className={styles.wrap} ref={ref}>
-      <button type="button" className={styles.trigger} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
+    <div className={styles.wrap} ref={rootRef}>
+      <button ref={triggerRef} type="button" data-touch="grow" onKeyDown={onTriggerKeyDown} className={styles.trigger} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
         <span aria-hidden="true">⋯</span>
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
+        <div ref={menuRef} className={styles.menu} role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>
           {items.map((item) => (
             <button
               key={item.label}
@@ -43,7 +31,7 @@ export function KebabMenu({ label, items, disabled = false }: { readonly label: 
               disabled={item.disabled}
               className={`${styles.item} ${item.danger ? styles.danger : ''}`}
               onClick={() => {
-                setOpen(false);
+                close();
                 item.onSelect();
               }}
             >

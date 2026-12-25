@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState, useCallback } from 'react';
 import styles from './TickerPill.module.css';
+import { useDismiss } from '@/components/common/useDismiss';
 
 interface TickerPillProps {
   readonly symbol: string;
@@ -45,18 +46,9 @@ export function TickerPill({ symbol, held }: TickerPillProps) {
   const id = useId();
   const ref = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss({ open, onClose: close, rootRef: ref, triggerRef });
 
   const toggle = () => {
     const next = !open;
@@ -101,7 +93,7 @@ export function TickerPill({ symbol, held }: TickerPillProps) {
 
   return (
     <span className={styles.wrap} ref={ref}>
-      <button type="button" className={styles.pill} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={toggle}>
+      <button ref={triggerRef} type="button" className={styles.pill} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={toggle}>
         {symbol}
         {held && <span className={styles.holding}>Holding</span>}
       </button>

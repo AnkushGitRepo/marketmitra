@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { WatchlistNameDialog } from '@/components/watchlists/WatchlistNameDialog';
 import styles from './WatchlistButton.module.css';
+import { useMenu } from '@/components/common/useMenu';
 
 interface WatchlistRef {
   readonly id: string;
@@ -25,22 +26,16 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const wrap = useRef<HTMLSpanElement>(null);
 
-  // Close the menu on an outside click or Escape (the dialog handles its own Escape).
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (creating) return;
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open, creating]);
+  // While the name dialog is up it handles Escape itself, so the menu under it stays.
+  const { rootRef, triggerRef, menuRef, close, onTriggerKeyDown, onMenuKeyDown } = useMenu<HTMLSpanElement>({
+    open,
+    onOpen: () => toggle(),
+    onClose: () => {
+      if (!creating) setOpen(false);
+    },
+    ready: lists.status,
+  });
 
   const toggle = () => {
     const next = !open;
@@ -70,7 +65,7 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
       }
       update(current.map((l) => (l.id === list.id ? { ...l, symbols: [...l.symbols, symbol] } : l)));
       setMessage(`Added to ${list.name}.`);
-      setOpen(false);
+      close();
     } catch {
       setMessage('Could not reach the server. Try again.');
     }
@@ -98,7 +93,7 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
       update([...current, { ...created.data, symbols: added.ok ? [symbol] : [] }]);
       setMessage(added.ok ? `Created “${name}” and added ${symbol}.` : `Created “${name}”, but could not add ${symbol}.`);
       setCreating(false);
-      setOpen(false);
+      close();
     } catch {
       setServerError('Could not reach the server. Try again.');
     } finally {
@@ -107,12 +102,12 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
   };
 
   return (
-    <span className={styles.wrap} ref={wrap}>
-      <button type="button" className={styles.btn} aria-expanded={open} aria-haspopup="menu" onClick={toggle}>
+    <span className={styles.wrap} ref={rootRef}>
+      <button ref={triggerRef} onKeyDown={onTriggerKeyDown} type="button" className={styles.btn} aria-expanded={open} aria-haspopup="menu" onClick={toggle}>
         + Watchlist <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className={styles.menu} role="menu" aria-label="Watchlists">
+        <div ref={menuRef} onKeyDown={onMenuKeyDown} className={styles.menu} role="menu" aria-label="Watchlists">
           {lists.status === 'loading' && <p className={styles.muted}>Loading watchlists…</p>}
           {lists.status === 'error' && <p className={styles.muted}>Sign in to use watchlists.</p>}
           {lists.status === 'ready' && current.length === 0 && <p className={styles.muted}>No watchlists yet.</p>}
@@ -135,7 +130,7 @@ export function WatchlistButton({ symbol }: { readonly symbol: string }) {
                 }}>
                 + New watchlist…
               </button>
-              <Link href="/markets" className={styles.manage}>
+              <Link href="/markets" role="menuitem" className={styles.manage}>
                 Manage on Markets
               </Link>
             </>

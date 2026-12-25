@@ -1,35 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { SETTINGS_ITEM, WORKFLOW_ITEMS, type AccountMenuItem } from './accountMenuItems';
 import styles from './AccountMenu.module.css';
+import { useMenu } from '@/components/common/useMenu';
 
 /** The self-host profile pill. It opens a small menu of the portfolio's workflow pages and Settings. */
 export function AccountMenu() {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const { rootRef, triggerRef, menuRef, onTriggerKeyDown, onMenuKeyDown } = useMenu({ open, onOpen: () => setOpen(true), onClose: () => setOpen(false) });
 
   const item = (i: AccountMenuItem) => (
     <Link key={i.href} href={i.href} role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
@@ -41,7 +22,8 @@ export function AccountMenu() {
   return (
     <div className={styles.root} ref={rootRef}>
       <button
-        ref={buttonRef}
+        ref={triggerRef}
+        onKeyDown={onTriggerKeyDown}
         type="button"
         className={styles.pill}
         aria-haspopup="menu"
@@ -56,7 +38,7 @@ export function AccountMenu() {
         </svg>
       </button>
       {open ? (
-        <div id={menuId} role="menu" aria-label="Account" className={styles.menu}>
+        <div ref={menuRef} onKeyDown={onMenuKeyDown} id={menuId} role="menu" aria-label="Account" className={styles.menu}>
           {WORKFLOW_ITEMS.map(item)}
           <div className={styles.divider} role="separator" />
           {item(SETTINGS_ITEM)}

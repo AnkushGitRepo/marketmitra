@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, useCallback, useId } from 'react';
 import { useNotifications, type NotificationItem } from './NotificationsProvider';
 import { previewNotificationBody } from './notificationPreview';
 import styles from './NotificationBell.module.css';
 import { relativeTime } from '@/lib/dashboard/relativeTime';
+import { useDismiss } from '@/components/common/useDismiss';
 
 /** `goTo`: instead of the dropdown, tapping the bell navigates there (mobile header → Alerts). */
 export function NotificationBell({ goTo }: { goTo?: string } = {}) {
@@ -14,14 +15,10 @@ export function NotificationBell({ goTo }: { goTo?: string } = {}) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss({ open, onClose: close, rootRef: wrapRef, triggerRef });
 
   const markRead = async (body: object) => {
     try {
@@ -45,7 +42,11 @@ export function NotificationBell({ goTo }: { goTo?: string } = {}) {
   return (
     <div className={styles.wrap} ref={wrapRef}>
       <button
+        ref={triggerRef}
         type="button"
+        data-touch="grow"
+        aria-expanded={goTo ? undefined : open}
+        aria-controls={open && !goTo ? panelId : undefined}
         className={styles.bellButton}
         // The visible badge text ("9+") must appear in the accessible name.
         aria-label={unread > 0 ? `Notifications, ${unread > 9 ? '9+' : unread} unread` : 'Notifications'}
@@ -64,7 +65,7 @@ export function NotificationBell({ goTo }: { goTo?: string } = {}) {
       </button>
 
       {open && !goTo && (
-        <div className={styles.panel} role="menu">
+        <div id={panelId} className={styles.panel} role="group" aria-label="Notifications">
           <div className={styles.panelHead}>
             <span className={styles.panelTitle}>Notifications</span>
             {unread > 0 && (

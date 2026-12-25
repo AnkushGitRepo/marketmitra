@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, useCallback } from 'react';
 import { BOX_LENGTHS, describeRun, type BoxBars, type OverlayRun } from '@/lib/chart/overlayRuns';
 import { ChartTip } from './ChartTip';
 import { useMenuPlacement } from './useMenuPlacement';
 import styles from './ProChart.module.css';
+import { useDismiss } from '@/components/common/useDismiss';
 
 interface AiRunsMenuProps {
   runs: OverlayRun[];
@@ -36,27 +37,17 @@ export function AiRunsMenu({
   const rootRef = useRef<HTMLDivElement>(null);
   useMenuPlacement(open, rootRef);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss({ open, onClose: close, rootRef, triggerRef });
 
   const now = new Date();
   return (
     <div ref={rootRef} className={styles.menuWrap}>
       <button
+        ref={triggerRef}
         type="button"
         className={`${styles.topBtn} ${open ? styles.topBtnActive : ''}`}
-        aria-haspopup="true"
         aria-expanded={open}
         aria-label="Saved Auto-Charts"
         onClick={() => setOpen((o) => !o)}
@@ -74,7 +65,7 @@ export function AiRunsMenu({
         />
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
+        <div className={styles.menu}>
           <p className={styles.menuGroup}>✨ Saved Auto-Charts</p>
           {runs.length === 0 && (
             <p className={styles.runsEmpty}>
