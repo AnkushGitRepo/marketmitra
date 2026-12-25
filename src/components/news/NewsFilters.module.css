@@ -71,3 +71,11 @@
   border-color: var(--app-ink);
   color: var(--app-cream);
 }
+
+/* A finger needs 44px (design kit §8.1). Last, so it wins over the sizes above. */
+@media (pointer: coarse) {
+  .tab,
+  .chip {
+    min-height: 44px;
+  }
+}

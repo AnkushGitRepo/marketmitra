@@ -396,3 +396,11 @@
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* A finger needs 44px (design kit §8.1). Last, so it wins over the sizes above. */
+@media (pointer: coarse) {
+  .tab,
+  .gearBtn {
+    min-height: 44px;
+  }
+}

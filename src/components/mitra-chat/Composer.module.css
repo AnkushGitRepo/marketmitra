@@ -260,3 +260,22 @@
     margin-left: auto;
   }
 }
+
+/* A finger needs 44px (design kit §8.1). Last, so it wins over the sizes above. */
+@media (pointer: coarse) {
+  .pinnedChip {
+    min-height: 44px;
+  }
+}
+
+/* On a phone the taller chips scroll in one row instead of stacking over the suggestions. */
+@media (max-width: 760px) {
+  .pinnedRow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .pinnedChip {
+    flex: none;
+  }
+}
