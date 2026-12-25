@@ -60,7 +60,7 @@ Non-goals (as implemented today):
 
 **Schedule deletion in 30 days.** Settings, "Delete in 30 days", then the dialog and the typed word `DELETE` (`AccountPanel.tsx:120-130`). Clerk then asks the user to verify it is them, if they have not in the last 10 minutes. The account is paused now. The record gets `deleteAfter` = now plus 30 days. A repeated request is refused with 409, so the date never moves (`lifecycle.ts:63`).
 
-**Delete now (hosted).** Settings, "Delete my account now", or the same button on the gate page, then the typed `DELETE`, then Clerk's verification. The erasure runs in the request (section 11). On success the browser goes to `/` (`AccountPanel.tsx:36-38`). On failure the user sees the "we will retry" message.
+**Delete now (hosted).** Settings, "Delete my account now", or the same button on the gate page, then the typed `DELETE`, then a final "Are you sure?" screen that lists what is erased (`DeleteNowDialogs.tsx`, #783), then Clerk's verification. The erasure runs in the request (section 11). On success the browser goes to the public page `/account-deleted`. On failure the user sees the "we will retry" message.
 
 **Erase all data (self-host).** Settings, "Erase all data on this install?" (`copy.ts:23-29`). There is no sign-in and no gate. Any other action returns 400 (`service.ts:97-99`).
 

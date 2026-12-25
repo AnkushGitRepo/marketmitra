@@ -19,6 +19,8 @@ export const COPY = {
     title: 'Permanently delete your account now?',
     hint: 'Immediately and permanently erases your holdings, notes, alerts, analysts, Mitra chats and memory, saved keys and settings, and your sign-in. This cannot be undone.',
     body: 'This erases everything now: holdings, journal, notes, alerts, analysts, Mitra chats and memory, your saved AI keys and access tokens, and your sign-in. It cannot be undone and we cannot recover it.',
+    review: 'This is the last step. These are erased as soon as you confirm, and cannot be recovered:',
+    items: ['Holdings, watchlists and journal', 'Notes, alerts and analysts', 'Mitra chats and memory', 'Saved AI keys, access tokens and settings', 'Your sign-in'],
   },
   erase: {
     label: 'Erase all my data',
@@ -26,8 +28,13 @@ export const COPY = {
     title: 'Erase all data on this install?',
     hint: 'Permanently erases everything this install stores for the local user. There is no sign-in to remove.',
     body: 'This erases every holding, note, alert, analyst, chat, saved key and setting stored by this install. It cannot be undone.',
+    review: 'This is the last step. These are erased as soon as you confirm, and cannot be recovered:',
+    items: ['Holdings, watchlists and journal', 'Notes, alerts and analysts', 'Mitra chats and memory', 'Saved keys and settings'],
   },
 } as const;
+
+/** The public page shown after a "Delete now" succeeds. */
+export const ACCOUNT_DELETED_PATH = '/account-deleted';
 
 export function deletionDateText(deleteAfter: string | null): string {
   if (!deleteAfter) return 'soon';

@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- "Delete now" and "Erase all data" ask a second time on a screen that lists what will be erased, and end on a page saying it is done. (#783)
 - **Breaking:** Personal access tokens are now read-only and reach only a listed set of data routes; they cannot change data or use AI or Mitra, existing write tokens behave as read, and `/api/mcp` now refuses a request that carries a token. (#665)
 - The data download now includes everything you have saved or that was made for you, including uploaded chat files, works for large accounts, and is limited to 5 per hour. (#739)
 - The dashboard, portfolio and stock pages load their data side by side and give up on a slow data source instead of waiting indefinitely. (#680)
