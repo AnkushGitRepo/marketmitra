@@ -1,6 +1,6 @@
 import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
-import { bearerMatches } from '@/lib/security/secrets';
+import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { refreshScreenerQuotes } from '@/lib/screener/bulkQuotes';
 import { logEvent } from '@/lib/system/eventLog';
 
@@ -17,14 +17,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      return NextResponse.json({ success: false, error: 'CRON_SECRET is not configured' }, { status: 503 });
-    }
-  } else if (!bearerMatches(request.headers.get('authorization'), secret)) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = authorizeCronOrSelfHost(request, process.env.CRON_SECRET);
+  if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   const paused = await pausedJob('cron:refresh-screener-quotes');
   if (paused) return paused;
 

@@ -1,6 +1,6 @@
 import { NextResponse, after } from 'next/server';
 import { resolveInternalOrigin } from '@/lib/agents/internalOrigin';
-import { bearerMatches } from '@/lib/security/secrets';
+import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { advanceRun } from '@/lib/agents/runner';
 import { claimNextRun, ensureAgentRunsIndexes } from '@/lib/agents/store';
 
@@ -13,22 +13,8 @@ import { claimNextRun, ensureAgentRunsIndexes } from '@/lib/agents/store';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
-function authorize(request: Request): { ok: true } | { ok: false; status: number; error: string } {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      return { ok: false, status: 503, error: 'CRON_SECRET is not configured' };
-    }
-    return { ok: true };
-  }
-  if (!bearerMatches(request.headers.get('authorization'), secret)) {
-    return { ok: false, status: 401, error: 'Unauthorized' };
-  }
-  return { ok: true };
-}
-
 async function handle(request: Request) {
-  const auth = authorize(request);
+  const auth = authorizeCronOrSelfHost(request, process.env.CRON_SECRET);
   if (!auth.ok) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }

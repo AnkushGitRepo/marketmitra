@@ -1,6 +1,6 @@
 import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
-import { bearerMatches } from '@/lib/security/secrets';
+import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { ensureChunksIndexes } from '@/lib/rag/chunks';
 import { indexCorpus } from '@/lib/rag/indexer';
 import { logEvent } from '@/lib/system/eventLog';
@@ -19,26 +19,8 @@ const SOURCE = 'cron:index-corpus';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-function authorize(request: Request): { ok: true } | { ok: false; status: number; error: string } {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      return {
-        ok: false,
-        status: 503,
-        error: 'CRON_SECRET is not configured — refusing to run the indexer unauthenticated',
-      };
-    }
-    return { ok: true }; // local dev convenience
-  }
-  if (!bearerMatches(request.headers.get('authorization'), secret)) {
-    return { ok: false, status: 401, error: 'Unauthorized' };
-  }
-  return { ok: true };
-}
-
 async function handle(request: Request) {
-  const auth = authorize(request);
+  const auth = authorizeCronOrSelfHost(request, process.env.CRON_SECRET);
   if (!auth.ok) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
