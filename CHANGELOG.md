@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Alerts are no longer sent twice when two checks overlap, and one that fails to send is retried (up to five times) instead of lost. (#657)
+- Portfolio-rule and IPO alerts are no longer repeated after a temporary gap in market data. (#657)
+- The daily backup alert check runs at 09:35 IST so it does not start together with the regular one. (#657)
+- Portfolio value and rupee profit/loss alerts no longer fire on a partial total when a price is missing. (#658)
+- Alert messages are escaped in Slack, email errors no longer show the provider's raw text, and invalid alert input gets a readable message. (#661)
 - Simultaneous account requests can no longer cancel a deletion in progress or move its date, and accounts whose deletion keeps failing no longer block other deletions. (#738)
 - A saved Advisor policy that cannot be read is no longer replaced by the default when you press Save. (#758)
 - Adding a stock you already hold asks you to edit the existing holding instead of creating a duplicate. (#677)
