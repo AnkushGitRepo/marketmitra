@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { CHAT_WEB_BUDGET } from './limits';
 import { untrusted } from '@/lib/ai/untrusted';
 import { ipoPageCandidates, slugifyCompany } from '@/lib/ai/research/ipoPages';
+import { guardFetch, normalizeUrl } from '@/lib/ai/research/urlGuard';
 import { createWebTools, liveWebDeps, type SearchBudget, type WebToolDeps } from '@/lib/ai/research/webTools';
 
 export { CHAT_WEB_BUDGET };
@@ -22,20 +23,8 @@ const MAX_IPO_LOOKUPS = 2;
 const PROBE_CHARS = 1500;
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/gi;
-const TRAILING = /[.,;:!?]+$/;
 
-/** An address in a comparable form: no fragment, no trailing slash or sentence punctuation, lower-case host. */
-export function normalizeUrl(raw: string): string | null {
-  try {
-    const u = new URL(raw.trim().replace(TRAILING, ''));
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-    u.hash = '';
-    const path = u.pathname.replace(/\/+$/, '');
-    return `${u.protocol}//${u.host.toLowerCase()}${path}${u.search}`;
-  } catch {
-    return null;
-  }
-}
+export { normalizeUrl };
 
 /** The addresses in a piece of text the user wrote. */
 export function urlsIn(text: string): string[] {
@@ -53,35 +42,8 @@ export interface ChatWebOptions {
 
 /** `web_search` and `fetch_page` for one reply. The returned set is built fresh for each request, so the budget and the allowed addresses are this reply's. */
 export function buildChatWebTools({ userText, userId = null, deps = liveWebDeps(userId), budget = CHAT_WEB_BUDGET }: ChatWebOptions): ToolSet {
-  const allowed = new Set(urlsIn(userText));
-  const allow = (hits: readonly { url: string }[]): void => {
-    for (const h of hits) {
-      const n = normalizeUrl(h.url);
-      if (n) allowed.add(n);
-    }
-  };
-  const { searchDetailed } = deps;
-  const guarded: WebToolDeps = {
-    search: async (query) => {
-      const hits = await deps.search(query);
-      allow(hits);
-      return hits;
-    },
-    // Whatever a provider finds may be opened later in this reply, exactly like a keyless result; an address the model makes up still may not.
-    searchDetailed: searchDetailed
-      ? async (query) => {
-          const found = await searchDetailed(query);
-          allow(found.hits);
-          return found;
-        }
-      : undefined,
-    fetchPage: async (url, maxChars) => {
-      const n = normalizeUrl(url);
-      if (!n || !allowed.has(n)) return { ok: false, reason: 'that address did not come from a search result or from the user, so it was not opened' };
-      return deps.fetchPage(url, maxChars);
-    },
-  };
-  const web = createWebTools(guarded, budget).tools;
+  const guard = guardFetch(deps, urlsIn(userText));
+  const web = createWebTools(guard.deps, budget).tools;
 
   let lookups = 0;
   const find_ipo_pages = tool({
@@ -104,10 +66,7 @@ export function buildChatWebTools({ userText, userId = null, deps = liveWebDeps(
         }),
       );
       const pages = checked.flatMap((p) => (p ? [p] : []));
-      for (const p of pages) {
-        const n = normalizeUrl(p.url);
-        if (n) allowed.add(n);
-      }
+      for (const p of pages) guard.allow(p.url);
       return {
         pages: pages.map((p) => ({ url: p.url, title: untrusted(p.title, 160) })),
         checked: candidates.length,

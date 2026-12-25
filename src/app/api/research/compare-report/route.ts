@@ -31,7 +31,8 @@ async function handlePOST(request: Request): Promise<Response> {
   if ('unknown' in gathered) return fail(`No listed company matches ${gathered.unknown.map((u) => `"${u}"`).join(', ')}. Check the symbol or name.`, 404);
   if (gathered.companies.length < MIN_COMPANIES) return fail('Those are the same company. Give at least two different companies to compare.', 422);
 
-  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId)));
+  const abort = new AbortController();
+  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, abort.signal)), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

@@ -28,6 +28,8 @@ interface AnalystDoc {
   retryCount?: number;
   /** When the sweep last tried a check, whether or not it finished, so one that keeps failing cannot hold the front of the queue (#747). */
   attemptedAt?: Date | null;
+  /** While in the future, one run holds this analyst (#748). */
+  leaseUntil?: Date | null;
 }
 
 interface JournalDoc extends Omit<JournalEntry, 'id' | 'ts'> {
@@ -69,6 +71,8 @@ const journal = async () => (await getDb()).collection<JournalDoc>('analystJourn
 const memoryCol = async () => (await getDb()).collection<MemoryDoc>('analystMemory');
 const activityCol = async () => (await getDb()).collection<ActivityDoc>('analystActivity');
 const usageCol = async () => (await getDb()).collection<UsageDoc>('analystUsage');
+/** Stocks whose analyst the user removed, so the holdings backfill does not bring it back. */
+const removalCol = async () => (await getDb()).collection<{ userId: string; symbol: string; removedAt: Date }>('analystRemovals');
 
 export async function ensureAnalystIndexes(): Promise<void> {
   await (await analysts()).createIndexes([
@@ -84,6 +88,7 @@ export async function ensureAnalystIndexes(): Promise<void> {
     { key: { ts: 1 }, name: 'ts_ttl', expireAfterSeconds: ACTIVITY_TTL_SECONDS },
   ]);
   await (await usageCol()).createIndexes([{ key: { userId: 1, day: 1 }, name: 'user_day_unique', unique: true }]);
+  await (await removalCol()).createIndexes([{ key: { userId: 1, symbol: 1 }, name: 'user_symbol_unique', unique: true }]);
 }
 
 const toRecord = (d: AnalystDoc): AnalystRecord => ({
@@ -112,12 +117,22 @@ const toEntry = (d: JournalDoc): JournalEntry => ({
   sourceUrl: d.sourceUrl ?? null,
 });
 
-/** Creates the analyst if there is none (a second call is a no-op). Null when the user is at the analyst limit. */
+/** Lets a removed stock have an analyst again: the user deployed one, or added the holding anew. */
+export async function forgetRemoval(userId: string, symbol: string): Promise<void> {
+  await (await removalCol()).deleteOne({ userId, symbol: symbol.trim().toUpperCase() });
+}
+
+/**
+ * Creates the analyst if there is none (a second call is a no-op). Null when the user is at the analyst limit, or when an automatic
+ * ('holding') spawn meets a stock whose analyst the user removed.
+ */
 export async function spawnAnalyst(userId: string, symbolRaw: string, source: AnalystSource, now: Date = new Date()): Promise<AnalystRecord | null> {
   const symbol = symbolRaw.trim().toUpperCase();
   const col = await analysts();
   const existing = await col.findOne({ userId, symbol });
   if (existing) return toRecord(existing);
+  if (source === 'watcher') await forgetRemoval(userId, symbol);
+  else if (await (await removalCol()).findOne({ userId, symbol })) return null;
   if ((await col.countDocuments({ userId })) >= MAX_ANALYSTS_PER_USER) return null;
   const doc: AnalystDoc = {
     _id: new ObjectId(),
@@ -132,7 +147,14 @@ export async function spawnAnalyst(userId: string, symbolRaw: string, source: An
     createdAt: now,
     updatedAt: now,
   };
-  await col.insertOne(doc);
+  try {
+    await col.insertOne(doc);
+  } catch (err) {
+    // Two requests at once: the unique index lets one in, and the other gets that one.
+    const winner = (err as { code?: number }).code === 11000 ? await col.findOne({ userId, symbol }) : null;
+    if (winner) return toRecord(winner);
+    throw err;
+  }
   return toRecord(doc);
 }
 
@@ -196,6 +218,23 @@ export async function saveDossier(userId: string, symbol: string, dossier: Dossi
 /** Puts a waiting analyst at the back of the dossier queue, so one that cannot be built yet (no key, cap reached, switched off) does not block the ones behind it. */
 export async function deferAnalyst(userId: string, symbol: string, now: Date = new Date()): Promise<void> {
   await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { updatedAt: now } });
+}
+
+/** Longer than any route that runs an analyst may live (300 s), so a live run never loses its claim. */
+export const LEASE_MS = 6 * 60_000;
+
+/** Claims the analyst in one atomic update. The lease's end, to release it with, or null when another run holds it. */
+export async function claimAnalyst(userId: string, symbol: string, now: Date): Promise<Date | null> {
+  const until = new Date(now.getTime() + LEASE_MS);
+  const res = await (await analysts()).updateOne(
+    { userId, symbol: symbol.toUpperCase(), $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }] },
+    { $set: { leaseUntil: until } }
+  );
+  return res.modifiedCount === 1 ? until : null;
+}
+
+export async function releaseAnalyst(userId: string, symbol: string, until: Date): Promise<void> {
+  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase(), leaseUntil: until }, { $set: { leaseUntil: null } });
 }
 
 /** Records that a check was tried, so one that never completes (no data, an error, switched off) moves behind the others. */
@@ -265,11 +304,22 @@ export async function getUsage(userId: string, now: Date = new Date()): Promise<
   return { day, count: d?.count ?? 0 };
 }
 
-export async function bumpUsage(userId: string, now: Date = new Date()): Promise<void> {
+/**
+ * Counts one AI call BEFORE it is made, so a call that throws is still counted and parallel runs cannot pass the cap together.
+ * False, with nothing counted, when the day's cap is used up.
+ */
+export async function reserveCall(userId: string, cap: number, now: Date = new Date()): Promise<boolean> {
   const day = istDay(now);
-  const col = await usageCol();
   // One atomic increment: parallel calls cannot lose a count, and two first calls of the day cannot collide on the unique index.
-  await col.updateOne({ userId, day }, { $inc: { count: 1 }, $setOnInsert: { _id: new ObjectId() } }, { upsert: true });
+  const d = await (await usageCol()).findOneAndUpdate({ userId, day }, { $inc: { count: 1 }, $setOnInsert: { _id: new ObjectId() } }, { upsert: true, returnDocument: 'after' });
+  if ((d?.count ?? 1) <= cap) return true;
+  await releaseCall(userId, now);
+  return false;
+}
+
+/** Gives back a reserved call that was never made. */
+export async function releaseCall(userId: string, now: Date = new Date()): Promise<void> {
+  await (await usageCol()).updateOne({ userId, day: istDay(now) }, { $inc: { count: -1 } });
 }
 
 /** Analysts waiting for their first memo, longest-waiting first; one that was passed over goes to the back (deferAnalyst). */
@@ -287,6 +337,7 @@ export async function listDueForHeartbeat(now: Date, limit: number, onlyUserId?:
 export async function deleteAnalyst(userId: string, symbol: string): Promise<boolean> {
   const s = symbol.toUpperCase();
   const res = await (await analysts()).deleteOne({ userId, symbol: s });
+  if (res.deletedCount) await (await removalCol()).updateOne({ userId, symbol: s }, { $set: { removedAt: new Date() } }, { upsert: true });
   await (await journal()).deleteMany({ userId, symbol: s });
   await (await memoryCol()).deleteMany({ userId, symbol: s });
   await (await activityCol()).deleteMany({ userId, symbol: s });

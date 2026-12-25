@@ -26,7 +26,10 @@ vi.mock('@/lib/analysts/engine', () => ({
   },
   heartbeat: async (a: { symbol: string }) => (state.checked.push(a.symbol), 'quiet'),
 }));
+vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: async () => async () => undefined }));
 vi.mock('@/lib/analysts/store', () => ({
+  // The record read under the claim: waiting for a dossier, or active and due.
+  getAnalyst: async (userId: string, symbol: string) => ({ userId, symbol, dossier: null, lastCheckedAt: null, status: state.due.some((a) => a.userId === userId && a.symbol === symbol) ? 'active' : 'initializing' }),
   ensureAnalystIndexes: async () => undefined,
   listHoldingPairs: async (_n: number, only?: string) => (state.scopes.push(only), state.holdings.filter((h) => !only || h.userId === only)),
   spawnAnalyst: async (u: string, s: string) => (state.spawned.push(`${u}:${s}`), null),

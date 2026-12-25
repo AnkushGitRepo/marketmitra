@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Closing a research report stops its model calls, and report searches count against your daily web-search share. (#744)
+- The same analyst is no longer run twice at once, failed analyst calls count against the daily cap, a removed analyst is not recreated, and the test email is limited to three an hour. (#748)
+- MCP tools report a data-service outage as an error instead of "no data". (#726)
 - A typed message and its attachments are no longer lost when Mitra cannot start a chat; a failed upload blocks Send until you remove it. (#754)
 - Deleted Mitra chats no longer reappear as "Earlier chat". (#753)
 - Redo and Edit keep the previous reply until the new one is saved, and Mitra says when a reply could not be saved. (#753)
@@ -126,6 +129,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Research reports open only web pages their own searches returned. (#744)
+- Access-token requests to AI and MCP routes are rate limited before the token is looked up, and IPv6 callers are limited per /64. (#670, #726)
+- Live price, candle and SIP-history routes reject unlisted symbols, and watchlist and conviction symbols are validated. (#712)
 - Mitra's platform data calls send your session cookie only to the app's configured address, and saved skill instructions are treated as data in its prompt. (#753)
 - A deactivated or pending-deletion account can no longer make changes or use AI features from a browser that is still signed in. (#738)
 - Data refresh jobs no longer send their access token to a default server when the service address is not set. (#767)

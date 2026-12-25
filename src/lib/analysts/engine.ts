@@ -55,7 +55,10 @@ export interface EngineDeps {
   /** The day's cap on AI calls for one user: small when hosted, high locally. */
   dailyCap: () => number;
   getUsage: (userId: string) => Promise<Usage>;
-  bumpUsage: (userId: string, now: Date) => Promise<void>;
+  /** Counts a call before it is made; false when the cap is used up. */
+  reserveCall: (userId: string, now: Date, cap: number) => Promise<boolean>;
+  /** Gives back a reserved call that was never made. */
+  releaseCall: (userId: string, now: Date) => Promise<void>;
   appendJournal: (entry: Omit<JournalEntry, 'id'> & { userId: string }) => Promise<void>;
   saveDossier: (userId: string, symbol: string, dossier: Dossier, watch: WatchState) => Promise<void>;
   saveCheck: (userId: string, symbol: string, watch: WatchState, lastCheckedAt: Date) => Promise<void>;
@@ -96,8 +99,8 @@ export async function initiate(a: AnalystRecord, deps: EngineDeps): Promise<Init
     return 'error';
   }
 
+  if (!(await deps.reserveCall(a.userId, now, deps.dailyCap()))) return 'deferred';
   const gen = await deps.generate(config, ANALYST_MEMO_SYSTEM, buildMemoPrompt(bundle.context, bundle.signals), memoSchema);
-  await deps.bumpUsage(a.userId, now);
   if (!gen.ok) {
     await deps.setStatus(a.userId, a.symbol, 'error', `The AI provider returned an error: ${gen.error}`.slice(0, 300));
     return 'error';
@@ -166,10 +169,12 @@ async function researchEvents(a: AnalystRecord, events: readonly MaterialEvent[]
   if (!deps.research || !a.dossier) return null;
   const memory = await deps.getMemory(a.userId, a.symbol).catch(() => null);
   if (!memory) return null;
+  if (!(await deps.reserveCall(a.userId, now, deps.dailyCap()))) return null;
   const run = await deps.research(config, ANALYST_RESEARCH_SYSTEM, buildResearchPrompt(events, bundle.signals, a.dossier, memory), a.userId);
-  if (!run.ok && run.spent === false) return null;
-  await deps.bumpUsage(a.userId, now);
-  if (!run.ok) return null;
+  if (!run.ok) {
+    if (run.spent === false) await deps.releaseCall(a.userId, now);
+    return null;
+  }
   const entry = parseJournalEntry(run.text);
   if (!entry) return null;
   const allowed = new Set(run.urls.flatMap((u) => normalizeUrl(u) ?? []));
@@ -215,9 +220,8 @@ export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<Hea
       if (r.memoryChanged) await record(a, now, 'memory_updated', r.facts > 0 ? `Remembered ${r.facts} new ${r.facts === 1 ? 'fact' : 'facts'} with sources` : 'Noted what changed since the last check', 0, deps);
     }
   }
-  if (config && !answered && canSpend(await deps.getUsage(a.userId), now, deps.dailyCap())) {
+  if (config && !answered && (await deps.reserveCall(a.userId, now, deps.dailyCap()))) {
     const gen = await deps.generate(config, ANALYST_JOURNAL_SYSTEM, buildJournalPrompt(events, bundle.signals, a.dossier), entrySchema);
-    await deps.bumpUsage(a.userId, now);
     const parsed = gen.ok ? parseJournalEntry(gen.text) : null;
     if (parsed) entry = { title: parsed.title || plain.title, body: parsed.body, impact: parsed.impact };
   }

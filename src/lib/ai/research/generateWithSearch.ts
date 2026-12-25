@@ -7,6 +7,7 @@ import { type AiConfig } from '../providers';
 import { resolveModel } from '../models';
 import { UNTRUSTED_NOTICE } from '../untrusted';
 import { nativeSearchTools, withSearchFallback, type SearchMode } from './searchTools';
+import { guardFetch } from './urlGuard';
 import { createWebTools, DEFAULT_BUDGET, LIVE_WEB_DEPS, type SearchBudget, type ToolCallRecord, type WebToolDeps } from './webTools';
 
 export const SEARCH_RULES = [
@@ -41,6 +42,8 @@ export interface SearchRunOptions {
   /** Use our tools even when the provider has its own (for tests and a provider whose search is switched off). */
   readonly preferKeyless?: boolean;
   readonly webDeps?: WebToolDeps;
+  /** Stops the model loop, for a reader who has gone. */
+  readonly abortSignal?: AbortSignal;
 }
 
 const DEFAULT_STEPS = 10;
@@ -83,6 +86,8 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
   const model = config.model?.trim() || `${config.provider} (default)`;
 
   const attempt = async (tools: ToolSet, mode: SearchMode, ours: () => readonly ToolCallRecord[]): Promise<Run> => {
+    // Checked per attempt: an abort fails the provider-search attempt, and the fallback must not start a second paid one.
+    if (opts.abortSignal?.aborted) return { ok: false, error: 'The request was cancelled.' };
     try {
       const result = await generateText({
         model: resolveModel(config),
@@ -91,6 +96,7 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
         temperature: 0.3,
         maxOutputTokens: opts.maxOutputTokens ?? DEFAULT_OUTPUT,
         tools,
+        abortSignal: opts.abortSignal,
         stopWhen: stepCountIs(maxSteps),
         // The last step may not call a tool, so the run always ends with an answer and not with a search.
         prepareStep: ({ stepNumber }) => (stepNumber >= maxSteps - 1 ? { toolChoice: 'none' as const } : {}),
@@ -104,7 +110,8 @@ export async function generateWithSearch(config: AiConfig, system: string, promp
     }
   };
 
-  const web = createWebTools(opts.webDeps ?? LIVE_WEB_DEPS, budget);
+  // `fetch_page` opens only what a search of this run returned, so a prompt that holds the user's data cannot be sent to a made-up address.
+  const web = createWebTools(guardFetch(opts.webDeps ?? LIVE_WEB_DEPS).deps, budget);
   const native = opts.preferKeyless ? null : nativeSearchTools(config, budget);
   const { result } = await withSearchFallback<Run>(native ? () => attempt(native, 'native', () => []) : null, () => attempt(web.tools, 'keyless', web.calls));
   return result;

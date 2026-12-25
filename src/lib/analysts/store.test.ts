@@ -2,7 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Doc = Record<string, unknown> & { _id: { toString: () => string } };
 const tables: Record<string, Doc[]> = {};
-const match = (d: Doc, f: Record<string, unknown>) => Object.entries(f).every(([k, v]) => (k === '_id' ? String(d._id) === String(v) : d[k] === v));
+const matchValue = (actual: unknown, v: unknown): boolean => {
+  if (v === null) return actual === null || actual === undefined;
+  if (v && typeof v === 'object' && '$lte' in v) return actual instanceof Date && actual.getTime() <= (v.$lte as Date).getTime();
+  return actual instanceof Date && v instanceof Date ? actual.getTime() === v.getTime() : actual === v;
+};
+const match = (d: Doc, f: Record<string, unknown>): boolean =>
+  Object.entries(f).every(([k, v]) => {
+    if (k === '$or') return (v as Record<string, unknown>[]).some((alt) => match(d, alt));
+    return k === '_id' ? String(d._id) === String(v) : matchValue(d[k], v);
+  });
 
 const col = (name: string) => ({
   createIndexes: vi.fn(async () => undefined),
@@ -27,6 +36,15 @@ const col = (name: string) => ({
       return { modifiedCount: d ? 1 : 0 };
     }
   ),
+  findOneAndUpdate: vi.fn(async (f: Record<string, unknown>, u: { $inc: { count: number }; $setOnInsert: Record<string, unknown> }) => {
+    let d = (tables[name] ?? []).find((x) => match(x, f));
+    if (!d) {
+      d = { ...f, ...u.$setOnInsert } as Doc;
+      (tables[name] ??= []).push(d);
+    }
+    d.count = ((d.count as number | undefined) ?? 0) + u.$inc.count;
+    return { ...d };
+  }),
   deleteOne: vi.fn(async (f: Record<string, unknown>) => {
     const i = (tables[name] ?? []).findIndex((x) => match(x, f));
     if (i >= 0) tables[name].splice(i, 1);
@@ -151,10 +169,17 @@ describe('journal', () => {
 
 describe('daily usage', () => {
   it('counts per India day and starts again the next day', async () => {
-    await store.bumpUsage('u1', NOW);
-    await store.bumpUsage('u1', NOW);
+    await store.reserveCall('u1', 20, NOW);
+    await store.reserveCall('u1', 20, NOW);
     expect(await store.getUsage('u1', NOW)).toEqual({ day: '2026-11-11', count: 2 });
     expect(await store.getUsage('u1', new Date('2026-11-12T11:00:00Z'))).toEqual({ day: '2026-11-12', count: 0 });
+  });
+  it('refuses a call over the cap without counting it, and gives back one never made', async () => {
+    expect(await store.reserveCall('u1', 1, NOW)).toBe(true);
+    expect(await store.reserveCall('u1', 1, NOW)).toBe(false);
+    expect((await store.getUsage('u1', NOW)).count).toBe(1);
+    await store.releaseCall('u1', NOW);
+    expect((await store.getUsage('u1', NOW)).count).toBe(0);
   });
 });
 
@@ -177,7 +202,7 @@ describe('queue fairness and guards (#747)', () => {
   const dossier = { summary: 's', business: 'b', strengths: [], vulnerabilities: [], notAvailable: [], generatedAt: '', model: '' };
 
   it('counts daily usage with one atomic increment, so parallel bumps are not lost', async () => {
-    await Promise.all([store.bumpUsage('u1', NOW), store.bumpUsage('u1', NOW), store.bumpUsage('u1', NOW)]);
+    await Promise.all([store.reserveCall('u1', 20, NOW), store.reserveCall('u1', 20, NOW), store.reserveCall('u1', 20, NOW)]);
     expect((await store.getUsage('u1', NOW)).count).toBe(3);
     expect(tables.analystUsage).toHaveLength(1);
   });
@@ -211,5 +236,38 @@ describe('queue fairness and guards (#747)', () => {
     await store.saveDossier('u1', 'ACC', dossier, watch, NOW);
     expect(await store.markFailure('u1', 'ACC', NOW)).toBe('active');
     expect((await store.getAnalyst('u1', 'ACC'))?.status).toBe('active');
+  });
+});
+
+describe('claimAnalyst (#748)', () => {
+  it('gives one claim at a time, and a new one once it is released or has run out', async () => {
+    await store.spawnAnalyst('u1', 'ACC', 'holding', NOW);
+    const first = await store.claimAnalyst('u1', 'acc', NOW);
+    expect(first).not.toBeNull();
+    expect(await store.claimAnalyst('u1', 'ACC', NOW)).toBeNull();
+    await store.releaseAnalyst('u1', 'ACC', first!);
+    expect(await store.claimAnalyst('u1', 'ACC', NOW)).not.toBeNull();
+    expect(await store.claimAnalyst('u1', 'ACC', new Date(NOW.getTime() + store.LEASE_MS))).not.toBeNull();
+  });
+});
+
+describe('a removed analyst stays removed (#748)', () => {
+  it('is not recreated by the holdings backfill, but can be deployed or added again', async () => {
+    await store.spawnAnalyst('u1', 'ACC', 'holding', NOW);
+    await store.deleteAnalyst('u1', 'ACC');
+    expect(await store.spawnAnalyst('u1', 'ACC', 'holding', NOW)).toBeNull();
+    expect(await store.spawnAnalyst('u2', 'ACC', 'holding', NOW)).not.toBeNull();
+
+    await store.forgetRemoval('u1', 'acc');
+    expect(await store.spawnAnalyst('u1', 'ACC', 'holding', NOW)).not.toBeNull();
+
+    await store.deleteAnalyst('u1', 'ACC');
+    expect(await store.spawnAnalyst('u1', 'ACC', 'watcher', NOW)).not.toBeNull();
+    expect(tables.analystRemovals?.filter((d) => d.userId === 'u1')).toHaveLength(0);
+  });
+
+  it('records nothing for a stock that had no analyst', async () => {
+    await store.deleteAnalyst('u1', 'ACC');
+    expect(tables.analystRemovals ?? []).toHaveLength(0);
   });
 });

@@ -14,6 +14,7 @@
 // different budgets; the numbers here are a starting point, tuned against
 // real traffic later (they intentionally live in code, not an ADR).
 
+import { isIPv6 } from 'node:net';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { getCurrentUserId } from '@/lib/currentUserId';
@@ -24,7 +25,7 @@ const REST_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_RE
 /** True when a limiter store is configured. When false, everything passes. */
 export const rateLimitEnabled = Boolean(REST_URL && REST_TOKEN);
 
-export type RateLimitTier = 'default' | 'ai' | 'mcp';
+export type RateLimitTier = 'default' | 'ai' | 'mcp' | 'testEmail';
 
 interface TierConfig {
   /** requests per window for a signed-in caller */
@@ -41,6 +42,7 @@ const TIERS: Record<RateLimitTier, TierConfig> = {
   default: { authed: 120, anon: 30, window: '60 s' },
   ai: { authed: 15, anon: 6, window: '60 s' },
   mcp: { authed: 120, anon: 60, window: '60 s' },
+  testEmail: { authed: 3, anon: 1, window: '60 m' },
 };
 
 export interface RateLimitResult {
@@ -84,6 +86,21 @@ function getLimiter(tier: RateLimitTier, authed: boolean): Ratelimit {
   });
   limiters.set(key, rl);
   return rl;
+}
+
+/** An IPv6 caller is given a whole /64 by its provider and can change the rest at will, so the budget is kept per /64. */
+function ipKey(ip: string): string {
+  const address = ip.split('%')[0];
+  if (!isIPv6(address)) return ip;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
+  if (mapped) return mapped[1];
+  const [head = '', tail] = address.split('::');
+  const left = head.split(':').filter(Boolean);
+  // A trailing dotted IPv4 part stands for two groups.
+  const right = (tail ?? '').split(':').filter(Boolean).flatMap((g) => (g.includes('.') ? ['0', '0'] : [g]));
+  const zeros = tail === undefined ? [] : Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0');
+  const prefix = [...left, ...zeros, ...right].slice(0, 4).map((g) => parseInt(g, 16).toString(16));
+  return `${prefix.join(':')}::/64`;
 }
 
 /** The caller's IP for rate limiting. `x-vercel-forwarded-for` / `x-real-ip` are written by Vercel's edge and cannot be forged, but
@@ -147,7 +164,7 @@ export async function checkRateLimit(
   // `rateLimitEnabled` is already false — so here a value means a real user.
   const ipAtAuthedRate = opts.ipAtAuthedRate === true;
   const authed = ipAtAuthedRate || Boolean(userId && userId !== 'local');
-  const key = ipAtAuthedRate ? `pip:${clientIp(req)}` : authed ? `u:${userId}` : `ip:${clientIp(req)}`;
+  const key = ipAtAuthedRate ? `pip:${ipKey(clientIp(req))}` : authed ? `u:${userId}` : `ip:${ipKey(clientIp(req))}`;
 
   try {
     const r = await getLimiter(tier, authed).limit(key);

@@ -11,8 +11,11 @@ const h = vi.hoisted(() => ({
   markAttempt: vi.fn(async () => undefined),
   markFailure: vi.fn(async () => null),
   spawnAnalyst: vi.fn(async () => null),
+  getAnalyst: vi.fn(),
+  claim: vi.fn(),
 }));
 
+vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: h.claim }));
 vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({ now: () => new Date('2026-11-11T11:00:00Z') }) }));
 vi.mock('@/lib/analysts/engine', () => ({ initiate: h.initiate, heartbeat: h.heartbeat }));
 vi.mock('@/lib/preferences/store', () => ({ getPreferences: h.getPreferences }));
@@ -27,17 +30,23 @@ vi.mock('@/lib/analysts/store', () => ({
   markAttempt: h.markAttempt,
   markFailure: h.markFailure,
   spawnAnalyst: h.spawnAnalyst,
+  getAnalyst: h.getAnalyst,
 }));
 
 import { runStockAnalystSweep } from './sweep';
 
 const rec = (userId: string, symbol: string): AnalystRecord => ({ userId, symbol }) as AnalystRecord;
+const stored = (over: Partial<AnalystRecord> = {}) => ({ dossier: null, lastCheckedAt: null, ...over }) as AnalystRecord;
+/** The record read under the claim: waiting for a dossier in the first loop, due for a check in the second. */
+const fresh = (status: AnalystRecord['status']) => h.getAnalyst.mockImplementation(async (userId: string, symbol: string) => ({ ...stored({ status }), userId, symbol }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.listInitializing.mockResolvedValue([]);
   h.listDueForHeartbeat.mockResolvedValue([]);
   h.getPreferences.mockResolvedValue({ agents: { auto: true } });
+  h.claim.mockResolvedValue(async () => undefined);
+  fresh('initializing');
 });
 
 describe('runStockAnalystSweep', () => {
@@ -68,6 +77,7 @@ describe('runStockAnalystSweep', () => {
   it('stamps every attempted check, even one that returns no data', async () => {
     h.listDueForHeartbeat.mockResolvedValue([rec('u1', 'GONE')]);
     h.heartbeat.mockResolvedValue('no_data');
+    fresh('active');
     await runStockAnalystSweep();
     expect(h.markAttempt).toHaveBeenCalledWith('u1', 'GONE', expect.any(Date));
   });
@@ -86,5 +96,25 @@ describe('runStockAnalystSweep', () => {
     expect(out.counts.initiated).toBe(1);
     Date.now = real;
     vi.restoreAllMocks();
+  });
+
+  it('spends nothing on an analyst another run holds', async () => {
+    h.claim.mockResolvedValue(null);
+    h.listInitializing.mockResolvedValue([rec('u1', 'A')]);
+    h.listDueForHeartbeat.mockResolvedValue([rec('u1', 'B')]);
+    await runStockAnalystSweep();
+    expect(h.initiate).not.toHaveBeenCalled();
+    expect(h.heartbeat).not.toHaveBeenCalled();
+  });
+
+  it('skips work another run finished since the list was read', async () => {
+    h.listInitializing.mockResolvedValue([rec('u1', 'A')]);
+    h.listDueForHeartbeat.mockResolvedValue([rec('u1', 'B')]);
+    h.getAnalyst.mockImplementation(async (_u: string, symbol: string) =>
+      symbol === 'A' ? stored({ status: 'active', dossier: {} as never }) : stored({ status: 'active', lastCheckedAt: new Date('2026-11-11T10:59:00Z') })
+    );
+    await runStockAnalystSweep();
+    expect(h.initiate).not.toHaveBeenCalled();
+    expect(h.heartbeat).not.toHaveBeenCalled();
   });
 });

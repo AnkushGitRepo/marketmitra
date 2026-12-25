@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isHosted } from '@/lib/deployment-mode';
 import { getCandles } from '@/lib/dashboard/yahooCandles';
 import { isMarketOpen, isTimeframe, pollIntervalMs } from '@/lib/chart/timeframes';
+import { isListedSymbol } from '@/lib/security/listedSymbol';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ tick
   const last = lastParam === null ? undefined : Number(lastParam);
   if (last !== undefined && (!Number.isInteger(last) || last < 1 || last > MAX_LAST))
     return fail('invalid_last', 400);
+
+  if (!(await isListedSymbol(symbol))) return fail('unknown_symbol', 404);
 
   try {
     const bars = await getCandles(symbol, interval, last);

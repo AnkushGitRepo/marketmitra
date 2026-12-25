@@ -43,4 +43,17 @@ describe('ndjsonResponse', () => {
     expect(finished).toBe(true);
     expect(produced).toBeLessThan(1000);
   });
+
+  it('aborts the running model calls when the reader cancels', async () => {
+    async function* gen(): AsyncGenerator<ReportEvent> {
+      yield ev(1);
+      yield ev(2);
+    }
+    const abort = new AbortController();
+    const reader = ndjsonResponse(gen(), abort).body!.getReader();
+    await reader.read();
+    expect(abort.signal.aborted).toBe(false);
+    await reader.cancel();
+    expect(abort.signal.aborted).toBe(true);
+  });
 });

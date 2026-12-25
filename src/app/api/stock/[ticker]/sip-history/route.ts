@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchStockSipHistory } from '@/lib/stock/sipHistory';
+import { isListedSymbol } from '@/lib/security/listedSymbol';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tic
   const { ticker } = await params;
   if (!TICKER.test(ticker)) return fail('invalid_ticker', 400);
   const symbol = ticker.toUpperCase();
+  if (!(await isListedSymbol(symbol))) return fail('unknown_symbol', 404);
 
   try {
     const data = await fetchStockSipHistory(symbol);

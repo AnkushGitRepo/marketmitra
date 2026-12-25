@@ -27,6 +27,7 @@ export const ERASABLE_COLLECTIONS: readonly string[] = [
   'analystMemory',
   'analystActivity',
   'analystDispatches',
+  'analystRemovals',
   'agentRuns',
   'chart_overlay_runs',
   // Notes, research and generated text

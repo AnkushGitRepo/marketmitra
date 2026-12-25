@@ -41,6 +41,7 @@ export const convictionInputSchema = z
   })
   .refine((v) => v.kind !== 'fund' || /^[1-9]\d{0,9}$/.test(v.symbol), { message: 'A fund is named by its scheme code', path: ['symbol'] })
   .refine((v) => v.kind !== 'fund' || v.maxPe == null, { message: 'A fund has no P/E level', path: ['maxPe'] })
+  .refine((v) => (v.kind ?? 'stock') !== 'stock' || /^[A-Za-z0-9&._ -]+$/.test(v.symbol), { message: 'Not a valid symbol', path: ['symbol'] })
   .refine((v) => v.kind === 'ipo' || v.symbol.length <= MAX_SYMBOL, { message: `A symbol is at most ${MAX_SYMBOL} characters`, path: ['symbol'] })
   .refine((v) => v.kind !== 'ipo' || IPO_SLUG.test(v.symbol.toLowerCase()), { message: 'An IPO is named by its slug', path: ['symbol'] })
   .refine((v) => v.kind !== 'ipo' || (v.targetPrice == null && v.maxPe == null), {

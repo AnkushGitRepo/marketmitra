@@ -1,24 +1,27 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { releaseInitiate, tryClaimInitiate } from './inFlight';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const store = vi.hoisted(() => ({ claimAnalyst: vi.fn(), releaseAnalyst: vi.fn() }));
+vi.mock('./store', () => store);
+
+const { tryClaimAnalyst } = await import('./inFlight');
 
 beforeEach(() => {
-  releaseInitiate('u1', 'ACC');
-  releaseInitiate('u1', 'tcs');
+  store.claimAnalyst.mockReset();
+  store.releaseAnalyst.mockReset().mockResolvedValue(undefined);
 });
 
-describe('initiate in-flight guard', () => {
-  it('lets the first claim through and refuses a second until it is released', () => {
-    expect(tryClaimInitiate('u1', 'acc')).toBe(true);
-    expect(tryClaimInitiate('u1', 'ACC')).toBe(false);
-    releaseInitiate('u1', 'ACC');
-    expect(tryClaimInitiate('u1', 'acc')).toBe(true);
-    releaseInitiate('u1', 'acc');
+describe('analyst claim', () => {
+  it('gives nothing when another run holds the lease', async () => {
+    store.claimAnalyst.mockResolvedValue(null);
+    expect(await tryClaimAnalyst('u1', 'ACC')).toBeNull();
   });
 
-  it('tracks two symbols independently', () => {
-    expect(tryClaimInitiate('u1', 'ACC')).toBe(true);
-    expect(tryClaimInitiate('u1', 'TCS')).toBe(true);
-    releaseInitiate('u1', 'ACC');
-    releaseInitiate('u1', 'TCS');
+  it('releases exactly the lease it took, and survives a failed release', async () => {
+    const until = new Date('2026-11-11T11:06:00Z');
+    store.claimAnalyst.mockResolvedValue(until);
+    store.releaseAnalyst.mockRejectedValue(new Error('db'));
+    const release = await tryClaimAnalyst('u1', 'ACC');
+    await expect(release!()).resolves.toBeUndefined();
+    expect(store.releaseAnalyst).toHaveBeenCalledWith('u1', 'ACC', until);
   });
 });

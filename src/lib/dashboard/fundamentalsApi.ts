@@ -8,6 +8,7 @@
 
 import { fetchYahooQuotes } from './yahooQuote';
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
+import { DataServiceUnavailableError } from './dataServiceError';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -124,20 +125,31 @@ export interface IndexQuoteOut {
 export type StatementType = 'profit_and_loss' | 'balance_sheet' | 'cash_flow' | 'ratios';
 export type PricePeriod = '1mo' | '6mo' | '1y' | '5y';
 
-export async function getJson<T>(path: string, revalidateSeconds: number): Promise<T | null> {
+/** Like `getJson`, but throws when the service cannot be asked; null then means only "not found". */
+async function getJsonOrThrow<T>(path: string, revalidateSeconds: number): Promise<T | null> {
+  let response: Response;
   try {
-    const response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, revalidateSeconds));
-    if (!response.ok) return null;
-    return (await response.json()) as T;
+    response = await fetch(`${BASE_URL}${path}`, dataServiceFetchInit(path, revalidateSeconds));
+    if (response.ok) return (await response.json()) as T;
   } catch {
-    // fundamentals-api unreachable (not running, network issue, etc.) —
-    // callers treat null as "no data available," not a crash.
-    return null;
+    throw new DataServiceUnavailableError(path);
   }
+  if (response.status === 404) return null;
+  throw new DataServiceUnavailableError(path);
+}
+
+export async function getJson<T>(path: string, revalidateSeconds: number): Promise<T | null> {
+  // fundamentals-api unreachable (not running, network issue, etc.) —
+  // callers treat null as "no data available," not a crash.
+  return getJsonOrThrow<T>(path, revalidateSeconds).catch(() => null);
 }
 
 export function getCompany(symbol: string): Promise<CompanyOut | null> {
   return getJson<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600);
+}
+
+export function getCompanyStrict(symbol: string): Promise<CompanyOut | null> {
+  return getJsonOrThrow<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600);
 }
 
 export function getRatios(symbol: string): Promise<RatioOut[] | null> {
@@ -175,6 +187,14 @@ export function getPrices(symbol: string, period: PricePeriod): Promise<PricePoi
   return getJson<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900);
 }
 
+export function getPricesStrict(symbol: string, period: PricePeriod): Promise<PricePointOut[] | null> {
+  return getJsonOrThrow<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900);
+}
+
+export function getIndicesStrict(): Promise<IndexQuoteOut[] | null> {
+  return getJsonOrThrow<IndexQuoteOut[]>('/indices', 300);
+}
+
 export function getIndices(): Promise<IndexQuoteOut[] | null> {
   return getJson<IndexQuoteOut[]>('/indices', 300);
 }
@@ -193,19 +213,19 @@ export interface QuoteOut {
 /** The fundamentals-api's own quote endpoint (NSE -> BSE, ADR 0024) —
  * `cache: 'no-store'` since the whole point is a fresh price each call; the
  * Python service already holds its own short in-process cache so this
- * doesn't hammer the upstream. Returns [] (never a fabricated price) on
+ * doesn't hammer the upstream. Returns null (never a fabricated price) on
  * failure. Kept as a private fallback behind yahoo-finance2 in getQuotes(). */
-async function fetchFundamentalsApiQuotes(symbols: string[]): Promise<QuoteOut[]> {
+async function fetchFundamentalsApiQuotes(symbols: string[]): Promise<QuoteOut[] | null> {
   if (symbols.length === 0) return [];
   try {
     const response = await fetch(
       `${BASE_URL}/quote?symbols=${encodeURIComponent(symbols.join(','))}`,
       { cache: 'no-store' }
     );
-    if (!response.ok) return [];
+    if (!response.ok) return null;
     return (await response.json()) as QuoteOut[];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -215,21 +235,26 @@ async function fetchFundamentalsApiQuotes(symbols: string[]): Promise<QuoteOut[]
  * for whatever symbols it couldn't resolve. Never a fabricated price: a
  * symbol both sources come up short on is simply absent from the result. */
 export async function getQuotes(symbols: string[]): Promise<QuoteOut[]> {
+  return (await getQuotesWithStatus(symbols)).quotes;
+}
+
+/** `getQuotes`, saying whether the fallback failed: then an absent symbol could not be checked, which is not the same as unknown. */
+export async function getQuotesWithStatus(symbols: string[]): Promise<{ quotes: QuoteOut[]; fallbackFailed: boolean }> {
   const wanted = [...new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean))];
-  if (wanted.length === 0) return [];
+  if (wanted.length === 0) return { quotes: [], fallbackFailed: false };
 
   const fromYahoo = await fetchYahooQuotes(wanted);
   const missing = wanted.filter((s) => !fromYahoo.has(s));
 
   const fromFundamentalsApi = missing.length ? await fetchFundamentalsApiQuotes(missing) : [];
-  const bySymbol = new Map(fromFundamentalsApi.map((q) => [q.symbol.toUpperCase(), q]));
+  const bySymbol = new Map((fromFundamentalsApi ?? []).map((q) => [q.symbol.toUpperCase(), q]));
 
   const result: QuoteOut[] = [];
   for (const symbol of wanted) {
     const quote = fromYahoo.get(symbol) ?? bySymbol.get(symbol);
     if (quote) result.push(quote);
   }
-  return result;
+  return { quotes: result, fallbackFailed: fromFundamentalsApi === null };
 }
 
 export interface SearchResultOut {
@@ -241,13 +266,18 @@ export interface SearchResultOut {
   is_sme?: boolean;
 }
 
-export async function searchSymbols(query: string): Promise<SearchResultOut[]> {
+export async function searchSymbolsStrict(query: string): Promise<SearchResultOut[]> {
   // No caching: search results must reflect the live query string.
+  const path = `/search?q=${encodeURIComponent(query)}`;
   try {
-    const response = await fetch(`${BASE_URL}/search?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
-    if (!response.ok) return [];
-    return (await response.json()) as SearchResultOut[];
+    const response = await fetch(`${BASE_URL}${path}`, { cache: 'no-store' });
+    if (response.ok) return (await response.json()) as SearchResultOut[];
   } catch {
-    return [];
+    /* reported below */
   }
+  throw new DataServiceUnavailableError(path);
+}
+
+export async function searchSymbols(query: string): Promise<SearchResultOut[]> {
+  return searchSymbolsStrict(query).catch(() => []);
 }

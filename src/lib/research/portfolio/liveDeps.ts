@@ -1,6 +1,7 @@
 import { generateInsightText } from '@/lib/ai/generate';
 import type { AiConfig } from '@/lib/ai/providers';
 import { generateWithSearch } from '@/lib/ai/research/generateWithSearch';
+import { liveWebDeps } from '@/lib/ai/research/webTools';
 import { getEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
 import { getPrices } from '@/lib/dashboard/fundamentalsApi';
 import { runScreenerPage } from '@/lib/dashboard/screener';
@@ -27,7 +28,7 @@ export const livePortfolioGetters = (userId: string): PortfolioGetters => ({
 });
 
 /** The portfolio report's model calls and retrieval, for one user and key. Neither ever throws. */
-export function livePortfolioDeps(config: AiConfig, userId: string): PortfolioRunDeps {
+export function livePortfolioDeps(config: AiConfig, userId: string, signal?: AbortSignal): PortfolioRunDeps {
   return {
     now: () => new Date(),
     retrieve: async (query) => {
@@ -39,10 +40,10 @@ export function livePortfolioDeps(config: AiConfig, userId: string): PortfolioRu
     },
     generate: async (task: PortfolioTask): Promise<TaskOutcome> => {
       if (task.search) {
-        const run = await generateWithSearch(config, task.system, task.prompt, { budget: task.search, maxOutputTokens: MAX_OUTPUT_TOKENS, maxSteps: MAX_STEPS });
+        const run = await generateWithSearch(config, task.system, task.prompt, { budget: task.search, maxOutputTokens: MAX_OUTPUT_TOKENS, maxSteps: MAX_STEPS, webDeps: liveWebDeps(userId), abortSignal: signal });
         return run.ok ? { ok: true, text: run.text, model: run.model, searched: run.searched, sources: run.sources } : { ok: false, error: run.error };
       }
-      const run = await generateInsightText(config, task.system, task.prompt, { maxOutputTokens: MAX_OUTPUT_TOKENS });
+      const run = await generateInsightText(config, task.system, task.prompt, { maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal });
       return run.ok ? { ok: true, text: run.text, model: run.model, searched: [], sources: [] } : { ok: false, error: run.error };
     },
   };

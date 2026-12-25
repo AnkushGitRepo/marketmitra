@@ -5,7 +5,7 @@ import { realDeps } from '@/lib/analysts/deps';
 import { breachEvidence } from '@/lib/analysts/evidence';
 import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { initiate } from '@/lib/analysts/engine';
-import { releaseInitiate, tryClaimInitiate } from '@/lib/analysts/inFlight';
+import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { applyMemoryAction } from '@/lib/analysts/memory';
 import { deleteAnalyst, getAnalyst, getMemory, listJournal, saveMemory, setStatus, updateCriterion } from '@/lib/analysts/store';
 import { getCurrentUserId } from '@/lib/currentUserId';
@@ -111,11 +111,15 @@ async function handlePOST(request: Request, { params }: Ctx) {
   const analyst = await getAnalyst(userId, symbol);
   if (!analyst) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });
   if (analyst.dossier) return NextResponse.json({ success: false, error: 'This analyst already has its dossier.' }, { status: 409 });
-  if (!tryClaimInitiate(userId, analyst.symbol)) {
+  const release = await tryClaimAnalyst(userId, analyst.symbol);
+  if (!release) {
     return NextResponse.json({ success: false, error: 'This analyst is already being built.' }, { status: 409 });
   }
   try {
-    const result = await initiate(analyst, realDeps());
+    // Read again under the claim: a run that finished a moment ago must not be paid for a second time.
+    const fresh = await getAnalyst(userId, symbol);
+    if (!fresh || fresh.dossier) return NextResponse.json({ success: false, error: 'This analyst already has its dossier.' }, { status: 409 });
+    const result = await initiate(fresh, realDeps());
     if (result === 'initiated') return NextResponse.json({ success: true, data: { symbol: analyst.symbol, result } });
     if (result === 'deferred') return NextResponse.json({ success: false, error: "Today's AI budget for analysts is used up. It resets tomorrow." }, { status: 409 });
     if (result === 'needs_key') return NextResponse.json({ success: false, error: 'no_ai_key' }, { status: 400 });
@@ -124,7 +128,7 @@ async function handlePOST(request: Request, { params }: Ctx) {
   } catch {
     return NextResponse.json({ success: false, error: 'Could not build the dossier. Try again.' }, { status: 500 });
   } finally {
-    releaseInitiate(userId, analyst.symbol);
+    await release();
   }
 }
 
