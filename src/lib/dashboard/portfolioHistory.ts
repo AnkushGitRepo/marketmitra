@@ -1,3 +1,4 @@
+import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
 import { getPrices, type PricePeriod } from './fundamentalsApi';
 import { slicePricesByPeriod } from './pricePeriods';
 import { buildPortfolioSeries, type HeldPosition } from './portfolioSeries';
@@ -19,7 +20,7 @@ export async function getPortfolioValueHistories(
     const empty = (): RangeSeries => ({ v: [], l: [] });
     return { '1mo': empty(), '6mo': empty(), '1y': empty(), '5y': empty() };
   }
-  const fiveYear = await Promise.all(positions.map((p) => getPrices(p.symbol, '5y')));
+  const fiveYear = await mapWithConcurrency(positions, DATA_SERVICE_CONCURRENCY, (p) => getPrices(p.symbol, '5y'));
   return Object.fromEntries(
     ALL_PERIODS.map((period) => [
       period,

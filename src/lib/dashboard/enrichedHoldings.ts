@@ -1,4 +1,5 @@
 import { listHoldings, type Holding } from '@/lib/holdings';
+import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
 import { getCompany, getQuotes } from './fundamentalsApi';
 
 export interface EnrichedHolding extends Holding {
@@ -26,7 +27,7 @@ export async function loadEnrichedHoldings(userId: string): Promise<EnrichedHold
   }
 
   const [companies, quotes] = await Promise.all([
-    Promise.all(holdings.map((h) => getCompany(h.symbol))),
+    mapWithConcurrency(holdings, DATA_SERVICE_CONCURRENCY, (h) => getCompany(h.symbol)),
     getQuotes(holdings.map((h) => h.symbol)),
   ]);
   const quoteBySymbol = new Map(quotes.map((q) => [q.symbol.toUpperCase(), q]));
