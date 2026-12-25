@@ -36,8 +36,14 @@ export function IpoCategoryOdds({ view }: IpoCategoryOddsProps) {
         {view.qib !== null && <>QIB demand {view.qib}. </>}
         {view.bestChance !== null && <>Of the two draw categories, {view.bestChance} has the better chance. </>}
         {view.asOf !== null && <>Figures as of {view.asOf} IST. </>}
-        Estimates from the subscription multiple, which counts shares bid, not applicants; retail and small NII are allotted by draw, big NII
-        in proportion to the bid. Not a promise, not investment advice.
+        {view.oddsAvailable ? (
+          <>
+            Estimates from the subscription multiple, which counts shares bid, not applicants; retail and small NII are allotted by draw, big NII
+            in proportion to the bid. Not a promise, not investment advice.
+          </>
+        ) : (
+          <>Application sizes and odds are not estimated for SME issues, whose application rules differ. Check the offer document.</>
+        )}
       </p>
     </section>
   );

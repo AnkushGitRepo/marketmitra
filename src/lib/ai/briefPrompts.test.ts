@@ -137,7 +137,7 @@ describe('ipoFacts / buildIpoBriefPrompt', () => {
 
 describe('ipoCategoryFacts / category demand in the IPO prompt (#285)', () => {
   const base = { name: 'Acme Ltd', category: 'sme', status: 'open', price: 245, ipo_size_cr: 120, lot_size: 600, subscription_times: 11.98, gmp: 65, gmp_pct: 26.5, open_date: '2026-11-19', close_date: '2026-11-23', listing_date: '2026-11-27', anchor: true } as unknown as Ipo;
-  const withCats = { ...base, sub_qib: 0, sub_nii: 20, sub_snii: 13.23, sub_bnii: 23.39, sub_retail: 15.42 } as Ipo;
+  const withCats = { ...base, category: 'mainboard', sub_qib: 0, sub_nii: 20, sub_snii: 13.23, sub_bnii: 23.39, sub_retail: 15.42 } as Ipo;
 
   it('is absent without a category figure, so the prompt says nothing instead of inventing', () => {
     expect(ipoCategoryFacts(base)).toBeNull();
@@ -156,6 +156,12 @@ describe('ipoCategoryFacts / category demand in the IPO prompt (#285)', () => {
   });
   it('leaves an unknown category as not available', () => {
     expect(ipoCategoryFacts({ ...withCats, sub_snii: null, sub_bnii: null } as Ipo)).toContain('small NII not available (not available');
+  });
+  it('gives an SME issue its multiples but no odds or application sizes', () => {
+    const f = ipoCategoryFacts({ ...withCats, category: 'sme' } as Ipo)!;
+    expect(f).toContain('retail 15.42x');
+    expect(f).not.toMatch(/chance|allotted \(|smallest application/);
+    expect(f).toContain('not estimated for SME issues');
   });
   it('is in the built prompt', () => {
     expect(buildIpoBriefPrompt(withCats, [])).toMatch(/CATEGORY DEMAND/);

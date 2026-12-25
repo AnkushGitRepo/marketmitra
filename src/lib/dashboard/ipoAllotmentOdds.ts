@@ -5,6 +5,8 @@
 // SEBI's categories for a mainboard issue: retail (individuals bidding up to ₹2 lakh), small NII (sNII, above ₹2 lakh to ₹10 lakh) and
 // big NII (bNII, above ₹10 lakh); the non-institutional part is split one third / two thirds between sNII and bNII.
 //
+// SME issues have their own minimum application and category rules, so none of this applies to them (hasOddsModel).
+//
 // How the estimate works (a simplification, stated so it is not mistaken for more):
 //   - Retail and sNII: when oversubscribed, shares go by a draw of lots, so an applicant's chance of getting one allotment is about
 //     1 / subscription (the multiple counts shares bid, so applicants who bid for several lots make the real chance a little better).
@@ -31,7 +33,12 @@ export interface ApplicationSize {
   minInvestment: number;
 }
 
-export type ApplicationSizes = Record<OddsCategory, ApplicationSize>;
+export interface ApplicationSizes {
+  /** Null when one lot already costs more than the retail limit, so there is no retail application to make. */
+  retail: ApplicationSize | null;
+  snii: ApplicationSize;
+  bnii: ApplicationSize;
+}
 
 export interface CategoryOdds {
   /** `chance`: probability of one allotment (a draw). `share`: fraction of the bid allotted (proportionate). Both are 0 to 1. */
@@ -50,17 +57,20 @@ export interface AllotmentOdds {
   bestChance: 'retail' | 'snii' | null;
 }
 
+/** True when the mainboard categories and limits above apply to the issue. */
+export const hasOddsModel = (category: 'mainboard' | 'sme'): boolean => category !== 'sme';
+
 /** The smallest and largest application in each category, in lots, from the issue price and lot size. Null when either is missing. */
 export function applicationSizes(ipo: { price: number | null; lotSize: number | null }): ApplicationSizes | null {
   const { price, lotSize } = ipo;
   if (price === null || lotSize === null || !(price > 0) || !(lotSize > 0)) return null;
   const lot = price * lotSize;
   const size = (minLots: number, maxLots: number | null): ApplicationSize => ({ minLots, maxLots, minInvestment: minLots * lot });
-  const retailMax = Math.max(1, Math.floor(RETAIL_LIMIT / lot));
+  const retailMax = Math.floor(RETAIL_LIMIT / lot);
   const sniiMin = Math.floor(RETAIL_LIMIT / lot) + 1;
   const sniiMax = Math.floor(SNII_LIMIT / lot);
   return {
-    retail: size(1, retailMax),
+    retail: retailMax >= 1 ? size(1, retailMax) : null,
     snii: size(sniiMin, Math.max(sniiMin, sniiMax)),
     bnii: size(Math.max(sniiMin, sniiMax) + 1, null),
   };
@@ -70,8 +80,11 @@ const usable = (n: number | null): n is number => n !== null && Number.isFinite(
 const oneOver = (n: number): number => Math.min(1, 1 / n);
 
 export function allotmentOdds(sub: CategorySubscription, sizes: ApplicationSizes | null): AllotmentOdds {
-  const make = (category: OddsCategory, subscription: number | null, kind: CategoryOdds['kind']): CategoryOdds | null =>
-    usable(subscription) ? { kind, value: oneOver(subscription), minLots: sizes?.[category].minLots ?? null, minInvestment: sizes?.[category].minInvestment ?? null } : null;
+  const make = (category: OddsCategory, subscription: number | null, kind: CategoryOdds['kind']): CategoryOdds | null => {
+    // Unknown sizes still give odds; a category nobody can apply in does not.
+    if (!usable(subscription) || (sizes !== null && sizes[category] === null)) return null;
+    return { kind, value: oneOver(subscription), minLots: sizes?.[category]?.minLots ?? null, minInvestment: sizes?.[category]?.minInvestment ?? null };
+  };
 
   const retail = make('retail', sub.retail, 'chance');
   const snii = make('snii', sub.snii, 'chance');

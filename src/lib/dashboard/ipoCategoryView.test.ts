@@ -49,6 +49,22 @@ describe('ipoCategoryView', () => {
     expect(v.rows[0]).toMatchObject({ subscribed: '15.42x', minApplication: '—', odds: '≈ 1 in 15.4 (6%)' });
   });
 
+  it('gives no sizes or odds for an SME issue, whose application rules differ', () => {
+    const v = ipoCategoryView(ipo({ category: 'sme' }))!;
+    expect(v.rows.map((r) => [r.subscribed, r.minApplication, r.odds])).toEqual([
+      ['15.42x', '—', '—'],
+      ['13.23x', '—', '—'],
+      ['23.39x', '—', '—'],
+    ]);
+    expect(v.bestChance).toBeNull();
+    expect(v.oddsAvailable).toBe(false);
+  });
+
+  it('says under 1% rather than 0% for a very small chance', () => {
+    const v = ipoCategoryView(ipo({ sub_retail: 450 }))!;
+    expect(v.rows[0].odds).toBe('≈ 1 in 450.0 (<1%)');
+  });
+
   it('formats the as-of time in IST', () => {
     expect(ipoCategoryView(ipo())!.asOf).toMatch(/^20 Nov, 17:56$/);
     expect(ipoCategoryView(ipo({ sub_as_of: null }))!.asOf).toBeNull();

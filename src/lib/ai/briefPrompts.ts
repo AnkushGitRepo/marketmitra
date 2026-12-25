@@ -2,7 +2,7 @@
 // the pages already hold, so the model writes from numbers instead of inventing them.
 
 import type { Alert } from '@/lib/alerts/types';
-import { allotmentOdds, applicationSizes } from '@/lib/dashboard/ipoAllotmentOdds';
+import { allotmentOdds, applicationSizes, hasOddsModel } from '@/lib/dashboard/ipoAllotmentOdds';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { Breadth, SectorMove } from '@/lib/markets/marketPulse';
@@ -175,9 +175,11 @@ export function hasEnoughIpoData(ipo: Pick<Ipo, 'price' | 'ipo_size_cr'>): boole
 export function ipoCategoryFacts(ipo: Ipo): string | null {
   const sub = { retail: ipo.sub_retail ?? null, snii: ipo.sub_snii ?? null, bnii: ipo.sub_bnii ?? null, qib: ipo.sub_qib ?? null };
   if (sub.retail === null && sub.snii === null && sub.bnii === null) return null;
-  const sizes = applicationSizes({ price: ipo.price, lotSize: ipo.lot_size });
-  const odds = allotmentOdds(sub, sizes);
   const x = (n: number | null) => (n === null ? NA : `${n.toFixed(2)}x`);
+  if (!hasOddsModel(ipo.category)) {
+    return `CATEGORY DEMAND (latest bidding day): QIB ${x(sub.qib)}; NII ${x(ipo.sub_nii ?? null)}; retail ${x(sub.retail)}; small NII ${x(sub.snii)}; big NII ${x(sub.bnii)}. Allotment odds and application sizes are not estimated for SME issues; do not state any.`;
+  }
+  const odds = allotmentOdds(sub, applicationSizes({ price: ipo.price, lotSize: ipo.lot_size }));
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const rupee = (n: number | null) => (n === null ? '' : `, smallest application ₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`);
   const chance = (key: 'retail' | 'snii') => {
