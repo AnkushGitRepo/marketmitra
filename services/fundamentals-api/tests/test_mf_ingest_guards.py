@@ -188,3 +188,29 @@ async def test_an_na_nav_keeps_the_stored_nav_instead_of_wiping_it():
 def test_an_absurd_nav_is_refused_at_the_boundary():
     with pytest.raises(ValidationError):
         SchemeIn(**{**_scheme(100001, date.today()), "latest_nav": 1e13})
+
+
+class _TerWriteSession:
+    """One active scheme to match; records the compiled factsheet statements."""
+
+    def __init__(self):
+        self.statements: list[str] = []
+
+    async def execute(self, statement):
+        from sqlalchemy.dialects import postgresql
+
+        self.statements.append(str(statement.compile(dialect=postgresql.dialect())))
+        return _Result(rows=[(100001, "Alpha Fund", "House", "direct", "growth", None)])
+
+    async def commit(self):
+        return None
+
+
+@pytest.mark.asyncio
+async def test_ter_without_a_file_date_keeps_the_stored_date_only_for_an_unchanged_ratio():
+    rows = [TerRow(name="Alpha Fund", regular=None, direct=0.5)] * mf_ingest.MIN_TER_ROWS
+    session = _TerWriteSession()
+    out = await mf_ingest.ingest_ter(session, rows, None)
+    assert out["as_of"] is None
+    upsert = next(s for s in session.statements if "INSERT INTO mf_factsheet" in s)
+    assert "as_of = CASE WHEN (mf_factsheet.expense_ratio = excluded.expense_ratio) THEN mf_factsheet.as_of" in upsert

@@ -277,8 +277,8 @@ class TerRowIn(BaseModel):
 
 class TerIngestIn(BaseModel):
     rows: list[TerRowIn] = Field(max_length=MAX_TER_ROWS)
-    # When the community tracker last updated its file; shown beside the figure.
-    as_of: date
+    # When the community tracker last updated its file; shown beside the figure. Null when it could not be read.
+    as_of: date | None
 
 
 @router.post("/ingest/ter")
