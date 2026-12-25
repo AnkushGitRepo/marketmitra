@@ -270,7 +270,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
                 Clear
               </button>
             )}
-            <button onClick={onClose} className={styles.closeButton} type="button" aria-label="Close">
+            <button data-touch="grow" onClick={onClose} className={styles.closeButton} type="button" aria-label="Close">
               ×
             </button>
           </div>
@@ -346,6 +346,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
             style={{ display: 'none' }}
           />
           <button
+            data-touch="grow"
             onClick={() => fileInputRef.current?.click()}
             disabled={importReading}
             className={styles.attachButton}
@@ -365,7 +366,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
             placeholder={section === 'stock' ? 'Ask about these fundamentals' : 'Ask Mitra about your portfolio'}
             className={styles.composerInput}
           />
-          <button onClick={() => send(draft)} disabled={busy} className={styles.sendButton} type="button" aria-label="Send">
+          <button data-touch="grow" onClick={() => send(draft)} disabled={busy} className={styles.sendButton} type="button" aria-label="Send">
             ↑
           </button>
         </div>

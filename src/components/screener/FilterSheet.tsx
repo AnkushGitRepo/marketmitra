@@ -47,7 +47,7 @@ export function FilterSheet({ open, draft, facets, industries, total, loading, e
         <button type="button" className={styles.clear} onClick={onClear}>
           Clear all
         </button>
-        <button type="button" className={styles.close} aria-label="Close filters" onClick={onClose}>
+        <button data-touch="grow" type="button" className={styles.close} aria-label="Close filters" onClick={onClose}>
           <span aria-hidden="true">✕</span>
         </button>
       </header>

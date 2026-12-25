@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReportChapter } from '@/lib/research/report/chapters';
 import type { ExportMeta } from '@/lib/research/report/export/meta';
 import { EXPORT_FORMATS, exportReport, type ExportFormat } from './exportReport';
 import styles from './ExportMenu.module.css';
+import { useMenu } from '@/components/common/useMenu';
 
 interface ExportMenuProps {
   readonly chapters: readonly ReportChapter[];
@@ -18,21 +19,9 @@ export function ExportMenu({ chapters, meta }: ExportMenuProps) {
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
-  const ref = useRef<HTMLDivElement>(null);
   const disabled = meta === null;
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  const { rootRef, triggerRef, menuRef, close, onTriggerKeyDown, onMenuKeyDown } = useMenu({ open, onOpen: () => setOpen(true), onClose: () => setOpen(false) });
 
   const choose = async (format: ExportFormat) => {
     if (!meta) return;
@@ -40,7 +29,7 @@ export function ExportMenu({ chapters, meta }: ExportMenuProps) {
     setError(null);
     try {
       await exportReport(format, chapters, meta);
-      setOpen(false);
+      close();
     } catch {
       setError('Could not create that file. Try another format.');
     } finally {
@@ -49,8 +38,10 @@ export function ExportMenu({ chapters, meta }: ExportMenuProps) {
   };
 
   return (
-    <div className={styles.wrap} ref={ref} data-print-hide>
+    <div className={styles.wrap} ref={rootRef} data-print-hide>
       <button
+        ref={triggerRef}
+        onKeyDown={onTriggerKeyDown}
         type="button"
         className={styles.button}
         aria-haspopup="menu"
@@ -63,7 +54,7 @@ export function ExportMenu({ chapters, meta }: ExportMenuProps) {
         Export report <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div id={id} role="menu" className={styles.menu}>
+        <div ref={menuRef} onKeyDown={onMenuKeyDown} id={id} role="menu" className={styles.menu}>
           {EXPORT_FORMATS.map((f) => (
             <button key={f.id} type="button" role="menuitem" className={styles.item} disabled={busy !== null} onClick={() => choose(f.id)}>
               <span>{busy === f.id ? 'Preparing…' : f.label}</span>

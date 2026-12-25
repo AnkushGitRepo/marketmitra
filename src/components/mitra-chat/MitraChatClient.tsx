@@ -226,6 +226,7 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             {railOpen ? 'Close' : 'History'}
           </button>
           <button
+            data-touch="grow"
             type="button"
             className={styles.collapseBtn}
             onClick={() => setRailCollapsed(!railCollapsed)}

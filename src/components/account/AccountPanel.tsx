@@ -144,6 +144,7 @@ function PanelView({ hosted, status, loadError, send }: AccountPanelProps & Retu
         open={dialog === 'now'}
         title={deleteNow.title}
         confirmLabel={deleteNow.button}
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={() => void run({ action: 'delete_now', confirm: 'DELETE' })}
         onCancel={() => setDialog(null)}

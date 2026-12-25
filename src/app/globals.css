@@ -35,3 +35,49 @@ button {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/*
+ * Touch targets (design kit §8.1, §11): 44px on a coarse pointer. `:where` keeps this below any module rule.
+ * A fixed-size button also needs `data-touch`: "grow" enlarges it, "halo" keeps its look and widens only the
+ * hit area ("halo-y" upwards and downwards only, for controls sitting side by side). Switches get the halo already.
+ */
+@media (pointer: coarse) {
+  :where(button, select, [role='tab'], input:not([type='checkbox'], [type='radio'], [type='range'])) {
+    min-height: 44px;
+  }
+
+  [data-touch='grow'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  :where([data-touch^='halo'], [role='switch']) {
+    position: relative;
+    min-height: 0;
+  }
+
+  [data-touch^='halo']::before,
+  [role='switch']::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  [data-touch='halo-y']::before {
+    width: 100%;
+  }
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

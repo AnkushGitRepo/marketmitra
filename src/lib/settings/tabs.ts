@@ -42,14 +42,3 @@ export function resolveTab({ query, hash }: { readonly query?: string | null; re
   if (isTab(anchor)) return anchor;
   return LEGACY_ANCHORS[anchor] ?? DEFAULT_TAB;
 }
-
-/** The next tab for an arrow-key press (wrapping), or null for any other key. Home and End jump to the ends. */
-export function tabAfterKey(current: SettingsTab, key: string): SettingsTab | null {
-  const ids = SETTINGS_TABS.map((t) => t.id);
-  const i = ids.indexOf(current);
-  if (key === 'ArrowRight') return ids[(i + 1) % ids.length];
-  if (key === 'ArrowLeft') return ids[(i - 1 + ids.length) % ids.length];
-  if (key === 'Home') return ids[0];
-  if (key === 'End') return ids[ids.length - 1];
-  return null;
-}

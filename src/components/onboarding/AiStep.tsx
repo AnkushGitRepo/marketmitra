@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useState } from 'react';
 import { ProviderLogo } from '@/components/ai/ProviderLogo';
 import { ModelPicker } from '@/components/settings/ModelPicker';
@@ -232,6 +233,7 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiS
                       </span>
                     ) : (
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.iconButton}
                         aria-label={`Remove ${k.label}`}
@@ -257,7 +259,7 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiS
             void saveAndTest();
           }}
         >
-          <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider">
+          <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider" onKeyDown={onRovingKeys}>
             {AI_PROVIDER_IDS.map((p) => {
               const selected = provider === p;
               return (
@@ -266,6 +268,7 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiS
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  tabIndex={selected ? 0 : -1}
                   className={`${styles.providerPill} ${selected ? styles.providerPillActive : ''}`}
                   onClick={() => {
                     // Model IDs differ per provider, so clear any typed model selection when switching providers.

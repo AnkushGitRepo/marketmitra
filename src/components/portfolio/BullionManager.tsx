@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
 import { savingStatus } from '@/lib/ui/savingStatus';
 import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
@@ -145,13 +146,14 @@ export function BullionManager({ summary, assumptions }: BullionManagerProps) {
         <button type="submit" className={cash.primary} disabled={working}>Add</button>
       </form>
       {error ? <p className={cash.error} role="alert">{error}</p> : null}
-      {savingLabel && !error ? <p className={cash.status} role="status">{savingLabel}</p> : null}
+      <LiveStatus className={cash.status}>{error ? null : savingLabel}</LiveStatus>
 
       <ConfirmDialog
         open={removing !== null}
         title={removing ? `Remove ${removing.label}?` : 'Remove?'}
         message="This entry is removed from your metals. Nothing else is affected."
         confirmLabel="Remove"
+        busyLabel="Removing…"
         busy={working}
         onConfirm={() => void (removing && run(() => send(`/api/bullion/${removing.entry.id}`, 'DELETE')).then(() => setRemoving(null)))}
         onCancel={() => setRemoving(null)}

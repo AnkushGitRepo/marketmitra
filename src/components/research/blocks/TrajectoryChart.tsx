@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useState } from 'react';
 import type { TrajectoryChartBlock } from '@/lib/research/blocks';
 import { formatNumber } from '@/lib/research/formatters';
@@ -30,9 +31,9 @@ export function TrajectoryChart({ block }: { readonly block: TrajectoryChartBloc
     <figure className={styles.trajectory}>
       <div className={styles.trajectoryHead}>
         <figcaption className={styles.chartTitle}>{block.title} <span className={styles.chartUnit}>{view.unit}</span></figcaption>
-        <div className={styles.trajectoryTabs} role="tablist" aria-label="Metric">
+        <div className={styles.trajectoryTabs} role="tablist" aria-label="Metric" onKeyDown={onRovingKeys}>
           {block.views.map((v) => (
-            <button key={v.key} type="button" role="tab" aria-selected={v.key === view.key} className={styles.trajectoryTab} data-active={v.key === view.key} onClick={() => setViewKey(v.key)}>
+            <button key={v.key} type="button" role="tab" aria-selected={v.key === view.key} tabIndex={v.key === view.key ? 0 : -1} className={styles.trajectoryTab} data-active={v.key === view.key} onClick={() => setViewKey(v.key)}>
               {v.label}
             </button>
           ))}

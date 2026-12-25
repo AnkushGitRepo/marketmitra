@@ -149,7 +149,7 @@ export function FundsToolbar({
           {chips.map((chip) => (
             <span key={`${chip.keys.join('+')}:${chip.label}`} className={styles.chip}>
               {chip.label}
-              <button type="button" className={styles.chipX} aria-label={`Remove filter ${chip.label}`} onClick={() => onRemoveChip(chip)}>
+              <button data-touch="halo" type="button" className={styles.chipX} aria-label={`Remove filter ${chip.label}`} onClick={() => onRemoveChip(chip)}>
                 ×
               </button>
             </span>

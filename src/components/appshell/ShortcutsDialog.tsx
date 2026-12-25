@@ -81,7 +81,7 @@ export function ShortcutsDialog({ open, isMac, shortcuts = DEFAULT_BINDINGS, onC
         <h2 id="shortcuts-dialog-title" className={styles.title}>
           Keyboard shortcuts
         </h2>
-        <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
+        <button data-touch="grow" type="button" className={styles.close} onClick={onClose} aria-label="Close">
           ×
         </button>
       </div>

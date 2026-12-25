@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useMenu } from '@/components/common/useMenu';
 import { ProviderLogo, type ProviderLogoKind } from '@/components/ai/ProviderLogo';
 import type { AvailableModelOption, AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import styles from './ModelSelectorPill.module.css';
@@ -27,23 +28,7 @@ function findSelectedOption(
 /** Compact composer model selector pill defaulting to Auto routing with per-provider model overrides. */
 export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSelectorPillProps) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const { rootRef, triggerRef, menuRef, close, onTriggerKeyDown, onMenuKeyDown } = useMenu({ open, onOpen: () => setOpen(true), onClose: () => setOpen(false) });
 
   const selected = findSelectedOption(value, groups);
   const isAuto = !selected;
@@ -51,8 +36,10 @@ export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSe
   const pillText = selected ? selected.label : 'Auto';
 
   return (
-    <div ref={root} className={styles.root}>
+    <div ref={rootRef} className={styles.root}>
       <button
+        ref={triggerRef}
+        onKeyDown={onTriggerKeyDown}
         type="button"
         className={styles.pill}
         disabled={disabled}
@@ -68,7 +55,7 @@ export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSe
       </button>
 
       {open && (
-        <div className={styles.popover} role="listbox" aria-label="Select AI model or Auto router">
+        <div ref={menuRef} onKeyDown={onMenuKeyDown} className={styles.popover} role="listbox" aria-label="Select AI model or Auto router">
           <button
             type="button"
             role="option"
@@ -76,7 +63,7 @@ export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSe
             className={`${styles.autoBtn} ${isAuto ? styles.selected : ''}`}
             onClick={() => {
               onChange('auto');
-              setOpen(false);
+              close();
             }}
           >
             <ProviderLogo provider="auto" size={16} />
@@ -110,7 +97,7 @@ export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSe
                     className={`${styles.optionBtn} ${chosen ? styles.selected : ''}`}
                     onClick={() => {
                       onChange(m.selectionId);
-                      setOpen(false);
+                      close();
                     }}
                   >
                     <ProviderLogo provider={m.provider} size={15} />

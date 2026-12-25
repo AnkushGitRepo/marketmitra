@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useEffect, useMemo, useState } from 'react';
 import { mcpUrl } from '@/lib/api-docs/mcpClients';
 import type { McpToolDoc } from '@/lib/api-docs/mcpTools';
@@ -61,13 +62,14 @@ export function ApiExplorerClient({ spec, tools }: ApiExplorerClientProps) {
         </button>
       </div>
 
-      <div className={styles.topTabs} role="tablist" aria-label="Reference sections">
+      <div className={styles.topTabs} role="tablist" aria-label="Reference sections" onKeyDown={onRovingKeys}>
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
             className={`${styles.topTab} ${tab === t.id ? styles.topTabActive : ''}`}
             onClick={() => setTab(t.id)}
           >

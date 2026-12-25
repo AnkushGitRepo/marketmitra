@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { savingStatus } from '@/lib/ui/savingStatus';
@@ -121,12 +122,13 @@ export function CashManager({ entries, includeCash, onIncludeCash }: CashManager
         <button type="submit" className={styles.primary} disabled={working}>Add</button>
       </form>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
-      {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
+      <LiveStatus className={styles.status}>{error ? null : savingLabel}</LiveStatus>
       <ConfirmDialog
         open={removing !== null}
         title="Remove this cash entry?"
         message={`“${removing?.label ?? ''}” will be removed from your cash total. This cannot be undone.`}
         confirmLabel="Remove entry"
+        busyLabel="Removing…"
         busy={busy}
         onConfirm={() => void confirmRemove()}
         onCancel={() => setRemoving(null)}

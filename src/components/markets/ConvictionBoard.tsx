@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
 import Link from 'next/link';
 import { savingStatus } from '@/lib/ui/savingStatus';
@@ -131,7 +132,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, note
         <button className={styles.primary} type="submit" disabled={working || !symbol.trim()}>Add</button>
       </form>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
-      {savingLabel && !error ? <p className={styles.status} role="status">{savingLabel}</p> : null}
+      <LiveStatus className={styles.status}>{error ? null : savingLabel}</LiveStatus>
 
       {rows.length === 0 ? (
         <p className={styles.empty}>Nothing on the board yet. Add a stock you are researching.</p>

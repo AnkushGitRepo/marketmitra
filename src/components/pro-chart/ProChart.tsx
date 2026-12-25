@@ -536,6 +536,7 @@ export function ProChart({
         <div className={styles.topbarEnd}>
           {onAlert ? (
             <button
+              data-touch="grow"
               type="button"
               className={`${styles.topBtn} ${styles.iconBtn}`}
               aria-label="Set price alert"
@@ -555,6 +556,7 @@ export function ProChart({
             </Link>
           )}
           <button
+            data-touch="grow"
             type="button"
             className={`${styles.topBtn} ${styles.iconBtn}`}
             aria-pressed={expanded}

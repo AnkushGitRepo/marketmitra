@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, useCallback } from 'react';
 import { describeDrawing, type Drawing } from '@/lib/chart/drawings';
 import type { OverlayItem } from '@/lib/chart/overlayItems';
 import { ChartTip } from './ChartTip';
 import { useMenuPlacement } from './useMenuPlacement';
 import styles from './ProChart.module.css';
+import { useDismiss } from '@/components/common/useDismiss';
 
 function EyeIcon({ off }: { off: boolean }) {
   return (
@@ -54,26 +55,16 @@ export function DrawingsMenu({
   const rootRef = useRef<HTMLDivElement>(null);
   useMenuPlacement(open, rootRef);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss({ open, onClose: close, rootRef, triggerRef });
 
   return (
     <div ref={rootRef} className={styles.menuWrap}>
       <button
+        ref={triggerRef}
         type="button"
         className={`${styles.topBtn} ${open ? styles.topBtnActive : ''}`}
-        aria-haspopup="true"
         aria-expanded={open}
         aria-label="Drawings"
         onClick={() => setOpen((o) => !o)}
@@ -89,7 +80,7 @@ export function DrawingsMenu({
         <ChartTip label="Drawings" hint="Hide or remove what is on this chart" />
       </button>
       {open && (
-        <div className={styles.menu} role="menu">
+        <div className={styles.menu}>
           {drawings.length === 0 && aiItems.length === 0 && (
             <p className={styles.menuGroup}>Nothing drawn yet. Pick a tool on the left.</p>
           )}
@@ -107,6 +98,7 @@ export function DrawingsMenu({
                     <span className={styles.menuHint}>{detail}</span>
                     <span className={styles.drawingActions}>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`${d.hidden ? 'Show' : 'Hide'} ${name}`}
@@ -117,6 +109,7 @@ export function DrawingsMenu({
                         <EyeIcon off={Boolean(d.hidden)} />
                       </button>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`Remove ${name}`}
@@ -148,6 +141,7 @@ export function DrawingsMenu({
                     <span className={styles.menuHint}>{item.detail}</span>
                     <span className={styles.drawingActions}>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`${hidden ? 'Show' : 'Hide'} AI ${item.name}`}
@@ -158,6 +152,7 @@ export function DrawingsMenu({
                         <EyeIcon off={hidden} />
                       </button>
                       <button
+                        data-touch="grow"
                         type="button"
                         className={styles.drawingRemove}
                         aria-label={`Remove AI ${item.name}`}

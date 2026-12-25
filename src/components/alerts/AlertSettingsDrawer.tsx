@@ -32,7 +32,7 @@ export function AlertSettingsDrawer({ open, onClose, children }: { readonly open
         <h2 id="alert-settings-title" className={styles.title}>
           Alert settings
         </h2>
-        <button type="button" className={styles.close} onClick={onClose} aria-label="Close alert settings">
+        <button data-touch="grow" type="button" className={styles.close} onClick={onClose} aria-label="Close alert settings">
           <span aria-hidden="true">✕</span>
         </button>
       </header>

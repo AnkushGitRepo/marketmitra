@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, useCallback } from 'react';
 import {
   PARAM_SPECS,
   resolveParams,
@@ -12,6 +12,7 @@ import { INDICATORS, type IndicatorId } from './constants';
 import { ChartTip } from './ChartTip';
 import { useMenuPlacement } from './useMenuPlacement';
 import styles from './ProChart.module.css';
+import { useDismiss } from '@/components/common/useDismiss';
 
 interface IndicatorMenuProps {
   active: IndicatorId[];
@@ -57,28 +58,18 @@ export function IndicatorMenu({ active, params, onToggle, onParams }: IndicatorM
   const rootRef = useRef<HTMLDivElement>(null);
   useMenuPlacement(open, rootRef);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss({ open, onClose: close, rootRef, triggerRef });
 
   const groups = ['Overlays', 'Panes'] as const;
 
   return (
     <div ref={rootRef} className={styles.menuWrap}>
       <button
+        ref={triggerRef}
         type="button"
         className={`${styles.topBtn} ${open ? styles.topBtnActive : ''}`}
-        aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
@@ -96,7 +87,7 @@ export function IndicatorMenu({ active, params, onToggle, onParams }: IndicatorM
         <ChartTip label="Indicators" hint="Add them and change their settings" />
       </button>
       {open && (
-        <div className={`${styles.menu} ${styles.menuCompact}`} role="menu">
+        <div className={`${styles.menu} ${styles.menuCompact}`}>
           {groups.map((g) => (
             <div key={g}>
               <p className={styles.menuGroup}>
@@ -126,6 +117,7 @@ export function IndicatorMenu({ active, params, onToggle, onParams }: IndicatorM
                       </label>
                       {specs && (
                         <button
+                          data-touch="grow"
                           type="button"
                           className={`${styles.gearBtn} ${editing === i.id ? styles.topBtnActive : ''}`}
                           aria-label={`${i.label} settings`}

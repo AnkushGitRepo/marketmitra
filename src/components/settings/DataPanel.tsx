@@ -110,6 +110,7 @@ export function DataPanel({ hosted }: { readonly hosted: boolean }) {
         open={pending !== null}
         title={pending ? ACTIONS[pending].title : ''}
         confirmLabel={pending ? ACTIONS[pending].button : 'Delete'}
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={() => pending && void run(pending)}
         onCancel={() => setPending(null)}

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useMask } from '@/lib/dashboard/MaskContext';
@@ -192,11 +193,8 @@ export function PreferencesPanel({ prefs, onPrefs, error, saved }: PreferencesPa
         <p className={`${rowStyles.status} ${rowStyles.error}`} role="alert">
           {error}
         </p>
-      ) : saved ? (
-        <p className={rowStyles.status} role="status">
-          Saved
-        </p>
       ) : null}
+      <LiveStatus className={rowStyles.status}>{!error && saved ? 'Saved' : null}</LiveStatus>
     </div>
   );
 }

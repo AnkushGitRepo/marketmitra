@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { BOARD_LABELS, type ScreenerBoard } from '@/lib/dashboard/screenerSchema';
 import styles from './BoardTabs.module.css';
 
@@ -21,11 +22,11 @@ function countFor(board: ScreenerBoard, counts: BoardTabsProps['counts']): numbe
 /** The listing-board choice (All / Main board / SME) as one visible control, not a dropdown inside the filters. */
 export function BoardTabs({ value, onChange, counts }: BoardTabsProps) {
   return (
-    <div className={styles.group} role="radiogroup" aria-label="Listing board">
+    <div className={styles.group} role="radiogroup" aria-label="Listing board" onKeyDown={onRovingKeys}>
       {TAB_ORDER.map((board) => {
         const count = countFor(board, counts);
         return (
-          <button key={board} type="button" role="radio" aria-checked={value === board} className={styles.tab} onClick={() => onChange(board)}>
+          <button key={board} type="button" role="radio" aria-checked={value === board} tabIndex={value === board ? 0 : -1} className={styles.tab} onClick={() => onChange(board)}>
             {BOARD_LABELS[board]}
             {count !== null && count > 0 && <span className={styles.count}>{count.toLocaleString('en-IN')}</span>}
           </button>

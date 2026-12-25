@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveStatus } from '@/components/common/LiveStatus';
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -279,6 +281,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
 
                   <div className={styles.keyControls}>
                     <button
+                      data-touch="grow"
                       type="button"
                       className={styles.iconBtn}
                       onClick={() => void movePriority(index, -1)}
@@ -289,6 +292,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                       ↑
                     </button>
                     <button
+                      data-touch="grow"
                       type="button"
                       className={styles.iconBtn}
                       onClick={() => void movePriority(index, 1)}
@@ -331,11 +335,9 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                   </div>
                 </div>
 
-                {test.kind === 'ok' && (
-                  <p className={`${styles.testNote} ${styles.testOk}`} role="status">
-                    ✓ Connection successful · {test.latencyMs} ms
-                  </p>
-                )}
+                <LiveStatus className={`${styles.testNote} ${styles.testOk}`}>
+                  {test.kind === 'ok' ? `✓ Connection successful · ${test.latencyMs} ms` : null}
+                </LiveStatus>
                 {test.kind === 'fail' && (
                   <p className={`${styles.testNote} ${styles.testFail}`} role="alert">
                     ✕ {test.text}
@@ -397,7 +399,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
         <div className={panelStyles.form}>
           <div className={panelStyles.field}>
             <span className={panelStyles.label}>Choose provider</span>
-            <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider">
+            <div className={styles.providerGrid} role="radiogroup" aria-label="AI provider" onKeyDown={onRovingKeys}>
               {AI_PROVIDER_IDS.map((p) => {
                 const selected = p === provider;
                 return (
@@ -406,6 +408,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={selected ? 0 : -1}
                     className={`${styles.providerOption} ${selected ? styles.providerSelected : ''}`}
                     onClick={() => {
                       setProvider(p);
@@ -484,6 +487,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
         title={confirmRemove ? `Remove "${confirmRemove.label}"?` : 'Remove AI key?'}
         message="This removes the stored credential from your vault. Other saved keys remain active."
         confirmLabel="Remove key"
+        busyLabel="Removing…"
         busy={confirmRemove ? busy === `delete:${confirmRemove.id}` : false}
         onConfirm={() => confirmRemove && void removeKey(confirmRemove.id)}
         onCancel={() => setConfirmRemove(null)}

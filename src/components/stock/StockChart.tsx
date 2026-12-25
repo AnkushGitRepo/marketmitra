@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
 import { ChartErrorBoundary } from '@/components/pro-chart/ChartErrorBoundary';
@@ -83,9 +84,9 @@ function AreaChart({ symbol, bars, onOpenFull }: { symbol: string; bars: readonl
   return (
     <section className={styles.card} aria-label={`${symbol} price chart`}>
       <div className={styles.head}>
-        <div className={styles.tabs} role="tablist" aria-label="Chart range">
+        <div className={styles.tabs} role="tablist" aria-label="Chart range" onKeyDown={onRovingKeys}>
           {MOBILE_RANGES.map((r) => (
-            <button key={r} type="button" role="tab" aria-selected={r === range} className={`${styles.tab} ${r === range ? styles.tabActive : ''}`} onClick={() => setRange(r)}>
+            <button key={r} type="button" role="tab" aria-selected={r === range} tabIndex={r === range ? 0 : -1} className={`${styles.tab} ${r === range ? styles.tabActive : ''}`} onClick={() => setRange(r)}>
               {r}
             </button>
           ))}

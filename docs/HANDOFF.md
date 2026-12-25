@@ -25,25 +25,26 @@ advisor policy, duplicate holdings, error screens and delete confirmations, rese
 limits, data-source time limits and parallel loading, dead code. **Merged, not deployed; none of it checked in a
 browser or against a real database.** **Before deploying:** the data service needs redeploying (#769); a rollback past
 ADR 0118 cannot read secrets saved after it.
+**Third wave (2026-12-25, #778 to #782), approved by the maintainer:** old multi-agent system removed (ADR 0122), tokens
+read-only and allow-listed (ADR 0119), deletion re-verified (ADR 0121), complete data export (ADR 0123), shared
+menu/tab/status behaviour and 44px touch targets. **The floating AI widget stays (maintainer decision).**
+**After deploying:** check a Google-only account can re-verify before deleting; check the UI on a phone (touch targets
+make toolbars taller); `/status` should show three cron sources; write-scope tokens now only read.
 **In progress:** nothing. The untracked `agent-bootstrap/` is never committed.
 
 **What the review found wrong with the project:** old features were left beside their replacements; shared building
 blocks (response helpers, dialogs, tabs, menus, formatters) were copied instead; speed was never measured; many Mongo
 collections have no index in code; few component or end-to-end tests and no error tracker.
 
-**Still to do** (`gh issue list --state open --limit 100`; many are now partly done, so read the merged PRs first):
-1. **Needs the maintainer (do not guess):** personal-access-token policy (#665, #721, #726, #753, #758); re-sign-in and
-   emails on account deletion (#738); confirmation card for Mitra alert writes (#753); fail closed when the limiter is
-   down (#670); whether research may send holdings in search queries, and a research concurrency cap (#744); the
-   Advisor pledge gate, which currently makes no stock eligible (#758); removing the old `/api/agents` system (about
-   2,000 lines, no button, but in `openapi.json`), the floating AI widget and the wishlists alias; source terms
-   (#690, #697, #702, #708). ADR 0119 is free for the token decision.
+**Still to do** (`gh issue list --state open --limit 100`; many are partly done, so read the merged PRs first):
+1. **Needs the maintainer:** per-token rate limit shape (#665); deletion emails and Clerk webhook (#738); confirmation
+   card for Mitra alert writes (#753); fail closed when the limiter is down (#670); holdings in research search queries
+   and a concurrency cap (#744); the Advisor pledge gate, which makes no stock eligible (#758); wishlists alias; source
+   terms (#690, #697, #702, #708).
 2. **Needs a production data migration (maintainer runs it):** one holding per symbol (#677), unique settings indexes
    (#721), one singleton alert (#657 note), missing indexes generally.
-3. **Buildable without decisions:** export coverage (#739), shared tabs/menu/drawer components, touch targets and the
-   other design passes, batch data-service endpoints and streaming for speed, component tests and docs drift.
-   Unused chat prompts still tested in `prompts.test.ts` (`CHAT_SYSTEM*`, `MITRA_WORKSPACE_SYSTEM`): move the safety
-   checks to the live prompt, then delete them.
+3. **Buildable without decisions:** drawer focus traps and remaining design passes, batch data-service endpoints and
+   streaming for speed, component tests, docs drift in wiki pages not re-audited.
 
 **How a follow-up is done (Phase 2 loop):** pick the issue (it already exists, never create a duplicate; read it and
 its comments) → `git checkout -b fix/<issue#>-slug` from an updated `main` (`feat/` or `chore/` as fits) → read the

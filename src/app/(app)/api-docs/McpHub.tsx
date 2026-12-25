@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useEffect, useMemo, useState } from 'react';
 import { buildMcpClients, buildToolCallBody, type McpClientId } from '@/lib/api-docs/mcpClients';
 import type { McpToolDoc } from '@/lib/api-docs/mcpTools';
@@ -70,13 +71,14 @@ export function McpHub({ url, tools }: McpHubProps) {
         <p className={styles.mcpText}>
           {tools.length} tools, all read-only public market data. No key, fair-use rate limited. Add it to your AI client:
         </p>
-        <div className={styles.codeTabs} role="tablist" aria-label="MCP client">
+        <div className={styles.codeTabs} role="tablist" aria-label="MCP client" onKeyDown={onRovingKeys}>
           {clients.map((c) => (
             <button
               key={c.id}
               type="button"
               role="tab"
               aria-selected={c.id === clientId}
+              tabIndex={c.id === clientId ? 0 : -1}
               className={`${styles.codeTab} ${c.id === clientId ? styles.codeTabActive : ''}`}
               onClick={() => setClientId(c.id)}
             >

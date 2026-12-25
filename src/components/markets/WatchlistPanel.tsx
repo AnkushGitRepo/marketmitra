@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import { searchSymbolsClient } from '@/lib/search/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -180,13 +181,14 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
         )}
       </div>
 
-      <div className={styles.tabs} role="tablist" aria-label="Your watchlists">
+      <div className={styles.tabs} role="tablist" aria-label="Your watchlists" onKeyDown={onRovingKeys}>
         {lists.map((w) => (
           <button
             key={w.id}
             type="button"
             role="tab"
             aria-selected={w.id === active?.id}
+            tabIndex={w.id === active?.id ? 0 : -1}
             className={`${styles.tab} ${w.id === active?.id ? styles.tabActive : ''}`}
             onClick={() => setActiveId(w.id)}
             onDoubleClick={w.managed ? undefined : () => openDialog({ mode: 'rename', target: { id: w.id, name: w.name } })}
@@ -285,6 +287,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
         title="Delete Watchlist?"
         message={`“${active?.name ?? ''}” and its ${active?.symbols.length ?? 0} symbols will be removed. This cannot be undone.`}
         confirmLabel="Delete Watchlist"
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={() => void deleteActive()}
         onCancel={() => setConfirmDelete(false)}

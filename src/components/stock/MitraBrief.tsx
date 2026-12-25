@@ -1,5 +1,6 @@
 'use client';
 
+import { onRovingKeys } from '@/components/common/rovingKeys';
 import Link from 'next/link';
 import { useState } from 'react';
 import { UNRESTRICTED_DISCLAIMER, type PromptMode } from '@/lib/ai/promptMode';
@@ -170,13 +171,14 @@ export function MitraBrief({ symbol, hasKey, mode, initial, signals }: MitraBrie
             </div>
           ) : (
             <>
-              <div className={styles.tabs} role="tablist" aria-label="Brief sections">
+              <div className={styles.tabs} role="tablist" aria-label="Brief sections" onKeyDown={onRovingKeys}>
                 {BRIEF_TABS.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     role="tab"
                     aria-selected={tab === t.id}
+                    tabIndex={tab === t.id ? 0 : -1}
                     className={styles.tab}
                     onClick={() => setTab(t.id)}
                   >

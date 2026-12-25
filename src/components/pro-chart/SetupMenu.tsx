@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, useCallback } from 'react';
 import {
   BUILT_IN_SETUPS,
   MAX_CUSTOM_SETUPS,
@@ -12,6 +12,7 @@ import type { IndicatorId } from './constants';
 import { ChartTip } from './ChartTip';
 import { useMenuPlacement } from './useMenuPlacement';
 import styles from './ProChart.module.css';
+import { useDismiss } from '@/components/common/useDismiss';
 
 interface SetupMenuProps {
   active: IndicatorId[];
@@ -29,19 +30,9 @@ export function SetupMenu({ active, params, custom, onApply, onSave, onDelete }:
   const rootRef = useRef<HTMLDivElement>(null);
   useMenuPlacement(open, rootRef);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss({ open, onClose: close, rootRef, triggerRef });
 
   const current = matchingSetupId([...BUILT_IN_SETUPS, ...custom], active, params);
   const canSave = name.trim().length > 0 && active.length > 0;
@@ -73,6 +64,7 @@ export function SetupMenu({ active, params, custom, onApply, onSave, onDelete }:
         {removable && (
           <span className={styles.drawingActions}>
             <button
+              data-touch="grow"
               type="button"
               className={styles.drawingRemove}
               aria-label={`Delete the setup ${s.name}`}
@@ -90,9 +82,9 @@ export function SetupMenu({ active, params, custom, onApply, onSave, onDelete }:
   return (
     <div ref={rootRef} className={styles.menuWrap}>
       <button
+        ref={triggerRef}
         type="button"
         className={`${styles.topBtn} ${open ? styles.topBtnActive : ''}`}
-        aria-haspopup="true"
         aria-expanded={open}
         aria-label="Setups"
         onClick={() => setOpen((o) => !o)}
@@ -106,7 +98,7 @@ export function SetupMenu({ active, params, custom, onApply, onSave, onDelete }:
         <ChartTip label="Setups" hint="One-click indicator sets, or save your own" />
       </button>
       {open && (
-        <div className={`${styles.menu} ${styles.menuCompact}`} role="menu">
+        <div className={`${styles.menu} ${styles.menuCompact}`}>
           <div className={`${styles.runOptions} ${styles.runOptionsTop}`}>
             <label className={styles.runOption}>
               <span>Save what is on the chart now</span>

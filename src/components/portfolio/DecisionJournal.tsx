@@ -165,6 +165,7 @@ export function EntryItem({ entry, nowPrice }: { readonly entry: JournalSnapshot
         title="Delete this journal entry?"
         message="It is removed for good. Your holding is not affected."
         confirmLabel="Delete entry"
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={remove}
         onCancel={() => setConfirmDelete(false)}

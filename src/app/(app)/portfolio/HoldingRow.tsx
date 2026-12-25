@@ -231,6 +231,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
           title={`Remove ${holding.symbol}?`}
           message="The holding is removed from your portfolio. Your decision journal keeps its history."
           confirmLabel="Remove holding"
+          busyLabel="Removing…"
           busy={busy}
           onConfirm={remove}
           onCancel={() => { setConfirmRemove(false); setRemoveReason(''); setSalePrice(''); }}

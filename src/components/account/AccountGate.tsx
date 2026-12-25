@@ -72,6 +72,7 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
         open={confirmDelete}
         title={COPY.now.title}
         confirmLabel={COPY.now.button}
+        busyLabel="Deleting…"
         busy={busy}
         onConfirm={() => void run({ action: 'delete_now', confirm: 'DELETE' })}
         onCancel={() => setConfirmDelete(false)}
