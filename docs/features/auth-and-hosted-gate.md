@@ -319,6 +319,8 @@ Other rules:
 
 Response: `403 { success: false, error: 'Cross-site request blocked' }`.
 
+In self-host mode `proxy.ts` first refuses a `Host` it does not know (`security/hostGuard.ts`, [ADR 0117](../decisions/0117-self-host-host-allow-list.md)), because this comparison cannot see DNS rebinding.
+
 ### 5.5 Cron authorisation
 
 `authorizeCron` in `src/lib/security/cronAuth.ts`. The bearer must equal `CRON_SECRET` (constant-time comparison through `bearerMatches` in `src/lib/security/secrets.ts`). If the secret is unset, the answer is `503`. There is no development bypass. Ten route files use it.
@@ -512,7 +514,7 @@ Reviewed 2026-12-24 by five read-only reviewers (code, security, design, senior 
 | 3 | Same default-allow for `/api/mitra/*`, `/api/ai/chat`, `/api/notifications` (security) | Yes, but openapi documents them as token-reachable | New issue (a product decision, needs ADR 0053 amendment) | [#665](https://github.com/AnkushGitRepo/marketmitra/issues/665) |
 | 4 | API auth is by convention; a new route that forgets the guard is public (code, senior dev) | Yes; today every route is guarded | **Fixed**: a test walks all route files (`apiGuard.test.ts`). Shared `requireUser` helper and auth-failure logging go to #671 | commit e8a02b3 |
 | 5 | Six cron routes have their own `authorize()` open outside production (senior dev) | Yes | New issue | [#666](https://github.com/AnkushGitRepo/marketmitra/issues/666) |
-| 6 | Self-host never validates Host, so DNS rebinding can read a local install (security) | Yes | New issue (LAN use needs a design) | [#667](https://github.com/AnkushGitRepo/marketmitra/issues/667) |
+| 6 | Self-host never validates Host, so DNS rebinding can read a local install (security) | Yes | Fixed in the follow-up (ADR 0117) | [#667](https://github.com/AnkushGitRepo/marketmitra/issues/667) |
 | 7 | Repeated user and token lookups, uncached lifecycle read, serial layout reads, proxy double work (optimizer, senior dev) | Yes | **Fixed**: layout reads in parallel, token index ensured on lookup. Rest to a new issue | commit e8a02b3, [#668](https://github.com/AnkushGitRepo/marketmitra/issues/668) |
 | 8 | `proxy.ts` has no behavioural test; three route lists can drift (code, senior dev) | Yes | New issue | [#669](https://github.com/AnkushGitRepo/marketmitra/issues/669) |
 | 9 | Rate limiter fails open silently; trusts spoofable IP headers (code, security, senior dev) | Yes | **Fixed**: logs once per process. Header trust and status page to a new issue | commit e8a02b3, [#670](https://github.com/AnkushGitRepo/marketmitra/issues/670) |

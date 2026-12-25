@@ -2,6 +2,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { isHosted } from '@/lib/deployment-mode';
 import { isCrossSiteWrite } from '@/lib/security/csrf';
+import { isAllowedSelfHostName } from '@/lib/security/hostGuard';
 import { checkPatRequest } from '@/lib/tokens/pat';
 import { checkRateLimit, rateLimitResponse, rateLimitHeaders } from '@/lib/rateLimit';
 
@@ -80,6 +81,19 @@ function patDecision(req: NextRequest) {
 }
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  // DNS rebinding (ADR 0117): a self-hosted install has no login, so it only answers to names it knows.
+  // Vercel routes by domain itself.
+  if (!isHosted() && !process.env.VERCEL && !isAllowedSelfHostName(req.headers.get('host'), process.env)) {
+    return NextResponse.json(
+      {
+        success: false,
+        data: null,
+        error: 'Unrecognised Host. Add this hostname to SELF_HOST_ALLOWED_HOSTS and restart MarketMitra.',
+      },
+      { status: 403 }
+    );
+  }
+
   // CSRF: refuse state-changing API calls a browser makes from another site.
   // (MCP is anonymous and meant to be callable from any client, so it's exempt.)
   if (
