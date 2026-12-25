@@ -2,6 +2,7 @@ import { agoLabel } from '@/lib/analysts/format';
 import { menuActions, type RosterAnalyst } from '@/lib/analysts/desk';
 import { CardMenu } from './CardMenu';
 import styles from './QuietTable.module.css';
+import { formatInrUpTo2 } from '@/lib/format/money';
 
 interface QuietTableProps {
   readonly analysts: readonly RosterAnalyst[];
@@ -12,8 +13,6 @@ interface QuietTableProps {
   readonly onSetStatus: (symbol: string, status: 'active' | 'paused') => void;
   readonly onRemove: (symbol: string) => void;
 }
-
-const formatPrice = (n: number): string => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 /** Holdings with nothing material today, one dense row each. Every analyst stays one click away. */
 export function QuietTable({ analysts, now, busy, onRead, onChat, onSetStatus, onRemove }: QuietTableProps) {
@@ -50,7 +49,7 @@ export function QuietTable({ analysts, now, busy, onRead, onChat, onSetStatus, o
                   {a.source === 'watcher' && <span className={styles.tag}>Watcher</span>}
                 </th>
                 <td className={styles.num}>{a.weightPct === null ? '–' : `${a.weightPct}%`}</td>
-                <td className={styles.num}>{a.quote ? formatPrice(a.quote.price) : '–'}</td>
+                <td className={styles.num}>{a.quote ? formatInrUpTo2(a.quote.price) : '–'}</td>
                 <td className={`${styles.num} ${change === null ? '' : change >= 0 ? styles.up : styles.down}`}>{change === null ? '–' : `${change >= 0 ? '+' : ''}${change.toFixed(2)}%`}</td>
                 <td className={styles.muted}>{agoLabel(a.lastCheckedAt, now)}</td>
                 <td className={styles.actions}>

@@ -1,9 +1,8 @@
-# Production dependencies for the Vercel-deployed function only.
+# Production dependencies for the deployed service (the Cloud Run image, ADR 0060).
 #
 # This is a deliberately trimmed subset of pyproject.toml's dependencies —
 # see docs/decisions/0013-fundamentals-api-vercel-hosting.md. Excluded on
 # purpose because nothing on the live request path imports them:
-#   - polars (declared, never actually imported anywhere)
 #   - camelot-py / opencv-python-headless (PDF *table* extraction — only
 #     app/ingestion/pdf_financials.py uses them, and app/main.py never
 #     imports that module; camelot also needs a system Ghostscript)
@@ -26,7 +25,7 @@
 # [fetchers] extra nor curl_cffi is needed here at all.
 #
 # Local dev / tests still use pyproject.toml's full dependency set via
-# `pip install -e ".[dev]"` — this file only affects what Vercel installs.
+# `pip install -e ".[dev]"` — this file only affects what is deployed.
 
 fastapi>=0.115
 uvicorn[standard]>=0.32
@@ -46,7 +45,7 @@ lxml>=5.3
 pdfplumber>=0.11
 # Phase 10 retrieval embeddings, served from POST /embed (ADR 0020). Pulls
 # onnxruntime (CPU) + tokenizers; the ~64 MB quantised bge-small model is
-# downloaded to fastembed_cache_dir (/tmp on Vercel) on first use.
+# baked into the Cloud Run image (see Dockerfile).
 fastembed>=0.10.0
 
 # Security floors for transitive dependencies (pip-audit, 2026-11): these are

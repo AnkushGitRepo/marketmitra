@@ -8,6 +8,7 @@ import type { ChartPoint } from '@/lib/chart/drawings';
 import { spreadTags } from '@/lib/chart/tagLayout';
 import type { ChartHandle } from './ChartCanvas';
 import styles from './ProChart.module.css';
+import { formatUpTo2 } from '@/lib/format/money';
 
 interface Tag {
   key: string;
@@ -28,7 +29,6 @@ interface AiOverlayProps {
   compare?: CompareSetup[];
 }
 
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 /** Gap between the last candle and the start of the setup box. */
 const BOX_GAP_PX = 6;
@@ -119,7 +119,7 @@ export function AiOverlay({
     wants.push({
       key: level.label,
       y,
-      text: `${level.label} ₹${fmt(level.price)}`,
+      text: `${level.label} ₹${formatUpTo2(level.price)}`,
       className: level.kind === 'support' ? styles.aiTagSupport : styles.aiTagResistance,
     });
   }
@@ -203,9 +203,9 @@ export function AiOverlay({
             {corner(
               entry,
               [
-                `ENTRY ₹${fmt(t.entry)}${t.entryType === 'now' ? '' : ' limit'}`,
-                `ENTRY ₹${fmt(t.entry)}`,
-                `₹${fmt(t.entry)}`,
+                `ENTRY ₹${formatUpTo2(t.entry)}${t.entryType === 'now' ? '' : ' limit'}`,
+                `ENTRY ₹${formatUpTo2(t.entry)}`,
+                `₹${formatUpTo2(t.entry)}`,
               ],
               styles.aiTagEntry,
               true,
@@ -213,18 +213,18 @@ export function AiOverlay({
             {corner(
               target,
               [
-                `TARGET ₹${fmt(t.target)} (${signed(t.targetPct)})`,
-                `TARGET ₹${fmt(t.target)}`,
-                `₹${fmt(t.target)}`,
+                `TARGET ₹${formatUpTo2(t.target)} (${signed(t.targetPct)})`,
+                `TARGET ₹${formatUpTo2(t.target)}`,
+                `₹${formatUpTo2(t.target)}`,
               ],
               styles.aiTagSupport,
             )}
             {corner(
               stop,
               [
-                `STOP ₹${fmt(t.stop)} (${signed(t.stopPct)})`,
-                `STOP ₹${fmt(t.stop)}`,
-                `₹${fmt(t.stop)}`,
+                `STOP ₹${formatUpTo2(t.stop)} (${signed(t.stopPct)})`,
+                `STOP ₹${formatUpTo2(t.stop)}`,
+                `₹${formatUpTo2(t.stop)}`,
               ],
               styles.aiTagResistance,
             )}

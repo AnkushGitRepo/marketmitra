@@ -1,4 +1,5 @@
 import type { InvestmentPolicy } from '../policy/schema';
+import { formatInrExact } from '@/lib/format/money';
 
 // Deterministic monthly allocation (Phase 1: index core + cash only; the
 // satellite sleeve is parked until the quality screen supplies names).
@@ -78,8 +79,6 @@ function monthsBetween(fromIso: string, toIso: string): number {
   return (ty - fy) * 12 + (tm - fm);
 }
 
-const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-
 export function computeMonthlyPlan(input: PlanInput): MonthlyPlan {
   const { policy, asOf } = input;
   const month = asOf.slice(0, 7);
@@ -105,8 +104,8 @@ export function computeMonthlyPlan(input: PlanInput): MonthlyPlan {
 
   const sourceRule =
     trancheAmount > 0
-      ? `Monthly contribution ${inr(monthly)} + lump-sum tranche ${tranchesDone + 1} of ${policy.trancheMonths} (${inr(trancheAmount)})`
-      : `Monthly contribution ${inr(monthly)}`;
+      ? `Monthly contribution ${formatInrExact(monthly)} + lump-sum tranche ${tranchesDone + 1} of ${policy.trancheMonths} (${formatInrExact(trancheAmount)})`
+      : `Monthly contribution ${formatInrExact(monthly)}`;
 
   // 2. Rebalance check (only when sleeve values are known).
   const snap = input.portfolio ?? null;

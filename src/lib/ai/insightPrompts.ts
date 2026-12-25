@@ -8,8 +8,9 @@ import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import type { GroundingPassage } from '@/lib/rag/insightContext';
+import { formatInrExact } from '@/lib/format/money';
 
-const money = (n: number | null | undefined) => (n == null ? '—' : `₹${n.toLocaleString('en-IN')}`);
+const money = (n: number | null | undefined) => (n == null ? '—' : formatInrExact(n));
 
 /** Render retrieval grounding (Phase 10 / ADR 0020) as a prompt block, or
  *  '' when there is none. Kept here so the hashed input and the prompt

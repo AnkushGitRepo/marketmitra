@@ -48,7 +48,7 @@ un-blocked PDF host.
 - **Database:** MongoDB Atlas via native driver, cached connection helper at `src/lib/mongodb.ts` with a 5 s `serverSelectionTimeoutMS` so an unreachable cluster fails fast ([ADR 0007](./decisions/0007-mongodb-native-driver.md)). `services/fundamentals-api/` uses Postgres (Neon) — a per-service exception ([ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md))
 - **Data-service cache:** every call from the app to `fundamentals-api` is cached by Next with a per-call `revalidate` and carries cache tags (`fundamentals`, `fundamentals:<SYMBOL>`, `ipos`, `news`, `funds`, `screener`, `sip`, `indices`) from `src/lib/cache/dataCache.ts`; `POST /api/system/revalidate` expires them on demand ([ADR 0096](./decisions/0096-on-demand-data-cache-clearing.md)). No CDN sits in front of `/api/stock/*`.
 - **Account lifecycle:** a user can deactivate, schedule deletion (30 days) or delete now from Settings > Data & Privacy ([ADR 0097](./decisions/0097-account-deactivation-and-deletion.md)); a paused user's jobs and tokens stop and the app shows a gate page, and a daily job erases accounts past their grace period. The per-user collection list is a tested registry in `src/lib/account/erasure.ts`.
-- **Hosting:** Vercel — both projects deploy via the Vercel CLI (`vercel deploy --prod --yes`) ([ADR 0006](./decisions/0006-vercel-mongodb-atlas-deployment.md), [ADR 0013](./decisions/0013-fundamentals-api-vercel-hosting.md))
+- **Hosting:** the Next app on Vercel, deployed with the Vercel CLI ([ADR 0006](./decisions/0006-vercel-mongodb-atlas-deployment.md)); the data service on Google Cloud Run, deployed with `services/fundamentals-api/deploy-cloud-run.sh` ([ADR 0060](./decisions/0060-data-service-on-cloud-run.md))
 - **License:** MIT ([ADR 0009](./decisions/0009-mit-license.md))
 - **Deployment mode:** `NEXT_PUBLIC_DEPLOYMENT_MODE` (`hosted` | `selfhost`, defaults to `selfhost`) gates Clerk auth and the marketing-only landing sections. **Not** a billing switch — MarketMitra has no paid tier ([ADR 0010](./decisions/0010-deployment-mode-gate.md), [ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md), [ADR 0016](./decisions/0016-landing-page-no-paid-tier-reconciliation.md))
 
@@ -179,11 +179,11 @@ implemented natively with fonts swapped to Manrope / JetBrains Mono.
 
 Full detail: [archive/fundamentals-data-service.md](./archive/fundamentals-data-service.md);
 decisions in [ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md) /
-[ADR 0013](./decisions/0013-fundamentals-api-vercel-hosting.md); run/test instructions +
+[ADR 0060](./decisions/0060-data-service-on-cloud-run.md) (hosting); run/test instructions +
 plain-language coverage table in [`services/fundamentals-api/README.md`](../services/fundamentals-api/README.md).
 
 - **Stack:** FastAPI (async), PostgreSQL via SQLAlchemy async + asyncpg (Alembic), pydantic
-  v2, polars, httpx, orjson. Postgres not MongoDB — tabular data, a deliberate per-service
+  v2, httpx, orjson. Postgres not MongoDB — tabular data, a deliberate per-service
   exception.
 - **Three-tier free-data fallback chain**, tried per-field: Tier 1 `nsepython`/`bsedata` +
   XBRL/PDF parsing → Tier 2 `yfinance` → Tier 3 Scrapling against Screener.in (isolated
@@ -193,9 +193,9 @@ plain-language coverage table in [`services/fundamentals-api/README.md`](../serv
   `GET /indices` / `GET /search?q=` (~2,570 NSE equities) / `GET /quote?symbols=` (batched
   live quote) / `GET /news` / `GET /ipos` + `POST /ipos/ingest`. All in
   [`/docs/api-surface.md`](./api-surface.md).
-- **Hosted in production:** Vercel Python serverless function + Neon Postgres. Live at
-  `https://marketmitra-fundamentals-api.vercel.app`; the deployed function uses a trimmed
-  `requirements.txt` and avoids `scrapling.fetchers.Fetcher` (pulls a ~130 MB Playwright
+- **Hosted in production:** a container on Google Cloud Run (`us-east4`) + Neon Postgres
+  ([ADR 0060](./decisions/0060-data-service-on-cloud-run.md)); the image installs a trimmed
+  `requirements.txt` and the code avoids `scrapling.fetchers.Fetcher` (pulls a ~130 MB Playwright
   driver it never uses).
 - **Financial statements — Tier 1 + Tier 3** (2026-09-06): `app/ingestion/filing_discovery.py`
   finds the most recent NSE/BSE results filing (NSE `/api/corporates-financial-results`
@@ -401,7 +401,7 @@ in [`/docs/api-surface.md`](./api-surface.md). All live in production.
   fundamentals-api public endpoints (`app/rate_limit.py` + middleware). Keyed by Clerk
   `userId` else client IP, fails open, no-op when no Upstash creds (self-host). Reads
   `KV_REST_API_*` (Vercel integration) or `UPSTASH_REDIS_REST_*`. Live against an Upstash
-  store in `iad1` connected to both Vercel projects.
+  store in `iad1` shared by the app and the data service.
 - **API reference — `/api-docs`** + `public/openapi.json` (CI-checked against the route
   handlers). Docs-site layout (2026-09-29 redesign): collapsible sidebar grouped by tag,
   "Build with AI agents" card (copies a full endpoint+MCP-tool context prompt to clipboard),
@@ -473,7 +473,7 @@ unavailable.
 - **Research surface (Phase 10b)** — `POST /api/research` + `/research`: a longer
   **structured** brief (fixed markdown sections) on a company / theme / portfolio /
   comparison. Retrieval + synthesis only — no agentic loop (that's Phase 11). Ephemeral (not
-  stored). `src/lib/ai/researchPrompts.ts` (pure) + `RESEARCH_SYSTEM`; `MarkdownLite`
+  stored). `src/lib/ai/researchPrompts.ts` (pure); `MarkdownLite`
   renders the result. Degrades to structured-data-only when retrieval is empty.
 
 ## Multi-agent analysis (Phase 11)

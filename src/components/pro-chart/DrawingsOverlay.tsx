@@ -13,6 +13,7 @@ import {
 import { barTimeLabel } from '@/lib/chart/timeframes';
 import type { ChartHandle } from './ChartCanvas';
 import styles from './ProChart.module.css';
+import { formatUpTo2 } from '@/lib/format/money';
 
 interface DrawingsOverlayProps {
   handle: ChartHandle | null;
@@ -39,8 +40,7 @@ const TWO_POINT_TOOLS: readonly DrawingTool[] = [
   'fib',
   'measure',
 ];
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const signed = (n: number) => `${n >= 0 ? '+' : ''}${fmt(n)}`;
+const signed = (n: number) => `${n >= 0 ? '+' : ''}${formatUpTo2(n)}`;
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 export function DrawingsOverlay({
@@ -219,7 +219,7 @@ export function DrawingsOverlay({
             strokeDasharray="5 4"
           />
           <text x={paneWidth - 6} y={a.y - 5} textAnchor="end" className={styles.drawLabel}>
-            {fmt(d.a.price)}
+            {formatUpTo2(d.a.price)}
           </text>
         </g>
       );
@@ -304,9 +304,9 @@ export function DrawingsOverlay({
             className={styles.measureDown}
           />
           <line x1={left} x2={left + w} y1={a.y} y2={a.y} className={styles.drawLine} />
-          {tag(Math.min(a.y, b.y) + 13, `Target ${fmt(d.b.price)} (${signed(lv.targetPct)}%)`)}
-          {tag(a.y - 4, `Entry ${fmt(d.a.price)} · 1 : ${lv.riskReward} R:R`)}
-          {tag(Math.max(a.y, stopY) - 5, `Stop ${fmt(lv.stop)} (${signed(lv.stopPct)}%)`)}
+          {tag(Math.min(a.y, b.y) + 13, `Target ${formatUpTo2(d.b.price)} (${signed(lv.targetPct)}%)`)}
+          {tag(a.y - 4, `Entry ${formatUpTo2(d.a.price)} · 1 : ${lv.riskReward} R:R`)}
+          {tag(Math.max(a.y, stopY) - 5, `Stop ${formatUpTo2(lv.stop)} (${signed(lv.stopPct)}%)`)}
         </g>
       );
     }
@@ -331,7 +331,7 @@ export function DrawingsOverlay({
               <g key={lvl.ratio}>
                 <line x1={x1} x2={x2} y1={y} y2={y} className={styles.drawFib} />
                 <text x={x1 + 4} y={y - 3} className={styles.drawLabel}>
-                  {lvl.ratio} ({fmt(lvl.price)})
+                  {lvl.ratio} ({formatUpTo2(lvl.price)})
                 </text>
               </g>
             );

@@ -4,8 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { JournalEntry } from '@/lib/advisor/journal/types';
 import styles from './advisor.module.css';
-
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+import { formatInrRounded } from '@/lib/format/money';
 
 interface Review {
   entriesChecked: number;
@@ -92,17 +91,17 @@ export function JournalClient({ entries, prices }: { entries: JournalEntry[]; pr
                   <div className={styles.entryHead}>
                     <span className={styles.tag}>{e.kind === 'plan' ? 'Plan' : e.symbol}</span>
                     <strong>{e.name}</strong>
-                    <span className={styles.lineAmount}>{inr(e.amountINR)}</span>
+                    <span className={styles.lineAmount}>{formatInrRounded(e.amountINR)}</span>
                   </div>
                   <p className={styles.lineRule}>
                     {new Date(e.createdAt).toLocaleDateString('en-IN')}
-                    {e.priceAtTime !== null && <> · recorded at {inr(e.priceAtTime)}</>}
-                    {move !== null && <> · now {inr(now)} ({move >= 0 ? '+' : ''}{move.toFixed(1)}% since)</>}
+                    {e.priceAtTime !== null && <> · recorded at {formatInrRounded(e.priceAtTime)}</>}
+                    {move !== null && <> · now {formatInrRounded(now)} ({move >= 0 ? '+' : ''}{move.toFixed(1)}% since)</>}
                   </p>
                   <p className={styles.claim}>{e.thesis}</p>
                   <p className={styles.lineRule}>
                     You: <strong>{e.action}</strong>
-                    {e.action === 'modified' && e.actedAmountINR !== null && <> ({inr(e.actedAmountINR)} invested)</>}
+                    {e.action === 'modified' && e.actedAmountINR !== null && <> ({formatInrRounded(e.actedAmountINR)} invested)</>}
                     {e.killCriteria.length > 0 && <> · {e.killCriteria.length} kill criteria{e.killFired.length > 0 && <strong> · {e.killFired.length} FIRED</strong>}</>}
                   </p>
                   {e.killFired.map((f) => (

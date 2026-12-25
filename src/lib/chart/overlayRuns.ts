@@ -5,6 +5,7 @@ import type { PromptMode } from '@/lib/ai/promptMode';
 import type { ChartOverlay, TradeSetup } from './aiOverlay';
 import type { Bar } from './bars';
 import { barTimeMs, isIntradayTime, toBarTime, type Timeframe } from './timeframes';
+import { wordsAgo } from '@/lib/format/relativeTime';
 
 export interface OverlayRun {
   id: string;
@@ -37,19 +38,6 @@ export function idsToPrune(idsNewestFirst: readonly string[]): string[] {
   return idsNewestFirst.slice(MAX_RUNS_PER_VIEW);
 }
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
-
-function ago(then: Date, now: Date): string {
-  const diff = Math.max(0, now.getTime() - then.getTime());
-  if (diff < MINUTE_MS) return 'just now';
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
-  if (diff < HOUR_MS) return plural(Math.floor(diff / MINUTE_MS), 'minute');
-  if (diff < DAY_MS) return plural(Math.floor(diff / HOUR_MS), 'hour');
-  return plural(Math.floor(diff / DAY_MS), 'day');
-}
-
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 export interface RunDescription {
@@ -68,7 +56,7 @@ export function describeRun(run: OverlayRun, now: Date = new Date()): RunDescrip
     parts.push(count(run.overlay.trendlines.length, 'trendline'));
   if (run.overlay.setup) parts.push(`${run.overlay.setup.direction} setup`);
   return {
-    when: ago(new Date(run.createdAt), now),
+    when: wordsAgo(now.getTime() - new Date(run.createdAt).getTime(), 'minute'),
     summary: parts.join(' · ') || 'nothing drawn',
     price: `₹${run.lastClose.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
   };

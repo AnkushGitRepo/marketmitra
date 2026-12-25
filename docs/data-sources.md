@@ -15,7 +15,7 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 ### Retrieval embeddings — `services/fundamentals-api` `POST /embed` (fastembed / `bge-small-en-v1.5`)
 - **Type:** internal service endpoint + a bundled model dependency (NOT a third-party runtime data source)
 - **Used for:** Phase 10a retrieval (ADR 0020). The main app can't run ONNX embeddings in its Vercel serverless runtime (`onnxruntime-node` can't load `libonnxruntime.so.1`), so `src/lib/rag/embed.ts` POSTs text to the fundamentals-api's `/embed`, which embeds it with `fastembed` (`BAAI/bge-small-en-v1.5`, 384-dim, L2-normalised). Both the corpus indexer and query-time vector search go through this.
-- **Endpoint(s):** `${FUNDAMENTALS_API_URL}/embed`, server-to-server, `IPO_INGEST_TOKEN` bearer. The quantised ONNX model (~64 MB, `qdrant/bge-small-en-v1.5-onnx-q`) is downloaded from the HF hub **once per function instance** to `fastembed_cache_dir` (`/tmp` on Vercel) and reused.
+- **Endpoint(s):** `${FUNDAMENTALS_API_URL}/embed`, server-to-server, `IPO_INGEST_TOKEN` bearer. The quantised ONNX model (~64 MB, `qdrant/bge-small-en-v1.5-onnx-q`) is downloaded from the HF hub **once per function instance** to `fastembed_cache_dir` and reused; the Cloud Run image has it baked in (see the service's `Dockerfile`).
 - **Auth:** `IPO_INGEST_TOKEN` (the shared trusted-caller secret) between the two services; none for the model download.
 - **Rate limits:** the fundamentals-api's own fair-use limiter applies; `/embed` batches are capped at 64 texts.
 - **Cost:** free (Apache-2.0 model, Apache-2.0 `fastembed` + `onnxruntime`).

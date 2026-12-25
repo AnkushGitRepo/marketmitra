@@ -4,10 +4,10 @@ import { useMemo } from 'react';
 import type { Bar } from '@/lib/chart/bars';
 import { buildLineChart } from '@/lib/chart/fallback';
 import styles from './ProChart.module.css';
+import { formatUpTo2 } from '@/lib/format/money';
 
 const W = 640;
 const H = 300;
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 interface ChartFallbackProps {
   readonly symbol: string;
@@ -40,9 +40,9 @@ export function ChartFallback({ symbol, bars, reason, onRetry }: ChartFallbackPr
             <path d={chart.path} fill="none" className={up ? styles.fallbackLineUp : styles.fallbackLineDown} vectorEffect="non-scaling-stroke" />
           </svg>
           <div className={styles.fallbackScale}>
-            <span>Low ₹{fmt(chart.min)}</span>
-            <span>Last ₹{fmt(chart.last)}</span>
-            <span>High ₹{fmt(chart.max)}</span>
+            <span>Low ₹{formatUpTo2(chart.min)}</span>
+            <span>Last ₹{formatUpTo2(chart.last)}</span>
+            <span>High ₹{formatUpTo2(chart.max)}</span>
           </div>
         </>
       ) : (

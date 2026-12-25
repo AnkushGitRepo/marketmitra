@@ -15,7 +15,7 @@ flowchart LR
         N[Next.js 16<br/>App Router + API routes]
     end
 
-    subgraph Vercel2["Vercel — fundamentals-api"]
+    subgraph CloudRun["Google Cloud Run — fundamentals-api"]
         F[FastAPI data service<br/>Python]
     end
 
@@ -54,9 +54,9 @@ flowchart LR
 | Language | TypeScript | Python (FastAPI) |
 | Database | MongoDB Atlas (native driver, no ORM) | PostgreSQL via SQLAlchemy |
 | Owns | UI, user data, alerts engine, AI orchestration, MCP server | company/market data, news, IPOs, screener tables, embeddings |
-| Hosting | Vercel | Vercel (Python function) + Neon |
+| Hosting | Vercel | Google Cloud Run (container) + Neon |
 
-**Why is there a Python service at all?** The app's backend is Next.js route handlers only — that is a hard rule. The data service is the single, scoped exception ([ADR 0011](Decision-Records), [ADR 0013](Decision-Records)): the data tooling (`nsepython`, `yfinance`, `scrapling`, `fastembed`) exists only in Python. Embeddings also live here because `onnxruntime-node` cannot load on Vercel.
+**Why is there a Python service at all?** The app's backend is Next.js route handlers only — that is a hard rule. The data service is the single, scoped exception ([ADR 0011](Decision-Records), [ADR 0060](Decision-Records)): the data tooling (`nsepython`, `yfinance`, `scrapling`, `fastembed`) exists only in Python. Embeddings also live here because `onnxruntime-node` cannot load on Vercel.
 
 ## Three-tier data sourcing
 
@@ -92,6 +92,6 @@ A single `isHosted()` helper (`src/lib/deployment-mode.ts`) reads `NEXT_PUBLIC_D
 
 ## Technology choices
 
-Next.js 16 (App Router, TypeScript) · CSS Modules with design tokens, **no** Tailwind/Bootstrap · Clerk v7 (hosted only) · MongoDB native driver · FastAPI + SQLAlchemy async + Alembic · Vercel · MIT licensed. The reasons are recorded one-by-one in [Decision Records](Decision-Records).
+Next.js 16 (App Router, TypeScript) · CSS Modules with design tokens, **no** Tailwind/Bootstrap · Clerk v7 (hosted only) · MongoDB native driver · FastAPI + SQLAlchemy async + Alembic · Vercel and Google Cloud Run · MIT licensed. The reasons are recorded one-by-one in [Decision Records](Decision-Records).
 
 > Heads-up for contributors: this repo uses a Next.js version with breaking changes (for example `proxy.ts` replaces `middleware.ts`). Read the bundled docs in `node_modules/next/dist/docs/` before writing framework code — see the [Development Guide](Development-Guide).

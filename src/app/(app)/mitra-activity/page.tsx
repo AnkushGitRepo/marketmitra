@@ -2,6 +2,7 @@ import { DataUnavailable } from '@/components/common/DataUnavailable';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { listMitraActions, type MitraAction } from '@/lib/mitra/activityLog';
 import styles from './page.module.css';
+import { shortAgo } from '@/lib/format/relativeTime';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,18 +17,6 @@ const SOURCE_LABELS: Record<MitraAction['source'], string> = {
   auto_guardrail: 'default guardrail',
   mitra: 'Mitra, on its own',
 };
-
-function relativeTime(value: Date): string {
-  const secs = Math.round((Date.now() - value.getTime()) / 1000);
-  if (secs < 45) return 'just now';
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.round(hrs / 24);
-  if (days < 30) return `${days}d ago`;
-  return value.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 function DiffValue({ value }: { value: unknown }) {
   if (value === null || value === undefined) return <p className={styles.diffValue}>—</p>;
@@ -84,7 +73,7 @@ export default async function MitraActivityPage() {
                   )}
                   <span className={styles.sourceTag}>— {SOURCE_LABELS[a.source]}</span>
                 </div>
-                <span className={styles.timestamp}>{relativeTime(a.createdAt)}</span>
+                <span className={styles.timestamp}>{shortAgo(a.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               </div>
 
               <p className={styles.reason}>{a.reason}</p>

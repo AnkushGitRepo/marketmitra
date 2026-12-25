@@ -9,6 +9,7 @@ import type { NavPoint } from '@/lib/funds/types';
 import { ChartArea, ChartReveal } from './ChartMotion';
 import styles from './SipSimulator.module.css';
 import { useCountUp } from './useCountUp';
+import { formatInrRounded } from '@/lib/format/money';
 
 const WIDTH = 720;
 const HEIGHT = 280;
@@ -17,8 +18,6 @@ const PAD = 24;
 const PAD_LEFT = 104;
 /** A typed amount is applied this long after the last keystroke. */
 const CUSTOM_DEBOUNCE_MS = 250;
-
-const rupees = (n: number): string => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: number; /** The chart-mode toggle, shown at the top of the card. */ readonly leading?: ReactNode }) {
   const [series, setSeries] = useState<readonly NavPoint[] | null>(null);
@@ -92,7 +91,7 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
                   setCustom(null);
                 }}
               >
-                {rupees(a)}
+                {formatInrRounded(a)}
               </button>
             );
           })}
@@ -123,7 +122,7 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
 
       {typed.kind === 'invalid' && (
         <p id="sip-custom-hint" className={styles.hint} role="status">
-          {typed.reason} Showing {rupees(amount)} a month until then.
+          {typed.reason} Showing {formatInrRounded(amount)} a month until then.
         </p>
       )}
 
@@ -136,12 +135,12 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
       {result && chart && shown && (
         <>
           <dl className={styles.summary}>
-            <div><dt>Invested</dt><dd>{rupees(investedShown ?? result.invested)}</dd></div>
-            <div><dt>Value today</dt><dd>{rupees(valueShown ?? result.value)}</dd></div>
+            <div><dt>Invested</dt><dd>{formatInrRounded(investedShown ?? result.invested)}</dd></div>
+            <div><dt>Value today</dt><dd>{formatInrRounded(valueShown ?? result.value)}</dd></div>
             <div>
               <dt>Gain</dt>
               <dd className={returnTone(gain) === 'up' ? styles.up : returnTone(gain) === 'down' ? styles.down : ''}>
-                {gain === null ? DASH : `${(gainShown ?? gain) < 0 ? '−' : '+'}${rupees(Math.abs(gainShown ?? gain))}`}
+                {gain === null ? DASH : `${(gainShown ?? gain) < 0 ? '−' : '+'}${formatInrRounded(Math.abs(gainShown ?? gain))}`}
               </dd>
             </div>
             {result.xirr !== null && <div><dt>XIRR</dt><dd>{formatPercent(xirrShown ?? result.xirr)}</dd></div>}
@@ -151,11 +150,11 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
             className={styles.svg}
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
             role="img"
-            aria-label={`${rupees(amount)} a month for ${years} years: ${rupees(result.invested)} invested, worth ${rupees(result.value)} today`}
+            aria-label={`${formatInrRounded(amount)} a month for ${years} years: ${formatInrRounded(result.invested)} invested, worth ${formatInrRounded(result.value)} today`}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setHover(null)}
           >
-            <text className={styles.axis} x={PAD_LEFT - 8} y={PAD + 4} textAnchor="end">{rupees(chart.max)}</text>
+            <text className={styles.axis} x={PAD_LEFT - 8} y={PAD + 4} textAnchor="end">{formatInrRounded(chart.max)}</text>
             <text className={styles.axis} x={PAD_LEFT} y={HEIGHT - 6}>{formatDate(result.points[0]?.date ?? null)}</text>
             <text className={styles.axis} x={WIDTH - PAD} y={HEIGHT - 6} textAnchor="end">{formatDate(result.points[result.points.length - 1]?.date ?? null)}</text>
             <ChartReveal width={WIDTH} height={HEIGHT} replayKey={`${amount}:${years}`}>
@@ -166,7 +165,7 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
             {hover && <line className={styles.guide} x1={hover.x} x2={hover.x} y1={PAD - 10} y2={HEIGHT - PAD} />}
           </svg>
           <p className={styles.readout}>
-            {formatDate(shown.date)} · invested {rupees(shown.invested)} · worth {rupees(shown.value)}
+            {formatDate(shown.date)} · invested {formatInrRounded(shown.invested)} · worth {formatInrRounded(shown.value)}
           </p>
           <ul className={styles.legend} aria-hidden="true">
             <li><span className={styles.keyValue} /> Value</li>

@@ -15,10 +15,9 @@ import { RulesDrawer } from '@/components/advisor/RulesDrawer';
 import { StressTester } from '@/components/advisor/StressTester';
 import { DecisionTracker } from '@/components/advisor/DecisionTracker';
 import styles from '@/components/advisor/advisor.module.css';
+import { formatInrRounded } from '@/lib/format/money';
 
 export const dynamic = 'force-dynamic';
-
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 export default async function AdvisorPage({ searchParams }: { searchParams: Promise<{ profile?: string }> }) {
   const userId = await advisorPageUser();
@@ -109,7 +108,7 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
             <div>
               <section className={styles.card} aria-labelledby="drift-h">
                 <p className={styles.eyebrow}>Allocation and risk drift</p>
-                <h2 id="drift-h" className={styles.h2}>{inr(audit.totalValue)} across {holdings.length} holdings</h2>
+                <h2 id="drift-h" className={styles.h2}>{formatInrRounded(audit.totalValue)} across {holdings.length} holdings</h2>
                 <LimitBars title="Single stocks" rows={audit.stocks} />
                 <LimitBars title="Sectors" rows={audit.sectors} />
                 <p className={styles.note}>The tick is your limit. Top 3 holdings are {audit.top3Pct.toFixed(1)}% of the portfolio.{audit.unpricedCount > 0 ? ` ${audit.unpricedCount} holding(s) without a live price are left out.` : ''}</p>

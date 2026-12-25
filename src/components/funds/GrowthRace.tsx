@@ -6,6 +6,7 @@ import { formatDate, formatPercent } from '@/lib/funds/format';
 import { buildRace, buildRaceChart, RACE_BASE, RACE_WINDOWS, type RaceInput, type RaceWindowId } from '@/lib/funds/growthRace';
 import type { NavPoint } from '@/lib/funds/types';
 import styles from './GrowthRace.module.css';
+import { formatInrRounded } from '@/lib/format/money';
 
 interface GrowthRaceProps {
   readonly funds: readonly { readonly code: number; readonly name: string }[];
@@ -17,8 +18,6 @@ const PAD = 24;
 const PAD_LEFT = 104;
 /** Below this many pixels between the ₹10,000 line and the bottom of the plot, the two labels would touch. */
 const MIN_LABEL_GAP = 16;
-
-const rupees = (n: number): string => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 type Loaded = readonly NavPoint[] | 'failed';
 
@@ -102,16 +101,16 @@ export function GrowthRace({ funds }: GrowthRaceProps) {
 
       {race?.ok && chart && (
         <>
-          <svg className={styles.svg} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`₹10,000 invested on ${formatDate(race.start)}: ${race.lines.map((l) => `${l.name} became ${rupees(l.final)}`).join('; ')}`}>
+          <svg className={styles.svg} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`₹10,000 invested on ${formatDate(race.start)}: ${race.lines.map((l) => `${l.name} became ${formatInrRounded(l.final)}`).join('; ')}`}>
             {/* The top and bottom labels are dropped when they would sit on the ₹10,000 one (no fund rose, or none fell, below its start). */}
             {chart.baseY - PAD > MIN_LABEL_GAP && (
-              <text className={styles.axis} x={PAD_LEFT - 8} y={PAD + 4} textAnchor="end">{rupees(chart.max)}</text>
+              <text className={styles.axis} x={PAD_LEFT - 8} y={PAD + 4} textAnchor="end">{formatInrRounded(chart.max)}</text>
             )}
             {HEIGHT - PAD - chart.baseY > MIN_LABEL_GAP && (
-              <text className={styles.axis} x={PAD_LEFT - 8} y={HEIGHT - PAD + 4} textAnchor="end">{rupees(chart.min)}</text>
+              <text className={styles.axis} x={PAD_LEFT - 8} y={HEIGHT - PAD + 4} textAnchor="end">{formatInrRounded(chart.min)}</text>
             )}
             <line className={styles.base} x1={PAD_LEFT} x2={WIDTH - PAD} y1={chart.baseY} y2={chart.baseY} />
-            <text className={styles.axis} x={PAD_LEFT - 8} y={chart.baseY + 4} textAnchor="end">{rupees(RACE_BASE)}</text>
+            <text className={styles.axis} x={PAD_LEFT - 8} y={chart.baseY + 4} textAnchor="end">{formatInrRounded(RACE_BASE)}</text>
             <text className={styles.axis} x={PAD_LEFT} y={HEIGHT - 6}>{formatDate(race.start)}</text>
             <text className={styles.axis} x={WIDTH - PAD} y={HEIGHT - 6} textAnchor="end">{formatDate(race.end)}</text>
             {chart.paths.map((p, i) => (
@@ -125,7 +124,7 @@ export function GrowthRace({ funds }: GrowthRaceProps) {
                   <line className={`${styles.line} ${styles[`line${i % 3}`]}`} x1="0" x2="28" y1="4" y2="4" />
                 </svg>
                 <span className={styles.name}>{line.name}</span>
-                <span className={styles.final}>{rupees(line.final)}</span>
+                <span className={styles.final}>{formatInrRounded(line.final)}</span>
                 <span className={line.changePct >= 0 ? styles.up : styles.down}>{formatPercent(line.changePct)}</span>
               </li>
             ))}

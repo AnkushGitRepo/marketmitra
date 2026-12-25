@@ -1,4 +1,5 @@
 import { barTimeLabel } from './timeframes';
+import { formatInrUpTo2 } from '@/lib/format/money';
 
 /** Drawing-tool model. Drawings are stored in data space (bar time + price),
  * never pixels, so they stay put when the chart zooms, pans or resizes. */
@@ -84,15 +85,13 @@ const KIND_NAMES: Record<Drawing['kind'], string> = {
   text: 'Note',
 };
 
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-
 /** A short name and where-it-is text for listing a drawing in the chart's Drawings menu. */
 export function describeDrawing(d: Drawing): { name: string; detail: string } {
   const name = KIND_NAMES[d.kind];
   if (d.kind === 'text') return { name, detail: d.text };
   if (d.kind === 'vline') return { name, detail: barTimeLabel(d.a.time) };
-  if (d.kind === 'hline') return { name, detail: rupees(d.a.price) };
-  return { name, detail: `${rupees(d.a.price)} → ${rupees((d as { b: ChartPoint }).b.price)}` };
+  if (d.kind === 'hline') return { name, detail: formatInrUpTo2(d.a.price) };
+  return { name, detail: `${formatInrUpTo2(d.a.price)} → ${formatInrUpTo2((d as { b: ChartPoint }).b.price)}` };
 }
 
 /** A copy of the list with one drawing's hidden flag flipped. An unknown id changes nothing. */

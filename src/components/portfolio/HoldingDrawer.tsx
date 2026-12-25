@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { relativeTime } from '@/components/dashboard-charts/NewsList';
+import { newsAge } from '@/lib/format/relativeTime';
 import { ThesisCard } from '@/components/stock/ThesisCard';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { peakLabel, type PeakSincePurchase } from '@/lib/portfolio/peak';
@@ -76,7 +76,7 @@ export function HoldingDrawer({ holding, news, peak, onClose }: HoldingDrawerPro
                 <li key={n.url}>
                   <a href={safeHref(n.url)} target="_blank" rel="noopener noreferrer" className={styles.story}>{n.title}</a>
                   <span className={`${styles.tone} ${styles[`tone_${n.sentiment}`]}`}>{n.sentiment}</span>
-                  <span className={styles.muted}> {n.source} · {relativeTime(n.published_at)}</span>
+                  <span className={styles.muted}> {n.source} · {newsAge(n.published_at)}</span>
                 </li>
               ))}
             </ul>

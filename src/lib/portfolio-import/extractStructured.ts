@@ -188,11 +188,6 @@ export async function parseXlsxBuffer(buffer: Buffer): Promise<ParseOutcome> {
   return parseHoldingRows(rows);
 }
 
-export async function extractFromXlsx(buffer: Buffer): Promise<ExtractedHolding[] | null> {
-  const { holdings } = await parseXlsxBuffer(buffer);
-  return holdings.length > 0 ? holdings : null;
-}
-
 /** Picks the delimiter that appears most in the first non-empty line, so comma, semicolon and tab exports all work. */
 function detectDelimiter(text: string): string {
   const first = text.split(/\r?\n/).find((l) => l.trim() !== '') ?? '';

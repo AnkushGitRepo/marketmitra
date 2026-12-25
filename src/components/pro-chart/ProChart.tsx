@@ -58,6 +58,7 @@ import {
   type IndicatorId,
 } from './constants';
 import styles from './ProChart.module.css';
+import { formatUpTo2 } from '@/lib/format/money';
 
 interface ProChartProps {
   symbol: string;
@@ -112,7 +113,6 @@ const RANGE_LABELS: Record<RangeKey, string> = {
 /** Bands that turn a busy chart into spaghetti next to Auto-Chart's own levels; hidden while it is on. */
 const NOISY_INDICATORS: IndicatorId[] = ['bb'];
 // Short form of UNRESTRICTED_DISCLAIMER; the real constant lives in a server module that must stay out of the chart bundle.
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 /** localStorage can throw (private mode, blocked site data) — the chart must
  * render the same without it, so every access is guarded. */
@@ -586,8 +586,8 @@ export function ProChart({
                       : ai.overlay.setup.entryType === 'retest'
                         ? ' on a retest'
                         : ' at the current zone'}
-                    : Entry ₹{fmt(ai.overlay.setup.entry)} | Stop ₹{fmt(ai.overlay.setup.stop)} |
-                    Target ₹{fmt(ai.overlay.setup.target)} (1 : {ai.overlay.setup.riskReward})
+                    : Entry ₹{formatUpTo2(ai.overlay.setup.entry)} | Stop ₹{formatUpTo2(ai.overlay.setup.stop)} |
+                    Target ₹{formatUpTo2(ai.overlay.setup.target)} (1 : {ai.overlay.setup.riskReward})
                   </span>
                 </>
               ) : (
@@ -612,18 +612,18 @@ export function ProChart({
           {shown && !failure && (
             <div className={`${styles.legend} ${stateClass}`} aria-live="off">
               <span className={styles.legendKey}>O</span>
-              {fmt(shown.open)}
+              {formatUpTo2(shown.open)}
               <span className={styles.legendKey}>H</span>
-              {fmt(shown.high)}
+              {formatUpTo2(shown.high)}
               <span className={styles.legendKey}>L</span>
-              {fmt(shown.low)}
+              {formatUpTo2(shown.low)}
               <span className={styles.legendKey}>C</span>
-              {fmt(shown.close)}
+              {formatUpTo2(shown.close)}
               {change !== null && prevClose ? (
                 <span>
                   {' '}
                   {change >= 0 ? '+' : ''}
-                  {fmt(change)} ({change >= 0 ? '+' : ''}
+                  {formatUpTo2(change)} ({change >= 0 ? '+' : ''}
                   {((change / prevClose) * 100).toFixed(2)}%)
                 </span>
               ) : null}

@@ -1,6 +1,7 @@
 import { apportion } from '../allocation/core';
 import { sectorWeights, type HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits, Target } from './profiles';
+import { formatInrRounded } from '@/lib/format/money';
 
 // "Where could the next rupees go?" as policy arithmetic. It names no security
 // to act on: it shows the split the target allocation implies, how far each
@@ -47,7 +48,6 @@ export interface DeploymentInput {
 }
 
 const UNCLASSIFIED = 'Other';
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 function gapFor(kind: LimitGap['kind'], name: string, value: number, total: number, amount: number, limitPct: number): LimitGap | null {
   const beforePct = (value / total) * 100;
@@ -57,8 +57,8 @@ function gapFor(kind: LimitGap['kind'], name: string, value: number, total: numb
   const closesGap = amount >= neededINR;
   const scope = kind === 'stock' ? 'single-stock' : 'sector';
   const text = closesGap
-    ? `${name}: ${beforePct.toFixed(1)}% now, ${afterPct.toFixed(1)}% after ${inr(amount)} goes elsewhere. About ${inr(neededINR)} elsewhere reaches your ${limitPct}% ${scope} limit.`
-    : `${name}: ${beforePct.toFixed(1)}% now, ${afterPct.toFixed(1)}% after ${inr(amount)} goes elsewhere. It takes about ${inr(neededINR)} elsewhere to reach your ${limitPct}% ${scope} limit, so this amount closes part of the gap.`;
+    ? `${name}: ${beforePct.toFixed(1)}% now, ${afterPct.toFixed(1)}% after ${formatInrRounded(amount)} goes elsewhere. About ${formatInrRounded(neededINR)} elsewhere reaches your ${limitPct}% ${scope} limit.`
+    : `${name}: ${beforePct.toFixed(1)}% now, ${afterPct.toFixed(1)}% after ${formatInrRounded(amount)} goes elsewhere. It takes about ${formatInrRounded(neededINR)} elsewhere to reach your ${limitPct}% ${scope} limit, so this amount closes part of the gap.`;
   return { kind, name, beforePct, afterPct, limitPct, neededINR, closesGap, text };
 }
 

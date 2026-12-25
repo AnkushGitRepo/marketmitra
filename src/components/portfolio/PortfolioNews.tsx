@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { relativeTime } from '@/components/dashboard-charts/NewsList';
+import { newsAge } from '@/lib/format/relativeTime';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import { filterNews, holdingWeights, linkNews, newsFilterCounts, sentimentLabel, type NewsFilter } from '@/lib/portfolio/newsView';
 import { safeHref } from '@/lib/security/safeHref';
@@ -58,7 +58,7 @@ export function PortfolioNews({ items, holdings }: PortfolioNewsProps) {
                   <span key={h.symbol} className={styles.holding}>{h.symbol} · {h.weightPct.toFixed(1)}%</span>
                 ))}
                 <span className={`${styles.tone} ${styles[`tone_${item.sentiment}`]}`}>{sentimentLabel(item.sentiment, impact)}</span>
-                <span className={styles.src}>{item.source} · {relativeTime(item.published_at)}</span>
+                <span className={styles.src}>{item.source} · {newsAge(item.published_at)}</span>
               </p>
             </li>
           ))}
