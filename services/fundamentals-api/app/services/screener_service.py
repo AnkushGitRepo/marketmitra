@@ -59,16 +59,17 @@ def _row_to_values(row: dict) -> dict | None:
     return values
 
 
-def _scrape_update_cols(stmt, values: dict, *, quoted: bool) -> dict:
+def _scrape_update_cols(stmt, values: dict, *, quoted: bool, is_sme: bool = False) -> dict:
     """What a Screener.in scrape writes on conflict. Everything it scraped, except: a
     placeholder name (the symbol itself) never replaces a real one, and on a symbol that
     already has a live quote the quote-owned figures are only filled in where the quote
-    left them empty (Yahoo gives an SME stock a price but no market cap, P/E or P/B)."""
+    left them empty. For an SME share only the price is quote-owned: Yahoo gives it no market cap, P/E or P/B, so
+    the scrape has to keep those current."""
     cols = {k: stmt.excluded[k] for k in values if k != "symbol"}
     if is_placeholder_name(values["symbol"], str(values["name"])):
         cols.pop("name", None)
     if quoted:
-        for field in _QUOTE_OWNED_FIELDS:
+        for field in ("current_price",) if is_sme else _QUOTE_OWNED_FIELDS:
             if field in cols:
                 cols[field] = func.coalesce(getattr(ScreenerMetricsORM, field), stmt.excluded[field])
     return cols
@@ -87,12 +88,18 @@ async def ingest_screener_metrics(session: AsyncSession, rows: list[dict]) -> di
             )
         ).scalars()
     )
+    sme = set(
+        (
+            await session.execute(select(CompanyMasterORM.symbol).where(CompanyMasterORM.is_sme.is_(True)))
+        ).scalars()
+    )
     for row in rows:
         values = _row_to_values(row)
         if values is None:
             continue
         stmt = insert(ScreenerMetricsORM).values(**values)
-        update_cols = _scrape_update_cols(stmt, values, quoted=values["symbol"] in quoted)
+        symbol = values["symbol"]
+        update_cols = _scrape_update_cols(stmt, values, quoted=symbol in quoted, is_sme=symbol in sme)
         await session.execute(stmt.on_conflict_do_update(index_elements=["symbol"], set_=update_cols))
         count += 1
     await session.commit()
