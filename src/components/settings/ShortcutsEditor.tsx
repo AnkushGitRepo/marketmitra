@@ -10,10 +10,10 @@ import {
   type ResolvedShortcut,
   type ShortcutGroup,
 } from '@/lib/shortcuts/shortcuts';
+import { captureAction } from '@/lib/shortcuts/captureKey';
 import styles from './ShortcutsEditor.module.css';
 
 const GROUPS: readonly ShortcutGroup[] = ['Navigate', 'Interface'];
-const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']);
 
 interface ShortcutsEditorProps {
   /** The user's saved overrides (defaults are not stored). */
@@ -45,11 +45,18 @@ export function ShortcutsEditor({ bindings, onChange }: ShortcutsEditorProps) {
   useEffect(() => {
     if (!listeningId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (MODIFIER_KEYS.has(e.key)) return;
+      const action = captureAction(e.key, e.target instanceof HTMLButtonElement);
+      if (action === 'pass') return;
+      // Tab moves focus as usual; stop listening so keys are not swallowed elsewhere on the page.
+      if (action === 'leave') {
+        setListeningId(null);
+        setMessage(null);
+        return;
+      }
       // Capture phase + stop: the pressed key is the new binding, not a shortcut to run.
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === 'Escape') {
+      if (action === 'cancel') {
         setListeningId(null);
         setMessage(null);
         return;
