@@ -78,6 +78,19 @@ describe('rateLimit — enabled', () => {
     expect(limitFn).toHaveBeenLastCalledWith('ip:1.1.1.1');
   });
 
+  it.each([
+    ['2001:db8:1:2:aaaa:bbbb:cccc:dddd', 'ip:2001:db8:1:2::/64'],
+    ['2001:0DB8:0001:0002::1', 'ip:2001:db8:1:2::/64'],
+    ['2001:db8::1', 'ip:2001:db8:0:0::/64'],
+    ['::ffff:9.9.9.9', 'ip:9.9.9.9'],
+    ['not:an:address', 'ip:not:an:address'],
+  ])('keys an IPv6 caller by its /64, which one machine cannot leave (%s)', async (ip, key) => {
+    ok();
+    const rl = await import('./rateLimit');
+    await rl.checkRateLimit(req({ 'x-forwarded-for': ip }), 'default', { userId: null });
+    expect(limitFn).toHaveBeenCalledWith(key);
+  });
+
   it('keys signed-in callers by user id and uses the authed budget', async () => {
     limitFn.mockResolvedValue({ success: true, limit: 120, remaining: 119, reset: Date.now() + 60_000 });
     const rl = await import('./rateLimit');
