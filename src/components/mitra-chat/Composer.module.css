@@ -229,8 +229,16 @@
     margin: 0 10px 6px;
   }
 
-  .hint {
+  .hint:not(.hintAlert) {
     display: none;
+  }
+
+  .hintAlert {
+    flex-basis: 100%;
+    order: -1;
+    white-space: normal;
+    padding: 0 2px 4px;
+    color: var(--color-danger);
   }
 
   /* 44px touch targets, and 16px text so iOS Safari does not zoom when the box is focused. */

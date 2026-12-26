@@ -4,7 +4,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
 import { MAX_FILES_PER_MESSAGE, MAX_FILE_BYTES, MAX_MESSAGE_CHARS } from '@/lib/mitra-chat/limits';
 import { formatBytes } from '@/lib/mitra-chat/uiHelpers';
-import { draftAfterSend, pendingAfterSend } from '@/lib/mitra-chat/composerSend';
+import { draftAfterSend, isImeComposing, pendingAfterSend } from '@/lib/mitra-chat/composerSend';
 import {
   extractSlashQuery,
   filterSlashCommands,
@@ -232,7 +232,7 @@ export function Composer({
         setActiveSlashIdx((i) => (i - 1 + filteredSlash.flat.length) % filteredSlash.flat.length);
         return;
       }
-      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing)) {
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e.nativeEvent))) {
         e.preventDefault();
         selectSlashItem(filteredSlash.flat[clampedSlashIdx]);
         return;
@@ -250,7 +250,7 @@ export function Composer({
 
     const modifier = e.metaKey || e.ctrlKey;
     const wantsSend = sendOnEnter ? !e.shiftKey : modifier;
-    if (e.key === 'Enter' && wantsSend && !e.nativeEvent.isComposing) {
+    if (e.key === 'Enter' && wantsSend && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       void send();
     }
@@ -386,9 +386,15 @@ export function Composer({
               </svg>
             </button>
           )}
-          <span className={styles.hint} role="status">
-            {dictation.error ?? notice ?? (failedUpload ? 'Remove the failed file to send' : null) ?? (sendOnEnter ? 'Enter to send · Type / for skills' : 'Ctrl/Cmd+Enter to send · Type / for skills')}
-          </span>
+          {(() => {
+            const alertText = dictation.error ?? notice ?? (failedUpload ? 'Remove the failed file to send' : null);
+            const hintText = sendOnEnter ? 'Enter to send · Type / for skills' : 'Ctrl/Cmd+Enter to send · Type / for skills';
+            return (
+              <span className={`${styles.hint} ${alertText ? styles.hintAlert : ''}`} role="status">
+                {alertText ?? hintText}
+              </span>
+            );
+          })()}
           {busy ? (
             <button type="button" className={`${styles.sendBtn} ${styles.sendReady}`} onClick={onStop} aria-label="Stop generating">
               Stop

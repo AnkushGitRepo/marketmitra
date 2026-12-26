@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In Mitra chat, dictation and file notices stay visible on phones, stale saved model choices reset to Auto so the pill and request agree, Safari IME composition no longer sends early on Enter, renaming a chat no longer submits twice on Enter + blur, and the "Needs work" and "Skills" button labels match their accessible names. (#754)
 - The status probe now waits 15 seconds for the data service (up from 5 seconds), so a cold start no longer appears as an outage on `/status`. (#790)
 - Mitra's Skill Vault keeps keyboard focus inside while it is open and returns it to where you were when it closes. (#754)
 - On phones, the tabs and chips on News, Alerts, Settings, the screener and Mitra chat are tall enough to tap comfortably, Mitra's skill shortcuts sit in one scrolling row, and the "Manage" link on Alerts stays in its sentence. (#787)

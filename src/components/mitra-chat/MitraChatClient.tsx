@@ -249,7 +249,7 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
             type="button"
             className={styles.skillsBtn}
             onClick={() => setSkillsDrawerOpen(true)}
-            aria-label="Open Skill Vault"
+            aria-label={`Skills (${skills.filter((s) => s.enabled).length}) — open Skill Vault`}
           >
             <span>Skills</span>
             <span>({skills.filter((s) => s.enabled).length})</span>
