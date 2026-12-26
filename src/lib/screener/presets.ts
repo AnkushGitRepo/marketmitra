@@ -16,14 +16,14 @@ export interface ScreenerPreset {
 export const SCREENER_PRESETS: readonly ScreenerPreset[] = [
   {
     id: 'quality',
-    label: 'Quality compounders',
+    label: 'High ROE & low debt',
     description: 'ROE and ROCE above 15%, debt/equity under 0.5',
     filters: { roe_min: 15, roce_min: 15, debt_to_equity_max: 0.5, sort_by: 'roe' },
     needsFundamentals: true,
   },
   {
     id: 'value',
-    label: 'Value picks',
+    label: 'Low P/E & P/B',
     description: 'P/E under 15 and P/B under 2, profitable',
     filters: { pe_min: 1, pe_max: 15, pb_max: 2, sort_by: 'pe', order: 'asc' },
     needsFundamentals: false,

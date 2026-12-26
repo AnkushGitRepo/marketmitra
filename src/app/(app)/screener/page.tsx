@@ -86,7 +86,7 @@ export default async function ScreenerPage({
       <div className={styles.titleRow}>
         <h1 className={styles.h1}>Stock screener</h1>
         <ScreenerInfo
-          intro="Filter the NSE stock universe, main board and SME, by market cap, valuation, profitability, leverage, and growth. Market cap, price, P/E, P/B and dividend yield refresh daily for every listed company; ROE, ROCE, debt/equity and growth are scraped in rotation, stalest first. A dash means that figure isn’t available yet, not that it’s zero."
+          intro="Filter the NSE stock universe, main board and SME, by market cap, valuation, profitability, leverage, and growth. Market cap, price, P/E, P/B and dividend yield refresh daily for every listed company; ROE, ROCE, debt/equity and growth are refreshed regularly in batches. A dash means that figure isn’t available yet, not that it’s zero."
           coverage={
             stats
               ? `${pricesAsOf ? `Prices as of ${pricesAsOf}. ` : ''}Fundamentals available for ${stats.with_fundamentals.toLocaleString('en-IN')} of ${stats.universe.toLocaleString('en-IN')} companies. ROE, ROCE, debt and growth filters only match those.`
@@ -94,6 +94,9 @@ export default async function ScreenerPage({
           }
         />
       </div>
+      {pricesAsOf && (
+        <p className={styles.asOfLine}>Prices as of {pricesAsOf}</p>
+      )}
       <ScreenerTabsShell
         key={initialMode}
         initialMode={initialMode}

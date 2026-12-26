@@ -6,9 +6,9 @@
   background: var(--app-warn-bg);
   color: var(--app-warn-text);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   line-height: 1.5;
   vertical-align: middle;
   white-space: nowrap;
