@@ -30,7 +30,7 @@
 .badge {
   border-radius: var(--radius-pill);
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   background: var(--color-violet-bg);
   color: var(--color-violet-text);

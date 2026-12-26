@@ -54,7 +54,7 @@ export default async function NewsPage() {
     <div className={styles.pageRoot}>
       <p className={styles.eyebrow}>News</p>
       <div className={styles.titleRow}>
-        <h1 className={styles.h1}>Markets news</h1>
+        <h1 className={styles.h1}>Market news</h1>
         <InfoPopover label="About this news feed">
           <p>
             Headlines from Indian markets outlets and Google News, newest first. Topics are tagged automatically from
@@ -68,6 +68,9 @@ export default async function NewsPage() {
       </div>
 
       <div className={styles.grid}>
+        <div className={styles.feed}>
+          <NewsFeedClient initial={initial} holdingSymbols={holdingSymbols} />
+        </div>
         <div className={styles.trending}>
           <TrendingTickers rows={rows} />
         </div>
@@ -84,9 +87,6 @@ export default async function NewsPage() {
             noKeyText="to get a three-theme read on today's headlines. MarketMitra charges nothing for it."
             chatPrompt="What are the most important themes in today's market headlines, and which companies are involved?"
           />
-        </div>
-        <div className={styles.feed}>
-          <NewsFeedClient initial={initial} holdingSymbols={holdingSymbols} />
         </div>
       </div>
     </div>

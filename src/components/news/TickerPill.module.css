@@ -13,7 +13,7 @@
   padding: 4px 10px;
   min-height: 28px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   color: var(--app-ink);
   cursor: pointer;
@@ -28,10 +28,10 @@
 .holding {
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  background: #e8e6fb;
-  color: #3b3a8a;
+  background: var(--app-teal-bg);
+  color: var(--app-teal-strong);
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0;
   font-weight: 600;
 }
@@ -59,7 +59,7 @@
 .symbol {
   margin: 2px 0 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-text-subtle);
 }
 
@@ -147,5 +147,13 @@
     top: auto;
     bottom: calc(5rem + env(safe-area-inset-bottom));
     width: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .pill,
+  .action,
+  .listBtn {
+    min-height: 44px;
   }
 }

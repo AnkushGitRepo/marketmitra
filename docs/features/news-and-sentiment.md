@@ -446,3 +446,5 @@ news filters read Positive tone and Negative tone.
 - **#776 (part of #680, #710, #716):** the news read from the data service has a 15-second budget (`DATA_SERVICE_TIMEOUT_MS`, `src/lib/dashboard/newsApi.ts`). A timeout takes the same path as an unreachable service: the feed shows its empty state.
 - **Still open:** the review findings in section 15 that are not listed here.
 
+**Update, 2026-12-26 (#705, completed):** `#797` added external-link cues (`↗` + sr-only), IST timestamps on hover, `"Headline tone:"` sr-only prefix, focus-preserving `Load more` (`aria-busy`/`aria-disabled`), end-of-feed text, plain empty copy, and Gemini Google disclosure; this PR switches `NewsFilters` from incomplete `tablist` to `aria-pressed` buttons, puts `.feed` first in DOM order, renames `"Markets news"` → `"Market news"`, labels `TrendingTickers` honestly (`"Most mentioned in the latest 50 headlines"`, neutral zero change, real minus sign `−`, dash on unavailable), and removes all remaining raw hex and sub-`12px` rules across News CSS modules (`TickerPill` `44px` coarse targets). Server-persisted refresh-timestamp freshness (`"Updated ..."` / stale chip) depends on `#702`.
+
