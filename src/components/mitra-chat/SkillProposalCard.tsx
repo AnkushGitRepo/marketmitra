@@ -18,6 +18,8 @@ export function SkillProposalCard({ output, onDecision }: SkillProposalCardProps
   const { mode, draft, existingVersion } = output;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showFull, setShowFull] = useState(false);
+  const truncated = draft.markdownBody.length > draft.markdownPreview.length;
 
   const confirm = async () => {
     setBusy(true);
@@ -58,16 +60,25 @@ export function SkillProposalCard({ output, onDecision }: SkillProposalCardProps
         {draft.slashCommand && <span className={styles.cmd}>{draft.slashCommand}</span>}
       </div>
       <p className={styles.desc}>{draft.description}</p>
-      <pre className={styles.preview}>{draft.markdownPreview}</pre>
+      <pre className={styles.preview}>{showFull ? draft.markdownBody : draft.markdownPreview}</pre>
+      {truncated && (
+        <button
+          type="button"
+          className={styles.toggleFull}
+          onClick={() => setShowFull((v) => !v)}
+        >
+          {showFull ? 'Show shorter preview' : `Preview truncated — show full skill (${draft.markdownBody.length} chars)`}
+        </button>
+      )}
       {error && (
         <p className={styles.error} role="alert">
           {error}
         </p>
       )}
-      {onDecision && (
+      {onDecision ? (
         <div className={styles.actions}>
           <button type="button" className={styles.save} disabled={busy} onClick={() => void confirm()}>
-            {busy ? 'Saving…' : 'Save Skill'}
+            {busy ? 'Saving…' : 'Save skill'}
           </button>
           <button
             type="button"
@@ -78,6 +89,8 @@ export function SkillProposalCard({ output, onDecision }: SkillProposalCardProps
             Cancel
           </button>
         </div>
+      ) : (
+        <p className={styles.readOnlyNote}>Read-only preview</p>
       )}
     </div>
   );

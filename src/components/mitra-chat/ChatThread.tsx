@@ -18,6 +18,8 @@ import type { SlashCommandItem } from '@/lib/mitra-skills/slashPalette';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { effectiveDictationLanguage } from '@/lib/mitra-chat/languages';
 import { chatStartError, resolveValidModelSelection } from '@/lib/mitra-chat/composerSend';
+import { HOLDING_PROPOSAL_TOOL } from '@/lib/mitra-chat/holdingProposal';
+import { SKILL_CREATE_TOOL, SKILL_UPDATE_TOOL } from '@/lib/mitra-skills/skillProposal';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
 import { LiveStatus } from '@/components/common/LiveStatus';
@@ -338,6 +340,17 @@ export function ChatThread({
   const failure = error ? chatErrorMessage(error) : null;
   const last = messages.at(-1);
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user');
+  const isCardConfirmation = (index: number): boolean => {
+    if (index <= 0) return false;
+    const prev = messages[index - 1];
+    if (prev.role !== 'assistant') return false;
+    return prev.parts.some(
+      (p) =>
+        p.type === `tool-${HOLDING_PROPOSAL_TOOL}` ||
+        p.type === `tool-${SKILL_CREATE_TOOL}` ||
+        p.type === `tool-${SKILL_UPDATE_TOOL}`
+    );
+  };
 
   return (
     <section
@@ -389,7 +402,7 @@ export function ChatThread({
                 showToolActivity={chatPrefs.showToolActivity}
                 streaming={busy && i === messages.length - 1 && m.role === 'assistant'}
                 stopped={!busy && m.role === 'assistant' && stoppedIds.has(m.id)}
-                canEdit={!busy && i === lastUserIndex}
+                canEdit={!busy && i === lastUserIndex && !isCardConfirmation(i)}
                 sendOnEnter={chatPrefs.sendOnEnter}
                 onEdit={(newText) => void handleEditLastMessage(m, newText)}
                 onRedo={

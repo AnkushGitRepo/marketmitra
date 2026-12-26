@@ -158,6 +158,7 @@ export function FeedbackBar({
             className={`${styles.btn} ${speaking ? styles.btnUpActive : ''}`}
             aria-label={speaking ? 'Stop listening' : 'Listen to response'}
             aria-pressed={speaking}
+            title="Read aloud using your saved voice provider, or your browser's voice."
             onClick={onToggleSpeak}
           >
             {speaking ? (

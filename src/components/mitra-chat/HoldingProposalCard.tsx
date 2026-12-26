@@ -76,7 +76,7 @@ export function HoldingProposalCard({ proposal, output, onDecision }: HoldingPro
           {error}
         </p>
       )}
-      {onDecision && (
+      {onDecision ? (
         <div className={styles.actions}>
           <button type="button" className={`${styles.confirm} ${action === 'remove' ? styles.danger : ''}`} disabled={busy || !valid} onClick={() => void confirm()}>
             {busy ? 'Saving…' : CONFIRM[action]}
@@ -85,6 +85,8 @@ export function HoldingProposalCard({ proposal, output, onDecision }: HoldingPro
             Cancel
           </button>
         </div>
+      ) : (
+        <p className={styles.readOnlyNote}>Read-only record</p>
       )}
     </div>
   );
