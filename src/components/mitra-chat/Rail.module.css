@@ -161,7 +161,7 @@
 .confirmYes {
   border: none;
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-text-on-dark);
 }
 
 .confirmNo {

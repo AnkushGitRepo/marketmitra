@@ -24,7 +24,7 @@ export function SlashCommandPalette({
   const indexOf = (id: string) => flat.findIndex((i) => i.id === id);
 
   return (
-    <div className={styles.palette} role="listbox" aria-label="Slash commands and skills">
+    <div id="mitra-slash-palette" className={styles.palette} role="listbox" aria-label="Slash commands and skills">
       {flat.length === 0 ? (
         <p className={styles.empty}>No matching skill or command. Keep typing or press Esc.</p>
       ) : (
@@ -38,6 +38,7 @@ export function SlashCommandPalette({
                 return (
                   <button
                     key={item.id}
+                    id={`mitra-slash-opt-${idx}`}
                     type="button"
                     role="option"
                     aria-selected={active}
@@ -71,6 +72,7 @@ export function SlashCommandPalette({
                 return (
                   <button
                     key={item.id}
+                    id={`mitra-slash-opt-${idx}`}
                     type="button"
                     role="option"
                     aria-selected={active}

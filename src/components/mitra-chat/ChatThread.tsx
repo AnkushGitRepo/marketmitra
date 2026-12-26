@@ -20,6 +20,7 @@ import { effectiveDictationLanguage } from '@/lib/mitra-chat/languages';
 import { chatStartError, resolveValidModelSelection } from '@/lib/mitra-chat/composerSend';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
+import { LiveStatus } from '@/components/common/LiveStatus';
 import { stopSpeech } from './useSpeechSynthesis';
 import type { Preferences } from '@/lib/preferences/schema';
 import type { FeedbackRating, FeedbackTag } from '@/lib/mitra-harness/types';
@@ -146,18 +147,30 @@ export function ChatThread({
   );
 
   const lastRetryBodyRef = useRef<Record<string, unknown> | null>(null);
+  const [stoppedIds, setStoppedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [replyAnnouncement, setReplyAnnouncement] = useState<string | null>(null);
 
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     id: initialConversationId ?? 'new-chat',
     messages: [...initialMessages],
     transport,
-    onFinish: ({ isError }) => {
+    onFinish: ({ isError, isAbort }) => {
       // Kept after a failure, so Retry repeats the same redo or edit.
       if (!isError) lastRetryBodyRef.current = null;
+      if (!isError && !isAbort) setReplyAnnouncement('Mitra finished replying.');
       onActivity(session.id);
     },
   });
   const busy = status === 'submitted' || status === 'streaming';
+
+  const handleStop = useCallback(() => {
+    const active = messages.at(-1);
+    if (active?.role === 'assistant') {
+      setStoppedIds((prev) => new Set(prev).add(active.id));
+    }
+    setReplyAnnouncement('Reply stopped and not saved.');
+    stop();
+  }, [messages, stop]);
 
   // The mascot's pose for this conversation: what Mitra is doing, whether the user is typing or dictating,
   // a failure, the moment a reply finishes, and sleep when left alone.
@@ -222,6 +235,7 @@ export function ChatThread({
       clearError();
       setStuck(true);
       setStartError(null);
+      setReplyAnnouncement(null);
       try {
         await ensureConversation();
       } catch (e) {
@@ -374,6 +388,7 @@ export function ChatThread({
                 message={m}
                 showToolActivity={chatPrefs.showToolActivity}
                 streaming={busy && i === messages.length - 1 && m.role === 'assistant'}
+                stopped={!busy && m.role === 'assistant' && stoppedIds.has(m.id)}
                 canEdit={!busy && i === lastUserIndex}
                 sendOnEnter={chatPrefs.sendOnEnter}
                 onEdit={(newText) => void handleEditLastMessage(m, newText)}
@@ -401,6 +416,21 @@ export function ChatThread({
         )}
         <div ref={bottom} />
       </div>
+
+      {!stuck && messages.length > 0 && (
+        <button
+          type="button"
+          className={styles.jumpBtn}
+          onClick={() => {
+            setStuck(true);
+            bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+          }}
+        >
+          Jump to latest ↓
+        </button>
+      )}
+
+      <LiveStatus className={styles.srOnly}>{replyAnnouncement}</LiveStatus>
 
       {failure && (
         <div className={styles.error} role="alert">
@@ -441,7 +471,7 @@ export function ChatThread({
         onOpenSkillsVault={onOpenSkillsVault}
         ensureConversation={ensureConversation}
         onSend={send}
-        onStop={stop}
+        onStop={handleStop}
         onPresenceChange={setCompose}
       />
       <p className={styles.disclaimer}>Mitra synthesises data; it is not investment advice.</p>

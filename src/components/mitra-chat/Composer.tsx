@@ -320,6 +320,11 @@ export function Composer({
 
         <textarea
           ref={textarea}
+          role="combobox"
+          aria-expanded={paletteOpen}
+          aria-controls={paletteOpen ? 'mitra-slash-palette' : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={paletteOpen && filteredSlash.flat.length > 0 ? `mitra-slash-opt-${clampedSlashIdx}` : undefined}
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value);

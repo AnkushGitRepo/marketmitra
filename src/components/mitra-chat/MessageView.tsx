@@ -99,6 +99,7 @@ function PartView({ part, role, cursor, onAnswer, answeredQuestion, onCardAction
 export function MessageView({
   message,
   streaming,
+  stopped = false,
   showToolActivity = true,
   canEdit = false,
   sendOnEnter = true,
@@ -112,6 +113,7 @@ export function MessageView({
 }: {
   message: UIMessage;
   streaming: boolean;
+  stopped?: boolean;
   showToolActivity?: boolean;
   canEdit?: boolean;
   sendOnEnter?: boolean;
@@ -149,7 +151,9 @@ export function MessageView({
   const speakText = !isUser && !streaming ? extractSpeakableResponse(message) : '';
   const showActionBar =
     hasVisibleReply &&
-    Boolean(copyText || (speech.supported && speakText) || onRedo || (onFeedback && message.id));
+    (stopped
+      ? Boolean(onRedo)
+      : Boolean(copyText || (speech.supported && speakText) || onRedo || (onFeedback && message.id)));
 
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState('');
@@ -281,7 +285,12 @@ export function MessageView({
         {rest.map((p, i) => (
           <PartView key={i} part={p} role={message.role} cursor={streaming && i === lastTextIndex} onAnswer={onAnswer} answeredQuestion={answeredQuestion} onCardAction={onCardAction} />
         ))}
-        {verifyNotice && (
+        {stopped && (
+          <p className={styles.stoppedNote} role="status">
+            Stopped — not saved
+          </p>
+        )}
+        {verifyNotice && !stopped && (
           <p className={feedbackStyles.notice} role="status">
             {verifyNotice}
           </p>
@@ -289,14 +298,14 @@ export function MessageView({
         {showActionBar && (
           <FeedbackBar
             messageId={message.id}
-            copyText={copyText}
-            speakText={speakText}
-            speechSupported={speech.supported}
+            copyText={stopped ? undefined : copyText}
+            speakText={stopped ? undefined : speakText}
+            speechSupported={!stopped && speech.supported}
             speaking={speech.speakingId === message.id}
             onToggleSpeak={() => speech.toggle(message.id, speakText)}
             onRedo={onRedo}
-            initial={feedback}
-            onSubmit={onFeedback}
+            initial={stopped ? undefined : feedback}
+            onSubmit={stopped ? undefined : onFeedback}
           />
         )}
       </div>
