@@ -50,9 +50,9 @@
 .groupLabel {
   margin: 14px 0 4px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--app-text-faint);
 }
@@ -184,5 +184,18 @@
 @media (hover: none) {
   .actions {
     display: inline-flex;
+  }
+}
+
+@media (pointer: coarse) {
+  .newChat,
+  .confirmYes,
+  .confirmNo {
+    min-height: 44px;
+  }
+
+  .action {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
