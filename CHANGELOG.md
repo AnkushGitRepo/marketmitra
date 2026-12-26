@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In Settings, newly created API tokens no longer sit inside a `role="status"` live region (so screen readers do not read the secret aloud), API key password inputs use `autoComplete="new-password"`, and all remaining raw `#fff` and sub-`12px` rules across Settings CSS modules are updated to theme tokens and `12px`. (#722)
 - On the Alerts page and notification bell, the disabled "Send test email" button explains why it is off, `Mark all read` and notification items have `44px` coarse touch targets, and all raw `#fff` and sub-`12px` rules across Alerts and NotificationBell CSS modules are updated to theme tokens and `12px`. (#662)
 - On Mutual funds, `FundXRay` now uses the violet `AI · Mitra` badge, announces generation updates via `LiveStatus`, and adds "Check before you rely on it."; the funds and compare tables are keyboard-scrollable labelled regions; and all 23 sub-`12px` rules across Funds CSS modules are bumped to `12px`. (#693)
 - On the Stock screener, the advice-sounding presets "Quality compounders" and "Value picks" are renamed to "High ROE & low debt" and "Low P/E & P/B", a visible "Prices as of" line appears under the heading, the intro copy drops "scraped in rotation, stalest first", the empty-state heading uses `<h2>`, the result count uses `role="status"`, and all sub-`12px` labels across Screener CSS modules are bumped to `12px`. (#687)

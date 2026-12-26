@@ -361,7 +361,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
                         <input
                           className={panelStyles.input}
                           type="password"
-                          autoComplete="off"
+                          autoComplete="new-password"
                           value={editApiKey}
                           onChange={(e) => setEditApiKey(e.target.value)}
                           placeholder="Leave blank to keep existing key"
@@ -445,7 +445,7 @@ export function AiKeyVaultCard({ initialKeys, encConfigured }: AiKeyVaultCardPro
               <input
                 className={panelStyles.input}
                 type="password"
-                autoComplete="off"
+                autoComplete="new-password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Paste your provider API key"

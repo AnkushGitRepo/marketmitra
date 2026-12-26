@@ -578,3 +578,5 @@ Reviewed on 2026-12-25 under issue #720 by five read-only agents (code, security
 **Production checks for the maintainer after deploy:** (1) change two preferences quickly, reload, both persist; (2) the hosted `ADMIN_USER_IDS` list is as intended; (3) `SETTINGS_ENC_KEY` is set on hosted and is the same on every function that reads keys; (4) the Upstash variables are set so rate limiting is active; (5) delete a throwaway test account that has an uploaded chat file and confirm the file is gone from `mitraFiles.files` (maintainer-only, production data).
 
 **Update for #739 (2026-12-25).** The export part of finding 11 is addressed ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)). The other items in that row are unchanged.
+
+**Update, 2026-12-26 (#722, completed):** `TokensSection` moves `role="status"` onto only the instruction line so screen readers never read a newly created secret token aloud; `AiKeyVaultCard` uses `autoComplete="new-password"` on password inputs; and all remaining raw `#fff` and sub-`12px` rules across Settings CSS modules are updated to theme tokens and `12px`.
