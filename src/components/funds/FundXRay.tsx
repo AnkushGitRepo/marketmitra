@@ -6,6 +6,7 @@ import { BRIEF_SPECS } from '@/lib/ai/briefSpecs';
 import { readStoredBrief, toneLabel } from '@/lib/ai/structuredBrief';
 import { XRAY_SCOPE_NOTE, type XrayItem } from '@/lib/funds/xray';
 import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
+import { LiveStatus } from '@/components/common/LiveStatus';
 import styles from './FundXRay.module.css';
 
 interface FundXRayProps {
@@ -28,11 +29,13 @@ export function FundXRay({ schemeCode, fundName, items, initial, hasKey }: FundX
   const [brief, setBrief] = useState(() => readStoredBrief(initial, SPEC));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const headingId = useId();
 
   const write = async (force: boolean) => {
     setLoading(true);
     setError(null);
+    setStatusMessage('Writing Fund X-Ray…');
     try {
       const res = await fetch('/api/insights/fund-xray', {
         method: 'POST',
@@ -44,11 +47,14 @@ export function FundXRay({ schemeCode, fundName, items, initial, hasKey }: FundX
       const parsed = typeof content === 'string' ? readStoredBrief(content, SPEC) : null;
       if (!res.ok || !parsed) {
         setError(payload?.error && payload.error !== 'no_ai_key' ? payload.error : 'Could not write this up right now. Try again in a moment.');
+        setStatusMessage(null);
         return;
       }
       setBrief(parsed);
+      setStatusMessage('Fund X-Ray updated.');
     } catch {
       setError('Could not reach Mitra. Check your connection and try again.');
+      setStatusMessage(null);
     } finally {
       setLoading(false);
     }
@@ -68,7 +74,7 @@ export function FundXRay({ schemeCode, fundName, items, initial, hasKey }: FundX
               {loading ? 'Writing…' : 'Regenerate'}
             </button>
           )}
-          <span className={styles.badge}>Mitra</span>
+          <span className={styles.badge}>AI · Mitra</span>
         </div>
       </div>
 
@@ -99,8 +105,10 @@ export function FundXRay({ schemeCode, fundName, items, initial, hasKey }: FundX
         <Link href={`/mitra?q=${encodeURIComponent(chatPrompt)}`} className={styles.ask}>Ask Mitra about this fund</Link>
       </div>
 
+      <LiveStatus>{statusMessage}</LiveStatus>
+
       <p className={styles.meta}>
-        Worked out from stored figures. {XRAY_SCOPE_NOTE} Not investment advice.
+        Worked out from stored figures. {XRAY_SCOPE_NOTE} Check before you rely on it. Not investment advice.
       </p>
     </section>
   );

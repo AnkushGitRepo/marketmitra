@@ -31,10 +31,10 @@
 .badge {
   border-radius: var(--radius-pill);
   padding: 3px 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  background: var(--app-teal-bg);
-  color: var(--app-teal-strong);
+  background: var(--color-violet-bg);
+  color: var(--color-violet-text);
 }
 
 .regen {
@@ -70,7 +70,7 @@
 
 .pill {
   align-self: flex-start;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 2px 9px;
@@ -146,7 +146,7 @@
 
 .meta {
   margin: 12px 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--app-text-faint);
 }
