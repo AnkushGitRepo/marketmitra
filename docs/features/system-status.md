@@ -196,7 +196,7 @@ sequenceDiagram
   P->>H: getSystemStatus()
   par five checks in parallel
     H->>M: ping (getDb, command ping)
-    H->>F: GET /health (5 s box)
+    H->>F: GET /health (15 s box)
     H->>R: GET mm:health:ping (only if Upstash set)
     H->>H: MCP tool count, Clerk key presence (no I/O)
   end
@@ -306,7 +306,7 @@ Snapshots and the event log are written with best-effort catch blocks. A write e
 | Id | Label | What it does | Degraded or down when |
 | --- | --- | --- | --- |
 | `mongodb` | MongoDB Atlas | `db.command({ ping: 1 })` through `getDb()` | Any error: `down`. There is no time limit in this function (F2). |
-| `fundamentals-api` | Fundamentals API | `GET ${FUNDAMENTALS_API_URL}/health`, 5 s timeout, `cache: no-store` | Non-2xx: `degraded` with `HTTP nnn`. Timeout or network error: `down`. |
+| `fundamentals-api` | Fundamentals API | `GET ${FUNDAMENTALS_API_URL}/health`, 15 s timeout, `cache: no-store` | Non-2xx: `degraded` with `HTTP nnn`. Timeout or network error: `down`. |
 | `mcp` | MCP server | In-process count of registered tools (`tools.length`) | Zero tools: `down`. No network call. |
 | `rate-limit` | Rate limiting (Upstash) | Redis `GET mm:health:ping` | No Upstash variables: `not_configured`. Error: `down`. No time limit (F2). |
 | `auth` | Authentication (Clerk) | Environment presence only, no call to Clerk | Self-host: `not_configured`. Hosted with a missing key: `down`. |
@@ -469,7 +469,7 @@ Hidden: driver and network error text, hostnames, addresses and `message`/`meta`
 | MongoDB down during a probe | The probe answers 503 with `overall` `down` (so the workflow run fails), but the event is not written (the insert fails silently) and no snapshot is stored, so the outage leaves no mark in the history (#733). | `eventLog.ts`, `status-check/route.ts` |
 | Snapshot write fails | Returns `false` silently. The live status still merges into today's history (`todayAlreadyPersisted` is false). | `uptimeStore.ts:120-122`, `uptime.ts` |
 | Missed half-hour slots | Stored as no data (`none`), not as down. They are excluded from the uptime average, so the percentage overstates availability (F9). | `uptime.ts:169-187` |
-| fundamentals API slow | `down` after 5 seconds. The page is slower by up to 5 seconds. | `health.ts:94-96` |
+| fundamentals API slow | `down` after 15 seconds (allows Cloud Run cold starts without reporting a false outage, #790). | `health.ts` |
 | fundamentals API variable unset on hosted | The default `localhost` address is used. Shows `down` (F3). | `health.ts:92` |
 | Redis down or not configured | Rate limit `down` or `not_configured`. The overall status does not change. | `health.ts:116-128` |
 | Clerk keys missing on hosted | `down` for auth. The overall status does not change. | `health.ts:134-144` |
@@ -549,3 +549,5 @@ Reviewed on 2026-12-25 under issue #730 by five read-only agents (code, security
 **Production checks for the maintainer after deploy:** (1) in Atlas run `db.systemEvents.getIndexes()` and confirm `ts_desc`, `source_ts` and a TTL of 2,592,000 seconds (the app creates them on first use; this needs the Atlas user to have index rights); (2) the next "Status probe" workflow run succeeds, and `curl -I` on `/api/status` shows `Cache-Control: public, s-maxage=30`; (3) open `/status` three times and confirm today's check count in `systemUptimeDays` does not move; (4) flip a cost switch and confirm the `costs` event shows `by`; (5) as a non-admin `GET /api/system/logs` answers 403, and with `NEXT_PUBLIC_DEPLOYMENT_MODE=hosted` confirmed in Vercel.
 
 **2026-12-25, #777:** the `cron:agents-reflect` source ("Agent reflection") left the public cron list with its job (ADR 0122), so `/status` shows three cron sources. Old events stay in `systemEvents` until the 30-day expiry. **Production check after deploy:** `/status` lists three cron jobs, and the `agents-tick` and `agents-reflect` workflows no longer appear as scheduled.
+
+**2026-12-26, #790:** the fundamentals API health check now waits 15 s instead of 5 s (`FUNDAMENTALS_CHECK_TIMEOUT_MS`), so a Cloud Run cold start (~8.8 s) no longer reports a false outage or fails the scheduled `status-check` workflow. MongoDB Atlas and Upstash Redis stay at 5 s. **Production check after deploy:** watch the next `status-check` run on a cold instance to confirm it stays green and records the latency.

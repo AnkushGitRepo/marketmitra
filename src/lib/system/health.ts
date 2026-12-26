@@ -57,6 +57,8 @@ export interface SystemStatus {
 }
 
 const CHECK_TIMEOUT_MS = 5000;
+/** Cloud Run can take ~9 s to cold-start the data service; keep it below the probe route's `maxDuration = 30` (#790). */
+const FUNDAMENTALS_CHECK_TIMEOUT_MS = 15000;
 
 /** What a visitor sees for a failed check. The real error stays in the server log: driver errors can carry hostnames and addresses (#312). */
 const PUBLIC_FAILURE_DETAIL = 'Not responding';
@@ -75,9 +77,9 @@ export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
-async function timed<T>(fn: () => Promise<T>): Promise<{ ms: number; value: T }> {
+async function timed<T>(fn: () => Promise<T>, timeoutMs = CHECK_TIMEOUT_MS): Promise<{ ms: number; value: T }> {
   const started = Date.now();
-  const value = await withTimeout(fn(), CHECK_TIMEOUT_MS);
+  const value = await withTimeout(fn(), timeoutMs);
   return { ms: Date.now() - started, value };
 }
 
@@ -100,8 +102,9 @@ async function checkFundamentalsApi(): Promise<ComponentHealth> {
   const label = 'Fundamentals API';
   const base = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
   try {
-    const { ms, value: res } = await timed(() =>
-      fetch(`${base}/health`, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS), cache: 'no-store' })
+    const { ms, value: res } = await timed(
+      () => fetch(`${base}/health`, { signal: AbortSignal.timeout(FUNDAMENTALS_CHECK_TIMEOUT_MS), cache: 'no-store' }),
+      FUNDAMENTALS_CHECK_TIMEOUT_MS
     );
     if (!res.ok) return { id, label, status: 'degraded', detail: `HTTP ${res.status}`, latencyMs: ms };
     return { id, label, status: 'operational', latencyMs: ms };
