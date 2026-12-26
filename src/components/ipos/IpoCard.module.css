@@ -39,8 +39,8 @@
   background: var(--app-pill-bg);
   color: var(--app-text-muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -92,7 +92,7 @@
 
 .gmp_hot {
   background: var(--app-teal-strong);
-  color: #fff;
+  color: var(--color-text-on-dark);
 }
 
 .gmp_loss {
@@ -117,8 +117,8 @@
 
 .stats dt {
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--app-text-subtle);
 }

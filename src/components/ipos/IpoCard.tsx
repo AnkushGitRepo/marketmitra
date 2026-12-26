@@ -41,6 +41,7 @@ export function IpoCard({ ipo, today, aiKeyAvailable, brief = null }: IpoCardPro
         {showGmp && (
           <span
             className={`${styles.gmp} ${styles[`gmp_${gmp.tone}`]}`}
+            aria-label={`${gmp.text} (unofficial grey-market premium, not from any exchange)`}
             title="Unofficial grey-market premium: not from any exchange"
           >
             {gmp.text}
