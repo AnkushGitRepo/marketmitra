@@ -62,8 +62,9 @@
 }
 
 .status_upcoming {
-  background: #e8f0fb;
-  color: #25497a;
+  background: var(--app-pill-bg);
+  color: var(--app-ink);
+  border: 1px solid var(--app-border);
 }
 
 .status_closed,

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { DataUnavailable } from '@/components/common/DataUnavailable';
 import { InfoPopover } from '@/components/common/InfoPopover';
+import { LiveStatus } from '@/components/common/LiveStatus';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import type { IpoWatchParams } from '@/lib/alerts/types';
 import {
@@ -46,6 +47,7 @@ export function IposPageClient({ ipos, unavailable, today, initialWatch, aiKeyAv
   const [watch, setWatch] = useState<IpoWatchParams>(initialWatch ?? DEFAULT_WATCH);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const watchOn = initialWatch !== null;
 
   // The URL is the source of truth for the view, so a filtered page can be
@@ -71,6 +73,7 @@ export function IposPageClient({ ipos, unavailable, today, initialWatch, aiKeyAv
   const saveWatch = async () => {
     setSaving(true);
     setSaveError(null);
+    setSaveNotice(null);
     try {
       const res = await fetch('/api/alerts', {
         method: 'POST',
@@ -79,6 +82,7 @@ export function IposPageClient({ ipos, unavailable, today, initialWatch, aiKeyAv
       });
       if (res.ok) {
         setWatchOpen(false);
+        setSaveNotice('IPO alerts saved.');
         router.refresh();
       } else {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -116,9 +120,14 @@ export function IposPageClient({ ipos, unavailable, today, initialWatch, aiKeyAv
           aria-expanded={watchOpen}
           onClick={() => setWatchOpen((v) => !v)}
         >
-          {watchOn ? '🔔 IPO alerts on' : '🔔 Notify me'}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          <span>{watchOn ? 'IPO alerts on' : 'Notify me'}</span>
         </button>
       </div>
+      <LiveStatus>{saveNotice}</LiveStatus>
 
       {watchOpen && (
         <div className={styles.watchPanel}>
@@ -177,6 +186,9 @@ export function IposPageClient({ ipos, unavailable, today, initialWatch, aiKeyAv
             onGroup={(g) => update({ group: g })}
             onType={(t) => update({ type: t })}
           />
+          <LiveStatus>
+            {paged.total === 0 ? 'No IPOs match this filter.' : `Showing ${paged.items.length} of ${paged.total} IPOs`}
+          </LiveStatus>
 
           {paged.total === 0 ? (
             <div className={styles.emptyCard}>
