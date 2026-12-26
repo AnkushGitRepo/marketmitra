@@ -45,16 +45,18 @@ export function SkillVaultDrawer({
   const [historyOpenFor, setHistoryOpenFor] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  if (!open) return null;
+  // A native modal dialog keeps focus inside, closes on Esc and hands focus back to whatever opened it.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  // The <dialog> stays mounted so it can be closed properly; its contents do not.
+  if (!open) return <dialog ref={dialogRef} className={styles.backdrop} aria-label="Skill Vault" />;
 
   const q = query.trim().toLowerCase();
   const filtered = q
@@ -193,11 +195,14 @@ export function SkillVaultDrawer({
   };
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className={styles.backdrop}
-      role="dialog"
-      aria-modal="true"
       aria-label="Skill Vault"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -366,6 +371,8 @@ export function SkillVaultDrawer({
                       type="button"
                       className={styles.secondaryBtn}
                       onClick={() => {
+                        // Close first: closing hands focus back to the opener, and the message box must take it after.
+                        dialogRef.current?.close();
                         onUseCommand(skill.slashCommand!);
                         onClose();
                       }}
@@ -448,6 +455,6 @@ export function SkillVaultDrawer({
           })}
         </div>
       </aside>
-    </div>
+    </dialog>
   );
 }
