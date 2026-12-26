@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On the IPO tracker, the alerts toggle uses a clean line icon instead of a bell emoji, saving alerts and changing filters are announced to screen readers, each card's details toggle labels and controls its panel, the upcoming status badge uses theme tokens, and category draw odds use neutral wording. (#699)
 - On the News page, story links show an external-link cue and announce opening in a new tab, timestamps show the exact IST time on hover, tone badges announce "Headline tone:", "Load more" keeps keyboard focus while loading and shows an end-of-feed message, the empty state drops the "warming up" text, and the Gemini re-read note discloses that headlines are sent to Google with your key. (#705)
 - On the status page, the uptime summary line wraps cleanly instead of truncating with an ellipsis on desktop widths, and Mitra's memory chip label and touch targets are easier to read and tap. (#754)
 - In Mitra chat, tool activity and verification notes now use plain names for stock and market lookups, and the new-chat starter cards use simple line icons and sentence case instead of emoji. (#754)

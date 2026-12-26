@@ -34,7 +34,7 @@ export function IpoCategoryOdds({ view }: IpoCategoryOddsProps) {
       </div>
       <p className={styles.note}>
         {view.qib !== null && <>QIB demand {view.qib}. </>}
-        {view.bestChance !== null && <>Of the two draw categories, {view.bestChance} has the better chance. </>}
+        {view.bestChance !== null && <>Based on shares bid, {view.bestChance} shows a higher estimated draw ratio. </>}
         {view.asOf !== null && <>Figures as of {view.asOf} IST. </>}
         {view.oddsAvailable ? (
           <>

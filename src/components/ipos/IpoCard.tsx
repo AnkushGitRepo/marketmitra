@@ -78,12 +78,23 @@ export function IpoCard({ ipo, today, aiKeyAvailable, brief = null }: IpoCardPro
 
       <div className={styles.foot}>
         <IpoTimeline milestones={timeline(ipo, today)} />
-        <button type="button" className={styles.more} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <button
+          type="button"
+          className={styles.more}
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls={`ipo-details-${ipo.slug}`}
+          aria-label={`${open ? 'Hide' : 'Show'} details and alerts for ${ipo.name}`}
+        >
           {open ? 'Hide details' : 'Details & alerts'} <span aria-hidden="true">{open ? '▴' : '▾'}</span>
         </button>
       </div>
 
-      {open && <IpoDetails ipo={ipo} aiKeyAvailable={aiKeyAvailable} brief={brief} />}
+      {open && (
+        <div id={`ipo-details-${ipo.slug}`} role="region" aria-label={`Details for ${ipo.name}`}>
+          <IpoDetails ipo={ipo} aiKeyAvailable={aiKeyAvailable} brief={brief} />
+        </div>
+      )}
     </li>
   );
 }
