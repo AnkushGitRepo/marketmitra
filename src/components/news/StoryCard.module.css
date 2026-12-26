@@ -16,10 +16,25 @@
 .kicker {
   margin: 0 0 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-teal-strong);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.externalCue {
+  font-size: 0.8em;
+  color: var(--app-text-faint);
+  font-weight: 500;
 }
 
 .title {
@@ -89,7 +104,7 @@
 
 .tone_positive {
   background: var(--app-teal-bg);
-  border-color: var(--app-teal-bg-strong, #bfe9da);
+  border-color: var(--app-teal-bg-strong);
   color: var(--app-teal-strong);
 }
 

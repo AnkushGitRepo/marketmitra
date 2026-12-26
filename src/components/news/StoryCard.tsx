@@ -22,20 +22,27 @@ export function StoryCard({ item, heldSymbols, hero = false, rescored = false }:
   const tone = TONE_VIEW[item.sentiment];
   const topic = classifyTopic(item);
   const excerpt = cleanExcerpt(item.summary, item.title, hero ? 320 : 200);
+  const publishedDate = new Date(item.published_at);
+  const absoluteIst = Number.isNaN(publishedDate.getTime())
+    ? undefined
+    : `${publishedDate.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST`;
 
   return (
     <li className={`${styles.card} ${hero ? styles.hero : ''}`}>
       {hero && <p className={styles.kicker}>Latest</p>}
       <a href={safeHref(item.url)} target="_blank" rel="noopener noreferrer" className={styles.title}>
         {item.title}
+        <span className={styles.externalCue} aria-hidden="true"> ↗</span>
+        <span className={styles.srOnly}> (opens in a new tab)</span>
       </a>
       {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
       <div className={styles.meta}>
         {topic && <span className={styles.topic}>{TOPIC_SHORT[topic]}</span>}
         <span>{item.source}</span>
         <span aria-hidden="true">·</span>
-        <time dateTime={item.published_at}>{relativeTime(item.published_at)}</time>
+        <time dateTime={item.published_at} title={absoluteIst}>{relativeTime(item.published_at)}</time>
         <span className={`${styles.tone} ${styles[`tone_${item.sentiment}`]}`} title={toneTitle(item.sentiment, isGeminiTone(item, rescored))}>
+          <span className={styles.srOnly}>Headline tone: </span>
           <span aria-hidden="true">{tone.arrow}</span> {tone.label}
         </span>
       </div>

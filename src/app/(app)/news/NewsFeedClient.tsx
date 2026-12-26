@@ -98,6 +98,7 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
   const hasMoreLoaded = matching.length > visible;
 
   const showMore = () => {
+    if (loading) return;
     if (hasMoreLoaded) setVisible((v) => v + REVEAL);
     else void load(view, cursor, false).then((ok) => { if (ok) setVisible((v) => v + REVEAL); });
   };
@@ -133,7 +134,7 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
             {rescoring ? 'Reading…' : 'Re-read tone with Gemini'}
           </button>
           <span className={styles.toneNote} role="status">
-            {rescoreNote ?? 'Tone badges come from a word-based score. Gemini can re-read the headlines on screen with your own key.'}
+            {rescoreNote ?? 'Tone badges come from a word-based score. Gemini sends the headlines on screen to Google using your own key.'}
           </span>
         </div>
       )}
@@ -156,7 +157,7 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
               ? 'No recent news for your holdings.'
               : topic
                 ? 'No stories on this topic in the headlines loaded so far. Try Load more, or pick All.'
-                : 'No news right now. The feed may still be warming up. Check back shortly.'}
+                : 'No stories yet. Check back shortly.'}
         </p>
       ) : (
         <ul className={styles.stories}>
@@ -169,10 +170,16 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
 
       <LiveStatus>{loading ? 'Loading stories…' : `${shown.length} ${shown.length === 1 ? 'story' : 'stories'} shown`}</LiveStatus>
 
-      {(hasMoreLoaded || cursor) && (
-        <button type="button" className={styles.loadMore} onClick={showMore} disabled={loading}>
+      {(hasMoreLoaded || cursor) ? (
+        <button type="button" className={styles.loadMore} onClick={showMore} aria-busy={loading} aria-disabled={loading}>
           {loading ? 'Loading…' : error ? 'Try again' : 'Load more'}
         </button>
+      ) : (
+        !loading && !error && shown.length > 0 && (
+          <p className={styles.endOfFeed}>
+            You&rsquo;re caught up — showing all {shown.length} {shown.length === 1 ? 'story' : 'stories'}.
+          </p>
+        )
       )}
     </>
   );
