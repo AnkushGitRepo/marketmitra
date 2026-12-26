@@ -28,6 +28,6 @@ test('using a skill closes the vault and puts the command in the message box', a
   const vault = page.getByRole('dialog', { name: 'Skill Vault' });
   await vault.getByRole('button', { name: 'Use', exact: true }).first().click();
   await expect(vault).toBeHidden();
-  await expect(page.getByRole('textbox', { name: /ask|message/i }).first()).toHaveValue(/^\//);
-  await expect(page.getByRole('textbox', { name: /ask|message/i }).first()).toBeFocused();
+  await expect(page.getByRole('combobox', { name: /ask|message/i }).first()).toHaveValue(/^\//);
+  await expect(page.getByRole('combobox', { name: /ask|message/i }).first()).toBeFocused();
 });
