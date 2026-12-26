@@ -380,5 +380,7 @@ compiles the statement, it does not execute it).
 
 - **#766 and #769 (closes #766, #767; part of #684 and #690):** price-only quotes no longer clear SME valuations; SME market cap, P/E and P/B refresh with each scrape; the refresh workflows no longer fall back to a paused host and fail when `FUNDAMENTALS_API_URL` is unset.
 - **#776 (part of #680, #710, #716):** the bulk quote job (`src/lib/screener/bulkQuotes.ts`) has a 60-second budget (`BULK_JOB_TIMEOUT_MS`), the screener's data-service reads have a 15-second budget, and the Yahoo calls behind them have a 10-second per-request limit and a batch deadline (`src/lib/net/timeouts.ts`). A timeout takes the same empty-state path as an unreachable service.
-- **Still open:** the localhost fallback in the Next code (`FUNDAMENTALS_API_URL ?? 'http://localhost:8420'`, section 12, item 3), the partial-outage ratio gate and the other items in #684, #685, #686 and #687.
+- **Still open:** the localhost fallback in the Next code (`FUNDAMENTALS_API_URL ?? 'http://localhost:8420'`, section 12, item 3), the partial-outage ratio gate and the other items in #684, #685 and #686.
+
+**Update, 2026-12-26 (#687, completed):** renamed `"Quality compounders"` → `"High ROE & low debt"` and `"Value picks"` → `"Low P/E & P/B"` to remove advice-sounding wording, added a visible `"Prices as of ..."` line under the heading, replaced `"scraped in rotation, stalest first"` with `"refreshed regularly in batches"`, changed the empty-state heading to `<h2>`, set `role="status"` on the result count, and bumped all 16 sub-`12px` labels across Screener CSS modules (`9.5–11.5px`) to `12px`.
 

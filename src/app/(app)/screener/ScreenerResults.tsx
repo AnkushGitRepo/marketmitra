@@ -45,7 +45,7 @@ export function ScreenerResults({
   if (total === 0 && !loading) {
     return (
       <div className={styles.emptyCard}>
-        <p className={styles.emptyTitle}>No companies match these filters</p>
+        <h2 className={styles.emptyTitle}>No companies match these filters</h2>
         <p className={styles.emptyText}>
           Try widening a range or removing a filter. ROE, ROCE, debt and growth filters only match companies whose
           fundamentals have been scraped so far.
@@ -60,7 +60,7 @@ export function ScreenerResults({
   return (
     <>
       <div className={styles.resultsBar}>
-        <p className={styles.resultsCount} data-testid="screener-count" aria-live="polite">
+        <p className={styles.resultsCount} data-testid="screener-count" role="status">
           {total.toLocaleString('en-IN')} {total === 1 ? 'company matches' : 'companies match'}
         </p>
         <a className={styles.btnSecondary} href={csvHref} download data-testid="screener-csv">
