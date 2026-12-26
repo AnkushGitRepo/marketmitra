@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On the status page and operator console, wording now reflects on-demand checks rather than "real-time telemetry", refresh errors are shown instead of failing silently, affected components are listed under the heading during an issue, timestamps use `<time>`, history switches use `aria-pressed`, job runs show `Succeeded`/`Warning`/`Failed`, kill switches expose `role="switch"`, and all raw `#fff` and sub-`12px` styles are updated to theme tokens and `12px`. (#734)
 - On the IPO tracker, lifecycle filters use `aria-pressed` buttons instead of an incomplete tablist, timeline steps announce their state (`completed`, `next`, `upcoming`) with `aria-current="step"`, GMP carries an accessible unofficial-estimate label, and all IPO labels and badges use theme tokens and at least `12px` text. (#699)
 - On the News page, the heading is now "Market news" with the story feed first in tab order, view filters use `aria-pressed` buttons with screen-reader context for disabled "My holdings", Trending tickers clearly states it covers the latest 50 headlines (with neutral zero change, real minus sign `−`, and a dash when unavailable), and all News labels and badges use theme tokens, at least `12px` text, and `44px` coarse touch targets. (#705)
 - In Mitra chat, remaining small labels (`10–11.5px`) are bumped to `12px`, rail and feedback controls have `44px` touch targets on coarse pointers, and the Mitra activity page clearly titles itself "Alerts Mitra has changed". (#754)

@@ -79,7 +79,7 @@
   border-radius: var(--radius-pill);
   background: var(--app-warn-bg);
   color: var(--app-warn-text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -242,7 +242,7 @@
   justify-content: space-between;
   margin-top: 6px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--app-text-faint);
 }
 
@@ -360,7 +360,7 @@
   padding: 12px 14px;
   background: var(--color-surface);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -572,7 +572,7 @@
   border-radius: var(--radius-pill);
   background: var(--app-border-softer);
   color: var(--app-text-subtle);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }

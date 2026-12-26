@@ -419,6 +419,19 @@
   background: var(--color-mint-bg);
 }
 
+.affectedNote {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-danger-text);
+}
+
+.refreshError {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger-text);
+}
+
 .badge_degraded {
   color: var(--color-amber-text);
   background: var(--color-amber-bg);

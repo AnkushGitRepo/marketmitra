@@ -1,6 +1,5 @@
 'use client';
 
-import { onRovingKeys } from '@/components/common/rovingKeys';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { UptimeCard } from '@/components/status/UptimeCard';
@@ -15,15 +14,21 @@ interface Props {
 const STATUS_LABEL: Record<ComponentHealth['status'], string> = {
   operational: 'Operational',
   degraded: 'Degraded',
-  down: 'Down',
+  down: 'Outage',
   not_configured: 'Not configured',
 };
 
 const OVERALL_LABEL: Record<ComponentHealth['status'], string> = {
   operational: 'All systems operational',
   degraded: 'Degraded performance',
-  down: 'Service disruption',
+  down: 'Outage detected',
   not_configured: 'All systems operational',
+};
+
+const CRON_LEVEL_LABEL: Record<'info' | 'warn' | 'error', string> = {
+  info: 'Succeeded',
+  warn: 'Warning',
+  error: 'Failed',
 };
 
 function StatusDot({ status }: { status: ComponentHealth['status'] }) {
@@ -67,17 +72,23 @@ function formatTs(iso: string | Date): string {
 export function StatusPageClient({ initialStatus }: Props) {
   const [status, setStatus] = useState(initialStatus);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [historyTab, setHistoryTab] = useState<'components' | 'crons'>('components');
   const [resolution, setResolution] = useState<'30d' | '24h'>('30d');
 
   const refresh = async () => {
     setRefreshing(true);
+    setRefreshError(null);
     try {
       const res = await fetch('/api/status', { cache: 'no-store' });
       const json = await res.json();
-      if (json.success) setStatus(json.data);
+      if (res.ok && json.success) {
+        setStatus(json.data);
+      } else {
+        setRefreshError('Could not refresh status checks. Showing the last known result.');
+      }
     } catch {
-      // leave the last known status on screen
+      setRefreshError('Could not reach the status endpoint. Showing the last known result.');
     } finally {
       setRefreshing(false);
     }
@@ -119,16 +130,24 @@ export function StatusPageClient({ initialStatus }: Props) {
           <div className={styles.heroText}>
             <div className={styles.badge}>
               <StatusDot status={status.overall} />
-              Live system telemetry
+              System status
             </div>
             <h1 className={styles.title}>{OVERALL_LABEL[status.overall]}</h1>
             <p className={styles.subtitle}>
-              Real-time infrastructure health, response latency, and 30-day job &amp; check history
-              for MarketMitra.
+              Infrastructure health checked on demand, with 30-day history from scheduled probes.
             </p>
+            {status.overall !== 'operational' && (
+              <p className={styles.affectedNote} role="status">
+                Affected:{' '}
+                {status.components
+                  .filter((c) => c.status === 'down' || c.status === 'degraded')
+                  .map((c) => c.label)
+                  .join(', ') || 'See components below'}
+              </p>
+            )}
             <div className={styles.metaBar}>
               <span className={styles.checkedAt}>
-                Checked {formatTs(status.checkedAt)}
+                Checked <time dateTime={status.checkedAt}>{formatTs(status.checkedAt)}</time>
               </span>
               <span className={styles.metaSep} aria-hidden="true">
                 ·
@@ -151,10 +170,15 @@ export function StatusPageClient({ initialStatus }: Props) {
                 JSON endpoint
               </a>
             </div>
+            {refreshError && (
+              <p className={styles.refreshError} role="alert">
+                {refreshError}
+              </p>
+            )}
           </div>
 
           <div className={styles.summaryPanel}>
-            <div className={styles.summaryEyebrow}>Live telemetry</div>
+            <div className={styles.summaryEyebrow}>Summary</div>
             <div className={styles.summaryGrid}>
               <div className={styles.summaryCell}>
                 <div className={styles.summaryLabel}>Components up</div>
@@ -213,12 +237,10 @@ export function StatusPageClient({ initialStatus }: Props) {
           itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
           headerAction={
             <div className={styles.switchStack}>
-              <div className={styles.tabGroup} role="tablist" aria-label="History view" onKeyDown={onRovingKeys}>
+              <div className={styles.tabGroup} role="group" aria-label="History view">
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={historyTab === 'components'}
-                  tabIndex={historyTab === 'components' ? 0 : -1}
+                  aria-pressed={historyTab === 'components'}
                   className={`${styles.tabBtn} ${
                     historyTab === 'components' ? styles.tabBtnActive : ''
                   }`}
@@ -228,9 +250,7 @@ export function StatusPageClient({ initialStatus }: Props) {
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={historyTab === 'crons'}
-                  tabIndex={historyTab === 'crons' ? 0 : -1}
+                  aria-pressed={historyTab === 'crons'}
                   className={`${styles.tabBtn} ${
                     historyTab === 'crons' ? styles.tabBtnActive : ''
                   }`}
@@ -240,12 +260,10 @@ export function StatusPageClient({ initialStatus }: Props) {
                 </button>
               </div>
               {status.history.recent24h && (
-                <div className={styles.tabGroup} role="tablist" aria-label="Timeframe resolution" onKeyDown={onRovingKeys}>
+                <div className={styles.tabGroup} role="group" aria-label="Timeframe resolution">
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={resolution === '30d'}
-                  tabIndex={resolution === '30d' ? 0 : -1}
+                    aria-pressed={resolution === '30d'}
                     className={`${styles.tabBtn} ${
                       resolution === '30d' ? styles.tabBtnActive : ''
                     }`}
@@ -255,9 +273,7 @@ export function StatusPageClient({ initialStatus }: Props) {
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={resolution === '24h'}
-                  tabIndex={resolution === '24h' ? 0 : -1}
+                    aria-pressed={resolution === '24h'}
                     className={`${styles.tabBtn} ${
                       resolution === '24h' ? styles.tabBtnActive : ''
                     }`}
@@ -318,14 +334,20 @@ export function StatusPageClient({ initialStatus }: Props) {
                 </div>
                 <div className={styles.componentRowRight}>
                   <span className={styles.componentDetail}>
-                    {c.lastRun ? `Last ran ${formatTs(c.lastRun.ts)}` : 'No runs recorded yet'}
+                    {c.lastRun ? (
+                      <>
+                        Last ran <time dateTime={new Date(c.lastRun.ts).toISOString()}>{formatTs(c.lastRun.ts)}</time>
+                      </>
+                    ) : (
+                      'No runs recorded yet'
+                    )}
                   </span>
                   {typeof c.lastRun?.durationMs === 'number' && (
                     <span className={styles.latencyChip}>{c.lastRun.durationMs} ms</span>
                   )}
                   {c.lastRun && (
                     <span className={`${styles.badgePill} ${styles[`level_${c.lastRun.level}`]}`}>
-                      {c.lastRun.level}
+                      {CRON_LEVEL_LABEL[c.lastRun.level] ?? c.lastRun.level}
                     </span>
                   )}
                 </div>

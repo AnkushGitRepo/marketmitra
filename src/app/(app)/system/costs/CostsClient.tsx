@@ -98,6 +98,9 @@ export function CostsClient({ initial }: { initial: CostReport }) {
               <p className={shared.componentDetail}>{SWITCH_COPY[name].detail}</p>
               <button
                 type="button"
+                role="switch"
+                aria-checked={!off}
+                aria-label={`${SWITCH_COPY[name].label}: ${off ? 'stopped' : 'running'}`}
                 className={`${shared.refreshBtn} ${styles.action}`}
                 disabled={busy}
                 onClick={() => void save({ stopped: { [name]: !off } }, `${SWITCH_COPY[name].label} ${off ? 'resumed' : 'stopped'}.`)}
