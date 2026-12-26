@@ -4,55 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-25 — Feature docs programme, features 7 to 11 (#701, #707, #714, #720, #725)
-
-**What changed:** One feature page each for news and sentiment, the stock page, the dashboard home, settings (tokens and AI key) and the public API and MCP, each with a five-agent review in section 15 and the small verified fixes made in the same PR (PRs #706, #713, #719, #724 and the one for #725). Highlights: unknown day change and unpriced holdings no longer shown as zero (dashboard); preferences written field by field and the saver queued; account deletion also deletes uploaded chat files; a request id or "invalid model" no longer disables a working AI key; MCP refuses batches, validates symbols and hides tool error text; Mitra's platform tool can no longer reach `/api/system`; API reference samples show a bearer token. `docs/HANDOFF.md` got a short "Start here" progress block and its old dated notes moved to `docs/archive/handoff-status-notes-2026-12.md`.
-**Decisions:** larger findings became follow-up issues (#702 to #705, #708 to #712, #715 to #718, #721 to #723, #726 to #728); the handoff update rides in each feature PR, not a separate docs PR.
-**Verified:** lint, typecheck, vitest (also with `MONGODB_URI` unset) and pytest on each PR, CI green before each squash merge.
-**Not verified:** `npm run build` locally, any browser, any production behaviour; none of these fixes is deployed. Open for the maintainer: #702, #697, #690, #708 (terms and User-Agent), whether the Vercel project sets `NEXT_PUBLIC_DEPLOYMENT_MODE=hosted`.
-
-## 2026-12-25 — Feature docs programme, feature 12 System status (#730, #731)
-
-**What changed:** The System status feature page with a five-agent review in section 15, and the fixes: the probe answers 503 when the system is down (the workflow run fails), only the probe writes uptime history (page views no longer do) and `/api/status` has a 30 s shared cache, the event log creates its TTL and lookup indexes, health checks have time limits, cost switches save by dotted path (and a damaged document can be repaired) and record the actor, the test-email route refuses tokens. Separately (#731, PR #732) the Mermaid sequence diagrams on two pages failed to parse because of `;` and `<placeholder>` text; fixed, with a vitest guard over every feature page.
-**Decisions:** larger findings became #733 (history honesty, probe reliability, audit, hardening; needs an ADR), #734 (design and accessibility), #735 (performance, tests, stale docs). ADR 0029 still says history is recorded on every load; the feature page notes the change.
-**Verified:** lint, typecheck, vitest and pytest, CI on each PR.
-**Not verified:** a browser, the live probe, Atlas indexes, anything in production; none is deployed.
-
-## 2026-12-25 — Feature docs programme, feature 13 Account lifecycle (#737)
-
-**What changed:** The Account lifecycle feature page with a five-agent review in section 15, and the fixes: optional emails skip paused accounts, deletion locks before erasing (atomic `claimForPurge`, forced marker before `delete_now`, one-hour marker after a first purge), the admin users page reads lifecycle ids from `_id`, a failed export is logged.
-**Decisions:** larger findings became #738 (re-authentication, notification emails, API pause, purge resilience; needs ADR 0117), #739 (export from the erasure registry, completeness and scale), #740 (design, copy, indexes, tests). The erasure registry itself was found complete.
-**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
-**Not verified:** the opt-in integration test against a real MongoDB, a browser, Atlas indexes, anything in production; none is deployed.
-
-## 2026-12-25 — Feature docs programme, feature 14 Research (#742)
-
-**What changed:** The Research feature page (company, sector, portfolio and compare reports, themes, notes vault, exports) with a five-agent review in section 15, and the fixes: retrieved passages fenced as untrusted, annual-only figures in the brief, a closed report stream stops and a cut-off one says so, note edits past the limit answer 422, a loss-maker's P/E is no longer "best".
-**Decisions:** larger findings became #743 (design and accessibility), #744 (egress policy, abort, concurrency and quota limits, notes hardening; needs ADR 0117), #745 (one shared pipeline, speed, notes list scale, docs and tests). The SSRF guard and export escaping were found sound; the main risk is exfiltration through web tools after a prompt injection.
-**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
-**Not verified:** a real report against a live model, a browser, anything in production; none is deployed.
-
-## 2026-12-25 — Feature docs programme, feature 15 Analyst desk (#747)
-
-**What changed:** The Analyst desk feature page (spawn, scheduled checks, dossiers, memory, activity, chat, morning brief) with a five-agent review in section 15, and the fixes: both sweep queues now rotate so one user's stuck analysts cannot starve the rest, the usage count is atomic, a built dossier keeps a paused analyst paused, the dossier loop respects the 200 s deadline, an unreadable preference fails closed, and two UI bugs (bad source link, UTC date).
-**Decisions:** larger findings became #748 (cross-instance lock, cap unit, email throttle, journal and memory integrity; needs ADR 0117), #749 (cost and staleness honesty, activity record, accessibility), #750 (hosted capacity ceiling of 288 checks a day, query cost, docs, tests). No critical security finding.
-**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
-**Not verified:** a real sweep against Atlas, a live model, a browser, production; none is deployed. The new `status_attempted` index is created by the next sweep.
-
-## 2026-12-25 — Feature docs programme, feature 16 Mitra chat (#752)
-
-**What changed:** Three Mitra chat pages (core chat, tools and rich replies, memory and harness) with one five-agent review log in the core page, and the fixes: outside text from `search_context`, `get_news` and `call_platform_api` is sanitised, a stopped or cancelled reply is no longer saved as complete (the AI SDK reports `isCancelled`, which the route ignored), a failing summary is capped at one extra window, a memory's text must match its quote, and the feedback route uses the shared step limit.
-**Decisions:** larger findings became #753 (alert-write confirmation, memory and skill injection, PAT reach to chat as a maintainer decision, locks, data integrity; ADR 0117), #754 (silent loss, provenance, accessibility), #755 (time to first token, prompt size, rendering, route structure, tests). No cross-user access hole found.
-**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
-**Not verified:** a live model turn, a real cancel through the SDK, a browser, production; none is deployed.
-
-## 2026-12-25 — Feature docs programme, feature 17 Mitra Advisor (#757)
-
-**What changed:** One Mitra Advisor page with the access gate traced route by route, plus the fixes: the Advisor gate and page guard refuse tokens themselves, the review cron needs `CRON_SECRET` and reviews only the local user (it swept every user's journal and was open without a secret), a firing is recorded once so two overlapping reviews cannot notify twice, the standing debt/equity rule no longer fires for lenders, the Record button locks after success, the workspace chat detects dips like the drawer, and a test forces every advisor route and page through the gate.
-**Decisions:** no path to the Advisor for an ordinary hosted user was found. Larger findings became #758 (no stock can be eligible, kill criteria, plan state, memo injection, PAT reach through chat, data integrity; ADR 0117), #759 (design and accessibility), #760 (speed, indexes, shared criteria engine, tests, docs). This completes the 17-feature programme.
-**Verified:** lint, typecheck, vitest and pytest, CI on the PR.
-**Not verified:** a browser, a live memo or review, the hosted deployment; none is deployed.
-
 ## 2026-12-25 — Follow-up phase begins: cron auth (#666) and rate-limiter headers (#670)
 
 **What changed:** After the 17-feature programme, started the follow-up issues, security first. #666 (PR #762): five job routes had their own `authorize()` that ran without `CRON_SECRET` outside production; they now share `authorizeCronOrSelfHost` (no secret is allowed only for a non-hosted, non-Vercel, non-production process), and `cronRoutesAuth.test.ts` fails if a cron route writes its own. #670 (PR #763, issue stays open): the rate limiter reads `x-vercel-forwarded-for` and `x-real-ip` only when `VERCEL` is set, else the last `x-forwarded-for` hop, else one shared bucket.
@@ -120,3 +71,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 **What changed:** the Skill Vault is now a native modal dialog (focus contained and returned). Merged, not deployed.
 **Verified:** 19 end-to-end and 5,034 unit tests, type check, lint. **Not verified:** screen reader, real phone, production.
+
+## 2026-12-26 — Handover to Antigravity
+
+**What changed:** `docs/HANDOFF.md` "Start here" rewritten for a new agent; no code changes. Found that the 03:15 UTC `status-check` failure was a data-service cold start (8.8 s, probe limit 5 s); no issue opened yet.
+**Verified:** production app is `6434622`, `/status` and the data service `/health` answer.
+**Not verified:** the lost-message bug in Mitra chat (#754) has not been reproduced. #789 is merged, not deployed.
