@@ -19,8 +19,8 @@
 
 .label {
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--app-teal-strong);
 }
@@ -58,4 +58,13 @@
 .error {
   font-size: 12px;
   color: var(--app-loss-text);
+}
+
+@media (pointer: coarse) {
+  .undo,
+  .manage {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
