@@ -111,9 +111,16 @@ export function EmailAlertsCard({ initial }: EmailAlertsCardProps) {
       )}
 
       <div className={styles.actions}>
-        <button type="button" className={styles.testBtn} onClick={() => void sendTest()} disabled={test.state === 'sending' || !status.enabled}>
+        <button
+          type="button"
+          className={styles.testBtn}
+          onClick={() => void sendTest()}
+          disabled={test.state === 'sending' || !status.enabled}
+          title={!status.enabled ? 'Turn on email alerts first to send a test email.' : undefined}
+        >
           {test.state === 'sending' ? 'Sending…' : 'Send test email'}
         </button>
+        {!status.enabled && <span className={styles.hint}>Turn on email alerts above to send a test email.</span>}
         <LiveStatus as="span" className={test.state === 'done' && test.ok ? styles.ok : styles.bad}>
           {test.state === 'done' ? test.text : null}
         </LiveStatus>
