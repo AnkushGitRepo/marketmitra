@@ -18,7 +18,7 @@
 .group {
   margin: 14px 0 6px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -53,7 +53,7 @@
 }
 
 .then {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-subtle);
 }
 

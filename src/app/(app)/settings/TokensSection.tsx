@@ -120,8 +120,8 @@ export function TokensSection() {
       </p>
 
       {revealed && (
-        <div className={tokenStyles.reveal} role="status">
-          <p className={styles.rowLabel}>Copy &ldquo;{revealed.name}&rdquo; now. It will not be shown again.</p>
+        <div className={tokenStyles.reveal}>
+          <p className={styles.rowLabel} role="status">Copy &ldquo;{revealed.name}&rdquo; now. It will not be shown again.</p>
           <code className={tokenStyles.secret}>{revealed.token}</code>
           <div className={tokenStyles.revealActions}>
             <button type="button" className={styles.btn} onClick={() => void copy()}>
