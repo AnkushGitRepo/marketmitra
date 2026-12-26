@@ -527,3 +527,5 @@ This is the review log for all three Mitra chat pages: [this page](./mitra-chat.
 **Production checks for the maintainer after deploy:** (1) in a chat, start a long reply and press Stop, reload, and confirm the partial reply is gone and a resend does not duplicate your message; (2) ask about a stock in a long chat (over 30 messages) and confirm replies still start; (3) save a memory through chat and confirm the text matches what you said; (4) ask Mitra about news for a holding and confirm the reply reads normally; (5) a thumbs-down on a reply that used nine or more tools no longer says the step limit was hit.
 
 **Update, 2026-12-25 (#665):** C1 is decided and built: tokens reach no chat, memory, file or AI route ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). The auth column of section 6 predates this.
+
+**Update, 2026-12-26 (#754, part):** the Skill Vault is a native modal `<dialog>`, so focus stays inside, Esc closes it and focus returns to the opener; "Use" still leaves the message box focused (`e2e/skill-vault.spec.ts`). Not checked with a screen reader or on a real phone. The other items of #754 are open.

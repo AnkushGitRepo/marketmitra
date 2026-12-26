@@ -109,3 +109,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** tabs and chips on News, Alerts, Settings, the screener and Mitra chat have 44px tap areas; Mitra's skill chips scroll in one row on phones; the Alerts "Manage" link stays in its sentence. Merged, not deployed.
 **Verified:** 18 end-to-end and 5,034 unit tests, type check, lint, screenshots at 390px (local).
 **Not verified:** a real phone; controls that only appear with data or in open sheets and dialogs.
+
+## 2026-12-26 — Third app deploy (#788)
+
+**What changed:** deployed the app at `6434622` with the touch target fixes; data service unchanged.
+**Verified:** deploy smoke test, no error logs in the first minutes.
+**Not verified:** signed-in pages, a real phone.
+
+## 2026-12-26 — Skill Vault keyboard focus (#754, part)
+
+**What changed:** the Skill Vault is now a native modal dialog (focus contained and returned). Merged, not deployed.
+**Verified:** 19 end-to-end and 5,034 unit tests, type check, lint. **Not verified:** screen reader, real phone, production.

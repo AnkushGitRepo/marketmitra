@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mitra's Skill Vault keeps keyboard focus inside while it is open and returns it to where you were when it closes. (#754)
 - On phones, the tabs and chips on News, Alerts, Settings, the screener and Mitra chat are tall enough to tap comfortably, Mitra's skill shortcuts sit in one scrolling row, and the "Manage" link on Alerts stays in its sentence. (#787)
 - On phones, the screener's Filters button is no longer hidden behind the bottom navigation, the selected board pill has its text centred, and the "Add a free AI key" link no longer spreads out its sentence. (#785)
 - Menus, tabs and provider choices now work with the arrow, Home, End and Escape keys. (#722)
