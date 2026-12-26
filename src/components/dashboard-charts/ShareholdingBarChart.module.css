@@ -19,7 +19,7 @@
   right: 0;
   transform: translateY(-50%);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--app-text-subtle);
 }
 
@@ -73,7 +73,7 @@
   position: absolute;
   transform: translateX(-50%);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--app-text-subtle);
   white-space: nowrap;
 }

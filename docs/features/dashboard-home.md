@@ -490,5 +490,6 @@ the model the second time.
 - **#770 (part of #715):** the brief key includes the holdings (symbol and quantity), the movers and watchlist change rules, and the hero caption.
 - **#774 (dead code):** `ActivityCard` and its CSS were removed (finding 19 above).
 - **#776 (part of #680, #710, #716):** the holdings and per-holding reads run in parallel, the Yahoo quotes are batched, and each read has a time limit (see section 3 and section 4 above).
+- **#717 (design & a11y pass, 2026-12-26):** raised all 25 sub-`12px` font sizes across 11 dashboard CSS modules to `12px`, switched `LineChart` `.frame:focus-visible` to `var(--focus-ring)`, upgraded card titles on `MoverPanel`, `IpoOpenCard` and `HistoricalStockSipCard` from `<p>` to `<h2>` (with sentence case on the SIP card), expanded `MB` to `Mainboard`, used real minus signs (`−`) for negative GMP values, and added an `aria-label` repeating the unofficial GMP caveat. Note: earlier `#717` work also fixed the masked chart change and percentage. Local dev server was unreachable during verification; verify `/dashboard` live after the next deploy.
 - **Still open:** the brief cost and TTL items (#715, item 4 above), and the remaining #715 and #716 items.
 

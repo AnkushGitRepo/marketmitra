@@ -80,7 +80,7 @@
 .pill {
   border-radius: var(--radius-pill);
   padding: 2px 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
   background: var(--color-surface);
@@ -96,14 +96,14 @@
 
 .tag {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--app-text-muted);
 }
 
 .time {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-muted);
 }
 

@@ -74,7 +74,7 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
     <section className={styles.card} aria-label="Historical Stock SIP Returns">
       <div className={styles.head}>
         <div>
-          <p className={styles.title}>Historical Stock SIP Returns</p>
+          <h2 className={styles.title}>Historical stock SIP returns</h2>
           <p className={styles.subtitle}>₹5,000/mo whole-share simulation · MCap ≥ ₹1,000 Cr</p>
         </div>
         <Link href="/screener?tab=sip" className={styles.link}>

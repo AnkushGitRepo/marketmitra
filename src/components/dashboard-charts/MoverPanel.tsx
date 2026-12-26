@@ -9,7 +9,7 @@ export function MoverPanel({ title, rows }: { title: string; rows: Mover[] }) {
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
-        <p className={styles.title}>{title}</p>
+        <h2 className={styles.title}>{title}</h2>
         <span className={styles.today}>Today</span>
       </div>
       <div className={styles.rows}>

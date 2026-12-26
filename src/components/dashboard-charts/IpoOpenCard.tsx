@@ -6,8 +6,12 @@ import styles from './IpoOpenCard.module.css';
 
 function gmp(ipo: Ipo): string {
   if (ipo.gmp === null) return 'GMP —';
-  const pct = ipo.gmp_pct !== null ? ` (${ipo.gmp_pct >= 0 ? '+' : ''}${ipo.gmp_pct}%)` : '';
-  return `₹${ipo.gmp}${pct}`;
+  const sign = ipo.gmp < 0 ? '−' : '';
+  const pct =
+    ipo.gmp_pct !== null
+      ? ` (${ipo.gmp_pct > 0 ? '+' : ipo.gmp_pct < 0 ? '−' : ''}${Math.abs(ipo.gmp_pct)}%)`
+      : '';
+  return `${sign}₹${Math.abs(ipo.gmp)}${pct}`;
 }
 
 function closeText(iso: string | null): string {
@@ -34,7 +38,7 @@ export function IpoOpenCard({ openIpos }: { openIpos: Ipo[] }) {
   return (
     <div className={styles.card}>
       <div className={styles.head}>
-        <p className={styles.label}>IPOs open now</p>
+        <h2 className={styles.label}>IPOs open now</h2>
         <Link href="/ipos" className={styles.link}>
           All IPOs →
         </Link>
@@ -45,10 +49,11 @@ export function IpoOpenCard({ openIpos }: { openIpos: Ipo[] }) {
             <li key={ipo.slug} className={styles.row}>
               <Link href="/ipos" className={styles.name}>
                 {ipo.name}
-                <span className={styles.tag}>{ipo.category === 'sme' ? 'SME' : 'MB'}</span>
+                <span className={styles.tag}>{ipo.category === 'sme' ? 'SME' : 'Mainboard'}</span>
               </Link>
               <span
                 className={`${styles.gmp} ${ipo.gmp !== null && ipo.gmp < 0 ? styles.gmpNeg : ''}`}
+                aria-label={`${gmp(ipo)} (unofficial grey-market premium, not from any exchange)`}
                 title="Unofficial grey-market premium — not from any exchange"
               >
                 {gmp(ipo)}

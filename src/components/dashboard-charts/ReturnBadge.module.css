@@ -63,6 +63,6 @@
   .amountLong { display: none; }
   .amountShort { display: inline; }
   /* Two pills have to fit one row in about 300px: tighter, and the live dot (decoration) steps aside. */
-  .badge { padding: 3px 7px; gap: 3px; font-size: 11px; }
+  .badge { padding: 3px 7px; gap: 3px; font-size: 12px; }
   .liveDot { display: none; }
 }
