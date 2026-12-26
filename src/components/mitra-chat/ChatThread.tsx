@@ -17,7 +17,7 @@ import type { StarterPrompt } from '@/lib/mitra-chat/starters';
 import type { SlashCommandItem } from '@/lib/mitra-skills/slashPalette';
 import { questionOfMessage } from '@/lib/mitra-chat/askUser';
 import { effectiveDictationLanguage } from '@/lib/mitra-chat/languages';
-import { chatStartError } from '@/lib/mitra-chat/composerSend';
+import { chatStartError, resolveValidModelSelection } from '@/lib/mitra-chat/composerSend';
 import { noteCardAction } from '@/lib/mitra-chat/a2ui/notesCard';
 import { MessageView, PendingReply } from './MessageView';
 import { stopSpeech } from './useSpeechSynthesis';
@@ -102,7 +102,18 @@ export function ChatThread({
     }
     mitraApi
       .models()
-      .then((res) => setModelGroups(res.groups))
+      .then((res) => {
+        setModelGroups(res.groups);
+        const valid = resolveValidModelSelection(readStoredModelSelection(), res.groups);
+        setModelSelection(valid);
+        if (valid === 'auto' && readStoredModelSelection() !== 'auto') {
+          try {
+            window.sessionStorage.setItem('mm-mitra-model-selection', 'auto');
+          } catch {
+            // ignore storage errors
+          }
+        }
+      })
       .catch(() => undefined);
   }, []);
 

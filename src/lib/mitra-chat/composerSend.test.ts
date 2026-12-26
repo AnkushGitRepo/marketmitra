@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chatStartError, draftAfterSend, pendingAfterSend } from './composerSend';
+import type { AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
+import { chatStartError, draftAfterSend, isImeComposing, pendingAfterSend, resolveValidModelSelection } from './composerSend';
 
 describe('draftAfterSend', () => {
   it('clears the box when nothing changed while the message was going out', () => {
@@ -29,5 +30,32 @@ describe('chatStartError', () => {
   });
   it('has a plain fallback for a non-error', () => {
     expect(chatStartError(null)).toBe('Your message was not sent. Please try again.');
+  });
+});
+
+describe('isImeComposing', () => {
+  it('detects standard isComposing and Safari keyCode 229', () => {
+    expect(isImeComposing({ isComposing: true, keyCode: 13 })).toBe(true);
+    expect(isImeComposing({ isComposing: false, keyCode: 229 })).toBe(true);
+    expect(isImeComposing({ isComposing: false, keyCode: 13 })).toBe(false);
+  });
+});
+
+describe('resolveValidModelSelection', () => {
+  const groups: AvailableProviderGroup[] = [
+    {
+      provider: 'gemini',
+      label: 'Google Gemini',
+      activeKeyCount: 1,
+      totalKeyCount: 1,
+      models: [{ selectionId: 'gemini:gemini-2.5-pro', provider: 'gemini', model: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', tier: 'reasoning', hint: 'Best reasoning' }],
+    },
+  ];
+
+  it('keeps a valid stored model and resets stale ones to auto', () => {
+    expect(resolveValidModelSelection('auto', groups)).toBe('auto');
+    expect(resolveValidModelSelection('gemini:gemini-2.5-pro', groups)).toBe('gemini:gemini-2.5-pro');
+    expect(resolveValidModelSelection('openai:gpt-5', groups)).toBe('auto');
+    expect(resolveValidModelSelection('gemini:gemini-2.5-pro', [])).toBe('auto');
   });
 });

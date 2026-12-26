@@ -13,6 +13,7 @@ import { isCardToolPart, type CardToolOutput } from '@/lib/ai/a2uiToolTypes';
 import { HOLDING_PROPOSAL_TOOL, parseProposalPart } from '@/lib/mitra-chat/holdingProposal';
 import { splitFollowUps } from '@/lib/mitra-chat/followUps';
 import { MAX_MESSAGE_CHARS } from '@/lib/mitra-chat/limits';
+import { isImeComposing } from '@/lib/mitra-chat/composerSend';
 import { editableUserText, extractCopyableResponse, extractSpeakableResponse } from '@/lib/mitra-chat/responseText';
 import { AskUserCard } from './AskUserCard';
 import { FollowUpChips } from './FollowUpChips';
@@ -173,7 +174,7 @@ export function MessageView({
     }
     const modifier = e.metaKey || e.ctrlKey;
     const wantsSend = sendOnEnter ? !e.shiftKey : modifier;
-    if (e.key === 'Enter' && wantsSend && !e.nativeEvent.isComposing) {
+    if (e.key === 'Enter' && wantsSend && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       submitEdit();
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { groupByRecency } from '@/lib/mitra-chat/uiHelpers';
 import type { ConversationDto } from './api';
 import styles from './Rail.module.css';
@@ -23,6 +23,7 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
   const [draft, setDraft] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const renameDoneRef = useRef(false);
   const groups = useMemo(() => groupByRecency(items, new Date()), [items]);
 
   const run = async (action: () => Promise<void>) => {
@@ -35,6 +36,8 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
   };
 
   const commitRename = (id: string, original: string) => {
+    if (renameDoneRef.current) return;
+    renameDoneRef.current = true;
     const title = draft.trim();
     setEditing(null);
     if (title && title !== original) void run(() => onRename(id, title));
@@ -77,7 +80,10 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
                       onBlur={() => commitRename(c.id, c.title)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') commitRename(c.id, c.title);
-                        if (e.key === 'Escape') setEditing(null);
+                        if (e.key === 'Escape') {
+                          renameDoneRef.current = true;
+                          setEditing(null);
+                        }
                       }}
                     />
                   ) : (
@@ -86,6 +92,7 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
                       className={styles.itemButton}
                       onClick={() => onSelect(c.id)}
                       onDoubleClick={() => {
+                        renameDoneRef.current = false;
                         setDraft(c.title);
                         setEditing(c.id);
                       }}
@@ -120,6 +127,7 @@ export function ConversationRail({ items, activeId, loading, error, query, onQue
                           className={styles.action}
                           aria-label={`Rename ${c.title}`}
                           onClick={() => {
+                            renameDoneRef.current = false;
                             setDraft(c.title);
                             setEditing(c.id);
                           }}

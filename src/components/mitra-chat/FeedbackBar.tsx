@@ -213,7 +213,7 @@ export function FeedbackBar({
             <button
               type="button"
               className={`${styles.btn} ${rating === 'down' ? styles.btnDownActive : ''}`}
-              aria-label="Unhelpful reply"
+              aria-label="Needs work"
               aria-pressed={rating === 'down'}
               disabled={busy}
               onClick={() => handleRate('down')}
