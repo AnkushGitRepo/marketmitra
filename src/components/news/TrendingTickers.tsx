@@ -7,17 +7,25 @@ export interface TrendingRow extends TrendingTicker {
   readonly changePct: number | null;
 }
 
-/** The most-mentioned tickers today with their day change: a card on desktop, a swipeable pill bar on phones. */
+/** The most-mentioned tickers in the latest 50 headlines with their day change. */
 export function TrendingTickers({ rows }: { readonly rows: readonly TrendingRow[] }) {
   return (
     <section className={styles.root} aria-label="Trending tickers">
-      <h2 className={styles.title}>Trending tickers today</h2>
+      <h2 className={styles.title}>Trending tickers</h2>
+      <p className={styles.subtitle}>Most mentioned in the latest 50 headlines</p>
       {rows.length === 0 ? (
-        <p className={styles.empty}>No ticker is tagged in today&rsquo;s headlines yet.</p>
+        <p className={styles.empty}>No ticker is tagged in the latest headlines yet.</p>
       ) : (
         <ol className={styles.list}>
           {rows.map((r, i) => {
-            const up = r.changePct !== null && r.changePct >= 0;
+            const pct = r.changePct;
+            const tone = pct === null || pct === 0 ? styles.flat : pct > 0 ? styles.up : styles.down;
+            const formatted =
+              pct === null
+                ? null
+                : pct === 0
+                  ? '0.00%'
+                  : `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(2)}%`;
             return (
               <li key={r.symbol} className={styles.item}>
                 <Link href={`/stock/${encodeURIComponent(r.symbol.toLowerCase())}`} className={styles.link}>
@@ -30,10 +38,14 @@ export function TrendingTickers({ rows }: { readonly rows: readonly TrendingRow[
                       {r.count} {r.count === 1 ? 'story' : 'stories'}
                     </span>
                   </span>
-                  {r.changePct !== null && (
-                    <span className={`${styles.change} ${up ? styles.up : styles.down}`}>
-                      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {up ? '+' : ''}
-                      {r.changePct.toFixed(2)}%
+                  {formatted !== null ? (
+                    <span className={`${styles.change} ${tone}`}>
+                      {pct !== null && pct !== 0 && <span aria-hidden="true">{pct > 0 ? '▲ ' : '▼ '}</span>}
+                      {formatted}
+                    </span>
+                  ) : (
+                    <span className={`${styles.change} ${styles.flat}`} title="Live quote unavailable">
+                      —
                     </span>
                   )}
                 </Link>
