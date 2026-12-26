@@ -142,6 +142,35 @@ describe('getSystemStatus', () => {
     expect(status.components.find((c) => c.id === 'mongodb')?.status).toBe('down');
   });
 
+  it('waits for a fundamentals API cold start beyond 5 s without reporting an outage (#790)', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(new Response(null, { status: 200 })), 9000);
+        })
+    );
+    const pending = getSystemStatus();
+    await vi.advanceTimersByTimeAsync(9000);
+    const status = await pending;
+    vi.useRealTimers();
+    const api = status.components.find((c) => c.id === 'fundamentals-api')!;
+    expect(api.status).toBe('operational');
+    expect(status.overall).toBe('operational');
+  });
+
+  it('marks fundamentals API down when it hangs past the cold-start limit (#790)', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementationOnce(() => new Promise(() => undefined));
+    const pending = getSystemStatus();
+    await vi.advanceTimersByTimeAsync(15100);
+    const status = await pending;
+    vi.useRealTimers();
+    const api = status.components.find((c) => c.id === 'fundamentals-api')!;
+    expect(api.status).toBe('down');
+    expect(api.detail).toBe('Not responding');
+  });
+
   it('reports rate-limit and auth as not_configured in self-host mode', async () => {
     hosted = false;
     const status = await getSystemStatus();
