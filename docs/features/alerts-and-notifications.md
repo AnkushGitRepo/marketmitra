@@ -506,4 +506,6 @@ Rejected outright: none. Two items were downgraded: the security reviewer's SSRF
   - A paused alert stays paused after a threshold edit.
   - With `ALERT_WEBHOOK_URL` set on the hosted site, users without their own webhook no longer post to it.
   - A background tab does not poll `/api/notifications`, and refreshes once when shown.
-  - The alert form error is announced with the "Error:" prefix.
+- **The alert form error is announced with the "Error:" prefix.**
+
+**Update, 2026-12-26 (#662, completed):** `NotificationBell` already uses `role="group"`, `aria-expanded`, `aria-controls` and `useDismiss` (Esc + focus return); this PR adds `44px` coarse touch targets on `Mark all read` and notification items, explains why `"Send test email"` is disabled when email alerts are off (`title` + visible hint), and replaces all remaining raw `#fff` and sub-`12px` rules across `NotificationBell` and Alerts CSS modules with theme tokens and `12px`.
