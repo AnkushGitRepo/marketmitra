@@ -25,7 +25,7 @@ export function CompareTable({ funds, fits, addSlot }: CompareTableProps) {
   const columns = funds.length + 1 + (addSlot ? 1 : 0);
 
   return (
-    <div className={styles.scroll}>
+    <div className={styles.scroll} role="region" aria-label="Mutual fund comparison table" tabIndex={0}>
       <table className={styles.table}>
         <thead>
           <tr>

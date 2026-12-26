@@ -414,3 +414,5 @@ whose latest AMFI line is "N.A." keeps its previous NAV on its page; (4) a negat
 - **#769 (closes #767):** the refresh workflow no longer falls back to the paused Vercel host.
 - **Still open:** the localhost fallback in the Next app (section 12, item 1), NAV gap repair and the rest of #690, the backfill write error (#691) and the performance items in #692.
 
+**Update, 2026-12-26 (#693, completed):** `FundXRay` now uses the violet `AI · Mitra` badge (`--color-violet-bg`/`--color-violet-text`), announces generation updates via `LiveStatus`, and includes `"Check before you rely on it."`; `FundsTable` and `CompareTable` wrap horizontal scroll regions with `role="region"`, `aria-label` and `tabIndex={0}`; and all 23 sub-`12px` font sizes across 13 Funds CSS modules (`9–11.5px`) are bumped to `12px`.
+

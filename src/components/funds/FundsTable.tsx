@@ -138,7 +138,7 @@ export function FundsTable({ funds, sort, loading, onSort, onClear }: FundsTable
         </ul>
       </div>
 
-      <div className={`${styles.scroll} ${loading ? styles.loading : ''}`} aria-busy={loading}>
+      <div className={`${styles.scroll} ${loading ? styles.loading : ''}`} role="region" aria-label="Mutual funds table" tabIndex={0} aria-busy={loading}>
         <table className={styles.table}>
           <thead>
             <tr>
