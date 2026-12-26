@@ -76,7 +76,7 @@
 
 .danger {
   background: var(--app-loss);
-  color: #fff;
+  color: var(--color-text-on-dark);
 }
 
 .cancel {
@@ -89,4 +89,17 @@
 .cancel:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.readOnlyNote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
+@media (pointer: coarse) {
+  .confirm,
+  .cancel {
+    min-height: 44px;
+  }
 }

@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In Mitra chat, skill drafts warn and let you expand when the preview is truncated, read-only holding and skill cards are labelled, card confirmations no longer show an Edit button, Listen discloses that it uses your saved voice provider or browser voice, and the non-advice line is easier to read. (#754)
 - In Mitra chat, a stopped reply is marked "Stopped — not saved" (hiding Copy, Listen and feedback while keeping Redo), a "Jump to latest" button appears when scrolled up, screen readers hear when a reply finishes or stops, the `/` skill picker exposes proper combobox/option wiring, and the mobile chat-history drawer has a backdrop and closes on Escape. (#754)
 - In Mitra chat, dictation and file notices stay visible on phones, stale saved model choices reset to Auto so the pill and request agree, Safari IME composition no longer sends early on Enter, renaming a chat no longer submits twice on Enter + blur, and the "Needs work" and "Skills" button labels match their accessible names. (#754)
 - The status probe now waits 15 seconds for the data service (up from 5 seconds), so a cold start no longer appears as an outage on `/status`. (#790)
