@@ -132,10 +132,10 @@
   cursor: not-allowed;
 }
 
-@media (max-width: 640px) {
+@media (pointer: coarse) {
   .btn,
   .tag,
   .save {
-    min-height: 36px;
+    min-height: 44px;
   }
 }

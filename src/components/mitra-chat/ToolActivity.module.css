@@ -101,7 +101,7 @@
 
 .summary > summary::after {
   content: '▾';
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .summary[open] > summary::after {

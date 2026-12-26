@@ -43,8 +43,8 @@ export default async function MitraActivityPage() {
 
   return (
     <div className={styles.pageRoot}>
-      <p className={styles.eyebrow}>Mitra activity</p>
-      <h1 className={styles.h1}>What Mitra has done</h1>
+      <p className={styles.eyebrow}>Mitra alert activity</p>
+      <h1 className={styles.h1}>Alerts Mitra has changed</h1>
       <p className={styles.introNote}>
         Every alert Mitra has created or changed on its own — whether a default guardrail set up
         automatically on a new holding, or something it decided on its own judgment in chat — with the
