@@ -106,9 +106,9 @@ describe('clientVerifyNotice', () => {
   });
 
   it('surfaces unrecovered hard and soft tool failures', () => {
-    expect(clientVerifyNotice([{ type: 'tool-get_quote', state: 'output-error' }], false)).toMatch(/1 data lookup.*get quote/i);
+    expect(clientVerifyNotice([{ type: 'tool-get_quote', state: 'output-error' }], false)).toMatch(/1 data lookup.*live quote/i);
     expect(
       clientVerifyNotice([{ type: 'tool-call_platform_api', state: 'output-available', output: { ok: false, error: 'bad path' } }], false)
-    ).toMatch(/1 data lookup.*call platform api/i);
+    ).toMatch(/1 data lookup.*platform data/i);
   });
 });
