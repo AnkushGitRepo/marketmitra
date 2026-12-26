@@ -7,7 +7,7 @@ import { splitFollowUps } from '@/lib/mitra-chat/followUps';
 import { ASK_USER_TOOL } from '@/lib/mitra-chat/askUser';
 import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
 import { HOLDING_PROPOSAL_TOOL } from '@/lib/mitra-chat/holdingProposal';
-import { toolName, type PartLike } from '@/lib/mitra-chat/toolActivity';
+import { toolName, toolNoun, type PartLike } from '@/lib/mitra-chat/toolActivity';
 import { isToolPartFailed, type ToolPartLike } from './ledger';
 import type { ToolOutcome, TurnVerification, VerificationIssue } from './types';
 
@@ -153,7 +153,7 @@ export function clientVerifyNotice(parts: readonly ToolPartLike[], streaming: bo
   }
   const unrecovered = [...lastFailedByTool.entries()].filter(([, failed]) => failed).map(([name]) => name);
   if (unrecovered.length > 0) {
-    const names = unrecovered.map((n) => n.replace(/_/g, ' ')).slice(0, 2).join(', ');
+    const names = unrecovered.map((n) => toolNoun(n)).slice(0, 2).join(', ');
     return `Verification note: ${unrecovered.length} data lookup${unrecovered.length === 1 ? '' : 's'} (${names}) failed — double-check figures below.`;
   }
   if (toolParts.length >= maxSteps) {

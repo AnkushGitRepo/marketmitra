@@ -22,8 +22,8 @@ describe('groupCalls and summaryText', () => {
   it('counts every call but shows each tool once, in first-use order', () => {
     expect(summaryText(calls)).toBe('Used 3 tools');
     expect(groupCalls(calls)).toEqual([
-      { name: 'list_ipos', label: 'list ipos', count: 2, running: false, failed: true },
-      { name: 'get_news', label: 'get news', count: 1, running: false, failed: false },
+      { name: 'list_ipos', label: 'Checked IPO listings', count: 2, running: false, failed: true },
+      { name: 'get_news', label: 'Read the latest news', count: 1, running: false, failed: false },
     ]);
   });
 
