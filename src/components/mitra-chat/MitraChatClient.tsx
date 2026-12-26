@@ -197,8 +197,21 @@ export function MitraChatClient({ chatPrefs }: { chatPrefs: Preferences['chat'] 
     <div
       className={`${styles.shell} ${railCollapsed ? styles.shellCollapsed : ''} ${railCollapsed === null ? styles.shellPending : ''}`}
       data-fill-viewport
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && railOpen) {
+          setRailOpen(false);
+        }
+      }}
     >
       <h1 className={styles.srOnly}>Mitra chat</h1>
+      {railOpen && (
+        <button
+          type="button"
+          className={styles.railScrim}
+          aria-label="Close chat history"
+          onClick={() => setRailOpen(false)}
+        />
+      )}
       <aside id="mitra-chat-rail" className={`${styles.rail} ${railOpen ? styles.railOpen : ''}`}>
         <ConversationRail
           items={conversations.items}

@@ -153,7 +153,20 @@
   display: none;
 }
 
+.railScrim {
+  display: none;
+}
+
 @media (max-width: 900px) {
+  .railScrim {
+    display: block;
+    position: absolute;
+    inset: 46px 0 0 0;
+    z-index: 4;
+    border: none;
+    background: rgba(22, 25, 28, 0.28);
+    cursor: pointer;
+  }
   .collapseBtn {
     display: none;
   }
