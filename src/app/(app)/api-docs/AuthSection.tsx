@@ -12,7 +12,7 @@ const AUTH_MODES: Array<{ title: string; who: string; how: string }> = [
     how: 'Hosted: your signed-in Clerk session. Self-host: open, single local user.',
   },
   {
-    title: 'Cron bearer',
+    title: 'Scheduled-job secret',
     who: 'Scheduled jobs under /api/cron',
     how: 'Authorization: Bearer <CRON_SECRET>. Operator-only.',
   },
