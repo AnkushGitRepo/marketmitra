@@ -45,7 +45,7 @@
 
 .statRowLabel {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-subtle);
@@ -117,7 +117,7 @@
 
 .insightLabel {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-on-dark-faint);
@@ -127,7 +127,7 @@
   margin-top: var(--space-3);
   font-size: var(--text-base);
   line-height: 1.55;
-  color: #eceff2;
+  color: var(--color-text-on-dark);
 }
 
 /* Slide 4 — Connects to your own tools */
