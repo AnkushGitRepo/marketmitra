@@ -2,7 +2,7 @@
 
 import { useClerk } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ACCOUNT_DELETED_PATH, COPY, deletionDateText } from './copy';
 import { DeleteNowDialogs } from './DeleteNowDialogs';
 import styles from './AccountGate.module.css';
@@ -21,10 +21,15 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
   const router = useRouter();
   const clerk = useClerk();
   const { send } = useVerifiedAccountActions();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const pending = status === 'pending_deletion';
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
 
   const run = async (body: Parameters<typeof send>[0]) => {
     setBusy(true);
@@ -43,14 +48,14 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
   return (
     <main className={styles.page}>
       <section className={styles.card} aria-labelledby="gate-title">
-        <h1 id="gate-title" className={styles.title}>
+        <h1 id="gate-title" ref={headingRef} tabIndex={-1} className={styles.title}>
           {locked ? 'Your account is being deleted' : pending ? 'Your account is scheduled for deletion' : 'Your account is deactivated'}
         </h1>
         <p className={styles.text}>
           {locked
             ? 'Your data and your sign-in have been erased or are being erased. This cannot be cancelled. You can safely close this page.'
             : pending
-            ? `It will be permanently erased on ${deletionDateText(deleteAfter)} (${daysLeft ?? 0} day${daysLeft === 1 ? '' : 's'} left). Until then everything is paused. Reactivate to cancel the deletion and carry on.`
+            ? `It will be permanently erased from the app on or after ${deletionDateText(deleteAfter)}${daysLeft !== null ? ` (${daysLeft} day${daysLeft === 1 ? '' : 's'} left)` : ''}. Backups outside the app expire on their own schedule. Until then, alerts, analyst checks, emails and API tokens are paused. Reactivate to cancel the deletion and carry on.`
             : 'Alerts, analyst checks, emails and API tokens are paused. Nothing has been deleted. Reactivate to carry on exactly where you left off.'}
         </p>
         <div className={styles.actions}>
@@ -59,6 +64,7 @@ export function AccountGate({ status, locked, deleteAfter, daysLeft }: AccountGa
               <button type="button" className={`${styles.btn} ${styles.primary}`} disabled={busy} onClick={() => void run({ action: 'reactivate' })}>
                 {pending ? 'Cancel deletion and reactivate' : 'Reactivate my account'}
               </button>
+              <a href="/api/settings/export" className={styles.btn} download>Download my data</a>
               <button type="button" className={`${styles.btn} ${styles.danger}`} disabled={busy} onClick={() => setConfirmDelete(true)}>{COPY.now.button}</button>
             </>
           )}

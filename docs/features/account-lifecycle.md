@@ -491,3 +491,5 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 **Production check:** download the export from a real account, confirm the file opens as JSON and holds analysts, notifications and uploaded files.
 
 **Update, 2026-12-25 (#738):** the re-authentication part of row 7 is built ([ADR 0121](../decisions/0121-deleting-an-account-needs-a-recent-sign-in.md)); emails are not. Route tests cover the refusal; the Clerk modal has not been exercised against a real instance.
+
+**Update, 2026-12-27 (#740, design & a11y pass):** focused the `AccountGate` `<h1>` on mount (`tabIndex={-1}`), replaced `(0 days left)` when `daysLeft` is unknown with honest `"on or after <date>"` copy noting that backups expire on their own schedule, clarified which background features are paused, added a `"Download my data"` link to `/api/settings/export` while unlocked, added `100dvh` on `AccountGate`, switched buttons on `AccountGate` and `AccountPanel` to pill radius with `44px` coarse-pointer targets, and replaced hardcoded hex values with defined theme tokens.
