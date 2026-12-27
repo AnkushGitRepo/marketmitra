@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Public mutual-fund read endpoints (`/api/funds`, `/facets`, `/[code]`, `/[code]/peers`, `/[code]/nav`, `/compare`) now return a 5-minute shared CDN cache header (`s-maxage=300, stale-while-revalidate=600`). (#692)
 - `GET /api/screener` and `GET /api/screener/facets` now return a 5-minute shared CDN cache header (`s-maxage=300, stale-while-revalidate=600`), and the Screener page runs its stats and facets reads in parallel. (#686)
 - The `holdings` and `insights` collections now create lazy MongoDB indexes on first use (`user_created` and `scope_key_user`), and `GET /api/markets/overview` sets a 60s shared CDN cache header (`s-maxage=60, stale-while-revalidate=120`). (#716)
 - User notes now create a `{ userId, updatedAt: -1 }` MongoDB index (`user_updated`) on first use for faster newest-first listing, and research `ChapterSection` is memoized so streaming updates skip unchanged chapters. (#745)
