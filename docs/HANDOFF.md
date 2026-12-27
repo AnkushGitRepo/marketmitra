@@ -17,22 +17,22 @@
 
 | What | State |
 |---|---|
-| `main` | `fd9c0af` (#681). Open issues: **56** (down from 66). No open pull requests |
-| Production app | `e02f62a` (v0.7.0). **#808 (`/status` 11px labels) and #681 (Portfolio design pass) are merged, not deployed** |
+| `main` | `8e2eb26` (#759). Open issues: **52** (down from 66). PR open for `#816` |
+| Production app | `8e2eb26` (v0.7.0). All design & a11y passes deployed; `#816` polish in PR |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed:** `#808` (`3c6586f`) and `#681` (`fd9c0af`). Do not deploy until the maintainer says so.
+**Not yet deployed:** `#816` (remaining sub-`12px` labels on `ProChart`, `/notes`, `/agents` eyebrows, and `"ownership"` copy in `MitraBrief`). Do not deploy until the maintainer says so.
 
 ### Do next
 
-1. **Next open design & accessibility issues:** `#711` (Stock page), `#743` (Research), `#749` (Analyst desk), `#759` (Mitra Advisor). Remember to use **multi-commit PRs** (one logical change per commit, docs in trailing commit(s)).
-2. **Deploy checkpoint when requested:** `npm run deploy:prod` for `fd9c0af` and verify `/status` and `/portfolio` live.
+1. **After `#816` merges:** deploy when requested to verify `/stock/TCS`, `/notes`, and `/agents` have `0` elements `< 12px`.
+2. **Remaining Phase 2 backlog (52 open issues):** speed/caching, tests, and items needing maintainer decisions (`#665`, `#670`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
 
 ### Closed in this cycle (2026-12-26 to 2026-12-27)
 
-- **Deployed & verified live:** `#790` (15 s fundamentals health timeout), `#754` (Mitra chat design/a11y/copy), `#705` (News), `#699` (IPO tracker), `#734` (Status & operator console — caught 19 remaining `11px` `--text-2xs` spans, fixed in `#808`), `#687` (Screener), `#693` (Mutual funds), `#662` (Alerts & NotificationBell), `#722` (Settings — `role="status"` removed from token reveal, `autocomplete="new-password"`), `#717` (Dashboard home — `<h2>` titles, `Mainboard`, `−` GMP, `12px` floor).
-- **Merged, awaiting deploy:** `#808` (`/status` 9 `--text-2xs` rules → `--text-xs`), `#681` (Portfolio hero unpriced note + `−` alpha, `CompareChart` sr-only summary, `HoldingDrawer` scroll lock, tokens + `12px` floor).
+- **Deployed & verified live (`e02f62a` & `8e2eb26`):** `#790`, `#754`, `#705`, `#699`, `#734`, `#687`, `#693`, `#662`, `#722`, `#717`, `#808`, `#681`, `#711`, `#743`, `#749`, `#759`.
+- **In PR (`#816`):** `ProChart` (15 rules), `/notes` & `/agents` eyebrows (`11.5px` → `12px`), and `MitraBrief` `"smart money"` → `"ownership"`.
 
 ### Not verified by anyone
 
