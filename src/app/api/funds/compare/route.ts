@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getFund, getFundFacets } from '@/lib/funds/api';
 import { bestByRow, MAX_COMPARE, parseCompareCodes } from '@/lib/funds/compare';
 import { compareSummary } from '@/lib/funds/compareSummary';
-import { badRequest, unavailable } from '@/lib/funds/http';
+import { badRequest, FUND_CACHE_HEADERS, unavailable } from '@/lib/funds/http';
 
 // Public, read-only. Two or three funds side by side: each fund's detail, in the order asked,
 // plus the winner of every comparison row (a tie or a missing figure never wins) and a plain-language trade-off
@@ -26,5 +26,5 @@ export async function GET(request: Request) {
   }
 
   const funds = found.flatMap((fund) => (fund ? [fund] : []));
-  return NextResponse.json({ funds, best: bestByRow(funds), summary: compareSummary(funds, null) });
+  return NextResponse.json({ funds, best: bestByRow(funds), summary: compareSummary(funds, null) }, { headers: FUND_CACHE_HEADERS });
 }

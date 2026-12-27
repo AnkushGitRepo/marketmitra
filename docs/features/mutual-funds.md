@@ -416,3 +416,5 @@ whose latest AMFI line is "N.A." keeps its previous NAV on its page; (4) a negat
 
 **Update, 2026-12-26 (#693, completed):** `FundXRay` now uses the violet `AI · Mitra` badge (`--color-violet-bg`/`--color-violet-text`), announces generation updates via `LiveStatus`, and includes `"Check before you rely on it."`; `FundsTable` and `CompareTable` wrap horizontal scroll regions with `role="region"`, `aria-label` and `tabIndex={0}`; and all 23 sub-`12px` font sizes across 13 Funds CSS modules (`9–11.5px`) are bumped to `12px`.
 
+**Update, 2026-12-27 (#692, partial):** added a shared `FUND_CACHE_HEADERS` (`Cache-Control: public, s-maxage=300, stale-while-revalidate=600`) constant in `src/lib/funds/http.ts` and applied it to all six public, daily-updated mutual-fund read routes (`/api/funds`, `/facets`, `/[code]`, `/[code]/peers`, `/[code]/nav`, `/compare`). Suspense streaming for X-Ray, bounded NAV range fetching, export paging/rate-bucket, `FundsTable` single-layout memoization and Python ingest/index items stay open on `#692`.
+

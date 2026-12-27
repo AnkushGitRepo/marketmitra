@@ -5,6 +5,11 @@ import { parseSchemeCode } from './types';
 // GET /api/screener and GET /api/search (ADR 0012/0025): a pass-through of
 // already-public data, so errors are `{ error, message }`, not the envelope.
 
+/** Shared CDN cache header for public, daily-updated mutual-fund read routes (#692). */
+export const FUND_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+} as const;
+
 export function badRequest(error: string, message: string): NextResponse {
   return NextResponse.json({ error, message }, { status: 400 });
 }

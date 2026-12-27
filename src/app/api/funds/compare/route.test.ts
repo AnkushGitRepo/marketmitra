@@ -28,6 +28,7 @@ describe('GET /api/funds/compare', () => {
     getFund.mockImplementation(async (code: number) => detail(code, { ret_3y: code === 2 ? 20 : 10, expense_ratio: code === 1 ? 0.2 : 0.9 }));
     const response = await call('?codes=1,2');
     expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=600');
     const body = await response.json();
     expect(body.funds.map((f: FundDetail) => f.scheme_code)).toEqual([1, 2]);
     expect(body.best.ret_3y).toBe(2);
