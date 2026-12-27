@@ -19,6 +19,7 @@ describe('GET /api/markets/overview', () => {
 
     const res = await GET();
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, s-maxage=60, stale-while-revalidate=120');
     expect(await res.json()).toEqual({ success: true, data: payload });
     expect(mockGetMarketOverview).toHaveBeenCalledTimes(1);
   });

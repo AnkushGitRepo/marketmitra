@@ -35,9 +35,19 @@ function toHolding(doc: HoldingDocument): Holding {
   };
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
+/** Holdings are listed oldest-first per user; non-unique index built once per process (#716). */
 async function collection() {
   const db = await getDb();
-  return db.collection<HoldingDocument>('holdings');
+  const col = db.collection<HoldingDocument>('holdings');
+  indexPromise ??= col
+    .createIndexes([{ key: { userId: 1, createdAt: 1 }, name: 'user_created' }])
+    .catch(() => {
+      indexPromise = undefined;
+    });
+  await indexPromise;
+  return col;
 }
 
 export async function countHoldings(userId: string): Promise<number> {

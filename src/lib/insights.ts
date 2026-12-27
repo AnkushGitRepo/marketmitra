@@ -32,9 +32,19 @@ function stableStringify(v: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify((v as Record<string, unknown>)[k])}`).join(',')}}`;
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
+/** Insights are looked up by (scope, key, userId); non-unique index built once per process (#716). */
 async function collection() {
   const db = await getDb();
-  return db.collection<InsightDoc>('insights');
+  const col = db.collection<InsightDoc>('insights');
+  indexPromise ??= col
+    .createIndexes([{ key: { scope: 1, key: 1, userId: 1 }, name: 'scope_key_user' }])
+    .catch(() => {
+      indexPromise = undefined;
+    });
+  await indexPromise;
+  return col;
 }
 
 function filter(scope: InsightScope, key: string, userId: string | null) {

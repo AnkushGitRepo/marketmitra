@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The `holdings` and `insights` collections now create lazy MongoDB indexes on first use (`user_created` and `scope_key_user`), and `GET /api/markets/overview` sets a 60s shared CDN cache header (`s-maxage=60, stale-while-revalidate=120`). (#716)
 - User notes now create a `{ userId, updatedAt: -1 }` MongoDB index (`user_updated`) on first use for faster newest-first listing, and research `ChapterSection` is memoized so streaming updates skip unchanged chapters. (#745)
 - The News page now loads holdings, headlines, AI-key state and the cached pulse brief in parallel, and memoizes `StoryCard` to avoid redundant re-renders when filtering headlines. (#704)
 - Notifications now expire after 90 days via a MongoDB TTL index, notification lists omit the heavy `meta.email` payload, and `GET /api/notifications?countOnly=1` returns only the unread count for lighter polling. (#660)
