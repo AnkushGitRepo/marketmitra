@@ -156,7 +156,7 @@ export function MitraBrief({ symbol, hasKey, mode, initial, signals }: MitraBrie
           ) : !brief ? (
             <div className={styles.empty}>
               <p className={styles.muted}>
-                Five points on quality, growth, valuation, smart money and the biggest risk, written
+                Five points on quality, growth, valuation, ownership and the biggest risk, written
                 from the numbers on the right. It uses your own AI key, only when you ask.
               </p>
               <button
