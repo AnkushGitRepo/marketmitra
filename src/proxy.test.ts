@@ -142,10 +142,12 @@ describe('proxy', () => {
     expect(mockAuth).not.toHaveBeenCalled();
   });
 
-  it('rate-limits PAT requests by IP first, then by token key, and attaches headers', async () => {
+  it('rate-limits PAT requests by IP first, then by token key, skips auth(), and attaches headers', async () => {
     mockIsHosted.mockReturnValue(true);
     mockCheckPatRequest.mockReturnValue({ kind: 'allow', rateKey: 'pat:hash123' });
     const res = (await proxy(makeRequest('/api/holdings'), dummyEvent)) as Response;
+    expect(mockAuth).not.toHaveBeenCalled();
+    expect(mockRefusePaused).not.toHaveBeenCalled();
     expect(mockCheckRateLimit).toHaveBeenCalledTimes(2);
     expect(mockCheckRateLimit).toHaveBeenNthCalledWith(1, expect.anything(), 'default', {
       userId: null,
