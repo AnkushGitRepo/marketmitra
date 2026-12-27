@@ -580,3 +580,5 @@ Reviewed on 2026-12-25 under issue #720 by five read-only agents (code, security
 **Update for #739 (2026-12-25).** The export part of finding 11 is addressed ([0123](../decisions/0123-data-export-derived-from-the-erasure-registry.md)). The other items in that row are unchanged.
 
 **Update, 2026-12-26 (#722, completed):** `TokensSection` moves `role="status"` onto only the instruction line so screen readers never read a newly created secret token aloud; `AiKeyVaultCard` uses `autoComplete="new-password"` on password inputs; and all remaining raw `#fff` and sub-`12px` rules across Settings CSS modules are updated to theme tokens and `12px`.
+
+**Update, 2026-12-27 (#723):** replaced `console.error` in `/api/settings/usage` with `logEvent()`, updated `GET /api/settings/guardrails` to return `503` on database read failures instead of silently defaulting to `enabled: true`, and added route unit tests for `DELETE /api/settings/tokens/[id]`, `GET /api/settings/usage`, and `GET/PUT /api/settings/guardrails`.
