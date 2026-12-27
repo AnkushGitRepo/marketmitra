@@ -15,7 +15,7 @@
   padding: 12px 16px 6px;
   text-align: left;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-text-faint);
@@ -30,7 +30,7 @@
 }
 
 .table thead th {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--app-text-faint);
 }
@@ -49,7 +49,7 @@
 .tag {
   margin-left: 6px;
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--app-text-faint);
