@@ -87,7 +87,7 @@ export function SignalMatrix({ signals: s }: SignalMatrixProps) {
           <Row label="FII" value={own.fii ? `${fmtPct(own.fii.pct)} (${fmtSigned(own.fii.delta1q, 1, ' pts QoQ')})` : NOT_AVAILABLE} tone={tone(own.fii?.delta1q ?? null)} />
           <Row label="DII" value={own.dii ? `${fmtPct(own.dii.pct)} (${fmtSigned(own.dii.delta1q, 1, ' pts QoQ')})` : NOT_AVAILABLE} tone={tone(own.dii?.delta1q ?? null)} />
         </dl>
-        <p className={styles.foot}>Pledged shares are not in our free data.</p>
+        <p className={styles.foot}>Pledged shares are not systematically reported in our free data.</p>
       </section>
 
       <section className={styles.block} aria-label="News tone">

@@ -77,6 +77,10 @@ Read from the Next app via `yahoo-finance2` (not the fundamentals service). Sect
 60s per server instance. Delayed/unofficial like all Yahoo data. **FII/DII flows have no free permitted source** (NSE blocks us)
 and are not shown.
 
+#### Yahoo Finance: stock live quotes and candles (`yahoo-finance2`, ADR 0024, ADR 0069)
+
+Read directly from the Next app via `yahoo-finance2` (`src/lib/dashboard/yahooQuote.ts`, `src/app/api/stock/[ticker]/live/route.ts`). Live quotes are cached per process for 7s hosted (2s local) with a 5s shared CDN cache header (`s-maxage=5, stale-while-revalidate=10`); symbols Yahoo misses fall back to `services/fundamentals-api` `/quote`. Unofficial, delayed, and free with no SLA.
+
 ### Screener.in
 - **Type:** scraper (Tier 3, last resort) **and**, separately, the Screener feature's bulk universe source (ADR 0025)
 - **Used for:** named/computed ratios (P/E, ROCE, ROE, etc.) not available as raw data from Tiers 1–2; also a fallback for shareholding pattern and financial statement line items — **and**, via a second, independent access pattern, the entire NSE universe's screener_metrics table (market cap, P/E, P/B, ROE, ROCE, dividend yield, debt/equity, 3y sales/profit growth CAGR, sector/industry)
