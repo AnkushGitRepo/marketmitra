@@ -17,6 +17,7 @@ describe('GET /api/screener', () => {
     const res = await list(req('/api/screener?pe_max=20'));
     expect(res.status).toBe(200);
     expect(res.headers.get('x-total-count')).toBe('7');
+    expect(res.headers.get('cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=600');
     expect(await res.json()).toHaveLength(1);
   });
 

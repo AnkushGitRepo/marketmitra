@@ -45,8 +45,11 @@ export default async function ScreenerPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  // Which default screen to start from is judged on every board together.
-  const statsAll = await getScreenerStats('all');
+  // Start stats and facets together so facets do not wait on the stats round trip (#686).
+  const [statsAll, facets] = await Promise.all([
+    getScreenerStats('all'),
+    getScreenerFacets(undefined, 'all'),
+  ]);
   const defaultFilters =
     (statsAll?.with_fundamentals ?? 0) >= MIN_FUNDAMENTALS_FOR_DEFAULT
       ? FUNDAMENTALS_DEFAULT
@@ -62,20 +65,19 @@ export default async function ScreenerPage({
   // A link with no `board` predates SME support and means the main board, as it always did.
   const filters: ScreenerFilters = hasUrlState ? { ...urlFilters, board: urlFilters.board ?? 'mainboard' } : defaultFilters;
   const board: ScreenerBoard = filters.board ?? 'mainboard';
-  const stats = board === 'all' ? statsAll : await getScreenerStats(board);
 
   const pageSize =
     limit && (PAGE_SIZES as readonly number[]).includes(limit) ? limit : DEFAULT_PAGE_SIZE;
   const pageIndex = Math.floor((offset ?? 0) / pageSize);
   const initialMode = firstValue(params.tab) === 'sip' ? 'sip' : 'fundamentals';
 
-  const [{ rows, total, unavailable }, facets, initialSipPage] = await Promise.all([
+  const [stats, { rows, total, unavailable }, initialSipPage] = await Promise.all([
+    board === 'all' ? Promise.resolve(statsAll) : getScreenerStats(board),
     runScreenerPage({
       ...filters,
       limit: Math.min(pageSize, MAX_PAGE_SIZE),
       offset: pageIndex * pageSize,
     }),
-    getScreenerFacets(undefined, 'all'),
     runStockSipPage(),
   ]);
   const pricesAsOf = formatDate(stats?.quotes_updated_at ?? null);

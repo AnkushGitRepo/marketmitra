@@ -384,3 +384,5 @@ compiles the statement, it does not execute it).
 
 **Update, 2026-12-26 (#687, completed):** renamed `"Quality compounders"` → `"High ROE & low debt"` and `"Value picks"` → `"Low P/E & P/B"` to remove advice-sounding wording, added a visible `"Prices as of ..."` line under the heading, replaced `"scraped in rotation, stalest first"` with `"refreshed regularly in batches"`, changed the empty-state heading to `<h2>`, set `role="status"` on the result count, and bumped all 16 sub-`12px` labels across Screener CSS modules (`9.5–11.5px`) to `12px`.
 
+**Update, 2026-12-27 (#686, partial):** added `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` to `GET /api/screener` and `GET /api/screener/facets` (asserted in `screenerRoutes.test.ts`), and parallelized `getScreenerFacets` with `getScreenerStats('all')` (and board-specific `getScreenerStats(board)` with `runScreenerPage`) in `src/app/(app)/screener/page.tsx`. Remaining `#686` items (lazy SIP view, `COUNT(*) OVER()`, export limit/truncation marker, client `AbortController`, Mitra `limit`/`offset`) stay open.
+
