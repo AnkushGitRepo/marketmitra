@@ -59,16 +59,22 @@ function pausedRefusal(req: NextRequest, sessionUserId: () => Promise<string | n
 const hostedProxy = clerkMiddleware(async (auth, req) => {
   // Rate-limited API routes are never app pages, so handle them and return.
   if (isDefaultRateLimited(req) && !isRateLimitExempt(req)) {
-    const { userId } = await auth();
     // A personal access token is rate limited per token (same tier), not per IP.
+    // Check it before calling Clerk auth() so token requests never pay for a session lookup.
     const pat = patDecision(req);
     if (pat.kind === 'allow') {
       // Any well-formed token string gets its own bucket, so guard by IP first: random tokens must not
       // be a way around the limit or a free path to a database lookup per request.
       const ipResult = await checkRateLimit(req, 'default', { userId: null, ipAtAuthedRate: true });
       if (!ipResult.ok) return rateLimitResponse(ipResult);
+      const result = await checkRateLimit(req, 'default', { userId: pat.rateKey });
+      if (!result.ok) return rateLimitResponse(result);
+      const res = NextResponse.next();
+      for (const [k, v] of Object.entries(rateLimitHeaders(result))) res.headers.set(k, v);
+      return res;
     }
-    const result = await checkRateLimit(req, 'default', { userId: pat.kind === 'allow' ? pat.rateKey : userId });
+    const { userId } = await auth();
+    const result = await checkRateLimit(req, 'default', { userId });
     if (!result.ok) return rateLimitResponse(result);
     const refused = await pausedRefusal(req, async () => userId);
     if (refused) return refused;
