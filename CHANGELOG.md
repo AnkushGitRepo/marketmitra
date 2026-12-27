@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** The old multi-agent analysis API (`/api/agents/*`, `/api/cron/agents-reflect`) and its scheduled jobs were removed; use the Analyst Desk instead. (#777)
 
+### Security
+
+- Outbound URL validation now also blocks Teredo (`2001::/32`), ORCHID/ORCHIDv2, IPv6 benchmarking, NAT64 local-use, discard-only, deprecated site-local (`fec0::/10`) and IPv4-compatible (`::/96`) addresses. (#671)
+
 ### Fixed
 
 - On the dashboard, the `1W` portfolio chart now slices the last 7 calendar days (preserving point dates) instead of a fixed point count, `IpoOpenCard` formats GMP with Indian digit grouping and handles full ISO close timestamps, and `relativeTime` accepts an explicit `now` timestamp. (#715)
