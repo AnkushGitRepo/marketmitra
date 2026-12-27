@@ -32,19 +32,13 @@ export async function getOrGenerateIpoBrief(args: IpoBriefArgs): Promise<GetOrGe
   const mode: PromptMode = unrestricted ? 'unrestricted' : 'guarded';
   const userId = unrestricted ? args.userId : null;
 
-  // Shared corpus only (userId: null): DRHP/prospectus passages once indexed, news today.
-  const grounding = await retrieveInsightGrounding({
-    query: `${ipo.name} IPO — business, offer structure, use of proceeds, risks`,
-    userId: null,
-    docTypes: ['filing', 'news'],
-    limit: 6,
-  });
   return getOrGenerate({
     scope: 'ipo',
     ...ipoBriefCacheKey(ipo.slug, userId),
-    // The version marker retires older briefs (v3: researched, #284; v4: no live figures in the text, #573).
+    // The version marker retires older briefs (v3: researched, #284; v4: no live figures in the text, #573;
+    // v5: grounding retrieved only on a cache miss, so new news passages do not regenerate every open IPO, #698).
     inputHash: hashInput({
-      v: 4,
+      v: 5,
       mode,
       ipo: [
         ipo.price,
@@ -57,11 +51,17 @@ export async function getOrGenerateIpoBrief(args: IpoBriefArgs): Promise<GetOrGe
         // Category demand, to the nearest whole multiple: a new bidding day changes it, a decimal tick does not.
         [ipo.sub_retail, ipo.sub_snii, ipo.sub_bnii].map((n) => (n === null || n === undefined ? null : Math.round(n))),
       ],
-      passages: grounding.passages.map((p) => p.text),
     }),
     ttlMs: TTL_MS,
     force,
     generate: async () => {
+      // Shared corpus only (userId: null): DRHP/prospectus passages once indexed, news today.
+      const grounding = await retrieveInsightGrounding({
+        query: `${ipo.name} IPO — business, offer structure, use of proceeds, risks`,
+        userId: null,
+        docTypes: ['filing', 'news'],
+        limit: 6,
+      });
       const system = promptForMode(unrestricted ? IPO_BRIEF_SYSTEM_UNRESTRICTED : IPO_BRIEF_SYSTEM, mode);
       const out = await generateStructuredBrief({
         aiConfig,

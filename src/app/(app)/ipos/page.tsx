@@ -14,24 +14,19 @@ export const dynamic = 'force-dynamic';
 export default async function IposPage() {
   const userId = await getCurrentUserId();
 
-  let watch: IpoWatchParams | null = null;
-  if (userId) {
-    try {
-      const w = await getIpoWatch(userId);
-      if (w) watch = w.params as IpoWatchParams;
-    } catch {
-      watch = null;
-    }
-  }
-
-  const [loaded, aiKeyAvailable] = await Promise.all([
+  const [watch, loaded, aiKeyAvailable, mode] = await Promise.all([
+    userId
+      ? getIpoWatch(userId)
+          .then((w) => (w ? (w.params as IpoWatchParams) : null))
+          .catch(() => null)
+      : Promise.resolve(null),
     getIposOrNull(),
     userId ? resolveHasAiKey(getAiConfig(userId, { allowEnv: true })) : Promise.resolve(false),
+    userId ? resolvePromptMode(userId) : Promise.resolve('guarded' as const),
   ]);
   const ipos = loaded ?? [];
 
   // The last brief generated for each IPO, so a page reload shows it instead of an empty card (the server already caches them).
-  const mode = userId ? await resolvePromptMode(userId) : 'guarded';
   const briefs = await getCachedIpoBriefs(ipos.map((i) => i.slug), mode === 'unrestricted' ? userId : null);
 
   return (
