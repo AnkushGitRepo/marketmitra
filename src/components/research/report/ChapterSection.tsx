@@ -41,7 +41,7 @@ export function ChapterSection({ chapter }: { readonly chapter: ReportChapter })
       <header className={styles.chapterHead}>
         <h2 className={styles.chapterTitle}>{chapter.title}</h2>
         {chapter.status === 'pending' && (
-          <span className={styles.writing} role="status">
+          <span className={styles.writing}>
             Writing…
           </span>
         )}
