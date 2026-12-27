@@ -183,6 +183,21 @@ describe('getSystemStatus', () => {
     expect(status.overall).toBe('operational');
   });
 
+  it('reports auth as down with generic detail when Clerk keys are missing on hosted (#733)', async () => {
+    hosted = true;
+    const savedSecret = process.env.CLERK_SECRET_KEY;
+    delete process.env.CLERK_SECRET_KEY;
+    try {
+      const status = await getSystemStatus();
+      const auth = status.components.find((c) => c.id === 'auth')!;
+      expect(auth.status).toBe('down');
+      expect(auth.detail).toBe('Not configured');
+      expect(auth.detail).not.toContain('CLERK_SECRET_KEY');
+    } finally {
+      process.env.CLERK_SECRET_KEY = savedSecret;
+    }
+  });
+
   it('reports rate-limit and auth as not_configured in self-host mode', async () => {
     hosted = false;
     const status = await getSystemStatus();

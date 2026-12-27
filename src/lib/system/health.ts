@@ -155,7 +155,7 @@ function checkAuth(): ComponentHealth {
   const configured = Boolean(process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   return configured
     ? { id, label, status: 'operational', detail: 'Configured' }
-    : { id, label, status: 'down', detail: 'CLERK_SECRET_KEY / publishable key missing' };
+    : { id, label, status: 'down', detail: 'Not configured' };
 }
 
 const CRON_SOURCES: Array<{ id: string; label: string }> = [
