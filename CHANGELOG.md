@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- User notes now create a `{ userId, updatedAt: -1 }` MongoDB index (`user_updated`) on first use for faster newest-first listing, and research `ChapterSection` is memoized so streaming updates skip unchanged chapters. (#745)
 - The News page now loads holdings, headlines, AI-key state and the cached pulse brief in parallel, and memoizes `StoryCard` to avoid redundant re-renders when filtering headlines. (#704)
 - Notifications now expire after 90 days via a MongoDB TTL index, notification lists omit the heavy `meta.email` payload, and `GET /api/notifications?countOnly=1` returns only the unread count for lighter polling. (#660)
 - "Delete now" and "Erase all data" ask a second time on a screen that lists what will be erased, and end on a page saying it is done. (#783)

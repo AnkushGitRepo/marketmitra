@@ -50,9 +50,19 @@ function toNote(doc: UserNoteDoc): UserNote {
   };
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
+/** Notes are listed newest-updated first per user; non-unique index built once per process (#745). */
 async function collection() {
   const db = await getDb();
-  return db.collection<UserNoteDoc>('userNotes');
+  const col = db.collection<UserNoteDoc>('userNotes');
+  indexPromise ??= col
+    .createIndexes([{ key: { userId: 1, updatedAt: -1 }, name: 'user_updated' }])
+    .catch(() => {
+      indexPromise = undefined;
+    });
+  await indexPromise;
+  return col;
 }
 
 export async function listNotes(userId: string): Promise<UserNote[]> {

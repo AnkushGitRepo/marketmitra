@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ReportBlocks } from '@/components/research/blocks/ReportBlocks';
 import { safeHref } from '@/lib/security/safeHref';
@@ -35,7 +36,7 @@ function Evidence({ chapter }: { readonly chapter: ReportChapter }) {
 }
 
 /** One chapter: its figures, its text (or a placeholder while it is being written), and what it searched. */
-export function ChapterSection({ chapter }: { readonly chapter: ReportChapter }) {
+export const ChapterSection = memo(function ChapterSection({ chapter }: { readonly chapter: ReportChapter }) {
   return (
     <section id={`chapter-${chapter.id}`} className={styles.chapter} data-status={chapter.status} aria-busy={chapter.status === 'pending'}>
       <header className={styles.chapterHead}>
@@ -64,4 +65,4 @@ export function ChapterSection({ chapter }: { readonly chapter: ReportChapter })
       <Evidence chapter={chapter} />
     </section>
   );
-}
+});
