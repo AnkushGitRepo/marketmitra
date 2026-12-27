@@ -9,5 +9,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const sector = params.get('sector')?.trim().slice(0, 128);
   const board = screenerFiltersSchema.shape.board.safeParse(params.get('board') ?? undefined);
-  return NextResponse.json(await getScreenerFacets(sector || undefined, board.success ? board.data : undefined));
+  return NextResponse.json(await getScreenerFacets(sector || undefined, board.success ? board.data : undefined), {
+    headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+  });
 }
