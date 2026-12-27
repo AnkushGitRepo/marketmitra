@@ -13,16 +13,16 @@
 > working through the follow-up issues those reviews filed, security and lost user data first.** Milestone
 > [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27) holds them.
 
-### State on 2026-12-27 (check it again before acting)
+### State on 2026-12-28 (check it again before acting)
 
 | What | State |
 |---|---|
-| `main` | `63478b8` (#692 partial). Open issues: **39** (down from 66). No open pull requests |
-| Production app | `63478b8` (v0.7.0). **Deployed and verified live — `main` and production match** |
+| `main` | `6ef65c0` (#760 partial). Open issues: **39**. No open pull requests |
+| Production app | `63478b8` (v0.7.0). **5 merged PRs on `main` awaiting deploy (`#842`–`#846`)** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed:** none — production runs `63478b8` (v0.7.0).
+**Not yet deployed (merged on `main`):** `#842` (`56a30a7`, `#659`/`#661` partial — alert evaluation memoization, bounded concurrency, event-log error reporting, parallel `/alerts` reads), `#843` (`efa49f9`, `#698` partial — lazy IPO brief grounding on miss, parallel `/ipos` reads), `#844` (`b2999fc`, `#680` partial — lazy indexes on 6 portfolio companion collections), `#845` (`755c98c`, `#755` partial — lazy indexes on `mitraMessages`, `mitraMemories`, `chatMessages`), and `#846` (`6ef65c0`, `#760` partial — lazy indexes on all 5 `advisor_*` collections).
 
 ### Do next
 
