@@ -27,8 +27,15 @@ interface MemoDocument extends Omit<StoredMemo, 'id' | 'createdAt'> {
   createdAt: Date;
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function memos() {
-  return (await getDb()).collection<MemoDocument>('advisor_memos');
+  const c = (await getDb()).collection<MemoDocument>('advisor_memos');
+  indexPromise ??= c.createIndexes([{ key: { userId: 1, symbol: 1, createdAt: -1 }, name: 'user_symbol_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return c;
 }
 
 export async function saveMemo(userId: string, m: Omit<StoredMemo, 'id' | 'createdAt'>): Promise<StoredMemo> {
