@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import { relativeTime } from '@/lib/dashboard/relativeTime';
 import { safeHref } from '@/lib/security/safeHref';
@@ -18,7 +19,7 @@ interface StoryCardProps {
 }
 
 /** One headline with its excerpt, topic, source, time, tone badge and ticker pills. */
-export function StoryCard({ item, heldSymbols, hero = false, rescored = false }: StoryCardProps) {
+export const StoryCard = memo(function StoryCard({ item, heldSymbols, hero = false, rescored = false }: StoryCardProps) {
   const tone = TONE_VIEW[item.sentiment];
   const topic = classifyTopic(item);
   const excerpt = cleanExcerpt(item.summary, item.title, hero ? 320 : 200);
@@ -55,4 +56,4 @@ export function StoryCard({ item, heldSymbols, hero = false, rescored = false }:
       )}
     </li>
   );
-}
+});
