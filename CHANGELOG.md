@@ -99,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The IPO list and Mitra activity pages say when data could not be loaded instead of showing it as empty, and a failed IPO alert save shows an error. (#699, #754)
 - Removing a cash entry, a saved scenario or something an analyst remembers now asks you to confirm. (#681, #749)
 - Muted and error text use the intended colours, and keyboard focus rings that were hard to see now use the standard ring. (#662)
+- On the API reference page, "Cron bearer" is renamed to "Scheduled-job secret", HTTP method chips use higher-contrast theme tokens instead of raw hex colours, and small labels are at least 12px. (#727)
 - On the sign-in and sign-up pages, the logo link now announces "MarketMitra home", the feature carousel labels its figures as sample illustrations, raw hex colours are replaced with theme tokens, and small labels are at least 12px. (#672)
 - On the account gate page, focus moves straight to the heading, unknown days remaining no longer display as "0 days left", deletion copy notes that backups expire separately, a "Download my data" link is available while not locked, and account buttons use pill styling, 44px touch targets and theme tokens. (#740)
 - In Mitra Advisor, limit bars now announce status words (within, near, or over limit) to screen readers, the acknowledgement gate error uses an alert region and offers a "Not now" link to the dashboard, raw hex colours are replaced with theme tokens, and small labels are at least 12px. (#759)
