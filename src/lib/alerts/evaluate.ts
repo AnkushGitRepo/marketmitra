@@ -64,6 +64,42 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'unknown error';
 }
 
+const CYCLE_CONCURRENCY = 8;
+
+interface CycleEmailCache {
+  companyBySymbol: Map<string, Promise<{ name: string } | null>>;
+  holdingsByUser: Map<string, Promise<Holding[]>>;
+}
+
+function getCachedCompany(cache: CycleEmailCache, symbol: string): Promise<{ name: string } | null> {
+  const existing = cache.companyBySymbol.get(symbol);
+  if (existing) return existing;
+  const promise = getCompany(symbol).catch(() => null);
+  cache.companyBySymbol.set(symbol, promise);
+  return promise;
+}
+
+function getCachedHoldings(cache: CycleEmailCache, userId: string): Promise<Holding[]> {
+  const existing = cache.holdingsByUser.get(userId);
+  if (existing) return existing;
+  const promise = listHoldings(userId).catch((): Holding[] => []);
+  cache.holdingsByUser.set(userId, promise);
+  return promise;
+}
+
+async function runWithConcurrency<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  if (items.length === 0) return;
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      await fn(items[idx]);
+    }
+  });
+  await Promise.all(workers);
+}
+
 const EMPTY: EvaluateSummary = {
   activeAlerts: 0,
   symbolsQuoted: 0,
@@ -177,6 +213,11 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     errors: prefetchErrors + carried.errors,
   };
 
+  const emailCache: CycleEmailCache = {
+    companyBySymbol: new Map(),
+    holdingsByUser: new Map([...holdingsByUser.entries()].map(([uid, holds]) => [uid, Promise.resolve(holds)])),
+  };
+
   /** Claim the alert's new state, then send. Returns how many messages went out. */
   const commit = async (alert: Alert, patch: AlertTransitionPatch, payloads: NotificationPayload[] = []): Promise<number> => {
     const { sent, failed } = await claimAndDeliver(alert, patch, payloads, now);
@@ -184,46 +225,52 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
     return sent;
   };
 
-  for (const alert of alerts) {
+  await runWithConcurrency(alerts, CYCLE_CONCURRENCY, async (alert) => {
     try {
       if (alert.type === 'ipo_watch') {
         // An empty list is treated like an unreachable service: it would forget every sent key.
-        if (iposUnavailable || ipos.length === 0) continue;
-        summary.notified += await evaluateWatchAlert(alert, ipos, today, now, commit);
-        continue;
+        if (iposUnavailable || ipos.length === 0) return;
+        const sent = await evaluateWatchAlert(alert, ipos, today, now, commit);
+        summary.notified += sent;
+        return;
       }
       if (alert.type === 'portfolio_rules') {
         const holdings = holdingsByUser.get(alert.userId);
         if (!holdings) {
           summary.skippedNoData += 1;
-          continue;
+          return;
         }
-        summary.notified += await evaluateRulesAlert(alert, holdings, quoteBySymbol, now, commit);
-        continue;
+        const sent = await evaluateRulesAlert(alert, holdings, quoteBySymbol, now, commit);
+        summary.notified += sent;
+        return;
       }
       if (alert.type === 'ipo') {
         const p = alert.params as IpoAlertParams;
         const result = evaluateIpoAlert(p, ipoBySlug.get(p.ipoSlug), today);
         if (result === null) summary.skippedNoData += 1;
         const { notify, patch } = decideAlertTransition(alert, result, now);
-        summary.notified += await commit(alert, patch, notify && result ? [buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug))] : []);
-        continue;
+        const sent = await commit(alert, patch, notify && result ? [buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug))] : []);
+        summary.notified += sent;
+        return;
       }
 
       if (alert.type === 'trailing_stop') {
-        summary.notified += await evaluateTrailingStopAlert(alert, quoteBySymbol, now, summary, commit);
-        continue;
+        const sent = await evaluateTrailingStopAlert(alert, quoteBySymbol, emailCache, now, summary, commit);
+        summary.notified += sent;
+        return;
       }
       if (alert.type === 'cumulative_drawdown') {
-        summary.notified += await evaluateCumulativeDrawdownAlert(
+        const sent = await evaluateCumulativeDrawdownAlert(
           alert,
           quoteBySymbol,
           drawdownHistoryBySymbol,
+          emailCache,
           now,
           summary,
           commit
         );
-        continue;
+        summary.notified += sent;
+        return;
       }
 
       if (alert.type === 'nav_threshold') {
@@ -232,12 +279,13 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         const navResult = evaluateNavThreshold(p, fund?.nav ?? null);
         if (navResult === null) summary.skippedNoData += 1;
         const decision = decideAlertTransition(alert, navResult, now);
-        summary.notified += await commit(
+        const sent = await commit(
           alert,
           decision.patch,
           decision.notify && navResult ? [buildNavPayload(alert, p, navResult.observedValue, fund?.nav_date ?? null)] : []
         );
-        continue;
+        summary.notified += sent;
+        return;
       }
 
       const result =
@@ -247,8 +295,9 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
       if (result === null) summary.skippedNoData += 1;
 
       const { notify, patch } = decideAlertTransition(alert, result, now);
-      const payloads = notify && result ? [await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now)] : [];
-      summary.notified += await commit(alert, patch, payloads);
+      const payloads = notify && result ? [await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, emailCache, now)] : [];
+      const sent = await commit(alert, patch, payloads);
+      summary.notified += sent;
     } catch (error) {
       summary.errors += 1;
       await logEvent({
@@ -258,7 +307,7 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
         meta: { alertId: alert.id, type: alert.type },
       });
     }
-  }
+  });
 
   return summary;
 }
@@ -349,14 +398,15 @@ async function withEmailData(
   alert: Alert,
   result: EvalResult,
   quoteBySymbol: QuoteBySymbol,
+  emailCache: CycleEmailCache,
   now: Date
 ): Promise<NotificationPayload> {
   const symbol = alert.symbol?.toUpperCase();
   if (!symbol) return payload;
   try {
     const [company, holdings] = await Promise.all([
-      getCompany(symbol).catch(() => null),
-      listHoldings(alert.userId).catch((): Holding[] => []),
+      getCachedCompany(emailCache, symbol),
+      getCachedHoldings(emailCache, alert.userId),
     ]);
     const held = holdings.find((h) => h.symbol.toUpperCase() === symbol);
     const email = alertEmailData({
@@ -369,7 +419,12 @@ async function withEmailData(
     });
     return email ? { ...payload, meta: { ...payload.meta, email } } : payload;
   } catch (err) {
-    console.error('[alert-email] could not prepare the email data', err);
+    await logEvent({
+      level: 'error',
+      source: 'alerts.evaluate',
+      message: `could not prepare alert email data: ${errorText(err)}`,
+      meta: { alertId: alert.id, type: alert.type },
+    });
     return payload;
   }
 }
@@ -380,6 +435,7 @@ async function withEmailData(
 async function evaluateTrailingStopAlert(
   alert: Alert,
   quoteBySymbol: QuoteBySymbol,
+  emailCache: CycleEmailCache,
   now: Date,
   summary: EvaluateSummary,
   commit: Commit
@@ -398,7 +454,9 @@ async function evaluateTrailingStopAlert(
   );
   const { notify, patch } = decideAlertTransition(alert, result, now);
   // The stored peak is the one the stop was judged against.
-  const payloads = notify ? [await withEmailData(buildPayload(alert, result), { ...alert, peakPrice }, result, quoteBySymbol, now)] : [];
+  const payloads = notify
+    ? [await withEmailData(buildPayload(alert, result), { ...alert, peakPrice }, result, quoteBySymbol, emailCache, now)]
+    : [];
   return commit(alert, { ...patch, peakPrice }, payloads);
 }
 
@@ -409,6 +467,7 @@ async function evaluateCumulativeDrawdownAlert(
   alert: Alert,
   quoteBySymbol: QuoteBySymbol,
   drawdownHistoryBySymbol: Map<string, PricePointOut[] | null>,
+  emailCache: CycleEmailCache,
   now: Date,
   summary: EvaluateSummary,
   commit: Commit
@@ -426,7 +485,7 @@ async function evaluateCumulativeDrawdownAlert(
   if (result === null) summary.skippedNoData += 1;
 
   const { notify, patch } = decideAlertTransition(alert, result, now);
-  const payloads = notify && result ? [await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, now)] : [];
+  const payloads = notify && result ? [await withEmailData(buildPayload(alert, result), alert, result, quoteBySymbol, emailCache, now)] : [];
   return commit(alert, patch, payloads);
 }
 
