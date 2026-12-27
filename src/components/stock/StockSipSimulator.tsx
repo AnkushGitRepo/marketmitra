@@ -304,36 +304,36 @@ export function StockSipSimulator({ symbol }: { readonly symbol: string }) {
             <div className={styles.kpiCard}>
               <dt>Total invested</dt>
               <dd>{rupeesWhole(investedShown ?? result.invested, masked)}</dd>
-              <p className={styles.kpiSub}>
+              <dd className={styles.kpiSub}>
                 {result.instalments} {frequency} instalments
-              </p>
+              </dd>
             </div>
             <div className={styles.kpiCard}>
               <dt>Current corpus</dt>
               <dd>{rupeesWhole(valueShown ?? result.value, masked)}</dd>
-              <p className={styles.kpiSub}>
+              <dd className={styles.kpiSub}>
                 Uninvested cash: {rupeesWhole(result.uninvestedCash, masked)}
-              </p>
+              </dd>
             </div>
             <div className={styles.kpiCard}>
               <dt>SIP XIRR</dt>
               <dd className={result.xirr === null ? '' : xirrPositive ? styles.up : styles.down}>
                 {result.xirr === null ? '—' : formatPercent(xirrShown ?? result.xirr)}
               </dd>
-              <p className={styles.kpiSub}>
+              <dd className={styles.kpiSub}>
                 {result.alphaPct !== null
-                  ? `vs Nifty 50: ${result.alphaPct >= 0 ? '+' : ''}${result.alphaPct.toFixed(1)}% pts`
+                  ? `vs Nifty 50: ${result.alphaPct >= 0 ? '+' : '−'}${Math.abs(result.alphaPct).toFixed(1)}% pts`
                   : `Max DD: ${result.maxDrawdownPct.toFixed(1)}%`}
-              </p>
+              </dd>
             </div>
             <div className={styles.kpiCard}>
               <dt>Shares accumulated</dt>
               <dd>{Math.round(sharesShown ?? result.shares).toLocaleString('en-IN')}</dd>
-              <p className={styles.kpiSub}>
+              <dd className={styles.kpiSub}>
                 {result.avgBuyPrice !== null
                   ? `Avg buy ${formatInr(result.avgBuyPrice, 2, masked)} · Max DD ${result.maxDrawdownPct.toFixed(1)}%`
                   : `0 shares bought (cash held)`}
-              </p>
+              </dd>
             </div>
           </dl>
 

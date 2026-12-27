@@ -19,7 +19,7 @@
 .title {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-text-faint);
@@ -27,7 +27,7 @@
 
 .badge {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   padding: 3px 9px;
@@ -40,7 +40,7 @@
 .aiTag {
   margin-left: 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -96,7 +96,7 @@
 
 .disclaimer {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-faint);
 }
 
@@ -222,7 +222,7 @@
 }
 
 .point.neutral {
-  border-left-color: #c58a1b;
+  border-left-color: var(--app-warn-accent);
 }
 
 .point.concern {
@@ -252,7 +252,7 @@
 
 .pill {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   padding: 2px 8px;
@@ -266,7 +266,7 @@
 
 .pill_neutral {
   background: var(--app-pill-bg);
-  color: #8a5a0b;
+  color: var(--app-warn-text);
 }
 
 .pill_concern {

@@ -14,7 +14,7 @@
 
 .endLabel {
   color: var(--app-text-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
