@@ -3,6 +3,7 @@ import type { RangeSeries } from './chartMath';
 import { alertSeverity, selectCriticalAlerts, type AlertLike } from './criticalAlerts';
 import { computeHero, formatSignedAmount, formatSignedPct } from './heroMetrics';
 import { HERO_RANGES, WEEK_POINTS, lastPoints, seriesForRange } from './heroRanges';
+import { relativeTime } from './relativeTime';
 import { orderIndices } from './indexOrder';
 import type { IndexQuoteOut, PricePeriod } from './fundamentalsApi';
 
@@ -61,6 +62,19 @@ describe('hero ranges', () => {
     expect(week.v.at(-1)).toBe(19);
     expect(week.l).toHaveLength(WEEK_POINTS);
     expect(seriesForRange(history, '1y')).toBe(history['1y']);
+  });
+
+  it('slices 1W by calendar date and preserves dates when dates are present (#715)', () => {
+    const dated: RangeSeries = {
+      v: [100, 102, 104, 105, 106, 108],
+      l: ['10 Dec', '15 Dec', '18 Dec', '20 Dec', '22 Dec', '24 Dec'],
+      d: ['2026-12-10', '2026-12-15', '2026-12-18', '2026-12-20', '2026-12-22', '2026-12-24'],
+    };
+    const week = seriesForRange({ ...history, '1mo': dated }, '1w');
+    expect(week.d).toEqual(['2026-12-18', '2026-12-20', '2026-12-22', '2026-12-24']);
+    expect(week.v).toEqual([104, 105, 106, 108]);
+    expect(week.l).toEqual(['18 Dec', '20 Dec', '22 Dec', '24 Dec']);
+    expect(lastPoints(dated, 2).d).toEqual(['2026-12-22', '2026-12-24']);
   });
 
   it('copes with a short or empty series, and does not mutate its input', () => {
@@ -127,5 +141,15 @@ describe('alerts', () => {
     const input = [alert('a', 'trailing_stop', 'x', { read: true }), alert('b', 'trailing_stop', 'y')];
     selectCriticalAlerts(input, NOW);
     expect(input.map((i) => i.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('relativeTime', () => {
+  it('computes short labels against an explicit now timestamp (#715)', () => {
+    const now = Date.parse('2026-12-27T12:00:00Z');
+    expect(relativeTime('2026-12-27T11:59:30Z', now)).toBe('just now');
+    expect(relativeTime('2026-12-27T11:55:00Z', now)).toBe('5m');
+    expect(relativeTime('2026-12-27T09:00:00Z', now)).toBe('3h');
+    expect(relativeTime('2026-12-25T12:00:00Z', now)).toBe('2d');
   });
 });

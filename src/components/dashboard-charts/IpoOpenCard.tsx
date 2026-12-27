@@ -11,12 +11,13 @@ function gmp(ipo: Ipo): string {
     ipo.gmp_pct !== null
       ? ` (${ipo.gmp_pct > 0 ? '+' : ipo.gmp_pct < 0 ? '−' : ''}${Math.abs(ipo.gmp_pct)}%)`
       : '';
-  return `${sign}₹${Math.abs(ipo.gmp)}${pct}`;
+  return `${sign}₹${Math.abs(ipo.gmp).toLocaleString('en-IN')}${pct}`;
 }
 
 function closeText(iso: string | null): string {
   if (!iso) return '';
-  const d = new Date(iso + 'T00:00:00');
+  const d = new Date(iso.includes('T') ? iso : `${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return '';
   return `closes ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
 }
 

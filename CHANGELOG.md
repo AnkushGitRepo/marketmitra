@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On the dashboard, the `1W` portfolio chart now slices the last 7 calendar days (preserving point dates) instead of a fixed point count, `IpoOpenCard` formats GMP with Indian digit grouping and handles full ISO close timestamps, and `relativeTime` accepts an explicit `now` timestamp. (#715)
 - Adding a stock symbol to a watchlist or the conviction board now checks that the symbol is listed (returning `404` if not), matching the public price routes; a slow or unavailable data service still allows the write. (#712)
 - On the status page and operator console, rate limiting now reports `degraded` with a clear message when Upstash credentials are missing on a hosted deployment, instead of claiming self-host runs unthrottled. (#670)
 - In Settings, newly created API tokens no longer sit inside a `role="status"` live region (so screen readers do not read the secret aloud), API key password inputs use `autoComplete="new-password"`, and all remaining raw `#fff` and sub-`12px` rules across Settings CSS modules are updated to theme tokens and `12px`. (#722)
