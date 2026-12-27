@@ -182,7 +182,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .row:hover {
-    background: var(--app-bg);
+    background: var(--app-bg-top);
   }
 }
 
