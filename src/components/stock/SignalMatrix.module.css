@@ -64,6 +64,13 @@
   color: var(--app-text-faint);
 }
 
+.disclaimer {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
 .peBar {
   position: relative;
   height: 14px;

@@ -50,15 +50,16 @@ export function SignalMatrix({ signals: s }: SignalMatrixProps) {
         <dl className={styles.list}>
           <Row label="ROCE" value={fmtPct(s.quality.roce)} />
           <Row label="ROE" value={fmtPct(s.quality.roe)} />
-          {s.quality.isFinancial ? (
-            <p className={styles.foot}>Debt and free cash flow are not meaningful for a financial company.</p>
-          ) : (
+          {!s.quality.isFinancial ? (
             <>
               <Row label="Debt / equity" value={fmtTimes(s.quality.debtToEquity, 2)} />
               <Row label={`Free cash flow${s.quality.freeCashFlow ? ` (${s.quality.freeCashFlow.period.slice(0, 4)})` : ''}`} value={fmtCrore(s.quality.freeCashFlow?.value ?? null)} tone={tone(s.quality.freeCashFlow?.value ?? null)} />
             </>
-          )}
+          ) : null}
         </dl>
+        {s.quality.isFinancial ? (
+          <p className={styles.foot}>Debt and free cash flow are not meaningful for a financial company.</p>
+        ) : null}
       </section>
 
       <section className={styles.block} aria-label="Growth">
@@ -71,8 +72,8 @@ export function SignalMatrix({ signals: s }: SignalMatrixProps) {
         </dl>
       </section>
 
-      <section className={styles.block} aria-label="Smart money">
-        <h3 className={styles.title}>Smart money{own.latestQuarter ? ` · ${own.latestQuarter}` : ''}</h3>
+      <section className={styles.block} aria-label="Ownership">
+        <h3 className={styles.title}>Ownership{own.latestQuarter ? ` · ${own.latestQuarter}` : ''}</h3>
         {own.promoter && own.fii && own.dii && other !== null ? (
           <div className={styles.stack} role="img" aria-label={`Promoter ${own.promoter.pct}%, FII ${own.fii.pct}%, DII ${own.dii.pct}%, others ${other.toFixed(1)}%`}>
             <span className={styles.segPromoter} style={{ width: `${own.promoter.pct}%` }} />
@@ -114,6 +115,7 @@ export function SignalMatrix({ signals: s }: SignalMatrixProps) {
           <Row label="vs 200-day average" value={fmtSigned(s.technical.vs200dmPct, 1, '%')} tone={tone(s.technical.vs200dmPct)} />
         </dl>
       </section>
+      <p className={styles.disclaimer}>Descriptive data, not investment advice.</p>
     </div>
   );
 }
