@@ -44,4 +44,5 @@ jobs:
             exit 1
           fi
           curl --fail-with-body --silent --show-error --max-time 35 \
+            --proto '=https' --tlsv1.2 \
             -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${TARGET_URL}"

@@ -46,6 +46,7 @@ jobs:
           fi
           echo "POST ${TARGET_URL}${FORCE}"
           curl --fail-with-body --silent --show-error --max-time 90 \
+            --proto '=https' --tlsv1.2 \
             -X POST \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             "${TARGET_URL}${FORCE}"
