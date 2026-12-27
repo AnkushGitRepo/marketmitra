@@ -10,8 +10,15 @@ interface LotDoc {
   updatedAt: Date;
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
-  return (await getDb()).collection<LotDoc>('holdingLots');
+  const col = (await getDb()).collection<LotDoc>('holdingLots');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, holdingId: 1 }, name: 'user_holding' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 /** holdingId -> that holding's lots, oldest first. */
