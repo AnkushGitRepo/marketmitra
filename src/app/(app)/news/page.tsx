@@ -31,23 +31,20 @@ async function dayChanges(symbols: string[]): Promise<Map<string, number>> {
 export default async function NewsPage() {
   const userId = await getCurrentUserId();
 
-  let holdingSymbols: string[] = [];
-  if (userId) {
-    try {
-      holdingSymbols = [...new Set((await listHoldings(userId)).map((h) => h.symbol.toUpperCase()))];
-    } catch {
-      holdingSymbols = [];
-    }
-  }
-
-  const initial = await getNews({ limit: FEED_PAGE });
-  const trending = trendingTickers(initial.items, new Date(), { limit: TRENDING_LIMIT });
-
-  const [changes, hasKey, cachedPulse] = await Promise.all([
-    dayChanges(trending.map((t) => t.symbol)),
+  // Start independent server reads together so holdings, AI config and the cached pulse do not wait on the feed (#704).
+  const [holdingSymbols, initial, hasKey, cachedPulse] = await Promise.all([
+    userId
+      ? listHoldings(userId)
+          .then((holdings) => [...new Set(holdings.map((h) => h.symbol.toUpperCase()))])
+          .catch(() => [] as string[])
+      : Promise.resolve([] as string[]),
+    getNews({ limit: FEED_PAGE }),
     userId ? resolveHasAiKey(getUserAiConfig(userId)) : Promise.resolve(false),
     userId ? getCachedInsight('news', 'news', userId).catch(() => null) : Promise.resolve(null),
   ]);
+
+  const trending = trendingTickers(initial.items, new Date(), { limit: TRENDING_LIMIT });
+  const changes = await dayChanges(trending.map((t) => t.symbol));
   const rows: TrendingRow[] = trending.map((t) => ({ ...t, changePct: changes.get(t.symbol) ?? null }));
 
   return (

@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The News page now loads holdings, headlines, AI-key state and the cached pulse brief in parallel, and memoizes `StoryCard` to avoid redundant re-renders when filtering headlines. (#704)
 - Notifications now expire after 90 days via a MongoDB TTL index, notification lists omit the heavy `meta.email` payload, and `GET /api/notifications?countOnly=1` returns only the unread count for lighter polling. (#660)
 - "Delete now" and "Erase all data" ask a second time on a screen that lists what will be erased, and end on a page saying it is done. (#783)
 - **Breaking:** Personal access tokens are now read-only and reach only a listed set of data routes; they cannot change data or use AI or Mitra, existing write tokens behave as read, and `/api/mcp` now refuses a request that carries a token. (#665)
