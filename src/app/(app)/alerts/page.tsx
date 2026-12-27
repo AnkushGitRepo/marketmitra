@@ -24,31 +24,17 @@ export default async function AlertsPage({
   }
 
   const { new: newParam, symbol, settings } = await searchParams;
-  let alerts: Awaited<ReturnType<typeof listAlerts>> = [];
-  let channelsView: Awaited<ReturnType<typeof getNotificationChannelSettingsView>> | null = null;
-  let autoGuardrailsEnabled = true;
-  let emailStatus: EmailAlertStatus | null = null;
-  try {
-    alerts = await listAlerts(userId);
-  } catch {
-    // Mongo unreachable — render the shell with an empty list rather than 500.
-  }
-  try {
-    channelsView = await getNotificationChannelSettingsView(userId);
-  } catch {
-    // Same fallback as above.
-  }
-  try {
-    autoGuardrailsEnabled = await getAutoGuardrailsEnabled(userId);
-  } catch {
-    // Same fallback — default to the on state rather than 500.
-  }
-
-  try {
-    emailStatus = await getEmailAlertStatus(userId);
-  } catch {
-    // The card shows an "unavailable" note rather than the page failing.
-  }
+  // Load all four independent reads together; a failure in any single source degrades only that card rather than returning 500.
+  const [alertsResult, channelsResult, guardrailsResult, emailStatusResult] = await Promise.allSettled([
+    listAlerts(userId),
+    getNotificationChannelSettingsView(userId),
+    getAutoGuardrailsEnabled(userId),
+    getEmailAlertStatus(userId),
+  ]);
+  let alerts = alertsResult.status === 'fulfilled' ? alertsResult.value : [];
+  const channelsView = channelsResult.status === 'fulfilled' ? channelsResult.value : null;
+  const autoGuardrailsEnabled = guardrailsResult.status === 'fulfilled' ? guardrailsResult.value : true;
+  const emailStatus: EmailAlertStatus | null = emailStatusResult.status === 'fulfilled' ? emailStatusResult.value : null;
 
   // The portfolio rules are edited in their own card, not listed among the alerts.
   const rules = alerts.find((a) => a.type === 'portfolio_rules') ?? null;
