@@ -17,22 +17,22 @@
 
 | What | State |
 |---|---|
-| `main` | `8e2eb26` (#759). Open issues: **52** (down from 66). PR open for `#816` |
-| Production app | `8e2eb26` (v0.7.0). All design & a11y passes deployed; `#816` polish in PR |
+| `main` | `01b6ca2` (#735). Open issues: **42** (down from 66). No open pull requests |
+| Production app | `8e2eb26` (v0.7.0). **11 closed issues (`#816`, `#740`, `#669`, `#668`, `#718`, `#709`, `#672`, `#727`, `#723`, `#728`, `#735`) are merged, not deployed** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed:** `#816` (remaining sub-`12px` labels on `ProChart`, `/notes`, `/agents` eyebrows, and `"ownership"` copy in `MitraBrief`). Do not deploy until the maintainer says so.
+**Not yet deployed:** `#816`, `#740`, `#669`, `#668`, `#718`, `#709`, `#672`, `#727`, `#723`, `#728`, and `#735`. Do not deploy until the maintainer says so.
 
 ### Do next
 
-1. **After `#816` merges:** deploy when requested to verify `/stock/TCS`, `/notes`, and `/agents` have `0` elements `< 12px`.
-2. **Remaining Phase 2 backlog (52 open issues):** speed/caching, tests, and items needing maintainer decisions (`#665`, `#670`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
+1. **Deploy checkpoint when requested:** `npm run deploy:prod` for `main` and verify `/stock/TCS`, `/notes`, `/agents`, `/sign-in`, `/api-docs`, and `/settings` live (including smoke checks covering the `#668` auth-path change).
+2. **Remaining Phase 2 backlog (42 open issues):** speed/caching, database migrations, and items needing maintainer decisions (`#665`, `#670`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
 
 ### Closed in this cycle (2026-12-26 to 2026-12-27)
 
 - **Deployed & verified live (`e02f62a` & `8e2eb26`):** `#790`, `#754`, `#705`, `#699`, `#734`, `#687`, `#693`, `#662`, `#722`, `#717`, `#808`, `#681`, `#711`, `#743`, `#749`, `#759`.
-- **In PR (`#816`):** `ProChart` (15 rules), `/notes` & `/agents` eyebrows (`11.5px` → `12px`), and `MitraBrief` `"smart money"` → `"ownership"`.
+- **Merged, awaiting deploy (`01b6ca2`):** `#816` (`ProChart`/eyebrow `12px` + `ownership` copy), `#740` (Account pages design/a11y), `#669` (`proxy.ts` tests + bidirectional route sync), `#668` (PAT `auth()` skip + `getCurrentUserId` React `cache()`), `#718` (`portfolioHistory` & `/api/markets/overview` tests + `api.dharun.dev` doc), `#709` (`/api/stock/[ticker]/live` tests + pledge copy + `yahoo-finance2` doc), `#672` (auth logo label, carousel sample caption, `--text-xs`/tokens), `#727` (`Scheduled-job secret` copy, method-chip tokens & `12px`), `#723` (usage `logEvent`, guardrails `503` + route tests), `#728` (`/api/mcp` route tests + `api-surface.md` tool count 7 → 10), `#735` (`pausedJob` & `meter` unit tests).
 
 ### Not verified by anyone
 
