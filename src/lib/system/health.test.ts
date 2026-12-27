@@ -171,6 +171,18 @@ describe('getSystemStatus', () => {
     expect(api.detail).toBe('Not responding');
   });
 
+  it('reports rate-limit as degraded when Upstash is missing on hosted (#670)', async () => {
+    hosted = true;
+    rateLimitEnabled = false;
+    const status = await getSystemStatus();
+    const limiter = status.components.find((c) => c.id === 'rate-limit')!;
+    expect(limiter.status).toBe('degraded');
+    expect(limiter.detail).toContain('Rate limiting is off');
+    expect(limiter.detail).not.toContain('self-host');
+    // Overall only weighs mongo/fundamentals-api/mcp so pre-provisioning previews stay green.
+    expect(status.overall).toBe('operational');
+  });
+
   it('reports rate-limit and auth as not_configured in self-host mode', async () => {
     hosted = false;
     const status = await getSystemStatus();
