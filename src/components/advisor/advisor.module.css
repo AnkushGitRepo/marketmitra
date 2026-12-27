@@ -24,7 +24,7 @@
   gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
 }
 .eyebrow {
-  margin: 0 0 6px; font-family: var(--font-mono); font-size: 11.5px;
+  margin: 0 0 6px; font-family: var(--font-mono); font-size: 12px;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--app-text-faint);
 }
 .h1 { margin: 0; font-family: var(--font-sans); font-size: 28px; font-weight: 600; letter-spacing: -0.025em; color: var(--app-ink); }
@@ -64,14 +64,14 @@
 }
 .error, .errorList { font-size: 12.5px; color: var(--app-loss-text); }
 .errorList { margin: 14px 0 0; padding-left: 18px; }
-.ok { font-size: 12.5px; color: var(--app-teal-strong, #0c8a6c); }
+.ok { font-size: 12.5px; color: var(--app-teal-strong); }
 .lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .line {
   display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 12px; align-items: baseline;
   padding-bottom: 14px; border-bottom: 1px solid var(--app-border-soft);
 }
 .line:last-child { border-bottom: none; padding-bottom: 0; }
-.tag { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-text-faint); }
+.tag { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--app-text-faint); }
 .lineTarget { font-size: 14px; font-weight: 600; color: var(--app-ink); }
 .lineAmount { font-family: var(--font-mono); font-size: 14px; color: var(--app-ink); }
 .lineRule { grid-column: 2 / -1; font-size: 12px; color: var(--app-text-muted); line-height: 1.55; }
@@ -82,7 +82,7 @@
 .cites { margin-top: 4px; font-size: 12px; color: var(--app-text-muted); }
 .cites summary { cursor: pointer; }
 .quote { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--app-border); font-size: 12px; line-height: 1.55; }
-.srcId { font-family: var(--font-mono); font-size: 10.5px; color: var(--app-text-faint); }
+.srcId { font-family: var(--font-mono); font-size: 12px; color: var(--app-text-faint); }
 .entry { padding-bottom: 16px; border-bottom: 1px solid var(--app-border-soft); display: flex; flex-direction: column; gap: 6px; }
 .entry:last-child { border-bottom: none; padding-bottom: 0; }
 .entryHead { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
@@ -105,15 +105,15 @@
 .barName { color: var(--app-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barTrack { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--app-border-soft); }
 .barFill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background: var(--app-teal-bg-strong); }
-.barFillNear { background: #c98a1b; }
+.barFillNear { background: var(--app-warn-accent); }
 .barFillOver { background: var(--app-loss-text); }
 .barLimit { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--app-ink); }
-.barValue { font-family: var(--font-mono); font-size: 11.5px; color: var(--app-text-muted); text-align: right; }
+.barValue { font-family: var(--font-mono); font-size: 12px; color: var(--app-text-muted); text-align: right; }
 .linkRow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
 .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; font-size: 12.5px; color: var(--app-ink); border: 1px solid var(--app-border); border-radius: var(--radius-pill); background: var(--color-surface); }
 .pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--app-teal-bg-strong); }
-.pillWatch::before { background: #c98a1b; }
+.pillWatch::before { background: var(--app-warn-accent); }
 .pillOver::before { background: var(--app-loss-text); }
 .score { margin: 0 0 8px; font-size: 13px; color: var(--app-text-muted); }
 .sleeveGrid { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -122,6 +122,6 @@
 .stressFigure { margin: 6px 0; font-family: var(--font-mono); font-size: 24px; color: var(--app-ink); }
 .stressFigure span { font-size: 12.5px; color: var(--app-text-muted); }
 .verdictOk, .verdictWarn { margin: 8px 0; font-size: 13px; font-weight: 600; }
-.verdictOk { color: var(--app-teal-strong, #0c8a6c); }
+.verdictOk { color: var(--app-teal-strong); }
 .verdictWarn { color: var(--app-loss-text); }
 @media (max-width: 520px) { .sleeveGrid { grid-template-columns: 1fr; } }

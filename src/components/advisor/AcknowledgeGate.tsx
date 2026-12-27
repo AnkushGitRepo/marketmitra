@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { DISCLAIMER_POINTS } from '@/lib/advisor/disclaimer';
@@ -39,10 +40,15 @@ export function AcknowledgeGate() {
         <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
         I have read this and understand it.
       </label>
-      {error && <p className={styles.error}>{error}</p>}
-      <button type="button" className={styles.btnPrimary} disabled={!checked || busy} onClick={accept}>
-        Accept and continue
-      </button>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <div className={styles.actions}>
+        <button type="button" className={styles.btnPrimary} disabled={!checked || busy} onClick={accept}>
+          Accept and continue
+        </button>
+        <Link href="/dashboard" className={styles.btnGhost}>
+          Not now
+        </Link>
+      </div>
     </div>
   );
 }

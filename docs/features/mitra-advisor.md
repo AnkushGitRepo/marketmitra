@@ -574,3 +574,5 @@ Reviewed on 2026-12-25 under issue #757 by five read-only agents (code, security
 - **Still open:** the server-side dedupe of journal records (finding 5, #758), and the rest of finding 8.
 
 **Update, 2026-12-25 (#665):** row 9 is closed: a token can no longer call the chat routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
+
+**Update, 2026-12-27 (#759, design & a11y pass):** added explicit limit status words (`within limit`, `near limit`, `over limit`) to `LimitBars` `aria-label`, added `role="alert"` and a `"Not now"` link back to `/dashboard` in `AcknowledgeGate`, replaced raw `#c98a1b` and `#0c8a6c` fallback values in `advisor.module.css` with theme tokens, and raised all 4 sub-`12px` font sizes in `advisor.module.css` to `12px`.
