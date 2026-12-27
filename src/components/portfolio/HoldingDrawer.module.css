@@ -19,7 +19,7 @@
 @keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.symbol { margin: 0; font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.06em; color: var(--app-text-subtle); }
+.symbol { margin: 0; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; color: var(--app-text-subtle); }
 .name { margin: 2px 0 0; font-size: 20px; font-weight: 600; color: var(--app-ink); }
 .close { width: 36px; height: 36px; border: 1px solid var(--app-border); border-radius: 50%; background: var(--color-surface); font-size: 20px; line-height: 1; color: var(--app-ink); cursor: pointer; }
 .close:hover, .close:focus-visible { border-color: var(--app-teal-strong); outline: none; }
@@ -30,7 +30,7 @@
 .story:hover { text-decoration: underline; }
 .muted { font-size: 12px; color: var(--app-text-subtle); }
 p.muted { margin: 0; }
-.tone { margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); font-size: 10.5px; font-weight: 600; text-transform: capitalize; }
+.tone { margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; text-transform: capitalize; }
 .tone_positive { background: var(--app-teal-bg); color: var(--app-gain); }
 .tone_negative { background: var(--app-loss-bg); color: var(--app-loss-text); }
 .tone_neutral { background: var(--app-border-softer); color: var(--app-text-subtle); }

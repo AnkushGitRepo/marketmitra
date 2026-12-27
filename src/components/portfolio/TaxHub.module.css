@@ -15,7 +15,7 @@
 .big .small { font-size: 12.5px; font-weight: 400; letter-spacing: 0; }
 .bar { display: flex; height: 8px; border-radius: 999px; background: var(--app-border-softer, rgba(0, 0, 0, 0.06)); overflow: hidden; }
 .barBooked { background: var(--app-teal-strong); }
-.barUnrealised { background: var(--app-teal-bg-strong, #9fe0cb); }
+.barUnrealised { background: var(--app-teal-bg-strong); }
 .tableWrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-top: 1px solid var(--app-border-soft); color: var(--app-ink); vertical-align: middle; font-variant-numeric: tabular-nums; }
@@ -24,7 +24,7 @@
 .right { text-align: right !important; }
 .loss { color: var(--app-loss-text); }
 .dateCell { display: inline-flex; gap: 8px; align-items: center; margin-right: 8px; }
-.save { font-family: var(--font-sans); font-size: 12.5px; font-weight: 600; padding: 5px 10px; border: none; border-radius: var(--radius-md, 8px); background: var(--app-teal-strong); color: #fff; cursor: pointer; }
+.save { font-family: var(--font-sans); font-size: 12.5px; font-weight: 600; padding: 5px 10px; border: none; border-radius: var(--radius-md, 8px); background: var(--app-teal-strong); color: var(--color-text-on-dark); cursor: pointer; }
 .save:disabled { opacity: 0.5; cursor: not-allowed; }
 .booked .save { align-self: end; justify-self: start; padding: 10px 14px; }
 .period { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
@@ -37,5 +37,5 @@
 .lotRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lotRow input { width: 150px; min-width: 0; font-family: var(--font-sans); font-size: 14px; padding: 7px 10px; border: 1px solid var(--app-border-control); border-radius: var(--radius-md, 8px); background: var(--color-surface); color: var(--app-ink); }
 .link { border: none; background: none; padding: 2px 0; font-family: var(--font-sans); font-size: 12px; cursor: pointer; color: var(--app-teal-strong); }
-.lotLabel { display: block; font-size: 11.5px; font-weight: 400; }
+.lotLabel { display: block; font-size: 12px; font-weight: 400; }
 .lotsButton { display: block; }
