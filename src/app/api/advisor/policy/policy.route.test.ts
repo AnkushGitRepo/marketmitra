@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_POLICY } from '@/lib/advisor/policy/schema';
 
-const m = vi.hoisted(() => ({ findOne: vi.fn(), updateOne: vi.fn(async () => ({})) }));
+const m = vi.hoisted(() => ({ findOne: vi.fn(), updateOne: vi.fn(async () => ({})), createIndexes: vi.fn(async () => []) }));
 vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => m }) }));
 vi.mock('@/lib/advisor/guard', () => ({ advisorGate: async () => ({ ok: true, userId: 'u1' }) }));
 
