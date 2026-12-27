@@ -5,7 +5,7 @@
 > fell into. Rules and workflow live in [`AGENTS.md`](../AGENTS.md); this file is the *state*.
 > **Keep the "Start here" block current** — update it at the end of every feature and session (see AGENTS.md).
 
-## Start here: progress and how we work (updated 2026-12-26, handover to Antigravity)
+## Start here: progress and how we work (updated 2026-12-27)
 
 > **Where we are.** Phase 1 is finished: the maintainer's *feature documentation and review programme* covered
 > all 17 features, one page each in [`docs/features/`](./features/README.md) (status table, the loop, the page
@@ -13,26 +13,26 @@
 > working through the follow-up issues those reviews filed, security and lost user data first.** Milestone
 > [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27) holds them.
 
-### State on 2026-12-26 (check it again before acting)
+### State on 2026-12-27 (check it again before acting)
 
 | What | State |
 |---|---|
-| `main` | `a6b3503` (#789). No open pull requests, no work in progress |
-| Production app | `6434622` (#788), version 0.7.0. **#789 (Skill Vault keyboard focus) is merged, not deployed** |
-| Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged by anything since |
-| Working tree | This file and the session log are edited but **not committed**: carry them into the next PR |
+| `main` | `fd9c0af` (#681). Open issues: **56** (down from 66). No open pull requests |
+| Production app | `e02f62a` (v0.7.0). **#808 (`/status` 11px labels) and #681 (Portfolio design pass) are merged, not deployed** |
+| Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**The maintainer has been asked, and has not answered:** whether to deploy the app with #789. Do not deploy until
-they say so.
+**Not yet deployed:** `#808` (`3c6586f`) and `#681` (`fd9c0af`). Do not deploy until the maintainer says so.
 
 ### Do next
 
-1. **The rest of #754** (draft/attachment loss on `ensureConversation` failure and failed uploads on send were already
-   fixed in #773, `003f986`, and Skill Vault focus in #789): stopped reply not marked, provenance, rail actions on
-   touch, listbox keys, kit conformance.
-2. **The maintainer's decisions and the other follow-ups below** (#790 raised the fundamentals-api probe timeout from
-   5 s to 15 s to tolerate Cloud Run cold starts).
+1. **Next open design & accessibility issues:** `#711` (Stock page), `#743` (Research), `#749` (Analyst desk), `#759` (Mitra Advisor). Remember to use **multi-commit PRs** (one logical change per commit, docs in trailing commit(s)).
+2. **Deploy checkpoint when requested:** `npm run deploy:prod` for `fd9c0af` and verify `/status` and `/portfolio` live.
+
+### Closed in this cycle (2026-12-26 to 2026-12-27)
+
+- **Deployed & verified live:** `#790` (15 s fundamentals health timeout), `#754` (Mitra chat design/a11y/copy), `#705` (News), `#699` (IPO tracker), `#734` (Status & operator console — caught 19 remaining `11px` `--text-2xs` spans, fixed in `#808`), `#687` (Screener), `#693` (Mutual funds), `#662` (Alerts & NotificationBell), `#722` (Settings — `role="status"` removed from token reveal, `autocomplete="new-password"`), `#717` (Dashboard home — `<h2>` titles, `Mainboard`, `−` GMP, `12px` floor).
+- **Merged, awaiting deploy:** `#808` (`/status` 9 `--text-2xs` rules → `--text-xs`), `#681` (Portfolio hero unpriced note + `−` alpha, `CompareChart` sr-only summary, `HoldingDrawer` scroll lock, tokens + `12px` floor).
 
 ### Not verified by anyone
 

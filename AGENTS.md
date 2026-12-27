@@ -53,9 +53,11 @@ long-lived branch and is protected (PR required; checks `build`, `python` and th
 `Analyze` jobs must pass; no force-push). Never commit to `main` directly.
 
 **3. Commits** use Conventional Commits — concise imperative subject `type: description` (`feat`,
-`fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`) — **one logical change per commit**
-(split distinct layers such as core logic/math, backend/migration, and UI/docs instead of lumping
-them into one commit). Every commit **must have a substantive multi-line body** wrapped at ~72
+`fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`) — **one logical change per commit**.
+Every PR that spans multiple layers must contain **multiple commits** rather than one bundled
+commit: split core logic/math, backend/migration, each distinct UI or accessibility fix, CSS
+tokens/typography, and docs (`docs/features/*.md`, `CHANGELOG.md`, `docs/HANDOFF.md`,
+`docs/session-log.md` as separate trailing commit(s)). Every commit **must have a substantive multi-line body** wrapped at ~72
 characters explaining what changed structurally, the *why* / key trade-offs or defaults, any
 relevant ADR (`ADR NNNN`), and `#N` (`Closes #N` or `#N`) — never a bare `Ref #N` stub or lazy
 one-liner. Match the repository's commit quality (`git log --no-merges -n 10`). End every commit
