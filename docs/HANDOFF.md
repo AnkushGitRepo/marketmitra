@@ -17,22 +17,20 @@
 
 | What | State |
 |---|---|
-| `main` | `f0ccda5` (#704 partial). Open issues: **39** (down from 66). No open pull requests |
-| Production app | `8e2eb26` (v0.7.0). **14 closed issues + 2 partial PRs (`#816`, `#740`, `#669`, `#668`, `#718`, `#709`, `#672`, `#727`, `#723`, `#728`, `#735`, `#660`, `#670`, `#712`, plus partial `#715` and `#704`) are merged, not deployed** |
+| `main` | `63478b8` (#692 partial). Open issues: **39** (down from 66). No open pull requests |
+| Production app | `63478b8` (v0.7.0). **Deployed and verified live — `main` and production match** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed:** `#816`, `#740`, `#669`, `#668`, `#718`, `#709`, `#672`, `#727`, `#723`, `#728`, `#735`, `#660`, `#670`, `#712`, and partial `#715` (PR #832) / `#704` (PR #833). Do not deploy until the maintainer says so.
+**Not yet deployed:** none — production runs `63478b8` (v0.7.0).
 
 ### Do next
 
-1. **Deploy checkpoint when requested:** `npm run deploy:prod` for `main` and verify `/stock/TCS`, `/notes`, `/agents`, `/sign-in`, `/api-docs`, `/settings`, `/alerts`, `/status`, `/dashboard`, and `/news` live (including smoke checks covering `#668` auth-path and `#660` `?countOnly=1`).
-2. **Remaining Phase 2 backlog (39 open issues):** speed/caching, database migrations, and items needing maintainer decisions (`#665`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
+1. **Remaining Phase 2 backlog (39 open issues):** larger refactors, speed/caching, database migrations, and items needing maintainer decisions (`#665`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
 
-### Closed in this cycle (2026-12-26 to 2026-12-27)
+### Closed & deployed in this cycle (2026-12-26 to 2026-12-27)
 
-- **Deployed & verified live (`e02f62a` & `8e2eb26`):** `#790`, `#754`, `#705`, `#699`, `#734`, `#687`, `#693`, `#662`, `#722`, `#717`, `#808`, `#681`, `#711`, `#743`, `#749`, `#759`.
-- **Merged, awaiting deploy (`f0ccda5`):** `#816` (`ProChart`/eyebrow `12px` + `ownership` copy), `#740` (Account pages design/a11y), `#669` (`proxy.ts` tests + bidirectional route sync), `#668` (PAT `auth()` skip + `getCurrentUserId` React `cache()`), `#718` (`portfolioHistory` & `/api/markets/overview` tests + `api.dharun.dev` doc), `#709` (`/api/stock/[ticker]/live` tests + pledge copy + `yahoo-finance2` doc), `#672` (auth logo label, carousel sample caption, `--text-xs`/tokens), `#727` (`Scheduled-job secret` copy, method-chip tokens & `12px`), `#723` (usage `logEvent`, guardrails `503` + route tests), `#728` (`/api/mcp` route tests + `api-surface.md` tool count 7 → 10), `#735` (`pausedJob` & `meter` unit tests), `#660` (90-day notification TTL, `meta.email` projection, `?countOnly=1` + route tests), `#670` (hosted unconfigured rate-limiter status reports `degraded`), `#712` (`isListedSymbol` on watchlist/conviction stock writes + `yahoo-finance2` handshake note), plus partial `#715` (`1W` date slice, `relativeTime` `now`, `IpoOpenCard` GMP/date guard) and `#704` (parallel `/news` reads + memoized `StoryCard`).
+- **Deployed & verified live (`e02f62a`, `8e2eb26`, `ba8b0cd`, `63478b8`):** `#790`, `#754`, `#705`, `#699`, `#734`, `#687`, `#693`, `#662`, `#722`, `#717`, `#808`, `#681`, `#711`, `#743`, `#749`, `#759`, `#816`, `#740`, `#669`, `#668`, `#718`, `#709`, `#672`, `#727`, `#723`, `#728`, `#735`, `#660`, `#670`, `#712`, plus partial PRs `#832` (`#715`), `#833` (`#704`), `#835` (`#745`), `#836` (`#716`), `#837` (`#671`), `#838` (`#733`), `#839` (`#686`), and `#840` (`#692`).
 
 ### Not verified by anyone
 
