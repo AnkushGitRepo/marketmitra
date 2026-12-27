@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Ipo } from '@/lib/dashboard/iposApi';
+import type { AiConfig } from './providers';
+
+const retrieveInsightGrounding = vi.fn(async () => ({ passages: [{ source: 'filing', text: 'DRHP risk factor' }] }));
+const getOrGenerate = vi.fn();
+const generateStructuredBrief = vi.fn(async () => ({ content: '{"items":[]}', model: 'test-model' }));
+
+vi.mock('@/lib/mongodb', () => ({ getDb: vi.fn() }));
+vi.mock('@/lib/rag/insightContext', () => ({ retrieveInsightGrounding }));
+vi.mock('@/lib/insights', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/insights')>();
+  return { ...actual, getOrGenerate };
+});
+vi.mock('./structuredGenerate', () => ({ generateStructuredBrief }));
+
+const { getOrGenerateIpoBrief } = await import('./ipoBrief');
+
+const SAMPLE_IPO = {
+  slug: 'acme-ipo',
+  name: 'Acme Ltd',
+  category: 'Mainboard',
+  price: 100,
+  gmp: 12,
+  ipo_size_cr: 500,
+  lot_size: 150,
+  status: 'open',
+  subscription_times: 3.4,
+  gmp_pct: 12,
+  anchor: true,
+  open_date: '2026-12-24',
+  close_date: '2026-12-27',
+  listing_date: '2026-12-30',
+  sub_qib: 1.5,
+  sub_nii: 2.0,
+  sub_retail: 4.2,
+  sub_snii: 2.1,
+  sub_bnii: 1.8,
+  sub_as_of: '2026-12-27T10:00:00Z',
+} as Ipo;
+
+const AI_CONFIG = { provider: 'gemini', apiKey: 'test-key', model: 'gemini-2.5-flash' } as unknown as AiConfig;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('getOrGenerateIpoBrief (#698)', () => {
+  it('does not retrieve grounding on a cache hit', async () => {
+    getOrGenerate.mockResolvedValueOnce({
+      ok: true,
+      cached: true,
+      insight: { content: '{"items":[]}', model: 'test-model', generatedAt: new Date('2026-12-27T00:00:00Z') },
+    });
+
+    const out = await getOrGenerateIpoBrief({ ipo: SAMPLE_IPO, aiConfig: AI_CONFIG, mode: 'guarded', userId: null });
+
+    expect(out.ok).toBe(true);
+    expect(retrieveInsightGrounding).not.toHaveBeenCalled();
+    expect(generateStructuredBrief).not.toHaveBeenCalled();
+  });
+
+  it('retrieves grounding only inside generate() on a cache miss', async () => {
+    getOrGenerate.mockImplementationOnce(async (args: { generate: () => Promise<unknown> }) => {
+      expect(retrieveInsightGrounding).not.toHaveBeenCalled();
+      const generated = await args.generate();
+      return { ok: true, cached: false, insight: generated };
+    });
+
+    const out = await getOrGenerateIpoBrief({ ipo: SAMPLE_IPO, aiConfig: AI_CONFIG, mode: 'guarded', userId: null });
+
+    expect(out.ok).toBe(true);
+    expect(retrieveInsightGrounding).toHaveBeenCalledTimes(1);
+    expect(generateStructuredBrief).toHaveBeenCalledTimes(1);
+  });
+});
