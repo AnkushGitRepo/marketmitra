@@ -123,7 +123,7 @@
 .sourceLine {
   margin: 10px 0 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--app-text-subtle);
 }
 .cardPad {
