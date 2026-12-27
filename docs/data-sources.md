@@ -79,7 +79,7 @@ and are not shown.
 
 #### Yahoo Finance: stock live quotes and candles (`yahoo-finance2`, ADR 0024, ADR 0069)
 
-Read directly from the Next app via `yahoo-finance2` (`src/lib/dashboard/yahooQuote.ts`, `src/app/api/stock/[ticker]/live/route.ts`). Live quotes are cached per process for 7s hosted (2s local) with a 5s shared CDN cache header (`s-maxage=5, stale-while-revalidate=10`); symbols Yahoo misses fall back to `services/fundamentals-api` `/quote`. Unofficial, delayed, and free with no SLA.
+Read directly from the Next app via `yahoo-finance2` (`src/lib/dashboard/yahooQuote.ts`, `src/app/api/stock/[ticker]/live/route.ts`). `yahoo-finance2` is an unofficial client that uses Yahoo's cookie/crumb handshake. Live quotes are cached per process for 7s hosted (2s local) with a 5s shared CDN cache header (`s-maxage=5, stale-while-revalidate=10`); symbols Yahoo misses fall back to `services/fundamentals-api` `/quote`. Unofficial, delayed, and free with no SLA.
 
 ### Screener.in
 - **Type:** scraper (Tier 3, last resort) **and**, separately, the Screener feature's bulk universe source (ADR 0025)

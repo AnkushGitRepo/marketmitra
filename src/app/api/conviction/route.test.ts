@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getCurrentUserId = vi.fn(async (): Promise<string | null> => 'u1');
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId }));
 
+const isListedSymbol = vi.fn(async (symbol: string): Promise<boolean> => symbol !== 'NOSUCH');
+vi.mock('@/lib/security/listedSymbol', () => ({ isListedSymbol }));
+
 const entry = { id: 'e1', symbol: 'TCS', tag: 'high', waitFor: null, targetPrice: 3800, targetDirection: 'at_or_below', noteId: null };
 const upsertEntry = vi.fn(async (): Promise<typeof entry | null> => entry);
 const deleteEntry = vi.fn(async () => true);
@@ -20,6 +23,7 @@ const del = (symbol: string) => DELETE(new Request('http://x', { method: 'DELETE
 beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUserId.mockResolvedValue('u1');
+  isListedSymbol.mockImplementation(async (symbol: string) => symbol !== 'NOSUCH');
 });
 
 describe('/api/conviction', () => {
@@ -42,8 +46,16 @@ describe('/api/conviction', () => {
     expect(upsertEntry).not.toHaveBeenCalled();
   });
 
+  it('answers 404 for an unlisted stock symbol (#712)', async () => {
+    const res = await put({ symbol: 'nosuch', tag: 'tracking' });
+    expect(res.status).toBe(404);
+    expect(isListedSymbol).toHaveBeenCalledWith('NOSUCH');
+    expect(upsertEntry).not.toHaveBeenCalled();
+  });
+
   it('saves a valid entry with an upper-cased symbol', async () => {
     expect((await put({ symbol: ' tcs ', targetPrice: 3800 })).status).toBe(200);
+    expect(isListedSymbol).toHaveBeenCalledWith('TCS');
     expect(upsertEntry).toHaveBeenCalledWith('u1', expect.objectContaining({ symbol: 'TCS', targetPrice: 3800 }));
   });
 
