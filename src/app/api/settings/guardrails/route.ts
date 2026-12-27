@@ -10,8 +10,12 @@ import { getAutoGuardrailsEnabled, setAutoGuardrailsEnabled } from '@/lib/userSe
 export async function GET() {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-  const enabled = await getAutoGuardrailsEnabled(userId).catch(() => true);
-  return NextResponse.json({ success: true, data: { enabled } });
+  try {
+    const enabled = await getAutoGuardrailsEnabled(userId);
+    return NextResponse.json({ success: true, data: { enabled } });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Could not load guardrail setting.' }, { status: 503 });
+  }
 }
 
 const putSchema = z.object({ enabled: z.boolean() });
