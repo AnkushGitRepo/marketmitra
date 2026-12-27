@@ -19,9 +19,16 @@ export interface ChatMessage {
 export const MAX_MESSAGES_PER_USER = 100;
 const MAX_CONTENT = 4000;
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
   const db = await getDb();
-  return db.collection<ChatMessage>('chatMessages');
+  const col = db.collection<ChatMessage>('chatMessages');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, createdAt: 1 }, name: 'user_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 /** Store one completed exchange (the user's message + Mitra's reply) and
