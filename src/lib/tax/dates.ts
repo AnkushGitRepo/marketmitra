@@ -11,8 +11,15 @@ interface DateDoc {
   updatedAt: Date;
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
-  return (await getDb()).collection<DateDoc>('holdingPurchaseDates');
+  const col = (await getDb()).collection<DateDoc>('holdingPurchaseDates');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, holdingId: 1 }, name: 'user_holding' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 /** holdingId -> YYYY-MM-DD. */

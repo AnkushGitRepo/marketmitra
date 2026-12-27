@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Portfolio companion collections (`bullionEntries`, `convictionEntries`, `bookedGains`, `holdingPurchaseDates`, `holdingLots`, `whatIfScenarios`) now create non-unique MongoDB indexes lazily on first use. (#680)
 - IPO briefs now retrieve grounding passages only on a cache miss (instead of on every request) and exclude passage text from the cache hash so new news items do not regenerate every open IPO's brief; the IPO tracker page also loads watch settings, IPOs, AI-key state and prompt mode in parallel. (#698)
 - The alert evaluation cycle now memoizes company and holdings lookups per cycle (reusing holdings already fetched for portfolio alerts) and runs evaluations through a bounded concurrency pool of 8, logs email-data errors via the event log instead of `console.error`, and loads the Alerts page's four independent reads in parallel. (#659)
 - Public mutual-fund read endpoints (`/api/funds`, `/facets`, `/[code]`, `/[code]/peers`, `/[code]/nav`, `/compare`) now return a 5-minute shared CDN cache header (`s-maxage=300, stale-while-revalidate=600`). (#692)

@@ -12,8 +12,15 @@ interface BookedDoc {
   updatedAt: Date;
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
-  return (await getDb()).collection<BookedDoc>('bookedGains');
+  const col = (await getDb()).collection<BookedDoc>('bookedGains');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, financialYear: 1 }, name: 'user_fy' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 export async function getBooked(userId: string, financialYear: string): Promise<BookedGains | null> {

@@ -46,9 +46,16 @@ function toEntry(doc: EntryDoc): ConvictionEntry {
   };
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
   const db = await getDb();
-  return db.collection<EntryDoc>('convictionEntries');
+  const col = db.collection<EntryDoc>('convictionEntries');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, createdAt: 1 }, name: 'user_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 export async function listEntries(userId: string): Promise<ConvictionEntry[]> {
