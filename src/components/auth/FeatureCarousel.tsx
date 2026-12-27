@@ -143,7 +143,7 @@ export function FeatureCarousel() {
             exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
             transition={{ duration: 0.35, ease: [0.2, 0.8, 0.3, 1] }}
           >
-            <div className={styles.visualCard}>
+            <div className={styles.visualCard} aria-hidden="true">
               <Visual />
             </div>
             <div className={styles.caption}>
@@ -153,6 +153,7 @@ export function FeatureCarousel() {
           </motion.div>
         </AnimatePresence>
 
+        <p className={styles.sampleNote}>Sample illustration — figures shown are examples.</p>
         <div className={styles.dots}>
           {reduceMotion ? null : (
             <button type="button" className={styles.pause} aria-pressed={userPaused} onClick={() => setUserPaused((v) => !v)}>

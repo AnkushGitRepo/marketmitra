@@ -28,7 +28,7 @@ export function AuthLayout({ children, switchPrompt, switchLabel, switchHref }: 
         <div className={styles.formSide}>
           <div className={styles.formInner}>
             <div className={styles.logoRow}>
-              <Link href="/">
+              <Link href="/" aria-label="MarketMitra home">
                 <Logo size={32} />
               </Link>
             </div>

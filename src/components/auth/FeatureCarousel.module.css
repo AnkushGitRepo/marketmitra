@@ -167,6 +167,12 @@
   color: var(--color-text-muted);
 }
 
+.sampleNote {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 .dots {
   display: flex;
   align-items: center;
