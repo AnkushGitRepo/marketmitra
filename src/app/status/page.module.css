@@ -36,7 +36,7 @@
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid var(--border-hairline-strong);
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
@@ -161,7 +161,7 @@
 
 .summaryEyebrow {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-mint);
@@ -183,7 +183,7 @@
 
 .summaryLabel {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-on-dark-faint);
@@ -281,7 +281,7 @@
 
 .sectionMeta {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-subtle);
@@ -393,7 +393,7 @@
 
 .latencyChip {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
@@ -406,7 +406,7 @@
 
 .badgePill {
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   padding: 4px 10px;
