@@ -48,6 +48,39 @@ describe('legacyDashboardRedirects', () => {
 describe('proxy auth matcher', () => {
   const proxySource = readFileSync(join(process.cwd(), 'src', 'proxy.ts'), 'utf8');
 
+  function extractQuotedStrings(block: string): string[] {
+    return [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  }
+
+  function extractArrayAfter(marker: string): string[] {
+    const start = proxySource.indexOf(marker);
+    expect(start, `marker not found: ${marker}`).toBeGreaterThanOrEqual(0);
+    const open = proxySource.indexOf('[', start);
+    const close = proxySource.indexOf(']', open);
+    expect(open).toBeGreaterThan(start);
+    expect(close).toBeGreaterThan(open);
+    return extractQuotedStrings(proxySource.slice(open + 1, close));
+  }
+
+  const NON_PAGE_MATCHERS = new Set(['/api/:path*', '/trpc/:path*', '/__clerk/:path*']);
+  const expectedSegments = ['dashboard', ...APP_PAGE_SEGMENTS, API_DOCS_PATH.slice(1), 'onboarding'].sort();
+
+  it('keeps isProtectedRoute, config.matcher, and APP_PAGE_SEGMENTS in bidirectional sync', () => {
+    const protectedEntries = extractArrayAfter('const isProtectedRoute = createRouteMatcher(');
+    const protectedSegments = protectedEntries
+      .map((entry) => entry.replace(/^\//, '').replace(/\(\.\*\)$/, ''))
+      .sort();
+
+    const matcherEntries = extractArrayAfter('matcher:');
+    const matcherPageSegments = matcherEntries
+      .filter((entry) => !NON_PAGE_MATCHERS.has(entry))
+      .map((entry) => entry.replace(/^\//, '').replace(/\/:path\*$/, ''))
+      .sort();
+
+    expect(protectedSegments).toEqual(expectedSegments);
+    expect(matcherPageSegments).toEqual(expectedSegments);
+  });
+
   it('protects /dashboard, every app page and /api-docs (the matcher must stay a static literal)', () => {
     for (const segment of [...APP_PAGE_SEGMENTS, 'api-docs']) {
       expect(proxySource, `proxy matcher missing /${segment}`).toContain(`'/${segment}/:path*'`);
