@@ -16,6 +16,7 @@ let store: Doc[] = [];
 let count = 0;
 
 const fakeCol = {
+  createIndexes: vi.fn(async () => ['user_updated']),
   find: vi.fn(() => ({
     sort: () => ({ toArray: async () => store }),
   })),
@@ -53,6 +54,7 @@ describe('createNote', () => {
     expect(note!.title).toHaveLength(MAX_TITLE);
     expect(note!.body).toBe('hello');
     expect(note!.symbol).toBe('RELIANCE');
+    expect(fakeCol.createIndexes).toHaveBeenCalledWith([{ key: { userId: 1, updatedAt: -1 }, name: 'user_updated' }]);
     expect(fakeCol.insertOne).toHaveBeenCalled();
   });
 
