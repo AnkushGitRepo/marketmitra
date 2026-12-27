@@ -7,7 +7,7 @@
 .h {
   margin: 0 0 6px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-text-faint);
@@ -69,7 +69,7 @@
 }
 
 .entry[data-alert='medium'] {
-  border-left-color: #c58a1b;
+  border-left-color: var(--app-warn-accent);
 }
 
 .entry[data-alert='high'] {
@@ -85,14 +85,14 @@
 
 .kind {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--app-text-muted);
 }
 
 .impact {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   padding: 1px 8px;
   border-radius: 999px;
@@ -116,7 +116,7 @@
 
 .when {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-faint);
 }
 
@@ -199,7 +199,7 @@
 
 .criterionState {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--app-text-muted);
@@ -229,7 +229,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--app-pill-bg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--app-text-muted);
 }

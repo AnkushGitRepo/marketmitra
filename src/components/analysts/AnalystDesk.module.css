@@ -68,7 +68,7 @@
 
 .switch[aria-checked='true']::after {
   transform: translateX(18px);
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .off {
@@ -192,14 +192,14 @@
 }
 
 .source {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-text-faint);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
 .status {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 999px;
@@ -228,7 +228,7 @@
 
 .checked {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-faint);
 }
 
@@ -403,7 +403,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--app-pill-bg);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--app-ink);
 }
@@ -427,7 +427,7 @@
 .sectionTitle {
   margin: 0 0 8px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-text-faint);
@@ -468,7 +468,7 @@
 
 .activityWhen {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-text-faint);
 }
 
@@ -529,7 +529,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--app-loss-bg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--app-loss-text);
 }

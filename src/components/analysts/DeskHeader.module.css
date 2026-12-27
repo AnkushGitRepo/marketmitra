@@ -20,7 +20,7 @@
 .role {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-text-faint);
@@ -143,7 +143,7 @@
 }
 
 .switch[aria-checked='true']::after {
-  background: #fff;
+  background: var(--color-surface);
   transform: translateX(18px);
 }
 
