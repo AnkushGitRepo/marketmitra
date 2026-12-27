@@ -518,6 +518,7 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 ### Later fixes (from the PR log, checked in code on 2026-12-25)
 
 - **#775 (part of #726, #670):** MCP tools report a data outage as an error and not as an empty result (see the outage paragraph above); the proxy applies the IP pre-guard to tokens on the AI, insights and MCP routes; limiter keys for IPv6 are the /64 prefix; `POST /api/analysts/dispatch` has its own `testEmail` tier.
+- **#727 (design-kit & copy pass, 2026-12-27):** renamed `"Cron bearer"` to `"Scheduled-job secret"` in `AuthSection`, replaced hardcoded `#fff` and method-chip hex colours in `api-docs/page.module.css` with high-contrast theme tokens (`--color-text-on-dark`, `--app-teal-strong`, `--app-ink`, `--app-warn-text`, `--color-violet-text`), and raised all 16 sub-`12px` font sizes to `12px`.
 - **#775 (part of #712):** the public stock routes (live, candles, sip-history) answer 404 `unknown_symbol` for a symbol the data service does not know, and `openapi.json` lists that 404.
 - **#763 and #764 (before this range and inside it):** the rate limiter reads client-address headers only on Vercel (#763), and self-hosted installs refuse unknown Host names (#764). See [`auth-and-hosted-gate.md`](./auth-and-hosted-gate.md).
 - **Still open:** finding 8's other items, the explorer confirm for DELETE and the public spec items in #726.
