@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { col } = vi.hoisted(() => ({
-  col: { findOne: vi.fn(), updateOne: vi.fn(async () => ({})) },
+  col: {
+    createIndexes: vi.fn(async () => ['scope_key_user']),
+    findOne: vi.fn(),
+    updateOne: vi.fn(async () => ({})),
+  },
 }));
 vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => col }) }));
 
@@ -40,6 +44,7 @@ describe('getOrGenerate', () => {
     const a = args();
     const res = await getOrGenerate(a);
     expect(res).toMatchObject({ ok: true, cached: true });
+    expect(col.createIndexes).toHaveBeenCalledWith([{ key: { scope: 1, key: 1, userId: 1 }, name: 'scope_key_user' }]);
     expect(a.generate).not.toHaveBeenCalled();
   });
 
