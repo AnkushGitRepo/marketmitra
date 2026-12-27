@@ -5,8 +5,15 @@ interface BehaviourDocument {
   lastDipAt: Date;
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function col() {
-  return (await getDb()).collection<BehaviourDocument>('advisor_behaviour');
+  const c = (await getDb()).collection<BehaviourDocument>('advisor_behaviour');
+  indexPromise ??= c.createIndexes([{ key: { userId: 1 }, name: 'user_id' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return c;
 }
 
 export async function getLastDipAt(userId: string): Promise<string | null> {

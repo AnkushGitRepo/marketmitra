@@ -10,8 +10,15 @@ type Doc = Omit<JournalEntry, 'id' | 'createdAt' | 'actionAt'> & {
   actionAt: Date | null;
 };
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function col() {
-  return (await getDb()).collection<Doc>('advisor_journal');
+  const c = (await getDb()).collection<Doc>('advisor_journal');
+  indexPromise ??= c.createIndexes([{ key: { userId: 1, createdAt: -1 }, name: 'user_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return c;
 }
 
 function toEntry(d: Doc): JournalEntry {

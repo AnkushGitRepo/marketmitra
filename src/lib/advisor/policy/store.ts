@@ -15,11 +15,24 @@ interface AcknowledgementDocument {
   acceptedAt: Date;
 }
 
+let policyIndexPromise: Promise<unknown> | undefined;
+let ackIndexPromise: Promise<unknown> | undefined;
+
 async function policies() {
-  return (await getDb()).collection<PolicyDocument>('advisor_policies');
+  const c = (await getDb()).collection<PolicyDocument>('advisor_policies');
+  policyIndexPromise ??= c.createIndexes([{ key: { userId: 1 }, name: 'user_id' }]).catch(() => {
+    policyIndexPromise = undefined;
+  });
+  await policyIndexPromise;
+  return c;
 }
 async function acknowledgements() {
-  return (await getDb()).collection<AcknowledgementDocument>('advisor_acknowledgements');
+  const c = (await getDb()).collection<AcknowledgementDocument>('advisor_acknowledgements');
+  ackIndexPromise ??= c.createIndexes([{ key: { userId: 1 }, name: 'user_id' }]).catch(() => {
+    ackIndexPromise = undefined;
+  });
+  await ackIndexPromise;
+  return c;
 }
 
 /** Null only when nothing is saved. A failed read or an invalid stored policy throws, so it is never taken for "none". */

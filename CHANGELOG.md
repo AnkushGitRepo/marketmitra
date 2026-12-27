@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Mitra Advisor collections (`advisor_journal`, `advisor_memos`, `advisor_behaviour`, `advisor_policies`, `advisor_acknowledgements`) now create lazy non-unique MongoDB indexes on first use. (#760)
 - Mitra chat collections now create lazy non-unique MongoDB indexes on first use: `{ userId: 1, createdAt: 1 }` on `mitraMessages` and `chatMessages`, and `{ userId: 1, updatedAt: -1 }` on `mitraMemories`. (#755)
 - Portfolio companion collections (`bullionEntries`, `convictionEntries`, `bookedGains`, `holdingPurchaseDates`, `holdingLots`, `whatIfScenarios`) now create non-unique MongoDB indexes lazily on first use. (#680)
 - IPO briefs now retrieve grounding passages only on a cache miss (instead of on every request) and exclude passage text from the cache hash so new news items do not regenerate every open IPO's brief; the IPO tracker page also loads watch settings, IPOs, AI-key state and prompt mode in parallel. (#698)
