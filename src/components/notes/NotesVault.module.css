@@ -146,7 +146,7 @@
 }
 
 .badge {
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--app-cream);
@@ -162,7 +162,7 @@
 
 .ticker {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -173,7 +173,7 @@
 
 .time {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-faint);
 }
 
@@ -263,7 +263,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .tagLink {
@@ -293,7 +293,7 @@
   border-radius: var(--radius-pill);
   background: none;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-muted);
   cursor: pointer;
 }
@@ -320,7 +320,7 @@
   border: 1px solid var(--app-border-control);
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   text-transform: uppercase;
   background: var(--color-surface);
   color: var(--app-ink);
@@ -329,7 +329,7 @@
 .readerKind {
   margin: 0 0 6px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--app-text-faint);

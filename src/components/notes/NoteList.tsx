@@ -19,7 +19,7 @@ export function NoteList({ notes, selectedId, now, onSelect, onDelete }: NoteLis
         const tickers = noteTickers(n);
         return (
           <li key={n.id} className={styles.itemRow}>
-            <button type="button" className={styles.item} data-selected={n.id === selectedId} aria-current={n.id === selectedId} onClick={() => onSelect(n.id)}>
+            <button type="button" className={styles.item} data-selected={n.id === selectedId} aria-current={n.id === selectedId ? 'true' : undefined} onClick={() => onSelect(n.id)}>
               <span className={styles.itemTitle}>{n.title}</span>
               <span className={styles.itemPreview}>{notePreview(n.body)}</span>
               <span className={styles.itemMeta}>
