@@ -73,7 +73,7 @@ export function PortfolioHero({ totals, history, benchmark, masked }: PortfolioH
           <PillTabs options={modes} value={active} onChange={setMode} labels={MODE_LABELS} />
           {active === 'benchmark' && alpha !== null ? (
             <span className={styles.alpha} data-tone={alpha >= 0 ? 'up' : 'down'}>
-              {alpha >= 0 ? '+' : '-'}{Math.abs(alpha).toFixed(1)} pts vs Nifty 50
+              {alpha >= 0 ? '+' : '−'}{Math.abs(alpha).toFixed(1)} pts vs Nifty 50
             </span>
           ) : null}
         </div>
@@ -114,6 +114,11 @@ export function PortfolioHero({ totals, history, benchmark, masked }: PortfolioH
       ) : (
         <p className={styles.note}>Not enough price history yet for this range.</p>
       )}
+      {totals.unpricedCount > 0 ? (
+        <p className={styles.note}>
+          {totals.unpricedCount} {totals.unpricedCount === 1 ? 'holding has' : 'holdings have'} no live price right now and {totals.unpricedCount === 1 ? 'is' : 'are'} left out of Current value and Total return (still counted in Invested).
+        </p>
+      ) : null}
       {gapNote ? <p className={styles.note}>{gapNote}</p> : null}
       <p className={styles.note}>
         Approximate: current holdings&rsquo; quantities applied to real historical prices, not a transaction-by-transaction

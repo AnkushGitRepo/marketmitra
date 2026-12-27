@@ -54,8 +54,18 @@ export function CompareChart({ labels, primary, secondary, fan, primaryName, sec
     ? `M${lastMain.x.toFixed(1)} ${lastMain.y.toFixed(1)} ${fanHi.map((p) => `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')} ${[...fanLo].reverse().map((p) => `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')} Z`
     : '';
 
+  const startVal = primary[0];
+  const endVal = primary[primary.length - 1];
+  const minVal = primary.length > 0 ? Math.min(...primary) : null;
+  const maxVal = primary.length > 0 ? Math.max(...primary) : null;
+  const summary =
+    primary.length > 1 && startVal !== undefined && endVal !== undefined && minVal !== null && maxVal !== null
+      ? `${primaryName}: starts at ${formatAxis(startVal)}, ends at ${formatAxis(endVal)}, low ${formatAxis(minVal)}, high ${formatAxis(maxVal)}.`
+      : '';
+
   return (
     <div>
+      {summary ? <p className={styles.srOnly}>{summary}</p> : null}
       <p className={styles.legend}>
         <span className={styles.key}><i className={styles.swatchMain} />{primaryName}</span>
         {secondary && secondaryName ? <span className={styles.key}><i className={styles.swatchSecond} />{secondaryName}</span> : null}

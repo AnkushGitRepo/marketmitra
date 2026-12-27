@@ -99,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The IPO list and Mitra activity pages say when data could not be loaded instead of showing it as empty, and a failed IPO alert save shows an error. (#699, #754)
 - Removing a cash entry, a saved scenario or something an analyst remembers now asks you to confirm. (#681, #749)
 - Muted and error text use the intended colours, and keyboard focus rings that were hard to see now use the standard ring. (#662)
+- On the portfolio page, the hero now explains when unpriced holdings are left out of Current value and Total return, negative Nifty 50 alpha uses a real minus sign, the comparison chart provides a screen-reader summary, the holding drawer locks background scrolling while open, raw hex colours are replaced with design tokens, and small labels are at least 12px. (#681)
 - On the status page, all remaining 11px labels (timestamps, latency readouts, and run badges) are now 12px for readability. (#808)
 - On the dashboard, card titles on Movers, IPOs open now and Historical stock SIP returns now use proper `<h2>` headings, the IPO tag reads "Mainboard" instead of "MB", negative grey-market premiums use a real minus sign with an accessible unofficial-estimate label, the chart focus ring uses the standard ring token, and small labels across the dashboard are at least 12px. (#717)
 - Hiding values now also hides the change and percentage on the portfolio value chart. (#717)

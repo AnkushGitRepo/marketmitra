@@ -30,8 +30,8 @@
 .title:hover { text-decoration: underline; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 12px; }
 
-.holding { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--app-border-softer); font-family: var(--font-mono); font-size: 11px; color: var(--app-ink); }
-.tone { padding: 2px 8px; border-radius: var(--radius-pill); font-weight: 600; font-size: 11px; }
+.holding { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--app-border-softer); font-family: var(--font-mono); font-size: 12px; color: var(--app-ink); }
+.tone { padding: 2px 8px; border-radius: var(--radius-pill); font-weight: 600; font-size: 12px; }
 .tone_positive { background: var(--app-teal-bg); color: var(--app-gain); }
 .tone_negative { background: var(--app-loss-bg); color: var(--app-loss-text); }
 .tone_neutral { background: var(--app-border-softer); color: var(--app-text-subtle); }

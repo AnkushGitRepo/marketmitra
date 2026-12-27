@@ -33,6 +33,8 @@ export function HoldingDrawer({ holding, news, peak, onClose }: HoldingDrawerPro
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return onClose();
@@ -47,6 +49,7 @@ export function HoldingDrawer({ holding, news, peak, onClose }: HoldingDrawerPro
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
       opener?.focus?.();
     };
   }, [onClose]);
