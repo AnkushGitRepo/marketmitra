@@ -87,12 +87,12 @@
 }
 
 .axisText {
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--app-text-faint);
 }
 
 .axisTextMargin {
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--app-warn-text);
 }
 
@@ -103,7 +103,7 @@
 }
 
 .growthLabel {
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--app-text-faint);
 }
 
@@ -116,19 +116,19 @@
 }
 
 .valueLabel {
-  font-size: 10.5px;
+  font-size: 12px;
   fill: var(--app-text-muted);
 }
 
 .marginLabel {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   fill: var(--app-warn-text);
 }
 
 .noData {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-style: italic;
   fill: var(--app-text-faint);
 }

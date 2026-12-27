@@ -29,7 +29,7 @@
 }
 
 .kpiLabel {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-faint);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -117,7 +117,7 @@
 
 .barValue {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   fill: var(--app-text-muted);
   paint-order: stroke;
   stroke: var(--color-surface);
@@ -133,7 +133,7 @@
 
 .tick {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--app-text-faint);
 }
 
@@ -431,7 +431,7 @@
   padding: 1px 9px;
   border-radius: var(--radius-pill);
   background: var(--app-teal-tint);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--app-ink);
 }
 
@@ -512,7 +512,7 @@
 
 .axisText {
   fill: var(--app-text-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .axisText[data-projected='true'] {
