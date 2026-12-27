@@ -179,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Scheduled probe and alert-evaluation workflows now force HTTPS (`--proto '=https' --tlsv1.2`) when calling their target URLs, and the public auth health check no longer names secret environment variables. (#733)
 - Outbound URL validation now also blocks Teredo (`2001::/32`), ORCHID/ORCHIDv2, IPv6 benchmarking, NAT64 local-use, discard-only, deprecated site-local (`fec0::/10`) and IPv4-compatible (`::/96`) addresses. (#671)
 - Deleting or scheduling deletion of a hosted account now asks you to verify your identity again. (#738)
 - Research reports open only web pages their own searches returned. (#744)
