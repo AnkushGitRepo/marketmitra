@@ -179,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Outbound URL validation now also blocks Teredo (`2001::/32`), ORCHID/ORCHIDv2, IPv6 benchmarking, NAT64 local-use, discard-only, deprecated site-local (`fec0::/10`) and IPv4-compatible (`::/96`) addresses. (#671)
 - Deleting or scheduling deletion of a hosted account now asks you to verify your identity again. (#738)
 - Research reports open only web pages their own searches returned. (#744)
 - Access-token requests to AI and MCP routes are rate limited before the token is looked up, and IPv6 callers are limited per /64. (#670, #726)

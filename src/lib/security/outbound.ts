@@ -81,12 +81,22 @@ function isPublicIpv6(ip: string): boolean {
   const embedded = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
   if (g.every((x) => x === 0)) return false; // ::
   if (g.slice(0, 7).every((x) => x === 0) && g[7] === 1) return false; // ::1
+  if (g.slice(0, 6).every((x) => x === 0)) return false; // IPv4-compatible ::/96 (deprecated)
   if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return isPublicIpv4(embedded(g[6], g[7])); // ::ffff:a.b.c.d
-  if (g[0] === 0x64 && g[1] === 0xff9b) return isPublicIpv4(embedded(g[6], g[7])); // NAT64
+  if (g[0] === 0x0064 && g[1] === 0xff9b) {
+    if (g[2] === 0x0001) return false; // NAT64 local-use 64:ff9b:1::/48
+    return isPublicIpv4(embedded(g[6], g[7])); // NAT64 well-known prefix 64:ff9b::/96
+  }
+  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return false; // discard-only 100::/64
   if (g[0] === 0x2002) return isPublicIpv4(embedded(g[1], g[2])); // 6to4
   if ((g[0] & 0xfe00) === 0xfc00) return false; // unique local fc00::/7
   if ((g[0] & 0xffc0) === 0xfe80) return false; // link-local fe80::/10
+  if ((g[0] & 0xffc0) === 0xfec0) return false; // site-local fec0::/10 (deprecated)
   if ((g[0] & 0xff00) === 0xff00) return false; // multicast
+  if (g[0] === 0x2001 && g[1] === 0x0000) return false; // Teredo 2001::/32
+  if (g[0] === 0x2001 && g[1] === 0x0002 && g[2] === 0x0000) return false; // benchmarking 2001:2::/48
+  if (g[0] === 0x2001 && (g[1] & 0xfff0) === 0x0010) return false; // ORCHID 2001:10::/28
+  if (g[0] === 0x2001 && (g[1] & 0xfff0) === 0x0020) return false; // ORCHIDv2 2001:20::/28
   if (g[0] === 0x2001 && g[1] === 0x0db8) return false; // documentation
   return true;
 }

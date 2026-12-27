@@ -22,6 +22,15 @@ describe('isPublicIp', () => {
     '::ffff:10.0.0.1',
     '64:ff9b::7f00:1', // NAT64 embedding 127.0.0.1
     '2002:7f00:1::', // 6to4 embedding 127.0.0.1
+    '2001::1', // Teredo 2001::/32
+    '2001:2::1', // benchmarking 2001:2::/48
+    '2001:10::1', // ORCHID 2001:10::/28
+    '2001:20::1', // ORCHIDv2 2001:20::/28
+    '2001:db8::1', // documentation 2001:db8::/32
+    '64:ff9b:1::1', // NAT64 local-use 64:ff9b:1::/48
+    '100::1', // discard-only 100::/64
+    'fec0::1', // site-local fec0::/10
+    '::127.0.0.1', // IPv4-compatible ::/96
     'ff02::1',
   ])('rejects the non-public address %s', (ip) => {
     expect(isPublicIp(ip)).toBe(false);
