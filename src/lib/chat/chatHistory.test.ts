@@ -8,6 +8,7 @@ const deleteMany = vi.fn<(f: unknown) => Promise<{ deletedCount: number }>>();
 let findRows: Row[] = [];
 
 const fakeCol = {
+  createIndexes: async () => [],
   insertMany,
   countDocuments,
   deleteMany,
