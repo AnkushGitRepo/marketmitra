@@ -16,8 +16,15 @@ interface MemoryDoc {
 
 const toMemory = (d: MemoryDoc): Memory => ({ id: d._id.toString(), text: d.text, kind: d.kind, source: d.source, createdAt: d.createdAt, updatedAt: d.updatedAt });
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
-  return (await getDb()).collection<MemoryDoc>('mitraMemories');
+  const col = (await getDb()).collection<MemoryDoc>('mitraMemories');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, updatedAt: -1 }, name: 'user_updated' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 /** What the tools and the routes need from the store, so they test without a database. */

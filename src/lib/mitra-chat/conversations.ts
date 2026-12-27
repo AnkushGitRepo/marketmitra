@@ -64,10 +64,12 @@ async function cols() {
         db.collection('mitraConversations').createIndex({ userId: 1, updatedAt: -1 }),
         db.collection('mitraMessages').createIndex({ conversationId: 1, seq: 1 }),
         db.collection('mitraMessages').createIndex({ userId: 1, conversationId: 1 }),
+        db.collection('mitraMessages').createIndex({ userId: 1, createdAt: 1 }),
         db.collection('mitraFiles.files').createIndex({ 'metadata.userId': 1, 'metadata.conversationId': 1 }),
       ]);
     } catch {
       // Indexes only affect speed; never fail a request over them.
+      indexesReady = undefined;
     }
   })();
   await indexesReady;
