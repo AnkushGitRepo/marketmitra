@@ -4,33 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-25 — Follow-up phase begins: cron auth (#666) and rate-limiter headers (#670)
-
-**What changed:** After the 17-feature programme, started the follow-up issues, security first. #666 (PR #762): five job routes had their own `authorize()` that ran without `CRON_SECRET` outside production; they now share `authorizeCronOrSelfHost` (no secret is allowed only for a non-hosted, non-Vercel, non-production process), and `cronRoutesAuth.test.ts` fails if a cron route writes its own. #670 (PR #763, issue stays open): the rate limiter reads `x-vercel-forwarded-for` and `x-real-ip` only when `VERCEL` is set, else the last `x-forwarded-for` hop, else one shared bucket.
-**Decisions:** kept production-mode refusal for self-host so nothing got looser. Left open on #670: the token IP pre-guard failing open, `/api/ai` `/api/insights` `/api/mcp` skipping the proxy guard, and whether hosted should fail closed (maintainer decision).
-**Verified:** lint, typecheck, vitest (4,806 passed, with and without `MONGODB_URI`), pytest (679, last run at #757), CI on both PRs including e2e.
-**Not verified:** a real Vercel preview or production, a browser; none is deployed.
-
-## 2026-12-25 — Follow-up: self-host Host check against DNS rebinding (#667)
-
-**What changed:** `src/proxy.ts` refuses an unknown `Host` with 403 in self-host mode (`src/lib/security/hostGuard.ts`, ADR 0117): `localhost`, `*.local`, any IP address, the app URL's host and `SELF_HOST_ALLOWED_HOSTS`. **Breaking** for a self-host opened under another name.
-**Decisions:** IP addresses are allowed, which is wider than the issue proposed: rebinding needs a domain name, and LAN use by IP keeps working.
-**Verified:** lint, typecheck, 4,841 tests, a production build in a clone, and forged Host headers against that build (403), with local and listed names answered. One read-only security review: no bypass; its three low items fixed.
-**Not verified:** a browser-driven rebinding attempt, LAN access from a second machine, CI at the time of writing.
-
-## 2026-12-25 — Follow-up: encryption-key rotation and key exposure (#721, part)
-
-**What changed:** ADR 0118. Stored secrets are `v1.<key id>.…`, bound to user and field; `SETTINGS_ENC_KEY_PREVIOUS` still decrypts; unreadable keys and channels ask to be re-entered; `scripts/reencrypt-secrets.mjs` moves values to the current key. Keys are masked to the last 4 characters and removed from provider error text.
-**Decisions:** kept the `SETTINGS_ENC_KEY` name. The erase-window race in #721 was already fixed. Export coverage belongs to #739 and re-verification to #738.
-**Verified:** lint, typecheck, unit tests; the script against a throwaway local database (dry run, apply, read back with the new key only).
-**Not verified:** the Settings, onboarding and Alerts screens in a browser with an unreadable value; nothing on production, and the script was never run there. A rollback past this change cannot read secrets saved after it.
-
-## 2026-12-25 — Triage of all open issues and two waves of fixes (#768 to #776)
-
-**What changed:** four read-only reviewers triaged the open issues; engineers in separate worktrees fixed them in non-overlapping areas, and a code reviewer checked the alert, account and rate-limit changes before merge. See the Start here block for what was fixed and what is left. New issues #766 and #767 were filed and closed; #657 and #658 closed.
-**Verified:** each PR passed lint, typecheck, tests and CI (build, e2e, python, CodeQL) before merging.
-**Not verified:** nothing was checked in a browser, against a real database or live data source, or in production. No speed-up was measured. Nothing was deployed.
-
 ## 2026-12-25 — Approved removals, token rules, export and shared controls (#778 to #782)
 
 **What changed:** on the maintainer's approval the old multi-agent system was removed, access tokens became read-only and allow-listed, and account deletion asks for re-verification; also a complete data export, shared menu/tab/status behaviour, 44px touch targets and a catch-up of 20 feature pages. The floating AI widget stays.
@@ -96,3 +69,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Shipped 11 multi-commit PRs (all passing 9/9 CI checks), bringing open issues from 52 down to **42** (24 original issues closed plus 2 newly filed bugs since the start of the cycle at 66): `#816` (PR #817, remaining sub-`12px` rules & `ownership` copy), `#740` (PR #818, Account pages design/a11y), `#669` (PR #819, `proxy.ts` behavioural tests + bidirectional route sync), `#668` (PR #820, PAT `auth()` skip + `getCurrentUserId` React `cache()`), `#718` (PR #821, `portfolioHistory` & `/api/markets/overview` tests + `api.dharun.dev` doc), `#709` (PR #822, `/api/stock/[ticker]/live` tests + pledge copy + `yahoo-finance2` doc), `#672` (PR #823, auth logo label, sample carousel caption & `--text-xs`/tokens), `#727` (PR #824, `Scheduled-job secret` copy, method-chip tokens & `12px`), `#723` (PR #825, usage `logEvent`, guardrails `503` + route tests), `#728` (PR #826, `/api/mcp` route tests + `api-surface.md` tool count 7 → 10), `#735` (PR #827, `pausedJob` & `meter` unit tests).
 **Verified:** Each PR passed `eslint`, targeted Vitest suites, `styleGuard.test.ts` where CSS changed, and all 9 CI checks (`build`, `e2e`, `python`, CodeQL, Dependency review, GitGuardian).
 **Not verified:** Production still runs `8e2eb26` — none of `#816` through `#735` is deployed yet. Real phone and screen reader checks remain unverified.
+
+## 2026-12-27 — Phase 2 notifications, rate limiter, symbol checks and page speed (#660, #670, #712, #715, #704)
+
+**What changed:** Shipped 5 multi-commit PRs (all passing 9/9 CI checks), bringing open issues from 42 down to **39**: `#660` (PR #829, 90-day `created_ttl` index on `notifications`, `meta.email` projection, `?countOnly=1` endpoint + route tests), `#670` (PR #830, `/status` & `/system` report `degraded` when Upstash is missing on hosted), `#712` (PR #831, `isListedSymbol` checks on watchlist and conviction stock writes + route tests + `yahoo-finance2` cookie/crumb handshake note; restored pre-existing conviction tests before merge), `#715` partial (PR #832, date-sliced `1W` hero range preserving `d`, explicit `now` on `relativeTime`, `IpoOpenCard` `en-IN` GMP formatting & ISO close-date guard + unit tests), `#704` partial (PR #833, parallel `Promise.all` reads on `/news` + `React.memo` on `StoryCard`). Archived the 4 oldest session-log entries verbatim to `docs/archive/session-log/2026-12.md`.
+**Verified:** Each PR passed `eslint`, targeted Vitest suites, and all 9 CI checks (`build`, `e2e`, `python`, CodeQL, Dependency review, GitGuardian).
+**Not verified:** Production still runs `8e2eb26` — **14 closed issues + 2 partial PRs** (`#816` through `#704`) are merged on `main` (`f0ccda5`) and awaiting deploy. Real phone and screen reader checks remain unverified.
