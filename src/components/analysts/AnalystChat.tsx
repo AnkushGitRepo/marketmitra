@@ -46,6 +46,7 @@ export function AnalystChat({ symbol, initialPrompt }: AnalystChatProps) {
     void sendMessage({ text });
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       send();
@@ -54,7 +55,7 @@ export function AnalystChat({ symbol, initialPrompt }: AnalystChatProps) {
 
   return (
     <div className={styles.root}>
-      <div className={styles.thread} aria-live="polite">
+      <div className={styles.thread}>
         {messages.length === 0 ? (
           <div className={styles.empty}>
             <p className={styles.emptyText}>
@@ -96,7 +97,7 @@ export function AnalystChat({ symbol, initialPrompt }: AnalystChatProps) {
           value={draft}
           maxLength={MAX_CHARS}
           placeholder={symbol ? `Ask the ${symbol} analyst…` : 'Ask across all your holdings…'}
-          aria-label={symbol ? `Message the ${symbol} analyst` : 'Message the Root Agent'}
+          aria-label={symbol ? `Message the ${symbol} analyst` : 'Message the Portfolio CIO'}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
         />
