@@ -12,11 +12,12 @@ import { getPortfolioValueHistories } from './portfolioHistory';
 function makeRows(dates: string[], base: number): PricePointOut[] {
   return dates.map((trade_date, i) => ({
     trade_date,
-    open: base + i,
-    high: base + i + 2,
-    low: base + i - 1,
-    close: base + i,
+    open: String(base + i),
+    high: String(base + i + 2),
+    low: String(base + i - 1),
+    close: String(base + i),
     volume: 1000,
+    source_tier: 'tier2_yfinance',
   }));
 }
 
