@@ -7,6 +7,7 @@ const {
   listActiveAlerts,
   claimAlertTransition,
   getQuotes,
+  getCompany,
   getPrices,
   getRatios,
   getFund,
@@ -22,6 +23,7 @@ const {
   listActiveAlerts: vi.fn<() => Promise<Alert[]>>(),
   claimAlertTransition: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
   getQuotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
+  getCompany: vi.fn<(symbol: string) => Promise<{ name: string } | null>>(async () => null),
   getPrices: vi.fn<(...args: unknown[]) => Promise<unknown[] | null>>(async () => null),
   getRatios: vi.fn<(symbol: string) => Promise<unknown[] | null>>(async () => null),
   getFund: vi.fn<(code: number) => Promise<unknown>>(async () => null),
@@ -39,7 +41,7 @@ vi.mock('./store', () => ({
   reclaimDelivery: async () => true,
   completeDelivery,
 }));
-vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getPrices, getRatios }));
+vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getCompany, getPrices, getRatios }));
 vi.mock('@/lib/funds/api', () => ({ getFund }));
 vi.mock('@/lib/dashboard/iposApi', () => ({
   getIpos,
@@ -510,5 +512,75 @@ describe('cycle resilience and error reporting', () => {
     const summary = await evaluateAlerts(NOW);
 
     expect(summary.notified).toBe(1); // the plain price alert still fires
+  });
+});
+
+describe('cycle scaling and memoization (#659)', () => {
+  it('loads holdings once per user and company once per symbol across multiple fired alerts', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({ id: 'a1', userId: 'u1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 100 } }),
+      alert({ id: 'a2', userId: 'u1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 150 } }),
+      alert({ id: 'a3', userId: 'u1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 180 } }),
+    ]);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 200)]);
+    getCompany.mockResolvedValue({ name: 'Reliance Industries' });
+    listHoldings.mockResolvedValue([{ symbol: 'RELIANCE', quantity: 5, avgPrice: 150 }]);
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary.notified).toBe(3);
+    expect(getCompany).toHaveBeenCalledTimes(1);
+    expect(listHoldings).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses holdings loaded for portfolio alerts when preparing alert emails', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({
+        id: 'p1',
+        userId: 'u1',
+        type: 'portfolio_pnl',
+        symbol: null,
+        params: { metric: 'total_value', direction: 'above', threshold: 100 },
+      }),
+      alert({ id: 'a1', userId: 'u1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 100 } }),
+    ]);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 200)]);
+    getCompany.mockResolvedValue({ name: 'Reliance Industries' });
+    listHoldings.mockResolvedValue([{ symbol: 'RELIANCE', quantity: 5, avgPrice: 150 }]);
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary.notified).toBe(2);
+    expect(listHoldings).toHaveBeenCalledTimes(1);
+  });
+
+  it('evaluates 1,000 synthetic alerts with bounded concurrency', async () => {
+    const manyAlerts = Array.from({ length: 1000 }, (_, i) =>
+      alert({ id: `a${i}`, userId: `u${i % 20}`, symbol: 'RELIANCE', params: { direction: 'above', threshold: 100 } })
+    );
+    listActiveAlerts.mockResolvedValue(manyAlerts);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 200)]);
+    getCompany.mockResolvedValue({ name: 'Reliance Industries' });
+    listHoldings.mockResolvedValue([]);
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    deliverNotification.mockImplementation(async () => {
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await Promise.resolve();
+      inFlight -= 1;
+      return {};
+    });
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary.activeAlerts).toBe(1000);
+    expect(summary.notified).toBe(1000);
+    expect(summary.errors).toBe(0);
+    expect(getCompany).toHaveBeenCalledTimes(1);
+    expect(listHoldings).toHaveBeenCalledTimes(20);
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(8);
   });
 });

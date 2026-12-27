@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The alert evaluation cycle now memoizes company and holdings lookups per cycle (reusing holdings already fetched for portfolio alerts) and runs evaluations through a bounded concurrency pool of 8, logs email-data errors via the event log instead of `console.error`, and loads the Alerts page's four independent reads in parallel. (#659)
 - Public mutual-fund read endpoints (`/api/funds`, `/facets`, `/[code]`, `/[code]/peers`, `/[code]/nav`, `/compare`) now return a 5-minute shared CDN cache header (`s-maxage=300, stale-while-revalidate=600`). (#692)
 - `GET /api/screener` and `GET /api/screener/facets` now return a 5-minute shared CDN cache header (`s-maxage=300, stale-while-revalidate=600`), and the Screener page runs its stats and facets reads in parallel. (#686)
 - The `holdings` and `insights` collections now create lazy MongoDB indexes on first use (`user_created` and `scope_key_user`), and `GET /api/markets/overview` sets a 60s shared CDN cache header (`s-maxage=60, stale-while-revalidate=120`). (#716)
