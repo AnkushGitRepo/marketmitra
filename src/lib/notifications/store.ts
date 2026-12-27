@@ -30,7 +30,9 @@ function toNotification(doc: NotificationDocument): Notification {
 
 let indexPromise: Promise<unknown> | undefined;
 
-/** The bell polls the newest rows and the unread count for one user, so both need a user-first index. Non-unique, built once per process. */
+export const NOTIFICATION_TTL_SECONDS = 90 * 24 * 60 * 60;
+
+/** The bell polls the newest rows and the unread count for one user, so both need a user-first index. Non-unique, built once per process. Old notifications expire after 90 days. */
 async function collection() {
   const db = await getDb();
   const col = db.collection<NotificationDocument>('notifications');
@@ -38,6 +40,7 @@ async function collection() {
     .createIndexes([
       { key: { userId: 1, createdAt: -1 }, name: 'user_created' },
       { key: { userId: 1, read: 1 }, name: 'user_read' },
+      { key: { createdAt: 1 }, name: 'created_ttl', expireAfterSeconds: NOTIFICATION_TTL_SECONDS },
     ])
     .catch(() => {
       indexPromise = undefined;
@@ -68,13 +71,22 @@ export async function insertNotification(
   return toNotification(doc);
 }
 
+export async function countUnreadNotifications(userId: string): Promise<number> {
+  const col = await collection();
+  return col.countDocuments({ userId, read: false });
+}
+
 export async function listNotifications(
   userId: string,
   limit = 50
 ): Promise<{ items: Notification[]; unread: number }> {
   const col = await collection();
   const [docs, unread] = await Promise.all([
-    col.find({ userId }).sort({ createdAt: -1 }).limit(limit).toArray(),
+    col
+      .find({ userId }, { projection: { 'meta.email': 0 } })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray(),
     col.countDocuments({ userId, read: false }),
   ]);
   return { items: docs.map(toNotification), unread };
@@ -83,7 +95,11 @@ export async function listNotifications(
 /** Triggered alerts since a date, newest first. Asked of the database directly, so a run of other notifications cannot push them out of a "newest N" window. */
 export async function listRecentAlerts(userId: string, since: Date, limit = 10): Promise<Notification[]> {
   const col = await collection();
-  const docs = await col.find({ userId, kind: 'alert', createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(limit).toArray();
+  const docs = await col
+    .find({ userId, kind: 'alert', createdAt: { $gte: since } }, { projection: { 'meta.email': 0 } })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .toArray();
   return docs.map(toNotification);
 }
 
