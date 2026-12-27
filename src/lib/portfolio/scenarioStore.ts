@@ -16,8 +16,15 @@ interface ScenarioDoc {
 
 const toScenario = (doc: ScenarioDoc): Scenario => ({ id: doc._id.toString(), name: doc.name, legs: doc.legs });
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
-  return (await getDb()).collection<ScenarioDoc>('whatIfScenarios');
+  const col = (await getDb()).collection<ScenarioDoc>('whatIfScenarios');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, createdAt: 1 }, name: 'user_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 export async function listScenarios(userId: string): Promise<Scenario[]> {

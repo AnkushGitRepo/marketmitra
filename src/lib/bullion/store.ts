@@ -16,8 +16,15 @@ interface BullionDoc {
 
 const toEntry = (d: BullionDoc): BullionEntry => ({ id: d._id.toString(), metal: d.metal, purity: d.purity, grams: d.grams, buyPricePerGram: d.buyPricePerGram, note: d.note });
 
+let indexPromise: Promise<unknown> | undefined;
+
 async function collection() {
-  return (await getDb()).collection<BullionDoc>('bullionEntries');
+  const col = (await getDb()).collection<BullionDoc>('bullionEntries');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, createdAt: 1 }, name: 'user_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 export async function listBullion(userId: string): Promise<BullionEntry[]> {

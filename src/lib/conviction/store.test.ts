@@ -10,7 +10,9 @@ const findOne = vi.fn();
 const findOneAndUpdate = vi.fn();
 const findOneAndDelete = vi.fn();
 vi.mock('@/lib/mongodb', () => ({
-  getDb: async () => ({ collection: () => ({ findOne, findOneAndUpdate, findOneAndDelete, countDocuments: async () => 1 }) }),
+  getDb: async () => ({
+    collection: () => ({ findOne, findOneAndUpdate, findOneAndDelete, countDocuments: async () => 1, createIndexes: async () => [] }),
+  }),
 }));
 
 const { upsertEntry, deleteEntry } = await import('./store');
