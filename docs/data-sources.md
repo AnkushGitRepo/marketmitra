@@ -267,3 +267,12 @@ Not ingested. A first pass over ten large AMCs with automated page fetches; noth
 | ICICI Prudential | not read | The site returned an empty page. |
 | UTI | [disclaimer](https://www.utimf.com/disclaimer) | Found, not yet read. |
 | Axis, Mirae Asset, DSP | not found | No website terms page found. |
+
+### Company logos (`api.dharun.dev`) (#718)
+- **Type:** public API (community-maintained static SVG logo host)
+- **Used for:** `CompanyLogo` (`src/components/dashboard-charts/CompanyLogo.tsx`) on movers, SIP leaderboard and dashboard rows
+- **Endpoint(s):** `https://api.dharun.dev/v1/logos/<symbol>` — fetched **directly by the browser** (with an `onError` monogram fallback)
+- **Auth:** none
+- **Rate limits:** 600 req/min/client (per comment in `CompanyLogo.tsx`)
+- **Cost:** free
+- **Privacy / ToS notes:** the browser sends only the stock symbol (no cookies or user id), but the third-party host sees which tickers appear on the user's screen. Serves the community-maintained `indian-listed-company-logos` dataset.
