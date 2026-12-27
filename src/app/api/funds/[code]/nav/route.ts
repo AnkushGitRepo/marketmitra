@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getFundNav } from '@/lib/funds/api';
-import { badRequest, resolveSchemeCode, unavailable } from '@/lib/funds/http';
+import { badRequest, FUND_CACHE_HEADERS, resolveSchemeCode, unavailable } from '@/lib/funds/http';
 import { NAV_RANGES, type NavRange } from '@/lib/funds/types';
 
 // Public, read-only. Stored daily NAV for one scheme, oldest first. `?range=` is one of
@@ -14,5 +14,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
     return badRequest('invalid_range', `range must be one of ${NAV_RANGES.join(', ')}`);
   }
   const series = await getFundNav(resolved.code, range as NavRange);
-  return series ? NextResponse.json(series) : unavailable();
+  return series ? NextResponse.json(series, { headers: FUND_CACHE_HEADERS }) : unavailable();
 }
