@@ -77,3 +77,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `docs/HANDOFF.md` "Start here" rewritten for a new agent; no code changes. Found that the 03:15 UTC `status-check` failure was a data-service cold start (8.8 s, probe limit 5 s); no issue opened yet.
 **Verified:** production app is `6434622`, `/status` and the data service `/health` answer.
 **Not verified:** the lost-message bug in Mitra chat (#754) has not been reproduced. #789 is merged, not deployed.
+
+## 2026-12-26 to 2026-12-27 — Phase 2 design & a11y passes (#790, #754, #705, #699, #734, #687, #693, #662, #722, #717, #808, #681)
+
+**What changed:** Closed 10 open Phase 2 issues plus 2 newly filed bugs (`#790` fundamentals probe cold-start timeout, `#808` remaining `11px` `--text-2xs` labels on `/status`). Open issues dropped from 66 to **56**. Deployed `e02f62a` (v0.7.0) to production with `#790`, `#754`, `#705`, `#699`, `#734`, `#687`, `#693`, `#662`, `#722`, and `#717`; subsequently merged `#808` (`3c6586f`) and `#681` (`fd9c0af`, Portfolio design & a11y pass) on `main`.
+**Process update:** Maintainer clarified PR commit hygiene — use multiple logical commits per PR (splitting logic, UI/a11y, CSS tokens/type, and trailing docs commits). Recorded in `AGENTS.md` rule #3.
+**Verified:** Smoke checks passed on `e02f62a`. Signed-in live browser verification passed on `/dashboard`, `/settings`, `/ipos`, `/screener`, `/funds`, and `/alerts` (0 console errors, 0 4xx/5xx, 0 `< 12px` text); `/status` flagged 19 `11px` spans via `--text-2xs` (fixed in `#808`). All PRs passed 9/9 CI checks (`styleGuard.test.ts` caught `--app-bg` on `#681`, switched to `--app-bg-top`).
+**Not verified:** `#808` and `#681` are merged on `main` (`fd9c0af`) but not yet deployed; `/dashboard` had no currently open IPOs to spot-check the `Mainboard` tag and `−` GMP live; real phone and screen reader checks remain unverified.
