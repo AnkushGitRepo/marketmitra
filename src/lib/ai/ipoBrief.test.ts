@@ -16,20 +16,26 @@ vi.mock('./structuredGenerate', () => ({ generateStructuredBrief }));
 
 const { getOrGenerateIpoBrief } = await import('./ipoBrief');
 
-const SAMPLE_IPO = {
+const SAMPLE_IPO: Ipo = {
   slug: 'acme-ipo',
   name: 'Acme Ltd',
-  category: 'Mainboard',
+  source_url: null,
+  category: 'mainboard',
   price: 100,
   gmp: 12,
+  gmp_low: null,
+  gmp_high: null,
+  gmp_updated_at: null,
   ipo_size_cr: 500,
   lot_size: 150,
+  rating: null,
   status: 'open',
   subscription_times: 3.4,
   gmp_pct: 12,
   anchor: true,
   open_date: '2026-12-24',
   close_date: '2026-12-27',
+  allotment_date: null,
   listing_date: '2026-12-30',
   sub_qib: 1.5,
   sub_nii: 2.0,
@@ -37,7 +43,9 @@ const SAMPLE_IPO = {
   sub_snii: 2.1,
   sub_bnii: 1.8,
   sub_as_of: '2026-12-27T10:00:00Z',
-} as Ipo;
+  source_tier: 'test',
+  fetched_at: '2026-12-27T10:00:00Z',
+};
 
 const AI_CONFIG = { provider: 'gemini', apiKey: 'test-key', model: 'gemini-2.5-flash' } as unknown as AiConfig;
 
