@@ -1,13 +1,16 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { CachedIpoBrief } from '@/lib/ai/ipoBriefCache';
 import { useState } from 'react';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import { ipoPhase } from '@/lib/dashboard/ipoFilters';
 import { gmpView, ipoBadge, issueSizeText, lotText, priceText, subscriptionBreakdown, subscriptionView, timeline } from '@/lib/dashboard/ipoView';
-import { IpoDetails } from './IpoDetails';
 import { IpoTimeline } from './IpoTimeline';
 import styles from './IpoCard.module.css';
+
+// Loaded on first expand so brief card, odds and conviction stay out of the initial /ipos bundle (#698).
+const IpoDetails = dynamic(() => import('./IpoDetails').then((m) => m.IpoDetails), { ssr: false });
 
 interface IpoCardProps {
   readonly ipo: Ipo;
