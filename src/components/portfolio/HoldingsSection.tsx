@@ -1,9 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState } from 'react';
-import { HoldingDrawer } from '@/components/portfolio/HoldingDrawer';
 import type { PeakSincePurchase } from '@/lib/portfolio/peak';
+
+// Loaded only when the user opens a holding row's detail drawer (#680).
+const HoldingDrawer = dynamic(() => import('@/components/portfolio/HoldingDrawer').then((m) => m.HoldingDrawer), { ssr: false });
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import { HoldingRow } from '@/app/(app)/portfolio/HoldingRow';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
