@@ -1,7 +1,7 @@
 'use client';
 
 import { onRovingKeys } from '@/components/common/rovingKeys';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { AnalystChatButton } from '@/components/analysts/AnalystChatButton';
 import { DossierReader } from '@/components/analysts/DossierReader';
 import { FileTypeIcon } from '@/components/dashboard-charts/FileTypeIcon';
@@ -31,8 +31,9 @@ interface DeepDiveProps {
 
 const DOCS_COLLAPSED_COUNT = 4;
 
-/** Financials, peers, shareholding, news and filings under one sticky tab bar, so a phone never scrolls through all five. */
-export function DeepDive({ symbol, financials, peers, shareholding, news, documents, livePeLabel = null }: DeepDiveProps) {
+/** Financials, peers, shareholding, news and filings under one sticky tab bar, so a phone never scrolls through all five.
+ * Memoized so chart range clicks above do not re-render the tables (#710). */
+export const DeepDive = memo(function DeepDive({ symbol, financials, peers, shareholding, news, documents, livePeLabel = null }: DeepDiveProps) {
   const [tab, setTab] = useState<TabId>('financials');
   const [showAllDocs, setShowAllDocs] = useState(false);
   const quarters = new Set(shareholding.flatMap((s) => s.points.map((p) => p.quarterEnd))).size;
@@ -117,4 +118,4 @@ export function DeepDive({ symbol, financials, peers, shareholding, news, docume
       </div>
     </section>
   );
-}
+});

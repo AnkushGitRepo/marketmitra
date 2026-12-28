@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The stock page `DeepDive` panel is now memoized so chart range switches do not re-render its tables, and stock Open Graph images return a `Cache-Control` header (`max-age=3600, s-maxage=86400, stale-while-revalidate=604800`). (#710)
 - Mitra Advisor collections (`advisor_journal`, `advisor_memos`, `advisor_behaviour`, `advisor_policies`, `advisor_acknowledgements`) now create lazy non-unique MongoDB indexes on first use. (#760)
 - Mitra chat collections now create lazy non-unique MongoDB indexes on first use: `{ userId: 1, createdAt: 1 }` on `mitraMessages` and `chatMessages`, and `{ userId: 1, updatedAt: -1 }` on `mitraMemories`. (#755)
 - Portfolio companion collections (`bullionEntries`, `convictionEntries`, `bookedGains`, `holdingPurchaseDates`, `holdingLots`, `whatIfScenarios`) now create non-unique MongoDB indexes lazily on first use. (#680)
