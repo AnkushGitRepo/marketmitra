@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Mitra Advisor `getPolicy` and `hasAcknowledged` reads are now wrapped in React `cache()` so repeated lookups within a single server render query MongoDB once. (#760)
 - The IPO tracker page now loads cached IPO briefs in 1 batched MongoDB query (2 for unrestricted viewers) instead of 1–2 `findOne` calls per IPO. (#698)
 - `listActiveAlerts` now pushes deployment user scoping (`local` vs hosted) into the MongoDB query alongside paused-user exclusions and projects out `pendingDelivery` payloads. (#659)
 - The stock page `DeepDive` panel is now memoized so chart range switches do not re-render its tables, and stock Open Graph images return a `Cache-Control` header (`max-age=3600, s-maxage=86400, stale-while-revalidate=604800`). (#710)
