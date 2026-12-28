@@ -118,15 +118,29 @@ export async function getAlertById(userId: string, id: string): Promise<Alert | 
   return doc ? toAlert(doc) : null;
 }
 
+/** MongoDB filter for active alerts evaluated by this deployment (#572, #659), or null when nothing can match. */
+export function activeAlertsFilter(
+  hosted: boolean,
+  paused: { userId?: { $nin: string[] } }
+): { status: 'active'; userId: string | { $ne: string } | { $nin: string[] } } | null {
+  const pausedIds = paused.userId?.$nin ?? [];
+  if (!hosted) {
+    return pausedIds.includes('local') ? null : { status: 'active', userId: 'local' };
+  }
+  if (pausedIds.length === 0) return { status: 'active', userId: { $ne: 'local' } };
+  return { status: 'active', userId: { $nin: [...new Set(['local', ...pausedIds])] } };
+}
+
 /** Every alert the evaluation cron should look at this cycle — active,
- * across all users. */
+ * across all users served by this deployment. */
 export async function listActiveAlerts(): Promise<Alert[]> {
-  const col = await collection();
   // Deactivated and pending-deletion accounts are paused (#535): their alerts are kept but not evaluated.
-  const docs = await col.find({ status: 'active', ...(await pausedUsersExcluded()) }).toArray();
   // The database can be shared by the live site and a local instance; each evaluates only its own users (#572).
-  const hosted = isHosted();
-  return docs.filter((d) => servesUser(d.userId, hosted)).map(toAlert);
+  const filter = activeAlertsFilter(isHosted(), await pausedUsersExcluded());
+  if (!filter) return [];
+  const col = await collection();
+  const docs = await col.find(filter, { projection: { pendingDelivery: 0 } }).toArray();
+  return docs.map(toAlert);
 }
 
 export async function createAlert(userId: string, input: CreateAlertInput): Promise<Alert> {
