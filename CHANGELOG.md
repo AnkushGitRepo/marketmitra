@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The IPO tracker page now shows a loading skeleton while the IPO list and cached briefs load. (#698)
 - You can add a free AI key from the card that asks for one: on the dashboard, Markets, News, IPO and fund pages, the stock page brief, the Research page and the Mitra widget, a short guide (open Google AI Studio, copy the key, paste it) and a "Save and test" button replace the link to Settings, and the card is ready as soon as the key checks out. Other providers are still added in Settings. (#654)
 - An admin Users page (Settings → Users, admin only) showing how many people have joined (today, 7 and 30 days, in India days), how many are active, who has added an AI key and with which provider, what people use, which optional emails they chose, and a searchable, sortable table of everyone with a CSV download. It shows counts and dates only, never what anyone wrote or holds. (#652)
 - Optional emails you can switch on in Alert settings, all off until you do: a daily market digest, a weekly Mitra summary, "What's new in MarketMitra" (one email per release) and announcements. Every one has an Unsubscribe link and a one-click unsubscribe button in your mail app. (#648, #649)
