@@ -4,36 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-26 — Phone touch targets (#787)
-
-**What changed:** tabs and chips on News, Alerts, Settings, the screener and Mitra chat have 44px tap areas; Mitra's skill chips scroll in one row on phones; the Alerts "Manage" link stays in its sentence. Merged, not deployed.
-**Verified:** 18 end-to-end and 5,034 unit tests, type check, lint, screenshots at 390px (local).
-**Not verified:** a real phone; controls that only appear with data or in open sheets and dialogs.
-
-## 2026-12-26 — Third app deploy (#788)
-
-**What changed:** deployed the app at `6434622` with the touch target fixes; data service unchanged.
-**Verified:** deploy smoke test, no error logs in the first minutes.
-**Not verified:** signed-in pages, a real phone.
-
-## 2026-12-26 — Skill Vault keyboard focus (#754, part)
-
-**What changed:** the Skill Vault is now a native modal dialog (focus contained and returned). Merged, not deployed.
-**Verified:** 19 end-to-end and 5,034 unit tests, type check, lint. **Not verified:** screen reader, real phone, production.
-
-## 2026-12-26 — Handover to Antigravity
-
-**What changed:** `docs/HANDOFF.md` "Start here" rewritten for a new agent; no code changes. Found that the 03:15 UTC `status-check` failure was a data-service cold start (8.8 s, probe limit 5 s); no issue opened yet.
-**Verified:** production app is `6434622`, `/status` and the data service `/health` answer.
-**Not verified:** the lost-message bug in Mitra chat (#754) has not been reproduced. #789 is merged, not deployed.
-
-## 2026-12-26 to 2026-12-27 — Phase 2 design & a11y passes (#790, #754, #705, #699, #734, #687, #693, #662, #722, #717, #808, #681)
-
-**What changed:** Closed 10 open Phase 2 issues plus 2 newly filed bugs (`#790` fundamentals probe cold-start timeout, `#808` remaining `11px` `--text-2xs` labels on `/status`). Open issues dropped from 66 to **56**. Deployed `e02f62a` (v0.7.0) to production with `#790`, `#754`, `#705`, `#699`, `#734`, `#687`, `#693`, `#662`, `#722`, and `#717`; subsequently merged `#808` (`3c6586f`) and `#681` (`fd9c0af`, Portfolio design & a11y pass) on `main`.
-**Process update:** Maintainer clarified PR commit hygiene — use multiple logical commits per PR (splitting logic, UI/a11y, CSS tokens/type, and trailing docs commits). Recorded in `AGENTS.md` rule #3.
-**Verified:** Smoke checks passed on `e02f62a`. Signed-in live browser verification passed on `/dashboard`, `/settings`, `/ipos`, `/screener`, `/funds`, and `/alerts` (0 console errors, 0 4xx/5xx, 0 `< 12px` text); `/status` flagged 19 `11px` spans via `--text-2xs` (fixed in `#808`). All PRs passed 9/9 CI checks (`styleGuard.test.ts` caught `--app-bg` on `#681`, switched to `--app-bg-top`).
-**Not verified:** `#808` and `#681` are merged on `main` (`fd9c0af`) but not yet deployed; `/dashboard` had no currently open IPOs to spot-check the `Mainboard` tag and `−` GMP live; real phone and screen reader checks remain unverified.
-
 ## 2026-12-27 — Remaining design passes (#711, #743, #749, #759), deploy of 8e2eb26, and live polish (#816)
 
 **What changed:** Shipped multi-commit PRs (code, CSS tokens/12px, trailing docs commits) for `#711` (Stock page, PR #812), `#743` (Research & Notes, PR #813), `#749` (Analyst desk, PR #814), and `#759` (Mitra Advisor, PR #815), plus the `AGENTS.md` multi-commit rule update (PR #811). Deployed `8e2eb26` (v0.7.0) to production. Filed and fixed `#816` for the last 8 sub-`12px` labels caught live (`ProChart.module.css`, `/notes` & `/agents` eyebrows) and the leftover `"smart money"` wording in `MitraBrief`. Open issues: 52 (51 once `#816` merges).
@@ -93,3 +63,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Shipped 4 `next/dynamic` (`ssr: false`) lazy-loading PRs (all passing 9/9 CI checks) on `main` (`2277870`) and closed **#659** (open issues: **38**, down from 66): `#860` (`b66bfc6`, `#710`/`#692` partial — stock & mutual-fund SIP simulators), `#861` (`95170c1`, `#680` partial — portfolio `HoldingDrawer`), `#862` (`ac1440e`, `#698` partial — `IpoDetails` on first expand), and `#863` (`2277870`, `#659` closed — `AlertForm`, `EmailAlertsCard`, `MailingPrefsCard`, and `NotificationChannelsCard`, mounting drawer contents only when opened).
 **Verified:** `eslint` on every changed component and all 9 CI checks on every PR.
 **Not verified:** Production still runs `31afe79` (v0.7.0) — none of `#854`–`#858` or `#860`–`#863` is deployed yet. Real phone and screen reader checks remain unverified.
+
+## 2026-12-28 — Deploy and live verification of 0c8ab90
+
+**What changed:** Deployed `main` at `0c8ab90` (v0.7.0, no version bump per ADR 0059) via `npm run deploy:prod`, shipping `#854`–`#864` (including `#659` closed). Cloud Run data service unchanged (`marketmitra-fundamentals-00015-25w`).
+**Verified:** 6/6 deploy smoke checks; `/api/version` → `0.7.0` / `0c8ab90`; `/llms.txt` serves all 10 MCP tools + `/openapi.json` + read-only PAT note; anon auth gates (`logs`, `alerts` → `401`). Signed-in browser checks at `1280×800` (0 console errors, 0 4xx/5xx) verified every lazy-loaded chunk on demand: `/status` (`Version 0.7.0 (0c8ab90)`), `/alerts` (`Alert settings` drawer → `EmailAlertsCard`, `MailingPrefsCard`, `NotificationChannelsCard`), `/ipos` (`Details & alerts` → `IpoDetails`), `/portfolio` (`ACC Limited` → `HoldingDrawer`), `/stock/TCS` (`SIP simulator` → `StockSipSimulator`).
+**Not verified:** `/funds/[code]` SIP tab, mutations/AI briefs, next scheduled `evaluate-alerts` cron run with 45s budget, real phone and screen reader checks.
+
+## 2026-12-28 — Phase 2 API explorer hardening and #703 news safety (#865 to #870)
+
+**What changed:** Shipped 6 PRs (all passing 9/9 CI checks) on `main` (`d447565`): `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` tags in `public/openapi.json` + contract test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in generated `curl` commands), `#867` (`1ef6389`, `#726` partial — `ConfirmDialog` before real `DELETE` or AI-spending `POST` requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — collapsed newlines/whitespace in Gemini Decision 2 news tone prompts in both Python `news_decision.py` and TS `tasks.ts`), and `#870` (`d447565`, `#703` partial — clamped `cron/index-corpus` `newsLimit` to `1..500`). Archived the 5 oldest session-log entries verbatim to `docs/archive/session-log/2026-12.md` (12 remain).
+**Verified:** Targeted Vitest suites (`openapi.test.ts` 7/7, `restDocs.test.ts` 15/15, `tasks.test.ts` 9/9, `index-corpus/route.test.ts` 2/2), `pytest tests/test_news_decision.py` (30/30), `eslint`, and all 9 CI checks on every PR.
+**Not verified:** Production still runs `0c8ab90` (v0.7.0) — none of `#865`–`#870` is deployed yet. Cloud Run needs a redeploy (on maintainer go-ahead) to pick up the Python side of `#869`.

@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | `2277870` (#659 closed). Open issues: **38** (down from 66). No open pull requests |
-| Production app | `31afe79` (v0.7.0). **9 merged PRs on `main` awaiting deploy (`#854`–`#858`, `#860`–`#863`)** |
-| Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
+| `main` | `d447565` (#703 partial). Open issues: **38** (down from 66). No open pull requests |
+| Production app | `0c8ab90` (v0.7.0). **6 merged PRs on `main` awaiting deploy (`#865`–`#870`)** |
+| Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); redeploy needed on go-ahead for `#869` Python fix |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed (merged on `main`):** `#854` (`143ce5d`, `#659`/`#726` partial — 45s alert cycle time budget + `summary.deferred`, updated `public/llms.txt`), `#855` (`5235834`, `#659` partial — extracted alert payload builders), `#856` (`c1ccbe8`, `#755` partial — Mitra chat post-turn `after()`), `#857` (`a391e23`, `#760` partial — `xirr` date pre-parsing + hoisted benchmark lookup), `#858` (`784e881`, `#698` partial — accessible `/ipos` loading skeleton), `#860` (`b66bfc6`, `#710`/`#692` partial — lazy-loaded stock & fund SIP simulators), `#861` (`95170c1`, `#680` partial — lazy-loaded `HoldingDrawer`), `#862` (`ac1440e`, `#698` partial — lazy-loaded `IpoDetails`), and `#863` (`2277870`, `#659` closed — lazy-loaded `AlertForm` & settings drawer cards).
+**Not yet deployed (merged on `main`):** `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` OpenAPI tags + test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in `curl` commands), `#867` (`1ef6389`, `#726` partial — confirmation dialog before real `DELETE`/AI requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — Decision 2 newline/whitespace collapse in Python & TS), and `#870` (`d447565`, `#703` partial — `cron/index-corpus` `newsLimit` clamped to `1..500`).
 
 ### Do next
 
