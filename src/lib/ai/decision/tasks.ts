@@ -85,8 +85,16 @@ export interface ItemTone {
   readonly confidence: number;
 }
 
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
 export function toneRequest(items: readonly ToneItem[]): DecisionTask {
-  const input = items.map((item, i) => `${i + 1}. ${item.title}${item.summary ? ` (${item.summary.slice(0, 200)})` : ''}`).join('\n');
+  const input = items
+    .map((item, i) => {
+      const title = oneLine(item.title);
+      const summary = item.summary ? oneLine(item.summary).slice(0, 200) : '';
+      return `${i + 1}. ${title}${summary ? ` (${summary})` : ''}`;
+    })
+    .join('\n');
   const questions = Object.fromEntries(
     items.map((_, i): [string, DecisionQuestion] => [
       `i${i + 1}`,
