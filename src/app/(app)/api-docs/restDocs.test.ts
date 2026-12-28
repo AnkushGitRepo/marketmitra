@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   curlSample,
+  sendWarningFor,
   shellQuote,
   DOC_HOST,
   exampleUrl,
@@ -101,5 +102,28 @@ describe('code samples for signed-in endpoints show the token form where a token
       },
     } as Operation;
     expect(curlSample('/api/holdings', 'post', postOp, host)).toContain(`-d '{ "note": "can'\\''t break out" }'`);
+  });
+});
+
+describe('sendWarningFor (#726)', () => {
+  it('warns before DELETE requests', () => {
+    expect(sendWarningFor('delete', '/api/holdings/{id}')).toMatchObject({
+      title: 'Send real DELETE request?',
+      confirmLabel: 'Send DELETE',
+    });
+  });
+
+  it('warns before AI-spending POST requests', () => {
+    expect(sendWarningFor('post', '/api/ai/chat')).toMatchObject({ title: 'Send real AI request?' });
+    expect(sendWarningFor('post', '/api/insights/stock')).toMatchObject({ title: 'Send real AI request?' });
+    expect(sendWarningFor('post', '/api/research/report')).toMatchObject({ title: 'Send real AI request?' });
+    expect(sendWarningFor('post', '/api/mitra/conversations/{id}/messages')).toMatchObject({ title: 'Send real AI request?' });
+    expect(sendWarningFor('post', '/api/portfolio-import/extract')).toMatchObject({ title: 'Send real AI request?' });
+  });
+
+  it('does not warn on safe reads or non-AI writes', () => {
+    expect(sendWarningFor('get', '/api/holdings')).toBeNull();
+    expect(sendWarningFor('get', '/api/insights/stock')).toBeNull();
+    expect(sendWarningFor('post', '/api/holdings')).toBeNull();
   });
 });
