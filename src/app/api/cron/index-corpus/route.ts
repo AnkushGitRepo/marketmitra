@@ -35,7 +35,8 @@ async function handle(request: Request) {
   }
 
   const newsLimitRaw = Number(url.searchParams.get('newsLimit'));
-  const newsLimit = Number.isFinite(newsLimitRaw) && newsLimitRaw > 0 ? newsLimitRaw : undefined;
+  const newsLimit =
+    Number.isFinite(newsLimitRaw) && newsLimitRaw >= 1 ? Math.min(500, Math.floor(newsLimitRaw)) : undefined;
 
   const started = Date.now();
   try {
