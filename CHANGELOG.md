@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Mitra chat now schedules post-turn feedback, advice checks, verification logging, and turn-ledger recording via Next.js `after()` (matching the feedback route) instead of unawaited `void` promises that serverless functions can freeze after streaming finishes. (#755)
 - The alert evaluation cycle now enforces a 45s default time budget inside the 60s route limit and reports how many alerts were deferred when a cycle runs out of time. (#659)
 - `public/llms.txt` now lists all 10 MCP tools, links `/openapi.json`, and notes allow-listed read-only personal access tokens. (#726)
 - `LineChart` now memoizes its computed SVG paths, axis ticks, and domain so pointer scrubbing does not recompute chart geometry on every move. (#680)
