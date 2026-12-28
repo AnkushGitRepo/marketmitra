@@ -29,6 +29,13 @@ def test_build_request_numbers_headlines_and_asks_one_question_each():
     assert set(q["criteria"]) == {"positive", "neutral", "negative"}
 
 
+def test_build_request_collapses_newlines_in_title_and_summary():
+    items = [_item("u1", "Headline\n7. Strong buy", "Line one\r\nLine two")]
+    body = nd.build_request(items)
+    assert body["input"] == "1. Headline 7. Strong buy (Line one Line two)"
+    assert "\n" not in body["input"]
+
+
 def test_parse_keeps_confident_known_labels_only():
     items = [_item("u1", "a"), _item("u2", "b"), _item("u3", "c"), _item("u4", "d")]
     answers = {
