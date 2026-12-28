@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { RangeSeries } from '@/lib/dashboard/chartMath';
 import {
   areaPath, nearestIndex, niceTicks, plotPoints, seriesStats, smoothPath, valueDomain, visibleTicks, yFor, type Padding,
@@ -56,17 +56,26 @@ export function LineChart({ series, height, formatValue, deltaLabel, formatAxis,
     return () => observer.disconnect();
   }, []);
 
-  const stats = seriesStats(series.v);
-  const up = (stats?.change ?? 0) >= 0;
-  const color = up ? 'var(--app-teal)' : 'var(--app-loss)';
-  const pad: Padding = { top: 18, right: RIGHT_PAD, bottom: BOTTOM_PAD, left: formatAxis ? AXIS_PAD : BARE_PAD };
-  const pts = width > 0 ? plotPoints(series.v, series.l, width, height, pad, DOMAIN_PAD) : [];
-  const line = smoothPath(pts);
-  const baseY = height - pad.bottom;
-  const domain = valueDomain(series.v, DOMAIN_PAD);
-  const ticks = stats ? niceTicks(domain.min, domain.max, 4) : [];
+  const hasAxis = Boolean(formatAxis);
+  // Memoize geometry so pointer hover/scrubbing does not recompute paths, ticks and domain (#680).
+  const geometry = useMemo(() => {
+    const stats = seriesStats(series.v);
+    const up = (stats?.change ?? 0) >= 0;
+    const color = up ? 'var(--app-teal)' : 'var(--app-loss)';
+    const pad: Padding = { top: 18, right: RIGHT_PAD, bottom: BOTTOM_PAD, left: hasAxis ? AXIS_PAD : BARE_PAD };
+    const pts = width > 0 ? plotPoints(series.v, series.l, width, height, pad, DOMAIN_PAD) : [];
+    const line = smoothPath(pts);
+    const baseY = height - pad.bottom;
+    const area = areaPath(line, pts, baseY);
+    const domain = valueDomain(series.v, DOMAIN_PAD);
+    const ticks = stats ? niceTicks(domain.min, domain.max, 4) : [];
+    const tickYs = ticks.map((t) => ({ t, y: yFor(t, series.v, height, pad, DOMAIN_PAD) }));
+    const startY = stats ? yFor(stats.first, series.v, height, pad, DOMAIN_PAD) : 0;
+    const xTicks = visibleTicks(pts, MIN_TICK_GAP);
+    return { stats, up, color, pad, pts, line, area, baseY, tickYs, startY, xTicks };
+  }, [series, width, height, hasAxis]);
+  const { stats, up, color, pad, pts, line, area, baseY, tickYs, startY, xTicks } = geometry;
   const point = active === null ? null : (pts[active] ?? null);
-  const startY = stats ? yFor(stats.first, series.v, height, pad, DOMAIN_PAD) : 0;
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -133,19 +142,16 @@ export function LineChart({ series, height, formatValue, deltaLabel, formatAxis,
               </linearGradient>
             </defs>
 
-            {ticks.map((t) => {
-              const y = yFor(t, series.v, height, pad, DOMAIN_PAD);
-              return (
-                <g key={t}>
-                  <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} className={styles.grid} />
-                  {formatAxis ? <text x={pad.left - 8} y={y + 3.5} textAnchor="end" className={styles.axisText}>{formatAxis(t)}</text> : null}
-                </g>
-              );
-            })}
+            {tickYs.map(({ t, y }) => (
+              <g key={t}>
+                <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} className={styles.grid} />
+                {formatAxis ? <text x={pad.left - 8} y={y + 3.5} textAnchor="end" className={styles.axisText}>{formatAxis(t)}</text> : null}
+              </g>
+            ))}
 
             {stats && pts.length > 1 ? <line x1={pad.left} x2={width - pad.right} y1={startY} y2={startY} className={styles.start} /> : null}
 
-            <path d={areaPath(line, pts, baseY)} fill={`url(#${gradientId})`} className={styles.area} />
+            <path d={area} fill={`url(#${gradientId})`} className={styles.area} />
             <path d={line} pathLength={1} fill="none" stroke={color} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" className={styles.line} />
 
             {markers.map((m, i) => {
@@ -169,7 +175,7 @@ export function LineChart({ series, height, formatValue, deltaLabel, formatAxis,
               );
             })}
 
-            {visibleTicks(pts, MIN_TICK_GAP).map((p) => (
+            {xTicks.map((p) => (
               <text key={p.i} x={p.x} y={height - 8} textAnchor={p.i === 0 ? 'start' : p.i === pts.length - 1 ? 'end' : 'middle'} className={styles.axisText}>{p.label}</text>
             ))}
 
