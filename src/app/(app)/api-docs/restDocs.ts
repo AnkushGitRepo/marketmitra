@@ -180,6 +180,43 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+export interface SendWarning {
+  readonly title: string;
+  readonly message: string;
+  readonly confirmLabel: string;
+}
+
+const AI_SPENDING_PATHS = [
+  '/api/ai/',
+  '/api/insights/',
+  '/api/research',
+  '/api/portfolio-import/extract',
+];
+
+/** Warning shown before the API explorer fires a real DELETE or AI-spending request on the signed-in account (#726). */
+export function sendWarningFor(method: Method, path: string): SendWarning | null {
+  const m = method.toLowerCase();
+  if (m === 'delete') {
+    return {
+      title: 'Send real DELETE request?',
+      message: `This will send DELETE ${path} using your signed-in session and may permanently remove data.`,
+      confirmLabel: 'Send DELETE',
+    };
+  }
+  const isAiPath =
+    m === 'post' &&
+    (AI_SPENDING_PATHS.some((prefix) => path.startsWith(prefix)) ||
+      /^\/api\/mitra\/conversations\/[^/]+\/messages$/.test(path));
+  if (isAiPath) {
+    return {
+      title: 'Send real AI request?',
+      message: `This will send POST ${path} using your signed-in session and spend your configured AI key.`,
+      confirmLabel: 'Send request',
+    };
+  }
+  return null;
+}
+
 export function curlSample(path: string, method: Method, op: Operation, host: string = DOC_HOST): string {
   const url = exampleUrl(path, op, host);
   const isMcp = path === '/api/mcp';
