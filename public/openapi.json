@@ -41,6 +41,18 @@
       "description": "Session-scoped. BYO-key AI insights + chat. 400 no_ai_key when the user has no key."
     },
     {
+      "name": "AI insights",
+      "description": "Session-scoped. Structured AI briefs for stocks, portfolios, markets, news, IPOs and funds."
+    },
+    {
+      "name": "Mitra",
+      "description": "Session-scoped. Mitra chat workspace, conversations, memories, skills and feedback."
+    },
+    {
+      "name": "Cron",
+      "description": "Machine-to-machine scheduled jobs authenticated with bearer CRON_SECRET."
+    },
+    {
       "name": "Settings",
       "description": "Session-scoped. The user's encrypted AI provider key."
     },

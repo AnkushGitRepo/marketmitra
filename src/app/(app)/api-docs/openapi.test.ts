@@ -6,6 +6,7 @@ const ROOT = process.cwd();
 const API_DIR = join(ROOT, 'src', 'app', 'api');
 
 const spec = JSON.parse(readFileSync(join(ROOT, 'public', 'openapi.json'), 'utf8')) as {
+  tags?: Array<{ name: string }>;
   paths: Record<string, Record<string, unknown>>;
 };
 
@@ -63,6 +64,21 @@ describe('openapi.json ↔ route handlers', () => {
   it('every route.ts is documented in openapi.json', () => {
     const undocumented = discoveredPaths.filter((p) => !documentedPaths.includes(p));
     expect(undocumented, `undocumented routes: ${undocumented.join(', ')}`).toEqual([]);
+  });
+
+  it('every tag used on an operation is declared in spec.tags', () => {
+    const declared = new Set((spec.tags ?? []).map((t) => t.name));
+    const used = new Set<string>();
+    for (const ops of Object.values(spec.paths)) {
+      for (const op of Object.values(ops)) {
+        const tags = (op as { tags?: unknown }).tags;
+        if (Array.isArray(tags)) {
+          for (const tag of tags) if (typeof tag === 'string') used.add(tag);
+        }
+      }
+    }
+    const undeclared = [...used].filter((t) => !declared.has(t));
+    expect(undeclared, `undeclared tags: ${undeclared.join(', ')}`).toEqual([]);
   });
 });
 
