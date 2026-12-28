@@ -89,6 +89,12 @@ export default async function Image({ params }: { params: Promise<{ ticker: stri
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      headers: {
+        // Cache generated Open Graph images for 1h in browsers and 24h at the edge (#710).
+        'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
+      },
+    }
   );
 }
