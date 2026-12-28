@@ -62,6 +62,22 @@ export async function getCachedInsight(
   return doc ? { content: doc.content, model: doc.model, generatedAt: doc.generatedAt } : null;
 }
 
+/** Batch lookup of cached insights for multiple keys under one (scope, userId) in a single query (#698). */
+export async function getCachedInsights(
+  scope: InsightScope,
+  keys: readonly string[],
+  userId: string | null
+): Promise<Map<string, Insight>> {
+  const uniqueKeys = [...new Set(keys)];
+  if (uniqueKeys.length === 0) return new Map();
+  const docs = await (await collection())
+    .find({ scope, userId, key: { $in: uniqueKeys } })
+    .toArray();
+  return new Map(
+    docs.map((doc) => [doc.key, { content: doc.content, model: doc.model, generatedAt: doc.generatedAt }])
+  );
+}
+
 /** The stored insight if it was written within `windowMs`, whatever its input hash; otherwise null. For a short "do not redo this right now" reuse in front of a costly data load. */
 export async function getRecentInsight(
   scope: InsightScope,
