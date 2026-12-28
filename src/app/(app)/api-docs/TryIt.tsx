@@ -1,10 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { defaultChecks, evaluateChecks, type Check } from '@/lib/api-docs/checks';
 import { ChecksEditor } from './ChecksPanel';
 import { RunOutput, runShortcut } from './RunOutput';
-import { fmt, isPublic, jsonExample, resolveHost, shellQuote, type Method, type Operation, type RunResult } from './restDocs';
+import { fmt, isPublic, jsonExample, resolveHost, sendWarningFor, shellQuote, type Method, type Operation, type RunResult } from './restDocs';
 import styles from './page.module.css';
 
 interface TryItProps {
@@ -31,6 +32,8 @@ export function TryIt({ path, method, op, origin }: TryItProps) {
   );
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const sendWarning = useMemo(() => sendWarningFor(method, path), [method, path]);
 
   const buildUrl = (): string => {
     let p = path;
@@ -108,8 +111,17 @@ export function TryIt({ path, method, op, origin }: TryItProps) {
     }
   };
 
+  const requestSend = () => {
+    if (running) return;
+    if (sendWarning) {
+      setConfirmOpen(true);
+      return;
+    }
+    void run();
+  };
+
   return (
-    <div onKeyDown={(e) => runShortcut(e, run, running)}>
+    <div onKeyDown={(e) => runShortcut(e, requestSend, running)}>
       <p className={styles.tryIntro}>
         This sends a real request to the current deployment using your signed-in session &mdash;
         no keys entered here.
@@ -189,7 +201,7 @@ export function TryIt({ path, method, op, origin }: TryItProps) {
       <ChecksEditor checks={checks} onChange={setChecks} />
 
       <div className={styles.panelActions}>
-        <button type="button" className={styles.btnPrimary} onClick={run} disabled={running}>
+        <button type="button" className={styles.btnPrimary} onClick={requestSend} disabled={running}>
           {running ? 'Sending…' : 'Send'}
           <span className={styles.kbdHint}> ⌘↵</span>
         </button>
@@ -212,6 +224,20 @@ export function TryIt({ path, method, op, origin }: TryItProps) {
           raw={result.raw}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmOpen && sendWarning !== null}
+        title={sendWarning?.title ?? ''}
+        message={sendWarning?.message ?? ''}
+        confirmLabel={sendWarning?.confirmLabel ?? 'Send'}
+        busyLabel="Sending…"
+        busy={running}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          void run();
+        }}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 }
