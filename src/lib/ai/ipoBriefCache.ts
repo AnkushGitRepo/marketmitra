@@ -1,6 +1,6 @@
 // The IPO brief cache key and its read for the page (#284). The route and the page must agree on the key, so it lives in one place.
 
-import { getCachedInsight } from '@/lib/insights';
+import { getCachedInsights } from '@/lib/insights';
 import { logEvent } from '@/lib/system/eventLog';
 
 /** The shared guarded brief is stored under the slug with no user; an unrestricted brief (ADR 0054, 0070) under the user and a suffixed key. */
@@ -19,16 +19,27 @@ export interface CachedIpoBrief {
 }
 
 export async function getCachedIpoBriefs(slugs: readonly string[], unrestrictedUserId: string | null): Promise<Record<string, CachedIpoBrief>> {
+  if (slugs.length === 0) return {};
   try {
-    const found = await Promise.all(
-      slugs.map(async (slug) => {
-        const own = unrestrictedUserId ? ipoBriefCacheKey(slug, unrestrictedUserId) : null;
-        const insight =
-          (own ? await getCachedInsight('ipo', own.key, own.userId) : null) ?? (await getCachedInsight('ipo', slug, null));
-        return [slug, insight ? { content: insight.content, generatedAt: insight.generatedAt.toISOString() } : null] as const;
-      })
-    );
-    return Object.fromEntries(found.filter((e): e is readonly [string, CachedIpoBrief] => e[1] !== null));
+    const [sharedMap, ownMap] = await Promise.all([
+      getCachedInsights('ipo', slugs, null),
+      unrestrictedUserId
+        ? getCachedInsights(
+            'ipo',
+            slugs.map((slug) => ipoBriefCacheKey(slug, unrestrictedUserId).key),
+            unrestrictedUserId
+          )
+        : Promise.resolve(new Map()),
+    ]);
+    const out: Record<string, CachedIpoBrief> = {};
+    for (const slug of slugs) {
+      const own = unrestrictedUserId ? ownMap.get(ipoBriefCacheKey(slug, unrestrictedUserId).key) : undefined;
+      const insight = own ?? sharedMap.get(slug);
+      if (insight) {
+        out[slug] = { content: insight.content, generatedAt: insight.generatedAt.toISOString() };
+      }
+    }
+    return out;
   } catch (err) {
     await logEvent({ level: 'warn', source: 'ipos:briefs', message: 'Could not read cached IPO briefs', meta: { error: err instanceof Error ? err.message : 'unknown' } });
     return {};
