@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isPatReadRoute } from '@/lib/tokens/patPolicy';
 
 const ROOT = process.cwd();
 const API_DIR = join(ROOT, 'src', 'app', 'api');
@@ -79,6 +80,22 @@ describe('openapi.json ↔ route handlers', () => {
     }
     const undeclared = [...used].filter((t) => !declared.has(t));
     expect(undeclared, `undeclared tags: ${undeclared.join(', ')}`).toEqual([]);
+  });
+
+  it('only declares bearerAuth on routes allowed by patPolicy.ts', () => {
+    const mismatched: string[] = [];
+    for (const [p, ops] of Object.entries(spec.paths)) {
+      const samplePath = p.replace(/\{[^}]+\}/g, 'sample');
+      for (const [method, op] of Object.entries(ops)) {
+        const sec = (op as { security?: Array<Record<string, unknown>> }).security;
+        if (Array.isArray(sec) && sec.some((entry) => 'bearerAuth' in entry)) {
+          if (!isPatReadRoute(method.toUpperCase(), samplePath)) {
+            mismatched.push(`${method.toUpperCase()} ${p}`);
+          }
+        }
+      }
+    }
+    expect(mismatched, `bearerAuth declared on PAT-blocked routes: ${mismatched.join(', ')}`).toEqual([]);
   });
 });
 
