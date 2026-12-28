@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   curlSample,
+  shellQuote,
   DOC_HOST,
   exampleUrl,
   jsSample,
@@ -90,5 +91,15 @@ describe('code samples for signed-in endpoints show the token form where a token
 
   it('adds nothing for public endpoints', () => {
     expect(curlSample('/api/search', 'get', searchOp, host)).not.toMatch(/Bearer|cookie/);
+  });
+
+  it('escapes single quotes in shellQuote and curlSample bodies', () => {
+    expect(shellQuote("O'Reilly")).toBe(`'O'\\''Reilly'`);
+    const postOp = {
+      requestBody: {
+        content: { 'application/json': { example: { note: "can't break out" } } },
+      },
+    } as Operation;
+    expect(curlSample('/api/holdings', 'post', postOp, host)).toContain(`-d '{ "note": "can'\\''t break out" }'`);
   });
 });
