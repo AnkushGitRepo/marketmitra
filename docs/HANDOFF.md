@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | `f5e50a2` (#680 partial). Open issues: **39**. No open pull requests |
-| Production app | `cb74fd2` (v0.7.0). **5 merged PRs on `main` awaiting deploy (`#848`–`#852`)** |
+| `main` | `784e881` (#698 partial). Open issues: **39**. No open pull requests |
+| Production app | `31afe79` (v0.7.0). **5 merged PRs on `main` awaiting deploy (`#854`–`#858`)** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed (merged on `main`):** `#848` (`2e49128`, `#710` partial — `DeepDive` `React.memo` and stock Open Graph `Cache-Control`), `#849` (`3a7fbb8`, `#659` partial — `listActiveAlerts` Mongo query pushdown and `pendingDelivery` projection), `#850` (`29301d6`, `#698` partial — batched `getCachedIpoBriefs` reads), `#851` (`1086a26`, `#760` partial — React `cache()` on Advisor `getPolicy` and `hasAcknowledged`), and `#852` (`f5e50a2`, `#680` partial — `LineChart` geometry `useMemo`).
+**Not yet deployed (merged on `main`):** `#854` (`143ce5d`, `#659`/`#726` partial — 45s alert cycle time budget + `summary.deferred`, updated `public/llms.txt` with all 10 MCP tools, `/openapi.json`, and read-only PATs), `#855` (`5235834`, `#659` partial — extracted pure alert payload builders to `src/lib/alerts/payloads.ts` with tests), `#856` (`c1ccbe8`, `#755` partial — Mitra chat post-turn `after()` scheduling), `#857` (`a391e23`, `#760` partial — `xirr` date pre-parsing + hoisted benchmark lookup), and `#858` (`784e881`, `#698` partial — accessible `/ipos` loading skeleton).
 
 ### Do next
 
