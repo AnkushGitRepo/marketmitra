@@ -104,8 +104,8 @@ export function closeOnOrBefore(series: PricePoint[], date: string): number | nu
 export function xirr(flows: Array<{ date: string; amount: number }>): number | null {
   if (flows.length < 2) return null;
   const t0 = Date.parse(flows[0].date);
-  const npv = (rate: number) =>
-    flows.reduce((s, f) => s + f.amount / (1 + rate) ** ((Date.parse(f.date) - t0) / DAY_MS / 365), 0);
+  const terms = flows.map((f) => ({ amount: f.amount, years: (Date.parse(f.date) - t0) / DAY_MS / 365 }));
+  const npv = (rate: number) => terms.reduce((s, t) => s + t.amount / (1 + rate) ** t.years, 0);
   let lo = -0.99;
   let hi = 10;
   if (npv(lo) * npv(hi) > 0) return null;
@@ -196,13 +196,14 @@ export function buildPaperReport(args: {
     for (const d of dates) {
       const live = priced.filter((r) => r.result.entryDate <= d);
       if (live.length === 0) continue;
+      const bpx = closeOnOrBefore(benchmark, d);
+      if (bpx === null) continue;
       let inv = 0;
       let sv = 0;
       let bv = 0;
       for (const r of live) {
         const px = closeOnOrBefore(args.prices[r.e.symbol.toUpperCase()] ?? [], d);
-        const bpx = closeOnOrBefore(benchmark, d);
-        if (px === null || bpx === null) continue;
+        if (px === null) continue;
         inv += r.e.amountINR;
         sv += (r.e.amountINR / (r.buy as number)) * px;
         bv += (r.e.amountINR / (r.benchBuy as number)) * bpx;
