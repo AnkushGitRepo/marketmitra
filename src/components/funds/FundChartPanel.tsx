@@ -1,10 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import type { NavPoint } from '@/lib/funds/types';
 import { NavChart } from './NavChart';
-import { SipSimulator } from './SipSimulator';
 import styles from './FundChartPanel.module.css';
+
+// Loaded only when the user switches to the SIP simulator tab (#692).
+const SipSimulator = dynamic(() => import('./SipSimulator').then((m) => m.SipSimulator), { ssr: false });
 
 type Mode = 'nav' | 'sip';
 
