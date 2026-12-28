@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API explorer now asks for confirmation before sending real `DELETE` or AI-spending `POST` requests on your signed-in session. (#726)
+- News headline and summary text sent to Gemini Decision 2 now collapses newlines and repeated whitespace before numbering so untrusted headlines cannot forge extra numbered items. (#703)
 - Copied and sample `curl` commands in the API explorer now escape single quotes using POSIX shell quoting (`'\''`). (#726)
 - `public/openapi.json` now declares the `AI insights`, `Mitra`, and `Cron` tags so they group accurately in the API reference. (#726)
 - The Alerts page now lazy-loads `AlertForm` and the settings drawer cards (`EmailAlertsCard`, `MailingPrefsCard`, `NotificationChannelsCard`) with `next/dynamic` only when opened. (#659)

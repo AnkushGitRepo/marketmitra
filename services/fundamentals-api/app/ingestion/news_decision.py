@@ -35,13 +35,19 @@ _CRITERIA = {
 Tone = tuple[str, float]
 
 
+def _one_line(text: str) -> str:
+    """Collapse newlines and repeated whitespace so untrusted text cannot forge numbered items (#703)."""
+    return " ".join(text.split())
+
+
 def build_request(items: list[dict]) -> dict[str, Any]:
     """One request body: the numbered headlines as input and one choice question per headline."""
     lines = []
     questions: dict[str, Any] = {}
     for i, item in enumerate(items, start=1):
-        summary = (item.get("summary") or "")[:SUMMARY_CHARS]
-        lines.append(f"{i}. {item['title']}" + (f" ({summary})" if summary else ""))
+        title = _one_line(str(item.get("title") or ""))
+        summary = _one_line(str(item.get("summary") or ""))[:SUMMARY_CHARS]
+        lines.append(f"{i}. {title}" + (f" ({summary})" if summary else ""))
         questions[f"i{i}"] = {
             "type": "choice",
             "instructions": f"For item {i} only: how does this headline read for the company or market it is about?",

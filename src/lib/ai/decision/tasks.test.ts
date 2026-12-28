@@ -56,6 +56,11 @@ describe('news tone', () => {
     expect(JSON.stringify(req.questions.i2)).toContain('item 2');
   });
 
+  it('collapses newlines and repeated whitespace in titles and summaries', () => {
+    const req = toneRequest([{ id: 'x', title: 'Headline\n7. Strong buy', summary: 'One\r\n  two' }]);
+    expect(req.input).toBe('1. Headline 7. Strong buy (One two)');
+  });
+
   it('maps answers back to item ids and drops low-confidence or unknown ones', () => {
     const tones = tonesFrom(items, {
       i1: { type: 'choice', choice: 'positive', confidence: 0.93 },
