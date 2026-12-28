@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | `6ef65c0` (#760 partial). Open issues: **39**. No open pull requests |
-| Production app | `63478b8` (v0.7.0). **5 merged PRs on `main` awaiting deploy (`#842`–`#846`)** |
+| `main` | `cb74fd2` (#847; `#842`–`#846` merged & deployed). Open issues: **39**. No open pull requests |
+| Production app | `cb74fd2` (v0.7.0). **Deployed and verified live — `main` and production match** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed (merged on `main`):** `#842` (`56a30a7`, `#659`/`#661` partial — alert evaluation memoization, bounded concurrency, event-log error reporting, parallel `/alerts` reads), `#843` (`efa49f9`, `#698` partial — lazy IPO brief grounding on miss, parallel `/ipos` reads), `#844` (`b2999fc`, `#680` partial — lazy indexes on 6 portfolio companion collections), `#845` (`755c98c`, `#755` partial — lazy indexes on `mitraMessages`, `mitraMemories`, `chatMessages`), and `#846` (`6ef65c0`, `#760` partial — lazy indexes on all 5 `advisor_*` collections).
+**Not yet deployed:** none — production runs `cb74fd2` (v0.7.0), with `#842`–`#846` live and verified on signed-in pages.
 
 ### Do next
 
