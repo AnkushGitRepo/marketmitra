@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { defaultChecks, evaluateChecks, type Check } from '@/lib/api-docs/checks';
 import { ChecksEditor } from './ChecksPanel';
 import { RunOutput, runShortcut } from './RunOutput';
-import { fmt, isPublic, jsonExample, resolveHost, type Method, type Operation, type RunResult } from './restDocs';
+import { fmt, isPublic, jsonExample, resolveHost, shellQuote, type Method, type Operation, type RunResult } from './restDocs';
 import styles from './page.module.css';
 
 interface TryItProps {
@@ -52,11 +52,11 @@ export function TryIt({ path, method, op, origin }: TryItProps) {
 
   const curl = useMemo(() => {
     const url = `${resolveHost(origin)}${buildUrl()}`;
-    const parts = [`curl -X ${method.toUpperCase()} '${url}'`];
+    const parts = [`curl -X ${method.toUpperCase()} ${shellQuote(url)}`];
     if (isMcp) parts.push(`-H 'Accept: application/json, text/event-stream'`);
     if (hasBody && body.trim()) {
       parts.push(`-H 'Content-Type: application/json'`);
-      parts.push(`-d '${body.replace(/\n\s*/g, ' ')}'`);
+      parts.push(`-d ${shellQuote(body.replace(/\n\s*/g, ' '))}`);
     }
     if (!isPublic(op)) parts.push(`--cookie 'your Clerk session'`);
     return parts.join(' \\\n  ');

@@ -175,15 +175,20 @@ export function exampleUrl(path: string, op: Operation, host: string | null): st
   return host === null ? full : `${host}${full}`;
 }
 
+/** Wraps a value in POSIX single quotes, escaping any embedded single quote safely (#726). */
+export function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
 export function curlSample(path: string, method: Method, op: Operation, host: string = DOC_HOST): string {
   const url = exampleUrl(path, op, host);
   const isMcp = path === '/api/mcp';
-  const parts = [`curl -X ${method.toUpperCase()} '${url}'`];
+  const parts = [`curl -X ${method.toUpperCase()} ${shellQuote(url)}`];
   if (isMcp) parts.push(`-H 'Accept: application/json, text/event-stream'`);
   const body = jsonExample(op);
   if (body) {
     parts.push(`-H 'Content-Type: application/json'`);
-    parts.push(`-d '${body.replace(/\n\s*/g, ' ')}'`);
+    parts.push(`-d ${shellQuote(body.replace(/\n\s*/g, ' '))}`);
   }
   if (!isPublic(op)) parts.push(tokenReachable(method, path) ? `-H 'Authorization: Bearer $MARKETMITRA_TOKEN'` : `--cookie 'your Clerk session'`);
   return parts.join(' \\\n  ');
