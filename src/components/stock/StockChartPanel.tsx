@@ -1,10 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import type { Bar, RangeKey } from '@/lib/chart/bars';
 import { StockChart } from './StockChart';
-import { StockSipSimulator } from './StockSipSimulator';
 import styles from './StockChartPanel.module.css';
+
+// Loaded only when the user switches to the SIP simulator tab (#710).
+const StockSipSimulator = dynamic(() => import('./StockSipSimulator').then((m) => m.StockSipSimulator), { ssr: false });
 
 type ChartMode = 'price' | 'sip';
 
