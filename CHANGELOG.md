@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- IPO card details (AI brief, allotment odds, and conviction button) are now lazy-loaded with `next/dynamic` on first expand. (#698)
 - The portfolio `HoldingDrawer` is now lazy-loaded with `next/dynamic` only when a holding row is opened. (#680)
 - The stock and mutual-fund SIP simulators are now lazy-loaded with `next/dynamic` only when the user switches to the SIP simulator tab. (#710, #692)
 - Mitra chat now schedules post-turn feedback, advice checks, verification logging, and turn-ledger recording via Next.js `after()` (matching the feedback route) instead of unawaited `void` promises that serverless functions can freeze after streaming finishes. (#755)
