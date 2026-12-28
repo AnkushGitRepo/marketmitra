@@ -25,19 +25,25 @@ Tools (all read-only, no auth; rate-limited):
   not analysis and not a signal
 - `list_ipos` — IPO calendar, subscription, and unofficial grey-market
   premium (GMP is a third-party estimate, not an exchange figure)
+- `validate_ipo_metrics` — cross-check reported IPO ratios and figures
 - `get_market_indices` — NIFTY 50, SENSEX, NIFTY BANK, INDIA VIX
+- `run_screener` — filter listed companies by valuation, growth, profitability
+  and market cap
+- `get_screener_options` — available screener sectors and filter ranges
 
 Resolve company names with `search_symbols` before calling the others.
 
 ## REST API
 
-The dashboard's own HTTP endpoints (holdings, alerts, notifications, AI
-insights, chat, search, news) are documented at:
+The dashboard's HTTP endpoints (holdings, alerts, notifications, AI insights,
+chat, search, news, screener, mutual funds) are described in:
 
+    https://marketmitra-v2.vercel.app/openapi.json
     https://github.com/AnkushGitRepo/marketmitra/blob/main/docs/api-surface.md
 
-Per-user endpoints require a Clerk session. The MCP server above is the
-supported interface for automated/agent access to public data.
+Per-user endpoints require a Clerk session or an allow-listed read-only
+personal access token (ADR 0119). The MCP server above is the supported
+interface for automated/agent access to public data.
 
 ## Notes
 

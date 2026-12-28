@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The alert evaluation cycle now enforces a 45s default time budget inside the 60s route limit and reports how many alerts were deferred when a cycle runs out of time. (#659)
+- `public/llms.txt` now lists all 10 MCP tools, links `/openapi.json`, and notes allow-listed read-only personal access tokens. (#726)
 - `LineChart` now memoizes its computed SVG paths, axis ticks, and domain so pointer scrubbing does not recompute chart geometry on every move. (#680)
 - Mitra Advisor `getPolicy` and `hasAcknowledged` reads are now wrapped in React `cache()` so repeated lookups within a single server render query MongoDB once. (#760)
 - The IPO tracker page now loads cached IPO briefs in 1 batched MongoDB query (2 for unrestricted viewers) instead of 1–2 `findOne` calls per IPO. (#698)
