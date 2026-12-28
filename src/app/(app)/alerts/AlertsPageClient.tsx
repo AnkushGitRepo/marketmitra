@@ -1,17 +1,15 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { onRovingKeys } from '@/components/common/rovingKeys';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AlertRow, type RowKind } from '@/components/alerts/AlertRow';
 import { AlertSettingsDrawer } from '@/components/alerts/AlertSettingsDrawer';
-import { EmailAlertsCard } from '@/components/alerts/EmailAlertsCard';
-import { MailingPrefsCard } from '@/components/alerts/MailingPrefsCard';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import type { Alert, PortfolioRulesParams } from '@/lib/alerts/types';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
 import type { NotificationChannelSettingsView } from '@/lib/userSettings';
-import { AlertForm } from './AlertForm';
 import {
   GROUP_LABEL,
   GROUP_ORDER,
@@ -29,8 +27,13 @@ import {
 } from './alertView';
 import { GuardrailsToggle } from './GuardrailsToggle';
 import { PortfolioRulesCard } from './PortfolioRulesCard';
-import { NotificationChannelsCard } from './NotificationChannelsCard';
 import styles from './page.module.css';
+
+// Loaded only when creating/editing an alert or opening the settings drawer (#659).
+const AlertForm = dynamic(() => import('./AlertForm').then((m) => m.AlertForm), { ssr: false });
+const EmailAlertsCard = dynamic(() => import('@/components/alerts/EmailAlertsCard').then((m) => m.EmailAlertsCard), { ssr: false });
+const MailingPrefsCard = dynamic(() => import('@/components/alerts/MailingPrefsCard').then((m) => m.MailingPrefsCard), { ssr: false });
+const NotificationChannelsCard = dynamic(() => import('./NotificationChannelsCard').then((m) => m.NotificationChannelsCard), { ssr: false });
 
 interface AlertsPageClientProps {
   alerts: Alert[];
@@ -221,10 +224,14 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
       )}
 
       <AlertSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)}>
-        <EmailAlertsCard initial={emailStatus} />
-        <MailingPrefsCard />
-        <GuardrailsToggle initialEnabled={autoGuardrailsEnabled} />
-        <NotificationChannelsCard initialView={channelsView} encConfigured={encConfigured} />
+        {settingsOpen && (
+          <>
+            <EmailAlertsCard initial={emailStatus} />
+            <MailingPrefsCard />
+            <GuardrailsToggle initialEnabled={autoGuardrailsEnabled} />
+            <NotificationChannelsCard initialView={channelsView} encConfigured={encConfigured} />
+          </>
+        )}
       </AlertSettingsDrawer>
 
       <ConfirmDialog

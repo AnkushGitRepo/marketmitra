@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Alerts page now lazy-loads `AlertForm` and the settings drawer cards (`EmailAlertsCard`, `MailingPrefsCard`, `NotificationChannelsCard`) with `next/dynamic` only when opened. (#659)
 - IPO card details (AI brief, allotment odds, and conviction button) are now lazy-loaded with `next/dynamic` on first expand. (#698)
 - The portfolio `HoldingDrawer` is now lazy-loaded with `next/dynamic` only when a holding row is opened. (#680)
 - The stock and mutual-fund SIP simulators are now lazy-loaded with `next/dynamic` only when the user switches to the SIP simulator tab. (#710, #692)
