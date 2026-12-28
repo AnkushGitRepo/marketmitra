@@ -1,0 +1,64 @@
+.pageRoot {
+  padding-bottom: 34px;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--app-border-softer);
+  border-radius: var(--radius-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.eyebrow {
+  width: 110px;
+  height: 12px;
+  margin-bottom: 10px;
+}
+
+.title {
+  width: 220px;
+  height: 32px;
+  margin-bottom: 18px;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tab {
+  width: 132px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  height: 132px;
+  border-radius: var(--radius-lg);
+}
