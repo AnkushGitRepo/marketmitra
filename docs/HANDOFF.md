@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | `784e881` (#698 partial). Open issues: **39**. No open pull requests |
-| Production app | `31afe79` (v0.7.0). **5 merged PRs on `main` awaiting deploy (`#854`–`#858`)** |
+| `main` | `2277870` (#659 closed). Open issues: **38** (down from 66). No open pull requests |
+| Production app | `31afe79` (v0.7.0). **9 merged PRs on `main` awaiting deploy (`#854`–`#858`, `#860`–`#863`)** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed (merged on `main`):** `#854` (`143ce5d`, `#659`/`#726` partial — 45s alert cycle time budget + `summary.deferred`, updated `public/llms.txt` with all 10 MCP tools, `/openapi.json`, and read-only PATs), `#855` (`5235834`, `#659` partial — extracted pure alert payload builders to `src/lib/alerts/payloads.ts` with tests), `#856` (`c1ccbe8`, `#755` partial — Mitra chat post-turn `after()` scheduling), `#857` (`a391e23`, `#760` partial — `xirr` date pre-parsing + hoisted benchmark lookup), and `#858` (`784e881`, `#698` partial — accessible `/ipos` loading skeleton).
+**Not yet deployed (merged on `main`):** `#854` (`143ce5d`, `#659`/`#726` partial — 45s alert cycle time budget + `summary.deferred`, updated `public/llms.txt`), `#855` (`5235834`, `#659` partial — extracted alert payload builders), `#856` (`c1ccbe8`, `#755` partial — Mitra chat post-turn `after()`), `#857` (`a391e23`, `#760` partial — `xirr` date pre-parsing + hoisted benchmark lookup), `#858` (`784e881`, `#698` partial — accessible `/ipos` loading skeleton), `#860` (`b66bfc6`, `#710`/`#692` partial — lazy-loaded stock & fund SIP simulators), `#861` (`95170c1`, `#680` partial — lazy-loaded `HoldingDrawer`), `#862` (`ac1440e`, `#698` partial — lazy-loaded `IpoDetails`), and `#863` (`2277870`, `#659` closed — lazy-loaded `AlertForm` & settings drawer cards).
 
 ### Do next
 
