@@ -583,4 +583,28 @@ describe('cycle scaling and memoization (#659)', () => {
     expect(peakInFlight).toBeGreaterThan(1);
     expect(peakInFlight).toBeLessThanOrEqual(8);
   });
+
+  it('stops starting new alerts once the time budget is exhausted and reports deferred', async () => {
+    const manyAlerts = Array.from({ length: 10 }, (_, i) =>
+      alert({ id: `b${i}`, userId: 'u1', symbol: 'RELIANCE', params: { direction: 'above', threshold: 100 } })
+    );
+    listActiveAlerts.mockResolvedValue(manyAlerts);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 200)]);
+    getCompany.mockResolvedValue({ name: 'Reliance Industries' });
+    listHoldings.mockResolvedValue([]);
+
+    let ticks = 0;
+    const summary = await evaluateAlerts(NOW, {
+      budgetMs: 25,
+      clock: () => {
+        ticks += 1;
+        return ticks <= 3 ? 0 : 100;
+      },
+    });
+
+    expect(summary.activeAlerts).toBe(10);
+    expect(summary.notified).toBeGreaterThanOrEqual(1);
+    expect(summary.deferred).toBeGreaterThan(0);
+    expect((summary.notified ?? 0) + (summary.deferred ?? 0)).toBe(10);
+  });
 });

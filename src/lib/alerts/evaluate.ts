@@ -57,8 +57,17 @@ export interface EvaluateSummary {
   iposFetched: number;
   notified: number;
   skippedNoData: number;
+  deferred?: number;
   errors: number;
 }
+
+export interface EvaluateOptions {
+  /** Maximum wall-clock ms before stopping new alert evaluations inside maxDuration = 60 (#659). */
+  budgetMs?: number;
+  clock?: () => number;
+}
+
+const DEFAULT_BUDGET_MS = 45_000;
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'unknown error';
@@ -109,7 +118,9 @@ const EMPTY: EvaluateSummary = {
   errors: 0,
 };
 
-export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSummary> {
+export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOptions = {}): Promise<EvaluateSummary> {
+  const clock = options.clock ?? Date.now;
+  const deadline = clock() + (options.budgetMs ?? DEFAULT_BUDGET_MS);
   // First, what an earlier cycle claimed but did not get out: a fired one-shot alert is no longer in the active list.
   let retried: DeliveryCount = { sent: 0, failed: 0 };
   let retryErrors = 0;
@@ -226,6 +237,10 @@ export async function evaluateAlerts(now: Date = new Date()): Promise<EvaluateSu
   };
 
   await runWithConcurrency(alerts, CYCLE_CONCURRENCY, async (alert) => {
+    if (clock() >= deadline) {
+      summary.deferred = (summary.deferred ?? 0) + 1;
+      return;
+    }
     try {
       if (alert.type === 'ipo_watch') {
         // An empty list is treated like an unreachable service: it would forget every sent key.
