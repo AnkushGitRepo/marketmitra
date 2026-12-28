@@ -4,30 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-25 — Approved removals, token rules, export and shared controls (#778 to #782)
-
-**What changed:** on the maintainer's approval the old multi-agent system was removed, access tokens became read-only and allow-listed, and account deletion asks for re-verification; also a complete data export, shared menu/tab/status behaviour, 44px touch targets and a catch-up of 20 feature pages. The floating AI widget stays.
-**Verified:** lint, typecheck, tests and CI on each PR; security reviews of the export and token changes found no code blocker.
-**Not verified:** no browser, phone, screen reader, real database or live Clerk check. Nothing deployed.
-
-## 2026-12-25 — Production deploy of #778 to #782 and the earlier fix waves
-
-**What changed:** with the maintainer's go-ahead, deployed the data service (Cloud Run `00015-25w`, rollback `00014-hg7`) and then the app at `d5c7afe` (0.7.0, no release). No migration or new required variable. Removed one identical stray `gmp 2.py` first.
-**Verified:** pytest 694 passed, 22 skipped; data service `/health`, `/ipos`, `/screener/stats`, a company, peers and fund facets; `deploy:prod` smoke test; `/status` shows the three cron sources; anonymous calls to protected routes refused; no error logs in the first minutes.
-**Not verified:** any signed-in page, account re-verification with a Google-only account, phone layout, a scheduled job run after the deploy. The last probe before the deploy had reported the data service not responding (cause not confirmed).
-
-## 2026-12-25 — Second confirmation for "Delete now" (#783)
-
-**What changed:** "Delete now" and "Erase all data" now take two steps (typed word, then an "Are you sure?" screen) and end on `/account-deleted`. The final button is off for 600 ms, because a double click on "Continue" reached it (found in review, reproduced by an end-to-end test). Merged, not deployed.
-**Verified:** end-to-end (self-host, throwaway database, phone width), unit tests, type check, lint. In production, a made-up write token got 403 on the writes tried and on Mitra conversations.
-**Not verified:** the hosted path with Clerk; reading with a real token. **Found on phone width (local), not filed:** the screener "Filters" button is hidden behind the bottom navigation; the "All stocks" pill text is top-aligned; the "Add a free AI key" link on News spreads its lines; some buttons are under 40px.
-
-## 2026-12-26 — Phone layout fixes (#785) and second app deploy
-
-**What changed:** the screener "Filters" bar was hidden by a transform the page entrance animation left behind (fixed on 18 pages); the board pill text is centred; the AI key link stays in its sentence. Deployed the app at `14dbe57` with #783; the data service did not change.
-**Verified:** 11 end-to-end and 5,034 unit tests, CI, the deploy smoke test, `/account-deleted` in production.
-**Not verified:** signed-in pages in production, a real phone, Clerk re-verification.
-
 ## 2026-12-26 — Phone touch targets (#787)
 
 **What changed:** tabs and chips on News, Alerts, Settings, the screener and Mitra chat have 44px tap areas; Mitra's skill chips scroll in one row on phones; the Alerts "Manage" link stays in its sentence. Merged, not deployed.
@@ -93,3 +69,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Deployed `main` at `cb74fd2` (v0.7.0, no version bump per ADR 0059) via `npm run deploy:prod`, shipping `#842`–`#847`. Cloud Run data service unchanged (`marketmitra-fundamentals-00015-25w`).
 **Verified:** 6/6 deploy smoke checks; `/api/version` → `0.7.0` / `cb74fd2`; `/api/status` → `All systems operational` (MongoDB `1182 ms`, Fundamentals API `62 ms`, MCP `10 tools`, Upstash `50 ms`, Clerk `Configured`, `cron:status-check` 5/5 green in recent 24h); anon auth gates (`logs`/`alerts`/`mitra` → `401`, `advisor` → `404`). Signed-in browser checks at `1280×800` (0 console errors, 0 4xx/5xx): `/status`, `/alerts`, `/ipos`, `/portfolio`, `/mitra` all rendered cleanly (`/advisor` returned expected 404 UI with `ADVISOR_MODE` off).
 **Not verified:** No mutations or AI brief generations triggered; next scheduled `evaluate-alerts` cron run with bounded concurrency and Atlas index list not yet checked; real phone and screen reader checks remain unverified.
+
+## 2026-12-28 — Phase 2 stock memoization, OG cache, alert query pushdown, batched IPO briefs, policy cache(), LineChart memo (#848 to #852)
+
+**What changed:** Shipped 5 multi-commit PRs (all passing 9/9 CI checks) on `main` (`f5e50a2`): `#848` (`2e49128`, `#710` partial — `DeepDive` `React.memo`, stock Open Graph `Cache-Control`, HANDOFF/session-log sync for `cb74fd2`), `#849` (`3a7fbb8`, `#659` partial — pure `activeAlertsFilter` pushdown into MongoDB and `pendingDelivery` projection on `listActiveAlerts`), `#850` (`29301d6`, `#698` partial — batched `getCachedInsights` helper and 1–2 query `getCachedIpoBriefs`), `#851` (`1086a26`, `#760` partial — React `cache()` on Advisor `getPolicy` and `hasAcknowledged`), and `#852` (`f5e50a2`, `#680` partial — `useMemo` for `LineChart` geometry on pointer hover). Archived the 4 oldest session-log entries verbatim to `docs/archive/session-log/2026-12.md` (12 remain).
+**Verified:** Targeted Vitest suites (`store.test.ts` + `evaluate.test.ts` 38/38, `ipoBriefCache.test.ts` + `ipoBrief.test.ts` 8/8, advisor 230/230, `chartGeometry.test.ts` 25/25), `eslint`, and all 9 CI checks on every PR.
+**Not verified:** Production still runs `cb74fd2` (v0.7.0) — none of `#848`–`#852` is deployed yet. Real phone and screen reader checks remain unverified.
