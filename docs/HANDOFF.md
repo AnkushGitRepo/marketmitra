@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | `cb74fd2` (#847; `#842`–`#846` merged & deployed). Open issues: **39**. No open pull requests |
-| Production app | `cb74fd2` (v0.7.0). **Deployed and verified live — `main` and production match** |
+| `main` | `f5e50a2` (#680 partial). Open issues: **39**. No open pull requests |
+| Production app | `cb74fd2` (v0.7.0). **5 merged PRs on `main` awaiting deploy (`#848`–`#852`)** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); unchanged |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed:** none — production runs `cb74fd2` (v0.7.0), with `#842`–`#846` live and verified on signed-in pages.
+**Not yet deployed (merged on `main`):** `#848` (`2e49128`, `#710` partial — `DeepDive` `React.memo` and stock Open Graph `Cache-Control`), `#849` (`3a7fbb8`, `#659` partial — `listActiveAlerts` Mongo query pushdown and `pendingDelivery` projection), `#850` (`29301d6`, `#698` partial — batched `getCachedIpoBriefs` reads), `#851` (`1086a26`, `#760` partial — React `cache()` on Advisor `getPolicy` and `hasAcknowledged`), and `#852` (`f5e50a2`, `#680` partial — `LineChart` geometry `useMemo`).
 
 ### Do next
 
