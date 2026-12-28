@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { mustAskWhichHolding } from '@/lib/mitra-chat/mustAsk';
 import { listHoldings } from '@/lib/holdings';
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateId, type UIMessage } from 'ai';
@@ -67,6 +67,15 @@ import { stopWhenSkillProposed } from '@/lib/mitra-skills/skillProposal';
 import { listMergedSkills } from '@/lib/mitra-skills/skillStore';
 import { buildSkillTools } from '@/lib/mitra-skills/skillTools';
 import { MAX_TOOL_STEPS } from '@/lib/mitra-chat/limits';
+
+function scheduleBackground(task: () => Promise<void>): void {
+  try {
+    after(task);
+  } catch {
+    // Outside a Next.js request scope (or after headers detach), fall back to fire-and-forget.
+    void task();
+  }
+}
 
 export const dynamic = 'force-dynamic';
 // A tool-calling turn plus an occasional summarisation can take several round-trips.
@@ -239,9 +248,11 @@ async function handleMessage(request: Request, ctx?: unknown) {
     if (!(await replaceMessages(userId, id, replacedIds, turn))) return false;
     // A Redo that succeeded is a sign of dissatisfaction; explicit feedback is never overwritten.
     if (rejectedMessageId) {
-      void liveFeedbackStore
-        .upsertIfMissing?.(userId, id, { messageId: rejectedMessageId, rating: 'down', tags: [], note: 'Regenerated via Redo' })
-        .catch(() => false);
+      scheduleBackground(async () => {
+        await liveFeedbackStore
+          .upsertIfMissing?.(userId, id, { messageId: rejectedMessageId, rating: 'down', tags: [], note: 'Regenerated via Redo' })
+          .catch(() => false);
+      });
     }
     return true;
   };
@@ -441,38 +452,44 @@ async function handleMessage(request: Request, ctx?: unknown) {
         });
         if (!verification.passed) {
           const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
-          void logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` });
+          scheduleBackground(() =>
+            logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` })
+          );
         }
         if (!isAborted && !isCancelled) {
-          void checkReplyForAdvice({
-            userId,
-            enabled: prefs.chat.decisionChecks,
-            promptMode: composed.promptMode,
-            reply: extractCopyableResponse(responseMessage),
+          scheduleBackground(async () => {
+            await checkReplyForAdvice({
+              userId,
+              enabled: prefs.chat.decisionChecks,
+              promptMode: composed.promptMode,
+              reply: extractCopyableResponse(responseMessage),
+            });
           });
         }
-        void recordTurnLedger(
-          buildTurnLedgerEntry({
-            userId,
-            surface: 'workspace',
-            conversationId: id,
-            messageId: responseMessage.id || null,
-            provider: usedCandidate.provider,
-            model: usedCandidate.model,
-            promptMode: composed.promptMode,
-            hasAttachments,
-            matchedPlaybooks: composed.matchedPlaybooks,
-            enabledToolGroups: toolSurface.enabledGroups,
-            stepsCount: Math.max(stepsCompleted, 1),
-            maxSteps: MAX_TOOL_STEPS,
-            toolCalls,
-            retried: retry || isRedo,
-            aborted: isAborted || Boolean(isCancelled),
-            finishReason: finishReason ?? null,
-            latencyMs: Date.now() - turnStartedAt,
-            verification,
-          }),
-          liveTurnLedgerStore
+        scheduleBackground(() =>
+          recordTurnLedger(
+            buildTurnLedgerEntry({
+              userId,
+              surface: 'workspace',
+              conversationId: id,
+              messageId: responseMessage.id || null,
+              provider: usedCandidate.provider,
+              model: usedCandidate.model,
+              promptMode: composed.promptMode,
+              hasAttachments,
+              matchedPlaybooks: composed.matchedPlaybooks,
+              enabledToolGroups: toolSurface.enabledGroups,
+              stepsCount: Math.max(stepsCompleted, 1),
+              maxSteps: MAX_TOOL_STEPS,
+              toolCalls,
+              retried: retry || isRedo,
+              aborted: isAborted || Boolean(isCancelled),
+              finishReason: finishReason ?? null,
+              latencyMs: Date.now() - turnStartedAt,
+              verification,
+            }),
+            liveTurnLedgerStore
+          )
         );
 
         const stepsUsed = Math.max(stepsCompleted, 1);
