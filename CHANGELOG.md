@@ -71,12 +71,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Analyst Desk now counts alike everywhere: the header, the filters and the morning brief use one rule, so "Needs attention" can no longer say 0 while the brief says 2. The morning memo shows each item's time, the analyst's reading, your weight in the holding and a neutral point to check; quiet holdings are chips; a recent-activity list shows what the analysts did; the roster is sorted by what needs a look and no longer repeats the dossier summary; the dossier has four tabs. The "Deep dive on any stock" section is gone from this page. (#611)
 - Stock search now answers as you type: the company list is loaded once and searched in your browser. (#597)
 
+### Deprecated
+
+- Responses from `/api/wishlists` now carry headers pointing to `/api/watchlists`. (#726)
+
 ### Removed
 
 - **Breaking:** The old multi-agent analysis API (`/api/agents/*`, `/api/cron/agents-reflect`) and its scheduled jobs were removed; use the Analyst Desk instead. (#777)
 
 ### Fixed
 
+- The screener tool for AI agents and Mitra now applies `limit` (up to 20) and `offset`, so results can be paged. (#726)
+- The MCP server now reports the MarketMitra version instead of 1.0.0. (#726)
+- The API reference now lists the 502 and 503 answers, the rate limit reply and its retry headers, the cron and MCP `GET` methods, all ten MCP tools and personal access tokens, and gives every operation an `operationId`. (#726)
+- A new rate limiter outage is now logged after a recovery, at most once every 10 minutes. (#726)
+- The API explorer now asks for confirmation before running a scheduled job. (#726)
+- The status page now says when its history or job records cannot be read, instead of showing them as empty or fully up. (#733)
+- The operator console now says when the event log cannot be read or a status refresh fails. (#733)
+- Scheduled alert, search-index and screener runs are no longer at risk of going unrecorded on the status page. (#733)
+- Long or multi-line error text can no longer distort the event log. (#733)
 - One out-of-range figure from Screener.in, or one refused batch, no longer stops the nightly fundamentals refresh. (#685)
 - A screener filter that cannot be honoured, such as a minimum above the maximum, is now rejected instead of returning a misleading list. (#685)
 - A malformed reply from the data service now shows the screener as unavailable instead of being displayed as data. (#685)
@@ -226,6 +239,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Cache clears, announcement sends and user-list downloads now record which operator did them. (#733)
+- The public status page no longer names which service credentials are missing or how many tools are registered. (#733)
 - The manual screener refresh workflow no longer pastes its inputs into a shell script. (#685)
 - Markdown exports of research reports and saved research no longer contain images or raw HTML that could contact another site when the file is opened. (#744)
 - Adding a watcher to the Analyst Desk now has its own rate limit. (#748)

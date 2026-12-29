@@ -237,11 +237,11 @@
               }
             }
           },
-          "503": {
-            "description": "The data service could not be reached."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The data service could not be reached."
           }
         }
       }
@@ -357,11 +357,11 @@
               }
             }
           },
-          "502": {
-            "description": "The data service did not answer. This does not mean there is no data; try again."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again."
           }
         }
       }
@@ -634,11 +634,11 @@
           "400": {
             "description": "A `_min`/`_max`/`limit` value wasn't a valid number."
           },
-          "502": {
-            "description": "The data service did not answer. This does not mean there is no data; try again."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again."
           }
         }
       }
@@ -941,11 +941,11 @@
           "201": {
             "description": "Created."
           },
-          "409": {
-            "description": "The symbol is already held, or the holdings limit is reached."
-          },
           "401": {
             "description": "Not authenticated."
+          },
+          "409": {
+            "description": "The symbol is already held, or the holdings limit is reached."
           },
           "422": {
             "description": "Invalid input."
@@ -1753,11 +1753,11 @@
           "401": {
             "description": "Not authenticated."
           },
-          "503": {
-            "description": "SETTINGS_ENC_KEY not configured."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "SETTINGS_ENC_KEY not configured."
           }
         }
       },
@@ -2361,14 +2361,14 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "The data service could not be reached."
           },
           "503": {
             "description": "The market data service is not answering."
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3478,11 +3478,11 @@
           "422": {
             "description": "Invalid input (e.g. a malformed URL)."
           },
-          "503": {
-            "description": "No SETTINGS_ENC_KEY configured on this deployment."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "No SETTINGS_ENC_KEY configured on this deployment."
           }
         }
       }
@@ -3576,11 +3576,11 @@
           "401": {
             "description": "Not authenticated."
           },
-          "503": {
-            "description": "The setting could not be read or saved. Try again."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The setting could not be read or saved. Try again."
           }
         }
       },
@@ -3650,10 +3650,10 @@
         ],
         "security": [],
         "summary": "Live system health snapshot and 30-day history",
-        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time, records sanitized daily check snapshots in systemUptimeDays (30-day TTL), and returns sanitized latest cron runs ({ id, ts, level, source, durationMs? }, without raw message/meta) plus 30-day component/cron history arrays. Backs the public /status page and admin /system page.",
+        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time (it records nothing; only the scheduled probe writes history), and returns sanitized latest cron runs ({ id, ts, level, source, durationMs? }, without raw message/meta) plus 30-day component/cron history arrays. availability.history and availability.jobs are false when the stored data could not be read, so an empty array then means unknown. Backs the public /status page and admin /system page.",
         "responses": {
           "200": {
-            "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, version } }"
+            "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, availability: { history, jobs }, version } }"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -3668,7 +3668,7 @@
           "System"
         ],
         "summary": "List recent system event-log entries",
-        "description": "Session-scoped (signed-in users only). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (status-check, evaluate-alerts, index-corpus).",
+        "description": "Operator session only (ADMIN_USER_IDS on hosted; access tokens are refused). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (status-check, evaluate-alerts, index-corpus).",
         "security": [
           {
             "cookieAuth": []
@@ -3727,8 +3727,14 @@
           "401": {
             "description": "Not authenticated."
           },
+          "403": {
+            "description": "Not an admin."
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The event log could not be read."
           }
         }
       }
@@ -4076,11 +4082,11 @@
           "400": {
             "description": "Invalid filter."
           },
-          "502": {
-            "description": "The data service did not answer. This does not mean there is no data; try again. No partial file is sent."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again. No partial file is sent."
           }
         }
       }
@@ -4335,11 +4341,11 @@
           "400": {
             "description": "{ error, message } for an invalid parameter"
           },
-          "503": {
-            "description": "{ error: \"data_unavailable\", message } when the data service is down"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "{ error: \"data_unavailable\", message } when the data service is down"
           }
         }
       }
@@ -4577,11 +4583,11 @@
           "400": {
             "description": "A filter value is invalid."
           },
-          "503": {
-            "description": "The mutual fund data service did not answer."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The mutual fund data service did not answer."
           }
         }
       }
@@ -4637,11 +4643,11 @@
           "404": {
             "description": "{ error: \"not_found\" }"
           },
-          "503": {
-            "description": "{ error: \"data_unavailable\", message } when the data service is down"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "{ error: \"data_unavailable\", message } when the data service is down"
           }
         }
       }
@@ -4694,11 +4700,11 @@
           "400": {
             "description": "{ error, message } for an invalid parameter"
           },
-          "503": {
-            "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
           }
         }
       }
@@ -4732,11 +4738,11 @@
           "400": {
             "description": "{ error, message } for an invalid parameter"
           },
-          "503": {
-            "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
           }
         }
       }
@@ -4780,11 +4786,11 @@
           "404": {
             "description": "No fund with that code."
           },
-          "503": {
-            "description": "The data service did not answer."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The data service did not answer."
           }
         }
       }
@@ -4819,11 +4825,11 @@
           "404": {
             "description": "{ error: \"not_found\", message } naming the unknown code"
           },
-          "503": {
-            "description": "{ error: \"data_unavailable\", message } when the data service is down"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "{ error: \"data_unavailable\", message } when the data service is down"
           }
         }
       }
@@ -4907,17 +4913,17 @@
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
           },
-          "409": {
-            "description": "A policy is stored but no longer passes validation."
-          },
-          "503": {
-            "description": "The saved policy could not be read; nothing was changed."
-          },
           "404": {
             "description": "Advisor is not enabled."
           },
+          "409": {
+            "description": "A policy is stored but no longer passes validation."
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The saved policy could not be read; nothing was changed."
           }
         }
       },
@@ -4943,20 +4949,20 @@
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
           },
-          "409": {
-            "description": "A stored policy no longer passes validation; send ?replace=1 to overwrite it."
-          },
-          "503": {
-            "description": "The saved policy could not be read; nothing was changed."
-          },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "409": {
+            "description": "A stored policy no longer passes validation; send ?replace=1 to overwrite it."
           },
           "422": {
             "description": "Invalid policy; `issues` lists each problem."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The saved policy could not be read; nothing was changed."
           }
         }
       }
@@ -5039,11 +5045,11 @@
           "422": {
             "description": "Missing or invalid symbol."
           },
-          "502": {
-            "description": "Fundamentals unavailable."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "Fundamentals unavailable."
           }
         }
       }
@@ -5158,11 +5164,11 @@
           "424": {
             "description": "Annual report unavailable or unreadable."
           },
-          "502": {
-            "description": "Upstream failure."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "Upstream failure."
           }
         }
       }
@@ -5442,11 +5448,11 @@
           "404": {
             "description": "Advisor is not enabled."
           },
-          "502": {
-            "description": "Price history unavailable."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "Price history unavailable."
           }
         }
       }
@@ -5550,11 +5556,11 @@
           "401": {
             "description": "Not authenticated."
           },
-          "500": {
-            "description": "Failed."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Failed."
           }
         }
       }
@@ -6296,11 +6302,11 @@
           "403": {
             "description": "Signed in but not an admin, or a personal access token."
           },
-          "503": {
-            "description": "Bearer call while CRON_SECRET is not configured."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Bearer call while CRON_SECRET is not configured."
           }
         }
       }
@@ -6409,11 +6415,11 @@
           "409": {
             "description": "The change does not apply (already deactivated, deletion already scheduled, already active)."
           },
-          "500": {
-            "description": "Deletion could not be completed; a retry is queued automatically."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Deletion could not be completed; a retry is queued automatically."
           }
         }
       }
@@ -6631,11 +6637,11 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
-          "503": {
-            "description": "Market data unavailable."
-          },
           "502": {
             "description": "The brief could not be generated."
+          },
+          "503": {
+            "description": "Market data unavailable."
           }
         }
       }
@@ -6682,11 +6688,11 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
-          "503": {
-            "description": "No headlines available."
-          },
           "502": {
             "description": "The brief could not be generated."
+          },
+          "503": {
+            "description": "No headlines available."
           }
         }
       }
@@ -8389,11 +8395,11 @@
           "409": {
             "description": "Analyst limit reached."
           },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8575,11 +8581,11 @@
           "422": {
             "description": "Invalid body."
           },
-          "500": {
-            "description": "A memory edit could not be saved."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "A memory edit could not be saved."
           }
         }
       },
@@ -8681,11 +8687,11 @@
           "422": {
             "description": "Invalid request"
           },
-          "502": {
-            "description": "The build failed; error carries the reason"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The build failed; error carries the reason"
           }
         }
       }
@@ -8798,11 +8804,11 @@
           "422": {
             "description": "Invalid request"
           },
-          "502": {
-            "description": "The AI request failed."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The AI request failed."
           }
         }
       }
@@ -9013,11 +9019,11 @@
           "422": {
             "description": "Invalid query."
           },
-          "500": {
-            "description": "Could not load the portfolio."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not load the portfolio."
           }
         }
       }
@@ -9084,11 +9090,11 @@
           "422": {
             "description": "Invalid symbol."
           },
-          "500": {
-            "description": "Could not run the check."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not run the check."
           }
         }
       }
@@ -9268,11 +9274,11 @@
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
           },
-          "502": {
-            "description": "candles_unavailable (retryable)."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "candles_unavailable (retryable)."
           }
         }
       }
@@ -9305,11 +9311,11 @@
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
           },
-          "502": {
-            "description": "quote_unavailable (retryable)."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "quote_unavailable (retryable)."
           }
         }
       }
@@ -9454,11 +9460,11 @@
           "422": {
             "description": "Invalid request."
           },
-          "500": {
-            "description": "Could not save."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not save."
           }
         }
       }
@@ -11295,14 +11301,14 @@
           "401": {
             "description": "Not authenticated."
           },
+          "404": {
+            "description": "No such fund."
+          },
           "409": {
             "description": "Per-user limit (200 entries) reached."
           },
           "422": {
             "description": "Invalid input."
-          },
-          "404": {
-            "description": "No such fund."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -11389,11 +11395,11 @@
           "400": {
             "description": "invalid_ticker."
           },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          },
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "sip_history_unavailable."
@@ -11630,11 +11636,11 @@
           "422": {
             "description": "Invalid input."
           },
-          "503": {
-            "description": "This deployment has no SETTINGS_ENC_KEY set, so keys cannot be stored."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "This deployment has no SETTINGS_ENC_KEY set, so keys cannot be stored."
           }
         }
       },
@@ -12362,11 +12368,11 @@
           "403": {
             "description": "Not an admin"
           },
-          "503": {
-            "description": "Figures or controls unavailable"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Figures or controls unavailable"
           }
         },
         "security": [
@@ -12395,11 +12401,11 @@
           "422": {
             "description": "Invalid cost controls"
           },
-          "503": {
-            "description": "Figures or controls unavailable"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Figures or controls unavailable"
           }
         },
         "security": [
@@ -12434,11 +12440,11 @@
           "401": {
             "description": "Not authenticated"
           },
-          "503": {
-            "description": "Figures or controls unavailable"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Figures or controls unavailable"
           }
         },
         "security": [
@@ -12579,11 +12585,11 @@
           "400": {
             "description": "The link is not valid."
           },
-          "500": {
-            "description": "Could not save; try again."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not save; try again."
           }
         }
       }
@@ -12730,11 +12736,11 @@
           "422": {
             "description": "Invalid body."
           },
-          "503": {
-            "description": "Email sending is not configured."
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Email sending is not configured."
           }
         }
       }
@@ -12942,11 +12948,11 @@
           "404": {
             "description": "Self-hosted install"
           },
-          "503": {
-            "description": "Figures unavailable"
-          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Figures unavailable"
           }
         },
         "security": [

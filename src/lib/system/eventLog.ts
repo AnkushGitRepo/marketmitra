@@ -7,6 +7,7 @@
 
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { withTimeout } from './timeout';
 
 export type EventLevel = 'info' | 'warn' | 'error';
 
@@ -32,6 +33,57 @@ interface SystemEventDoc {
 }
 
 export const RETENTION_DAYS = 30;
+const MAX_MESSAGE_CHARS = 1000;
+const MAX_META_CHARS = 4000;
+const MAX_META_ITEMS = 5;
+const MAX_META_STRING_CHARS = 200;
+const MAX_META_DEPTH = 4;
+/** An awaited run record must not hold a cron past its function limit. */
+const WRITE_TIMEOUT_MS = 5000;
+
+/** One bounded line: messages can carry provider error text, which must not look like further log entries (#733). */
+function cleanMessage(message: string): string {
+  return message.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').slice(0, MAX_MESSAGE_CHARS);
+}
+
+function fits(value: unknown): boolean {
+  try {
+    return JSON.stringify(value).length <= MAX_META_CHARS;
+  } catch {
+    return false;
+  }
+}
+
+/** A copy with long strings and lists cut short; a cut list leaves `<key>Count` beside it. The depth limit also ends cycles. */
+function trimValue(value: unknown, depth: number): unknown {
+  if (typeof value === 'string') return value.slice(0, MAX_META_STRING_CHARS);
+  const isList = Array.isArray(value);
+  if (!isList && (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype)) return value;
+  if (depth >= MAX_META_DEPTH) return '[trimmed]';
+  if (isList) return value.slice(0, MAX_META_ITEMS).map((item) => trimValue(item, depth + 1));
+  return trimRecord(value as Record<string, unknown>, depth + 1);
+}
+
+function trimRecord(record: Record<string, unknown>, depth: number): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record).flatMap(([key, value]) => {
+      const entry: [string, unknown] = [key, trimValue(value, depth)];
+      return Array.isArray(value) && value.length > MAX_META_ITEMS ? [entry, [`${key}Count`, value.length]] : [entry];
+    })
+  );
+}
+
+/** Keeps as much of an oversized meta as fits, the counts first: a run record must not lose its figures to a long error list. */
+function boundMeta(meta: Record<string, unknown>): Record<string, unknown> {
+  if (fits(meta)) return meta;
+  const trimmed = { ...trimRecord(meta, 0), truncated: true };
+  if (fits(trimmed)) return trimmed;
+  const scalars = {
+    ...Object.fromEntries(Object.entries(trimmed).filter(([, v]) => typeof v === 'number' || typeof v === 'boolean')),
+    truncated: true,
+  };
+  return fits(scalars) ? scalars : { truncated: true };
+}
 
 function toEvent(doc: SystemEventDoc): SystemEvent {
   return {
@@ -85,10 +137,19 @@ export interface LogEventInput {
  * an API route). Swallows and drops rather than throwing. */
 export async function logEvent(input: LogEventInput): Promise<void> {
   try {
-    const col = await collection();
-    await col.insertOne({ _id: new ObjectId(), ts: new Date(), ...input });
-  } catch {
-    /* best-effort only */
+    const doc = {
+      _id: new ObjectId(),
+      ts: new Date(),
+      ...input,
+      message: cleanMessage(input.message),
+      ...(input.meta ? { meta: boundMeta(input.meta) } : {}),
+    };
+    await withTimeout(
+      collection().then((col) => col.insertOne(doc)),
+      WRITE_TIMEOUT_MS
+    );
+  } catch (err) {
+    console.error(`[eventLog] lost an event from ${input.source}`, err instanceof Error ? err.message : 'unknown error');
   }
 }
 

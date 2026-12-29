@@ -28,6 +28,11 @@ export async function GET(request: Request) {
   const beforeParam = url.searchParams.get('before');
   const before = beforeParam && !Number.isNaN(Date.parse(beforeParam)) ? new Date(beforeParam) : undefined;
 
-  const events = await listEvents({ level, source, limit, before });
-  return NextResponse.json({ success: true, data: events });
+  try {
+    const events = await listEvents({ level, source, limit, before });
+    return NextResponse.json({ success: true, data: events });
+  } catch (err) {
+    console.error('[logs] could not read the event log', err instanceof Error ? err.message : 'unknown error');
+    return NextResponse.json({ success: false, data: null, error: 'Could not read the event log. Try again.' }, { status: 503 });
+  }
 }

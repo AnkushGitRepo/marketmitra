@@ -92,7 +92,7 @@ describe('POST /api/system/revalidate: clearing', () => {
     expect(revalidateTag).toHaveBeenCalledWith('fundamentals:TCS', { expire: 0 });
     expect(await res.json()).toMatchObject({ success: true, data: { cleared: ['fundamentals:TCS'] } });
     expect(logEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ level: 'info', source: 'system:revalidate', meta: { tags: ['fundamentals:TCS'], by: 'admin' } })
+      expect.objectContaining({ level: 'info', source: 'system:revalidate', meta: { tags: ['fundamentals:TCS'], by: 'admin-1' } })
     );
   });
 

@@ -432,6 +432,13 @@
   color: var(--color-danger-text);
 }
 
+.unavailableNote {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-faint);
+  line-height: 1.65;
+}
+
 .badge_degraded {
   color: var(--color-amber-text);
   background: var(--color-amber-bg);

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { evaluateAlerts, isNseSession } = vi.hoisted(() => ({
+const { evaluateAlerts, isNseSession, logEvent } = vi.hoisted(() => ({
+  logEvent: vi.fn(async () => undefined),
   evaluateAlerts: vi.fn(),
   isNseSession: vi.fn(),
 }));
 vi.mock('@/lib/alerts/evaluate', () => ({ evaluateAlerts }));
 vi.mock('@/lib/alerts/marketHours', () => ({ isNseSession }));
-vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => undefined) }));
+vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
 
 import { GET } from './route';
 
@@ -80,5 +81,25 @@ describe('cron trading-hours gate', () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body).toMatchObject({ success: false, error: 'mongo down' });
+  });
+});
+
+describe('cron run record (#733)', () => {
+  it('waits for the event write before answering, on success and on failure', async () => {
+    vi.stubEnv('CRON_SECRET', 's3cret');
+    let written = 0;
+    const slow = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      written += 1;
+      return undefined;
+    };
+    const auth = { authorization: 'Bearer s3cret' };
+    logEvent.mockImplementationOnce(slow);
+    await call('http://localhost/api/cron/evaluate-alerts?force=1', auth);
+    expect(written).toBe(1);
+    logEvent.mockImplementationOnce(slow);
+    evaluateAlerts.mockRejectedValueOnce(new Error('boom'));
+    await call('http://localhost/api/cron/evaluate-alerts?force=1', auth);
+    expect(written).toBe(2);
   });
 });

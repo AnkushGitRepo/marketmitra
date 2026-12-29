@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | #685 screener ingest PR on top of `c1cb4a8` (#878). Open issues: **38**. Open pull requests: Dependabot `#872` (minor and patch) and `#873` (MongoDB driver 8, a major version: read its breaking changes first) |
-| Production app | `0c8ab90` (v0.7.0) at the last deploy. **Code PRs `#865`–`#870`, `#874`–`#878` and the `#685` screener PR await deploy; the data service needs one too (`#869`, `#685`)** |
-| Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); redeploy needed on go-ahead for `#869` Python fix |
+| `main` | `2a1f3e9` (#879). Open issues: **38**. Open pull requests: Dependabot `#872` (minor and patch) and `#873` (MongoDB driver 8, a major version: read its breaking changes first) |
+| Production app | `2a1f3e9` (v0.7.0), deployed 2026-12-29. Nothing on `main` awaits deploy |
+| Data service | Cloud Run `marketmitra-fundamentals-00016-9ct`, deployed 2026-12-29 (rollback `00015-25w`) |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed (merged on `main`):** `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` OpenAPI tags + test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in `curl` commands), `#867` (`1ef6389`, `#726` partial — confirmation dialog before real `DELETE`/AI requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — Decision 2 newline/whitespace collapse in Python & TS), and `#870` (`d447565`, `#703` partial — `cron/index-corpus` `newsLimit` clamped to `1..500`). Also `#874` (`#679`: holding side effects in `after()`, stale-lots note), `#875` (`#753`: memory and chat data integrity) and `#876` (`#748`: Analyst desk integrity). Then `#877` (`#715`: outages no longer shown as empty data), `#878` (`#744`: research abort, safer exports, 503s) and the `#685` PR (screener ingest validation and batching).
+**Last deploy (2026-12-29):** shipped `#874`–`#879` and, for the data service, the Python side of `#869`. Details in the session log.
 
 ### Do next
 

@@ -42,14 +42,14 @@ async function handle(request: Request) {
   try {
     const result = await indexCorpus({ newsLimit });
     const ms = Date.now() - started;
-    void logEvent({ level: 'info', source: SOURCE, message: 'Corpus index run completed', durationMs: ms, meta: { ...result } });
+    await logEvent({ level: 'info', source: SOURCE, message: 'Corpus index run completed', durationMs: ms, meta: { ...result } });
     return NextResponse.json({
       success: true,
       data: { ...result, ms },
     });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'indexing failed';
-    void logEvent({
+    await logEvent({
       level: 'error',
       source: SOURCE,
       message: `Corpus index run failed: ${errorMessage}`,

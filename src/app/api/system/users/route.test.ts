@@ -5,6 +5,8 @@ const getCurrentUserId = vi.fn();
 const isAdminUser = vi.fn();
 const isHosted = vi.fn();
 const loadUserReport = vi.fn();
+const logEvent = vi.fn();
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: (e: unknown) => logEvent(e) }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: (o: unknown) => getCurrentUserId(o) }));
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: (id: string) => isAdminUser(id) }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => isHosted() }));
@@ -67,6 +69,13 @@ describe('/api/system/users', () => {
     const text = await res.text();
     expect(text).toContain('u1@example.com');
     expect(text).toContain(`'=cmd()`);
+  });
+
+  it('records who exported the people table, and not for an ordinary view (#733)', async () => {
+    await get();
+    expect(logEvent).not.toHaveBeenCalled();
+    await get('?format=csv');
+    expect(logEvent).toHaveBeenCalledWith({ level: 'info', source: 'system:users', message: 'Exported the people table as CSV', meta: { by: 'user_1', rows: 2 } });
   });
 
   it('answers a failure plainly, without internals', async () => {

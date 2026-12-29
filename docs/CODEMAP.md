@@ -124,7 +124,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `security/` | `cronAuth`, `csrf`, `internalOrigin` (where the server calls its own API), `outbound` (SSRF defence), `safeHref`, `secrets`, `hostGuard` (self-host Host allow list, ADR 0117, #764), `listedSymbol` (404 for unknown symbols, #775), `reencrypt` (key rotation, ADR 0118, #765). |
 | `account/` | Account lifecycle (ADR 0097; `pausedGate.ts` refuses writes and AI routes for a paused account with 423, ADR 0120, #771): `lifecycle` (pure states, 30-day date, request schema), `userDataRegistry` (per-user collections and their export disposition, ADR 0123), `erasure` (the erase), `service` (what each action does, in order), `lifecycleStore` (`accountLifecycle`), `deps` (Mongo, Clerk, event log). Browser side: `components/account` (`accountRequest` call and messages, `useAccountActions` with Clerk reverification, ADR 0121). |
 | `cache/` | `dataCache`: cache tags for every data-service fetch, and the validated `symbol` / `tag` request for clearing them (ADR 0096). |
-| `system/` | `eventLog`, `health`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
+| `system/` | `eventLog`, `health`, `timeout`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
 
 ## `src/components/`
 

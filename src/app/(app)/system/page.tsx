@@ -16,13 +16,14 @@ export default async function SystemPage() {
   const status = await getSystemStatus();
 
   let events: Awaited<ReturnType<typeof listEvents>> = [];
+  let logsUnavailable = false;
   try {
     events = await listEvents({ limit: 50 });
-  } catch {
-    // Mongo unreachable — render the shell with an empty log rather than 500.
-    // The status cards above already surface a "down" MongoDB component in
-    // this case, so the empty log here isn't a silent failure.
+  } catch (err) {
+    // Render the shell rather than 500, and let the log table say it could not be read.
+    console.error('[system] could not read the event log', err instanceof Error ? err.message : 'unknown error');
+    logsUnavailable = true;
   }
 
-  return <SystemPageClient initialStatus={status} initialEvents={events} canViewLogs />;
+  return <SystemPageClient initialStatus={status} initialEvents={events} initialLogsUnavailable={logsUnavailable} canViewLogs />;
 }
