@@ -169,10 +169,10 @@ def _guard(authorization: str | None) -> None:
     require_bearer(authorization, _settings.mf_ingest_token, name="mf_ingest_token")
 
 
-def ingest_gate(request: Request) -> ORJSONResponse | None:
-    """Pre-body check for /funds/ingest/*: authenticate, then cap the size, using
-    headers only, so a stranger cannot make the service parse a large body or
-    read validation errors. Returns a response to short-circuit, or None.
+async def ingest_gate(request: Request) -> ORJSONResponse | None:
+    """Pre-parse check for /funds/ingest/*: authenticate from the headers, then cap
+    the size, so a stranger cannot make the service read or parse a large body or
+    see validation errors. Returns a response to short-circuit, or None.
     The handlers still call `_guard` (defence in depth)."""
     try:
         _guard(request.headers.get("authorization"))
@@ -182,8 +182,17 @@ def ingest_gate(request: Request) -> ORJSONResponse | None:
         length = int(request.headers.get("content-length") or 0)
     except ValueError:
         length = MAX_INGEST_BODY_BYTES + 1
+    too_large = ORJSONResponse({"detail": "body too large"}, status_code=413)
     if length > MAX_INGEST_BODY_BYTES:
-        return ORJSONResponse({"detail": "body too large"}, status_code=413)
+        return too_large
+    # A chunked request declares no length, so count what actually arrives.
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_INGEST_BODY_BYTES:
+            return too_large
+    # The stream can be read once; this is where Starlette looks to replay it to the handler.
+    request._body = bytes(body)
     return None
 
 
