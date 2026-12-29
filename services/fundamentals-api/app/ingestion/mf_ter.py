@@ -34,6 +34,7 @@ _USER_AGENT = "MarketMitra/2 (+https://github.com/AnkushGitRepo/marketmitra)"
 MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_TER_PERCENT = 4.0  # real figures reach ~3.96 (small AMCs, Regular plans); the 20-odd rows above 4 are source errors
 UNMATCHED_SAMPLE = 10
+MAX_NAME_CHARS = 300  # longer is a broken line, and the ingest route refuses the whole file for it
 
 _REGULAR_COL = "Regular Plan - Total TER (%)"
 _DIRECT_COL = "Direct Plan - Total TER (%)"
@@ -85,7 +86,7 @@ def parse_ter_csv(text: str) -> tuple[list[TerRow], dict[str, int]]:
     skipped = 0
     for record in reader:
         name = (record.get(_NAME_COL) or "").strip()
-        if not name:
+        if not name or len(name) > MAX_NAME_CHARS:
             skipped += 1
             continue
         parsed.append(TerRow(name, _percent(record.get(_REGULAR_COL)), _percent(record.get(_DIRECT_COL))))

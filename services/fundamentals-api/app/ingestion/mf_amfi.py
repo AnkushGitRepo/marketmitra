@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 import httpx
@@ -25,6 +25,9 @@ logger = logging.getLogger("fundamentals.mf_amfi")
 
 NAVALL_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
 _USER_AGENT = "MarketMitra/2 (+https://github.com/AnkushGitRepo/marketmitra)"
+
+MAX_NAV = 10**10  # mf_nav.nav is Numeric(18,6); anything larger is a data error
+_MAX_SCHEME_CODE = 2_147_483_647  # scheme_code is a Postgres integer
 
 _SCHEME_TYPES = {"open": "open_ended", "close": "close_ended", "interval": "interval"}
 _HEADER_RE = re.compile(r"^(Open|Close|Interval)\b[^(]*\((.*)\)\s*\**\s*$", re.IGNORECASE)
@@ -136,7 +139,30 @@ def _parse_nav(raw: str) -> Decimal | None:
         value = Decimal(raw.strip())
     except InvalidOperation:
         return None  # "N.A." and blanks
-    return value if value > 0 else None
+    return value if value.is_finite() and 0 < value <= MAX_NAV else None
+
+
+def is_future(day: date) -> bool:
+    """Later than tomorrow is a corrupt line, not news; the ingest route refuses it."""
+    return day > datetime.now(tz=UTC).date() + timedelta(days=1)
+
+
+def _nav_and_date(raw_nav: str, raw_date: str) -> tuple[Decimal | None, date | None]:
+    """A figure that cannot be stored goes with its date, so the stored pair is left as it was."""
+    nav, day = _parse_nav(raw_nav), _parse_date(raw_date)
+    unusable = nav is None and _is_number(raw_nav)
+    if unusable or (day is not None and is_future(day)):
+        logger.warning("NAVAll: dropped nav=%r date=%r", raw_nav[:40], raw_date[:40])
+        return None, None
+    return nav, day
+
+
+def _is_number(raw: str) -> bool:
+    try:
+        Decimal(raw.strip())
+    except InvalidOperation:
+        return False
+    return True
 
 
 def _parse_date(raw: str) -> date | None:
@@ -170,7 +196,7 @@ def parse_navall(text: str) -> list[SchemeRow]:
             if len(fields) == 1 and not fields[0][:1].isdigit():
                 fund_house = fields[0]
             continue
-        if not fields[0].isdigit():
+        if not fields[0].isdigit() or int(fields[0]) > _MAX_SCHEME_CODE:
             continue
         if len(fields) >= 8:
             isin_a, isin_b, name, plan_col, option_col, nav, nav_date = fields[1:8]
@@ -178,6 +204,7 @@ def parse_navall(text: str) -> list[SchemeRow]:
             isin_a, isin_b, name, nav, nav_date = fields[1:6]
             plan_col = option_col = ""
         base_name = _derive_base_name(name)
+        nav_value, nav_day = _nav_and_date(nav, nav_date)
         tail = _name_tail(name, base_name)
         rows.append(
             SchemeRow(
@@ -192,8 +219,8 @@ def parse_navall(text: str) -> list[SchemeRow]:
                 option=_option(option_col, tail),
                 isin_growth=_clean_isin(isin_a),
                 isin_reinvest=_clean_isin(isin_b),
-                nav=_parse_nav(nav),
-                nav_date=_parse_date(nav_date),
+                nav=nav_value,
+                nav_date=nav_day,
             )
         )
     return rows

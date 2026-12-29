@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import MfFactsheetORM, MfMetricsORM, MfNavORM, MfSchemeORM
+from app.ingestion.mf_amfi import MAX_NAV
 from app.ingestion.mf_ter import SOURCE_LABEL, SchemeRef, TerRow, match_ter
 from app.security import log_safe
 from app.services.mf_metrics import compute_metrics
@@ -23,7 +24,6 @@ logger = logging.getLogger("fundamentals.mf_ingest")
 
 CHUNK = 1000
 MIN_TER_ROWS = 500  # the real file has ~2,200; a far smaller one is a bad download, not a TER change
-MAX_NAV = 1e10  # Numeric(18,6) headroom; larger is a data error
 MAX_SWEEP_SHARE = 0.2  # a daily run that would deactivate more than this share of active schemes is refused
 MIN_ACTIVE_FOR_SWEEP_GUARD = 100  # below this the catalogue is still being seeded, so a big sweep is normal
 ACTIVE_WINDOW_DAYS = 10  # a scheme whose last NAV is older than this vs the newest NAV is dormant

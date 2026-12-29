@@ -7,14 +7,18 @@ response lists newest-first, ``{"date": "17-11-2026", "nav": "107.361"}``.
 from __future__ import annotations
 
 import logging
+import math
 from datetime import date, datetime
 
 import httpx
+
+from app.ingestion.mf_amfi import MAX_NAV, is_future
 
 logger = logging.getLogger("fundamentals.mf_mfapi")
 
 MFAPI_URL = "https://api.mfapi.in/mf/{code}"
 _USER_AGENT = "MarketMitra/2 (+https://github.com/AnkushGitRepo/marketmitra)"
+MAX_POINTS = 20_000  # what one POST /funds/ingest/nav accepts, about 80 years of trading days
 
 
 def parse_history(payload: object) -> list[tuple[date, float]]:
@@ -29,9 +33,9 @@ def parse_history(payload: object) -> list[tuple[date, float]]:
             nav = float(item["nav"])
         except (KeyError, TypeError, ValueError):
             continue
-        if nav > 0:
+        if math.isfinite(nav) and 0 < nav <= MAX_NAV and not is_future(when):
             points[when] = nav
-    return sorted(points.items())
+    return sorted(points.items())[-MAX_POINTS:]
 
 
 async def fetch_history(code: int, client: httpx.AsyncClient) -> list[tuple[date, float]] | None:
