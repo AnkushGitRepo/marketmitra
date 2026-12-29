@@ -89,6 +89,9 @@ export function buildYearFigures(input: StatementInput): YearFigures[] {
   }));
 }
 
+/** True when equity is known and is zero or negative, so a ratio over it has no meaning. A missing figure is not. */
+export const hasNoNetWorth = (y: Pick<YearFigures, 'equity'>): boolean => y.equity !== null && y.equity <= 0;
+
 /** Borrowings over equity, or null when either is missing or equity is not positive. */
 export const debtToEquity = (y: Pick<YearFigures, 'borrowings' | 'equity'>): number | null =>
   y.borrowings === null || y.equity === null || y.equity <= 0 ? null : y.borrowings / y.equity;

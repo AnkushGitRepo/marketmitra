@@ -2,8 +2,8 @@
 // the register starts from what the numbers show and not from impressions. Each is a plain sentence with its threshold.
 
 import type { AnnouncementOut } from '@/lib/dashboard/fundamentalsApi';
-import { formatNumber } from '../formatters';
-import { debtToEquity, interestCover, isEmptyYear, netDebt, type YearFigures } from './statements';
+import { formatCrore, formatNumber } from '../formatters';
+import { debtToEquity, hasNoNetWorth, interestCover, isEmptyYear, netDebt, type YearFigures } from './statements';
 
 const HIGH_DEBT_TO_EQUITY = 1;
 const LOW_INTEREST_COVER = 3;
@@ -12,6 +12,13 @@ const HIGH_NET_DEBT_TO_PROFIT = 3;
 const FII_SELLING_POINTS = 1;
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
+
+/** Its own seed, as debt to equity cannot be worked out, whatever the borrowings are. */
+function netWorthSeed(y: YearFigures): string {
+  const state = y.equity === 0 ? 'zero' : 'negative';
+  const amount = y.equity === 0 ? '' : `, at ${formatCrore(y.equity)}`;
+  return `Net worth (equity capital plus reserves) is ${state} in ${y.label}${amount}, so debt to equity has no meaning.`;
+}
 
 export interface RiskSeedInput {
   readonly years: readonly YearFigures[];
@@ -28,6 +35,7 @@ export function riskSeeds({ years, pledge, fiiChange, announcements }: RiskSeedI
   const seeds: string[] = [];
 
   if (latest) {
+    if (hasNoNetWorth(latest)) seeds.push(netWorthSeed(latest));
     const dte = debtToEquity(latest);
     if (dte !== null && dte > HIGH_DEBT_TO_EQUITY) seeds.push(`Debt to equity is ${formatNumber(dte, 2)}x in ${latest.label}, above ${HIGH_DEBT_TO_EQUITY}x.`);
     const cover = interestCover(latest);
