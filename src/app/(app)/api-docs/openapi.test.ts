@@ -215,3 +215,44 @@ describe('agent discovery text', () => {
     expect((spec as { info?: { description?: string } }).info?.description).toContain('personal access token');
   });
 });
+
+describe('structural lint', () => {
+  const operations = Object.entries(spec.paths).flatMap(([path, ops]) =>
+    Object.entries(ops).map(([method, op]) => ({
+      path,
+      method,
+      name: `${method.toUpperCase()} ${path}`,
+      op: op as { operationId?: string; summary?: string; parameters?: Array<{ name: string; in: string; required?: boolean }> },
+    }))
+  );
+
+  it('gives every operation a unique operationId built from its method and path', () => {
+    const wrong = operations.filter(({ method, path, op }) => op.operationId !== operationIdFor(method, path)).map((o) => o.name);
+    expect(wrong, `missing or unexpected operationId: ${wrong.join(', ')}`).toEqual([]);
+    expect(new Set(operations.map((o) => o.op.operationId)).size).toBe(operations.length);
+  });
+
+  it('gives every operation a summary', () => {
+    expect(operations.filter((o) => !o.op.summary).map((o) => o.name)).toEqual([]);
+  });
+
+  it('declares exactly the path parameters the path names, all required', () => {
+    const wrong = operations
+      .filter(({ path, op }) => {
+        const named = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]).sort();
+        const declared = (op.parameters ?? []).filter((p) => p.in === 'path');
+        return declared.some((p) => p.required !== true) || declared.map((p) => p.name).sort().join() !== named.join();
+      })
+      .map((o) => o.name);
+    expect(wrong, `path parameters out of step: ${wrong.join(', ')}`).toEqual([]);
+  });
+});
+
+/** `GET /api/funds/{code}/nav` -> `getFundsByCodeNav` */
+function operationIdFor(method: string, path: string): string {
+  const words = path
+    .replace(/^\/api\//, '')
+    .split('/')
+    .flatMap((part) => (part.startsWith('{') ? ['by', part.slice(1, -1)] : part.split(/[^A-Za-z0-9]+/)));
+  return method + words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+}

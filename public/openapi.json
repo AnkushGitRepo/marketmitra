@@ -149,6 +149,7 @@
   "paths": {
     "/api/search": {
       "get": {
+        "operationId": "getSearch",
         "tags": [
           "Market data"
         ],
@@ -204,6 +205,7 @@
     },
     "/api/search/universe": {
       "get": {
+        "operationId": "getSearchUniverse",
         "tags": [
           "Market data"
         ],
@@ -246,6 +248,7 @@
     },
     "/api/stock/{ticker}": {
       "get": {
+        "operationId": "getStockByTicker",
         "tags": [
           "Market data"
         ],
@@ -291,6 +294,7 @@
     },
     "/api/news": {
       "get": {
+        "operationId": "getNews",
         "tags": [
           "Market data"
         ],
@@ -364,6 +368,7 @@
     },
     "/api/screener": {
       "get": {
+        "operationId": "getScreener",
         "tags": [
           "Market data"
         ],
@@ -640,6 +645,7 @@
     },
     "/api/screener/sip": {
       "get": {
+        "operationId": "getScreenerSip",
         "tags": [
           "Market data"
         ],
@@ -847,6 +853,7 @@
     },
     "/api/holdings": {
       "get": {
+        "operationId": "getHoldings",
         "tags": [
           "Portfolio"
         ],
@@ -882,6 +889,7 @@
         }
       },
       "post": {
+        "operationId": "postHoldings",
         "tags": [
           "Portfolio"
         ],
@@ -950,6 +958,7 @@
     },
     "/api/holdings/{id}": {
       "patch": {
+        "operationId": "patchHoldingsById",
         "tags": [
           "Portfolio"
         ],
@@ -1052,6 +1061,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteHoldingsById",
         "tags": [
           "Portfolio"
         ],
@@ -1114,6 +1124,7 @@
     },
     "/api/notes": {
       "get": {
+        "operationId": "getNotes",
         "tags": [
           "Portfolio"
         ],
@@ -1150,6 +1161,7 @@
         }
       },
       "post": {
+        "operationId": "postNotes",
         "tags": [
           "Portfolio"
         ],
@@ -1230,6 +1242,7 @@
     },
     "/api/notes/{id}": {
       "patch": {
+        "operationId": "patchNotesById",
         "tags": [
           "Portfolio"
         ],
@@ -1291,6 +1304,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteNotesById",
         "tags": [
           "Portfolio"
         ],
@@ -1328,6 +1342,7 @@
     },
     "/api/alerts": {
       "get": {
+        "operationId": "getAlerts",
         "tags": [
           "Alerts"
         ],
@@ -1353,6 +1368,7 @@
         }
       },
       "post": {
+        "operationId": "postAlerts",
         "tags": [
           "Alerts"
         ],
@@ -1404,6 +1420,7 @@
     },
     "/api/alerts/{id}": {
       "patch": {
+        "operationId": "patchAlertsById",
         "tags": [
           "Alerts"
         ],
@@ -1455,6 +1472,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteAlertsById",
         "tags": [
           "Alerts"
         ],
@@ -1492,6 +1510,7 @@
     },
     "/api/mitra-activity": {
       "get": {
+        "operationId": "getMitraActivity",
         "tags": [
           "Alerts"
         ],
@@ -1571,6 +1590,7 @@
     },
     "/api/notifications": {
       "get": {
+        "operationId": "getNotifications",
         "tags": [
           "Notifications"
         ],
@@ -1598,6 +1618,7 @@
     },
     "/api/notifications/read": {
       "post": {
+        "operationId": "postNotificationsRead",
         "tags": [
           "Notifications"
         ],
@@ -1644,6 +1665,7 @@
     },
     "/api/settings/ai": {
       "get": {
+        "operationId": "getSettingsAi",
         "tags": [
           "Settings"
         ],
@@ -1667,6 +1689,7 @@
         }
       },
       "put": {
+        "operationId": "putSettingsAi",
         "tags": [
           "Settings"
         ],
@@ -1739,6 +1762,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteSettingsAi",
         "tags": [
           "Settings"
         ],
@@ -1763,6 +1787,7 @@
     },
     "/api/insights/stock": {
       "post": {
+        "operationId": "postInsightsStock",
         "tags": [
           "AI"
         ],
@@ -1818,6 +1843,7 @@
     },
     "/api/insights/portfolio": {
       "post": {
+        "operationId": "postInsightsPortfolio",
         "tags": [
           "AI"
         ],
@@ -1865,6 +1891,7 @@
     },
     "/api/insights/ipo": {
       "post": {
+        "operationId": "postInsightsIpo",
         "tags": [
           "AI"
         ],
@@ -1920,6 +1947,7 @@
     },
     "/api/research": {
       "post": {
+        "operationId": "postResearch",
         "tags": [
           "AI"
         ],
@@ -2009,6 +2037,7 @@
     },
     "/api/research/report": {
       "post": {
+        "operationId": "postResearchReport",
         "tags": [
           "AI"
         ],
@@ -2078,6 +2107,7 @@
     },
     "/api/research/sector-report": {
       "post": {
+        "operationId": "postResearchSectorReport",
         "tags": [
           "AI"
         ],
@@ -2149,6 +2179,7 @@
     },
     "/api/research/portfolio-report": {
       "post": {
+        "operationId": "postResearchPortfolioReport",
         "tags": [
           "AI"
         ],
@@ -2190,6 +2221,7 @@
     },
     "/api/research/compare-report": {
       "post": {
+        "operationId": "postResearchCompareReport",
         "tags": [
           "AI"
         ],
@@ -2267,6 +2299,7 @@
     },
     "/api/research/themes": {
       "get": {
+        "operationId": "getResearchThemes",
         "tags": [
           "Market data"
         ],
@@ -2342,6 +2375,7 @@
     },
     "/api/ai/chat": {
       "post": {
+        "operationId": "postAiChat",
         "tags": [
           "AI"
         ],
@@ -2418,6 +2452,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteAiChat",
         "tags": [
           "AI"
         ],
@@ -2440,6 +2475,7 @@
     },
     "/api/mcp": {
       "get": {
+        "operationId": "getMcp",
         "tags": [
           "Market data"
         ],
@@ -2456,6 +2492,7 @@
         }
       },
       "post": {
+        "operationId": "postMcp",
         "tags": [
           "Market data"
         ],
@@ -2490,6 +2527,7 @@
     },
     "/api/cron/status-check": {
       "get": {
+        "operationId": "getCronStatusCheck",
         "tags": [
           "System"
         ],
@@ -2513,6 +2551,7 @@
         }
       },
       "post": {
+        "operationId": "postCronStatusCheck",
         "tags": [
           "System"
         ],
@@ -2538,6 +2577,7 @@
     },
     "/api/cron/evaluate-alerts": {
       "get": {
+        "operationId": "getCronEvaluateAlerts",
         "tags": [
           "System"
         ],
@@ -2575,6 +2615,7 @@
         }
       },
       "post": {
+        "operationId": "postCronEvaluateAlerts",
         "tags": [
           "System"
         ],
@@ -2614,6 +2655,7 @@
     },
     "/api/cron/index-corpus": {
       "get": {
+        "operationId": "getCronIndexCorpus",
         "tags": [
           "System"
         ],
@@ -2661,6 +2703,7 @@
         }
       },
       "post": {
+        "operationId": "postCronIndexCorpus",
         "tags": [
           "System"
         ],
@@ -2710,6 +2753,7 @@
     },
     "/api/portfolio-import/extract": {
       "post": {
+        "operationId": "postPortfolioImportExtract",
         "tags": [
           "AI"
         ],
@@ -2760,6 +2804,7 @@
     },
     "/api/portfolio-import/confirm": {
       "post": {
+        "operationId": "postPortfolioImportConfirm",
         "tags": [
           "Portfolio"
         ],
@@ -2842,6 +2887,7 @@
     },
     "/api/watchlists": {
       "get": {
+        "operationId": "getWatchlists",
         "tags": [
           "Watchlists"
         ],
@@ -2903,6 +2949,7 @@
         }
       },
       "post": {
+        "operationId": "postWatchlists",
         "tags": [
           "Watchlists"
         ],
@@ -2956,6 +3003,7 @@
     },
     "/api/watchlists/{id}": {
       "patch": {
+        "operationId": "patchWatchlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -3014,6 +3062,7 @@
         "description": "The name `Holdings` (any casing) is reserved for the list derived from the portfolio and returns 422."
       },
       "delete": {
+        "operationId": "deleteWatchlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -3051,6 +3100,7 @@
     },
     "/api/watchlists/{id}/symbols": {
       "post": {
+        "operationId": "postWatchlistsByIdSymbols",
         "tags": [
           "Watchlists"
         ],
@@ -3146,6 +3196,7 @@
     },
     "/api/watchlists/{id}/symbols/{symbol}": {
       "delete": {
+        "operationId": "deleteWatchlistsByIdSymbolsBySymbol",
         "tags": [
           "Watchlists"
         ],
@@ -3223,6 +3274,7 @@
     },
     "/api/settings/notifications": {
       "get": {
+        "operationId": "getSettingsNotifications",
         "tags": [
           "Settings"
         ],
@@ -3312,6 +3364,7 @@
         }
       },
       "put": {
+        "operationId": "putSettingsNotifications",
         "tags": [
           "Settings"
         ],
@@ -3436,6 +3489,7 @@
     },
     "/api/settings/notifications/test": {
       "post": {
+        "operationId": "postSettingsNotificationsTest",
         "tags": [
           "Settings"
         ],
@@ -3492,6 +3546,7 @@
     },
     "/api/settings/guardrails": {
       "get": {
+        "operationId": "getSettingsGuardrails",
         "tags": [
           "Settings"
         ],
@@ -3530,6 +3585,7 @@
         }
       },
       "put": {
+        "operationId": "putSettingsGuardrails",
         "tags": [
           "Settings"
         ],
@@ -3588,6 +3644,7 @@
     },
     "/api/status": {
       "get": {
+        "operationId": "getStatus",
         "tags": [
           "System"
         ],
@@ -3606,6 +3663,7 @@
     },
     "/api/system/logs": {
       "get": {
+        "operationId": "getSystemLogs",
         "tags": [
           "System"
         ],
@@ -3677,6 +3735,7 @@
     },
     "/api/cron/refresh-screener-quotes": {
       "get": {
+        "operationId": "getCronRefreshScreenerQuotes",
         "tags": [
           "System"
         ],
@@ -3703,6 +3762,7 @@
         }
       },
       "post": {
+        "operationId": "postCronRefreshScreenerQuotes",
         "tags": [
           "System"
         ],
@@ -3731,6 +3791,7 @@
     },
     "/api/screener/facets": {
       "get": {
+        "operationId": "getScreenerFacets",
         "tags": [
           "Market data"
         ],
@@ -3773,6 +3834,7 @@
     },
     "/api/screener/export": {
       "get": {
+        "operationId": "getScreenerExport",
         "tags": [
           "Market data"
         ],
@@ -4025,6 +4087,7 @@
     },
     "/api/funds": {
       "get": {
+        "operationId": "getFunds",
         "tags": [
           "Market data"
         ],
@@ -4283,6 +4346,7 @@
     },
     "/api/funds/export": {
       "get": {
+        "operationId": "getFundsExport",
         "tags": [
           "Market data"
         ],
@@ -4524,6 +4588,7 @@
     },
     "/api/funds/facets": {
       "get": {
+        "operationId": "getFundsFacets",
         "tags": [
           "Market data"
         ],
@@ -4542,6 +4607,7 @@
     },
     "/api/funds/{code}": {
       "get": {
+        "operationId": "getFundsByCode",
         "tags": [
           "Market data"
         ],
@@ -4582,6 +4648,7 @@
     },
     "/api/funds/{code}/nav": {
       "get": {
+        "operationId": "getFundsByCodeNav",
         "tags": [
           "Market data"
         ],
@@ -4638,6 +4705,7 @@
     },
     "/api/funds/{code}/peers": {
       "get": {
+        "operationId": "getFundsByCodePeers",
         "tags": [
           "Market data"
         ],
@@ -4675,6 +4743,7 @@
     },
     "/api/funds/{code}/xray": {
       "get": {
+        "operationId": "getFundsByCodeXray",
         "tags": [
           "Market data"
         ],
@@ -4722,6 +4791,7 @@
     },
     "/api/funds/compare": {
       "get": {
+        "operationId": "getFundsCompare",
         "tags": [
           "Market data"
         ],
@@ -4760,6 +4830,7 @@
     },
     "/api/advisor/acknowledge": {
       "get": {
+        "operationId": "getAdvisorAcknowledge",
         "tags": [
           "Advisor"
         ],
@@ -4786,6 +4857,7 @@
         }
       },
       "post": {
+        "operationId": "postAdvisorAcknowledge",
         "tags": [
           "Advisor"
         ],
@@ -4814,6 +4886,7 @@
     },
     "/api/advisor/policy": {
       "get": {
+        "operationId": "getAdvisorPolicy",
         "tags": [
           "Advisor"
         ],
@@ -4849,6 +4922,7 @@
         }
       },
       "put": {
+        "operationId": "putAdvisorPolicy",
         "tags": [
           "Advisor"
         ],
@@ -4889,6 +4963,7 @@
     },
     "/api/advisor/plan": {
       "get": {
+        "operationId": "getAdvisorPlan",
         "tags": [
           "Advisor"
         ],
@@ -4926,6 +5001,7 @@
     },
     "/api/advisor/screen": {
       "get": {
+        "operationId": "getAdvisorScreen",
         "tags": [
           "Advisor"
         ],
@@ -4974,6 +5050,7 @@
     },
     "/api/advisor/memo": {
       "get": {
+        "operationId": "getAdvisorMemo",
         "tags": [
           "Advisor"
         ],
@@ -5016,6 +5093,7 @@
         }
       },
       "post": {
+        "operationId": "postAdvisorMemo",
         "tags": [
           "Advisor"
         ],
@@ -5091,6 +5169,7 @@
     },
     "/api/advisor/journal": {
       "get": {
+        "operationId": "getAdvisorJournal",
         "tags": [
           "Advisor"
         ],
@@ -5120,6 +5199,7 @@
         }
       },
       "post": {
+        "operationId": "postAdvisorJournal",
         "tags": [
           "Advisor"
         ],
@@ -5182,6 +5262,7 @@
     },
     "/api/advisor/journal/{id}": {
       "patch": {
+        "operationId": "patchAdvisorJournalById",
         "tags": [
           "Advisor"
         ],
@@ -5255,6 +5336,7 @@
     },
     "/api/advisor/review": {
       "post": {
+        "operationId": "postAdvisorReview",
         "tags": [
           "Advisor"
         ],
@@ -5286,6 +5368,7 @@
     },
     "/api/cron/advisor-review": {
       "get": {
+        "operationId": "getCronAdvisorReview",
         "tags": [
           "Cron"
         ],
@@ -5309,6 +5392,7 @@
         }
       },
       "post": {
+        "operationId": "postCronAdvisorReview",
         "tags": [
           "Cron"
         ],
@@ -5334,6 +5418,7 @@
     },
     "/api/advisor/performance": {
       "get": {
+        "operationId": "getAdvisorPerformance",
         "tags": [
           "Advisor"
         ],
@@ -5368,6 +5453,7 @@
     },
     "/api/mitra/conversations": {
       "get": {
+        "operationId": "getMitraConversations",
         "tags": [
           "AI"
         ],
@@ -5401,6 +5487,7 @@
         }
       },
       "post": {
+        "operationId": "postMitraConversations",
         "tags": [
           "AI"
         ],
@@ -5445,6 +5532,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraConversations",
         "tags": [
           "AI"
         ],
@@ -5473,6 +5561,7 @@
     },
     "/api/mitra/conversations/{id}": {
       "get": {
+        "operationId": "getMitraConversationsById",
         "tags": [
           "AI"
         ],
@@ -5509,6 +5598,7 @@
         }
       },
       "patch": {
+        "operationId": "patchMitraConversationsById",
         "tags": [
           "AI"
         ],
@@ -5566,6 +5656,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraConversationsById",
         "tags": [
           "AI"
         ],
@@ -5604,6 +5695,7 @@
     },
     "/api/mitra/conversations/{id}/messages": {
       "post": {
+        "operationId": "postMitraConversationsByIdMessages",
         "tags": [
           "AI"
         ],
@@ -5735,6 +5827,7 @@
     },
     "/api/mitra/files": {
       "post": {
+        "operationId": "postMitraFiles",
         "tags": [
           "AI"
         ],
@@ -5795,6 +5888,7 @@
     },
     "/api/mitra/files/{id}": {
       "get": {
+        "operationId": "getMitraFilesById",
         "tags": [
           "AI"
         ],
@@ -5837,6 +5931,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraFilesById",
         "tags": [
           "AI"
         ],
@@ -5875,6 +5970,7 @@
     },
     "/api/settings/preferences": {
       "get": {
+        "operationId": "getSettingsPreferences",
         "tags": [
           "Settings"
         ],
@@ -5898,6 +5994,7 @@
         }
       },
       "patch": {
+        "operationId": "patchSettingsPreferences",
         "tags": [
           "Settings"
         ],
@@ -6061,6 +6158,7 @@
     },
     "/api/settings/export": {
       "get": {
+        "operationId": "getSettingsExport",
         "tags": [
           "Settings"
         ],
@@ -6089,6 +6187,7 @@
     },
     "/api/stock/{ticker}/prices": {
       "get": {
+        "operationId": "getStockByTickerPrices",
         "tags": [
           "Market data"
         ],
@@ -6137,6 +6236,7 @@
     },
     "/api/system/revalidate": {
       "post": {
+        "operationId": "postSystemRevalidate",
         "tags": [
           "System"
         ],
@@ -6207,6 +6307,7 @@
     },
     "/api/settings/account": {
       "get": {
+        "operationId": "getSettingsAccount",
         "tags": [
           "Settings"
         ],
@@ -6230,6 +6331,7 @@
         }
       },
       "post": {
+        "operationId": "postSettingsAccount",
         "tags": [
           "Settings"
         ],
@@ -6318,6 +6420,7 @@
     },
     "/api/cron/account-purge": {
       "get": {
+        "operationId": "getCronAccountPurge",
         "tags": [
           "System"
         ],
@@ -6341,6 +6444,7 @@
         }
       },
       "post": {
+        "operationId": "postCronAccountPurge",
         "tags": [
           "System"
         ],
@@ -6366,6 +6470,7 @@
     },
     "/api/system/emails/status": {
       "get": {
+        "operationId": "getSystemEmailsStatus",
         "tags": [
           "System"
         ],
@@ -6394,6 +6499,7 @@
     },
     "/api/system/emails/test": {
       "post": {
+        "operationId": "postSystemEmailsTest",
         "tags": [
           "System"
         ],
@@ -6447,6 +6553,7 @@
     },
     "/api/markets/overview": {
       "get": {
+        "operationId": "getMarketsOverview",
         "tags": [
           "Market data"
         ],
@@ -6465,6 +6572,7 @@
     },
     "/api/commodities": {
       "get": {
+        "operationId": "getCommodities",
         "tags": [
           "Market data"
         ],
@@ -6483,6 +6591,7 @@
     },
     "/api/insights/market": {
       "post": {
+        "operationId": "postInsightsMarket",
         "tags": [
           "AI"
         ],
@@ -6533,6 +6642,7 @@
     },
     "/api/insights/news": {
       "post": {
+        "operationId": "postInsightsNews",
         "tags": [
           "AI"
         ],
@@ -6583,6 +6693,7 @@
     },
     "/api/insights/news-tone": {
       "post": {
+        "operationId": "postInsightsNewsTone",
         "tags": [
           "AI insights"
         ],
@@ -6660,6 +6771,7 @@
     },
     "/api/mitra/context": {
       "get": {
+        "operationId": "getMitraContext",
         "tags": [
           "AI"
         ],
@@ -6685,6 +6797,7 @@
     },
     "/api/mitra/memories": {
       "get": {
+        "operationId": "getMitraMemories",
         "tags": [
           "Mitra"
         ],
@@ -6753,6 +6866,7 @@
         }
       },
       "post": {
+        "operationId": "postMitraMemories",
         "tags": [
           "Mitra"
         ],
@@ -6855,6 +6969,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraMemories",
         "tags": [
           "Mitra"
         ],
@@ -6892,6 +7007,7 @@
     },
     "/api/mitra/memories/{id}": {
       "patch": {
+        "operationId": "patchMitraMemoriesById",
         "tags": [
           "Mitra"
         ],
@@ -7004,6 +7120,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraMemoriesById",
         "tags": [
           "Mitra"
         ],
@@ -7053,6 +7170,7 @@
     },
     "/api/mitra/experience": {
       "get": {
+        "operationId": "getMitraExperience",
         "tags": [
           "Mitra"
         ],
@@ -7076,6 +7194,7 @@
         }
       },
       "post": {
+        "operationId": "postMitraExperience",
         "tags": [
           "Mitra"
         ],
@@ -7108,6 +7227,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraExperience",
         "tags": [
           "Mitra"
         ],
@@ -7132,6 +7252,7 @@
     },
     "/api/mitra/experience/{id}": {
       "patch": {
+        "operationId": "patchMitraExperienceById",
         "tags": [
           "Mitra"
         ],
@@ -7170,6 +7291,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraExperienceById",
         "tags": [
           "Mitra"
         ],
@@ -7207,6 +7329,7 @@
     },
     "/api/settings/email-alerts": {
       "get": {
+        "operationId": "getSettingsEmailAlerts",
         "tags": [
           "Settings"
         ],
@@ -7230,6 +7353,7 @@
         }
       },
       "put": {
+        "operationId": "putSettingsEmailAlerts",
         "tags": [
           "Settings"
         ],
@@ -7279,6 +7403,7 @@
     },
     "/api/settings/ai/test": {
       "post": {
+        "operationId": "postSettingsAiTest",
         "tags": [
           "Settings"
         ],
@@ -7310,6 +7435,7 @@
     },
     "/api/github/repo": {
       "get": {
+        "operationId": "getGithubRepo",
         "tags": [
           "System"
         ],
@@ -7328,6 +7454,7 @@
     },
     "/api/version": {
       "get": {
+        "operationId": "getVersion",
         "tags": [
           "System"
         ],
@@ -7346,6 +7473,7 @@
     },
     "/api/changelog": {
       "get": {
+        "operationId": "getChangelog",
         "tags": [
           "System"
         ],
@@ -7406,6 +7534,7 @@
     },
     "/api/wishlists": {
       "get": {
+        "operationId": "getWishlists",
         "tags": [
           "Watchlists"
         ],
@@ -7468,6 +7597,7 @@
         "deprecated": true
       },
       "post": {
+        "operationId": "postWishlists",
         "tags": [
           "Watchlists"
         ],
@@ -7522,6 +7652,7 @@
     },
     "/api/wishlists/{id}": {
       "patch": {
+        "operationId": "patchWishlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -7581,6 +7712,7 @@
         "description": "Deprecated: use `/api/watchlists/{id}`. Same behaviour; kept so existing clients keep working."
       },
       "delete": {
+        "operationId": "deleteWishlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -7620,6 +7752,7 @@
     },
     "/api/wishlists/{id}/symbols": {
       "post": {
+        "operationId": "postWishlistsByIdSymbols",
         "tags": [
           "Watchlists"
         ],
@@ -7716,6 +7849,7 @@
     },
     "/api/wishlists/{id}/symbols/{symbol}": {
       "delete": {
+        "operationId": "deleteWishlistsByIdSymbolsBySymbol",
         "tags": [
           "Watchlists"
         ],
@@ -7795,6 +7929,7 @@
     },
     "/api/settings/tokens": {
       "get": {
+        "operationId": "getSettingsTokens",
         "tags": [
           "Settings"
         ],
@@ -7889,6 +8024,7 @@
         }
       },
       "post": {
+        "operationId": "postSettingsTokens",
         "tags": [
           "Settings"
         ],
@@ -7962,6 +8098,7 @@
     },
     "/api/settings/tokens/{id}": {
       "delete": {
+        "operationId": "deleteSettingsTokensById",
         "tags": [
           "Settings"
         ],
@@ -8000,6 +8137,7 @@
     },
     "/api/insights/stock-brief": {
       "post": {
+        "operationId": "postInsightsStockBrief",
         "tags": [
           "AI"
         ],
@@ -8055,6 +8193,7 @@
     },
     "/api/insights/fund-xray": {
       "post": {
+        "operationId": "postInsightsFundXray",
         "tags": [
           "AI"
         ],
@@ -8121,6 +8260,7 @@
     },
     "/api/analysts": {
       "get": {
+        "operationId": "getAnalysts",
         "tags": [
           "AI"
         ],
@@ -8204,6 +8344,7 @@
         }
       },
       "post": {
+        "operationId": "postAnalysts",
         "tags": [
           "AI"
         ],
@@ -8259,6 +8400,7 @@
     },
     "/api/analysts/{symbol}": {
       "get": {
+        "operationId": "getAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -8295,6 +8437,7 @@
         }
       },
       "patch": {
+        "operationId": "patchAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -8441,6 +8584,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -8476,6 +8620,7 @@
         }
       },
       "post": {
+        "operationId": "postAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -8547,6 +8692,7 @@
     },
     "/api/cron/stock-analysts": {
       "get": {
+        "operationId": "getCronStockAnalysts",
         "tags": [
           "System"
         ],
@@ -8570,6 +8716,7 @@
         "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read."
       },
       "post": {
+        "operationId": "postCronStockAnalysts",
         "tags": [
           "System"
         ],
@@ -8595,6 +8742,7 @@
     },
     "/api/analysts/chat": {
       "post": {
+        "operationId": "postAnalystsChat",
         "tags": [
           "AI"
         ],
@@ -8661,6 +8809,7 @@
     },
     "/api/cron/analyst-dispatch": {
       "get": {
+        "operationId": "getCronAnalystDispatch",
         "tags": [
           "System"
         ],
@@ -8684,6 +8833,7 @@
         "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read."
       },
       "post": {
+        "operationId": "postCronAnalystDispatch",
         "tags": [
           "System"
         ],
@@ -8709,6 +8859,7 @@
     },
     "/api/analysts/dispatch": {
       "get": {
+        "operationId": "getAnalystsDispatch",
         "tags": [
           "AI"
         ],
@@ -8732,6 +8883,7 @@
         }
       },
       "post": {
+        "operationId": "postAnalystsDispatch",
         "tags": [
           "AI"
         ],
@@ -8781,6 +8933,7 @@
     },
     "/api/analysts/retry": {
       "post": {
+        "operationId": "postAnalystsRetry",
         "tags": [
           "AI"
         ],
@@ -8806,6 +8959,7 @@
     },
     "/api/advisor/overview": {
       "get": {
+        "operationId": "getAdvisorOverview",
         "tags": [
           "Advisor"
         ],
@@ -8870,6 +9024,7 @@
     },
     "/api/advisor/fit": {
       "get": {
+        "operationId": "getAdvisorFit",
         "tags": [
           "Advisor"
         ],
@@ -8940,6 +9095,7 @@
     },
     "/api/insights/chart-overlay": {
       "post": {
+        "operationId": "postInsightsChartOverlay",
         "tags": [
           "AI"
         ],
@@ -9003,6 +9159,7 @@
         }
       },
       "get": {
+        "operationId": "getInsightsChartOverlay",
         "tags": [
           "AI"
         ],
@@ -9057,6 +9214,7 @@
     },
     "/api/stock/{ticker}/candles": {
       "get": {
+        "operationId": "getStockByTickerCandles",
         "tags": [
           "Market data"
         ],
@@ -9121,6 +9279,7 @@
     },
     "/api/stock/{ticker}/live": {
       "get": {
+        "operationId": "getStockByTickerLive",
         "tags": [
           "Market data"
         ],
@@ -9157,6 +9316,7 @@
     },
     "/api/insights/chart-overlay/{id}": {
       "delete": {
+        "operationId": "deleteInsightsChartOverlayById",
         "tags": [
           "AI"
         ],
@@ -9195,6 +9355,7 @@
     },
     "/api/cron/ipo-briefs": {
       "get": {
+        "operationId": "getCronIpoBriefs",
         "tags": [
           "System"
         ],
@@ -9218,6 +9379,7 @@
         }
       },
       "post": {
+        "operationId": "postCronIpoBriefs",
         "tags": [
           "System"
         ],
@@ -9243,6 +9405,7 @@
     },
     "/api/onboarding": {
       "post": {
+        "operationId": "postOnboarding",
         "tags": [
           "Settings"
         ],
@@ -9302,6 +9465,7 @@
     },
     "/api/mitra/conversations/{id}/title": {
       "post": {
+        "operationId": "postMitraConversationsByIdTitle",
         "tags": [
           "AI"
         ],
@@ -9340,6 +9504,7 @@
     },
     "/api/mitra/conversations/{id}/feedback": {
       "get": {
+        "operationId": "getMitraConversationsByIdFeedback",
         "tags": [
           "AI"
         ],
@@ -9375,6 +9540,7 @@
         }
       },
       "post": {
+        "operationId": "postMitraConversationsByIdFeedback",
         "tags": [
           "AI"
         ],
@@ -9416,6 +9582,7 @@
     },
     "/api/settings/ai/models": {
       "post": {
+        "operationId": "postSettingsAiModels",
         "tags": [
           "Settings"
         ],
@@ -9485,6 +9652,7 @@
     },
     "/api/tax": {
       "get": {
+        "operationId": "getTax",
         "tags": [
           "Portfolio"
         ],
@@ -9771,6 +9939,7 @@
         }
       },
       "put": {
+        "operationId": "putTax",
         "tags": [
           "Portfolio"
         ],
@@ -9821,6 +9990,7 @@
     },
     "/api/holdings/{id}/purchase-date": {
       "put": {
+        "operationId": "putHoldingsByIdPurchaseDate",
         "tags": [
           "Portfolio"
         ],
@@ -9887,6 +10057,7 @@
     },
     "/api/cash": {
       "get": {
+        "operationId": "getCash",
         "tags": [
           "Portfolio"
         ],
@@ -9936,6 +10107,7 @@
         }
       },
       "post": {
+        "operationId": "postCash",
         "tags": [
           "Portfolio"
         ],
@@ -10014,6 +10186,7 @@
     },
     "/api/cash/{id}": {
       "patch": {
+        "operationId": "patchCashById",
         "tags": [
           "Portfolio"
         ],
@@ -10092,6 +10265,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteCashById",
         "tags": [
           "Portfolio"
         ],
@@ -10129,6 +10303,7 @@
     },
     "/api/bullion": {
       "get": {
+        "operationId": "getBullion",
         "tags": [
           "Portfolio"
         ],
@@ -10155,6 +10330,7 @@
         }
       },
       "post": {
+        "operationId": "postBullion",
         "tags": [
           "Portfolio"
         ],
@@ -10287,6 +10463,7 @@
     },
     "/api/bullion/{id}": {
       "patch": {
+        "operationId": "patchBullionById",
         "tags": [
           "Portfolio"
         ],
@@ -10408,6 +10585,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteBullionById",
         "tags": [
           "Portfolio"
         ],
@@ -10445,6 +10623,7 @@
     },
     "/api/journal": {
       "get": {
+        "operationId": "getJournal",
         "tags": [
           "Portfolio"
         ],
@@ -10595,6 +10774,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteJournal",
         "tags": [
           "Portfolio"
         ],
@@ -10632,6 +10812,7 @@
     },
     "/api/journal/{id}": {
       "patch": {
+        "operationId": "patchJournalById",
         "tags": [
           "Portfolio"
         ],
@@ -10808,6 +10989,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteJournalById",
         "tags": [
           "Portfolio"
         ],
@@ -10846,6 +11028,7 @@
     },
     "/api/conviction": {
       "get": {
+        "operationId": "getConviction",
         "tags": [
           "Watchlists"
         ],
@@ -10944,6 +11127,7 @@
         }
       },
       "put": {
+        "operationId": "putConviction",
         "tags": [
           "Watchlists"
         ],
@@ -11128,6 +11312,7 @@
     },
     "/api/conviction/{symbol}": {
       "delete": {
+        "operationId": "deleteConvictionBySymbol",
         "tags": [
           "Watchlists"
         ],
@@ -11180,6 +11365,7 @@
     },
     "/api/stock/{ticker}/sip-history": {
       "get": {
+        "operationId": "getStockByTickerSipHistory",
         "tags": [
           "Market data"
         ],
@@ -11217,6 +11403,7 @@
     },
     "/api/settings/ai/keys": {
       "get": {
+        "operationId": "getSettingsAiKeys",
         "tags": [
           "Settings"
         ],
@@ -11240,6 +11427,7 @@
         }
       },
       "post": {
+        "operationId": "postSettingsAiKeys",
         "tags": [
           "Settings"
         ],
@@ -11317,6 +11505,7 @@
         }
       },
       "patch": {
+        "operationId": "patchSettingsAiKeys",
         "tags": [
           "Settings"
         ],
@@ -11365,6 +11554,7 @@
     },
     "/api/settings/ai/keys/{id}": {
       "patch": {
+        "operationId": "patchSettingsAiKeysById",
         "tags": [
           "Settings"
         ],
@@ -11449,6 +11639,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteSettingsAiKeysById",
         "tags": [
           "Settings"
         ],
@@ -11486,6 +11677,7 @@
     },
     "/api/settings/ai/keys/{id}/test": {
       "post": {
+        "operationId": "postSettingsAiKeysByIdTest",
         "tags": [
           "Settings"
         ],
@@ -11530,6 +11722,7 @@
     },
     "/api/mitra/models": {
       "get": {
+        "operationId": "getMitraModels",
         "tags": [
           "Mitra"
         ],
@@ -11555,6 +11748,7 @@
     },
     "/api/mitra/speech": {
       "post": {
+        "operationId": "postMitraSpeech",
         "tags": [
           "Mitra"
         ],
@@ -11623,6 +11817,7 @@
     },
     "/api/mitra/skills": {
       "get": {
+        "operationId": "getMitraSkills",
         "tags": [
           "Mitra"
         ],
@@ -11646,6 +11841,7 @@
         }
       },
       "post": {
+        "operationId": "postMitraSkills",
         "tags": [
           "Mitra"
         ],
@@ -11674,6 +11870,7 @@
     },
     "/api/mitra/skills/{name}": {
       "patch": {
+        "operationId": "patchMitraSkillsByName",
         "tags": [
           "Mitra"
         ],
@@ -11713,6 +11910,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMitraSkillsByName",
         "tags": [
           "Mitra"
         ],
@@ -11750,6 +11948,7 @@
     },
     "/api/mitra/skills/{name}/rollback": {
       "post": {
+        "operationId": "postMitraSkillsByNameRollback",
         "tags": [
           "Mitra"
         ],
@@ -11787,6 +11986,7 @@
     },
     "/api/what-if/scenarios": {
       "get": {
+        "operationId": "getWhatIfScenarios",
         "tags": [
           "Portfolio"
         ],
@@ -11812,6 +12012,7 @@
         }
       },
       "put": {
+        "operationId": "putWhatIfScenarios",
         "tags": [
           "Portfolio"
         ],
@@ -11922,6 +12123,7 @@
     },
     "/api/what-if/scenarios/{id}": {
       "delete": {
+        "operationId": "deleteWhatIfScenariosById",
         "tags": [
           "Portfolio"
         ],
@@ -11959,6 +12161,7 @@
     },
     "/api/what-if/simulate": {
       "post": {
+        "operationId": "postWhatIfSimulate",
         "tags": [
           "Portfolio"
         ],
@@ -12060,6 +12263,7 @@
     },
     "/api/holdings/{id}/lots": {
       "put": {
+        "operationId": "putHoldingsByIdLots",
         "tags": [
           "Portfolio"
         ],
@@ -12142,6 +12346,7 @@
     },
     "/api/system/costs": {
       "get": {
+        "operationId": "getSystemCosts",
         "tags": [
           "System"
         ],
@@ -12171,6 +12376,7 @@
         ]
       },
       "patch": {
+        "operationId": "patchSystemCosts",
         "tags": [
           "System"
         ],
@@ -12215,6 +12421,7 @@
     },
     "/api/settings/usage": {
       "get": {
+        "operationId": "getSettingsUsage",
         "tags": [
           "System"
         ],
@@ -12243,6 +12450,7 @@
     },
     "/api/cost-controls/operator-ai": {
       "get": {
+        "operationId": "getCostControlsOperatorAi",
         "tags": [
           "System"
         ],
@@ -12261,6 +12469,7 @@
     },
     "/api/settings/mailings": {
       "get": {
+        "operationId": "getSettingsMailings",
         "tags": [
           "Settings"
         ],
@@ -12284,6 +12493,7 @@
         }
       },
       "put": {
+        "operationId": "putSettingsMailings",
         "tags": [
           "Settings"
         ],
@@ -12344,6 +12554,7 @@
     },
     "/api/email/unsubscribe": {
       "post": {
+        "operationId": "postEmailUnsubscribe",
         "tags": [
           "Settings"
         ],
@@ -12379,6 +12590,7 @@
     },
     "/api/cron/send-whats-new": {
       "get": {
+        "operationId": "getCronSendWhatsNew",
         "tags": [
           "System"
         ],
@@ -12402,6 +12614,7 @@
         }
       },
       "post": {
+        "operationId": "postCronSendWhatsNew",
         "tags": [
           "System"
         ],
@@ -12427,6 +12640,7 @@
     },
     "/api/system/emails/promo": {
       "post": {
+        "operationId": "postSystemEmailsPromo",
         "tags": [
           "System"
         ],
@@ -12527,6 +12741,7 @@
     },
     "/api/cron/send-digest": {
       "get": {
+        "operationId": "getCronSendDigest",
         "tags": [
           "System"
         ],
@@ -12564,6 +12779,7 @@
         }
       },
       "post": {
+        "operationId": "postCronSendDigest",
         "tags": [
           "System"
         ],
@@ -12603,6 +12819,7 @@
     },
     "/api/cron/send-mitra-summary": {
       "get": {
+        "operationId": "getCronSendMitraSummary",
         "tags": [
           "System"
         ],
@@ -12640,6 +12857,7 @@
         }
       },
       "post": {
+        "operationId": "postCronSendMitraSummary",
         "tags": [
           "System"
         ],
@@ -12679,6 +12897,7 @@
     },
     "/api/system/users": {
       "get": {
+        "operationId": "getSystemUsers",
         "tags": [
           "System"
         ],
