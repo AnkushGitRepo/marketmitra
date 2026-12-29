@@ -96,4 +96,9 @@ export const liveTurnLedgerStore: TurnLedgerStore = {
       .toArray();
     return docs.map(toEntry);
   },
+  async deleteByConversation(userId, conversationId) {
+    const col = await collection();
+    const res = await col.deleteMany({ userId, conversationId });
+    return res.deletedCount;
+  },
 };

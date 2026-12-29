@@ -91,6 +91,7 @@ describe('recordTurnLedger', () => {
         throw new Error('db down');
       }),
       list: vi.fn(async () => []),
+      deleteByConversation: vi.fn(async () => 0),
     };
     const entry = buildTurnLedgerEntry({
       userId: 'u1',

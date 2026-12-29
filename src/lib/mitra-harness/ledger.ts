@@ -34,6 +34,8 @@ export type NewTurnLedgerEntry = Omit<TurnLedgerEntry, 'id'>;
 export interface TurnLedgerStore {
   readonly record: (entry: NewTurnLedgerEntry) => Promise<void>;
   readonly list: (userId: string, limit?: number) => Promise<TurnLedgerEntry[]>;
+  /** Removes a deleted chat's rows; returns how many. */
+  readonly deleteByConversation: (userId: string, conversationId: string) => Promise<number>;
 }
 
 export interface ToolPartLike extends PartLike {
