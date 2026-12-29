@@ -68,9 +68,9 @@ const CHECK_TIMEOUT_MS = 5000;
 /** Cloud Run can take ~9 s to cold-start the data service; keep it below the probe route's `maxDuration = 30` (#790). */
 const FUNDAMENTALS_CHECK_TIMEOUT_MS = 15000;
 /** Second attempt, scheduled probe only: the first one has already started the instance (#884). */
-const FUNDAMENTALS_RETRY_TIMEOUT_MS = 8000;
-/** The probe's history write and read shrink to fit this, leaving room under its `maxDuration` to log the run. */
-const PROBE_BUDGET_MS = 27000;
+const FUNDAMENTALS_RETRY_TIMEOUT_MS = 6000;
+/** The probe's history write and read shrink to fit this, leaving 5 s for the route's event log plus a margin under its `maxDuration`. */
+const PROBE_BUDGET_MS = 23000;
 const MIN_HISTORY_TIMEOUT_MS = 1000;
 
 /** What a visitor sees for a failed check. The real error stays in the server log: driver errors can carry hostnames and addresses (#312). */
