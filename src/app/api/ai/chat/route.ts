@@ -117,7 +117,11 @@ async function handlePOST(request: Request) {
 
   // Mitra is a per-user surface — the caller's own keys (or, in self-host,
   // the deployment env key). Never the hosted operator's key (ADR 0018 §2).
-  const candidates = await resolveModelCandidates(userId, { selection: 'auto', intent }).catch(() => null);
+  const candidates = await resolveModelCandidates(userId, { selection: 'auto', intent }).catch((error: unknown) => {
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    void logEvent({ level: 'error', source: 'api:ai/chat', message: `Model lookup failed: ${detail.slice(0, 400)}` });
+    return null;
+  });
   if (!candidates) {
     return NextResponse.json({ error: 'Could not read your AI settings. Please try again.' }, { status: 503 });
   }

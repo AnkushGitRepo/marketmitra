@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getAvailableModelsForUser } from '@/lib/ai/modelRouter';
+import { logEvent } from '@/lib/system/eventLog';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,9 @@ export async function GET() {
 
   try {
     return NextResponse.json({ success: true, data: await getAvailableModelsForUser(userId) });
-  } catch {
+  } catch (error) {
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    void logEvent({ level: 'error', source: 'api:mitra/models', message: `Model list failed: ${detail.slice(0, 400)}` });
     return NextResponse.json({ success: false, data: null, error: 'Could not load your models. Please try again.' }, { status: 500 });
   }
 }
