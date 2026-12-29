@@ -26,6 +26,11 @@ describe('noteMarkdown', () => {
     expect(md).toContain('# Telecom: research brief, 25 Nov\n\n## Overview');
     expect(md).toContain('| ARPU | 215 | 195 |');
   });
+  it('drops images from saved research, and keeps the ones in a note the user wrote (#744)', () => {
+    const body = 'Look ![x](https://evil.example/p)';
+    expect(noteMarkdown({ ...note, body })).not.toContain('evil.example');
+    expect(noteMarkdown({ ...note, body, source: 'manual' })).toContain(body);
+  });
   it('leaves out tickers when there are none', () => {
     expect(noteMarkdown({ ...note, symbol: null, tickers: [] })).not.toContain('tickers:');
   });

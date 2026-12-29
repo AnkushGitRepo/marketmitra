@@ -55,3 +55,15 @@ export function numberedItems(text: string): string {
   const head = before.join('\n').trim();
   return `${head ? `${head}\n\n` : ''}${items.map((t, i) => `${i + 1}. ${t}`).join('\n')}`;
 }
+
+const IMAGE = /!\[([^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)/g;
+/** The start of an HTML tag or comment, other than a bare line break or an autolink. */
+const HTML_OPEN = /<(?!br\s*\/?>|https?:\/\/[^\s<>]*>)(?=[A-Za-z/!?])/gi;
+
+/**
+ * Model-written Markdown with nothing that loads by itself (#744): an image address can carry the reader's data to another site
+ * the moment a file is opened. An image becomes its alt text, any other image form loses its `!`, and raw HTML shows as text.
+ */
+export function stripImages(markdown: string): string {
+  return markdown.replace(IMAGE, '$1').replace(/!+(?=\[)/g, '').replace(HTML_OPEN, '&lt;');
+}

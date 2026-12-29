@@ -1,6 +1,7 @@
 // A note as a file (#396): Markdown, plain text and Word, from the note's own markdown body. The PDF is the browser's print of the
 // reader. Pure apart from the Word library, which is loaded only when a Word file is asked for.
 
+import { stripImages } from '@/lib/research/report/plainText';
 import { proseText } from '@/lib/research/report/export/text';
 import { noteTickers, type VaultNote } from './vault';
 
@@ -25,7 +26,9 @@ export const noteFileBase = (n: Exportable): string => `MarketMitra-note-${safe(
 export function noteMarkdown(n: Exportable): string {
   const tickers = noteTickers(n);
   const front = ['---', `title: ${JSON.stringify(n.title)}`, `kind: ${n.source === 'research' ? 'saved research' : 'note'}`, `date: ${isoDate(n.updatedAt)}`, ...(tickers.length > 0 ? [`tickers: [${tickers.join(', ')}]`] : []), '---'].join('\n');
-  return `${front}\n\n# ${n.title}\n\n${n.body.trim()}\n`;
+  // Saved research is model text; a note the user wrote keeps what they put in it.
+  const body = n.source === 'research' ? stripImages(n.body) : n.body;
+  return `${front}\n\n# ${n.title}\n\n${body.trim()}\n`;
 }
 
 export function noteText(n: Exportable): string {
