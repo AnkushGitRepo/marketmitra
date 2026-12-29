@@ -44,6 +44,16 @@ function discoverRouteApiPaths(): string[] {
   return out;
 }
 
+/** Whether a route's source exports a handler for the method, directly, by alias or by re-export. */
+function exportsMethod(src: string, M: string): boolean {
+  return (
+    new RegExp(`export\\s+(async\\s+)?function\\s+${M}\\b`).test(src) ||
+    new RegExp(`export\\s+const\\s+${M}\\b`).test(src) ||
+    new RegExp(`\\bas\\s+${M}\\b`).test(src) || // export { handler as GET, ... }
+    new RegExp(`export\\s*(const\\s*)?\\{[^}]*\\b${M}\\b[^}]*\\}`).test(src) // export { GET, POST } from './route'
+  );
+}
+
 const documentedPaths = Object.keys(spec.paths);
 const discoveredPaths = discoverRouteApiPaths();
 
@@ -59,12 +69,7 @@ describe('openapi.json ↔ route handlers', () => {
       const src = readFileSync(routeFileFor(p), 'utf8');
       for (const method of Object.keys(ops)) {
         const M = method.toUpperCase();
-        const exported =
-          new RegExp(`export\\s+(async\\s+)?function\\s+${M}\\b`).test(src) ||
-          new RegExp(`export\\s+const\\s+${M}\\b`).test(src) ||
-          new RegExp(`\\bas\\s+${M}\\b`).test(src) || // export { handler as GET, ... }
-          new RegExp(`export\\s*\\{[^}]*\\b${M}\\b[^}]*\\}\\s*from`).test(src); // export { GET, POST } from './route'
-        expect(exported, `${M} ${p} not exported by its route.ts`).toBe(true);
+        expect(exportsMethod(src, M), `${M} ${p} not exported by its route.ts`).toBe(true);
       }
     }
   });
@@ -178,5 +183,17 @@ describe('rate limit responses', () => {
     expect(limited?.content?.['application/json']?.schema).toEqual({ $ref: '#/components/schemas/Envelope' });
     expect((spec.paths['/api/news'].get as SpecOperation).responses['429']).toEqual({ $ref: REF });
     expect((spec.paths['/api/mcp'].post as SpecOperation).responses['429']).toEqual({ $ref: REF });
+  });
+});
+
+describe('route handlers ↔ openapi.json', () => {
+  const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
+  it('documents every method a route.ts exports', () => {
+    const missing = discoveredPaths.flatMap((p) => {
+      const src = readFileSync(routeFileFor(p), 'utf8');
+      return METHODS.filter((M) => exportsMethod(src, M) && !spec.paths[p]?.[M.toLowerCase()]).map((M) => `${M} ${p}`);
+    });
+    expect(missing, `undocumented methods: ${missing.join(', ')}`).toEqual([]);
   });
 });

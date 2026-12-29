@@ -2439,6 +2439,22 @@
       }
     },
     "/api/mcp": {
+      "get": {
+        "tags": [
+          "Market data"
+        ],
+        "summary": "MCP server: no GET stream",
+        "description": "The server is stateless and opens no server-to-client stream, so GET answers 405. Send JSON-RPC with POST.",
+        "security": [],
+        "responses": {
+          "405": {
+            "description": "Method not allowed (a JSON-RPC error body)."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
       "post": {
         "tags": [
           "Market data"
@@ -2473,6 +2489,29 @@
       }
     },
     "/api/cron/status-check": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Run real dependency health probes and record daily uptime (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ checkedAt, overall, components }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -2498,6 +2537,43 @@
       }
     },
     "/api/cron/evaluate-alerts": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Run one alert-evaluation cycle (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Bypass the market-hours gate."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ ran, fired, skippedNoData, errors, ... }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -2537,6 +2613,53 @@
       }
     },
     "/api/cron/index-corpus": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Rebuild the shared retrieval corpus (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "indexesOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Ensure indexes only; do not index."
+          },
+          {
+            "name": "newsLimit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "How many recent news items to (re)consider (default 150)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ vectorIndex, news: { seen, changed, pruned }, errors, ms }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -3553,6 +3676,32 @@
       }
     },
     "/api/cron/refresh-screener-quotes": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Refresh the screener's price-derived fields for the whole NSE universe (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ universe, quoted, ingested, skipped, ms }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "500": {
+            "description": "Quote fetch or ingest failed."
+          },
+          "503": {
+            "description": "CRON_SECRET or SCREENER_INGEST_TOKEN not set."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -6168,6 +6317,29 @@
       }
     },
     "/api/cron/account-purge": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Erase accounts past their 30-day deletion grace period (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { due, purged, failed } }"
+          },
+          "401": {
+            "description": "Bad or missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -8374,6 +8546,29 @@
       }
     },
     "/api/cron/stock-analysts": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ considered, written, skipped, error, pruned, errors }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        },
+        "summary": "Run the stock analyst sweep (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read."
+      },
       "post": {
         "tags": [
           "System"
@@ -8465,6 +8660,29 @@
       }
     },
     "/api/cron/analyst-dispatch": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ considered, written, skipped, error, pruned, errors }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        },
+        "summary": "Analyst morning dispatch (cron) (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read."
+      },
       "post": {
         "tags": [
           "System"
@@ -8976,6 +9194,29 @@
       }
     },
     "/api/cron/ipo-briefs": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Pre-generate the shared IPO briefs (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sweep finished (or skipped for lack of a key)."
+          },
+          "401": {
+            "description": "Missing or wrong bearer token."
+          },
+          "503": {
+            "description": "CRON_SECRET is not configured."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -12137,6 +12378,29 @@
       }
     },
     "/api/cron/send-whats-new": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the \"what's new\" email for the latest release (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ version, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -12262,6 +12526,43 @@
       }
     },
     "/api/cron/send-digest": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the daily market digest (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Send outside the usual day (weekend for the digest, not-Monday for the summary)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ day, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
@@ -12301,6 +12602,43 @@
       }
     },
     "/api/cron/send-mitra-summary": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the weekly Mitra summary (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Send outside the usual day (weekend for the digest, not-Monday for the summary)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ week, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      },
       "post": {
         "tags": [
           "System"
