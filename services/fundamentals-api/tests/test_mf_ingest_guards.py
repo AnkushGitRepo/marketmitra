@@ -214,3 +214,44 @@ async def test_ter_without_a_file_date_keeps_the_stored_date_only_for_an_unchang
     assert out["as_of"] is None
     upsert = next(s for s in session.statements if "INSERT INTO mf_factsheet" in s)
     assert "as_of = CASE WHEN (mf_factsheet.expense_ratio = excluded.expense_ratio) THEN mf_factsheet.as_of" in upsert
+
+
+class _TerCountSession:
+    """`matched` active schemes to match, and `stored` of them already carrying a ratio from this source."""
+
+    def __init__(self, matched: int, stored: int):
+        self.writes: list[str] = []
+        self._schemes = [(i, f"Fund {i}", "House", "direct", "growth", None) for i in range(matched)]
+        self._stored = stored
+
+    async def execute(self, statement):
+        text = str(statement).upper()
+        if not text.startswith("SELECT"):
+            self.writes.append(text)
+            return _Result()
+        return _Result(scalar=self._stored) if "COUNT(" in text else _Result(rows=self._schemes)
+
+    async def commit(self):
+        return None
+
+
+def _ter_file(matched: int) -> list[TerRow]:
+    rows = [TerRow(f"Fund {i}", None, 0.5) for i in range(matched)]
+    return rows + [TerRow(f"Unknown {i}", 1.0, 0.5) for i in range(mf_ingest.MIN_TER_ROWS)]
+
+
+@pytest.mark.asyncio
+async def test_a_ter_file_that_matches_far_fewer_schemes_than_before_is_refused():
+    session = _TerCountSession(matched=690, stored=1000)
+    out = await mf_ingest.ingest_ter(session, _ter_file(690), date.today())
+    assert "refusing" in out["error"] and out["previous_schemes"] == 1000
+    assert session.writes == []
+
+
+@pytest.mark.parametrize(("matched", "stored"), [(700, 1000), (1200, 1000), (3, 50)])
+@pytest.mark.asyncio
+async def test_a_small_drop_or_a_young_catalogue_still_loads(matched: int, stored: int):
+    session = _TerCountSession(matched=matched, stored=stored)
+    out = await mf_ingest.ingest_ter(session, _ter_file(matched), date.today())
+    assert "error" not in out and out["schemes_filled"] == matched
+    assert any(w.startswith("UPDATE") for w in session.writes)

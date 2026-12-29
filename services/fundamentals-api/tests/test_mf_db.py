@@ -190,9 +190,27 @@ async def test_ter_ingest_matches_by_name_keeps_other_fields_and_clears_stale(se
     assert await session.scalar(text("SELECT source FROM mf_factsheet WHERE scheme_code=122640")) == "AMFI TER via community tracker"
 
     # the fund drops out of a later file: its stale figure is cleared, the AUM is untouched
-    out = await mf_ingest.ingest_ter(session, _filler(600), END)
+    other = {**next(r for r in _rows() if r["scheme_code"] == 122639), "scheme_code": 777777,
+             "name": "Other Fund - Growth", "base_name": "Other Fund",
+             "plan": "regular"}  # regular, so it stays out of the later backfill-queue test
+    await mf_ingest.ingest_schemes(session, [other], as_of=END)
+    out = await mf_ingest.ingest_ter(session, [TerRow("Other Fund", 1.0, 0.4), *_filler(600)], END)
     assert out["cleared"] == 3 and await ter(122640) is None
     assert float(await session.scalar(text("SELECT aum_cr FROM mf_factsheet WHERE scheme_code=122639"))) == 90000
+
+
+async def test_ter_ingest_refuses_a_large_drop_and_keeps_the_stored_ratios(session: AsyncSession, monkeypatch):
+    from app.ingestion.mf_ter import TerRow
+
+    monkeypatch.setattr(mf_ingest, "MIN_STORED_FOR_TER_GUARD", 1)
+    await mf_ingest.ingest_schemes(session, _rows(), as_of=END)
+    both = [TerRow("Parag Parikh Flexi Cap Fund", 1.5, 0.63), TerRow("Other Fund", 1.0, 0.4), *_filler(600)]
+    assert (await mf_ingest.ingest_ter(session, both, END))["schemes_filled"] == 4
+
+    out = await mf_ingest.ingest_ter(session, [TerRow("Other Fund", 1.0, 0.2), *_filler(600)], END)
+    assert out["previous_schemes"] == 4 and "refusing" in out["error"]
+    stored = await session.scalar(text("SELECT expense_ratio FROM mf_factsheet WHERE scheme_code=777777"))
+    assert float(stored) == 1.0
 
 
 async def test_backfill_queue_filters_by_category_and_resumes_after_a_cursor(session: AsyncSession):
