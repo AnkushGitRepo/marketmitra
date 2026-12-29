@@ -274,6 +274,7 @@ async function handlePOST(request: Request) {
   const prompt = buildResearchPrompt({ subject: promptSubject, factBlocks, grounding: grounding.passages });
   const gen = await generateInsightText(aiConfig, RESEARCH_STRUCTURED_SYSTEM, prompt, {
     maxOutputTokens: RESEARCH_MAX_TOKENS,
+    abortSignal: request.signal,
   });
   if (!gen.ok) {
     return NextResponse.json({ success: false, error: gen.error }, { status: 502 });

@@ -41,6 +41,8 @@ export interface ChainOptions {
   readonly softCaps: Readonly<Partial<Record<ProviderId, number>>>;
   readonly deadlineMs: number;
   readonly perCallMs: number;
+  /** Aborted when the reader has gone: no further provider is asked. */
+  readonly signal?: AbortSignal;
   /** Told about every outcome that is not a plain success: provider and outcome only, never the query or an address. */
   readonly onEvent?: (attempt: Attempt) => void;
 }
@@ -76,7 +78,7 @@ export async function runChain<T>(candidates: readonly Candidate<T>[], isUseful:
     if (state.restingUntil > options.now()) note({ provider: candidate.id, outcome: 'resting' });
     else ready.push(candidate);
   }
-  if (ready.length === 0) return { value: null, provider: null, attempts };
+  if (ready.length === 0 || options.signal?.aborted) return { value: null, provider: null, attempts };
 
   if (options.userId && options.userDailyCap > 0) {
     const used = await options.store.addUserCall(options.userId, options.now());
@@ -86,8 +88,10 @@ export async function runChain<T>(candidates: readonly Candidate<T>[], isUseful:
     }
   }
 
-  const deadline = AbortSignal.timeout(options.deadlineMs);
+  const timeout = AbortSignal.timeout(options.deadlineMs);
+  const deadline = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
   for (const candidate of ready) {
+    if (options.signal?.aborted) break;
     if (deadline.aborted) {
       note({ provider: null, outcome: 'deadline' });
       break;

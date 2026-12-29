@@ -74,6 +74,15 @@ describe('POST /api/research/report', () => {
     expect(lines.map((l) => l.type)).toEqual(['start', 'done']);
   });
 
+  it('aborts the model calls when the request is aborted (#744)', async () => {
+    const reader = new AbortController();
+    await POST(new Request('http://localhost/api/research/report', { method: 'POST', body: JSON.stringify({ symbol: 'airtel' }), signal: reader.signal }));
+    const signal = h.liveRunDeps.mock.calls[0][3] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    reader.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
   it('ends the stream with an error event, not a broken connection, if the run throws', async () => {
     h.runReport.mockImplementation(async function* () {
       yield { type: 'start', symbol: 'X', name: 'X', chapters: [] };

@@ -32,7 +32,7 @@ async function handlePOST(request: Request): Promise<Response> {
   if (gathered.companies.length < MIN_COMPANIES) return fail('Those are the same company. Give at least two different companies to compare.', 422);
 
   const abort = new AbortController();
-  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, abort.signal)), abort);
+  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

@@ -24,7 +24,7 @@ describe('guardFetch', () => {
     const guarded = guardFetch(deps).deps;
     await guarded.search('tcs results');
     await guarded.fetchPage('https://NEWS.example.com/a////#d=secret', 100);
-    expect(fetchPage).toHaveBeenCalledWith('https://news.example.com/a/', 100);
+    expect(fetchPage).toHaveBeenCalledWith('https://news.example.com/a/', 100, undefined);
   });
 
   it('allows what searchDetailed returned', async () => {
@@ -32,7 +32,7 @@ describe('guardFetch', () => {
     const guarded = guardFetch({ search: async () => [], searchDetailed: async () => ({ hits: [hit('https://b.example/x')], notice: null }), fetchPage }).deps;
     await guarded.searchDetailed!('q');
     await guarded.fetchPage('https://b.example/x', 5);
-    expect(fetchPage).toHaveBeenCalledWith('https://b.example/x', 5);
+    expect(fetchPage).toHaveBeenCalledWith('https://b.example/x', 5, undefined);
   });
 });
 

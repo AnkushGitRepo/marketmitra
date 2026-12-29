@@ -14,7 +14,7 @@ export const maxDuration = 300;
 const fail = (error: string, status: number, extra: Record<string, unknown> = {}) => NextResponse.json({ success: false, error, ...extra }, { status });
 
 /** The signed-in user's portfolio report as newline-delimited JSON events (`application/x-ndjson`), one per chapter as it finishes. */
-async function handlePOST(): Promise<Response> {
+async function handlePOST(request: Request): Promise<Response> {
   const userId = await getCurrentUserId();
   if (!userId) return fail('Not authenticated', 401);
 
@@ -25,7 +25,7 @@ async function handlePOST(): Promise<Response> {
   if (!inputs) return fail('Your portfolio has no holdings yet. Add some on the Portfolio page first.', 404);
 
   const abort = new AbortController();
-  return ndjsonResponse(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId, abort.signal)), abort);
+  return ndjsonResponse(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

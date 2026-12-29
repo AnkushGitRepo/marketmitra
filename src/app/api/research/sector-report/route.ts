@@ -32,7 +32,7 @@ async function handlePOST(request: Request): Promise<Response> {
   if (!inputs) return fail(`No listed theme or sector matches "${parsed.data.theme}". Pick one from the suggestions.`, 404);
 
   const abort = new AbortController();
-  return ndjsonResponse(runSectorReport(inputs, liveSectorDeps(aiConfig, userId, abort.signal)), abort);
+  return ndjsonResponse(runSectorReport(inputs, liveSectorDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

@@ -27,7 +27,7 @@ export interface FetchedResponse {
   readonly headers: { get(name: string): string | null };
   readonly body: ReadableStream<Uint8Array> | null;
 }
-export type Fetcher = (url: string, init: { headers: Record<string, string> }, opts: OutboundOptions & { timeoutMs?: number }) => Promise<FetchedResponse>;
+export type Fetcher = (url: string, init: { headers: Record<string, string> }, opts: OutboundOptions & { timeoutMs?: number; signal?: AbortSignal }) => Promise<FetchedResponse>;
 
 /** The whole body, or null when it is longer than `max` bytes (the read stops there). */
 async function readCapped(response: FetchedResponse, max: number): Promise<Uint8Array | null> {
@@ -67,12 +67,12 @@ async function pdfText(bytes: Uint8Array, maxChars: number): Promise<PageText | 
   }
 }
 
-export async function fetchDocument(rawUrl: string, maxChars: number, fetcher: Fetcher = safeOutboundFetch as unknown as Fetcher): Promise<FetchResult> {
+export async function fetchDocument(rawUrl: string, maxChars: number, fetcher: Fetcher = safeOutboundFetch as unknown as Fetcher, signal?: AbortSignal): Promise<FetchResult> {
   let url = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let response: FetchedResponse;
     try {
-      response = await fetcher(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,text/plain;q=0.8' } }, OUTBOUND);
+      response = await fetcher(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,text/plain;q=0.8' } }, { ...OUTBOUND, signal });
     } catch (err) {
       return { ok: false, reason: describeOutboundError(err) };
     }

@@ -36,7 +36,7 @@ async function handlePOST(request: Request): Promise<Response> {
   if (!inputs) return fail('Could not load data for that company.', 502);
 
   const abort = new AbortController();
-  return ndjsonResponse(runReport(inputs, liveRunDeps(aiConfig, userId, resolved.symbol, abort.signal)), abort);
+  return ndjsonResponse(runReport(inputs, liveRunDeps(aiConfig, userId, resolved.symbol, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

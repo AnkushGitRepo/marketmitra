@@ -134,6 +134,14 @@ describe('POST /api/research', () => {
     expect(opts.maxOutputTokens).toBeGreaterThan(2048);
   });
 
+  it('hands the request’s abort signal to the model call (#744)', async () => {
+    const reader = new AbortController();
+    await POST(new Request('http://localhost/api/research', { method: 'POST', body: JSON.stringify({ subject: { type: 'company', symbol: 'RELIANCE' } }), signal: reader.signal }));
+    const { abortSignal } = h.generateInsightText.mock.calls[0][3] as { abortSignal: AbortSignal };
+    reader.abort();
+    expect(abortSignal.aborted).toBe(true);
+  });
+
   it('fans out a comparison over each symbol', async () => {
     h.getCompany.mockImplementation(async (s: string) =>
       s === 'TCS' ? { name: 'TCS', sector: 'IT', industry: 'IT Services', about: null } : { name: 'Infosys', sector: 'IT', industry: 'IT Services', about: null }

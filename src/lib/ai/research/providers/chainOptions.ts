@@ -33,9 +33,10 @@ interface Input {
   readonly now?: () => number;
   readonly kind: 'search' | 'page';
   readonly onEvent?: (attempt: Attempt) => void;
+  readonly signal?: AbortSignal;
 }
 
-export function chainOptions({ env, userId, store, now, kind, onEvent }: Input): ChainOptions {
+export function chainOptions({ env, userId, store, now, kind, onEvent, signal }: Input): ChainOptions {
   return {
     store: store ?? defaultStore(),
     now: now ?? Date.now,
@@ -46,5 +47,6 @@ export function chainOptions({ env, userId, store, now, kind, onEvent }: Input):
     deadlineMs: kind === 'search' ? SEARCH_DEADLINE_MS : PAGE_DEADLINE_MS,
     perCallMs: kind === 'search' ? SEARCH_CALL_MS : PAGE_CALL_MS,
     onEvent,
+    signal,
   };
 }
