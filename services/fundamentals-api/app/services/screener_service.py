@@ -229,6 +229,11 @@ async def stale_symbols(session: AsyncSession, limit: int) -> list[dict]:
     return blend_stale(mainboard, sme, limit, _SME_STALE_SHARE)
 
 
+# A negative figure in these means negative net worth, not "little debt" or
+# "cheap", so it must not rank or pass as a low value (#883).
+_NEGATIVE_MEANS_NEGATIVE_EQUITY = ("debt_to_equity", "pb")
+
+
 def _apply_range_filters(stmt, filters: dict):
     for field in _NUMERIC_FIELDS:
         column = getattr(ScreenerMetricsORM, field)
@@ -238,6 +243,9 @@ def _apply_range_filters(stmt, filters: dict):
         max_val = filters.get(f"{field}_max")
         if max_val is not None:
             stmt = stmt.where(column <= max_val)
+            # A negative bound is a deliberate search for those companies.
+            if field in _NEGATIVE_MEANS_NEGATIVE_EQUITY and max_val >= 0 and (min_val is None or min_val >= 0):
+                stmt = stmt.where(column >= 0)
     return stmt
 
 
@@ -251,8 +259,11 @@ def _order_by(filters: dict) -> list:
     if sort_by not in _NUMERIC_FIELDS:
         return tiebreak
     column = getattr(ScreenerMetricsORM, sort_by)
-    primary = column.asc() if filters.get("order") == "asc" else column.desc()
-    return [primary.nullslast(), *tiebreak]
+    ascending = filters.get("order") == "asc"
+    primary = column.asc() if ascending else column.desc()
+    # Ascending means "lowest first": negative net worth goes after every real value.
+    negative_last = [(column < 0).asc().nullslast()] if ascending and sort_by in _NEGATIVE_MEANS_NEGATIVE_EQUITY else []
+    return [*negative_last, primary.nullslast(), *tiebreak]
 
 
 async def get_screener_stats(session: AsyncSession, board: str = "mainboard") -> dict:
