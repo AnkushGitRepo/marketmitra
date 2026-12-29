@@ -1732,6 +1732,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The AI provider did not return a brief; `error` says why."
           }
         }
       }
