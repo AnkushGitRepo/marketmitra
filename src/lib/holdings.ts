@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { setPurchaseDate } from '@/lib/tax/dates';
 import { saveLots } from '@/lib/tax/lotStore';
 import { recordHoldingEvent } from '@/lib/tradeJournal/record';
 
@@ -59,6 +60,14 @@ export async function listHoldings(userId: string): Promise<Holding[]> {
   const col = await collection();
   const docs = await col.find({ userId }).sort({ createdAt: 1 }).toArray();
   return docs.map(toHolding);
+}
+
+/** One holding of this user's, or null when it does not exist or is someone else's. */
+export async function getHolding(userId: string, id: string): Promise<Holding | null> {
+  if (!ObjectId.isValid(id)) return null;
+  const col = await collection();
+  const doc = await col.findOne({ _id: new ObjectId(id), userId });
+  return doc ? toHolding(doc) : null;
 }
 
 export async function addHolding(
@@ -125,8 +134,11 @@ export async function deleteHolding(
   const col = await collection();
   const removed = await col.findOneAndDelete({ _id: new ObjectId(id), userId });
   if (!removed) return false;
-  // Purchase lots belong to the holding (#414). A failure leaves unused rows, which nothing reads.
-  await saveLots(userId, id, []).catch((err) => console.error('[holdings] could not remove lots', err));
+  // Purchase lots and the purchase date belong to the holding (#414). A failure leaves unused rows, which nothing reads.
+  await Promise.all([
+    saveLots(userId, id, []).catch((err) => console.error('[holdings] could not remove lots', err)),
+    setPurchaseDate(userId, id, null).catch((err) => console.error('[holdings] could not remove the purchase date', err)),
+  ]);
   void recordHoldingEvent(userId, removed.symbol, { quantity: removed.quantity, avgPrice: removed.avgPrice }, null, options.reason, options.salePrice);
   return true;
 }

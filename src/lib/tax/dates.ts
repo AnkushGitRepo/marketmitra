@@ -1,6 +1,6 @@
 // Purchase dates (#414), kept beside the holdings rather than in them: a holding stores only a quantity and an
 // average price. One date per holding, so a position bought in several tranches is treated as one lot bought on that
-// date. A holding that was removed leaves its date behind unused; it is ignored because no holding matches it.
+// date. Removing a holding removes its date (src/lib/holdings.ts).
 
 import { getDb } from '@/lib/mongodb';
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { listHoldings } from '@/lib/holdings';
+import { getHolding } from '@/lib/holdings';
 import { saveLots } from '@/lib/tax/lotStore';
 import { checkLots, lotsSchema } from '@/lib/tax/lots';
 
@@ -16,7 +16,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const { lots } = parsed.data;
   const { id } = await params;
   try {
-    const holding = (await listHoldings(userId)).find((h) => h.id === id);
+    const holding = await getHolding(userId, id);
     if (!holding) return fail('Holding not found', 404);
     const status = checkLots(holding, lots);
     if (status === 'quantity_mismatch') {
