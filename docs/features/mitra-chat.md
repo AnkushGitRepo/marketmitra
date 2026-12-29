@@ -460,7 +460,7 @@ Findings are numbered C1 to C16 for the review log. Each was read from the code,
 Degradation:
 
 - No key: 400 `no_ai_key` with a hint. An attachment the model cannot read: 422 `attachment_unsupported` (`messages/route.ts:145-157`).
-- Stored keys cannot be read: a retryable error, never `no_ai_key` (#753). A self-hosted install with an environment key uses that key instead (`modelRouter.ts`).
+- Stored keys cannot be read: a retryable error, never `no_ai_key` (#753). A self-hosted install with an environment key uses that key instead (`modelRouter.ts`). If the model list cannot be loaded, the model menu says so rather than asking for a key.
 - Provider or stream error: the client gets the error and can retry. The user turn stays stored, and the reply is not (`route.ts:457-458`).
 - Summary failure: the window is not capped (C6).
 - Attachment too large for the budget, or no longer in storage: a placeholder text part, not an error (`prepareMessages.ts:72-96`).
