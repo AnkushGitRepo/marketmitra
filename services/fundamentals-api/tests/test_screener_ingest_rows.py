@@ -1,10 +1,12 @@
-"""Ingest validation for the screener write endpoints (#685). No network, no real DB."""
+"""Ingest validation and batching for the screener write endpoints (#685). No network, no real DB."""
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
 
 from app.api import deps
 from app.main import app
+from app.services import screener_service as svc
 
 AUTH = {"Authorization": "Bearer s3cret"}
 
@@ -74,3 +76,70 @@ def test_long_text_is_cut_to_the_column_length(client, received):
     row = {"symbol": "ACME", "name": "n" * 300, "sector": "s" * 200, "industry": "i" * 200}
     assert client.post("/screener/ingest", json={"rows": [row]}, headers=AUTH).status_code == 200
     assert (len(received[0]["name"]), len(received[0]["sector"]), len(received[0]["industry"])) == (256, 128, 128)
+
+
+class _Session:
+    """Answers the pre-reads and records every statement."""
+
+    def __init__(self, companies=(), quoted=(), sme=()):
+        self.companies, self.quoted, self.sme = dict(companies), list(quoted), list(sme)
+        self.statements = []
+
+    async def execute(self, statement):
+        self.statements.append(statement)
+        sql = str(statement.compile(dialect=postgresql.dialect()))
+        quoted, sme, companies = self.quoted, self.sme, self.companies
+
+        class _Result:
+            def scalars(self):
+                return quoted if "quote_updated_at IS NOT NULL" in sql else sme
+
+            def all(self):
+                return [(s, n, s in sme) for s, n in companies.items()]
+
+        return _Result()
+
+    async def commit(self):
+        return None
+
+    def inserts(self):
+        compiled = [s.compile(dialect=postgresql.dialect()) for s in self.statements]
+        return [c for c in compiled if str(c).startswith("INSERT INTO screener_metrics")]
+
+
+@pytest.mark.asyncio
+async def test_a_scrape_batch_is_one_multi_row_statement():
+    session = _Session()
+    rows = [{"symbol": f"S{i}", "name": f"Company {i}", "roe": i} for i in range(100)]
+    assert await svc.ingest_screener_metrics(session, rows) == {"ingested": 100}
+    assert len(session.inserts()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_quote_batch_is_one_multi_row_statement():
+    session = _Session(companies={f"S{i}": f"Company {i}" for i in range(100)})
+    rows = [{"symbol": f"S{i}", "current_price": 10, "pe": 5} for i in range(100)]
+    assert await svc.ingest_quotes(session, rows) == {"ingested": 100, "skipped": 0}
+    assert len(session.inserts()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_symbol_repeated_in_a_batch_is_written_once_with_the_later_values():
+    """Postgres refuses to upsert the same row twice in one statement."""
+    for ingest, rows in (
+        (svc.ingest_screener_metrics, [{"symbol": "a", "name": "A", "roe": 1}, {"symbol": "A", "name": "A", "roe": 2}]),
+        (svc.ingest_quotes, [{"symbol": "a", "current_price": 1}, {"symbol": "A", "current_price": 2}]),
+    ):
+        session = _Session(companies={"A": "A Ltd"})
+        assert (await ingest(session, rows))["ingested"] == 1
+        (insert,) = session.inserts()
+        values = [v for k, v in insert.params.items() if k.startswith(("roe", "current_price"))]
+        assert values == [2]
+
+
+@pytest.mark.asyncio
+async def test_the_pre_read_of_quoted_symbols_is_limited_to_the_batch():
+    session = _Session()
+    await svc.ingest_screener_metrics(session, [{"symbol": "a", "name": "A"}])
+    reads = [str(s.compile(dialect=postgresql.dialect())) for s in session.statements[:2]]
+    assert all(" IN (" in sql for sql in reads)

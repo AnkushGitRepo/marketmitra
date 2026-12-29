@@ -9,6 +9,7 @@ all, unlike every other table in this service).
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from datetime import UTC, datetime
 
 from sqlalchemy import func, or_, select, update
@@ -75,35 +76,62 @@ def _scrape_update_cols(stmt, values: dict, *, quoted: bool, is_sme: bool = Fals
     return cols
 
 
+def _by_symbol(rows: list[dict]) -> list[dict]:
+    """One row per symbol, later values winning: Postgres refuses to upsert the same row twice in one statement."""
+    merged: dict[str, dict] = {}
+    for row in rows:
+        symbol = str(row.get("symbol") or "").upper()
+        if symbol:
+            merged[symbol] = {**merged.get(symbol, {}), **row, "symbol": symbol}
+    return list(merged.values())
+
+
 async def ingest_screener_metrics(session: AsyncSession, rows: list[dict]) -> dict:
     """Upsert on symbol — a `failed` row (page fetch itself failed, per
     scraper.fetch_screener_snapshot's contract) is never passed in here at
     all by the refresh script, so a symbol's last successful values simply
-    stand untouched until the next run succeeds for it."""
-    count = 0
+    stand untouched until the next run succeeds for it.
+
+    Rows that write the same columns under the same ownership rules share one
+    multi-row statement, so a batch costs a few statements, not one per row."""
+    batch = [values for row in _by_symbol(rows) if (values := _row_to_values(row)) is not None]
+    if not batch:
+        return {"ingested": 0}
+    wanted = [values["symbol"] for values in batch]
     quoted = set(
         (
             await session.execute(
-                select(ScreenerMetricsORM.symbol).where(ScreenerMetricsORM.quote_updated_at.is_not(None))
+                select(ScreenerMetricsORM.symbol).where(
+                    ScreenerMetricsORM.quote_updated_at.is_not(None), ScreenerMetricsORM.symbol.in_(wanted)
+                )
             )
         ).scalars()
     )
     sme = set(
         (
-            await session.execute(select(CompanyMasterORM.symbol).where(CompanyMasterORM.is_sme.is_(True)))
+            await session.execute(
+                select(CompanyMasterORM.symbol).where(
+                    CompanyMasterORM.is_sme.is_(True), CompanyMasterORM.symbol.in_(wanted)
+                )
+            )
         ).scalars()
     )
-    for row in rows:
-        values = _row_to_values(row)
-        if values is None:
-            continue
-        stmt = insert(ScreenerMetricsORM).values(**values)
+    groups: defaultdict[tuple, list[dict]] = defaultdict(list)
+    for values in batch:
         symbol = values["symbol"]
-        update_cols = _scrape_update_cols(stmt, values, quoted=symbol in quoted, is_sme=symbol in sme)
+        key = (
+            tuple(sorted(values)),
+            is_placeholder_name(symbol, str(values["name"])),
+            symbol in quoted,
+            symbol in sme,
+        )
+        groups[key].append(values)
+    for (_, _, is_quoted, is_sme), group in groups.items():
+        stmt = insert(ScreenerMetricsORM).values(group)
+        update_cols = _scrape_update_cols(stmt, group[0], quoted=is_quoted, is_sme=is_sme)
         await session.execute(stmt.on_conflict_do_update(index_elements=["symbol"], set_=update_cols))
-        count += 1
     await session.commit()
-    return {"ingested": count}
+    return {"ingested": len(batch)}
 
 
 _QUOTE_FIELDS = ("market_cap", "current_price", "pe", "pb", "dividend_yield")
@@ -116,7 +144,8 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
     yield filters work for the whole universe before any Screener.in scrape
     has reached that company. An existing row keeps its fetch_status and its
     fundamentals untouched."""
-    wanted = {str(r.get("symbol", "")).upper() for r in rows if r.get("symbol")}
+    batch = _by_symbol(rows)
+    wanted = {row["symbol"] for row in batch}
     if not wanted:
         return {"ingested": 0, "skipped": 0}
     companies = (
@@ -131,8 +160,10 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
     now = datetime.now(tz=UTC)
     count = skipped = 0
     renamed = False
-    for row in rows:
-        symbol = str(row.get("symbol", "")).upper()
+    # Rows that update the same columns share one multi-row statement.
+    groups: defaultdict[tuple[str, ...], list[dict]] = defaultdict(list)
+    for row in batch:
+        symbol = row["symbol"]
         if symbol not in names:
             skipped += 1  # not in the NSE universe — never invent a company
             continue
@@ -147,7 +178,8 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
             names[symbol] = real
             renamed = True
         values = {"symbol": symbol, "name": names[symbol], "fetch_status": "quote_only",
-                  "source_tier": "yahoo_bulk_quote", "quote_updated_at": now, **quote}
+                  "source_tier": "yahoo_bulk_quote", "quote_updated_at": now,
+                  **{f: quote.get(f) for f in _QUOTE_FIELDS}}
         # A quote with a price but no positive P/E, P/B or yield means the company no longer has one (it turned
         # loss-making, or stopped paying), so the stored figure is cleared, not kept: otherwise "P/E under 20" keeps
         # matching a company on a P/E it had months ago. Market cap is left alone: a missing one is a feed gap.
@@ -155,16 +187,17 @@ async def ingest_quotes(session: AsyncSession, rows: list[dict]) -> dict:
         # share's come from the Screener.in scrape, not from Yahoo, so neither clears anything.
         has_valuation = any(f in quote for f in ("market_cap", *_CLEARABLE_QUOTE_FIELDS))
         can_clear = has_valuation and symbol not in sme
-        cleared = {f: None for f in _CLEARABLE_QUOTE_FIELDS if can_clear and f not in quote}
-        set_cols = {**quote, **cleared, "quote_updated_at": now}
+        set_cols = [*quote, *(f for f in _CLEARABLE_QUOTE_FIELDS if can_clear and f not in quote), "quote_updated_at"]
         if not is_placeholder_name(symbol, names[symbol]):
-            set_cols["name"] = names[symbol]
-        await session.execute(
-            insert(ScreenerMetricsORM)
-            .values(**values)
-            .on_conflict_do_update(index_elements=["symbol"], set_=set_cols)
-        )
+            set_cols.append("name")
+        groups[tuple(set_cols)].append(values)
         count += 1
+    for columns, group in groups.items():
+        stmt = insert(ScreenerMetricsORM).values(group)
+        # A column in `columns` that the quote did not carry is NULL in `excluded`, which is what clears it.
+        await session.execute(
+            stmt.on_conflict_do_update(index_elements=["symbol"], set_={c: stmt.excluded[c] for c in columns})
+        )
     await session.commit()
     if renamed:
         invalidate_snapshot()
