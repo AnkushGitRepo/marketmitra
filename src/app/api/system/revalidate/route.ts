@@ -29,9 +29,8 @@ const SOURCE = 'system:revalidate';
 const NOTE =
   'Expired the app cache only. The next request fetches from the data service, which keeps its own copy and refreshes it on its own schedule.';
 
-type Actor = 'admin' | 'cron';
-
-async function authorize(request: Request): Promise<{ ok: true; actor: Actor } | { ok: false; response: NextResponse }> {
+// `actor` is what the event log records: the operator's user id, or 'cron' for the bearer.
+async function authorize(request: Request): Promise<{ ok: true; actor: string } | { ok: false; response: NextResponse }> {
   // A bearer header means a machine caller: it is checked as one and never falls back to the session.
   if (/^bearer\s/i.test(request.headers.get('authorization') ?? '')) {
     const auth = authorizeCron(request, process.env.CRON_SECRET);
@@ -48,7 +47,7 @@ async function authorize(request: Request): Promise<{ ok: true; actor: Actor } |
   if (!isAdminUser(userId)) {
     return { ok: false, response: NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 }) };
   }
-  return { ok: true, actor: 'admin' };
+  return { ok: true, actor: userId };
 }
 
 export async function POST(request: Request) {
