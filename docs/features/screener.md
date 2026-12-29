@@ -177,13 +177,19 @@ stateDiagram-v2
 
 **Filter contract.** `RANGE_FIELD_DEFS` in `screenerSchema.ts:15-25` lists nine numeric fields. Each gets `<key>_min` and `<key>_max`. Sector, industry, `q` (up to 64 characters), `board`, `sort_by`, `order`, `limit` (1 to 500) and `offset` (0 to 100,000) complete the schema. Percentages are raw numbers (`15` means 15%). Market cap is in ₹ crore.
 
-**Parsing.** `parseScreenerParams` (`params.ts`) is shared by `/api/screener` and the export route, so both reject the same inputs. Numbers must be finite. `board` accepts `mainboard`, `sme` or `all`. `sort_by` must be a range field. Text is trimmed and cut to 128 characters, or 64 for `q`.
+**Parsing.** `parseScreenerParams` (`params.ts`) is shared by `/api/screener` and the export route, so both reject the same inputs. Numbers must be finite, and a minimum above its maximum is refused. `board` accepts `mainboard`, `sme` or `all`. `sort_by` must be a range field. Text is trimmed and cut to 128 characters, or 64 for `q`.
+
+**The data service refuses what it cannot honour (#685).** `GET /screener` answers 422 for an unknown `sort_by`, a NaN or infinite bound, a minimum above its maximum, or a sector or industry over 128 characters. Unknown query parameters are still ignored. The field, board, limit and row-field lists exist in both languages; `services/fundamentals-api/tests/fixtures/screener_contract.json` states them and both `test_screener_contract.py` and `src/lib/screener/contract.test.ts` assert it.
+
+**Replies are checked (#685).** `lib/dashboard/screener.ts` parses rows, facets and stats with Zod. A bad page of rows counts as `unavailable`; bad facets or stats count as none. Unknown keys are kept.
+
+**Ingest rows (#685).** `app/services/screener_rows.py` models each row of `/screener/ingest` and `/screener/quotes`: unknown keys are refused (422), at most 500 rows per request, long text is cut to the column length, and a number that is not finite or does not fit its column is stored as NULL (and logged), never clamped. Rows that write the same columns share one multi-row upsert. A symbol repeated in a batch is merged. The refresh script carries on after a failed batch, stops after three in a row, and exits non-zero if any batch was lost.
 
 **Board.** `mainboard` is the default at every layer: API (`screener.py:98`), SQL (`screener_service.py:260`), page (`page.tsx:63`). A URL without `board` means main board, as before ADR 0066. `board` is resolved through `company_master.is_sme`, since `screener_metrics` has no board column (`screener_service.py:247-253`).
 
 **Default screen.** `page.tsx:16-25`. If at least 300 companies have fundamentals (`MIN_FUNDAMENTALS_FOR_DEFAULT`), the default is board `all`, ROE at least 15, debt/equity at most 1, sorted by ROE. Otherwise it is board `all`, market cap at least ₹5,000 Cr (`QUOTE_ONLY_MIN_MARKET_CAP`), sorted by market cap. The size floor is dropped when the user picks SME (`ScreenerPageClient.tsx:131`, `defaults.ts`).
 
-**Sort and nulls.** Sort is server-side over the whole match set. NULLs sort last. Market cap desc and symbol break ties (`screener_service.py:195-206`). An unknown `sort_by` falls back to market cap silently (`:202`). The API validates first, so this path is not reachable from the public API.
+**Sort and nulls.** Sort is server-side over the whole match set. NULLs sort last. Market cap desc and symbol break ties (`screener_service.py:195-206`). The query builder still falls back to market cap for an unknown `sort_by`, but both APIs refuse one first.
 
 **Exclusion.** Rows with `fetch_status = 'failed'` are excluded from the page, the count and the facets (`_filtered`, `get_screener_facets`).
 
@@ -314,8 +320,8 @@ Problems found in the code, with their location. Items 1, 2 and 5 were fixed by 
 6. **Facets race.** Choosing a sector fetches industries without a request guard (`ScreenerPageClient.tsx:139-142`). A slow earlier response can overwrite a newer one. The page's own `requestId` pattern (`:63-64`) is not used there.
 7. **Export truncation.** Exports stop at 5,000 rows (`export/route.ts:9`, `:24`). The openapi description documents this, but the CSV itself has no marker that rows were cut.
 8. **Export fan-out.** One export request makes up to 10 backend calls (`export/route.ts:24-28`). An anonymous caller at 30 per minute can cause up to 300 backend calls per minute per IP. The Next fetch cache (300 s) absorbs repeats. Not measured.
-9. **Ingest is one statement per row.** `ingest_screener_metrics` executes an upsert inside a loop (`screener_service.py:90-97`), and so does `ingest_quotes` (`:126-151`). Each ingest also reloads every quoted symbol (`:83-89`). This is correct but slow at 500 rows per call. Not measured.
-10. **Dead helper.** `runScreener` (`screener.ts:32-37`) has no production caller. Only its name appears in comments.
+9. **Ingest (fixed in #685).** Rows are validated and upserted in a few multi-row statements; see section 5.
+10. **Dead helper (fixed in #685).** `runScreener` was removed.
 11. **Cron accepts GET.** The cron route runs a full write job on `GET` as well as `POST` (`route.ts:53-59`). The bearer check still applies. Method choice is a design point (ADR 0033) and was not checked against that ADR.
 12. **Unknown-field handling in the scrape script.** `refresh_screener_universe.py:136` reads `company["name"]` with no default. If the master lacks `name` for one symbol, the whole run stops. Not verified against the master's shape.
 13. **Open questions.** (a) Whether fundamentals-api is reachable from the public internet, which decides whether the read routes are exposed. (b) Whether the default `fetch_status` for quote-only rows is always set (the model default is `ok`; `ingest_quotes` writes `quote_only`). (c) Index coverage for the combined board, status and range filters. (d) Yahoo's current rate limit for 100-symbol quote calls, which is not stated in code.
@@ -329,10 +335,10 @@ Tests exist but were not run for this page, per the brief. Files found:
 - `src/app/api/screener/sip/route.test.ts`.
 - `src/lib/dashboard/screener.test.ts`.
 - Related: `src/lib/ai/platformApi.test.ts` (checks `/api/screener` is in the Mitra catalog and `/api/screener/export` is not), `src/lib/mcp/tools.test.ts`, `src/lib/ai/chatTools.test.ts`.
-- fundamentals-api: no screener-specific pytest file was listed in this review. `services/fundamentals-api` tests were not searched.
-- End-to-end: no Playwright spec for `/screener` was searched for.
+- fundamentals-api: `test_screener.py`, `test_screener_ingest_rows.py`, `test_screener_contract.py`, `test_refresh_screener_script.py`, and `test_screener_db.py` (real SQL; skipped unless `SCREENER_TEST_DATABASE_URL` points at a throwaway, migrated Postgres, so CI does not run it).
+- End-to-end: `e2e/screener.spec.ts` against the stub data service `e2e/fundamentals-stub.mjs`.
 
-Gaps visible from the code: no test covers the Yahoo-failure path that returns success with zero quotes (problem 2), no test covers the empty-result-on-backend-failure path (problem 1), and no test covers Mitra's ignored `limit` and `offset` (problem 4).
+Gaps visible from the code: no test covers the Yahoo-failure path that returns success with zero quotes (problem 2), and no test covers Mitra's ignored `limit` and `offset` (problem 4).
 
 ## 14. Related ADRs and archive
 
@@ -386,3 +392,4 @@ compiles the statement, it does not execute it).
 
 **Update, 2026-12-27 (#686, partial):** added `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` to `GET /api/screener` and `GET /api/screener/facets` (asserted in `screenerRoutes.test.ts`), and parallelized `getScreenerFacets` with `getScreenerStats('all')` (and board-specific `getScreenerStats(board)` with `runScreenerPage`) in `src/app/(app)/screener/page.tsx`. Remaining `#686` items (lazy SIP view, `COUNT(*) OVER()`, export limit/truncation marker, client `AbortController`, Mitra `limit`/`offset`) stay open.
 
+**Update, 2026-12-29 (#685):** ingest validation and batching, refused filters, Zod-checked replies, a shared TypeScript/Python contract fixture, throwaway-Postgres tests, a Playwright path for `/screener`, removal of `runScreener`, and workflow inputs passed through the environment. Both the data service and the app need a deploy; the service accepts the current app and refresh script as they are.
