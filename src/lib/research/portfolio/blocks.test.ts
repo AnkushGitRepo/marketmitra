@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { blocksToMarkdown } from '../blocksMarkdown';
 import { factorBlocks, healthBlocks, losersBlocks, qualityBlocks, riskBlocks, scenarioBlocks } from './blocks';
-import { book } from './fixtures';
+import { toPositions } from './analysis';
+import { book, fundamentals } from './fixtures';
 
 const kpi = (blocks: ReturnType<typeof healthBlocks>) => blocks.find((b) => b.type === 'kpi_grid') as Extract<(typeof blocks)[number], { type: 'kpi_grid' }>;
 
@@ -40,6 +41,17 @@ describe('portfolio blocks', () => {
   it('weights quality and counts loss-makers', () => {
     const items = kpi(qualityBlocks(book())).items;
     expect(items.find((i) => i.label === 'Profitable · loss-making')?.value).toBe('5 · 1');
+  });
+
+  it('keeps a negative net worth out of the weighted debt to equity, and names it', () => {
+    const hold = (symbol: string, debt: number) => ({
+      symbol, name: symbol, sector: 'Telecom', quantity: 1, avgPrice: 100, ltp: 100, volatilityPct: null,
+      fundamentals: fundamentals(symbol, { debt_to_equity: debt }),
+    });
+    const debt = kpi(qualityBlocks(toPositions([hold('SOUND', 1.2), hold('ALSO', 0.8), hold('SUNK', -4.6)]))).items.find((i) => i.label === 'Weighted debt / equity');
+    expect(debt?.value).toBe('1.0');
+    expect(debt?.note).toContain('negative net worth left out: SUNK');
+    expect(kpi(qualityBlocks(book())).items.find((i) => i.label === 'Weighted debt / equity')?.note).not.toContain('negative');
   });
 
   it('draws the scenario range from volatility, with base equal to today', () => {

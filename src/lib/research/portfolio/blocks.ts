@@ -186,7 +186,9 @@ export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
   const pe = weightedPe(positions);
   const roce = weightedAverage(positions, roceOf);
   const roe = weightedAverage(positions, roeOf);
-  const debt = weightedAverage(positions, debtOf);
+  // A negative ratio means negative net worth: averaging it in would make the book look less indebted.
+  const sunk = positions.filter((p) => (debtOf(p) ?? 0) < 0).map((p) => p.symbol);
+  const debt = weightedAverage(positions, (p) => (sunk.includes(p.symbol) ? null : debtOf(p)));
   const withData = positions.filter((p) => p.fundamentals !== null);
   const loss = positions.filter(isLossMaking).length;
   const cover = (w: { coveragePct: number }): string => `By value, over ${formatNumber(w.coveragePct)}% of the book`;
@@ -197,7 +199,7 @@ export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
         { label: 'Weighted P/E', value: pe.value === null ? MISSING : `${formatNumber(pe.value)}x`, note: `${cover(pe)}; loss-makers left out` },
         { label: 'Weighted ROCE', value: pct(roce.value), note: cover(roce) },
         { label: 'Weighted ROE', value: pct(roe.value), note: cover(roe) },
-        { label: 'Weighted debt / equity', value: debt.value === null ? MISSING : formatNumber(debt.value), note: cover(debt) },
+        { label: 'Weighted debt / equity', value: debt.value === null ? MISSING : formatNumber(debt.value), note: sunk.length === 0 ? cover(debt) : `${cover(debt)}; negative net worth left out: ${sunk.join(', ')}` },
         { label: 'Profitable · loss-making', value: `${withData.length - loss} · ${loss}`, note: `${positions.length - withData.length} without data` },
       ],
     },
