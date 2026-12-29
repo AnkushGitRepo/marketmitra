@@ -37,9 +37,23 @@ import { PROVIDERS } from './providerCatalog';
 
 export * from './modelRouterLogic';
 
+type ReadResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
+
+/**
+ * A failed read is not the same as an empty list (#753): only an empty list means "add your key". The failure is kept so a
+ * self-hosted install can still use its environment key, and is thrown when there is nothing else to use.
+ */
+async function readOrFailure<T>(read: () => Promise<T>): Promise<ReadResult<T>> {
+  try {
+    return { ok: true, value: await read() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
 async function loadSecretsWithEnvFallback(userId: string): Promise<UserAiKeySecret[]> {
-  const secrets = await listUserAiKeySecrets(userId).catch(() => []);
-  if (secrets.length > 0) return secrets;
+  const stored = await readOrFailure(() => listUserAiKeySecrets(userId));
+  if (stored.ok && stored.value.length > 0) return stored.value;
 
   if (!isHosted()) {
     const provider = process.env.AI_PROVIDER;
@@ -63,6 +77,7 @@ async function loadSecretsWithEnvFallback(userId: string): Promise<UserAiKeySecr
       ];
     }
   }
+  if (!stored.ok) throw stored.error;
   return [];
 }
 
@@ -88,9 +103,9 @@ export async function getAvailableModelsForUser(userId: string): Promise<{
   readonly hasKeys: boolean;
   readonly groups: readonly AvailableProviderGroup[];
 }> {
-  const views = await listUserAiKeys(userId).catch(() => []);
-  if (views.length > 0) {
-    return { hasKeys: true, groups: buildAvailableModelGroups(views) };
+  const stored = await readOrFailure(() => listUserAiKeys(userId));
+  if (stored.ok && stored.value.length > 0) {
+    return { hasKeys: true, groups: buildAvailableModelGroups(stored.value) };
   }
   if (!isHosted() && isAiProvider(process.env.AI_PROVIDER) && process.env.AI_API_KEY) {
     const nowIso = new Date().toISOString();
@@ -112,6 +127,7 @@ export async function getAvailableModelsForUser(userId: string): Promise<{
     };
     return { hasKeys: true, groups: buildAvailableModelGroups([envView]) };
   }
+  if (!stored.ok) throw stored.error;
   return { hasKeys: false, groups: [] };
 }
 

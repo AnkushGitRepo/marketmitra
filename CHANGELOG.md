@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mitra no longer says it has nothing saved about you, and Settings no longer shows an empty memory list, when your memories could not be loaded. (#753)
+- A temporary database error no longer makes Mitra ask you to add an AI key you already have, including in the model menu. (#753)
+- Mitra no longer overwrites a memory you wrote or edited yourself, and no longer offers an Undo that would delete a memory you already had. (#753)
+- Deleting a chat, or all chats, now also removes its per-reply diagnostic records. (#753)
 - Changes to your holdings now reliably finish their follow-up work, such as the journal entry, default alerts and analyst setup, after the page responds. (#679)
 - Removing a holding now also removes its saved purchase date. (#679)
 - If an edit or import leaves your purchase lots no longer adding up to a holding, you are now told, and the lots are kept for you to update. (#679)

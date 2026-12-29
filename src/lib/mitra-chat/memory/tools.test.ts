@@ -48,6 +48,14 @@ describe('remember', () => {
     expect(s.add).not.toHaveBeenCalled();
   });
 
+  it('leaves a memory the user wrote in Settings as it is (#753)', async () => {
+    const s = store({ list: vi.fn(async () => [{ ...mem('m9', 'Retires in about 12 years, prefers a conservative approach'), source: 'manual' as const }]) });
+    const r = await run(buildMemoryTools({ userId: 'u1', userTexts: typed, store: s }), REMEMBER_TOOL, good);
+    expect(r).toMatchObject({ saved: false, reason: expect.stringContaining('Settings') });
+    expect(s.update).not.toHaveBeenCalled();
+    expect(s.add).not.toHaveBeenCalled();
+  });
+
   it('says so when the store fails, without throwing', async () => {
     const s = store({ list: vi.fn().mockRejectedValue(new Error('db down')) });
     expect(await run(buildMemoryTools({ userId: 'u1', userTexts: typed, store: s }), REMEMBER_TOOL, good)).toMatchObject({ saved: false });

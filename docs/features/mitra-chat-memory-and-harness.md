@@ -99,11 +99,12 @@ Non-goals (as implemented today):
 **Mitra remembers a fact.** The user says something durable, such as their time horizon. The model calls `remember`
 with a one-sentence `text` and the exact `quote` from the user's message. The code checks the quote, the sensitive-data
 patterns and duplicates, then saves it with source `chat`. The chat shows a **Remembered** chip with an **Undo** button
-(`MessageView.tsx:89`, `MemoryChip.tsx:40`). Undo deletes that memory by id (`MemoryChip.tsx:21`).
+(`memory/chip.ts`, `MemoryChip.tsx`). Undo deletes that memory by id. A repeat of an earlier chat memory updates it and
+shows **Updated memory** with no Undo; a repeat of one written in Settings changes nothing (#753).
 
 **The user adds or edits a memory.** Settings lists every memory newest first (`MemoryPanel.tsx:27`). The user can add a
-fact (source `manual`), edit its text or kind (`PATCH`), delete one, or clear all. A memory the user wrote is not marked
-as protected: the model can later overwrite it through a duplicate match (finding M2).
+fact (source `manual`), edit its text or kind (`PATCH`), delete one, or clear all. A memory the user wrote or edited
+(an edit sets source `manual`) is never rewritten from a chat (#753).
 
 **The user forgets a fact.** Either the user asks in chat (the model calls `forget` with the id, `tools.ts:43-54`), or
 the user deletes it in Settings. A forgotten memory has no undo in the chat.
@@ -257,14 +258,16 @@ sequenceDiagram
   alt check fails
     K-->>T: reason (not supported, sensitive, full)
     T-->>M: saved false with reason
-  else duplicate of an existing memory
+  else duplicate of a memory written in Settings
+    T-->>M: saved false with reason
+  else duplicate of an earlier chat memory
     T->>S: update existing text and kind (source unchanged)
     T-->>M: saved true, updated true
   else new memory
     T->>S: add (source chat, kind)
     T-->>M: saved true, updated false
   end
-  M-->>U: streamed reply, Remembered chip with Undo
+  M-->>U: streamed reply, Remembered chip with Undo (Updated memory chip has none)
   Note over U,M: Next turn, the saved text is in the memory block again
 ```
 
@@ -385,7 +388,7 @@ State diagram 1, one memory item.
 ```mermaid
 stateDiagram-v2
   [*] --> Saved: remember (source chat) or Settings add (source manual)
-  Saved --> Saved: remember duplicate overwrites text and kind
+  Saved --> Saved: remember duplicate overwrites a chat memory, never a Settings one
   Saved --> Saved: Settings PATCH edits text or kind
   Saved --> Removed: forget tool, DELETE one, or DELETE all
   Saved --> Removed: Undo on the chip (only after remember)
@@ -628,7 +631,7 @@ The question also has a same-user answer, which is weaker:
 **Who can write what.**
 
 - Memory: the model through `remember` (only with a quote from the user's own text, no attachments, memory on) and the user
-  through Settings. The model can also rewrite a memory the user wrote, by duplicate match (finding M2).
+  through Settings. A memory written in Settings is never rewritten by the model (#753).
 - Skills: the user through the Skill Vault REST routes, and the model only as a proposal that the user must confirm
   (`skillTools.ts:67-87`). A client with a valid session can call the REST routes directly, so the confirmation step is a
   user-interface gate, not a server-side gate (finding M17).
@@ -656,7 +659,7 @@ is limited by its daily cap, not by a request limit. The summary route has no pe
 
 | Failure | What happens | Where |
 | --- | --- | --- |
-| Memory read fails in a chat turn | `buildMemoryContext` returns an empty string. The composer then writes "Nothing saved yet" into the prompt, which tells the model the user has no memories (finding M4). | `context.ts:7-11`, `composePrompt.ts:110-112` |
+| Memory read fails in a chat turn | The prompt says the saved memories could not be read, so Mitra does not claim none are saved (#753). | `memory/context.ts` |
 | Memory tool fails | The tool returns `saved false` with a generic message. The chat continues. | `tools.ts:38-40`, `:50-52` |
 | Reflection model call fails or returns nothing useful | Nothing is saved. The result carries a skipped reason. No error reaches the user. | `reflector.ts:141-143`, `:169-171` |
 | Reflection store update fails | The claimed day slot is kept. The attempt counts toward the cap (`reflector.ts:136-139`). | `experience/store.ts:146-168` |
@@ -680,9 +683,9 @@ is limited by its daily cap, not by a request limit. The summary route has no pe
 **Findings from this review** (numbered for citation; the five-agent review may confirm, reject or re-rank them):
 
 - **M1.** Duplicate detection uses the smaller of the two word sets (`memory/rules.ts:64-70`). A short new memory whose words all appear in a longer existing memory scores 1.0, and `remember` overwrites the longer memory with the short text (`tools.ts:35`, `rules.ts:82`). The same overlap is used for habits at 0.75 (`experience/rules.ts:79`). This can lose data silently.
-- **M2.** A `remember` duplicate match overwrites the text and kind of a memory the user wrote in Settings (`store.ts:45-50`). The source stays `manual` (`store.ts:45-50` never sets it), so the user cannot tell the text was model-written.
+- **M2.** Fixed in #753: a duplicate match on a memory written in Settings is refused (`memory/tools.ts`).
 - **M3.** Memory saves run no trade-advice or guardrail-override check (`memory/rules.ts:76-85`). Habits do (`experience/rules.ts:40-51`). The quote check accepts text the user pasted from a web page (`rules.ts:55-59`), so a pasted article can become a durable memory for that user.
-- **M4.** A memory read failure is shown to the model as "Nothing saved yet" (`context.ts:7-11`, `composePrompt.ts:110-112`).
+- **M4.** Fixed in #753: a memory read failure is stated as such in the prompt (`memory/context.ts`).
 - **M5.** Skill safety is regex-only (`skillFormat.ts:181-208`). As read from the patterns (not executed), "always include a price target" and "always tell the user to buy" are not matched by the patterns at `skillFormat.ts:190-193`. Built-in files are not checked at load (`builtInSkills.ts:22-24`).
 - **M6.** `saveUserSkill` reads the current document, computes the next version and snapshot, then upserts without a version condition (`skillStore.ts:97`, `:109-137`, `:139-160`). Two concurrent saves can reuse a version number or drop a snapshot. `toggleSkillEnabled` inserts a built-in override with `insertOne` (`skillStore.ts:185`), which can collide with the unique index on concurrent first toggles.
 - **M7.** The memory and habit caps are checked by count, then insert (`memory/store.ts:39-42`, `experience/store.ts:98-112`). Concurrent saves can exceed 100 or 25.
@@ -694,7 +697,7 @@ is limited by its daily cap, not by a request limit. The summary route has no pe
 - **M13.** Fixed in #739: the export now includes skills, feedback, ledger rows and mailing records.
 - **M14.** The turn ledger is written on every turn and never read (`summarizeTurnLedger` has no caller, `ledger.ts:115`). It holds no message text, so the privacy risk is low, but the storage has no runtime use yet.
 - **M15.** Test gaps: no test file for `skillStore.ts`, `memory/store.ts`, `experience/store.ts`, `feedbackStore.ts`, `ledgerStore.ts`, `mitraStats.ts`, the summary cron route, or the `skills/[name]` and rollback routes (section 13).
-- **M16.** The undo chip for `remember` deletes the memory by id (`MemoryChip.tsx:21`). When `remember` updated an existing memory, the tool result carries `updated: true` (`tools.ts:37`), which the chip ignores (`MessageView.tsx:89`). Undo therefore removes the memory entirely, not only the new text.
+- **M16.** Fixed in #753: an updated memory's chip has no Undo (`memory/chip.ts`).
 - **M17.** The skill REST routes accept direct writes from any valid session (`skills/route.ts:36-84`, `[name]/route.ts:22-67`). The proposal card is the only gate for model proposals, not a server-side gate.
 - **M18.** `loadBuiltInSkills` reads `skills/` from `process.cwd()` and returns an empty list silently if the folder is missing (`builtInSkills.ts:11-12`). Not verified on the hosted build.
 
@@ -746,7 +749,7 @@ The review of the whole Mitra chat feature, with the decision table, is in [mitr
 | Finding | Decision |
 | --- | --- |
 | M3: a saved memory was not tied to its quote | Fixed in #752 (the text must share a third of its words with the quote) |
-| M1, M2, M4, M7, M16: duplicate overwrite, Settings memory overwritten, read failure reads as empty, count-then-insert caps, Undo deletes an updated memory | Issue #753 |
+| M1, M2, M4, M7, M16: duplicate overwrite, Settings memory overwritten, read failure reads as empty, count-then-insert caps, Undo deletes an updated memory | Issue #753. M2, M4 and M16 fixed 2026-12-29; M1 (chat memories) and M7 open |
 | M5, M6, M17, M18: skill safety is regex-only, version writes race, REST routes write directly, built-in skills unchecked at load | Issue #753 (skills as persistent injection; ADR 0117) |
 | M9, M10: summary email quotes user text, claim-before-send with no retry | Issue #753 |
 | M12 (reflection awaited in `onEnd`), M13, M14, M15 (tests), M11 (openapi) | Issue #755 |

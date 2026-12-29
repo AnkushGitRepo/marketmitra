@@ -486,7 +486,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
   - Notes and Mitra: `notes`, `insights`, `conversations` (with messages), `files` (base64), `memories`, `experience`, `skills`, `feedback`, `turnLedger`, `mitraActions`, `chatMessages`.
   - Advisor: `advisorPolicies`, `advisorMemos`, `advisorJournal`, `advisorBehaviour`, `advisorAcknowledgements`.
   - Account: `preferences`, `settings`, `programmaticAccess` (token names and dates only), `welcomeEmail`, `mailings`, `usage`.
-- **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages and files → `{ removed }`.
+- **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages, files, feedback and turn ledger rows → `{ removed }`.
 
 ### `POST /api/portfolio-import/extract`  _(ADR 0022)_
 - **Purpose:** Extract candidate holdings from an uploaded broker screenshot/XLSX/CSV/DOCX/PDF, match each against the company database, and diff against the caller's existing holdings. **Writes nothing** — this is the preview step.
