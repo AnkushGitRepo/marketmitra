@@ -127,7 +127,7 @@ function checkMcp(): ComponentHealth {
   const id = 'mcp';
   const label = 'MCP server';
   if (tools.length > 0) {
-    return { id, label, status: 'operational', detail: `${tools.length} tools registered` };
+    return { id, label, status: 'operational' };
   }
   return { id, label, status: 'down', detail: 'No tools registered' };
 }
@@ -137,9 +137,9 @@ async function checkRateLimiter(): Promise<ComponentHealth> {
   const label = 'Rate limiting (Upstash)';
   if (!rateLimitEnabled) {
     if (isHosted()) {
-      return { id, label, status: 'degraded', detail: 'Rate limiting is off — no Upstash credentials configured' };
+      return { id, label, status: 'degraded', detail: 'Rate limiting is off' };
     }
-    return { id, label, status: 'not_configured', detail: 'No Upstash credentials — self-host runs unthrottled' };
+    return { id, label, status: 'not_configured', detail: 'Self-host mode — requests are not rate limited' };
   }
   try {
     const { ms } = await timed(pingRedis);

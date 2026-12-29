@@ -292,4 +292,14 @@ describe('getSystemStatus', () => {
     vi.useRealTimers();
     expect(status.availability).toEqual({ history: false, jobs: false });
   });
+
+  it('keeps vendor configuration and internal counts out of the public detail text (#733)', async () => {
+    for (const isHostedCase of [true, false]) {
+      hosted = isHostedCase;
+      const status = await getSystemStatus();
+      const byId = Object.fromEntries(status.components.map((c) => [c.id, c]));
+      expect(byId.mcp.detail).toBeUndefined();
+      expect(byId['rate-limit'].detail).not.toMatch(/upstash|credential/i);
+    }
+  });
 });
