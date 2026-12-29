@@ -2,11 +2,12 @@ import { generateInsightText } from '@/lib/ai/generate';
 import type { AiConfig } from '@/lib/ai/providers';
 import { generateWithSearch } from '@/lib/ai/research/generateWithSearch';
 import { liveWebDeps } from '@/lib/ai/research/webTools';
-import { getEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
+import { loadEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
 import { getPrices } from '@/lib/dashboard/fundamentalsApi';
 import { runScreenerPage } from '@/lib/dashboard/screener';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import { toNumber } from '../formatters';
+import { HoldingsUnavailableError } from '../outage';
 import type { TaskOutcome } from '../report/run';
 import type { PortfolioGetters } from './gather';
 import type { PortfolioRunDeps } from './run';
@@ -19,7 +20,11 @@ const RETRIEVED_PASSAGES = 8;
 
 /** The data a user's portfolio report reads. */
 export const livePortfolioGetters = (userId: string): PortfolioGetters => ({
-  holdings: () => getEnrichedHoldings(userId),
+  holdings: async () => {
+    const holdings = await loadEnrichedHoldings(userId);
+    if (!holdings) throw new HoldingsUnavailableError();
+    return holdings;
+  },
   page: runScreenerPage,
   closes: async (symbol) => {
     const prices = await getPrices(symbol, '1y');

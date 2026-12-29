@@ -48,6 +48,7 @@ interface ComposerProps {
   readonly disabled: boolean;
   readonly modelSelection: string;
   readonly modelGroups: readonly AvailableProviderGroup[];
+  readonly modelsLoadFailed: boolean;
   readonly onModelSelectionChange: (selectionId: string) => void;
   readonly slashItems: readonly SlashCommandItem[];
   readonly pinnedItems: readonly SlashCommandItem[];
@@ -70,6 +71,7 @@ export function Composer({
   disabled,
   modelSelection,
   modelGroups,
+  modelsLoadFailed,
   onModelSelectionChange,
   slashItems,
   pinnedItems,
@@ -371,6 +373,7 @@ export function Composer({
           <ModelSelectorPill
             value={modelSelection}
             groups={modelGroups}
+            loadFailed={modelsLoadFailed}
             disabled={disabled || busy}
             onChange={onModelSelectionChange}
           />

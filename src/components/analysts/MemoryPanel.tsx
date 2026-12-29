@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { agoLabel, sourceHost } from '@/lib/analysts/format';
 import type { MemoryAction } from '@/lib/analysts/memory';
 import type { AnalystMemory } from '@/lib/analysts/types';
+import { safeHref } from '@/lib/security/safeHref';
 import styles from './DossierReader.module.css';
 
 interface MemoryPanelProps {
@@ -19,7 +20,7 @@ interface MemoryPanelProps {
 
 const Source = ({ url }: { readonly url: string | null }) =>
   url ? (
-    <a className={styles.linkBtn} href={url} target="_blank" rel="noopener noreferrer">
+    <a className={styles.linkBtn} href={safeHref(url)} target="_blank" rel="noopener noreferrer">
       {sourceHost(url)}
     </a>
   ) : null;

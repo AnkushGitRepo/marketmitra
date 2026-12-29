@@ -10,6 +10,7 @@ import {
 import { getFileStore } from '@/lib/mitra-chat/gridFsFileStore';
 import { TITLE_MAX } from '@/lib/mitra-chat/limits';
 import { liveFeedbackStore } from '@/lib/mitra-harness/feedbackStore';
+import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,10 +50,11 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   const { id } = await params;
   const removed = await deleteConversation(userId, id);
   if (!removed) return err('Conversation not found', 404);
-  // Best-effort: an orphaned file or feedback row only costs quota, so don't fail the delete over it.
+  // Best-effort: the chat is already gone, so a failed cleanup does not fail the delete.
   const [files] = await Promise.all([
     getFileStore().removeByConversation(userId, id).catch(() => 0),
     liveFeedbackStore.deleteByConversation(userId, id).catch(() => 0),
+    liveTurnLedgerStore.deleteByConversation(userId, id).catch(() => 0),
   ]);
   return NextResponse.json({ success: true, data: { removed: true, files }, error: null });
 }

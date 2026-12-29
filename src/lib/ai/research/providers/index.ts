@@ -100,36 +100,36 @@ async function safely<T>(run: () => Promise<ChainResult<T>>): Promise<ChainResul
   }
 }
 
-export function createLiveWebDeps(options: LiveWebOptions): WebToolDeps & { searchDetailed: (query: string) => Promise<SearchOutcome> } {
+export function createLiveWebDeps(options: LiveWebOptions): WebToolDeps & { searchDetailed: (query: string, signal?: AbortSignal) => Promise<SearchOutcome> } {
   const env: Env = options.env ?? process.env;
   const f: Fetch = options.fetchImpl ?? fetch;
   const searchProviders = options.providers?.search ?? buildSearch(env, f);
   const pageProviders = options.providers?.page ?? buildPage(env, f);
-  const chain = (kind: 'search' | 'page') =>
-    chainOptions({ env, userId: options.userId ?? null, store: options.store, now: options.now, kind, onEvent: (a) => (options.onEvent ? options.onEvent({ provider: a.provider, outcome: a.outcome, kind }) : reportProviderEvent(a)) });
+  const chain = (kind: 'search' | 'page', signal?: AbortSignal) =>
+    chainOptions({ signal, env, userId: options.userId ?? null, store: options.store, now: options.now, kind, onEvent: (a) => (options.onEvent ? options.onEvent({ provider: a.provider, outcome: a.outcome, kind }) : reportProviderEvent(a)) });
 
-  async function searchDetailed(query: string): Promise<SearchOutcome> {
-    if (searchProviders.length === 0) return { hits: await options.keyless.search(query), notice: null };
+  async function searchDetailed(query: string, cancel?: AbortSignal): Promise<SearchOutcome> {
+    if (searchProviders.length === 0) return { hits: await options.keyless.search(query, cancel), notice: null };
     const candidates: Candidate<SearchHit[]>[] = searchProviders.map((p) => ({ id: p.id, call: (signal) => p.search(query, signal) }));
-    const result = await safely(() => runChain(candidates, (hits) => hits.length > 0, chain('search')));
+    const result = await safely(() => runChain(candidates, (hits) => hits.length > 0, chain('search', cancel)));
     if (result.value) return { hits: result.value, notice: null };
-    const hits = await options.keyless.search(query);
+    const hits = await options.keyless.search(query, cancel);
     return { hits, notice: result.attempts.some((a) => a.outcome === 'user_cap') ? USER_CAP_NOTICE : DEGRADED_NOTICE };
   }
 
-  async function fetchPage(url: string, maxChars: number): Promise<FetchResult> {
-    const plain = await options.keyless.fetchPage(url, maxChars);
+  async function fetchPage(url: string, maxChars: number, cancel?: AbortSignal): Promise<FetchResult> {
+    const plain = await options.keyless.fetchPage(url, maxChars, cancel);
     const needsHelp = plain.ok ? plain.document.kind === 'html' && plain.document.text.length < MIN_USEFUL_PAGE_CHARS : worthProviderRetry(plain.reason);
     if (!needsHelp || pageProviders.length === 0) return plain;
     if (isNoProviderHost(url)) return plain.ok ? plain : { ok: false, reason: `${plain.reason}; ${NO_PROVIDER_REASON}` };
 
     const candidates: Candidate<ReadPage>[] = pageProviders.map((p) => ({ id: p.id, call: (signal) => p.read(url, signal) }));
-    const result = await safely(() => runChain(candidates, (page) => page.text.trim().length >= MIN_PROVIDER_PAGE_CHARS, chain('page')));
+    const result = await safely(() => runChain(candidates, (page) => page.text.trim().length >= MIN_PROVIDER_PAGE_CHARS, chain('page', cancel)));
     if (result.value) return { ok: true, document: toDocument(result.value, url, maxChars) };
     if (plain.ok) return plain;
     const userCapped = result.attempts.some((a) => a.outcome === 'user_cap');
     return { ok: false, reason: `${plain.reason}; ${userCapped ? 'the page-reading services are used up for this user today' : 'no page-reading service could open it either'}. Ask the user to paste the text or a different link` };
   }
 
-  return { search: async (query) => (await searchDetailed(query)).hits, searchDetailed, fetchPage };
+  return { search: async (query, signal) => (await searchDetailed(query, signal)).hits, searchDetailed, fetchPage };
 }

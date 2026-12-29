@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { addHolding, listHoldings } from '@/lib/holdings';
+import { listHoldings } from '@/lib/holdings';
+import { createHolding } from '@/lib/holdingCommands';
 import { MAX_HOLDINGS, holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
-import { resyncUserHoldings } from '@/lib/rag/userSync';
-import { createGuardrailAlertsForHolding } from '@/lib/alerts/guardrails';
-import { autoSpawnForHolding } from '@/lib/analysts/spawn';
 
 const createHoldingSchema = z.object({
   symbol: holdingSymbolSchema,
@@ -53,11 +51,6 @@ export async function POST(request: Request) {
   }
 
   const { reason, ...input } = parsed.data;
-  // The default guardrail alerts are created fire-and-forget (the holding is already saved, and a guardrail hiccup
-  // must not turn into a failed add; see src/lib/alerts/guardrails.ts). The journal snapshot waits for them.
-  const holding = await addHolding(userId, input, { reason, beforeSnapshot: (symbol) => createGuardrailAlertsForHolding(userId, symbol) });
-  void resyncUserHoldings(userId);
-  // Analyst Desk (ADR 0058): a new holding gets its own analyst; the cron builds the dossier.
-  void autoSpawnForHolding(userId, holding.symbol);
+  const holding = await createHolding(userId, input, { reason });
   return NextResponse.json({ success: true, data: holding }, { status: 201 });
 }

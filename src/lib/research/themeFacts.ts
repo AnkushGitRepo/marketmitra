@@ -1,4 +1,5 @@
-import { getScreenerFacets, runScreenerPage } from '@/lib/dashboard/screener';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
+import { getScreenerFacetsOrNull, runScreenerPage } from '@/lib/dashboard/screener';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import type { FactBlock } from '@/lib/ai/researchPrompts';
 import type { ResearchBlock } from './blocks';
@@ -46,13 +47,15 @@ export interface ThemeReport {
   readonly blocks: ResearchBlock[];
 }
 
-/** The listed companies behind a theme: matches it to the data service's sectors, then takes the biggest by market cap. */
+/** The listed companies behind a theme: matches it to the data service's sectors, then takes the biggest by market cap. Throws when the service did not answer. */
 export async function themeFacts(theme: string): Promise<ThemeReport> {
-  const facets = await getScreenerFacets();
+  const facets = await getScreenerFacetsOrNull();
+  if (!facets) throw new DataServiceUnavailableError('/screener/facets');
   const sectors = matchThemeToSectors(theme, facets.sectors).slice(0, MAX_SECTORS);
   const pages = await Promise.all(
     sectors.map((sector) => runScreenerPage({ sector, limit: LEADERS_PER_SECTOR, offset: 0 }))
   );
+  if (pages.length > 0 && pages.every((p) => p.unavailable)) throw new DataServiceUnavailableError('/screener');
   const leaders = pages
     .flatMap((p) => p.rows)
     .sort((a, b) => (b.market_cap ?? 0) - (a.market_cap ?? 0));

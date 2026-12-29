@@ -2,6 +2,7 @@
 // row in the data service (growth, debt, price to book). The data service is passed in so this tests without a network. A figure
 // the data lacks stays null, and a company that cannot be found is reported by name, never silently dropped.
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import type { CompanyOut, LineItemOut, RatioOut } from '@/lib/dashboard/fundamentalsApi';
 import type { ScreenerFilters, ScreenerPage, ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import { buildCompanyData } from '../companyData';
@@ -62,7 +63,15 @@ async function load(g: CompareGetters, resolved: ResolvedSymbol): Promise<Compar
 
 /** The companies typed, resolved and loaded in the order given (each once); or the names that match no listed company. */
 export async function gatherCompareInputs(typed: readonly string[], g: CompareGetters): Promise<GatherResult> {
-  const resolved = await Promise.all(typed.map((raw) => orNull(g.resolve(raw))));
+  // A lookup the data service did not answer is not an unknown company.
+  const resolved = await Promise.all(
+    typed.map((raw) =>
+      g.resolve(raw).catch((err: unknown) => {
+        if (err instanceof DataServiceUnavailableError) throw err;
+        return null;
+      })
+    )
+  );
   const unknown = typed.filter((_, i) => resolved[i] === null);
   if (unknown.length > 0) return { unknown };
   const seen = new Set<string>();

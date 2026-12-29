@@ -4,6 +4,7 @@ import { loadDeskData } from '@/lib/analysts/deskData';
 import { ensureAnalystIndexes, MAX_ANALYSTS_PER_USER, spawnAnalyst } from '@/lib/analysts/store';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getCompany } from '@/lib/dashboard/fundamentalsApi';
+import { withRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   const parsed = deploySchema.safeParse(await request.json().catch(() => null));
@@ -41,3 +42,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Could not deploy the analyst' }, { status: 500 });
   }
 }
+
+// Each deploy looks the company up and queues a dossier paid with the user's key.
+export const POST = withRateLimit(handlePOST, 'ai');

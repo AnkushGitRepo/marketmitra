@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getAnnouncements, getCompany, getFinancials, getInsights, getPeers, getPrices, getRatios, getShareholding, searchSymbols } from '@/lib/dashboard/fundamentalsApi';
+import { getAnnouncements, getCompany, getFinancials, getInsights, getPeers, getPrices, getRatios, getShareholding } from '@/lib/dashboard/fundamentalsApi';
 import { withRateLimit } from '@/lib/rateLimit';
+import { answerOutages, strictLookups } from '@/lib/research/outage';
 import { ndjsonResponse } from '@/lib/research/report/ndjsonResponse';
 import { gatherReportInputs } from '@/lib/research/report/gather';
 import { liveRunDeps } from '@/lib/research/report/liveDeps';
@@ -29,14 +30,14 @@ async function handlePOST(request: Request): Promise<Response> {
   const aiConfig = await getUserAiConfig(userId);
   if (!aiConfig) return fail('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
 
-  const resolved = await resolveSymbol(parsed.data.symbol, { getCompany, searchSymbols });
+  const resolved = await resolveSymbol(parsed.data.symbol, strictLookups);
   if (!resolved) return fail(`No listed company matches "${parsed.data.symbol}". Try the NSE symbol, e.g. BHARTIARTL.`, 404);
 
   const inputs = await gatherReportInputs(resolved.symbol, GETTERS);
   if (!inputs) return fail('Could not load data for that company.', 502);
 
   const abort = new AbortController();
-  return ndjsonResponse(runReport(inputs, liveRunDeps(aiConfig, userId, resolved.symbol, abort.signal)), abort);
+  return ndjsonResponse(runReport(inputs, liveRunDeps(aiConfig, userId, resolved.symbol, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
-export const POST = withRateLimit(handlePOST, 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'ai');

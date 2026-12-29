@@ -19,10 +19,11 @@ all and this is a much larger sustained burst than any single lazy fetch
 ever generates): ~2,570 symbols / 2 req/s =~ 21 minutes for a full run.
 
 Per-symbol failures are logged and skipped, never abort the whole run —
-this script exits non-zero only if the overall failure rate is
+this script exits non-zero if the main-board failure rate is
 suspiciously high (>20%), which likely means Screener's markup changed or
 the run got blocked, and CI should go red rather than silently "succeed"
-partially.
+partially. A refused ingest batch is logged and the run carries on (three
+in a row stop it); any lost batch also ends the run non-zero.
 
 Env:
   FUNDAMENTALS_API_URL     base URL of the deployed service (required unless --dry-run)
@@ -55,6 +56,8 @@ from app.services.board import failure_rate_exceeded
 _REQUESTS_PER_SECOND = 2.0
 _INGEST_BATCH_SIZE = 100
 _FAILURE_RATE_THRESHOLD = 0.20
+# This many refused batches in a row means the service or the token is broken, not one bad batch.
+_MAX_CONSECUTIVE_BATCH_FAILURES = 3
 
 
 async def _fetch_universe(base_url: str) -> list[dict]:
@@ -122,14 +125,25 @@ async def run(limit: int | None, dry_run: bool, stale_first: bool = False) -> in
     sme_failed = 0
     batch: list[dict] = []
 
+    lost_rows = 0
+    batch_failures_in_a_row = 0
+
     async def flush_batch() -> None:
+        nonlocal lost_rows, batch_failures_in_a_row
         if not batch:
             return
         if dry_run:
             for row in batch:
                 print(f"  {row['symbol']:15} {row['name'][:35]:35} PE={row.get('pe')} ROE={row.get('roe')}")
         else:
-            await _ingest_batch(base_url, token, batch)
+            try:
+                await _ingest_batch(base_url, token, batch)
+                batch_failures_in_a_row = 0
+            except httpx.HTTPError as exc:
+                lost_rows += len(batch)
+                batch_failures_in_a_row += 1
+                symbols = f"{batch[0]['symbol']}..{batch[-1]['symbol']}"
+                print(f"  ingest of {len(batch)} rows ({symbols}) failed, carrying on ({exc})", file=sys.stderr)
         batch.clear()
 
     for company in universe:
@@ -159,6 +173,9 @@ async def run(limit: int | None, dry_run: bool, stale_first: bool = False) -> in
         batch.append({"symbol": symbol, "name": name, **snapshot})
         if len(batch) >= _INGEST_BATCH_SIZE:
             await flush_batch()
+            if batch_failures_in_a_row >= _MAX_CONSECUTIVE_BATCH_FAILURES:
+                print(f"{batch_failures_in_a_row} ingest batches failed in a row, stopping", file=sys.stderr)
+                return 1
 
     await flush_batch()
 
@@ -170,6 +187,9 @@ async def run(limit: int | None, dry_run: bool, stale_first: bool = False) -> in
             "Screener's markup may have changed or this run got blocked",
             file=sys.stderr,
         )
+        return 1
+    if lost_rows:
+        print(f"{lost_rows} scraped rows were not ingested", file=sys.stderr)
         return 1
     return 0
 

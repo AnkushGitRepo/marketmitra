@@ -5,6 +5,7 @@
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 import { DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
 import { currentStatus, istToday } from './ipoFilters';
+import { ipoRow, readRows } from './dataServiceRows';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -53,7 +54,9 @@ export async function getIposOrNull(status?: IpoStatus): Promise<Ipo[] | null> {
     const response = await fetch(`${BASE_URL}${path}`, { ...dataServiceFetchInit(path, 600), signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
     if (!response.ok) return null;
     const today = istToday(new Date());
-    const ipos = ((await response.json()) as Ipo[]).map((ipo) => ({ ...ipo, status: currentStatus(ipo, today) }));
+    const rows = readRows<Ipo>(await response.json(), ipoRow);
+    if (rows === null) return null;
+    const ipos = rows.map((ipo) => ({ ...ipo, status: currentStatus(ipo, today) }));
     return status ? ipos.filter((ipo) => ipo.status === status) : ipos;
   } catch {
     return null;

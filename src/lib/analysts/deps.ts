@@ -42,16 +42,19 @@ export function realDeps(): EngineDeps {
       return run.ok ? { ok: true, text: run.text, model: run.model, urls: urls(), searches: run.searched.length } : { ok: false, error: run.error };
     },
     getMemory: store.getMemory,
-    saveMemory: store.saveMemory,
+    updateMemory: store.updateMemory,
     appendActivity: store.appendActivity,
     dailyCap: dailyAiCap,
     getUsage: (userId) => store.getUsage(userId),
     reserveCall: (userId, now, cap) => store.reserveCall(userId, cap, now),
     releaseCall: (userId, now) => store.releaseCall(userId, now),
     appendJournal: store.appendJournal,
+    journaledKeys: store.journaledKeys,
     saveDossier: (userId, symbol, dossier, watch) => store.saveDossier(userId, symbol, dossier, watch),
     saveCheck: store.saveCheck,
     saveCriteria: store.saveCriteria,
+    seedCriteria: store.seedCriteria,
+    saveBreaches: store.saveBreaches,
     // The user's own alert channels, the same fan-out the price alerts use.
     notify: async (userId, payload) => {
       await deliverNotification(userId, { kind: 'alert', ...payload }, await resolveChannels(userId));

@@ -14,6 +14,7 @@ vi.mock('@/lib/research/sector/gather', () => ({ gatherSectorInputs: h.gather })
 vi.mock('@/lib/research/sector/liveDeps', () => ({ liveSectorDeps: vi.fn(() => ({})) }));
 vi.mock('@/lib/research/sector/run', () => ({ runSectorReport: h.run }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { POST } from './route';
 
 const call = (body: unknown) => POST(new Request('http://localhost/api/research/sector-report', { method: 'POST', body: JSON.stringify(body) }));
@@ -44,6 +45,10 @@ describe('POST /api/research/sector-report', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('no_ai_key');
     expect(h.gather).not.toHaveBeenCalled();
+  });
+  it('503s, not 404, when the data service cannot be read (#744)', async () => {
+    h.gather.mockRejectedValue(new DataServiceUnavailableError('/screener'));
+    expect((await call({ theme: 'defence' })).status).toBe(503);
   });
   it('404s an unknown theme, naming it, and spends no model call', async () => {
     h.gather.mockResolvedValue(null);

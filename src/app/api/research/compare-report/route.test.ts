@@ -13,6 +13,7 @@ vi.mock('@/lib/research/compare/gather', async (original) => ({ ...(await origin
 vi.mock('@/lib/research/compare/liveDeps', () => ({ liveCompareGetters: vi.fn(() => ({})), liveCompareDeps: vi.fn(() => ({})) }));
 vi.mock('@/lib/research/compare/run', () => ({ runCompareReport: h.run }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { POST } from './route';
 
 const call = (body: unknown) => POST(new Request('http://localhost/api/research/compare-report', { method: 'POST', body: JSON.stringify(body) }));
@@ -46,6 +47,10 @@ describe('POST /api/research/compare-report', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('no_ai_key');
     expect(h.gather).not.toHaveBeenCalled();
+  });
+  it('503s, not 404, when the data service cannot be asked (#744)', async () => {
+    h.gather.mockRejectedValue(new DataServiceUnavailableError('/companies/JPL'));
+    expect((await call(two)).status).toBe(503);
   });
   it('404s an unknown company, naming it, and spends no model call', async () => {
     h.gather.mockResolvedValue({ unknown: ['zzzz'] });

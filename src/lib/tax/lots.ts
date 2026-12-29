@@ -41,6 +41,12 @@ export function checkLots(holding: LotHolding, lots: readonly PurchaseLot[]): Lo
 
 export const byDate = (lots: readonly PurchaseLot[]): PurchaseLot[] => [...lots].sort((a, b) => a.purchaseDate.localeCompare(b.purchaseDate));
 
+/** Shown after a change leaves saved lots not adding up (#679). One wording for every screen. */
+export function lotsStaleMessage(symbols: readonly string[]): string {
+  const one = symbols.length === 1;
+  return `Check lots: the purchase lots saved for ${symbols.join(', ')} no longer add up to ${one ? 'the holding' : 'those holdings'}, so the Tax page counts ${one ? 'it' : 'each'} as one purchase. Your lots are kept.`;
+}
+
 /** The rows the tax view works on: the user's lots, oldest first, or the whole holding as one lot. */
 export function taxLotsFor(
   holding: LotHolding & { id: string; symbol: string; ltp: number | null },

@@ -28,10 +28,13 @@ vi.mock('@/lib/dashboard/fundamentalsApi', () => ({
   getPrices: h.getPrices,
   getPeers: h.getPeers,
   searchSymbols: h.searchSymbols,
+  getCompanyStrict: h.getCompany,
+  searchSymbolsStrict: h.searchSymbols,
 }));
 vi.mock('@/lib/research/themeFacts', () => ({ themeFacts: h.themeFacts }));
-vi.mock('@/lib/dashboard/enrichedHoldings', () => ({ getEnrichedHoldings: h.getEnrichedHoldings }));
+vi.mock('@/lib/dashboard/enrichedHoldings', () => ({ loadEnrichedHoldings: h.getEnrichedHoldings }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { POST } from './route';
 
 const call = (body: unknown) =>
@@ -132,6 +135,42 @@ describe('POST /api/research', () => {
     expect(system).toContain('not investment advice');
     expect(prompt).toContain('Reliance Industries (RELIANCE)');
     expect(opts.maxOutputTokens).toBeGreaterThan(2048);
+  });
+
+  it('hands the request’s abort signal to the model call (#744)', async () => {
+    const reader = new AbortController();
+    await POST(new Request('http://localhost/api/research', { method: 'POST', body: JSON.stringify({ subject: { type: 'company', symbol: 'RELIANCE' } }), signal: reader.signal }));
+    const { abortSignal } = h.generateInsightText.mock.calls[0][3] as { abortSignal: AbortSignal };
+    reader.abort();
+    expect(abortSignal.aborted).toBe(true);
+  });
+
+  it('503s, not 404, when the data service cannot be asked about a company (#744)', async () => {
+    h.getCompany.mockRejectedValue(new DataServiceUnavailableError('/companies/TCS'));
+    const res = await call({ subject: { type: 'company', symbol: 'TCS' } });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/not answering/);
+    expect(h.generateInsightText).not.toHaveBeenCalled();
+  });
+
+  it('503s, not "no holdings", when the holdings cannot be read (#744)', async () => {
+    h.getEnrichedHoldings.mockResolvedValue(null);
+    const res = await call({ subject: { type: 'portfolio' } });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/holdings/);
+  });
+
+  it('still writes a theme brief from news when only the sector figures cannot be read (#744)', async () => {
+    h.themeFacts.mockRejectedValue(new DataServiceUnavailableError('/screener'));
+    h.retrieveInsightGrounding.mockResolvedValue({ passages: [{ source: 'PSU banks rally', text: 'Lenders gained.' }], text: '' });
+    const res = await call({ subject: { type: 'theme', text: 'PSU banks' } });
+    expect(res.status).toBe(200);
+    expect(h.generateInsightText.mock.calls[0][2]).toContain('Lenders gained.');
+  });
+
+  it('503s a theme brief when the sector figures cannot be read and there is no news either (#744)', async () => {
+    h.themeFacts.mockRejectedValue(new DataServiceUnavailableError('/screener'));
+    expect((await call({ subject: { type: 'theme', text: 'PSU banks' } })).status).toBe(503);
   });
 
   it('fans out a comparison over each symbol', async () => {

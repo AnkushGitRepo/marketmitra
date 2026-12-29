@@ -93,6 +93,17 @@ describe('spawnAnalyst', () => {
   });
 });
 
+describe('journaled event keys', () => {
+  it('asks for one analyst only and answers with the keys that are there', async () => {
+    tables.analystJournal = [{ _id: { toString: () => '1' }, eventKeys: ['price:d1', 'news:a'] }] as Doc[];
+    const find = vi.fn(() => ({ toArray: async () => tables.analystJournal }));
+    const spy = vi.spyOn(await import('@/lib/mongodb'), 'getDb').mockResolvedValueOnce({ collection: () => ({ find }) } as never);
+    expect(await store.journaledKeys('u1', 'acc', ['news:a', 'news:b'])).toEqual(['news:a']);
+    expect(find).toHaveBeenCalledWith({ userId: 'u1', symbol: 'ACC', eventKeys: { $in: ['news:a', 'news:b'] } }, { projection: { eventKeys: 1 } });
+    spy.mockRestore();
+  });
+});
+
 describe('dossier and status', () => {
   it('saving a dossier makes the analyst active and clears any note', async () => {
     await store.spawnAnalyst('u1', 'ACC', 'holding', NOW);

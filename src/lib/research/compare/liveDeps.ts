@@ -2,9 +2,10 @@ import { generateInsightText } from '@/lib/ai/generate';
 import type { AiConfig } from '@/lib/ai/providers';
 import { generateWithSearch } from '@/lib/ai/research/generateWithSearch';
 import { liveWebDeps } from '@/lib/ai/research/webTools';
-import { getCompany, getFinancials, getRatios, searchSymbols } from '@/lib/dashboard/fundamentalsApi';
+import { getCompany, getFinancials, getRatios } from '@/lib/dashboard/fundamentalsApi';
 import { runScreenerPage } from '@/lib/dashboard/screener';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
+import { strictLookups } from '../outage';
 import { resolveSymbol } from '../resolveSymbol';
 import type { TaskOutcome } from '../report/run';
 import type { CompareGetters } from './gather';
@@ -18,7 +19,7 @@ const RETRIEVED_PASSAGES = 8;
 
 /** The data a comparison reads. */
 export const liveCompareGetters = (): CompareGetters => ({
-  resolve: (raw) => resolveSymbol(raw, { getCompany, searchSymbols }),
+  resolve: (raw) => resolveSymbol(raw, strictLookups),
   company: getCompany,
   ratios: getRatios,
   profitAndLoss: (symbol) => getFinancials(symbol, 'profit_and_loss'),

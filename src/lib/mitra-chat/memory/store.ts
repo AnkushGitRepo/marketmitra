@@ -31,7 +31,7 @@ async function collection() {
 export interface MemoryStore {
   readonly list: (userId: string) => Promise<Memory[]>;
   readonly add: (userId: string, input: { text: string; kind: MemoryKind; source: 'chat' | 'manual' }) => Promise<Memory | null>;
-  readonly update: (userId: string, id: string, patch: { text: string; kind?: MemoryKind }) => Promise<Memory | null>;
+  readonly update: (userId: string, id: string, patch: { text: string; kind?: MemoryKind; source?: Memory['source'] }) => Promise<Memory | null>;
   readonly remove: (userId: string, id: string) => Promise<Memory | null>;
   readonly removeAll: (userId: string) => Promise<number>;
 }
@@ -51,7 +51,7 @@ export const liveMemoryStore: MemoryStore = {
   },
   async update(userId, id, patch) {
     if (!ObjectId.isValid(id)) return null;
-    const set = { text: patch.text.slice(0, MAX_MEMORY_CHARS), ...(patch.kind ? { kind: patch.kind } : {}), updatedAt: new Date() };
+    const set = { text: patch.text.slice(0, MAX_MEMORY_CHARS), ...(patch.kind ? { kind: patch.kind } : {}), ...(patch.source ? { source: patch.source } : {}), updatedAt: new Date() };
     const doc = await (await collection()).findOneAndUpdate({ _id: new ObjectId(id), userId }, { $set: set }, { returnDocument: 'after' });
     return doc ? toMemory(doc) : null;
   },

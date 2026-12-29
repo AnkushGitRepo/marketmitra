@@ -21,6 +21,7 @@ import { HoldingProposalCard } from './HoldingProposalCard';
 import { MemoryChip } from './MemoryChip';
 import { SkillProposalCard } from './SkillProposalCard';
 import { parseSkillProposalPart, SKILL_CREATE_TOOL, SKILL_UPDATE_TOOL } from '@/lib/mitra-skills/skillProposal';
+import { memoryChipOf } from '@/lib/mitra-chat/memory/chip';
 import { FORGET_TOOL, REMEMBER_TOOL } from '@/lib/mitra-chat/memory/names';
 import { AttachmentView } from './AttachmentView';
 import { StageLine, ToolActivity } from './ToolActivity';
@@ -84,10 +85,9 @@ function PartView({ part, role, cursor, onAnswer, answeredQuestion, onCardAction
     return staged ? <SkillProposalCard output={staged} onDecision={onAnswer} /> : null;
   }
   if (part.type === `tool-${REMEMBER_TOOL}` || part.type === `tool-${FORGET_TOOL}`) {
-    // A memory saved or removed in this reply: shown as a chip (with Undo for a save). A refused save shows nothing; the reply says why.
-    const out = (part as { output?: { saved?: boolean; forgotten?: boolean; id?: unknown; text?: unknown } }).output;
-    const done = part.type === `tool-${REMEMBER_TOOL}` ? out?.saved === true : out?.forgotten === true;
-    return done && typeof out?.id === 'string' && typeof out.text === 'string' ? <MemoryChip action={part.type === `tool-${REMEMBER_TOOL}` ? 'remembered' : 'forgot'} id={out.id} text={out.text} /> : null;
+    // A memory saved or removed in this reply: shown as a chip (with Undo for a new one). A refused save shows nothing; the reply says why.
+    const chip = memoryChipOf(part);
+    return chip ? <MemoryChip {...chip} /> : null;
   }
   if (isCardToolPart(part.type)) {
     const output = (part as { output?: Partial<CardToolOutput> }).output;

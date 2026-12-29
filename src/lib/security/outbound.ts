@@ -168,7 +168,7 @@ export type OutboundResponse = Awaited<ReturnType<typeof undiciFetch>>;
 export async function safeOutboundFetch(
   rawUrl: string,
   init: { method?: string; headers?: Record<string, string>; body?: string },
-  opts: OutboundOptions & { timeoutMs?: number }
+  opts: OutboundOptions & { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<OutboundResponse> {
   const check = validateOutboundUrl(rawUrl, opts);
   if (!check.ok) throw new OutboundBlockedError(check.reason);
@@ -178,7 +178,7 @@ export async function safeOutboundFetch(
       ...init,
       redirect: 'manual',
       dispatcher,
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 5_000),
+      signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeoutMs ?? 5_000)]) : AbortSignal.timeout(opts.timeoutMs ?? 5_000),
     });
   } finally {
     // Connection pool is single-use; closing doesn't abort the in-flight read.

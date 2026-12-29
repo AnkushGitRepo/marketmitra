@@ -1,6 +1,6 @@
 # Daily bulk price refresh for the screener (ADR 0033): market cap, price,
-# P/E, P/B and dividend yield for the whole NSE main-board universe, from
-# Yahoo in 100-symbol chunks (~26 requests, well under a minute). Hits the same
+# P/E, P/B and dividend yield for the NSE universe (main board and SME), from
+# Yahoo in 100-symbol chunks. Hits the same
 # CRON_SECRET-guarded route pattern as index-corpus.yml.
 #
 # ACTIVATION (one-time):
