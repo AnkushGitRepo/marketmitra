@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboard's Stock SIP card now shows an error with a retry when a tenure or sector change fails, instead of the previous filter's rows. (#886)
 - A research report now raises a risk when a company's net worth is zero or negative, and says so where debt to equity is blank. (#885)
 - The portfolio report's weighted debt to equity no longer counts holdings with negative net worth as lowering the book's debt. (#885)
+- A debt-to-equity kill criterion in the Advisor now fires when a company's net worth is zero or negative, instead of treating it as missing data. (#892)
 - The Screener no longer treats a company with negative net worth as low-debt or cheap: maximum filters on debt/equity and P/B leave it out, and low-to-high sorting puts it last. (#883)
 - One bad line in an upstream fund file, or one refused request, no longer stops the rest of the daily mutual fund refresh. (#691)
 - A truncated or changed expense ratio file can no longer clear most funds' stored expense ratios. (#691)
