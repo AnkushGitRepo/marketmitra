@@ -300,6 +300,9 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again."
           }
         }
       }
@@ -570,6 +573,9 @@
           },
           "400": {
             "description": "A `_min`/`_max`/`limit` value wasn't a valid number."
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again."
           }
         }
       }
@@ -1688,6 +1694,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The model or the data it needs could not be loaded."
           }
         }
       }
@@ -1787,6 +1796,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The brief could not be generated."
           }
         }
       }
@@ -2278,6 +2290,12 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The AI request failed."
+          },
+          "503": {
+            "description": "The AI settings could not be read."
           }
         }
       },
@@ -3234,6 +3252,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "503": {
+            "description": "The setting could not be read or saved. Try again."
           }
         }
       },
@@ -3683,6 +3704,9 @@
           },
           "400": {
             "description": "Invalid filter."
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again. No partial file is sent."
           }
         }
       }
@@ -5309,6 +5333,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The AI request failed."
           }
         }
       }
@@ -6051,6 +6078,9 @@
           },
           "503": {
             "description": "Market data unavailable."
+          },
+          "502": {
+            "description": "The brief could not be generated."
           }
         }
       }
@@ -6098,6 +6128,9 @@
           },
           "503": {
             "description": "No headlines available."
+          },
+          "502": {
+            "description": "The brief could not be generated."
           }
         }
       }
@@ -7492,6 +7525,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The model or the data it needs could not be loaded."
           }
         }
       }
@@ -8054,6 +8090,9 @@
           },
           "422": {
             "description": "Invalid request"
+          },
+          "502": {
+            "description": "The AI request failed."
           }
         }
       }
@@ -8541,6 +8580,9 @@
           },
           "404": {
             "description": "No such run for this user."
+          },
+          "502": {
+            "description": "The saved run could not be deleted."
           }
         }
       }
@@ -10705,6 +10747,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "503": {
+            "description": "This deployment has no SETTINGS_ENC_KEY set, so keys cannot be stored."
           }
         }
       },
@@ -11695,6 +11740,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "503": {
+            "description": "Email sending is not configured."
           }
         }
       }

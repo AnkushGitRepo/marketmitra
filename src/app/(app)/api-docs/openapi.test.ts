@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { isPatReadRoute } from '@/lib/tokens/patPolicy';
+
+interface SpecOperation {
+  responses: Record<string, unknown>;
+}
 
 const ROOT = process.cwd();
 const API_DIR = join(ROOT, 'src', 'app', 'api');
@@ -121,5 +125,30 @@ describe('deprecated /wishlists aliases', () => {
         expect((spec.paths[p][m] as { deprecated?: boolean }).deprecated).not.toBe(true);
       }
     }
+  });
+});
+
+/** A route's source, following a `export { GET } from '...'` alias to the handler it names. */
+function routeSource(apiPath: string): string {
+  const file = routeFileFor(apiPath);
+  const src = readFileSync(file, 'utf8');
+  const target = src.match(/export\s*\{[^}]*\}\s*from\s*['"]([^'"]+)['"]/)?.[1];
+  if (!target) return src;
+  const resolved = target.startsWith('@/') ? join(ROOT, 'src', target.slice(2)) : join(dirname(file), target);
+  return src + readFileSync(`${resolved}.ts`, 'utf8');
+}
+
+describe('outage responses', () => {
+  it('documents the 502 and 503 a route answers with', () => {
+    const missing: string[] = [];
+    for (const [p, ops] of Object.entries(spec.paths)) {
+      const src = routeSource(p);
+      const documented = new Set(Object.values(ops).flatMap((op) => Object.keys((op as SpecOperation).responses)));
+      for (const status of ['502', '503']) {
+        const sent = new RegExp(`status:\\s*${status}\\b|,\\s*${status}\\)`).test(src);
+        if (sent && !documented.has(status)) missing.push(`${p} ${status}`);
+      }
+    }
+    expect(missing, `undocumented outage statuses: ${missing.join(', ')}`).toEqual([]);
   });
 });
