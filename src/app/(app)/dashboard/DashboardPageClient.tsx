@@ -28,7 +28,8 @@ interface DashboardPageClientProps {
   indices: IndexQuoteOut[];
   gainers: Mover[];
   losers: Mover[];
-  openIpos: Ipo[];
+  /** Null when the list could not be read. */
+  openIpos: Ipo[] | null;
   alerts: Notification[];
   now: Date;
   hasAiKey: boolean;
