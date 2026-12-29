@@ -485,3 +485,11 @@ describe('a data service that does not answer is an error, not an empty result (
     expect(out.unavailable).toEqual(['INFY']);
   });
 });
+
+describe('MCP server info', () => {
+  it('reports the product version from package.json, not a fixed string', async () => {
+    const { MCP_SERVER_INFO } = await import('./server');
+    const { APP_VERSION } = await import('@/lib/version');
+    expect(MCP_SERVER_INFO).toEqual({ name: 'marketmitra', version: APP_VERSION });
+  });
+});
