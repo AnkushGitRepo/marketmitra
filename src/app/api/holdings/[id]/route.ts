@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { deleteHolding, updateHolding } from '@/lib/holdings';
+import { changeHolding, removeHolding } from '@/lib/holdingCommands';
 import { holdingPriceSchema, holdingQuantitySchema } from '@/lib/holdingsSchema';
-import { resyncUserHoldings } from '@/lib/rag/userSync';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
 
 const updateHoldingSchema = z.object({
@@ -27,11 +26,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const { reason, salePrice, ...input } = parsed.data;
-  const holding = await updateHolding(userId, id, input, { reason, salePrice });
+  const holding = await changeHolding(userId, id, input, { reason, salePrice });
   if (!holding) {
     return NextResponse.json({ success: false, error: 'Holding not found' }, { status: 404 });
   }
-  void resyncUserHoldings(userId);
   return NextResponse.json({ success: true, data: holding });
 }
 
@@ -53,10 +51,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!body.success) {
     return NextResponse.json({ success: false, error: body.error.message }, { status: 422 });
   }
-  const deleted = await deleteHolding(userId, id, body.data);
+  const deleted = await removeHolding(userId, id, body.data);
   if (!deleted) {
     return NextResponse.json({ success: false, error: 'Holding not found' }, { status: 404 });
   }
-  void resyncUserHoldings(userId);
   return NextResponse.json({ success: true, data: null });
 }
