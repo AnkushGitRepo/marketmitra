@@ -49,6 +49,7 @@ export function realDeps(): EngineDeps {
     reserveCall: (userId, now, cap) => store.reserveCall(userId, cap, now),
     releaseCall: (userId, now) => store.releaseCall(userId, now),
     appendJournal: store.appendJournal,
+    journaledKeys: store.journaledKeys,
     saveDossier: (userId, symbol, dossier, watch) => store.saveDossier(userId, symbol, dossier, watch),
     saveCheck: store.saveCheck,
     saveCriteria: store.saveCriteria,

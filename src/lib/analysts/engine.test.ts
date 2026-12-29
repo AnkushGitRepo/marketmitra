@@ -75,6 +75,7 @@ const deps = (): EngineDeps => ({
     usage = { day: usage.day, count: usage.count - 1 };
   },
   appendJournal: async (e) => void journal.push({ ...e, id: String(journal.length) }),
+  journaledKeys: async (_u, _s, keys) => keys.filter((k) => journal.some((j) => (j as { eventKeys?: string[] }).eventKeys?.includes(k))),
   saveDossier: async (_u, _s, dossier, watch) => void Object.assign(saved, { dossier, watch, status: 'active' }),
   saveCheck: async (_u, _s, watch, lastChecked) => void Object.assign(saved, { watch, lastChecked }),
   setStatus: async (_u, _s, status, note) => void Object.assign(saved, { status, note }),
@@ -382,5 +383,35 @@ describe('a call is counted before it is made (#748)', () => {
     const full: EngineDeps = { ...deps(), reserveCall: async () => false };
     expect(await initiate(analyst({ status: 'initializing', dossier: null }), full)).toBe('deferred');
     expect(calls).toBe(0);
+  });
+});
+
+describe('a check that died before saving what it saw (#748)', () => {
+  const news = [1, 2].map((n) => ({ url: `https://news.example/${n}`, title: `Headline ${n}`, published_at: NOW.toISOString(), sentiment: 'negative' as const }));
+  const withNews = (items: typeof news): EngineDeps['loadData'] => async () => ({ context: { symbol: 'ACC', company: { name: 'ACC', sector: null, industry: null, about: null }, latestClose: 100, news: [] }, signals, raw: { bars, range52: null, news: items, peers: [] } }) as never;
+  const crash = async () => {
+    throw new Error('killed');
+  };
+
+  it('does not pay for, or journal, the same events again', async () => {
+    reply = { ok: true, text: entryJson };
+    bars = spike;
+    const d = { ...deps(), loadData: withNews(news) };
+    await expect(heartbeat(analyst(), { ...d, saveCheck: crash })).rejects.toThrow('killed');
+    expect(journal).toHaveLength(1);
+    expect(await heartbeat(analyst(), d)).toBe('quiet');
+    expect(calls).toBe(1);
+    expect(journal).toHaveLength(1);
+    expect(activity.at(-1)).toMatchObject({ action: 'no_change', callsUsed: 0 });
+    expect((saved.watch as { seenNewsUrls: string[] }).seenNewsUrls).toEqual(news.map((n) => n.url));
+  });
+  it('still reports what arrived after the crash', async () => {
+    reply = { ok: true, text: entryJson };
+    const d = { ...deps(), loadData: withNews(news.slice(0, 1)) };
+    await expect(heartbeat(analyst(), { ...d, saveCheck: crash })).rejects.toThrow('killed');
+    expect(await heartbeat(analyst(), { ...d, loadData: withNews(news) })).toBe('journaled');
+    expect(journal).toHaveLength(2);
+    expect(journal[1].title).toBe('Price jump');
+    expect((journal[1] as { eventKeys?: string[] }).eventKeys).toEqual(['news:https://news.example/2']);
   });
 });

@@ -50,8 +50,8 @@ export interface JournalEntry {
 }
 
 export interface MaterialEvent {
-  /** Stable per occurrence, used to avoid duplicates. */
-  key: string;
+  /** Stable per occurrence, one per headline or filing. Stored on the journal entry so the same one is never journaled twice. */
+  keys: string[];
   kind: Exclude<JournalKind, 'initiation'>;
   title: string;
   /** Plain facts the AI may reason over. */

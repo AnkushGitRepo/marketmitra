@@ -15,6 +15,8 @@ export interface EventInputs {
   /** Latest quarterly figures from the peer table, or null when unavailable. */
   results: { netProfitQtr: number | null; qtrProfitVarPct: number | null; qtrSalesVarPct: number | null } | null;
   watch: WatchState;
+  /** Event keys already in the journal: a check that stopped before saving its watch state must not report them again. */
+  journaled?: ReadonlySet<string>;
 }
 
 export const THRESHOLDS = {
@@ -34,6 +36,9 @@ function remember(old: readonly string[], fresh: readonly string[]): string[] {
   return [...new Set([...old, ...fresh])].slice(-THRESHOLDS.maxRemembered);
 }
 
+const newsKey = (url: string) => `news:${url}`;
+const filingKey = (url: string) => `filing:${url}`;
+
 function resultsKey(r: NonNullable<EventInputs['results']>): string {
   return [r.netProfitQtr, r.qtrProfitVarPct, r.qtrSalesVarPct].join('|');
 }
@@ -50,7 +55,7 @@ export function detectEvents(i: EventInputs): { events: MaterialEvent[]; nextWat
     const pct = (last.close / prev.close - 1) * 100;
     if (Math.abs(pct) >= THRESHOLDS.priceMovePct) {
       events.push({
-        key: `price:${day}`,
+        keys: [`price:${day}`],
         kind: 'price',
         title: `${i.symbol} moved ${signed(pct)}% to ${inr(last.close)}`,
         facts: [`Previous close ${inr(prev.close)}, latest close ${inr(last.close)} (${signed(pct, 2)}%).`],
@@ -66,7 +71,7 @@ export function detectEvents(i: EventInputs): { events: MaterialEvent[]; nextWat
     if (avg > 0 && last.volume / avg >= THRESHOLDS.volumeMultiple) {
       const m = last.volume / avg;
       events.push({
-        key: `volume:${day}`,
+        keys: [`volume:${day}`],
         kind: 'volume',
         title: `${i.symbol} traded ${m.toFixed(1)}x its 20-day average volume`,
         facts: [`Volume ${last.volume.toLocaleString('en-IN')} against a 20-day average of ${Math.round(avg).toLocaleString('en-IN')}.`],
@@ -83,20 +88,21 @@ export function detectEvents(i: EventInputs): { events: MaterialEvent[]; nextWat
     atHigh = last.close >= high * (1 - THRESHOLDS.nearRangePct / 100);
     atLow = last.close <= low * (1 + THRESHOLDS.nearRangePct / 100);
     if (atHigh && !i.watch.atRangeHigh) {
-      events.push({ key: `high:${day}`, kind: 'range', title: `${i.symbol} is at its 52-week high`, facts: [`Close ${inr(last.close)} against a 52-week high of ${inr(high)}.`], alert: 'low' });
+      events.push({ keys: [`high:${day}`], kind: 'range', title: `${i.symbol} is at its 52-week high`, facts: [`Close ${inr(last.close)} against a 52-week high of ${inr(high)}.`], alert: 'low' });
     }
     if (atLow && !i.watch.atRangeLow) {
-      events.push({ key: `low:${day}`, kind: 'range', title: `${i.symbol} is at its 52-week low`, facts: [`Close ${inr(last.close)} against a 52-week low of ${inr(low)}.`], alert: 'medium' });
+      events.push({ keys: [`low:${day}`], kind: 'range', title: `${i.symbol} is at its 52-week low`, facts: [`Close ${inr(last.close)} against a 52-week low of ${inr(low)}.`], alert: 'medium' });
     }
   }
 
   // News not seen before
+  const journaled = i.journaled ?? new Set<string>();
   const seenNews = new Set(i.watch.seenNewsUrls);
-  const freshNews = i.news.filter((n) => !seenNews.has(n.url));
+  const freshNews = i.news.filter((n) => !seenNews.has(n.url) && !journaled.has(newsKey(n.url)));
   const hasNegative = freshNews.some((n) => n.sentiment === 'negative');
   if (freshNews.length >= THRESHOLDS.newsMinItems || hasNegative) {
     events.push({
-      key: `news:${freshNews.map((n) => n.url).join(',')}`,
+      keys: freshNews.map((n) => newsKey(n.url)),
       kind: 'news',
       title: `${freshNews.length} new headline${freshNews.length === 1 ? '' : 's'} on ${i.symbol}`,
       facts: freshNews.slice(0, 5).map((n) => `[${n.sentiment}] ${n.title}`),
@@ -106,10 +112,10 @@ export function detectEvents(i: EventInputs): { events: MaterialEvent[]; nextWat
 
   // Filings: the first look is a baseline, later ones are news
   const seenDocs = new Set(i.watch.seenDocUrls);
-  const freshDocs = i.documents.filter((d) => !seenDocs.has(d.url));
+  const freshDocs = i.documents.filter((d) => !seenDocs.has(d.url) && !journaled.has(filingKey(d.url)));
   if (i.watch.seenDocUrls.length > 0 && freshDocs.length > 0) {
     events.push({
-      key: `filing:${freshDocs.map((d) => d.url).join(',')}`,
+      keys: freshDocs.map((d) => filingKey(d.url)),
       kind: 'filing',
       title: `New filing: ${freshDocs[0].title}`,
       facts: freshDocs.slice(0, 3).map((d) => d.title),
@@ -124,7 +130,7 @@ export function detectEvents(i: EventInputs): { events: MaterialEvent[]; nextWat
     if (i.watch.resultsKey !== null && i.watch.resultsKey !== nextResultsKey) {
       const r = i.results;
       events.push({
-        key: `earnings:${nextResultsKey}`,
+        keys: [`earnings:${nextResultsKey}`],
         kind: 'earnings',
         title: `${i.symbol} has new quarterly results`,
         facts: [
@@ -138,7 +144,7 @@ export function detectEvents(i: EventInputs): { events: MaterialEvent[]; nextWat
   }
 
   return {
-    events,
+    events: events.filter((e) => !e.keys.every((k) => journaled.has(k))),
     nextWatch: {
       seenNewsUrls: remember(i.watch.seenNewsUrls, i.news.map((n) => n.url)),
       seenDocUrls: remember(i.watch.seenDocUrls, i.documents.map((d) => d.url)),

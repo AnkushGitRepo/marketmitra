@@ -36,6 +36,8 @@ interface JournalDoc extends Omit<JournalEntry, 'id' | 'ts'> {
   _id: ObjectId;
   userId: string;
   ts: Date;
+  /** The events this entry reports (#748). Absent on the initiation and thesis entries, and on older ones. */
+  eventKeys?: string[];
 }
 
 interface UsageDoc {
@@ -275,9 +277,16 @@ export async function updateCriterion(userId: string, symbol: string, id: Criter
   return doc ? (doc.criteria ?? []) : null;
 }
 
-export async function appendJournal(entry: Omit<JournalEntry, 'id'> & { userId: string }): Promise<void> {
+export async function appendJournal(entry: Omit<JournalEntry, 'id'> & { userId: string; eventKeys?: string[] }): Promise<void> {
   const { ts, ...rest } = entry;
   await (await journal()).insertOne({ _id: new ObjectId(), ...rest, symbol: entry.symbol.toUpperCase(), ts: new Date(ts) });
+}
+
+/** Which of `keys` the analyst has already journaled. The lease on the analyst keeps two runs from asking at once. */
+export async function journaledKeys(userId: string, symbol: string, keys: string[]): Promise<string[]> {
+  const docs = await (await journal()).find({ userId, symbol: symbol.toUpperCase(), eventKeys: { $in: keys } }, { projection: { eventKeys: 1 } }).toArray();
+  const found = new Set(docs.flatMap((d) => d.eventKeys ?? []));
+  return keys.filter((k) => found.has(k));
 }
 
 export async function listJournal(userId: string, symbol: string, limit = MAX_JOURNAL_RETURNED): Promise<JournalEntry[]> {

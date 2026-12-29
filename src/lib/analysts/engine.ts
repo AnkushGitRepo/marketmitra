@@ -60,7 +60,9 @@ export interface EngineDeps {
   reserveCall: (userId: string, now: Date, cap: number) => Promise<boolean>;
   /** Gives back a reserved call that was never made. */
   releaseCall: (userId: string, now: Date) => Promise<void>;
-  appendJournal: (entry: Omit<JournalEntry, 'id'> & { userId: string }) => Promise<void>;
+  appendJournal: (entry: Omit<JournalEntry, 'id'> & { userId: string; eventKeys?: string[] }) => Promise<void>;
+  /** Which of these event keys the analyst has already journaled. */
+  journaledKeys: (userId: string, symbol: string, keys: string[]) => Promise<string[]>;
   saveDossier: (userId: string, symbol: string, dossier: Dossier, watch: WatchState) => Promise<void>;
   saveCheck: (userId: string, symbol: string, watch: WatchState, lastCheckedAt: Date) => Promise<void>;
   saveCriteria: (userId: string, symbol: string, criteria: ThesisCriterion[]) => Promise<void>;
@@ -204,11 +206,17 @@ export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<Hea
 
   const breached = await checkCriteria(a, bundle, now, deps);
 
-  const { events, nextWatch } = detectEvents({ symbol: a.symbol, bars: bundle.raw.bars, range52: bundle.raw.range52, news: bundle.raw.news, documents: docs, results: resultsOf(bundle), watch: a.watch });
+  const inputs = { symbol: a.symbol, bars: bundle.raw.bars, range52: bundle.raw.range52, news: bundle.raw.news, documents: docs, results: resultsOf(bundle), watch: a.watch };
+  const detected = detectEvents(inputs);
+  // A check that died after writing its entry left the watch state behind: drop what the journal already has, before any paid call.
+  const keys = detected.events.flatMap((e) => e.keys);
+  const journaled = keys.length > 0 ? new Set(await deps.journaledKeys(a.userId, a.symbol, keys)) : new Set<string>();
+  const { events, nextWatch } = journaled.size > 0 ? detectEvents({ ...inputs, journaled }) : detected;
   if (events.length === 0) {
     await deps.saveCheck(a.userId, a.symbol, nextWatch, now);
     // A quiet day is one honest line and no AI or search call.
-    if (breached === 0) await record(a, now, 'no_change', 'Checked price, volume, news, filings and results: nothing material', 0, deps);
+    const summary = `Checked price, volume, news, filings and results: nothing ${journaled.size > 0 ? 'new since the last journal entry' : 'material'}`;
+    if (breached === 0) await record(a, now, 'no_change', summary, 0, deps);
     return breached > 0 ? 'journaled' : 'quiet';
   }
 
@@ -235,7 +243,7 @@ export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<Hea
     if (parsed) entry = { title: parsed.title || plain.title, body: parsed.body, impact: parsed.impact };
   }
 
-  await deps.appendJournal({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), kind: events[0].kind, title: entry.title, body: entry.body, impact: entry.impact, alert: maxAlert(events), sourceUrl: entry.sourceUrl ?? null });
+  await deps.appendJournal({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), kind: events[0].kind, title: entry.title, body: entry.body, impact: entry.impact, alert: maxAlert(events), sourceUrl: entry.sourceUrl ?? null, eventKeys: events.flatMap((e) => e.keys) });
   await deps.saveCheck(a.userId, a.symbol, nextWatch, now);
   return 'journaled';
 }
