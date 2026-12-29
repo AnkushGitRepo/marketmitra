@@ -22,14 +22,14 @@ Status of the parts covered here:
 
 | Part | State in code |
 | --- | --- |
-| MCP endpoint, Streamable HTTP, stateless, `POST` for tool calls | Built (`route.ts`). `GET` is exported too (`route.ts:29`) and is not documented in the spec (section 15). |
+| MCP endpoint, Streamable HTTP, stateless, `POST` for tool calls | Built (`route.ts`). `GET` is exported too and answers 405 (the spec documents it). |
 | Ten read-only tools with zod input schemas | Built (`tools.ts`). Registered by `server.ts`. Also reused by Mitra chat (`src/lib/ai/chatTools.ts:59`) and by the status page's registry check (`src/lib/system/health.ts`). |
 | MCP rate limit (`mcp` tier, per IP or per signed-in user) | Built (`rateLimit.ts`, `route.ts:27`). Active only when Upstash credentials are set. |
 | REST rate limit (`default` tier, per IP, per user, per token) | Built in `src/proxy.ts`. Hosted only, and active only when Upstash credentials are set. |
 | AI routes with the `ai` tier | Built (31 route files call `withRateLimit` or `checkRateLimit`; `ai` tier on the insight, research and key-test routes). |
 | Personal access tokens: format, expiry, listed read routes, 10-token cap | Built (`pat.ts`, `patPolicy.ts`, `store.ts`). Hosted only, read-only (ADR 0119). Section 5. |
 | PAT accepted on the public MCP endpoint | No. The proxy refuses a token on `/api/mcp` with 403; the endpoint needs none. |
-| OpenAPI document `public/openapi.json` (3.1.0, info version 0.7.0) | Built. Route-to-path agreement is enforced by a test (`openapi.test.ts`). Security labels, the `/api/mcp` method list and some PAT claims are wrong (section 15). |
+| OpenAPI document `public/openapi.json` (3.1.0, info version 0.7.0) | Built. Tests hold it to the routes in both directions, to the MCP tool list, to the 429, 502 and 503 answers and to a small structural lint (`openapi.test.ts`). |
 | API reference page `/api-docs` with MCP hub, REST explorer, Try it, schemas, agent prompt | Built. |
 | Public tokens for MCP, OAuth, per-user MCP tools (portfolio, alerts) | **Not built.** ADR 0019 and `api-surface.md` defer per-user MCP tools until an MCP auth design exists. |
 | CORS for browsers on other origins | **Not built in app code.** Section 11. |
@@ -262,7 +262,7 @@ sequenceDiagram
   Test->>Spec: deprecated /api/wishlists aliases mirror /api/watchlists
   Test-->>CI: fail if an alias is not marked deprecated
   UI->>Spec: readFile at request time, dynamic page
-  Note over Test,UI: the test does not check security labels, response shapes or the MCP tool list
+  Note over Test,UI: the test does not check response shapes
 ```
 
 Key modules and their roles:
@@ -324,7 +324,7 @@ The window is a 60-second sliding window (Upstash `slidingWindow`). The key is t
 
 **CORS.** There is no `Access-Control-*` header and no CORS handler in `src/` (searched by name; none found). `next.config.ts:56-95` sets security headers on `/(.*)` (CSP in production, HSTS, nosniff, frame deny, referrer policy and permissions policy), not CORS. A browser on another origin therefore cannot call `/api/mcp` with JSON `POST`, because the preflight gets no allow header. Server-side clients and desktop MCP clients are not affected. Whether `mcp-handler` adds CORS headers itself was not verified.
 
-**Versioning.** The product version is one SemVer in `package.json` (0.7.0), and `public/openapi.json` `info.version` matches it (ADR 0051). REST paths are unversioned. The MCP server name is `marketmitra` and its `version` is the separate constant `1.0.0` in `server.ts:11`, which does not follow the product version. The MCP protocol version is negotiated by the SDK. The TryIt code notes that the endpoint follows the 2026-07-28 spec and needs both `application/json` and `text/event-stream` in `Accept` (`TryIt.tsx:49-51`). A breaking tool change is not versioned; a removed tool simply disappears from `tools/list`.
+**Versioning.** The product version is one SemVer in `package.json` (0.7.0), and `public/openapi.json` `info.version` matches it (ADR 0051). REST paths are unversioned. The MCP server name is `marketmitra` and its `version` is the product version (`APP_VERSION`). The MCP protocol version is negotiated by the SDK. The TryIt code notes that the endpoint follows the 2026-07-28 spec and needs both `application/json` and `text/event-stream` in `Accept` (`TryIt.tsx:49-51`). A breaking tool change is not versioned; a removed tool simply disappears from `tools/list`.
 
 ## 6. API reference
 
@@ -341,7 +341,7 @@ The window is a 60-second sliding window (Upstash `slidingWindow`). The key is t
 | `get_news` | optional `symbols` (max 10, `SYMBOL` rule), `limit` int 1 to 50 (default 20), optional `cursor` | `newsApi.getNews` | yes | `{ count, items, next_cursor, note }` |
 | `list_ipos` | optional `status` enum `upcoming`, `open`, `closed`, `listed` | `iposApi.getIpos` | yes | `{ count, ipos, note }` (GMP caveat) |
 | `get_market_indices` | none (empty object) | `fundamentalsApi.getIndices` | yes | `{ count, indices, note }` |
-| `run_screener` | the shared `screenerFiltersSchema` (fixed fields, min and max pairs, `board`, `sector`, `industry`, `q`, `sort_by`, `order`, `limit`, `offset`) | `screener/mitra.screenForModel` | yes | the screen result plus `note` |
+| `run_screener` | the shared `screenerFiltersSchema` (fixed fields, min and max pairs, `board`, `sector`, `industry`, `q`, `sort_by`, `order`, `limit` capped at 20, `offset`) | `screener/mitra.screenForModel` | yes | the screen result plus `note` |
 | `get_screener_options` | optional `sector` string, 1 to 128 | `dashboard/screener.getScreenerFacets` | yes | `{ sectors \| industries: [{name, companies}], note }` |
 | `validate_ipo_metrics` | optional `subscription` object and optional `valuation` object (numbers, all nullable) | `ipo/verifiedMetrics.validateIpoMetrics` | yes (pure arithmetic, no I/O) | the computed fields, nulls where not computable |
 
@@ -349,7 +349,7 @@ Tools with the same wrapper pattern: `get_company_fundamentals` is also `GET /ap
 
 **Discovery.** `public/llms.txt` points agents at `/api/mcp` (static file, not read here). `agentPrompt.ts` builds a copyable prompt that names the MCP URL and the tool list for an agent.
 
-**REST.** 149 paths and 207 operations in `public/openapi.json`. The count is by a script, not a read. The top-level `tags` list declares nine names: Market data, Portfolio, Alerts, Watchlists, Notifications, AI, Settings, System, Advisor. Operations also use `Mitra`, `Cron` and `AI insights`, which are not declared (section 15). Most operations list `cookieAuth`, `bearerAuth` (PAT) or `cronBearer`. The `/api/wishlists` paths are deprecated aliases of `/api/watchlists`, enforced by a test. The `Advisor` routes are cookie-only in the spec, and PAT is blocked for them by code, so the spec and the code agree there.
+**REST.** 149 paths and 219 operations in `public/openapi.json`. The count is by a script, not a read. Every operation has an `operationId` built from its method and path (`getFundsByCodeNav`), and every tag used is declared. Most operations list `cookieAuth`, `bearerAuth` (PAT) or `cronBearer`. Every operation the proxy rate limits references `components.responses.RateLimited` (the `Retry-After` and `RateLimit-*` headers and the envelope body). The `/api/wishlists` paths are deprecated aliases of `/api/watchlists`, enforced by a test; their responses carry `Deprecation` and a successor `Link` header (`next.config.ts`), with no `Sunset` date. The `Advisor` routes are cookie-only in the spec, and PAT is blocked for them by code, so the spec and the code agree there.
 
 **Public operations.** The count of 29 uses "no `security` key, or an empty array". The spec has an empty array for most of them. Three have no `security` key at all: `/api/stock/{ticker}/prices`, `/candles` and `/live`. Since #725 the explorer's `isPublic` reads a missing key as public (the spec has no global security), so those three are labelled public. The list: `GET /api/search`, `/api/search/universe`, `/api/stock/{ticker}`, `/api/news`, `/api/screener`, `/api/screener/sip`, `/api/screener/facets`, `/api/screener/export`, `/api/research/themes`, `/api/status`, `/api/funds`, `/api/funds/export`, `/api/funds/facets`, `/api/funds/{code}`, `/nav`, `/peers`, `/api/funds/compare` (not `/{code}/xray`, which needs auth), `/api/stock/{ticker}/sip-history`, `/api/markets/overview`, `/api/markets/overview`, `/api/commodities`, `/api/github/repo`, `/api/version`, `/api/changelog`, `/api/cost-controls/operator-ai` (a public yes or no for the data service, by design), `POST /api/email/unsubscribe`, and `POST /api/mcp`.
 
@@ -463,14 +463,14 @@ Tests were **not run** for this page (the rules for this task forbid it). What e
 | `src/lib/tokens/pat.test.ts` (166 lines) | format, hash, scope, blocked paths, bearer parsing, the proxy decision |
 | `src/lib/tokens/store.test.ts` (180 lines), `display.test.ts` (30 lines) | store and display helpers (store test contents not read) |
 | `src/lib/rateLimit.test.ts` (107 lines) | tiers, no-op without credentials, keys, headers, 429 body |
-| `src/app/(app)/api-docs/openapi.test.ts` (92 lines) | documented path has a route file; documented method is exported; every route is documented; `/api/wishlists` aliases are deprecated and mirror `/api/watchlists` |
+| `src/app/(app)/api-docs/openapi.test.ts` | every documented path and method exists and every exported method is documented; `bearerAuth` only where tokens work; 429, 502 and 503 are listed; the spec, `llms.txt` and `api-surface.md` name every MCP tool; unique `operationId`s, summaries and path parameters; `/api/wishlists` aliases are deprecated and mirror `/api/watchlists` |
 | `src/app/(app)/api-docs/restDocs.test.ts` (56 lines) | sample generation |
 | `src/lib/api-docs/*.test.ts` | categories, checks, MCP tool docs, MCP client configs |
 
 Gaps (from reading the tests' scope, not from a run):
 
 - No test exercises the proxy's PAT branch end to end with a real request.
-- No test checks the security labels, response shapes or the tool list against `openapi.json`. The spec has no MCP tool schemas.
+- No test checks real responses against `openapi.json`, and many operations have no response schema. The spec has no MCP tool schemas.
 - No test checks `/api/mcp` with a PAT, so section 15 finding 1 has no test.
 - `src/lib/mcp/tools.test.ts` has uncommitted edits on this branch (not read in full). Its assertions on the new symbol rules and the generic error text were not checked.
 - No E2E test covers `/api-docs`.
@@ -525,3 +525,5 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 - **Still open:** finding 8's other items, the explorer confirm for DELETE and the public spec items in #726.
 
 **Update, 2026-12-25 (#665):** the token part of rows 8 and 9 is decided and built: an allow-list of read routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). Write tokens reach no AI route, and a token is refused on `/api/mcp`, which replaces the #775 pre-guard for tokens on the AI, insights and MCP routes. Not checked against production.
+
+**Update, 2026-12-29 (#726):** the spec now lists the cron and MCP `GET` handlers, all ten tools, the 429 headers and the 502 and 503 outages; `run_screener` applies `limit` and `offset`; the MCP server reports the product version; the limiter logs every store outage and not only the first. Still waiting for a decision: an allow-list for Mitra's platform catalog, rate-limit tiers and weighted cost, a stability and idempotency policy, an error `code` field, MCP output schemas and result size caps.
