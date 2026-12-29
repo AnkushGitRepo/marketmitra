@@ -136,4 +136,17 @@ describe('rateLimit — enabled', () => {
     await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(1));
     expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'warn', source: 'rate-limit' }));
   });
+
+  it('says so again for a new failure after the store has recovered', async () => {
+    const rl = await import('./rateLimit');
+    logEvent.mockClear();
+    limitFn.mockRejectedValueOnce(new Error('down'));
+    await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(1));
+    limitFn.mockResolvedValueOnce({ success: true, limit: 120, remaining: 119, reset: 0 });
+    await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    limitFn.mockRejectedValueOnce(new Error('down again'));
+    await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(2));
+  });
 });

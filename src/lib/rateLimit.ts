@@ -128,7 +128,7 @@ function clientIp(req: Request): string {
  */
 let limiterFailureReported = false;
 
-/** Writes one System-log entry per process when the limiter store fails, so "rate limiting is off" is visible. */
+/** Writes one System-log entry per outage of the limiter store, so "rate limiting is off" is visible without flooding the log. */
 function reportLimiterFailure(error: unknown): void {
   if (limiterFailureReported) return;
   limiterFailureReported = true;
@@ -170,6 +170,7 @@ export async function checkRateLimit(
 
   try {
     const r = await getLimiter(tier, authed).limit(key);
+    limiterFailureReported = false;
     return { ok: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
   } catch (error) {
     // A limiter/store failure must not take the endpoint down — fail open, but say so once so it is not silent.
