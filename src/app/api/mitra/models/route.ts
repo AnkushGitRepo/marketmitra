@@ -9,6 +9,9 @@ export async function GET() {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
 
-  const data = await getAvailableModelsForUser(userId);
-  return NextResponse.json({ success: true, data });
+  try {
+    return NextResponse.json({ success: true, data: await getAvailableModelsForUser(userId) });
+  } catch {
+    return NextResponse.json({ success: false, data: null, error: 'Could not load your models. Please try again.' }, { status: 500 });
+  }
 }

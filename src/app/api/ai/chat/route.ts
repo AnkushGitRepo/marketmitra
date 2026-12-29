@@ -117,7 +117,10 @@ async function handlePOST(request: Request) {
 
   // Mitra is a per-user surface — the caller's own keys (or, in self-host,
   // the deployment env key). Never the hosted operator's key (ADR 0018 §2).
-  const candidates = await resolveModelCandidates(userId, { selection: 'auto', intent });
+  const candidates = await resolveModelCandidates(userId, { selection: 'auto', intent }).catch(() => null);
+  if (!candidates) {
+    return NextResponse.json({ error: 'Could not read your AI settings. Please try again.' }, { status: 503 });
+  }
   if (candidates.length === 0) {
     return NextResponse.json(
       { error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' },

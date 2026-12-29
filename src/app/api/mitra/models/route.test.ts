@@ -21,6 +21,13 @@ describe('GET /api/mitra/models', () => {
     expect(res.status).toBe(401);
   });
 
+  it('answers in the usual envelope when the keys cannot be read (#753)', async () => {
+    getAvailableModelsForUser.mockRejectedValue(new Error('db down'));
+    const res = await GET();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ success: false, error: 'Could not load your models. Please try again.' });
+  });
+
   it('returns available model groups for the signed-in user', async () => {
     const res = await GET();
     expect(res.status).toBe(200);
