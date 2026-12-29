@@ -62,7 +62,7 @@ Non-goals (as implemented today):
 
 **Open a mover or an index.** Clicking a mover row goes to `/stock/{symbol}` in lower case (`MoverPanel.tsx:25`); the stock page upper-cases the segment. Index cards link to their index pages (`IndexCard.tsx`, not read in full).
 
-**Use the SIP leaderboard.** The default view (5Y, all sectors) uses the rows rendered on the server. Changing the tenure or the sector fetches `/api/screener/sip` from the browser (`HistoricalStockSipCard.tsx:52`), and the previous request is aborted. Each row links to `/stock/{symbol}`.
+**Use the SIP leaderboard.** The default view (5Y, all sectors) uses the rows rendered on the server. Changing the tenure or the sector fetches `/api/screener/sip` from the browser (`sipLeaderboard.ts`), and the previous request is aborted. The old rows stay, dimmed, while the new ones load. If the request fails (network error, non-2xx or an unexpected body), the old rows are removed and the card shows "Could not load the leaderboard for this filter." with a "Try again" button that repeats the same request (#886). Each row links to `/stock/{symbol}`.
 
 **Read alerts.** The card shows up to three triggered alerts from the last seven days, unread first, newest first. "All alerts" goes to `/alerts`.
 
@@ -420,6 +420,7 @@ Tests were run for the fixes in #714 (full suite 4,669 passing, see section 15);
 | Brief age | `src/lib/ai/briefAge.test.ts` | |
 | Brief route | not found by file name | Not read for this page. |
 | Stock SIP | `src/lib/dashboard/stockSip.test.ts` | Not read for this page. |
+| Stock SIP card states | `src/lib/dashboard/sipLeaderboard.test.ts` | Failed, empty and successful responses; which rows each state keeps (#886). |
 | Screener SIP route | `src/app/api/screener/sip/route.test.ts` | Not read for this page. |
 
 Gaps visible from the file list:
@@ -495,5 +496,6 @@ the model the second time.
 - **#715 (chart & data correctness, 2026-12-27):** `lastPoints` now preserves ISO `d` dates, `1W` slices by the trailing 7 calendar days when dates are present (falling back to `WEEK_POINTS` otherwise), `relativeTime` accepts an optional `now` timestamp, and `IpoOpenCard` formats GMP with `en-IN` grouping and guards `closeText` against ISO strings containing a time component or invalid dates. (Earlier `#770` fixed the brief hash, movers/watchlist rules, and hero caption; `portfolioSeries.ts` already uses `downsampleKeepingExtremes`.)
 - **#715 (2026-12-29):** the IPO card tells an outage from an empty list; the index, quote-fallback and IPO responses are checked with Zod (`dataServiceRows.ts`, bad rows dropped, an unreadable body treated as a failed read); the brief route's 502 is in `openapi.json`. On the Markets page, an empty market overview is no longer cached (in the process or, with `no-store`, at the CDN) and the market brief allows no ticker tags.
 - **#716 (partial, 2026-12-27):** added lazy non-unique MongoDB indexes on `holdings` (`user_created`, `{ userId: 1, createdAt: 1 }`) and `insights` (`scope_key_user`, `{ scope: 1, key: 1, userId: 1 }`), and added `Cache-Control: public, s-maxage=60, stale-while-revalidate=120` to `GET /api/markets/overview`.
+- **#886 (2026-12-29):** a failed SIP leaderboard filter change now shows an error with a retry instead of the previous filter's rows (`sipLeaderboard.ts` and its test). The card itself was not checked in a browser.
 - **Still open:** the brief cost and TTL items (#715, item 4 above), and the remaining #716 items (Suspense boundaries, RSC payload, client islands).
 
