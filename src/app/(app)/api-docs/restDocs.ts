@@ -195,9 +195,17 @@ const AI_SPENDING_PATHS = [
   '/api/portfolio-import/extract',
 ];
 
-/** Warning shown before the API explorer fires a real DELETE or AI-spending request on the signed-in account (#726). */
+/** Warning shown before the API explorer fires a real DELETE, AI-spending or scheduled-job request (#726). */
 export function sendWarningFor(method: Method, path: string): SendWarning | null {
   const m = method.toLowerCase();
+  // A cron route does its work on GET too, so the method says nothing about safety.
+  if (path.startsWith('/api/cron/')) {
+    return {
+      title: 'Run a real scheduled job?',
+      message: `This will send ${m.toUpperCase()} ${path}, which runs the job for real and may send emails or spend AI credit.`,
+      confirmLabel: 'Run job',
+    };
+  }
   if (m === 'delete') {
     return {
       title: 'Send real DELETE request?',

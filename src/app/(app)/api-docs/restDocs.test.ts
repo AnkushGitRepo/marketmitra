@@ -123,6 +123,15 @@ describe('sendWarningFor (#726)', () => {
     expect(sendWarningFor('post', '/api/portfolio-import/extract')).toMatchObject({ title: 'Send real AI request?' });
   });
 
+  it('warns before any cron request, GET included, because it runs the job', () => {
+    for (const method of ['get', 'post'] as const) {
+      expect(sendWarningFor(method, '/api/cron/send-digest')).toMatchObject({
+        title: 'Run a real scheduled job?',
+        confirmLabel: 'Run job',
+      });
+    }
+  });
+
   it('does not warn on safe reads or non-AI writes', () => {
     expect(sendWarningFor('get', '/api/holdings')).toBeNull();
     expect(sendWarningFor('get', '/api/insights/stock')).toBeNull();
