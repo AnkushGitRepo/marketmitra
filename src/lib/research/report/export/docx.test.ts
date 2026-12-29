@@ -92,3 +92,38 @@ describe('chartAsTable', () => {
     expect(chartAsTable(blocks[0])).toBeNull();
   });
 });
+
+/** The text of every cell shaded as best, in one table's Word document. */
+async function shadedCells(block: ResearchBlock): Promise<string[]> {
+  const zip = unzipSync(await reportDocxBytes([ready('overview', { blocks: [block] })], meta));
+  const cells = strFromU8(zip['word/document.xml']).match(/<w:tc>[\s\S]*?<\/w:tc>/g) ?? [];
+  return cells.filter((c) => c.includes('E6F7F1')).map((c) => [...c.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(''));
+}
+
+describe('reportDocxBytes best cells', () => {
+  const debtTable = (values: readonly (number | null)[]): ResearchBlock => ({
+    type: 'data_table',
+    title: 'Debt',
+    columns: [{ key: 'n', label: 'Company', format: 'text' }, { key: 'de', label: 'Debt / equity', format: 'number', best: 'low' }],
+    rows: values.map((de, i) => ({ n: `C${i}`, de })),
+  });
+
+  it('never shades a zero or negative figure when lower wins, like the web page and the PDF', async () => {
+    expect(await shadedCells(debtTable([-4, 0, 18, 25]))).toEqual(['18.0']);
+  });
+
+  it('shades nothing when only one figure can be compared', async () => {
+    expect(await shadedCells(debtTable([-4, 12]))).toEqual([]);
+  });
+
+  it('shades the cells the block marks itself, in a table with a company per column', async () => {
+    const block: ResearchBlock = {
+      type: 'data_table',
+      title: 'Side by side',
+      columns: [{ key: 'measure', label: 'Measure', format: 'text' }, { key: 'AAA', label: 'AAA', format: 'text' }, { key: 'BBB', label: 'BBB', format: 'text' }],
+      rows: [{ measure: 'ROCE', AAA: '12.0%', BBB: '31.0%' }],
+      highlights: [{ row: 0, column: 'BBB' }],
+    };
+    expect(await shadedCells(block)).toEqual(['31.0%']);
+  });
+});
