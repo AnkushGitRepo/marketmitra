@@ -79,6 +79,10 @@ export const SCREENER_BOARDS = ['mainboard', 'sme', 'all'] as const;
 export type ScreenerBoard = (typeof SCREENER_BOARDS)[number];
 export const BOARD_LABELS: Record<ScreenerBoard, string> = { all: 'All stocks', mainboard: 'Main board', sme: 'SME' };
 
+/** Longest sector/industry name and search text the data service accepts. */
+export const MAX_TEXT_FILTER_LENGTH = 128;
+export const MAX_SEARCH_LENGTH = 64;
+
 export const screenerFiltersSchema = z.object({
   ...rangeShape,
   /** Server-side sort column (any range field); omitted = market cap desc. */
@@ -86,10 +90,10 @@ export const screenerFiltersSchema = z.object({
   order: z.enum(['asc', 'desc']).optional(),
   /** Which listing board: `mainboard` (the default), `sme` (NSE SME platform: small, thinly traded companies) or `all`. */
   board: z.enum(SCREENER_BOARDS).optional(),
-  sector: z.string().trim().min(1).optional(),
-  industry: z.string().trim().min(1).optional(),
+  sector: z.string().trim().min(1).max(MAX_TEXT_FILTER_LENGTH).optional(),
+  industry: z.string().trim().min(1).max(MAX_TEXT_FILTER_LENGTH).optional(),
   /** Company name / symbol contains-match. */
-  q: z.string().trim().min(1).max(64).optional(),
+  q: z.string().trim().min(1).max(MAX_SEARCH_LENGTH).optional(),
   limit: z.number().int().min(1).max(500).optional(),
   /** Rows to skip — pagination. */
   offset: z.number().int().min(0).max(100_000).optional(),
@@ -148,12 +152,69 @@ export interface ScreenerFacets {
   industry_counts?: Record<string, number>;
 }
 
+// Runtime checks for what fundamentals-api sends back (the shapes above). The app parses every reply with these, so a
+// drifted or broken service reads as "not available", never as bad data.
+// Unknown keys are kept: the two deploy separately, so the service may be ahead.
+const text = z.string().nullable();
+const figure = z.number().nullable();
+
+export const screenerResultRowSchema = z.looseObject({
+  symbol: z.string().min(1),
+  name: z.string(),
+  sector: text,
+  industry: text,
+  market_cap: figure,
+  current_price: figure,
+  pe: figure,
+  book_value: figure,
+  pb: figure,
+  dividend_yield: figure,
+  roce: figure,
+  roe: figure,
+  face_value: figure,
+  debt_to_equity: figure,
+  sales_growth_3y_cagr: figure,
+  profit_growth_3y_cagr: figure,
+  is_sme: z.boolean().optional(),
+  fetch_status: z.string(),
+  source_tier: z.string(),
+  fetched_at: z.string(),
+  quote_updated_at: text.optional(),
+  fundamentals_updated_at: text.optional(),
+}) satisfies z.ZodType<ScreenerResultRow>;
+
+export const screenerStatsSchema = z.looseObject({
+  universe: z.number(),
+  by_board: z.object({ mainboard: z.number(), sme: z.number() }).optional(),
+  with_quotes: z.number(),
+  with_fundamentals: z.number(),
+  quotes_updated_at: text,
+  fundamentals_updated_at: text,
+}) satisfies z.ZodType<ScreenerStats>;
+
+export const screenerFacetsSchema = z.looseObject({
+  sectors: z.array(z.string()),
+  industries: z.array(z.string()),
+  sector_counts: z.record(z.string(), z.number()).optional(),
+  industry_counts: z.record(z.string(), z.number()).optional(),
+}) satisfies z.ZodType<ScreenerFacets>;
+
 export interface ScreenerPage {
   rows: ScreenerResultRow[];
   /** All companies matching the filters, ignoring limit/offset. */
   total: number;
   /** True when the data service could not answer (down, error, bad reply). Absent for a real result, even an empty one. */
   unavailable?: true;
+}
+
+/** Why no company could match: a minimum above its maximum. Null when every range is possible. */
+export function invertedRangeMessage(filters: ScreenerFilters): string | null {
+  for (const { key } of RANGE_FIELD_DEFS) {
+    const min = filters[`${key}_min`];
+    const max = filters[`${key}_max`];
+    if (min !== undefined && max !== undefined && min > max) return `${key}_min cannot be more than ${key}_max`;
+  }
+  return null;
 }
 
 export function buildScreenerQuery(filters: ScreenerFilters): string {

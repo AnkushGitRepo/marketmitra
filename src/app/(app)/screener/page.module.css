@@ -158,6 +158,14 @@
   cursor: pointer;
 }
 
+/* The size above outranks the global 44px touch rule, so it is restated for a finger. */
+@media (pointer: coarse) {
+  .pageBtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .pageBtnActive {
   background: var(--app-ink);
   border-color: var(--app-ink);

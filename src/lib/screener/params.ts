@@ -3,6 +3,9 @@
 // the same inputs and reject the same bad ones.
 
 import {
+  invertedRangeMessage,
+  MAX_SEARCH_LENGTH,
+  MAX_TEXT_FILTER_LENGTH,
   SCREENER_RANGE_FIELDS,
   screenerFiltersSchema,
   type RangeFieldKey,
@@ -32,7 +35,7 @@ export function parseScreenerParams(params: ParamSource): ParsedFilters {
 
   for (const key of ['sector', 'industry', 'q'] as const) {
     const raw = params.get(key)?.trim();
-    if (raw) filters[key] = raw.slice(0, key === 'q' ? 64 : 128);
+    if (raw) filters[key] = raw.slice(0, key === 'q' ? MAX_SEARCH_LENGTH : MAX_TEXT_FILTER_LENGTH);
   }
 
   const board = params.get('board');
@@ -78,6 +81,9 @@ export function parseScreenerParams(params: ParamSource): ParsedFilters {
     }
     filters.offset = offset;
   }
+
+  const inverted = invertedRangeMessage(filters);
+  if (inverted) return { ok: false, message: inverted };
 
   return { ok: true, filters };
 }

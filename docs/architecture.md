@@ -290,28 +290,15 @@ branch are set.
 
 > Full feature page with diagrams, data ownership, failure modes and review log: [`features/screener.md`](./features/screener.md).
 
-Full detail + the bulk-ingestion pipeline: [ADR 0025](./decisions/0025-screener-bulk-ingestion-and-shared-filter-schema.md).
-
-Filter the ~2,570-company NSE universe by market cap, P/E, P/B, ROE, ROCE, dividend yield,
-debt/equity, and 3y sales/profit growth CAGR, plus sector/industry — the first bulk,
-out-of-band ingestion pipeline in `fundamentals-api` (every other table there is populated
-lazily, per company, on read). A new `screener_metrics` Postgres table (every numeric column
-individually btree-indexed) is refreshed by `scripts/refresh_screener_universe.py` →
-`POST /screener/ingest`, mirroring `refresh_ipos.py`'s shape exactly; a daily GitHub Actions
-cron (`.github/workflows/refresh-screener.yml`) exists but the full-universe run hasn't been
-reviewed yet, so it isn't activated (see the ADR's verification-status note). **Shared filter
-schema**: one `RANGE_FIELD_DEFS` array (`src/lib/dashboard/screenerSchema.ts`) derives both the
-UI's field list and its Zod schema, and `runScreener()` (`src/lib/dashboard/screener.ts`) is the
-one function three callers share — the Screener page, `GET /api/screener`, and Mitra's
-`run_screener` MCP tool — so Mitra structurally cannot express a filter the UI can't. v1 is
-fixed-field min/max + sector-equality only, no custom query/expression builder (deliberately
-deferred). UI: `/screener` — paired min/max range inputs + a sector dropdown
-(defaulting to ROE ≥ 15% / Debt-Equity ≤ 1 on first load), a sortable results table linking
-each row to the existing stock detail page, an empty state with reset. `run_screener` is a data
-tool, not a navigation tool — returns up to 20 matching rows inline, flags truncation.
-Since #462/#463 ([ADR 0088](./decisions/0088-stock-sip-simulator-and-metrics.md)), `/screener?tab=sip`
-also exposes a `SIP Returns` tab querying precomputed `stock_sip_metrics` (`GET /api/screener/sip`), paired
-with a compact `Historical Stock SIP Returns` bento card on `/dashboard`.
+The NSE universe (main board and SME) filtered by valuation, profitability, leverage and growth, plus a
+`?tab=sip` table of historical SIP returns. Both read `fundamentals-api` tables that background jobs
+filled: a daily Yahoo quote job (`/api/cron/refresh-screener-quotes`) and a stalest-first Screener.in scrape
+(`refresh-screener.yml`). One filter schema (`src/lib/dashboard/screenerSchema.ts`) is shared by the page,
+`GET /api/screener`, the CSV export and Mitra's screener tools, so Mitra cannot express a screen the page
+cannot. ADRs [0025](./decisions/0025-screener-bulk-ingestion-and-shared-filter-schema.md),
+[0033](./decisions/0033-screener-hybrid-refresh-and-ranked-search.md),
+[0034](./decisions/0034-mitra-screener-assistant.md), [0066](./decisions/0066-sme-stocks.md),
+[0088](./decisions/0088-stock-sip-simulator-and-metrics.md).
 
 ## AI Insights + Mitra chat (`/settings`, insight cards, chat)
 

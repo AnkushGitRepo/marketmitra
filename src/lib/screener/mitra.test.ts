@@ -91,3 +91,14 @@ describe('screenForModel coverage board', () => {
     expect(screenerApi.getScreenerStats).toHaveBeenCalledWith('sme');
   });
 });
+
+describe('screenForModel with a minimum above the maximum', () => {
+  it('says so without asking the data service, so it is not reported as an outage', async () => {
+    vi.mocked(screenerApi.runScreenerPage).mockClear();
+    const out = await screenForModel({ roe_min: 20, roe_max: 10 });
+    expect(out).toMatchObject({ count: 0, results: [], invalid: true });
+    expect(out.hint).toContain('roe_min cannot be more than roe_max');
+    expect(out.unavailable).toBeUndefined();
+    expect(screenerApi.runScreenerPage).not.toHaveBeenCalled();
+  });
+});
