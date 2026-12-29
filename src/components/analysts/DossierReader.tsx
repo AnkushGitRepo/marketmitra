@@ -7,6 +7,7 @@ import { describeCriterion, type CriterionAction } from '@/lib/analysts/criteria
 import { classifyEntry } from '@/lib/analysts/dispatch';
 import type { MemoryAction } from '@/lib/analysts/memory';
 import type { AnalystMemory, Dossier, JournalEntry, ThesisCriterion } from '@/lib/analysts/types';
+import { safeHref } from '@/lib/security/safeHref';
 import { MemoryPanel } from './MemoryPanel';
 import styles from './DossierReader.module.css';
 
@@ -44,7 +45,7 @@ function Evidence({ evidence }: { readonly evidence: EvidenceData | undefined })
         <ul className={styles.list}>
           {evidence.headlines.map((h) => (
             <li key={h.url} className={styles.entry}>
-              <a className={styles.linkBtn} href={h.url} target="_blank" rel="noopener noreferrer">
+              <a className={styles.linkBtn} href={safeHref(h.url)} target="_blank" rel="noopener noreferrer">
                 {h.title}
               </a>{' '}
               <span className={styles.when}>{h.source}</span>
@@ -226,7 +227,7 @@ export function DossierReader({ symbol, tabbed = false, livePeLabel = null }: Do
               <p className={styles.entryTitle}>{e.title}</p>
               {e.body && <p className={styles.text}>{e.body}</p>}
               {e.sourceUrl && (
-                <a className={styles.linkBtn} href={e.sourceUrl} target="_blank" rel="noopener noreferrer">
+                <a className={styles.linkBtn} href={safeHref(e.sourceUrl)} target="_blank" rel="noopener noreferrer">
                   Source: {sourceHost(e.sourceUrl)}
                 </a>
               )}
