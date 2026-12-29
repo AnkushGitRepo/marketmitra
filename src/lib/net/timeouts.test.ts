@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DATA_SERVICE_TIMEOUT_MS, LIVE_DATA_TIMEOUT_MS, timedFetch } from './timeouts';
+import { timedFetch } from './timeouts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -14,12 +14,6 @@ const hangingFetch = () =>
         init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
       })
   );
-
-describe('timeout budgets', () => {
-  it('gives a live value less time than a read the service may have to scrape first', () => {
-    expect(LIVE_DATA_TIMEOUT_MS).toBeLessThan(DATA_SERVICE_TIMEOUT_MS);
-  });
-});
 
 describe('timedFetch', () => {
   it('aborts a request that does not answer in time', async () => {

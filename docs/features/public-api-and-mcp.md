@@ -437,6 +437,7 @@ Self-host therefore has no PAT and no limit. The MCP tools still call the same f
 | Upstash not configured | Limiter passes every request, no headers. Logged once as a System event when the store fails at run time (`reportLimiterFailure`). | `rateLimit.ts:137`, `:113-130` |
 | Upstash fails at run time | Fails open: the request passes and one warning is written per process. | `rateLimit.ts:158-161` |
 | Fundamentals service down | Tools that call it throw; MCP returns `isError` text saying the data service is not answering (no result, not an empty one), and logs the detail (#775). `get_quote` reports the symbols as `unavailable`. | `server.ts:29-41`, `tools.ts` |
+| Fundamentals service starting from zero | Search and the quote fallback wait up to 15 s, the same as every data-service read, so a typical Cloud Run cold start (about 9.5 s) is waited out (#894). A slower start, up to about 20 s, still fails: `/api/search` answers `[]` and `search_symbols` errors. | `fundamentalsApi.ts`, `timeouts.ts` |
 | Tool name not found | Handled by the MCP SDK (not verified here). | `route.ts` |
 | A token is sent to `/api/mcp` | Refused 403 by the proxy, although the endpoint is public: the client must drop the header. | `proxy.ts`, `patPolicy.ts` |
 | Revoked, expired or unknown token on a data route | `resolveToken` returns none, so `getCurrentUserId` returns null and the route answers 401. | `currentUserId.ts:33-34` |

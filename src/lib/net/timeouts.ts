@@ -1,9 +1,10 @@
 // How long the app waits for another service before giving up, so one slow source costs one card and not the whole page (#680, #716).
 
-/** A data-service read. Generous, because the service may have to scrape a company the first time it is asked for. */
+/**
+ * A data-service read, live quotes and search included. Generous, because the service may have to scrape a company the
+ * first time it is asked for, and starting from zero on Cloud Run typically takes about 9.5 s (#894).
+ */
 export const DATA_SERVICE_TIMEOUT_MS = 15_000;
-/** A value with a fallback or an honest empty state: live quotes and search. */
-export const LIVE_DATA_TIMEOUT_MS = 8_000;
 /** Background jobs that move the whole universe, where no one is waiting on the answer. */
 export const BULK_JOB_TIMEOUT_MS = 60_000;
 /** One HTTP request to Yahoo, counted from when it is sent. */
