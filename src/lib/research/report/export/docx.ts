@@ -77,6 +77,11 @@ function table(headers: readonly string[], rows: readonly (readonly string[])[],
 function dataTable(block: DataTableBlock): FileChild[] {
   const firstNumeric = block.columns.findIndex((c, i) => i > 0 && c.format !== 'text');
   const best = new Set<string>();
+  // A table with a company per column names its best cells itself.
+  block.highlights?.forEach((h) => {
+    const ci = block.columns.findIndex((c) => c.key === h.column);
+    if (ci !== -1) best.add(`${h.row}:${ci}`);
+  });
   block.columns.forEach((c, ci) => {
     if (!c.best) return;
     bestRows(block.rows.map((r) => r[c.key] ?? null), c.best).forEach((ri) => best.add(`${ri}:${ci}`));

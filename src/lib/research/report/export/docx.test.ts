@@ -115,4 +115,15 @@ describe('reportDocxBytes best cells', () => {
   it('shades nothing when only one figure can be compared', async () => {
     expect(await shadedCells(debtTable([-4, 12]))).toEqual([]);
   });
+
+  it('shades the cells the block marks itself, in a table with a company per column', async () => {
+    const block: ResearchBlock = {
+      type: 'data_table',
+      title: 'Side by side',
+      columns: [{ key: 'measure', label: 'Measure', format: 'text' }, { key: 'AAA', label: 'AAA', format: 'text' }, { key: 'BBB', label: 'BBB', format: 'text' }],
+      rows: [{ measure: 'ROCE', AAA: '12.0%', BBB: '31.0%' }],
+      highlights: [{ row: 0, column: 'BBB' }],
+    };
+    expect(await shadedCells(block)).toEqual(['31.0%']);
+  });
 });
