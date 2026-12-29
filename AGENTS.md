@@ -47,6 +47,8 @@ arrives outside GitHub (chat, email) gets its issue too, with acceptance criteri
 scope is genuinely ambiguous, confirm the criteria with the maintainer before building. If an
 issue already exists, work from it — never create a duplicate. Trivial doc typos don't need one.
 
+**Side findings get an issue too.** If you notice something wrong while doing other work, do not ignore it: check for an existing issue, create one as above (say what was and was not investigated) and tell the maintainer. Filing it is not permission to fix it in the current branch. Ask subagents to report such findings back.
+
 **2. One branch per issue**, cut from an up-to-date `main`, named `fix/<issue#>-slug`,
 `feat/<issue#>-slug`, `chore/<issue#>-slug` or `docs/<issue#>-slug`. `main` is the **only**
 long-lived branch and is protected (PR required; checks `build`, `python` and the three CodeQL

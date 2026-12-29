@@ -181,6 +181,34 @@ def test_sort_by_is_allow_listed():
     assert str(fallback[0]) == str(ScreenerMetricsORM.market_cap.desc().nullslast())
 
 
+def _where(filters: dict) -> str:
+    from sqlalchemy import select
+    from sqlalchemy.dialects import postgresql
+
+    from app.db.models import ScreenerMetricsORM
+
+    stmt = svc._apply_range_filters(select(ScreenerMetricsORM.symbol), filters)
+    return str(stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+
+
+@pytest.mark.parametrize("field", ["debt_to_equity", "pb"])
+def test_an_at_most_filter_leaves_out_negative_net_worth(field):
+    # A negative ratio here means negative equity, not "little debt" or "cheap" (#883).
+    assert f"screener_metrics.{field} >= 0" in _where({f"{field}_max": 1})
+
+
+def test_a_negative_minimum_still_asks_for_negative_ratios():
+    assert ">= 0" not in _where({"debt_to_equity_max": 1, "debt_to_equity_min": -100})
+    assert ">= 0" not in _where({"roe_max": 1})
+
+
+@pytest.mark.parametrize("field", ["debt_to_equity", "pb"])
+def test_ascending_sort_puts_negative_net_worth_after_real_values(field):
+    clauses = [str(c) for c in svc._order_by({"sort_by": field, "order": "asc"})]
+    assert f"screener_metrics.{field} < " in clauses[0]
+    assert f"screener_metrics.{field} ASC NULLS LAST" == clauses[1]
+
+
 def test_stats_route_shape(client, monkeypatch):
     async def fake_stats(session, board="mainboard"):
         return {"universe": 2400, "with_quotes": 2300, "with_fundamentals": 400,

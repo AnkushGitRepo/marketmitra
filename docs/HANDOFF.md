@@ -17,12 +17,12 @@
 
 | What | State |
 |---|---|
-| `main` | `2a1f3e9` (#879). Open issues: **38**. Open pull requests: Dependabot `#872` (minor and patch) and `#873` (MongoDB driver 8, a major version: read its breaking changes first) |
-| Production app | `2a1f3e9` (v0.7.0), deployed 2026-12-29. Nothing on `main` awaits deploy |
-| Data service | Cloud Run `marketmitra-fundamentals-00016-9ct`, deployed 2026-12-29 (rollback `00015-25w`) |
+| `main` | `2d8a93d` (#882). Open issues: **38**. No open pull requests (MongoDB driver 8 and the minor/patch group merged; run `npm install` after pulling) |
+| Production app | `2d8a93d` (v0.7.0), deployed 2026-12-29. Nothing on `main` awaits deploy |
+| Data service | Cloud Run `marketmitra-fundamentals-00017-cds`, deployed 2026-12-29 (rollback `00016-9ct`). The fund refresh script runs from `main`: watch its next daily run |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Last deploy (2026-12-29):** shipped `#874`–`#879` and, for the data service, the Python side of `#869`. Details in the session log.
+**Last deploy (2026-12-29):** shipped `#872`, `#873` (MongoDB driver 8) and `#880`–`#882`. Details in the session log.
 
 ### Do next
 

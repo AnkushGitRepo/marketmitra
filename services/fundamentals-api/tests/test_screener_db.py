@@ -71,6 +71,19 @@ async def test_filters_sorting_and_the_board(session):
     assert await _symbols(session, q="b_g") == []
 
 
+async def test_negative_net_worth_is_not_low_debt(session):
+    await svc.ingest_screener_metrics(
+        session,
+        [
+            _scrape("BIG", "Big Ltd", market_cap=9000, debt_to_equity=-4.5),
+            _scrape("MID", "Mid_Cap 100% Ltd", market_cap=500, debt_to_equity=0.5),
+            _scrape("TINY", "Tiny Ltd", market_cap=20, debt_to_equity=None),
+        ],
+    )
+    assert await _symbols(session, board="all", debt_to_equity_max=1) == ["MID"]
+    assert await _symbols(session, board="all", sort_by="debt_to_equity", order="asc") == ["MID", "BIG", "TINY"]
+
+
 async def test_scrapes_and_quotes_merge_over_time(session):
     await svc.ingest_quotes(session, [{"symbol": "BIG", "current_price": 100, "pe": 20, "market_cap": 9000}])
     row = await _row(session, "BIG")
