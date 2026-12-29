@@ -22,6 +22,7 @@ import {
 } from 'docx';
 import { parseMarkdownLite, type InlineToken } from '@/components/markdownLiteParse';
 import type { DataTableBlock, ResearchBlock } from '../../blocks';
+import { bestRows } from '../../chartMath';
 import { formatCell } from '../../formatters';
 import { topSources } from '../sources';
 import { CHAPTERS, type ReportChapter } from '../chapters';
@@ -78,11 +79,7 @@ function dataTable(block: DataTableBlock): FileChild[] {
   const best = new Set<string>();
   block.columns.forEach((c, ci) => {
     if (!c.best) return;
-    const values = block.rows.map((r) => r[c.key]);
-    const numbers = values.filter((v): v is number => typeof v === 'number');
-    if (numbers.length < 2) return;
-    const target = c.best === 'high' ? Math.max(...numbers) : Math.min(...numbers);
-    values.forEach((v, ri) => v === target && best.add(`${ri}:${ci}`));
+    bestRows(block.rows.map((r) => r[c.key] ?? null), c.best).forEach((ri) => best.add(`${ri}:${ci}`));
   });
   return [
     para(block.title, { bold: true, after: 40 }),
