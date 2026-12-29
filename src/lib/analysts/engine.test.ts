@@ -28,10 +28,13 @@ let seenSystem: string[];
 let seenSchemas: unknown[];
 let liveSignals: typeof signals;
 let savedCriteria: ThesisCriterion[] | undefined;
+let savedBreaches: Array<{ id: string; breached: boolean }> | undefined;
 let notices: Array<{ title: string; body: string; href: string }>;
 let notifyFails: boolean;
 let memory: AnalystMemory;
 let savedMemory: AnalystMemory | null;
+/** What the store holds by the time the check writes, when the user edited memory during the search. */
+let storedMemory: AnalystMemory | null;
 let activity: Array<{ action: string; summary: string; callsUsed: number }>;
 let researchCalls: number;
 let researchReply: Researched;
@@ -54,7 +57,12 @@ const deps = (): EngineDeps => ({
     return researchReply;
   },
   getMemory: async () => memory,
-  saveMemory: async (_u, _s, m) => void (savedMemory = m),
+  updateMemory: async (_u, _s, change) => {
+    const before = storedMemory ?? memory;
+    const after = change(before);
+    if (after !== before) savedMemory = after;
+    return { before, after };
+  },
   appendActivity: async (e) => void activity.push({ action: e.action, summary: e.summary, callsUsed: e.callsUsed }),
   dailyCap: () => DAILY_AI_CAP,
   getUsage: async () => usage,
@@ -67,10 +75,13 @@ const deps = (): EngineDeps => ({
     usage = { day: usage.day, count: usage.count - 1 };
   },
   appendJournal: async (e) => void journal.push({ ...e, id: String(journal.length) }),
+  journaledKeys: async (_u, _s, keys) => keys.filter((k) => journal.some((j) => (j as { eventKeys?: string[] }).eventKeys?.includes(k))),
   saveDossier: async (_u, _s, dossier, watch) => void Object.assign(saved, { dossier, watch, status: 'active' }),
   saveCheck: async (_u, _s, watch, lastChecked) => void Object.assign(saved, { watch, lastChecked }),
   setStatus: async (_u, _s, status, note) => void Object.assign(saved, { status, note }),
   saveCriteria: async (_u, _s, criteria) => void (savedCriteria = criteria),
+  seedCriteria: async (_u, _s, criteria) => void (savedCriteria = criteria),
+  saveBreaches: async (_u, _s, flags) => void (savedBreaches = flags),
   notify: async (_u, p) => {
     if (notifyFails) throw new Error('channel down');
     notices.push(p);
@@ -79,8 +90,10 @@ const deps = (): EngineDeps => ({
 });
 
 beforeEach(() => {
+  savedBreaches = undefined;
   memory = emptyMemory();
   savedMemory = null;
+  storedMemory = null;
   activity = [];
   researchCalls = 0;
   // Unless a test sets one, web search is "off": no call is made or counted.
@@ -258,7 +271,13 @@ describe('thesis criteria (#130)', () => {
     expect(journal[0].body).toMatch(/not a recommendation/);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ title: 'ACC: Thesis check: ROCE below 10%', href: '/stock/ACC' });
-    expect(savedCriteria?.[0].breached).toBe(true);
+    expect(savedBreaches).toEqual([{ id: 'roce', breached: true }]);
+  });
+  it('writes only the breach flags that changed, so a criterion the user edits meanwhile is left alone (#748)', async () => {
+    liveSignals = withRoce(8);
+    await heartbeat(analyst({ criteria: [roceBelow10] }), deps());
+    expect(savedBreaches).toEqual([{ id: 'roce', breached: true }]);
+    expect(savedCriteria).toBeUndefined();
   });
   it('does not repeat a breach on the next check, and keeps the entry if the notification fails', async () => {
     liveSignals = withRoce(8);
@@ -305,6 +324,15 @@ describe('heartbeat with web search (#612)', () => {
     expect(savedMemory?.deltas[0]).toMatchObject({ was: 'Promoter held 56.7%.', now: 'Promoter holds 55.5%.' });
     expect(activity.map((a) => a.action)).toEqual(['web_search', 'memory_updated']);
     expect(activity[0].callsUsed).toBe(3);
+  });
+  it('adds its findings to the memory as it is at write time, keeping what the user wrote during the search (#748)', async () => {
+    reply = { ok: true, text: entryJson };
+    bars = spike;
+    researchReply = found();
+    storedMemory = { ...emptyMemory(), facts: [{ id: 'mine', fact: 'Written while searching.', source: null, updatedAt: NOW.toISOString(), origin: 'user' }] };
+    await heartbeat(analyst(), deps());
+    expect(savedMemory?.facts.map((f) => f.id)).toContain('mine');
+    expect(savedMemory?.facts.length).toBeGreaterThan(1);
   });
   it('drops a fact whose address the search did not return, and gives the entry no source link', async () => {
     bars = spike;
@@ -355,5 +383,35 @@ describe('a call is counted before it is made (#748)', () => {
     const full: EngineDeps = { ...deps(), reserveCall: async () => false };
     expect(await initiate(analyst({ status: 'initializing', dossier: null }), full)).toBe('deferred');
     expect(calls).toBe(0);
+  });
+});
+
+describe('a check that died before saving what it saw (#748)', () => {
+  const news = [1, 2].map((n) => ({ url: `https://news.example/${n}`, title: `Headline ${n}`, published_at: NOW.toISOString(), sentiment: 'negative' as const }));
+  const withNews = (items: typeof news): EngineDeps['loadData'] => async () => ({ context: { symbol: 'ACC', company: { name: 'ACC', sector: null, industry: null, about: null }, latestClose: 100, news: [] }, signals, raw: { bars, range52: null, news: items, peers: [] } }) as never;
+  const crash = async () => {
+    throw new Error('killed');
+  };
+
+  it('does not pay for, or journal, the same events again', async () => {
+    reply = { ok: true, text: entryJson };
+    bars = spike;
+    const d = { ...deps(), loadData: withNews(news) };
+    await expect(heartbeat(analyst(), { ...d, saveCheck: crash })).rejects.toThrow('killed');
+    expect(journal).toHaveLength(1);
+    expect(await heartbeat(analyst(), d)).toBe('quiet');
+    expect(calls).toBe(1);
+    expect(journal).toHaveLength(1);
+    expect(activity.at(-1)).toMatchObject({ action: 'no_change', callsUsed: 0 });
+    expect((saved.watch as { seenNewsUrls: string[] }).seenNewsUrls).toEqual(news.map((n) => n.url));
+  });
+  it('still reports what arrived after the crash', async () => {
+    reply = { ok: true, text: entryJson };
+    const d = { ...deps(), loadData: withNews(news.slice(0, 1)) };
+    await expect(heartbeat(analyst(), { ...d, saveCheck: crash })).rejects.toThrow('killed');
+    expect(await heartbeat(analyst(), { ...d, loadData: withNews(news) })).toBe('journaled');
+    expect(journal).toHaveLength(2);
+    expect(journal[1].title).toBe('Price jump');
+    expect((journal[1] as { eventKeys?: string[] }).eventKeys).toEqual(['news:https://news.example/2']);
   });
 });

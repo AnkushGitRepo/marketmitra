@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StockSignals } from '@/lib/stock/signals';
-import { applyCriterionAction, breachEntry, chooseCriteria, defaultCriteria, describeCriterion, evaluateCriteria, validateProposed } from './criteria';
+import { breachEntry, chooseCriteria, defaultCriteria, describeCriterion, evaluateCriteria, readMetric, validateProposed } from './criteria';
 import type { ThesisCriterion } from './types';
 
 const signals = (over: Partial<{ roce: number | null; roe: number | null; de: number | null; financial: boolean; promoter: number | null; delta: number | null; salesYoy: number | null; profitYoy: number | null; headlines: number; negPct: number | null }> = {}): StockSignals => {
@@ -112,16 +112,20 @@ describe('breachEntry', () => {
   });
 });
 
-describe('applyCriterionAction', () => {
-  const list = [crit(), crit({ id: 'roe', metric: 'roe' })];
-  it('switches a criterion off and on, or removes it, without touching the input', () => {
-    const frozen = JSON.stringify(list);
-    expect(applyCriterionAction(list, 'roce', 'disable')?.map((c) => [c.id, c.enabled])).toEqual([['roce', false], ['roe', true]]);
-    expect(applyCriterionAction(list, 'roe', 'remove')?.map((c) => c.id)).toEqual(['roce']);
-    expect(applyCriterionAction(applyCriterionAction(list, 'roce', 'disable') ?? [], 'roce', 'enable')?.[0].enabled).toBe(true);
-    expect(JSON.stringify(list)).toBe(frozen);
+describe('unreadable figures (#748)', () => {
+  it('treats a non-finite reading as no reading', () => {
+    for (const bad of [Number.NaN, Infinity, -Infinity]) {
+      expect(readMetric(signals({ roce: bad }), 'roce')).toBeNull();
+      const { criteria, breaches } = evaluateCriteria([crit({ breached: true })], signals({ roce: bad }));
+      expect(breaches).toEqual([]);
+      expect(criteria[0].breached).toBe(true);
+      // ROE takes over, as when ROCE is absent.
+      expect(defaultCriteria(signals({ roce: bad })).map((c) => c.metric)).toContain('roe');
+      expect(validateProposed([{ metric: 'roce', threshold: 10 }], signals({ roce: bad }))).toEqual([]);
+    }
   });
-  it('is null for a criterion that does not exist', () => {
-    expect(applyCriterionAction(list, 'debtToEquity', 'remove')).toBeNull();
+  it('does not read a blank threshold as zero', () => {
+    for (const threshold of ['', '   ']) expect(validateProposed([{ metric: 'roce', threshold }], signals())).toEqual([]);
+    expect(validateProposed([{ metric: 'roce', threshold: '10' }], signals())).toHaveLength(1);
   });
 });
