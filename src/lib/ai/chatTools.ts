@@ -158,7 +158,8 @@ export function buildChatTools(userId: string | null): ToolSet {
   set.open_screener = tool({
     description:
       'Open the Screener page with these filters applied, and get back the matches so you can talk about them. Call this ONCE, with your final tuned filters, after exploring with `run_screener` (which moves nothing on screen). Same fields as run_screener: market_cap (₹ Cr), pe, pb, roe, roce, dividend_yield, debt_to_equity, sales_growth_3y_cagr, profit_growth_3y_cagr (each `_min`/`_max`; percentages are plain numbers, 15 = 15%), plus sector/industry, q, and sort_by + order. Returns the true match count, up to 20 compact rows, and `to` (the page URL). Briefly tell the user what you applied and why.',
-    inputSchema: screenerFiltersSchema,
+    // No paging: the page URL opens at the first row, so the rows named here must start there too.
+    inputSchema: screenerFiltersSchema.omit({ limit: true, offset: true }),
     execute: async (filters) => {
       try {
         const screen = await screenForModel(filters);
