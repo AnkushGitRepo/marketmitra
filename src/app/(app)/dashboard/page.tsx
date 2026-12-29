@@ -4,7 +4,7 @@ import { loadEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
 import { settle } from '@/lib/dashboard/settle';
 import { getPortfolioValueHistories } from '@/lib/dashboard/portfolioHistory';
 import { getIndices } from '@/lib/dashboard/fundamentalsApi';
-import { getIpos } from '@/lib/dashboard/iposApi';
+import { getIposOrNull } from '@/lib/dashboard/iposApi';
 import { getTopMovers } from '@/lib/dashboard/quotes';
 import { listHoldings } from '@/lib/holdings';
 import { getScreenerFacets } from '@/lib/dashboard/screener';
@@ -34,7 +34,7 @@ export default async function DashboardPage() {
   const independent = Promise.all([
     settle(getIndices(), null, 'dashboard:indices'),
     settle(getTopMovers(), { gainers: [], losers: [] }, 'dashboard:movers'),
-    settle(getIpos('open'), [], 'dashboard:ipos'),
+    settle(getIposOrNull('open'), null, 'dashboard:ipos'),
     userId
       ? settle(listRecentAlerts(userId, alertsSince(), ALERT_LIMIT), [], 'dashboard:alerts')
       : Promise.resolve([]),
