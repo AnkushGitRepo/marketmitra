@@ -152,6 +152,53 @@ export interface ScreenerFacets {
   industry_counts?: Record<string, number>;
 }
 
+// Runtime checks for what fundamentals-api sends back (the shapes above). The app parses every reply with these, so a
+// drifted or broken service reads as "not available", never as bad data.
+// Unknown keys are kept: the two deploy separately, so the service may be ahead.
+const text = z.string().nullable();
+const figure = z.number().nullable();
+
+export const screenerResultRowSchema = z.looseObject({
+  symbol: z.string().min(1),
+  name: z.string(),
+  sector: text,
+  industry: text,
+  market_cap: figure,
+  current_price: figure,
+  pe: figure,
+  book_value: figure,
+  pb: figure,
+  dividend_yield: figure,
+  roce: figure,
+  roe: figure,
+  face_value: figure,
+  debt_to_equity: figure,
+  sales_growth_3y_cagr: figure,
+  profit_growth_3y_cagr: figure,
+  is_sme: z.boolean().optional(),
+  fetch_status: z.string(),
+  source_tier: z.string(),
+  fetched_at: z.string(),
+  quote_updated_at: text.optional(),
+  fundamentals_updated_at: text.optional(),
+}) satisfies z.ZodType<ScreenerResultRow>;
+
+export const screenerStatsSchema = z.looseObject({
+  universe: z.number(),
+  by_board: z.object({ mainboard: z.number(), sme: z.number() }).optional(),
+  with_quotes: z.number(),
+  with_fundamentals: z.number(),
+  quotes_updated_at: text,
+  fundamentals_updated_at: text,
+}) satisfies z.ZodType<ScreenerStats>;
+
+export const screenerFacetsSchema = z.looseObject({
+  sectors: z.array(z.string()),
+  industries: z.array(z.string()),
+  sector_counts: z.record(z.string(), z.number()).optional(),
+  industry_counts: z.record(z.string(), z.number()).optional(),
+}) satisfies z.ZodType<ScreenerFacets>;
+
 export interface ScreenerPage {
   rows: ScreenerResultRow[];
   /** All companies matching the filters, ignoring limit/offset. */
