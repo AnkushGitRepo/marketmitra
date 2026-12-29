@@ -273,7 +273,8 @@ def _compute_debt_to_equity(balance_sheet_items: list[dict]) -> Decimal | None:
     if borrowings is None or share_capital is None or reserves is None:
         return None
     equity = share_capital + reserves
-    if equity == 0:
+    # 0 / negative would be stored as plain 0, which reads as "no debt" (#897).
+    if equity == 0 or (equity < 0 and borrowings == 0):
         return None
     return borrowings / equity
 
