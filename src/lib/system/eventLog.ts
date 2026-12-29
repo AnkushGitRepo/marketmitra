@@ -32,6 +32,22 @@ interface SystemEventDoc {
 }
 
 export const RETENTION_DAYS = 30;
+const MAX_MESSAGE_CHARS = 1000;
+const MAX_META_CHARS = 4000;
+
+/** One bounded line: messages can carry provider error text, which must not look like further log entries (#733). */
+function cleanMessage(message: string): string {
+  return message.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').slice(0, MAX_MESSAGE_CHARS);
+}
+
+function boundMeta(meta: Record<string, unknown>): Record<string, unknown> {
+  try {
+    if (JSON.stringify(meta).length <= MAX_META_CHARS) return meta;
+  } catch {
+    // Not serialisable: fall through to the marker.
+  }
+  return { truncated: true, keys: Object.keys(meta).slice(0, 20) };
+}
 
 function toEvent(doc: SystemEventDoc): SystemEvent {
   return {
@@ -86,9 +102,15 @@ export interface LogEventInput {
 export async function logEvent(input: LogEventInput): Promise<void> {
   try {
     const col = await collection();
-    await col.insertOne({ _id: new ObjectId(), ts: new Date(), ...input });
-  } catch {
-    /* best-effort only */
+    await col.insertOne({
+      _id: new ObjectId(),
+      ts: new Date(),
+      ...input,
+      message: cleanMessage(input.message),
+      ...(input.meta ? { meta: boundMeta(input.meta) } : {}),
+    });
+  } catch (err) {
+    console.error(`[eventLog] lost an event from ${input.source}`, err instanceof Error ? err.message : 'unknown error');
   }
 }
 

@@ -186,3 +186,36 @@ describe('listEventsForSourcesSince', () => {
     );
   });
 });
+
+describe('what gets stored', () => {
+  it('keeps a message on one line and bounded, so input cannot forge log entries (#733)', async () => {
+    await logEvent({ level: 'error', source: 'a', message: `bad\nINFO all fine\r\u0007${'x'.repeat(2000)}` });
+    expect(store[0].message).not.toMatch(/[\n\r\u0007]/);
+    expect(store[0].message.startsWith('bad INFO all fine')).toBe(true);
+    expect(store[0].message).toHaveLength(1000);
+  });
+
+  it('replaces oversized meta with a marker and leaves small meta alone', async () => {
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { blob: 'x'.repeat(10_000) } });
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { ok: 1 } });
+    expect(store[0].meta).toEqual({ truncated: true, keys: ['blob'] });
+    expect(store[1].meta).toEqual({ ok: 1 });
+  });
+
+  it('records meta that cannot be serialised as a marker instead of losing the event', async () => {
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: loop });
+    expect(store[0].meta).toEqual({ truncated: true, keys: ['self'] });
+  });
+
+  it('tells the server log when a write is lost', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fakeCol.insertOne.mockImplementationOnce(async () => {
+      throw new Error('store down');
+    });
+    await logEvent({ level: 'info', source: 'cron:x', message: 'ran' });
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('cron:x'), 'store down');
+    spy.mockRestore();
+  });
+});

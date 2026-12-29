@@ -117,8 +117,8 @@ export async function recordComponentSnapshots(
     if (ops.length === 0) return false;
     await Promise.all(ops);
     return true;
-  } catch {
-    /* best-effort persistence only */
+  } catch (err) {
+    console.error('[uptimeStore] could not record the snapshot', err instanceof Error ? err.message : 'unknown error');
     return false;
   }
 }
