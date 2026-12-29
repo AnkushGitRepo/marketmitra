@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- One out-of-range figure from Screener.in, or one refused batch, no longer stops the nightly fundamentals refresh. (#685)
+- A screener filter that cannot be honoured, such as a minimum above the maximum, is now rejected instead of returning a misleading list. (#685)
+- A malformed reply from the data service now shows the screener as unavailable instead of being displayed as data. (#685)
+- The screener's page buttons are now large enough to tap on a phone. (#685)
 - Leaving a research report now also stops its web searches, page reads and the one-shot brief's model call. (#744)
 - New, edited and deleted notes are now reliably reflected in what Mitra and research can retrieve, including a note deleted while it was still being indexed. (#744)
 - When market data or your holdings cannot be loaded, Research now says so instead of reporting an unknown company, an unknown sector or an empty portfolio. (#744)
@@ -222,6 +226,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The manual screener refresh workflow no longer pastes its inputs into a shell script. (#685)
 - Markdown exports of research reports and saved research no longer contain images or raw HTML that could contact another site when the file is opened. (#744)
 - Adding a watcher to the Analyst Desk now has its own rate limit. (#748)
 - Source links on the Analyst Desk now open only web (http or https) addresses. (#748)
