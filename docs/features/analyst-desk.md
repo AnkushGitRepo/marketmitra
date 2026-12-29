@@ -78,7 +78,7 @@ Non-goals (as implemented today):
 
 **Pause and resume.** `PATCH` with `{ status }`. Pausing sets `paused`. Resuming an analyst with no dossier sends it back to `initializing`, not `active` (`[symbol]/route.ts:86-90`). Paused analysts are skipped by the sweep and the brief, but the user can still open and edit them.
 
-**Criteria.** The user switches a criterion on or off, or removes it (`PATCH` with `{ criterion }`). A removed criterion is never re-proposed for that analyst. Criteria are set once at the first build, and filled from defaults only when they are missing, so the only way back is to delete and re-add the analyst (`criteria.ts:160-164`, `engine.ts:132-135`).
+**Criteria.** The user switches a criterion on or off, or removes it (`PATCH` with `{ criterion }`). A removed criterion is never re-proposed for that analyst. Criteria are set once at the first build, and filled from defaults only when they are missing, so the only way back is to delete and re-add the analyst (`store.ts` `updateCriterion`, `engine.ts` `checkCriteria`). Each user action is one atomic update and the daily check writes only the breach flags, so neither overwrites the other (#748).
 
 **Memory edits.** The user adds, edits or removes a fact, removes an open question, or removes a change record (`PATCH` with `{ memory }`). A fact the user writes is marked `user` and the analyst never overwrites it (`memory.ts:106-143`).
 

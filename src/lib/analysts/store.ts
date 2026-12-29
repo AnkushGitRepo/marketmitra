@@ -4,7 +4,7 @@ import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import { istDay, isHeartbeatDue, type Usage } from './caps';
-import { applyCriterionAction, type CriterionAction } from './criteria';
+import type { CriterionAction } from './criteria';
 import { afterFailure, isAutoRetryable, MAX_AUTO_RETRIES } from './retry';
 import type { AnalystRecord } from './engine';
 import { emptyMemory } from './memory';
@@ -250,12 +250,27 @@ export async function saveCriteria(userId: string, symbol: string, criteria: The
   await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { criteria, updatedAt: new Date() } });
 }
 
-/** Switches one of the analyst's criteria on or off, or removes it. Returns the new list, or null when the analyst or criterion does not exist. */
+/** Writes the first set of criteria, unless the analyst has one by now. */
+export async function seedCriteria(userId: string, symbol: string, criteria: ThesisCriterion[]): Promise<void> {
+  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase(), criteria: null }, { $set: { criteria, updatedAt: new Date() } });
+}
+
+/** Sets only the breach flag of each named criterion, so a switch or removal the user made meanwhile stands. */
+export async function saveBreaches(userId: string, symbol: string, flags: ReadonlyArray<Pick<ThesisCriterion, 'id' | 'breached'>>): Promise<void> {
+  const set = Object.fromEntries(flags.map((f, i) => [`criteria.$[c${i}].breached`, f.breached]));
+  const arrayFilters = flags.map((f, i) => ({ [`c${i}.id`]: f.id }));
+  await (await analysts()).updateOne({ userId, symbol: symbol.toUpperCase() }, { $set: { ...set, updatedAt: new Date() } }, { arrayFilters });
+}
+
+/**
+ * Switches one of the analyst's criteria on or off, or removes it, in one atomic update. Returns the new list, or null when the
+ * analyst or criterion does not exist.
+ */
 export async function updateCriterion(userId: string, symbol: string, id: CriterionMetric, action: CriterionAction): Promise<ThesisCriterion[] | null> {
-  const record = await getAnalyst(userId, symbol);
-  const next = record?.criteria ? applyCriterionAction(record.criteria, id, action) : null;
-  if (next) await saveCriteria(userId, symbol, next);
-  return next;
+  const filter = { userId, symbol: symbol.toUpperCase(), 'criteria.id': id };
+  const update = action === 'remove' ? { $pull: { criteria: { id } }, $set: { updatedAt: new Date() } } : { $set: { 'criteria.$.enabled': action === 'enable', updatedAt: new Date() } };
+  const doc = await (await analysts()).findOneAndUpdate(filter, update, { returnDocument: 'after' });
+  return doc ? (doc.criteria ?? []) : null;
 }
 
 export async function appendJournal(entry: Omit<JournalEntry, 'id'> & { userId: string }): Promise<void> {

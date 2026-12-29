@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StockSignals } from '@/lib/stock/signals';
-import { applyCriterionAction, breachEntry, chooseCriteria, defaultCriteria, describeCriterion, evaluateCriteria, readMetric, validateProposed } from './criteria';
+import { breachEntry, chooseCriteria, defaultCriteria, describeCriterion, evaluateCriteria, readMetric, validateProposed } from './criteria';
 import type { ThesisCriterion } from './types';
 
 const signals = (over: Partial<{ roce: number | null; roe: number | null; de: number | null; financial: boolean; promoter: number | null; delta: number | null; salesYoy: number | null; profitYoy: number | null; headlines: number; negPct: number | null }> = {}): StockSignals => {
@@ -109,20 +109,6 @@ describe('breachEntry', () => {
   it('omits the history when there was no baseline', () => {
     const [b] = evaluateCriteria([crit({ baseline: null })], signals({ roce: 8 })).breaches;
     expect(breachEntry(b, 'ACC', new Date()).body).not.toContain('when the thesis was written');
-  });
-});
-
-describe('applyCriterionAction', () => {
-  const list = [crit(), crit({ id: 'roe', metric: 'roe' })];
-  it('switches a criterion off and on, or removes it, without touching the input', () => {
-    const frozen = JSON.stringify(list);
-    expect(applyCriterionAction(list, 'roce', 'disable')?.map((c) => [c.id, c.enabled])).toEqual([['roce', false], ['roe', true]]);
-    expect(applyCriterionAction(list, 'roe', 'remove')?.map((c) => c.id)).toEqual(['roce']);
-    expect(applyCriterionAction(applyCriterionAction(list, 'roce', 'disable') ?? [], 'roce', 'enable')?.[0].enabled).toBe(true);
-    expect(JSON.stringify(list)).toBe(frozen);
-  });
-  it('is null for a criterion that does not exist', () => {
-    expect(applyCriterionAction(list, 'debtToEquity', 'remove')).toBeNull();
   });
 });
 

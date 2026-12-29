@@ -28,6 +28,7 @@ let seenSystem: string[];
 let seenSchemas: unknown[];
 let liveSignals: typeof signals;
 let savedCriteria: ThesisCriterion[] | undefined;
+let savedBreaches: Array<{ id: string; breached: boolean }> | undefined;
 let notices: Array<{ title: string; body: string; href: string }>;
 let notifyFails: boolean;
 let memory: AnalystMemory;
@@ -71,6 +72,8 @@ const deps = (): EngineDeps => ({
   saveCheck: async (_u, _s, watch, lastChecked) => void Object.assign(saved, { watch, lastChecked }),
   setStatus: async (_u, _s, status, note) => void Object.assign(saved, { status, note }),
   saveCriteria: async (_u, _s, criteria) => void (savedCriteria = criteria),
+  seedCriteria: async (_u, _s, criteria) => void (savedCriteria = criteria),
+  saveBreaches: async (_u, _s, flags) => void (savedBreaches = flags),
   notify: async (_u, p) => {
     if (notifyFails) throw new Error('channel down');
     notices.push(p);
@@ -79,6 +82,7 @@ const deps = (): EngineDeps => ({
 });
 
 beforeEach(() => {
+  savedBreaches = undefined;
   memory = emptyMemory();
   savedMemory = null;
   activity = [];
@@ -258,7 +262,13 @@ describe('thesis criteria (#130)', () => {
     expect(journal[0].body).toMatch(/not a recommendation/);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ title: 'ACC: Thesis check: ROCE below 10%', href: '/stock/ACC' });
-    expect(savedCriteria?.[0].breached).toBe(true);
+    expect(savedBreaches).toEqual([{ id: 'roce', breached: true }]);
+  });
+  it('writes only the breach flags that changed, so a criterion the user edits meanwhile is left alone (#748)', async () => {
+    liveSignals = withRoce(8);
+    await heartbeat(analyst({ criteria: [roceBelow10] }), deps());
+    expect(savedBreaches).toEqual([{ id: 'roce', breached: true }]);
+    expect(savedCriteria).toBeUndefined();
   });
   it('does not repeat a breach on the next check, and keeps the entry if the notification fails', async () => {
     liveSignals = withRoce(8);

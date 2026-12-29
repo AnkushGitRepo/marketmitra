@@ -160,10 +160,3 @@ export function breachEntry(b: Breach, symbol: string, now: Date): Omit<JournalE
 }
 
 export type CriterionAction = 'enable' | 'disable' | 'remove';
-
-/** The criteria after the user switches one on or off or removes it; null when there is no such criterion. Never mutates. */
-export function applyCriterionAction(criteria: readonly ThesisCriterion[], id: CriterionMetric, action: CriterionAction): ThesisCriterion[] | null {
-  if (!criteria.some((c) => c.id === id)) return null;
-  if (action === 'remove') return criteria.filter((c) => c.id !== id);
-  return criteria.map((c) => (c.id === id ? { ...c, enabled: action === 'enable' } : c));
-}

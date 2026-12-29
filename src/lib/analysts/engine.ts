@@ -63,6 +63,10 @@ export interface EngineDeps {
   saveDossier: (userId: string, symbol: string, dossier: Dossier, watch: WatchState) => Promise<void>;
   saveCheck: (userId: string, symbol: string, watch: WatchState, lastCheckedAt: Date) => Promise<void>;
   saveCriteria: (userId: string, symbol: string, criteria: ThesisCriterion[]) => Promise<void>;
+  /** The first criteria of a dossier written without any; a no-op once there are some. */
+  seedCriteria: (userId: string, symbol: string, criteria: ThesisCriterion[]) => Promise<void>;
+  /** Only the breach flags: the user may be switching or removing criteria at the same time. */
+  saveBreaches: (userId: string, symbol: string, flags: Array<Pick<ThesisCriterion, 'id' | 'breached'>>) => Promise<void>;
   /** Tells the user through their own alert channels (in-app, email, and any chat channel they set up). */
   notify: (userId: string, payload: { title: string; body: string; href: string; meta: Record<string, unknown> }) => Promise<void>;
   setStatus: (userId: string, symbol: string, status: AnalystStatus, note: string | null) => Promise<void>;
@@ -135,7 +139,12 @@ export async function initiate(a: AnalystRecord, deps: EngineDeps): Promise<Init
 async function checkCriteria(a: AnalystRecord, bundle: SignalBundle, now: Date, deps: EngineDeps): Promise<number> {
   const current = a.criteria ?? defaultCriteria(bundle.signals);
   const { criteria, breaches } = evaluateCriteria(current, bundle.signals);
-  if (a.criteria === null || JSON.stringify(criteria) !== JSON.stringify(a.criteria)) await deps.saveCriteria(a.userId, a.symbol, criteria);
+  if (a.criteria === null) await deps.seedCriteria(a.userId, a.symbol, criteria);
+  else {
+    // Evaluation keeps the list's order and changes nothing but the breach flag.
+    const flags = criteria.filter((c, i) => c.breached !== current[i].breached).map(({ id, breached }) => ({ id, breached }));
+    if (flags.length > 0) await deps.saveBreaches(a.userId, a.symbol, flags);
+  }
   for (const b of breaches) {
     const entry = breachEntry(b, a.symbol, now);
     await deps.appendJournal({ ...entry, userId: a.userId });
