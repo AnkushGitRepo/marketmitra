@@ -191,7 +191,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Response:** `data`: `MitraAction[]` — `{ id, userId, action, alertId, symbol, before, after, reason, source, createdAt }`. `action` ∈ `alert_created | alert_updated | alert_paused | alert_resumed`; `source` ∈ `auto_guardrail | mitra`; `before`/`after` are partial param/status snapshots for the diff shown on `/mitra-activity`.
 - **Errors:** `401` unauthenticated.
 
-> **Renamed:** these endpoints were `/api/wishlists…`. `/api/wishlists…` still works as a deprecated alias (same handlers) and is marked `deprecated` in `openapi.json`; stored data and the export field keep the old name.
+> **Renamed:** these endpoints were `/api/wishlists…`. `/api/wishlists…` still works as a deprecated alias (same handlers) and is marked `deprecated` in `openapi.json`; stored data and the export field keep the old name. Alias responses carry `Deprecation` (RFC 9745) and a `Link` to `/api/watchlists` with `rel="successor-version"`; there is no `Sunset` date.
 
 ### `GET /api/watchlists`
 - **Purpose:** List the current user's stock wishlists (Markets page, ADR 0028), oldest-created first.
