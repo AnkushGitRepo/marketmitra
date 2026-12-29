@@ -18,6 +18,9 @@ vi.mock('@/lib/rag/userSync', () => ({ resyncUserHoldings: resync }));
 const spawn = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@/lib/analysts/spawn', () => ({ autoSpawnForHolding: spawn }));
 
+const listLots = vi.hoisted(() => vi.fn(async (): Promise<Record<string, unknown[]>> => ({})));
+vi.mock('@/lib/tax/lotStore', () => ({ listLots }));
+
 const { createHolding, changeHolding, removeHolding } = await import('./holdingCommands');
 
 const holding = { id: 'h1', userId: 'u1', symbol: 'TCS', quantity: 10, avgPrice: 100 };
@@ -64,6 +67,27 @@ describe('holding commands', () => {
     expect(journal).toHaveBeenCalledWith('u1', 'TCS', { quantity: 10, avgPrice: 100 }, { quantity: 12, avgPrice: 100 }, undefined, 120);
     expect(resync).toHaveBeenCalledTimes(1);
     expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('says when a change leaves the saved lots not adding up, and keeps them', async () => {
+    const lot = { quantity: 10, price: 100, purchaseDate: '2024-01-10' };
+    listLots.mockResolvedValue({ h1: [lot] });
+    expect(await changeHolding('u1', 'h1', { quantity: 12, avgPrice: 100 })).toMatchObject({ quantity: 12, lotsStale: true });
+  });
+
+  it('is not stale when the lots still add up, when there are none, or for another holding’s lots', async () => {
+    listLots.mockResolvedValue({ h1: [{ quantity: 12, price: 100, purchaseDate: '2024-01-10' }] });
+    expect(await changeHolding('u1', 'h1', { quantity: 12, avgPrice: 100 })).toMatchObject({ lotsStale: false });
+    listLots.mockResolvedValue({ other: [{ quantity: 1, price: 1, purchaseDate: '2024-01-10' }] });
+    expect(await changeHolding('u1', 'h1', { quantity: 12, avgPrice: 100 })).toMatchObject({ lotsStale: false });
+  });
+
+  it('does not fail a saved change when the lots cannot be read', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    listLots.mockRejectedValue(new Error('down'));
+    expect(await changeHolding('u1', 'h1', { quantity: 12, avgPrice: 100 })).toMatchObject({ lotsStale: false });
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
   });
 
   it('a removal journals the exit and resyncs', async () => {

@@ -69,7 +69,7 @@ describe('POST /api/portfolio-import/confirm', () => {
     m.createHolding.mockResolvedValue(holding());
     const res = await post({ changes: [change('tcs'), change('INFY')] });
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ succeeded: 2, failedSymbols: [] });
+    expect((await res.json()).data).toEqual({ succeeded: 2, failedSymbols: [], lotsStaleSymbols: [] });
     expect(m.createHolding).toHaveBeenCalledWith('u1', { symbol: 'TCS', quantity: 10, avgPrice: 3200 }, { resync: false });
     expect(m.scheduleHoldingsResync).toHaveBeenCalledTimes(1);
   });
@@ -78,9 +78,16 @@ describe('POST /api/portfolio-import/confirm', () => {
     m.listHoldings.mockResolvedValue([holding({ id: 'h1', symbol: 'TCS' })]);
     m.changeHolding.mockResolvedValue(holding({ quantity: 15 }));
     const res = await post({ changes: [change('TCS', { after: { quantity: 15, avgPrice: 3300 } })] });
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [] });
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [], lotsStaleSymbols: [] });
     expect(m.changeHolding).toHaveBeenCalledWith('u1', 'h1', { quantity: 15, avgPrice: 3300 }, { resync: false });
     expect(m.createHolding).not.toHaveBeenCalled();
+  });
+
+  it('names the holdings whose saved lots no longer add up', async () => {
+    m.listHoldings.mockResolvedValue([holding({ id: 'h1', symbol: 'TCS' })]);
+    m.changeHolding.mockResolvedValue({ ...holding({ quantity: 15 }), lotsStale: true });
+    const res = await post({ changes: [change('TCS', { after: { quantity: 15, avgPrice: 3300 } })] });
+    expect((await res.json()).data.lotsStaleSymbols).toEqual(['TCS']);
   });
 
   it('ignores a stale or tampered holding id: the target is found by symbol, so another stock is never overwritten', async () => {
@@ -95,7 +102,7 @@ describe('POST /api/portfolio-import/confirm', () => {
     const res = await post({
       changes: [change('INFY', { after: { quantity: 4, avgPrice: 1000 } }), change('INFY', { after: { quantity: 12, avgPrice: 2000 } })],
     });
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [] });
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [], lotsStaleSymbols: [] });
     expect(m.createHolding).toHaveBeenCalledWith('u1', { symbol: 'INFY', quantity: 16, avgPrice: 1750 }, { resync: false });
     expect(m.changeHolding).not.toHaveBeenCalled();
   });
@@ -104,7 +111,7 @@ describe('POST /api/portfolio-import/confirm', () => {
     m.createHolding.mockResolvedValueOnce(holding({ symbol: 'TCS' })).mockRejectedValueOnce(new Error('db down'));
     const res = await post({ changes: [change('TCS'), change('INFY')] });
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: ['INFY'] });
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: ['INFY'], lotsStaleSymbols: [] });
     expect(m.logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', source: 'portfolio-import', meta: expect.objectContaining({ symbol: 'INFY' }) }));
   });
 

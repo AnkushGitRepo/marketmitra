@@ -41,6 +41,7 @@ async function handlePOST(request: Request) {
   const held = new Map((await listHoldings(userId)).map((h) => [h.symbol, h.id]));
   let succeeded = 0;
   const failedSymbols: string[] = [];
+  const lotsStaleSymbols: string[] = [];
 
   // Two rows can resolve to one symbol after the user picks a company for an unclear one.
   const changes = mergeBySymbol(parsed.data.changes, (c) => c.matchedSymbol, (c) => c.after, (c, after) => ({ ...c, after }));
@@ -52,6 +53,7 @@ async function handlePOST(request: Request) {
       if (existingId) {
         const updated = await changeHolding(userId, existingId, change.after, { resync: false });
         if (!updated) throw new Error('holding no longer exists');
+        if (updated.lotsStale) lotsStaleSymbols.push(symbol);
       } else {
         await createHolding(userId, { symbol, ...change.after }, { resync: false });
       }
@@ -64,7 +66,7 @@ async function handlePOST(request: Request) {
 
   if (succeeded > 0) scheduleHoldingsResync(userId);
 
-  const data = { succeeded, failedSymbols };
+  const data = { succeeded, failedSymbols, lotsStaleSymbols };
   if (succeeded === 0) return fail('None of the holdings could be saved. Try again in a moment.', 500, data);
   return NextResponse.json({ success: true, data, error: null });
 }

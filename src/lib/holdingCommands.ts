@@ -11,6 +11,8 @@ import { createGuardrailAlertsForHolding } from '@/lib/alerts/guardrails';
 import { resyncUserHoldings } from '@/lib/rag/userSync';
 import { autoSpawnForHolding } from '@/lib/analysts/spawn';
 import { recordHoldingEvent } from '@/lib/tradeJournal/record';
+import { listLots } from '@/lib/tax/lotStore';
+import { checkLots } from '@/lib/tax/lots';
 
 interface CommandOptions {
   /** False when a batch calls scheduleHoldingsResync once at its end instead. */
@@ -49,19 +51,36 @@ export async function createHolding(
   return holding;
 }
 
+export interface ChangedHolding extends Holding {
+  /** The saved purchase lots (#414) no longer add up to the holding, so the tax view treats it as one purchase. */
+  readonly lotsStale: boolean;
+}
+
+/** The lots are the user's own records, so a change never edits or removes them; it only says they need a look. */
+async function lotsAreStale(userId: string, holding: Holding): Promise<boolean> {
+  try {
+    const status = checkLots(holding, (await listLots(userId))[holding.id] ?? []);
+    return status === 'quantity_mismatch' || status === 'cost_mismatch';
+  } catch (err) {
+    // The change is already saved; the Tax page checks the lots again on its own.
+    console.error('[holdings] could not check lots', err);
+    return false;
+  }
+}
+
 /** Null when the holding does not exist or is not this user's. */
 export async function changeHolding(
   userId: string,
   id: string,
   input: { quantity: number; avgPrice: number },
   { reason, salePrice, resync = true }: SellOptions = {}
-): Promise<Holding | null> {
+): Promise<ChangedHolding | null> {
   const changed = await updateHolding(userId, id, input);
   if (!changed) return null;
   const { holding, previous } = changed;
   after(() => recordHoldingEvent(userId, holding.symbol, state(previous), state(holding), reason, salePrice));
   if (resync) scheduleHoldingsResync(userId);
-  return holding;
+  return { ...holding, lotsStale: await lotsAreStale(userId, holding) };
 }
 
 /** False when there was no such holding of this user's. */
