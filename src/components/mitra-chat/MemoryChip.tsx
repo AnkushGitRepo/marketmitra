@@ -2,16 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import type { MemoryChipData } from '@/lib/mitra-chat/memory/chip';
 import styles from './MemoryChip.module.css';
 
-interface MemoryChipProps {
-  readonly action: 'remembered' | 'forgot';
-  readonly id: string;
-  readonly text: string;
-}
+const LABELS: Record<MemoryChipData['action'], string> = { remembered: 'Remembered', updated: 'Updated memory', forgot: 'Forgot' };
 
-/** Shows what Mitra just saved to (or removed from) its memory, with a one-click undo for a save and a link to review everything. */
-export function MemoryChip({ action, id, text }: MemoryChipProps) {
+/** Shows what Mitra just saved to (or removed from) its memory, with a one-click undo for a new memory and a link to review everything. */
+export function MemoryChip({ action, id, text }: MemoryChipData) {
   const [state, setState] = useState<'saved' | 'undone' | 'failed'>('saved');
   const [busy, setBusy] = useState(false);
 
@@ -27,10 +24,9 @@ export function MemoryChip({ action, id, text }: MemoryChipProps) {
     }
   };
 
-  const label = action === 'remembered' ? 'Remembered' : 'Forgot';
   return (
     <div className={styles.chip} data-state={state} role="status">
-      <span className={styles.label}>{state === 'undone' ? 'Removed from memory' : label}</span>
+      <span className={styles.label}>{state === 'undone' ? 'Removed from memory' : LABELS[action]}</span>
       <span className={styles.text}>{text}</span>
       {action === 'remembered' && state === 'saved' && (
         <button type="button" className={styles.undo} onClick={undo} disabled={busy}>
