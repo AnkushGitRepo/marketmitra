@@ -13,6 +13,7 @@ vi.mock('@/lib/research/portfolio/gather', () => ({ gatherPortfolioInputs: h.gat
 vi.mock('@/lib/research/portfolio/liveDeps', () => ({ livePortfolioGetters: vi.fn(() => ({})), livePortfolioDeps: vi.fn(() => ({})) }));
 vi.mock('@/lib/research/portfolio/run', () => ({ runPortfolioReport: h.run }));
 
+import { HoldingsUnavailableError } from '@/lib/research/outage';
 import { POST } from './route';
 
 const call = () => POST(new Request('http://localhost/api/research/portfolio-report', { method: 'POST' }));
@@ -39,6 +40,10 @@ describe('POST /api/research/portfolio-report', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('no_ai_key');
     expect(h.gather).not.toHaveBeenCalled();
+  });
+  it('503s, not "no holdings", when the holdings cannot be read (#744)', async () => {
+    h.gather.mockRejectedValue(new HoldingsUnavailableError());
+    expect((await call()).status).toBe(503);
   });
   it('404s an empty portfolio and spends no model call', async () => {
     h.gather.mockResolvedValue(null);

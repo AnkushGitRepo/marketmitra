@@ -97,6 +97,7 @@ export function ChatThread({
 
   const [modelGroups, setModelGroups] = useState<readonly AvailableProviderGroup[]>([]);
   const [modelSelection, setModelSelection] = useState<string>('auto');
+  const [modelsLoadFailed, setModelsLoadFailed] = useState(false);
 
   useEffect(() => {
     const saved = readStoredModelSelection();
@@ -117,7 +118,8 @@ export function ChatThread({
           }
         }
       })
-      .catch(() => undefined);
+      // The server logs the cause; the model menu says the list is missing, and Auto still works.
+      .catch(() => setModelsLoadFailed(true));
   }, []);
 
   const updateModelSelection = useCallback((next: string) => {
@@ -477,6 +479,7 @@ export function ChatThread({
         disabled={false}
         modelSelection={modelSelection}
         modelGroups={modelGroups}
+        modelsLoadFailed={modelsLoadFailed}
         onModelSelectionChange={updateModelSelection}
         slashItems={slashItems}
         pinnedItems={pinnedItems}

@@ -32,13 +32,13 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Purpose:** Update a holding's quantity/average price.
 - **Auth:** required; only the owning user's holding can be updated (matched by `userId` + `_id`).
 - **Request:** body `{ quantity: number > 0, avgPrice: number > 0, reason?: string, salePrice?: number > 0 }`. `salePrice` is kept on the journal entry when the quantity goes down.
-- **Response:** `data`: the updated holding.
+- **Response:** `data`: the updated holding plus `lotsStale: boolean`. True when the saved purchase lots no longer add up to the holding, so the tax view counts it as one purchase; the lots are never changed or removed by this call.
 - **Errors:** `401` unauthenticated, `404` if the holding doesn't exist or belongs to someone else, `422` on invalid input.
 
 ### `DELETE /api/holdings/[id]`
 - **Purpose:** Remove a holding.
 - **Auth:** required; scoped to the owning user, same as `PATCH`.
-- **Request:** optional body `{ reason?: string, salePrice?: number > 0 }`, saved on the journal's exit entry; a bad body answers `422` and removes nothing.
+- **Request:** optional body `{ reason?: string, salePrice?: number > 0 }`, saved on the journal's exit entry; a bad body answers `422` and removes nothing. The holding's purchase lots and purchase date are removed with it.
 - **Response:** `data: null` on success.
 - **Errors:** `401` unauthenticated, `404` if not found/not owned.
 
@@ -79,7 +79,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Auth:** public — no session required.
 - **Request:** query params `<field>_min`/`<field>_max` for each numeric field above, plus `sector`, `industry` (equality), and `limit` (default 100, max 500). Fixed-field min/max + equality only — no free-form query expressions (deliberately deferred, see the ADR).
 - **Response:** `data`-less shape (returns the array directly): `ScreenerMetric[]` — one row per matching company, sorted by market cap descending unless `sort_by` (any filterable field) / `order` (`asc`|`desc`) are given — sorted server-side over the whole matching set, NULLs last. Excludes companies whose last bulk scrape failed.
-- **Errors:** `400` if any `_min`/`_max`/`limit` value isn't a valid number.
+- **Errors:** `400` if any `_min`/`_max`/`limit` value isn't a valid number, or a minimum is above its maximum; `502` if the data service is down or sends an unexpected reply. The data service itself answers `422` for an unknown `sort_by`, a non-finite bound, a minimum above its maximum, or an over-long `sector`/`industry`/`q`.
 - **Note:** a thin proxy to fundamentals-api's `GET /screener`, backed by a table whose price-derived fields (market cap, price, P/E, P/B, dividend yield) refresh daily for the whole universe and whose fundamentals (ROE, ROCE, debt/equity, growth) are scraped incrementally, stalest first ([ADR 0033](./decisions/0033-screener-hybrid-refresh-and-ranked-search.md)) — not the same freshness as this stock's live detail page. Fundamentals filters only match companies scraped so far. Same shared filter schema (`src/lib/dashboard/screenerSchema.ts`) as Mitra's `run_screener` MCP tool below, so the two can never drift apart.
 
 ### `GET /api/screener` — `board` (update, #216)
@@ -449,7 +449,7 @@ Admin only. Sends an announcement to users who opted in, once per `campaign`; 40
   - `comparison` → `{ type, symbols: string[2..4] }`
 - **Not cached** — each call is one generation (`ai` rate-limit tier). `generateInsightText` at ~3.5k output tokens.
 - **Response:** `data` = `{ content (markdown), model, generatedAt }`; `meta` = `{ grounded, facts }`.
-- **Errors:** `422` invalid subject, `400` `no_ai_key` / no holdings, `502` a bad symbol (`company`/`comparison`) or a generation failure. Degrades to structured-data-only (still 200) when retrieval is unavailable.
+- **Errors:** `422` invalid subject, `400` `no_ai_key` / no holdings, `404` a symbol or name that matches no listed company, `502` a generation failure, `503` when the data service or the holdings cannot be read (a theme brief with retrieved passages is still written without the sector figures). Degrades to structured-data-only (still 200) when retrieval is unavailable. The streamed report routes (`/api/research/{report,sector-report,compare-report,portfolio-report}`) and `GET /api/research/themes` answer `503` the same way.
 
 ### `POST /api/ai/chat`
 - **Purpose:** The "Mitra" widget's streamed chat (ADR 0018 pt.5). Agentic tool-calling loop (`stopWhen: stepCountIs(5)`): the model has `search_context` (vector search over the retrieval corpus), the 10 read-only market-data tools from the MCP layer, and — **as of ADR 0022** — 4 navigation tools (`navigate_to_dashboard`, `navigate_to_portfolio`, `navigate_to_markets`, `open_stock`). These, plus the two groups above, are the *entire* ToolSet — no settings/security/billing/destructive-action tool exists, by construction. A portfolio-context block and a page-context line (`{ page, ticker, range }`, ADR 0022) are seeded into the system prompt. Guardrail (`CHAT_SYSTEM_AGENTIC`) unchanged — no buy/sell/hold, same "not investment advice" ending. Completed turns are persisted (`chatMessages`, 100/user rolling cap); the caller's recent questions are re-embedded as `chat:<userId>`. Everything degrades to prompt-stuffing when vector search is unavailable.
@@ -486,7 +486,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
   - Notes and Mitra: `notes`, `insights`, `conversations` (with messages), `files` (base64), `memories`, `experience`, `skills`, `feedback`, `turnLedger`, `mitraActions`, `chatMessages`.
   - Advisor: `advisorPolicies`, `advisorMemos`, `advisorJournal`, `advisorBehaviour`, `advisorAcknowledgements`.
   - Account: `preferences`, `settings`, `programmaticAccess` (token names and dates only), `welcomeEmail`, `mailings`, `usage`.
-- **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages and files → `{ removed }`.
+- **`DELETE /api/mitra/conversations`** — deletes all of your Mitra conversations with their messages, files, feedback and turn ledger rows → `{ removed }`.
 
 ### `POST /api/portfolio-import/extract`  _(ADR 0022)_
 - **Purpose:** Extract candidate holdings from an uploaded broker screenshot/XLSX/CSV/DOCX/PDF, match each against the company database, and diff against the caller's existing holdings. **Writes nothing** — this is the preview step.
@@ -509,9 +509,11 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Errors:** `401` unauthenticated.
 
 ### `GET|POST /api/cron/stock-analysts`  _(Analyst Desk, ADR 0058 / 0062 — machine-to-machine)_
-- **Purpose:** Gives every holding an analyst, builds pending dossiers (at most 4) and runs due end-of-day checks (at most 12). AI is called only for a new dossier or a material event, under the daily cap; a material event (news, filing, results, or a medium or high price move) also runs up to three web searches through the provider chain when Web search is on, and updates the analyst's memory (ADR 0113). A quiet check writes one activity record and calls nothing. On the hosted site, `.github/workflows/stock-analysts.yml` calls this every 20 minutes. A non-hosted process runs the same sweep for the user `local` when the app is up, including a catch-up after it was off. `LOCAL_AI_SCHEDULE=off` disables that runner.
+- **Purpose:** Gives every holding an analyst, builds pending dossiers (at most 4) and runs due end-of-day checks (at most 12). AI is called only for a new dossier or a material event, under the daily cap; a material event (news, filing, results, or a medium or high price move) also runs up to three web searches through the provider chain when Web search is on, and updates the analyst's memory (ADR 0113). A quiet check writes one activity record and calls nothing. An event already in the journal is not reported or paid for again (#748). On the hosted site, `.github/workflows/stock-analysts.yml` calls this every 20 minutes. A non-hosted process runs the same sweep for the user `local` when the app is up, including a catch-up after it was off. `LOCAL_AI_SCHEDULE=off` disables that runner.
 - **Auth:** `CRON_SECRET` bearer, required in every environment (503 when unset). A non-hosted call only touches the user `local`.
 - **Response:** `data` = `{ initiated, deferred, needsKey, checked, journaled, quiet, skippedOff, requeued, errors[] }`.
+
+- **Signed-in analyst endpoints** (#748, session only, see `openapi.json`): `POST /api/analysts` is rate limited on the AI tier (`429`); a memory edit through `PATCH /api/analysts/[symbol]` that cannot be saved because the memory keeps changing answers `500`.
 
 ### `GET|POST /api/cron/analyst-dispatch`  _(Analyst Desk, ADR 0058 / 0062 — machine-to-machine)_
 - **Purpose:** Rolls the last 24 hours of analyst journals into one morning brief per user, saved in the app and emailed when the user has email on. No AI call. One brief per user per India day. Hosted: `.github/workflows/analyst-dispatch.yml` at 08:30 IST. Non-hosted: the same run for the user `local` when the app is up.

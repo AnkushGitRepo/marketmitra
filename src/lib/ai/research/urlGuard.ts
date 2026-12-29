@@ -39,23 +39,23 @@ export function guardFetch(base: WebToolDeps, seeds: Iterable<string> = []): Gua
   const allowHits = (hits: readonly { url: string }[]): void => hits.forEach((h) => allow(h.url));
   const { searchDetailed } = base;
   const deps: WebToolDeps = {
-    search: async (query) => {
-      const hits = await base.search(query);
+    search: async (query, signal) => {
+      const hits = await base.search(query, signal);
       allowHits(hits);
       return hits;
     },
     // Whatever a provider finds may be opened later in this run, exactly like a keyless result.
     searchDetailed: searchDetailed
-      ? async (query) => {
-          const found = await searchDetailed(query);
+      ? async (query, signal) => {
+          const found = await searchDetailed(query, signal);
           allowHits(found.hits);
           return found;
         }
       : undefined,
-    fetchPage: async (url, maxChars) => {
+    fetchPage: async (url, maxChars, signal) => {
       const n = normalizeUrl(url);
       const original = n ? allowed.get(n) : undefined;
-      return original === undefined ? { ok: false, reason: REFUSED } : base.fetchPage(original, maxChars);
+      return original === undefined ? { ok: false, reason: REFUSED } : base.fetchPage(original, maxChars, signal);
     },
   };
   return { deps, allow };

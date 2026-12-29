@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { listHoldings } from '@/lib/holdings';
+import { getHolding } from '@/lib/holdings';
 import { setPurchaseDate } from '@/lib/tax/dates';
 import { parseDate, toDateString } from '@/lib/tax/india';
 
@@ -23,7 +23,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   try {
-    if (!(await listHoldings(userId)).some((h) => h.id === id)) return fail('Holding not found', 404);
+    if (!(await getHolding(userId, id))) return fail('Holding not found', 404);
     await setPurchaseDate(userId, id, date);
     return NextResponse.json({ success: true, data: { holdingId: id, purchaseDate: date }, error: null });
   } catch (err) {

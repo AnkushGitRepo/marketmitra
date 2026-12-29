@@ -49,7 +49,8 @@ export interface EngineDeps {
    */
   research?: (config: AiConfig, system: string, prompt: string, userId: string) => Promise<Researched>;
   getMemory: (userId: string, symbol: string) => Promise<AnalystMemory>;
-  saveMemory: (userId: string, symbol: string, memory: AnalystMemory) => Promise<void>;
+  /** Applies a change to the memory as it is at write time, so an edit made during a search is not lost. */
+  updateMemory: (userId: string, symbol: string, change: (memory: AnalystMemory) => AnalystMemory) => Promise<{ before: AnalystMemory; after: AnalystMemory }>;
   /** The record of what an analyst did, shown on the desk. */
   appendActivity: (entry: Omit<ActivityEntry, 'id'> & { userId: string }) => Promise<void>;
   /** The day's cap on AI calls for one user: small when hosted, high locally. */
@@ -59,10 +60,16 @@ export interface EngineDeps {
   reserveCall: (userId: string, now: Date, cap: number) => Promise<boolean>;
   /** Gives back a reserved call that was never made. */
   releaseCall: (userId: string, now: Date) => Promise<void>;
-  appendJournal: (entry: Omit<JournalEntry, 'id'> & { userId: string }) => Promise<void>;
+  appendJournal: (entry: Omit<JournalEntry, 'id'> & { userId: string; eventKeys?: string[] }) => Promise<void>;
+  /** Which of these event keys the analyst has already journaled. */
+  journaledKeys: (userId: string, symbol: string, keys: string[]) => Promise<string[]>;
   saveDossier: (userId: string, symbol: string, dossier: Dossier, watch: WatchState) => Promise<void>;
   saveCheck: (userId: string, symbol: string, watch: WatchState, lastCheckedAt: Date) => Promise<void>;
   saveCriteria: (userId: string, symbol: string, criteria: ThesisCriterion[]) => Promise<void>;
+  /** The first criteria of a dossier written without any; a no-op once there are some. */
+  seedCriteria: (userId: string, symbol: string, criteria: ThesisCriterion[]) => Promise<void>;
+  /** Only the breach flags: the user may be switching or removing criteria at the same time. */
+  saveBreaches: (userId: string, symbol: string, flags: Array<Pick<ThesisCriterion, 'id' | 'breached'>>) => Promise<void>;
   /** Tells the user through their own alert channels (in-app, email, and any chat channel they set up). */
   notify: (userId: string, payload: { title: string; body: string; href: string; meta: Record<string, unknown> }) => Promise<void>;
   setStatus: (userId: string, symbol: string, status: AnalystStatus, note: string | null) => Promise<void>;
@@ -135,7 +142,12 @@ export async function initiate(a: AnalystRecord, deps: EngineDeps): Promise<Init
 async function checkCriteria(a: AnalystRecord, bundle: SignalBundle, now: Date, deps: EngineDeps): Promise<number> {
   const current = a.criteria ?? defaultCriteria(bundle.signals);
   const { criteria, breaches } = evaluateCriteria(current, bundle.signals);
-  if (a.criteria === null || JSON.stringify(criteria) !== JSON.stringify(a.criteria)) await deps.saveCriteria(a.userId, a.symbol, criteria);
+  if (a.criteria === null) await deps.seedCriteria(a.userId, a.symbol, criteria);
+  else {
+    // Evaluation keeps the list's order and changes nothing but the breach flag.
+    const flags = criteria.filter((c, i) => c.breached !== current[i].breached).map(({ id, breached }) => ({ id, breached }));
+    if (flags.length > 0) await deps.saveBreaches(a.userId, a.symbol, flags);
+  }
   for (const b of breaches) {
     const entry = breachEntry(b, a.symbol, now);
     await deps.appendJournal({ ...entry, userId: a.userId });
@@ -179,11 +191,10 @@ async function researchEvents(a: AnalystRecord, events: readonly MaterialEvent[]
   if (!entry) return null;
   const allowed = new Set(run.urls.flatMap((u) => normalizeUrl(u) ?? []));
   const findings = parseFindings(run.text);
-  const next = applyFindings(memory, findings, allowed, now);
-  const memoryChanged = next !== memory;
-  if (memoryChanged) await deps.saveMemory(a.userId, a.symbol, next);
+  const { before, after: next } = await deps.updateMemory(a.userId, a.symbol, (current) => applyFindings(current, findings, allowed, now));
+  const memoryChanged = next !== before;
   const firstSource = next.deltas[0]?.source ?? next.facts.filter((f) => f.origin === 'agent').at(-1)?.source ?? null;
-  return { entry: { ...entry, sourceUrl: memoryChanged ? firstSource : null }, memoryChanged, searches: run.searches, facts: next.facts.length - memory.facts.length };
+  return { entry: { ...entry, sourceUrl: memoryChanged ? firstSource : null }, memoryChanged, searches: run.searches, facts: next.facts.length - before.facts.length };
 }
 
 export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<HeartbeatResult> {
@@ -195,11 +206,17 @@ export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<Hea
 
   const breached = await checkCriteria(a, bundle, now, deps);
 
-  const { events, nextWatch } = detectEvents({ symbol: a.symbol, bars: bundle.raw.bars, range52: bundle.raw.range52, news: bundle.raw.news, documents: docs, results: resultsOf(bundle), watch: a.watch });
+  const inputs = { symbol: a.symbol, bars: bundle.raw.bars, range52: bundle.raw.range52, news: bundle.raw.news, documents: docs, results: resultsOf(bundle), watch: a.watch };
+  const detected = detectEvents(inputs);
+  // A check that died after writing its entry left the watch state behind: drop what the journal already has, before any paid call.
+  const keys = detected.events.flatMap((e) => e.keys);
+  const journaled = keys.length > 0 ? new Set(await deps.journaledKeys(a.userId, a.symbol, keys)) : new Set<string>();
+  const { events, nextWatch } = journaled.size > 0 ? detectEvents({ ...inputs, journaled }) : detected;
   if (events.length === 0) {
     await deps.saveCheck(a.userId, a.symbol, nextWatch, now);
     // A quiet day is one honest line and no AI or search call.
-    if (breached === 0) await record(a, now, 'no_change', 'Checked price, volume, news, filings and results: nothing material', 0, deps);
+    const summary = `Checked price, volume, news, filings and results: nothing ${journaled.size > 0 ? 'new since the last journal entry' : 'material'}`;
+    if (breached === 0) await record(a, now, 'no_change', summary, 0, deps);
     return breached > 0 ? 'journaled' : 'quiet';
   }
 
@@ -226,7 +243,7 @@ export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<Hea
     if (parsed) entry = { title: parsed.title || plain.title, body: parsed.body, impact: parsed.impact };
   }
 
-  await deps.appendJournal({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), kind: events[0].kind, title: entry.title, body: entry.body, impact: entry.impact, alert: maxAlert(events), sourceUrl: entry.sourceUrl ?? null });
+  await deps.appendJournal({ userId: a.userId, symbol: a.symbol, ts: now.toISOString(), kind: events[0].kind, title: entry.title, body: entry.body, impact: entry.impact, alert: maxAlert(events), sourceUrl: entry.sourceUrl ?? null, eventKeys: events.flatMap((e) => e.keys) });
   await deps.saveCheck(a.userId, a.symbol, nextWatch, now);
   return 'journaled';
 }

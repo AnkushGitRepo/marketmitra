@@ -5,6 +5,7 @@ import { createConversation, deleteConversation, listConversations, migrateLegac
 import { getFileStore } from '@/lib/mitra-chat/gridFsFileStore';
 import { TITLE_MAX } from '@/lib/mitra-chat/limits';
 import { liveFeedbackStore } from '@/lib/mitra-harness/feedbackStore';
+import { liveTurnLedgerStore } from '@/lib/mitra-harness/ledgerStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,9 +55,10 @@ export async function DELETE() {
     let removed = 0;
     for (const c of all) {
       if (await deleteConversation(userId, c.id)) removed += 1;
-      // Best-effort, as for one chat: an orphaned file or feedback row only costs quota.
+      // Best-effort, as for one chat: a failed cleanup does not fail the delete.
       await getFileStore().removeByConversation(userId, c.id).catch(() => 0);
       await liveFeedbackStore.deleteByConversation(userId, c.id).catch(() => 0);
+      await liveTurnLedgerStore.deleteByConversation(userId, c.id).catch(() => 0);
     }
     return NextResponse.json({ success: true, data: { removed }, error: null });
   } catch {

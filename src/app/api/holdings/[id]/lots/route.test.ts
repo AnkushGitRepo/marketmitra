@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getCurrentUserId = vi.fn(async (): Promise<string | null> => 'u1');
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId }));
-const listHoldings = vi.fn(async () => [{ id: 'h1', quantity: 15, avgPrice: 110 }]);
-vi.mock('@/lib/holdings', () => ({ listHoldings }));
+const getHolding = vi.fn(async (_userId: string, id: string) => (id === 'h1' ? { id, quantity: 15, avgPrice: 110 } : null));
+vi.mock('@/lib/holdings', () => ({ getHolding }));
 const saveLots = vi.fn(async () => undefined);
 vi.mock('@/lib/tax/lotStore', () => ({ saveLots }));
 

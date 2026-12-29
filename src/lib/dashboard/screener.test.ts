@@ -4,53 +4,21 @@ const getJsonMock = vi.fn();
 
 vi.mock('./fundamentalsApi', () => ({ getJson: getJsonMock }));
 
-const { runScreener, runScreenerPage, getScreenerFacets } = await import('./screener');
+const { runScreenerPage, getScreenerFacets, getScreenerStats } = await import('./screener');
+
+const ROW = {
+  symbol: 'TCS', name: 'Tata Consultancy Services', sector: null, industry: null, market_cap: 1, current_price: 1, pe: 15,
+  book_value: null, pb: null, dividend_yield: null, roce: null, roe: null, face_value: null, debt_to_equity: null,
+  sales_growth_3y_cagr: null, profit_growth_3y_cagr: null, fetch_status: 'ok', source_tier: 'tier3_screener_bulk',
+  fetched_at: '2026-09-13T02:00:00Z',
+};
+const answer = (body: unknown, total = 1) =>
+  vi.fn(async () => new Response(JSON.stringify(body), { headers: { 'x-total-count': String(total) } }));
 
 beforeEach(() => {
   getJsonMock.mockReset();
 });
 afterEach(() => vi.clearAllMocks());
-
-describe('runScreener', () => {
-  it('builds a query string from only the provided filters', async () => {
-    getJsonMock.mockResolvedValue([]);
-    await runScreener({ pe_max: 20, roe_min: 15, sector: 'Information Technology' });
-
-    expect(getJsonMock).toHaveBeenCalledTimes(1);
-    const [path] = getJsonMock.mock.calls[0];
-    expect(path).toContain('/screener?');
-    expect(path).toContain('pe_max=20');
-    expect(path).toContain('roe_min=15');
-    expect(path).toContain('sector=Information');
-  });
-
-  it('omits undefined filters entirely, never sending pe_min=undefined', async () => {
-    getJsonMock.mockResolvedValue([]);
-    await runScreener({ pe_min: undefined, pe_max: 20 });
-    const [path] = getJsonMock.mock.calls[0];
-    expect(path).not.toContain('pe_min');
-    expect(path).toContain('pe_max=20');
-  });
-
-  it('calls the bare path with no query string when no filters are given', async () => {
-    getJsonMock.mockResolvedValue([]);
-    await runScreener({});
-    expect(getJsonMock).toHaveBeenCalledWith('/screener', 3600);
-  });
-
-  it('returns [] (never throws) when the fundamentals-api call fails', async () => {
-    getJsonMock.mockResolvedValue(null);
-    const result = await runScreener({ pe_max: 20 });
-    expect(result).toEqual([]);
-  });
-
-  it('returns the rows unchanged on success', async () => {
-    const rows = [{ symbol: 'TCS', name: 'Tata Consultancy Services', pe: 15 }];
-    getJsonMock.mockResolvedValue(rows);
-    const result = await runScreener({ pe_max: 20 });
-    expect(result).toBe(rows);
-  });
-});
 
 describe('getScreenerFacets', () => {
   it('returns empty arrays (never throws) when the call fails', async () => {
@@ -61,7 +29,7 @@ describe('getScreenerFacets', () => {
   it('returns the facets unchanged on success', async () => {
     const facets = { sectors: ['IT'], industries: ['Software'] };
     getJsonMock.mockResolvedValue(facets);
-    expect(await getScreenerFacets()).toBe(facets);
+    expect(await getScreenerFacets()).toStrictEqual(facets);
   });
 });
 
@@ -69,7 +37,7 @@ describe('runScreenerPage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('returns the rows and the total from the header', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ symbol: 'TCS' }]), { headers: { 'x-total-count': '40' } })));
+    vi.stubGlobal('fetch', answer([ROW], 40));
     const page = await runScreenerPage({});
     expect(page.rows).toHaveLength(1);
     expect(page.total).toBe(40);
@@ -89,5 +57,36 @@ describe('runScreenerPage', () => {
   it('does not flag a real empty result', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { headers: { 'x-total-count': '0' } })));
     expect(await runScreenerPage({})).toEqual({ rows: [], total: 0 });
+  });
+
+  it('sends only the provided filters to the service', async () => {
+    const fetchMock = answer([], 0);
+    vi.stubGlobal('fetch', fetchMock);
+    await runScreenerPage({ pe_min: undefined, pe_max: 20, sector: 'Information Technology' });
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toMatch(/\/screener\?pe_max=20&sector=Information\+Technology$/);
+  });
+
+  it('accepts a row from an older service and keeps fields it does not know', async () => {
+    vi.stubGlobal('fetch', answer([{ ...ROW, added_later: 1 }]));
+    const page = await runScreenerPage({});
+    expect(page.rows[0]).toMatchObject({ symbol: 'TCS', added_later: 1 });
+  });
+
+  it.each([
+    ['not a list', { detail: 'nope' }],
+    ['a row with a number sent as text', [{ ...ROW, pe: '15' }]],
+    ['a row with no symbol', [{ ...ROW, symbol: undefined }]],
+  ])('flags it unavailable when the reply is %s', async (_label, body) => {
+    vi.stubGlobal('fetch', answer(body));
+    expect(await runScreenerPage({})).toEqual({ rows: [], total: 0, unavailable: true });
+  });
+});
+
+describe('a malformed reply to the other reads', () => {
+  it('reads as no facets and no stats, not as data', async () => {
+    getJsonMock.mockResolvedValue({ detail: 'nope' });
+    expect(await getScreenerFacets()).toEqual({ sectors: [], industries: [] });
+    expect(await getScreenerStats()).toBeNull();
   });
 });

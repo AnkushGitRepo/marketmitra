@@ -1,6 +1,7 @@
 import { istDate, kindLabel, sourceHost, withoutSymbol } from '@/lib/analysts/format';
 import { positionLine } from '@/lib/analysts/briefEmail';
 import type { Dispatch, DispatchItem } from '@/lib/analysts/dispatch';
+import { safeHref } from '@/lib/security/safeHref';
 import styles from './MorningBrief.module.css';
 
 export interface BriefActions {
@@ -66,7 +67,7 @@ function ItemList({ heading, tone, items, withDossier, onAsk, onDossier }: ItemL
             </dl>
             <div className={styles.itemActions}>
               {i.sourceUrl && (
-                <a className={styles.link} href={i.sourceUrl} target="_blank" rel="noopener noreferrer">
+                <a className={styles.link} href={safeHref(i.sourceUrl)} target="_blank" rel="noopener noreferrer">
                   Source: {sourceHost(i.sourceUrl)}
                 </a>
               )}
@@ -99,7 +100,7 @@ function CompactList({ heading, tone, items, onAsk }: { readonly heading: string
             <span className={styles.rowTitle}>{withoutSymbol(i.title, i.symbol)}</span>
             <span className={styles.rowMeta}>{[i.weightPct === null ? null : `${i.weightPct}%`, i.position ? `${i.position.pnlPct >= 0 ? '+' : ''}${i.position.pnlPct}% on cost` : null].filter(Boolean).join(' · ')}</span>
             {i.sourceUrl && (
-              <a className={styles.link} href={i.sourceUrl} target="_blank" rel="noopener noreferrer">
+              <a className={styles.link} href={safeHref(i.sourceUrl)} target="_blank" rel="noopener noreferrer">
                 Source
               </a>
             )}

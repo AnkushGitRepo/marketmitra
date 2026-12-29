@@ -77,6 +77,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- One out-of-range figure from Screener.in, or one refused batch, no longer stops the nightly fundamentals refresh. (#685)
+- A screener filter that cannot be honoured, such as a minimum above the maximum, is now rejected instead of returning a misleading list. (#685)
+- A malformed reply from the data service now shows the screener as unavailable instead of being displayed as data. (#685)
+- The screener's page buttons are now large enough to tap on a phone. (#685)
+- Leaving a research report now also stops its web searches, page reads and the one-shot brief's model call. (#744)
+- New, edited and deleted notes are now reliably reflected in what Mitra and research can retrieve, including a note deleted while it was still being indexed. (#744)
+- When market data or your holdings cannot be loaded, Research now says so instead of reporting an unknown company, an unknown sector or an empty portfolio. (#744)
+- The dashboard now says IPO data is unavailable, with a way to retry, instead of "No IPOs open" when the list cannot be loaded. (#715)
+- A malformed index, quote or IPO record from the data service is now left out instead of being shown wrongly or breaking the card. (#715)
+- Market breadth and sector figures are no longer held blank, by the server or the CDN, after a failed Yahoo request. (#715)
+- The market brief no longer turns made-up ticker tags into stock links. (#715)
+- Thesis criteria no longer alert or reset on an unreadable figure, or accept a blank threshold as zero. (#748)
+- Switching off or removing a thesis criterion while a check is running is no longer undone. (#748)
+- Changes you make to an analyst's memory while it is checking a stock are no longer overwritten. (#748)
+- An interrupted analyst check no longer records, or spends your AI key on, the same event twice. (#748)
+- Mitra no longer says it has nothing saved about you, and Settings no longer shows an empty memory list, when your memories could not be loaded. (#753)
+- A temporary database error no longer makes Mitra ask you to add an AI key you already have, including in the model menu. (#753)
+- Mitra no longer overwrites a memory you wrote or edited yourself, and no longer offers an Undo that would delete a memory you already had. (#753)
+- Deleting a chat, or all chats, now also removes its per-reply diagnostic records. (#753)
+- Changes to your holdings now reliably finish their follow-up work, such as the journal entry, default alerts and analyst setup, after the page responds. (#679)
+- Removing a holding now also removes its saved purchase date. (#679)
+- If an edit or import leaves your purchase lots no longer adding up to a holding, you are now told, and the lots are kept for you to update. (#679)
 - On the dashboard, the `1W` portfolio chart now slices the last 7 calendar days (preserving point dates) instead of a fixed point count, `IpoOpenCard` formats GMP with Indian digit grouping and handles full ISO close timestamps, and `relativeTime` accepts an explicit `now` timestamp. (#715)
 - Adding a stock symbol to a watchlist or the conviction board now checks that the symbol is listed (returning `404` if not), matching the public price routes; a slow or unavailable data service still allows the write. (#712)
 - On the status page and operator console, rate limiting now reports `degraded` with a clear message when Upstash credentials are missing on a hosted deployment, instead of claiming self-host runs unthrottled. (#670)
@@ -204,6 +226,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The manual screener refresh workflow no longer pastes its inputs into a shell script. (#685)
+- Markdown exports of research reports and saved research no longer contain images or raw HTML that could contact another site when the file is opened. (#744)
+- Adding a watcher to the Analyst Desk now has its own rate limit. (#748)
+- Source links on the Analyst Desk now open only web (http or https) addresses. (#748)
 - Scheduled probe and alert-evaluation workflows now force HTTPS (`--proto '=https' --tlsv1.2`) when calling their target URLs, and the public auth health check no longer names secret environment variables. (#733)
 - Outbound URL validation now also blocks Teredo (`2001::/32`), ORCHID/ORCHIDv2, IPv6 benchmarking, NAT64 local-use, discard-only, deprecated site-local (`fec0::/10`) and IPv4-compatible (`::/96`) addresses. (#671)
 - Deleting or scheduling deletion of a hosted account now asks you to verify your identity again. (#738)

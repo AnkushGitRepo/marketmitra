@@ -75,9 +75,9 @@ Non-goals (as implemented today):
 
 **Rename.** `PATCH` sets the title and marks it `user`, so no generated title will replace it (`conversations.ts:120-130`).
 
-**Delete one chat.** The conversation and its messages are removed, then its files and feedback (`conversations/[id]/route.ts:46-58`).
+**Delete one chat.** The conversation and its messages are removed, then its files, feedback and turn ledger rows (`conversations/[id]/route.ts`).
 
-**Delete all chats (Settings).** `DELETE /api/mitra/conversations` removes each conversation and its files, but not its feedback (C2).
+**Delete all chats (Settings).** `DELETE /api/mitra/conversations` does the same for each conversation (#753).
 
 **Attach a file.** The client uploads the file first, to get an id, then sends a message whose file part points at that id. The server checks the file belongs to this conversation (`messageInput.ts:55-63`). Section 5 has the attachment flow.
 
@@ -348,7 +348,7 @@ Session or token in the table below was written before [ADR 0119](../decisions/0
 | --- | --- | --- | --- | --- |
 | GET `/api/mitra/conversations` | Session or token | List chats (optional `q` title search, max 100). First visit migrates the legacy thread. | 200, 401, 500 (`conversations/route.ts:26`) | 200, 401. **No 500 listed.** |
 | POST `/api/mitra/conversations` | Session or token | Create a chat (optional `title`) | 201, 401, 409 (cap), 422 | 201, 401, 409, 422. Agrees. |
-| DELETE `/api/mitra/conversations` | Session or token | Delete every chat and its files (not feedback, C2) | 200, 401, 500 | 200, 401, 500. Agrees. |
+| DELETE `/api/mitra/conversations` | Session or token | Delete every chat with its files, feedback and ledger rows | 200, 401, 500 | 200, 401, 500. Agrees. |
 | GET `/api/mitra/conversations/{id}` | Session or token | Chat, messages and feedback | 200, 401, 404 | 200, 401, 404. **No 500 listed** (`[id]/route.ts:22-33` has none). Agrees otherwise. |
 | PATCH `/api/mitra/conversations/{id}` | Session or token | Rename (marks title `user`) | 200, 401, 404, 422 | 200, 401, 404, 422. Agrees. |
 | DELETE `/api/mitra/conversations/{id}` | Session or token | Delete chat, messages, files, feedback | 200, 401, 404 | 200, 401, 404. Agrees. |
@@ -379,8 +379,8 @@ Other disagreements found while checking:
 | `mitraFiles.files` and `mitraFiles.chunks` (GridFS bucket `mitraFiles`) | `metadata.userId`, `metadata.conversationId`, `metadata.mediaType`, `metadata.kind`, `metadata.attachedAt`, `length` | `metadata.userId, metadata.conversationId` | Until the conversation is deleted. An unsent upload has no expiry (C12 relates to quota, not expiry). |
 | `chatMessages` (legacy single thread) | `userId`, `role`, `content`, `createdAt` | none in this module | Read once, when a user has no chat and no closed carry-over. Deleting the carried-over chat removes the legacy rows it was built from, up to its creation time (#773). |
 | `mitraChatMigrations` | `userId`, `closedAt` | upsert by `userId` | Set by any chat delete, so the legacy thread is not carried over again. Included in account erasure (#773). |
-| `mitraFeedback` | Written by the feedback store (`mitra-harness/feedbackStore.ts`) | Not read for this page | Removed with a conversation by the single delete (`feedbackStore.ts:101`), not by the bulk delete (C2). |
-| `mitraTurnLedger` | One row per reply, with `conversationId` and `messageId` (`messages/route.ts:432-454`) | Not read for this page | Not removed by any chat delete in this module (C2). Erased with the account. |
+| `mitraFeedback` | Written by the feedback store (`mitra-harness/feedbackStore.ts`) | Not read for this page | Removed with a conversation by the single and bulk delete. |
+| `mitraTurnLedger` | One row per reply, with `conversationId` and `messageId` | Not read for this page | Removed with a conversation by the single and bulk delete (#753). Otherwise 90-day TTL; erased with the account. |
 
 Quota: a user's attachments may take up to 50 MB (`limits.ts:7`). Per file: 4 MB (`limits.ts:5`).
 
@@ -431,7 +431,7 @@ Per-user settings (preferences, not environment variables): `chat.webSearch`, `c
 - **Untrusted text.** The prompt wraps stored file text, and the reply's text is shown as text, not HTML (not verified in the message renderer).
 - **Errors.** Route errors are logged by type and message only, and the chat text is not logged (`route.ts:462-463`, `title/route.ts:43-44`). The user sees a fixed message in production (`route.ts:507`).
 - **Guardrail.** Section 5. Background generation (title, summary, reflection) uses the same user key, and the summary prompt forbids advice.
-- **Erasure.** Section 7. Feedback and the turn ledger are erased with the account, not with a chat delete (C2).
+- **Erasure.** Section 7. Feedback and the turn ledger are erased with a chat delete and with the account.
 - **Logging.** The turn ledger row stores the provider, model, prompt mode and step counts (`messages/route.ts:432-454`). It does not store the chat text in this module (not read in full).
 
 ## 12. Failure modes and degradation (and open questions)
@@ -441,7 +441,7 @@ Findings are numbered C1 to C16 for the review log. Each was read from the code,
 | # | Finding | Where | Impact |
 | --- | --- | --- | --- |
 | C1 | **Tokens reach the chat.** Only speech refuses a token. A write token can send, rename, delete one chat or delete every chat. | `patPolicy.ts:5-10`, `currentUserId.ts:19-38`, every route except `speech/route.ts:30` | High (scope and design, needs a decision) |
-| C2 | **No delete removes the turn ledger (bulk delete feedback fixed in #773).** Single and bulk delete now both remove feedback. `mitraTurnLedger` rows carry `conversationId` and are not removed by any chat delete. | `conversations/route.ts:48-62`, `[id]/route.ts:53-56`, `messages/route.ts:432` | Medium (data kept after the user deleted the chat) |
+| C2 | **Fixed (#773 for feedback, #753 for the ledger): single and bulk delete remove both.** Rows of chats deleted earlier expire with the 90-day TTL. | `conversations/route.ts`, `[id]/route.ts`, `ledgerStore.ts` | Was Medium |
 | C3 | **Fixed in #773.** The legacy thread is carried over once: any chat delete records `mitraChatMigrations`, and deleting the carried-over chat removes its legacy rows. | `conversations/route.ts`, `conversations.ts` (`deleteConversation`, `migrateLegacyThread`) | Was Medium (deleted history came back as "Earlier chat") |
 | C4 | **Fixed in #773 (the stream now ends with an error when the save fails, `saveTurn.ts`).** Was: a failed save of the reply was silent. `appendMessages` returns `false` when the chat is full (2000 messages), and the route discards that. A rejection is caught and returns `false` too, so the `logEvent` in the catch never runs. | `messages/route.ts:457-464`, `conversations.ts:189` | Medium (reply shown but not kept, no log) |
 | C5 | **Fixed in #773: redo and edit keep the old turn until the new one is saved; the "down" feedback is written only then.** Was: the old reply was deleted before the new one existed. | `messages/route.ts:216-234`, `457-458` | Medium (user loses a reply) |
@@ -460,6 +460,7 @@ Findings are numbered C1 to C16 for the review log. Each was read from the code,
 Degradation:
 
 - No key: 400 `no_ai_key` with a hint. An attachment the model cannot read: 422 `attachment_unsupported` (`messages/route.ts:145-157`).
+- Stored keys cannot be read: a retryable error, never `no_ai_key` (#753). A self-hosted install with an environment key uses that key instead (`modelRouter.ts`). If the model list cannot be loaded, the model menu says so rather than asking for a key.
 - Provider or stream error: the client gets the error and can retry. The user turn stays stored, and the reply is not (`route.ts:457-458`).
 - Summary failure: the window is not capped (C6).
 - Attachment too large for the budget, or no longer in storage: a placeholder text part, not an error (`prepareMessages.ts:72-96`).
@@ -484,7 +485,7 @@ Not present, from the file list:
 - No test for `messageInput.ts`, `summarize.ts`, `limits.ts`, `upload.ts` or `gridFsFileStore.ts`.
 - No test for the conversation list, item, title or context routes, or the files routes.
 - No component test for the chat (`ChatThread`, `Composer`, `ConversationRail`).
-- No test that the bulk delete removes feedback or the ledger (C2), that the legacy thread does not return after a delete (C3), or that a failed save is logged (C4).
+- No test that a failed save is logged (C4).
 - No test of the redo ordering (C5) or the summary fallback cap (C6).
 
 Whether the existing tests pass was not verified.
@@ -539,3 +540,16 @@ This is the review log for all three Mitra chat pages: [this page](./mitra-chat.
 **Update, 2026-12-26 (#754, tool labels and starter icons):** `toolActivity.ts` adds human labels for the market/stock tools (`search_symbols`, `get_quote`, `get_company_fundamentals`, `get_price_history`, `get_news`, `list_ipos`, `get_ipo`, `get_indices`), and `clientVerifyNotice` reuses `toolLabel` instead of raw underscores. `EmptyState` replaces emoji in starter cards with monochrome inline SVG icons and uses sentence case `"Mitra financial copilot"`. Other items in #754 remain open.
 
 **Update, 2026-12-26 (#754, completed):** bumped remaining `10–11.5px` text across Mitra chat CSS modules (`Chat`, `ModelSelectorPill`, `Rail`, `SkillVaultDrawer`, `SlashCommandPalette`, `ToolActivity`) to `12px`, added `44px` coarse pointer targets to `Rail` (`.newChat`, `.action`, `.confirmYes`, `.confirmNo`) and `FeedbackBar` (`.btn`, `.tag`, `.save`), and clarified `/mitra-activity` headings to `"Alerts Mitra has changed"`. Deferred backend-only provenance features (server-persisted `"Forgot"` undo, per-reply injected-memory list, unrestricted/cost badge in chat, linkified citations inside `MarkdownLite`) can be filed as dedicated feature issues if needed.
+
+**Update, 2026-12-29 (#753, data integrity).** The items of #753 that need no maintainer decision, migration or unique index:
+
+| Item | Outcome |
+| --- | --- |
+| Redo and edit delete the old reply first | Already fixed in #773: the new turn is written before the old one is removed. Checked again, no change. |
+| A failed reply save is silent; the start of `onEnd` is outside the try/catch | Already fixed in #773 (`saveTurn.ts`; the save is inside the try). Checked again, no change. |
+| A memory read failure reads as "Nothing saved yet" | Fixed: the prompt says the memories could not be read, and Settings shows the error without the empty-list text. |
+| A database failure reads as "add a key" | Fixed: the model router throws instead of returning no candidates. |
+| A repeat `remember` overwrites a Settings memory and Undo deletes it | Fixed: Settings memories are left as they are; an updated chat memory shows "Updated memory" with no Undo. |
+| Bulk delete leaves feedback and ledger rows | Feedback was fixed in #773; ledger rows now go with single and bulk delete. |
+| `seq` reserved before insert (gaps, reuse) | Open: needs a unique index on existing data. |
+

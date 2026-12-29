@@ -5,7 +5,7 @@
 > fell into. Rules and workflow live in [`AGENTS.md`](../AGENTS.md); this file is the *state*.
 > **Keep the "Start here" block current** — update it at the end of every feature and session (see AGENTS.md).
 
-## Start here: progress and how we work (updated 2026-12-27)
+## Start here: progress and how we work (updated 2026-12-29)
 
 > **Where we are.** Phase 1 is finished: the maintainer's *feature documentation and review programme* covered
 > all 17 features, one page each in [`docs/features/`](./features/README.md) (status table, the loop, the page
@@ -13,20 +13,20 @@
 > working through the follow-up issues those reviews filed, security and lost user data first.** Milestone
 > [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27) holds them.
 
-### State on 2026-12-28 (check it again before acting)
+### State on 2026-12-29 (check it again before acting)
 
 | What | State |
 |---|---|
-| `main` | `d447565` (#703 partial). Open issues: **38** (down from 66). No open pull requests |
-| Production app | `0c8ab90` (v0.7.0). **6 merged PRs on `main` awaiting deploy (`#865`–`#870`)** |
+| `main` | #685 screener ingest PR on top of `c1cb4a8` (#878). Open issues: **38**. Open pull requests: Dependabot `#872` (minor and patch) and `#873` (MongoDB driver 8, a major version: read its breaking changes first) |
+| Production app | `0c8ab90` (v0.7.0) at the last deploy. **Code PRs `#865`–`#870`, `#874`–`#878` and the `#685` screener PR await deploy; the data service needs one too (`#869`, `#685`)** |
 | Data service | Cloud Run `marketmitra-fundamentals-00015-25w` (rollback `00014-hg7`); redeploy needed on go-ahead for `#869` Python fix |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
-**Not yet deployed (merged on `main`):** `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` OpenAPI tags + test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in `curl` commands), `#867` (`1ef6389`, `#726` partial — confirmation dialog before real `DELETE`/AI requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — Decision 2 newline/whitespace collapse in Python & TS), and `#870` (`d447565`, `#703` partial — `cron/index-corpus` `newsLimit` clamped to `1..500`).
+**Not yet deployed (merged on `main`):** `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` OpenAPI tags + test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in `curl` commands), `#867` (`1ef6389`, `#726` partial — confirmation dialog before real `DELETE`/AI requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — Decision 2 newline/whitespace collapse in Python & TS), and `#870` (`d447565`, `#703` partial — `cron/index-corpus` `newsLimit` clamped to `1..500`). Also `#874` (`#679`: holding side effects in `after()`, stale-lots note), `#875` (`#753`: memory and chat data integrity) and `#876` (`#748`: Analyst desk integrity). Then `#877` (`#715`: outages no longer shown as empty data), `#878` (`#744`: research abort, safer exports, 503s) and the `#685` PR (screener ingest validation and batching).
 
 ### Do next
 
-1. **Remaining Phase 2 backlog (39 open issues):** larger refactors, speed/caching, database migrations, and items needing maintainer decisions (`#665`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
+1. **Remaining Phase 2 backlog (38 open issues):** larger refactors, speed/caching, database migrations, and items needing maintainer decisions (`#665`, `#677`, `#690`, `#697`, `#702`, `#708`, `#721`, `#738`, `#744`, `#753`, `#758`).
 
 ### Closed & deployed in this cycle (2026-12-26 to 2026-12-27)
 

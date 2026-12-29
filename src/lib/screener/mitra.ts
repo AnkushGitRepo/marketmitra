@@ -6,6 +6,7 @@
 import { getScreenerStats, runScreenerPage } from '@/lib/dashboard/screener';
 import {
   buildScreenerQuery,
+  invertedRangeMessage,
   type RangeFieldKey,
   type ScreenerFilters,
   type ScreenerResultRow,
@@ -91,6 +92,8 @@ export interface ScreenForModel {
   hint?: string;
   /** True when the data service could not answer, so `count: 0` means "unknown", not "no matches". */
   unavailable?: true;
+  /** True when no company could match the filters (a minimum above its maximum); nothing was searched. */
+  invalid?: true;
 }
 
 export async function screenForModel(
@@ -100,6 +103,10 @@ export async function screenForModel(
   const { limit: _limit, offset: _offset, ...applied } = filters;
   void _limit;
   void _offset;
+  const inverted = invertedRangeMessage(applied);
+  if (inverted) {
+    return { count: 0, results: [], truncated: false, appliedFilters: applied, invalid: true, hint: `${inverted}. Fix the bounds and try again.` };
+  }
   const [page, stats] = await Promise.all([
     runScreenerPage({ ...applied, limit, offset: 0 }),
     usesFundamentals(applied) ? getScreenerStats(applied.board ?? 'mainboard') : Promise.resolve(null),

@@ -26,10 +26,10 @@ export interface ToolCallRecord {
 }
 
 export interface WebToolDeps {
-  readonly search: (query: string) => Promise<SearchHit[]>;
+  readonly search: (query: string, signal?: AbortSignal) => Promise<SearchHit[]>;
   /** Like `search`, plus a notice for the model when the better services could not answer (#607). Preferred over `search` when present. */
-  readonly searchDetailed?: (query: string) => Promise<{ readonly hits: SearchHit[]; readonly notice: string | null }>;
-  readonly fetchPage: (url: string, maxChars: number) => Promise<FetchResult>;
+  readonly searchDetailed?: (query: string, signal?: AbortSignal) => Promise<{ readonly hits: SearchHit[]; readonly notice: string | null }>;
+  readonly fetchPage: (url: string, maxChars: number, signal?: AbortSignal) => Promise<FetchResult>;
 }
 
 const MAX_QUERY = 200;
@@ -57,7 +57,7 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
       description:
         'Search the web (news, regulators, company filings) for current facts the provided data does not have: legal cases, regulatory changes, management changes, sector developments. Returns titles, short snippets and addresses; results marked can_open=false are headlines only. Read a result with fetch_page. Use specific queries and stop once you have what you need.',
       inputSchema: searchInput,
-      execute: async ({ query }) => {
+      execute: async ({ query }, { abortSignal }) => {
         if (searches >= budget.maxSearches) {
           calls.push({ tool: 'web_search', input: query, ok: false, note: 'search budget used' });
           return { error: `You have used all ${budget.maxSearches} searches for this section. Write the answer from what you found.` };
@@ -66,8 +66,8 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
         let hits: SearchHit[];
         let notice: string | null = null;
         try {
-          if (deps.searchDetailed) ({ hits, notice } = await deps.searchDetailed(query));
-          else hits = await deps.search(query);
+          if (deps.searchDetailed) ({ hits, notice } = await deps.searchDetailed(query, abortSignal));
+          else hits = await deps.search(query, abortSignal);
         } catch {
           calls.push({ tool: 'web_search', input: query, ok: false, note: 'search failed' });
           return { error: 'The search service could not be reached. Try a different query, or continue with what you have.' };
@@ -95,7 +95,7 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
     fetch_page: tool({
       description: 'Read one web page or PDF (a news article, a regulator order, an annual report) and get its text. Use an address from web_search; Google News links cannot be opened.',
       inputSchema: pageInput,
-      execute: async ({ url }) => {
+      execute: async ({ url }, { abortSignal }) => {
         if (hostOf(url) === GOOGLE_NEWS_HOST) {
           calls.push({ tool: 'fetch_page', input: url, ok: false, note: 'google news link' });
           return { error: 'Google News links cannot be opened. Search for the headline words to find the publisher’s own page.' };
@@ -105,7 +105,7 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
           return { error: `You have read all ${budget.maxPages} pages for this section. Write the answer from what you found.` };
         }
         pages += 1;
-        const result = await deps.fetchPage(url, PAGE_CHARS);
+        const result = await deps.fetchPage(url, PAGE_CHARS, abortSignal);
         if (!result.ok) {
           calls.push({ tool: 'fetch_page', input: url, ok: false, note: result.reason });
           return { error: `Could not read that page: ${result.reason}.` };
@@ -130,9 +130,10 @@ const SEARCH_TIMEOUT_MS = 8_000;
  * The keyless search: DuckDuckGo's HTML results (direct links, so a page can be opened) and Google News RSS (the freshest
  * headlines). A source that fails or answers with a challenge page is skipped; both failing is an error.
  */
-export async function searchWeb(query: string): Promise<SearchHit[]> {
+export async function searchWeb(query: string, cancel?: AbortSignal): Promise<SearchHit[]> {
   const q = encodeURIComponent(query);
-  const signal = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
+  const signal = cancel ? AbortSignal.any([timeout, cancel]) : timeout;
   const [web, news] = await Promise.allSettled([
     getText(`https://html.duckduckgo.com/html/?q=${q}`, signal),
     getText(`https://news.google.com/rss/search?q=${q}&hl=en-IN&gl=IN&ceid=IN:en`, signal),
@@ -142,7 +143,7 @@ export async function searchWeb(query: string): Promise<SearchHit[]> {
 }
 
 /** The keyless path: Google News RSS (DuckDuckGo now answers with a challenge page) and our own plain fetch. The last step of the provider chain. */
-export const KEYLESS_WEB_DEPS: Pick<WebToolDeps, 'search' | 'fetchPage'> = { search: searchWeb, fetchPage: (url, max) => fetchDocument(url, max) };
+export const KEYLESS_WEB_DEPS: Pick<WebToolDeps, 'search' | 'fetchPage'> = { search: searchWeb, fetchPage: (url, max, signal) => fetchDocument(url, max, undefined, signal) };
 
 /** Search and page reading through the provider chain (#607); the user, when known, is held to a daily share of the free quotas. */
 export function liveWebDeps(userId: string | null = null): WebToolDeps {

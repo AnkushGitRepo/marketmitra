@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { DataUnavailable } from '@/components/common/DataUnavailable';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import styles from './IpoOpenCard.module.css';
 
@@ -22,8 +23,13 @@ function closeText(iso: string | null): string {
 }
 
 /** Compact "IPOs open now" card for the dashboard home. GMP shown with the
- * usual "unofficial" caveat (title attr + the page it links to). */
-export function IpoOpenCard({ openIpos }: { openIpos: Ipo[] }) {
+ * usual "unofficial" caveat (title attr + the page it links to). `null` means the list could not be read, which is
+ * not the same answer as an empty list. */
+export function IpoOpenCard({ openIpos }: { openIpos: Ipo[] | null }) {
+  if (openIpos === null) {
+    return <DataUnavailable>IPO data is temporarily unavailable.</DataUnavailable>;
+  }
+
   // Nothing open: a one-line status, not a full empty card.
   if (openIpos.length === 0) {
     return (

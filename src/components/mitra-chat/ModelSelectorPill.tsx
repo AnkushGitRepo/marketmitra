@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { useMenu } from '@/components/common/useMenu';
 import { ProviderLogo, type ProviderLogoKind } from '@/components/ai/ProviderLogo';
 import type { AvailableModelOption, AvailableProviderGroup } from '@/lib/ai/modelRouterLogic';
+import { modelMenuNotice } from '@/lib/mitra-chat/modelMenu';
 import styles from './ModelSelectorPill.module.css';
 
 interface ModelSelectorPillProps {
   readonly value: string;
   readonly groups: readonly AvailableProviderGroup[];
+  /** True when the model list could not be fetched. */
+  readonly loadFailed: boolean;
   readonly disabled?: boolean;
   readonly onChange: (selectionId: string) => void;
 }
@@ -26,12 +29,13 @@ function findSelectedOption(
 }
 
 /** Compact composer model selector pill defaulting to Auto routing with per-provider model overrides. */
-export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSelectorPillProps) {
+export function ModelSelectorPill({ value, groups, loadFailed, disabled, onChange }: ModelSelectorPillProps) {
   const [open, setOpen] = useState(false);
   const { rootRef, triggerRef, menuRef, close, onTriggerKeyDown, onMenuKeyDown } = useMenu({ open, onOpen: () => setOpen(true), onClose: () => setOpen(false) });
 
   const selected = findSelectedOption(value, groups);
   const isAuto = !selected;
+  const notice = modelMenuNotice(groups.length, loadFailed);
   const activeLogo: ProviderLogoKind = selected ? selected.provider : 'auto';
   const pillText = selected ? selected.label : 'Auto';
 
@@ -74,9 +78,7 @@ export function ModelSelectorPill({ value, groups, disabled, onChange }: ModelSe
             {isAuto && <span className={styles.check} aria-hidden="true">✓</span>}
           </button>
 
-          {groups.length === 0 && (
-            <p className={styles.emptyHint}>Add an AI key in Settings to unlock provider models.</p>
-          )}
+          {notice && <p className={styles.emptyHint}>{notice}</p>}
 
           {groups.map((g) => (
             <div key={g.provider} className={styles.group}>

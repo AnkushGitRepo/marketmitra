@@ -2,19 +2,17 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withRateLimit } from '@/lib/rateLimit';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { addHolding, listHoldings, updateHolding } from '@/lib/holdings';
+import { listHoldings } from '@/lib/holdings';
+import { changeHolding, createHolding, scheduleHoldingsResync } from '@/lib/holdingCommands';
 import { holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
-import { createGuardrailAlertsForHolding } from '@/lib/alerts/guardrails';
-import { resyncUserHoldings } from '@/lib/rag/userSync';
-import { autoSpawnForHolding } from '@/lib/analysts/spawn';
 import { logEvent } from '@/lib/system/eventLog';
 import { mergeBySymbol } from '@/lib/portfolio-import/merge';
 
 // ADR 0022, part D: the route that writes a Mitra-proposed or imported portfolio change. It is reached only by an
 // explicit "Add N holdings" click in ImportPreviewCard; there is no AI involvement here at all, and the model is never
 // given a holdings-write tool. The holding to change is found by SYMBOL on the server, never by the client's id, so a
-// stale or tampered id cannot overwrite another stock and a retry cannot create a duplicate. A new holding gets the same
-// side effects as one added by hand (guardrail alerts, RAG resync, an analyst).
+// stale or tampered id cannot overwrite another stock and a retry cannot create a duplicate. Side effects are those of a
+// change made by hand (src/lib/holdingCommands.ts), with one RAG resync for the whole batch.
 export const dynamic = 'force-dynamic';
 
 const changeSchema = z.object({
@@ -43,7 +41,7 @@ async function handlePOST(request: Request) {
   const held = new Map((await listHoldings(userId)).map((h) => [h.symbol, h.id]));
   let succeeded = 0;
   const failedSymbols: string[] = [];
-  const created: string[] = [];
+  const lotsStaleSymbols: string[] = [];
 
   // Two rows can resolve to one symbol after the user picks a company for an unclear one.
   const changes = mergeBySymbol(parsed.data.changes, (c) => c.matchedSymbol, (c) => c.after, (c, after) => ({ ...c, after }));
@@ -53,14 +51,11 @@ async function handlePOST(request: Request) {
     try {
       const existingId = held.get(symbol);
       if (existingId) {
-        const updated = await updateHolding(userId, existingId, change.after);
+        const updated = await changeHolding(userId, existingId, change.after, { resync: false });
         if (!updated) throw new Error('holding no longer exists');
+        if (updated.lotsStale) lotsStaleSymbols.push(symbol);
       } else {
-        // Same default-guardrail treatment as adding one by hand (src/lib/alerts/guardrails.ts); the journal snapshot waits for those alerts.
-        await addHolding(userId, { symbol, ...change.after }, {
-          beforeSnapshot: (s) => createGuardrailAlertsForHolding(userId, s),
-        });
-        created.push(symbol);
+        await createHolding(userId, { symbol, ...change.after }, { resync: false });
       }
       succeeded++;
     } catch (error) {
@@ -69,12 +64,9 @@ async function handlePOST(request: Request) {
     }
   }
 
-  if (succeeded > 0) {
-    void resyncUserHoldings(userId);
-    for (const symbol of created) void autoSpawnForHolding(userId, symbol);
-  }
+  if (succeeded > 0) scheduleHoldingsResync(userId);
 
-  const data = { succeeded, failedSymbols };
+  const data = { succeeded, failedSymbols, lotsStaleSymbols };
   if (succeeded === 0) return fail('None of the holdings could be saved. Try again in a moment.', 500, data);
   return NextResponse.json({ success: true, data, error: null });
 }

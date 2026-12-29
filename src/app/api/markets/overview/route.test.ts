@@ -30,6 +30,7 @@ describe('GET /api/markets/overview', () => {
 
     const res = await GET();
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(await res.json()).toEqual({ success: true, data: empty });
   });
 });

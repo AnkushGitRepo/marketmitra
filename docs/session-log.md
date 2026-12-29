@@ -75,3 +75,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Shipped 6 PRs (all passing 9/9 CI checks) on `main` (`d447565`): `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` tags in `public/openapi.json` + contract test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in generated `curl` commands), `#867` (`1ef6389`, `#726` partial — `ConfirmDialog` before real `DELETE` or AI-spending `POST` requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — collapsed newlines/whitespace in Gemini Decision 2 news tone prompts in both Python `news_decision.py` and TS `tasks.ts`), and `#870` (`d447565`, `#703` partial — clamped `cron/index-corpus` `newsLimit` to `1..500`). Archived the 5 oldest session-log entries verbatim to `docs/archive/session-log/2026-12.md` (12 remain).
 **Verified:** Targeted Vitest suites (`openapi.test.ts` 7/7, `restDocs.test.ts` 15/15, `tasks.test.ts` 9/9, `index-corpus/route.test.ts` 2/2), `pytest tests/test_news_decision.py` (30/30), `eslint`, and all 9 CI checks on every PR.
 **Not verified:** Production still runs `0c8ab90` (v0.7.0) — none of `#865`–`#870` is deployed yet. Cloud Run needs a redeploy (on maintainer go-ahead) to pick up the Python side of `#869`.
+
+## 2026-12-29 — Phase 2 portfolio, Mitra chat and Analyst desk integrity (#874 to #876)
+
+**What changed:** Three implementers in separate worktrees, each reviewed by a separate read-only reviewer (no critical, high or medium findings), merged one at a time: `#874` (`#679` partial — holding side effects in `after()` from one commands module, purchase date removed on delete, stale lots shown and never deleted), `#875` (`#753` partial — failed memory and model reads reported as such, `remember`/Undo never overwrite or delete user memories, chat delete removes ledger rows), `#876` (`#748` partial — edits no longer overwritten by a running check, no event journaled or paid for twice, deploy rate limit).
+**Verified:** lint, typecheck, Vitest (5,190 passed, 22 skipped on the last branch) and CI on each PR.
+**Not verified:** Nothing deployed. No browser check of the new notices; `after()` not checked on Vercel; new analyst MongoDB writes tested against mocks only.
+
+## 2026-12-29 — Phase 2 dashboard outages, research hardening and screener ingest (#877, #878, #685)
+
+**What changed:** Same method as the entry above. `#877` (`#715` partial — outages no longer shown as empty data, data-service records validated), `#878` (`#744` partial — abort reaches web calls, note sync in `after()`, exports strip images and HTML, 503 on outages) and the `#685` PR (ingest rows validated, batched upserts, token checked before validation, impossible filters refused).
+**Verified:** lint, typecheck, Vitest, pytest for the screener change, and CI.
+**Not verified:** Nothing deployed. No live model, live Screener.in or production checks; `tests/test_screener_db.py` needs a throwaway Postgres and is skipped in CI.

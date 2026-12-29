@@ -67,3 +67,13 @@ describe('blank range values', () => {
     }
   });
 });
+
+describe('impossible ranges', () => {
+  it('rejects a minimum above the maximum, naming the field', () => {
+    expect(parse('pe_min=20&pe_max=10')).toEqual({ ok: false, message: 'pe_min cannot be more than pe_max' });
+  });
+
+  it('allows equal bounds', () => {
+    expect(parse('pe_min=10&pe_max=10').ok).toBe(true);
+  });
+});

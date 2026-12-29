@@ -162,6 +162,8 @@ export function buildChatTools(userId: string | null): ToolSet {
     execute: async (filters) => {
       try {
         const screen = await screenForModel(filters);
+        // An impossible range has no page to show: the screener would fall back to its default screen.
+        if (screen.invalid) return { navigated: false, ...screen };
         return { navigated: true, to: screenerUrl(screen.appliedFilters), ...screen };
       } catch (err) {
         return {

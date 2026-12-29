@@ -10,6 +10,7 @@ import { cache } from 'react';
 import { fetchYahooQuotes } from './yahooQuote';
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 import { DataServiceUnavailableError } from './dataServiceError';
+import { indexRow, quoteRow, readRows } from './dataServiceRows';
 import { DATA_SERVICE_TIMEOUT_MS, LIVE_DATA_TIMEOUT_MS } from '@/lib/net/timeouts';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
@@ -198,11 +199,15 @@ export function getPricesStrict(symbol: string, period: PricePeriod): Promise<Pr
   return getJsonOrThrow<PricePointOut[]>(`/companies/${encodeURIComponent(symbol)}/prices?period=${period}`, 900);
 }
 
-export function getIndicesStrict(): Promise<IndexQuoteOut[] | null> {
-  return getJsonOrThrow<IndexQuoteOut[]>('/indices', 300);
+export async function getIndicesStrict(): Promise<IndexQuoteOut[] | null> {
+  const body = await getJsonOrThrow<unknown>('/indices', 300);
+  if (body === null) return null;
+  const rows = readRows<IndexQuoteOut>(body, indexRow);
+  if (rows === null) throw new DataServiceUnavailableError('/indices');
+  return rows;
 }
 
-export const getIndices = cache((): Promise<IndexQuoteOut[] | null> => getJson<IndexQuoteOut[]>('/indices', 300));
+export const getIndices = cache((): Promise<IndexQuoteOut[] | null> => getIndicesStrict().catch(() => null));
 
 export interface QuoteOut {
   symbol: string;
@@ -228,7 +233,7 @@ async function fetchFundamentalsApiQuotes(symbols: string[]): Promise<QuoteOut[]
       { cache: 'no-store', signal: AbortSignal.timeout(LIVE_DATA_TIMEOUT_MS) }
     );
     if (!response.ok) return null;
-    return (await response.json()) as QuoteOut[];
+    return readRows<QuoteOut>(await response.json(), quoteRow);
   } catch {
     return null;
   }

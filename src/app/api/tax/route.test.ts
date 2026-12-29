@@ -6,8 +6,8 @@ const buildTaxReport = vi.fn<(userId: string, today: Date, booked: { short: numb
 vi.mock('@/lib/tax/report', () => ({ buildTaxReport }));
 const saveBooked = vi.fn(async () => undefined);
 vi.mock('@/lib/tax/bookedStore', () => ({ saveBooked }));
-const listHoldings = vi.fn(async () => [{ id: 'h1' }]);
-vi.mock('@/lib/holdings', () => ({ listHoldings }));
+const getHolding = vi.fn(async (_userId: string, id: string) => (id === 'h1' ? { id } : null));
+vi.mock('@/lib/holdings', () => ({ getHolding }));
 const setPurchaseDate = vi.fn(async () => undefined);
 vi.mock('@/lib/tax/dates', () => ({ setPurchaseDate }));
 

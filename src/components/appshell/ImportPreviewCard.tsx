@@ -6,6 +6,7 @@ import { useSymbolSearch } from '@/lib/dashboard/useSymbolSearch';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
 import type { ConfirmedChange, ProposedChange } from '@/lib/portfolio-import/types';
 import { resolveChange, savedBySymbol, type HeldPosition } from '@/lib/portfolio-import/resolve';
+import { LotsStaleNote } from '@/components/portfolio/LotsStaleNote';
 import styles from './ImportPreviewCard.module.css';
 
 // The mandatory preview-and-confirm step for Mitra file-based portfolio
@@ -41,6 +42,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
   const [error, setError] = useState<string | null>(null);
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [failedSymbols, setFailedSymbols] = useState<readonly string[]>([]);
+  const [lotsStaleSymbols, setLotsStaleSymbols] = useState<readonly string[]>([]);
 
   // Needed to say whether a hand-picked stock is new or replaces a holding.
   const [holdings, setHoldings] = useState<HeldPosition[] | null>(null);
@@ -111,6 +113,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
         return;
       }
       setFailedSymbols(Array.isArray(body?.data?.failedSymbols) ? body.data.failedSymbols : []);
+      setLotsStaleSymbols(Array.isArray(body?.data?.lotsStaleSymbols) ? body.data.lotsStaleSymbols : []);
       setAddedCount(body?.data?.succeeded ?? approved.length);
     } catch {
       setError('Could not add those holdings. Try again.');
@@ -130,6 +133,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
             Could not save {failedSymbols.join(', ')}. Add {failedSymbols.length === 1 ? 'it' : 'them'} from the Portfolio page.
           </p>
         ) : null}
+        {lotsStaleSymbols.length > 0 ? <LotsStaleNote symbols={lotsStaleSymbols} /> : null}
         <button type="button" className={styles.btnPrimary} onClick={onDone}>
           Done
         </button>

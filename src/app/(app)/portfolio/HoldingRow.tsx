@@ -3,6 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { LiveStatus } from '@/components/common/LiveStatus';
+import { LotsStaleNote } from '@/components/portfolio/LotsStaleNote';
+import { lotsStaleMessage } from '@/lib/tax/lots';
 import { formatInr } from '@/lib/dashboard/format';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -35,6 +38,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const [removeReason, setRemoveReason] = useState('');
   const [salePrice, setSalePrice] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [lotsStale, setLotsStale] = useState(false);
 
   const value = holding.ltp !== null ? holding.quantity * holding.ltp : null;
   const cost = holding.quantity * holding.avgPrice;
@@ -69,6 +73,8 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
         setError(await failedMessage(res, 'Could not save the change. Try again.'));
         return;
       }
+      const saved = (await res.json().catch(() => null)) as { data?: { lotsStale?: boolean } } | null;
+      setLotsStale(saved?.data?.lotsStale === true);
       router.refresh();
       setEditing(false);
       setSalePrice('');
@@ -106,146 +112,156 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   };
 
   return (
-    <tr
-      className={`${styles.row} ${editing ? '' : styles.rowOpenable}`}
-      tabIndex={editing ? undefined : 0}
-      aria-label={editing ? undefined : `${holding.name}: open details`}
-      onClick={(e) => {
-        // Links, buttons and fields inside the row keep their own behaviour.
-        if (!editing && !(e.target as HTMLElement).closest('a, button, input, select, textarea')) onOpen();
-      }}
-      onKeyDown={(e) => {
-        if (!editing && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-    >
-      <td className={styles.td}>
-        <div className={styles.companyCell}>
-          <div className={styles.avatar}>
-            <CompanyLogo symbol={holding.symbol} size={20} />
-          </div>
-          <div>
-            <p className={styles.companyName}>
-              <Link href={stockHref(holding.symbol)} className={styles.companyLink}>
-                {holding.name}
-              </Link>
-            </p>
-            <p className={styles.companyMeta}>
-              {holding.symbol}
-              {holding.sector ? ` · ${holding.sector}` : ''}
-            </p>
-            {peak ? <p className={styles.peakLine}>{peakLabel(peak, (v) => formatInr(v, 0, masked))}</p> : null}
-            {range?.badge ? <span className={`${styles.rangeBadge} ${range.badge === 'near-low' ? styles.rangeLow : styles.rangeHigh}`}>{BADGE_LABEL[range.badge]}</span> : null}
-          </div>
-        </div>
-      </td>
-      {editing ? (
-        <>
-          <td className={styles.td}>
-            <input
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              aria-label={`Quantity of ${holding.symbol}`}
-              aria-invalid={error !== null && !(Number(quantity) > 0)}
-              type="number"
-              className={styles.inlineInput}
-            />
-            {selling ? (
-              <label className={styles.soldAt}>
-                Sold at ₹ (optional)
-                <input value={salePrice} onChange={(e) => setSalePrice(e.target.value)} type="number" min="0" step="any" className={styles.inlineInput} />
-              </label>
-            ) : null}
-          </td>
-          <td className={styles.td}>
-            <input
-              value={avgPrice}
-              onChange={(e) => setAvgPrice(e.target.value)}
-              aria-label={`Average price of ${holding.symbol}`}
-              aria-invalid={error !== null && !(Number(avgPrice) > 0)}
-              type="number"
-              className={styles.inlineInput}
-            />
-          </td>
-          <td className={`${styles.td} ${styles.tdRight}`}>{holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}</td>
-          <td className={styles.td} colSpan={2}>
-            <button type="button" onClick={save} disabled={busy} className={styles.linkButton}>
-              Save
-            </button>{' '}
-            <button type="button" onClick={() => { setEditing(false); setError(null); }} className={styles.linkButton}>
-              Cancel
-            </button>
-            {error ? <p role="alert" className={styles.rowError}>Error: {error}</p> : null}
-          </td>
-        </>
-      ) : (
-        <>
-          <td className={`${styles.td} ${styles.tdRight}`}>{holding.quantity}</td>
-          <td className={`${styles.td} ${styles.tdRight} ${styles.tdMuted}`}>{formatInr(holding.avgPrice, 2, masked)}</td>
-          <td className={`${styles.td} ${styles.tdRight}`}>
-            {holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}
-            {range ? (
-              <div
-                className={styles.rangeTrack}
-                role="img"
-                aria-label={`52-week range: ${formatInr(holding.week52Low ?? 0, 0, masked)} to ${formatInr(holding.week52High ?? 0, 0, masked)}, price at ${Math.round(range.position * 100)}% of the range`}
-                title={`52W ${formatInr(holding.week52Low ?? 0, 0, masked)} – ${formatInr(holding.week52High ?? 0, 0, masked)}`}
-              >
-                <span className={styles.rangeDot} style={{ left: `${range.position * 100}%` }} />
-              </div>
-            ) : null}
-          </td>
-          <td className={`${styles.td} ${styles.tdRight}`}>
-            {value !== null ? (
-              <>
-                <p className={styles.valueP}>{formatInr(value, 0, masked)}</p>
-                <span className={`${styles.plPill} ${(pl ?? 0) >= 0 ? styles.plGain : styles.plLoss}`}>
-                  <span aria-hidden="true">{(pl ?? 0) >= 0 ? '▲' : '▼'}</span> {(pl ?? 0) >= 0 ? '+' : '-'}
-                  {Math.abs(plPct ?? 0).toFixed(1)}% · {(pl ?? 0) >= 0 ? '+' : '-'}
-                  {formatInr(Math.abs(pl ?? 0), 0, masked)}
-                </span>
-              </>
-            ) : (
-              <p className={styles.valueP}>Price unavailable</p>
-            )}
-          </td>
-          <td className={styles.td}>
-            <div className={styles.allocCell}>
-              <div className={styles.allocBarTrack}>
-                <div className={styles.allocBarFill} style={{ width: `${Math.min(100, (alloc / 20) * 100)}%` }} />
-              </div>
-              <span className={styles.allocLabel}>{alloc.toFixed(1)}%</span>
+    <>
+      <tr
+        className={`${styles.row} ${editing ? '' : styles.rowOpenable}`}
+        tabIndex={editing ? undefined : 0}
+        aria-label={editing ? undefined : `${holding.name}: open details`}
+        onClick={(e) => {
+          // Links, buttons and fields inside the row keep their own behaviour.
+          if (!editing && !(e.target as HTMLElement).closest('a, button, input, select, textarea')) onOpen();
+        }}
+        onKeyDown={(e) => {
+          if (!editing && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+      >
+        <td className={styles.td}>
+          <div className={styles.companyCell}>
+            <div className={styles.avatar}>
+              <CompanyLogo symbol={holding.symbol} size={20} />
             </div>
-          </td>
-        </>
-      )}
-      <td className={styles.td}>
-        {!editing && (
-          <RowActions label={holding.symbol} busy={busy} onEdit={() => setEditing(true)} onRemove={() => setConfirmRemove(true)} />
+            <div>
+              <p className={styles.companyName}>
+                <Link href={stockHref(holding.symbol)} className={styles.companyLink}>
+                  {holding.name}
+                </Link>
+              </p>
+              <p className={styles.companyMeta}>
+                {holding.symbol}
+                {holding.sector ? ` · ${holding.sector}` : ''}
+              </p>
+              {peak ? <p className={styles.peakLine}>{peakLabel(peak, (v) => formatInr(v, 0, masked))}</p> : null}
+              {range?.badge ? <span className={`${styles.rangeBadge} ${range.badge === 'near-low' ? styles.rangeLow : styles.rangeHigh}`}>{BADGE_LABEL[range.badge]}</span> : null}
+            </div>
+          </div>
+        </td>
+        {editing ? (
+          <>
+            <td className={styles.td}>
+              <input
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                aria-label={`Quantity of ${holding.symbol}`}
+                aria-invalid={error !== null && !(Number(quantity) > 0)}
+                type="number"
+                className={styles.inlineInput}
+              />
+              {selling ? (
+                <label className={styles.soldAt}>
+                  Sold at ₹ (optional)
+                  <input value={salePrice} onChange={(e) => setSalePrice(e.target.value)} type="number" min="0" step="any" className={styles.inlineInput} />
+                </label>
+              ) : null}
+            </td>
+            <td className={styles.td}>
+              <input
+                value={avgPrice}
+                onChange={(e) => setAvgPrice(e.target.value)}
+                aria-label={`Average price of ${holding.symbol}`}
+                aria-invalid={error !== null && !(Number(avgPrice) > 0)}
+                type="number"
+                className={styles.inlineInput}
+              />
+            </td>
+            <td className={`${styles.td} ${styles.tdRight}`}>{holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}</td>
+            <td className={styles.td} colSpan={2}>
+              <button type="button" onClick={save} disabled={busy} className={styles.linkButton}>
+                Save
+              </button>{' '}
+              <button type="button" onClick={() => { setEditing(false); setError(null); }} className={styles.linkButton}>
+                Cancel
+              </button>
+              {error ? <p role="alert" className={styles.rowError}>Error: {error}</p> : null}
+            </td>
+          </>
+        ) : (
+          <>
+            <td className={`${styles.td} ${styles.tdRight}`}>{holding.quantity}</td>
+            <td className={`${styles.td} ${styles.tdRight} ${styles.tdMuted}`}>{formatInr(holding.avgPrice, 2, masked)}</td>
+            <td className={`${styles.td} ${styles.tdRight}`}>
+              {holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}
+              {range ? (
+                <div
+                  className={styles.rangeTrack}
+                  role="img"
+                  aria-label={`52-week range: ${formatInr(holding.week52Low ?? 0, 0, masked)} to ${formatInr(holding.week52High ?? 0, 0, masked)}, price at ${Math.round(range.position * 100)}% of the range`}
+                  title={`52W ${formatInr(holding.week52Low ?? 0, 0, masked)} – ${formatInr(holding.week52High ?? 0, 0, masked)}`}
+                >
+                  <span className={styles.rangeDot} style={{ left: `${range.position * 100}%` }} />
+                </div>
+              ) : null}
+            </td>
+            <td className={`${styles.td} ${styles.tdRight}`}>
+              {value !== null ? (
+                <>
+                  <p className={styles.valueP}>{formatInr(value, 0, masked)}</p>
+                  <span className={`${styles.plPill} ${(pl ?? 0) >= 0 ? styles.plGain : styles.plLoss}`}>
+                    <span aria-hidden="true">{(pl ?? 0) >= 0 ? '▲' : '▼'}</span> {(pl ?? 0) >= 0 ? '+' : '-'}
+                    {Math.abs(plPct ?? 0).toFixed(1)}% · {(pl ?? 0) >= 0 ? '+' : '-'}
+                    {formatInr(Math.abs(pl ?? 0), 0, masked)}
+                  </span>
+                </>
+              ) : (
+                <p className={styles.valueP}>Price unavailable</p>
+              )}
+            </td>
+            <td className={styles.td}>
+              <div className={styles.allocCell}>
+                <div className={styles.allocBarTrack}>
+                  <div className={styles.allocBarFill} style={{ width: `${Math.min(100, (alloc / 20) * 100)}%` }} />
+                </div>
+                <span className={styles.allocLabel}>{alloc.toFixed(1)}%</span>
+              </div>
+            </td>
+          </>
         )}
-        {!editing && error ? <p role="alert" className={styles.rowError}>Error: {error}</p> : null}
-        <ConfirmDialog
-          open={confirmRemove}
-          title={`Remove ${holding.symbol}?`}
-          message="The holding is removed from your portfolio. Your decision journal keeps its history."
-          confirmLabel="Remove holding"
-          busyLabel="Removing…"
-          busy={busy}
-          onConfirm={remove}
-          onCancel={() => { setConfirmRemove(false); setRemoveReason(''); setSalePrice(''); }}
-        >
-          <label className={styles.reasonField}>
-            <span>Price you sold at, ₹ per share (optional)</span>
-            <input value={salePrice} onChange={(e) => setSalePrice(e.target.value)} type="number" min="0" step="any" />
-          </label>
-          <label className={styles.reasonField}>
-            <span>Why are you selling? (optional)</span>
-            <textarea value={removeReason} rows={2} maxLength={MAX_REASON} onChange={(e) => setRemoveReason(e.target.value)} />
-          </label>
-        </ConfirmDialog>
-      </td>
-    </tr>
+        <td className={styles.td}>
+          {!editing && (
+            <RowActions label={holding.symbol} busy={busy} onEdit={() => setEditing(true)} onRemove={() => setConfirmRemove(true)} />
+          )}
+          {!editing && error ? <p role="alert" className={styles.rowError}>Error: {error}</p> : null}
+          <LiveStatus>{lotsStale ? lotsStaleMessage([holding.symbol]) : null}</LiveStatus>
+          <ConfirmDialog
+            open={confirmRemove}
+            title={`Remove ${holding.symbol}?`}
+            message="The holding is removed from your portfolio. Your decision journal keeps its history."
+            confirmLabel="Remove holding"
+            busyLabel="Removing…"
+            busy={busy}
+            onConfirm={remove}
+            onCancel={() => { setConfirmRemove(false); setRemoveReason(''); setSalePrice(''); }}
+          >
+            <label className={styles.reasonField}>
+              <span>Price you sold at, ₹ per share (optional)</span>
+              <input value={salePrice} onChange={(e) => setSalePrice(e.target.value)} type="number" min="0" step="any" />
+            </label>
+            <label className={styles.reasonField}>
+              <span>Why are you selling? (optional)</span>
+              <textarea value={removeReason} rows={2} maxLength={MAX_REASON} onChange={(e) => setRemoveReason(e.target.value)} />
+            </label>
+          </ConfirmDialog>
+        </td>
+      </tr>
+      {lotsStale ? (
+        <tr>
+          <td className={styles.td} colSpan={7}>
+            <LotsStaleNote symbols={[holding.symbol]} />
+          </td>
+        </tr>
+      ) : null}
+    </>
   );
 }

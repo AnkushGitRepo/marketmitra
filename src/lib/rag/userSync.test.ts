@@ -11,6 +11,9 @@ vi.mock('./chunks', () => ({
   deleteSourceChunks: (...a: unknown[]) => deleteSourceChunks(...a),
 }));
 
+const getNote = vi.fn();
+vi.mock('@/lib/notes/userNotes', () => ({ getNote: (...a: unknown[]) => getNote(...a) }));
+
 const getEnrichedHoldings = vi.fn();
 vi.mock('@/lib/dashboard/enrichedHoldings', () => ({
   getEnrichedHoldings: () => getEnrichedHoldings(),
@@ -44,6 +47,19 @@ describe('syncUserNote', () => {
     expect(source).toBe('note:n1');
     expect(meta).toMatchObject({ docType: 'note', userId: 'u1', symbol: 'TCS', title: 'Why I hold TCS' });
     expect(windows[0].vector).toEqual([0.1, 0.2]);
+  });
+
+  it('drops the chunks again when the note was deleted while it was being embedded (#744)', async () => {
+    getNote.mockResolvedValue(null);
+    expect(await syncUserNote('u1', note)).toBe(true);
+    expect(getNote).toHaveBeenCalledWith('u1', 'n1');
+    expect(deleteSourceChunks).toHaveBeenCalledWith('note:n1');
+  });
+
+  it('keeps the chunks of a note that is still there', async () => {
+    getNote.mockResolvedValue(note);
+    await syncUserNote('u1', note);
+    expect(deleteSourceChunks).not.toHaveBeenCalled();
   });
 
   it('returns false (never throws) when embedding fails', async () => {

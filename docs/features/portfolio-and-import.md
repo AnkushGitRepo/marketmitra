@@ -16,7 +16,7 @@ nothing here gives investment advice.
 | Owner area | Portfolio and import (`src/lib/holdings.ts`, `src/lib/portfolio`, `src/lib/portfolio-import`, `src/app/(app)/portfolio`, `src/app/api/holdings`, `src/app/api/portfolio-import`, `src/components/portfolio`, `src/lib/tax`, `src/lib/cash`, `src/lib/bullion`, `src/lib/tradeJournal`, `src/lib/conviction`, and their `api/` routes) |
 | ADRs | [0012](../decisions/0012-portfolio-holdings-and-real-data-wiring.md) (holdings storage), [0022](../decisions/0022-mitra-navigation-and-file-import.md) (file import), [0043](../decisions/0043-portfolio-page-layout.md) (page layout), [0055](../decisions/0055-holdings-watchlist-derived.md) (derived watchlist), [0064](../decisions/0064-advisor-holdings-first-page.md) (advisor reads holdings), [0080](../decisions/0080-mitra-proposes-holding-changes.md) (Mitra proposes, user confirms), [0085](../decisions/0085-portfolio-guardrail-rules.md) (portfolio rules), [0087](../decisions/0087-physical-bullion-holdings.md) (physical metals), [0095](../decisions/0095-funds-on-the-conviction-board.md) and [0098](../decisions/0098-ipos-on-the-conviction-board.md) (conviction board kinds) |
 | Issue | #676 |
-| Last reviewed | 2026-12-24, read from code. No database, network or environment calls were made for this page; no tests were run. Updated 2026-12-25 for #771 (duplicate add, import merge and matching), read from code. |
+| Last reviewed | 2026-12-29 (holding commands and lots, #679). Before that: 2026-12-24, read from code. No database, network or environment calls were made for this page; no tests were run. Updated 2026-12-25 for #771 (duplicate add, import merge and matching), read from code. |
 
 Status of the parts covered here:
 
@@ -56,7 +56,7 @@ Non-goals (as implemented today):
 
 **Add a holding by hand.** On `/portfolio`, "Add position" opens `AddHoldingForm`. It needs a symbol, a positive quantity and a positive average price, with an optional reason (up to 280 characters, saved to the journal). It posts to `POST /api/holdings`. On success the page refreshes.
 
-**Edit or sell.** `HoldingRow` edits quantity and average price with `PATCH /api/holdings/{id}`. If the new quantity is lower than the holding, the row also sends an optional sale price, which is kept on the journal entry. Removing a holding sends `DELETE /api/holdings/{id}` with an optional reason and sale price.
+**Edit or sell.** `HoldingRow` edits quantity and average price with `PATCH /api/holdings/{id}`. If the new quantity is lower than the holding, the row also sends an optional sale price, which is kept on the journal entry. If saved purchase lots no longer add up, the row says so under the holding and links to the Tax page; the lots are kept. Import and Mitra's proposal card say the same after an update. Removing a holding sends `DELETE /api/holdings/{id}` with an optional reason and sale price.
 
 **Set purchase lots and purchase dates.** From the tax view, `LotEditor` saves lots with `PUT /api/holdings/{id}/lots`. A purchase date for a holding is set with `PUT /api/holdings/{id}/purchase-date`. Both are optional and used only for tax and the peak-since-purchase figure.
 
@@ -101,7 +101,8 @@ flowchart LR
   end
 
   subgraph Core["Pure logic and stores"]
-    Holdings["lib/holdings.ts (listHoldings, addHolding, updateHolding, deleteHolding)"]
+    Commands["lib/holdingCommands.ts (createHolding, changeHolding, removeHolding)"]
+    Holdings["lib/holdings.ts (store: list, get, add, update, delete)"]
     Enriched["lib/dashboard/enrichedHoldings.ts getEnrichedHoldings"]
     Metrics["lib/portfolio/portfolioMetrics.ts and lib/dashboard/heroMetrics.ts (computeHero)"]
     Rebalance["lib/portfolio/rebalance.ts simulateWhatIf"]
@@ -140,11 +141,13 @@ flowchart LR
   Sandbox --> WhatIfAPI
 
   HoldingsAPI --> Holdings
-  HoldingsAPI --> Guardrails
-  HoldingsAPI --> Journal
+  HoldingsAPI --> Commands
   ImportAPI --> Importer
   ImportAPI --> Holdings
-  ImportAPI --> Guardrails
+  ImportAPI --> Commands
+  Commands --> Holdings
+  Commands --> Guardrails
+  Commands --> Journal
   WhatIfAPI --> Rebalance
   TaxAPI --> Tax
   CashAPI --> Stores
@@ -177,7 +180,7 @@ sequenceDiagram
   participant F as "AddHoldingForm or HoldingProposalCard"
   participant API as "POST /api/holdings"
   participant Z as "createHoldingSchema (zod)"
-  participant H as "addHolding (holdings collection)"
+  participant H as "createHolding and addHolding (holdings collection)"
   participant G as "createGuardrailAlertsForHolding"
   participant J as "recordHoldingEvent (tradeJournal)"
   participant R as "resyncUserHoldings and autoSpawnForHolding"
@@ -199,10 +202,10 @@ sequenceDiagram
   else valid
     API->>H: insert holding, symbol upper-cased
     H-->>API: holding with new id
-    API->>R: fire and forget, not awaited
+    API->>R: scheduled with after()
     API-->>F: 201 with holding
-    Note over H,J: Background chain, not awaited by the response
-    H->>G: beforeSnapshot, default trailing stop and drawdown alerts
+    Note over H,J: Runs after the response, in after()
+    H->>G: createHolding, default trailing stop and drawdown alerts
     G->>G: create two alerts, log to Mitra activity, deliver notification
     G-->>J: alerts now exist, so the snapshot sees them
     J->>J: quote, ratios, latest note, guardrail types
@@ -273,10 +276,10 @@ sequenceDiagram
   W->>C: changes with matchedSymbol, action, existingHoldingId, after
   loop each change
     alt action update and existingHoldingId set
-      C->>H: updateHolding, replaces quantity and average price
+      C->>H: changeHolding, replaces quantity and average price
       H->>J: journal entry, event from before and after
     else any other change
-      C->>H: addHolding
+      C->>H: createHolding
       H->>G: default guardrails when the holding is created
       G-->>J: journal entry after alerts exist
     end
@@ -286,8 +289,8 @@ sequenceDiagram
 
 The confirm route finds each target **by symbol on the server** (the client's `action` and `existingHoldingId` are not
 trusted), so a stale preview or a repeated symbol updates the one holding instead of creating a second. A new holding
-gets the same side effects as a manual add: default guardrail alerts, one `resyncUserHoldings` call and
-`autoSpawnForHolding`. Failures are logged (source `portfolio-import`) with the symbol (#676).
+gets the same side effects as a manual add (`lib/holdingCommands.ts`, run in `after()`): default guardrail alerts, the
+journal entry and `autoSpawnForHolding`, with one `resyncUserHoldings` call for the batch. Failures are logged (source `portfolio-import`) with the symbol (#676).
 
 ## 5. Domain rules
 
@@ -413,7 +416,8 @@ The thresholds are described in code as a starting point, not tuned on labelled 
 | Empty lot list | Removes the lots; the holding is then one lot | `lotStore.ts` |
 | Lots that do not check | Tax uses the whole holding as one lot, with the holding's purchase date | `lots.ts` (`taxLotsFor`) |
 | Purchase date for a holding | `YYYY-MM-DD`, not in the future; `null` clears it | `purchase-date/route.ts` |
-| Lots after a holding edit | Not rechecked when quantity or price changes. They then stop matching and the tax view falls back silently to one lot | `taxLotsFor` (see section 12) |
+| Lots after a holding edit | Kept as they are. `changeHolding` rechecks them and returns `lotsStale`; the screen says they need updating, and the tax view uses one lot until they add up | `holdingCommands.ts`, `taxLotsFor` |
+| Lots and purchase date after a delete | Both removed with the holding (#679). Dates left by earlier deletes stay and are ignored | `deleteHolding` |
 
 ## 6. API reference
 
@@ -423,13 +427,13 @@ Checked against `public/openapi.json`. Auth is a Clerk session cookie. A persona
 | Method and path | Handler | Rate tier | Body or query | openapi | Notes |
 | --- | --- | --- | --- | --- | --- |
 | GET `/api/holdings` | `holdings/route.ts` | Default (proxy, hosted) | none | Documented: 200, 401 | Raw stored holdings, sorted by creation. No live price |
-| POST `/api/holdings` | `holdings/route.ts` | Default (proxy, hosted); no route wrapper | `symbol`, `quantity`, `avgPrice`, optional `reason` | 201, 401, 409, 422 | Creates; guardrails; RAG resync; analyst spawn. Symbol must be a ticker, quantity and price finite and up to 1e12; 409 past 500 holdings (#676). 409 when the symbol is already held, with a message to edit that holding (#771). The check is in code, so two simultaneous adds can still both pass; no database-level duplicate guard yet (#677) |
-| PATCH `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | `quantity`, `avgPrice`, optional `reason`, `salePrice` | 200, 401, 404 | The route also returns 422 for an invalid body, which openapi does not list |
-| DELETE `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | optional `reason`, `salePrice` | 200, 401, 404, 422 | Removes lots; purchase date is left behind |
+| POST `/api/holdings` | `holdings/route.ts` | Default (proxy, hosted); no route wrapper | `symbol`, `quantity`, `avgPrice`, optional `reason` | 201, 401, 409, 422 | Creates; guardrails, journal, RAG resync and analyst spawn in `after()`. Symbol must be a ticker, quantity and price finite and up to 1e12; 409 past 500 holdings (#676). 409 when the symbol is already held, with a message to edit that holding (#771). The check is in code, so two simultaneous adds can still both pass; no database-level duplicate guard yet (#677) |
+| PATCH `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | `quantity`, `avgPrice`, optional `reason`, `salePrice` | 200, 401, 404 | `data` carries `lotsStale`. The route also returns 422 for an invalid body, which openapi does not list |
+| DELETE `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | optional `reason`, `salePrice` | 200, 401, 404, 422 | Removes lots and the purchase date |
 | PUT `/api/holdings/{id}/lots` | `holdings/[id]/lots/route.ts` | Default (proxy, hosted) | `lots` (array of quantity, price, purchaseDate) | 200, 401, 404, 422 | Returns 500 on save failure, not in openapi |
 | PUT `/api/holdings/{id}/purchase-date` | `holdings/[id]/purchase-date/route.ts` | Default (proxy, hosted) | `purchaseDate` string or null | 200, 401, 404, 422 | Returns 500 on save failure, not in openapi |
 | POST `/api/portfolio-import/extract` | `portfolio-import/extract/route.ts` | `ai` (and the proxy default tier in hosted mode) | multipart `file` | 200, 400, 401, 422, 429 | Success `{ success, data: changes }`. Error bodies are `{ error, message }` with no `success` field. 400 is `no_ai_key` |
-| POST `/api/portfolio-import/confirm` | `portfolio-import/confirm/route.ts` | `ai` (and the proxy default tier in hosted mode) | `changes` (1 to 100) | 200, 401, 422, 429 | Success `{ success, data: { succeeded, failedSymbols } }`. 422 body is `{ error, message }` |
+| POST `/api/portfolio-import/confirm` | `portfolio-import/confirm/route.ts` | `ai` (and the proxy default tier in hosted mode) | `changes` (1 to 100) | 200, 401, 422, 429 | Success `{ success, data: { succeeded, failedSymbols, lotsStaleSymbols } }`. 422 body is `{ error, message }` |
 | GET `/api/tax` | `tax/route.ts` | Default (proxy, hosted) | optional query `bookedShort`, `bookedLong` | 200, 401, 422 | 500 not documented. Uses the saved figure when a query value is absent |
 | PUT `/api/tax` | `tax/route.ts` | Default (proxy, hosted) | `bookedShort`, `bookedLong` (both required) | 200, 401, 422 | Saves for the current financial year |
 | GET, POST `/api/cash` | `cash/route.ts` | Default (proxy, hosted) | `label`, `amount` on POST | GET 200, 401. POST 201, 401, 409, 422 | 409 at the cap (20) |
@@ -462,8 +466,8 @@ indexes that exist would be in the database, which was not checked.
 | Collection | Owner module | Fields | Notes |
 | --- | --- | --- | --- |
 | `holdings` | `lib/holdings.ts` | `_id`, `userId`, `symbol` (upper-cased on create), `quantity`, `avgPrice`, `createdAt`, `updatedAt` | One document per holding. Duplicates of a symbol are not blocked |
-| `holdingLots` | `lib/tax/lotStore.ts` | `userId`, `holdingId`, `lots` (array of `quantity`, `price`, `purchaseDate`), `updatedAt` | One document per holding, upserted. Removed when a holding is deleted |
-| `holdingPurchaseDates` | `lib/tax/dates.ts` | `userId`, `holdingId`, `purchaseDate` (`YYYY-MM-DD`), `updatedAt` | One per holding. Left behind when a holding is deleted, and ignored |
+| `holdingLots` | `lib/tax/lotStore.ts` | `userId`, `holdingId`, `lots` (array of `quantity`, `price`, `purchaseDate`), `updatedAt` | One document per holding, upserted. Removed when a holding is deleted, never by an edit |
+| `holdingPurchaseDates` | `lib/tax/dates.ts` | `userId`, `holdingId`, `purchaseDate` (`YYYY-MM-DD`), `updatedAt` | One per holding. Removed when a holding is deleted |
 | `bookedGains` | `lib/tax/bookedStore.ts` | `userId`, `financialYear` (for example "FY 2026-27"), `short`, `long`, `updatedAt` | One per user per financial year |
 | `cashEntries` | `lib/cash/store.ts` | `_id`, `userId`, `label` (up to 60), `amount`, `createdAt`, `updatedAt` | Up to 20 per user |
 | `bullionEntries` | `lib/bullion/store.ts` | `_id`, `userId`, `metal` (gold, silver, platinum), `purity` (24k or 22k, gold only), `grams`, `buyPricePerGram` (or null), `note` (up to 60), `createdAt`, `updatedAt` | Up to 30 per user |
@@ -535,7 +539,7 @@ separate databases.
 
 **Authorisation and scoping.** Every route calls `getCurrentUserId()` first and answers 401 without a user. Every store
 filters by `userId` (for example `updateHolding` uses `{ _id, userId }`). The lots and purchase-date routes check that the
-holding belongs to the user before writing, using `listHoldings(userId)`.
+holding belongs to the user before writing, using `getHolding(userId, id)`.
 
 **Validation.** Every body is parsed with zod at the route. The import files are checked for size and kind before
 parsing. The extracted holdings from the model are checked by a zod schema (`quantity` and `avgPrice` above 0).
@@ -582,9 +586,9 @@ The tax view says it is an estimate and not tax advice.
 | Default guardrail alerts fail | The holding is saved and returned. No alerts are created. The failure is swallowed | `guardrails.ts` |
 | Journal snapshot fails | The holding is saved. The journal entry is missing. The failure is logged on each occurrence; the user is not told | `record.ts` |
 | Portfolio page load fan-out | One five-year price request per held symbol for the value chart, one more per holding with a purchase date for peak, a company lookup per holding, plus the Nifty series, metals, news and purchase dates. Caching depends on the fetch layer (not verified here) | `portfolio/page.tsx`, `getEnrichedHoldings` |
-| The response returns before background writes finish | Guardrails and the journal run after the 201 response, not awaited. Whether they finish reliably on a serverless host was not verified | `addHolding` in `holdings.ts` |
-| A holding is edited so its lots no longer add up | The tax view silently uses the holding as one lot. The lot editor only checks at save | `taxLotsFor` in `tax/lots.ts` |
-| A holding is deleted | Its lots are removed. Its purchase date stays in the database and is ignored | `deleteHolding`, `tax/dates.ts` |
+| Side effects after the response | Guardrails, journal, RAG resync and analyst spawn run in `after()`, so the platform waits for them up to the route's time limit. Not retried: a failed or timed-out one is lost | `holdingCommands.ts` |
+| A holding is edited so its lots no longer add up | The portfolio row, import result or Mitra confirmation says so (the onboarding list does not); the tax view uses one lot and the Tax page names the holding. Lots are kept | `lotsStaleMessage`, `taxLotsFor` |
+| A holding is deleted | Its lots and purchase date are removed; a failed clean-up is logged | `deleteHolding` |
 | Two holdings of one symbol exist | Both are listed. Import's diff keeps only the last one for `update`. The what-if and allocation add them as separate positions | `diff.ts` (`Map` by symbol), `portfolioMetrics.ts` |
 | Import: row has zero or negative quantity or price | The row is skipped. The skipped rows and merge notes are computed but not returned by the extract route, so the user is not told | `extractStructured.ts`, `extract/route.ts` |
 | Import: a file with no recognisable header | 422 with the missing column names | `extractStructured.ts` |
@@ -607,7 +611,7 @@ The tax view says it is an estimate and not tax advice.
 
 **Open questions (not resolved from the code):**
 
-1. Are the background guardrail and journal writes after the 201 response completed on the hosting platform? The code uses `void` promises, which is not a guarantee.
+1. ~~Are the background writes completed on the hosting platform?~~ They now run in `after()` (#679). Not checked in production.
 2. ~~Does the bulk confirm route skip `resyncUserHoldings` and `autoSpawnForHolding`?~~ Resolved in #676: it now calls both.
 3. Should a second holding of the same symbol be allowed? Nothing in the code prevents it, and the manual form does not warn. Mitra's proposal check does reject it.
 4. Is "update replaces, not adds" the intended import behaviour? The preview shows "before to after", which suggests replacement.
@@ -637,8 +641,8 @@ Tests that sit beside these files (file names only; they were not run for this p
 
 Gaps found by file name (not by running coverage):
 
-- No test file for `src/lib/holdings.ts` (the store functions).
-- No test file for `GET` or `POST` `/api/holdings` (`holdings/route.ts`). The PATCH and DELETE tests are in `holdings/[id]/route.test.ts`.
+- `src/lib/holdings.ts` (store) and `holdingCommands.ts` (side effects) are tested in `holdings.test.ts` and `holdingCommands.test.ts`.
+- `POST /api/holdings` is tested in `holdings.route.test.ts`; `GET` is not. PATCH and DELETE are in `holdings/[id]/route.test.ts`.
 - No test file for `POST /api/portfolio-import/extract`, or for `extractUnstructured.ts` (the AI path).
 - No test file for `src/lib/tradeJournal/store.ts`, `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`.
 - No component test for the Portfolio page was found in `src/`.
@@ -655,7 +659,7 @@ Gaps found by file name (not by running coverage):
 | [0043](../decisions/0043-portfolio-page-layout.md) | Hero figures, donut, risk thresholds, filters | Thresholds (50 and 35, 40 and 30) and filters match. Conflict: the ADR puts the hero maths in `portfolioMetrics.ts`, but `computeHero` is in `src/lib/dashboard/heroMetrics.ts` |
 | [0055](../decisions/0055-holdings-watchlist-derived.md) | Holdings list on Markets is derived, never stored | Consistent: the `holdings` collection stores no watchlist copy. The Markets list itself was not read |
 | [0064](../decisions/0064-advisor-holdings-first-page.md) | Advisor reads live holdings through `getEnrichedHoldings` | Matches `enrichedHoldings.ts` |
-| [0080](../decisions/0080-mitra-proposes-holding-changes.md) | Mitra proposes, the card confirms, same routes | Matches `holdingProposal.ts`, `holdingProposalTool.ts` and `HoldingProposalCard.tsx`. Gap: the bulk confirm route skips the analyst spawn and RAG resync that the single-holding route and the card path get |
+| [0080](../decisions/0080-mitra-proposes-holding-changes.md) | Mitra proposes, the card confirms, same routes | Matches `holdingProposal.ts`, `holdingProposalTool.ts` and `HoldingProposalCard.tsx`. The bulk confirm route shares the same side effects through `holdingCommands.ts` |
 | [0085](../decisions/0085-portfolio-guardrail-rules.md) | User's own thresholds, plain numbers | Peak since purchase needs no stored high-water mark, which matches `peak.ts`. The portfolio rules alert lives on the Alerts page, not here. The portfolio page uses only the risk profile's single-stock limit |
 | [0087](../decisions/0087-physical-bullion-holdings.md) | Separate `bullionEntries`, 30 per user, estimate, gain only with a buy price, stocks-only headline | Matches `bullion/*` and the page at `/portfolio/metals` |
 | [0095](../decisions/0095-funds-on-the-conviction-board.md) | Fund kind, name looked up on save, NAV alert with no symbol | Matches `conviction/schema.ts` and the route. The NAV alert was not read |
@@ -699,4 +703,5 @@ run locally: `npm run build` (CI). **Not verified:** the live page, and whether 
 
 - **#771 (part of #677, #678):** `POST /api/holdings` refuses an already-held symbol with 409. Import merges rows for one stock in the preview and on confirm. Automatic matching needs an exact ticker, or a score of 0.9 or more with a clear lead. A hand-picked row shows Update with current figures. Finding 3 (duplicate rows) is now fixed in the preview as well as on confirm. Finding 10 (fuzzy match at 0.55) is fixed for the automatic match. Extraction limits and the untrusted-text fence stay in #678.
 - **#681 (design & a11y pass, 2026-12-27):** added an unpriced-holdings note and typographic minus sign (`−`) on `PortfolioHero`, added a screen-reader summary on `CompareChart`, locked body scrolling while `HoldingDrawer` is open, replaced all raw hex colors (`#fff`, `#faf8f2`, `#f4f1e8`, `#9fe0cb` fallback) with design tokens, and raised all 19 sub-`12px` font sizes across Portfolio CSS modules to `12px`. (Note: `RowActions` arrow-key menu/touch target and `ConfirmDialog` for cash and scenario deletes were already landed.)
+- **#679:** holding side effects moved to `lib/holdingCommands.ts` and run in `after()`; delete removes the purchase date; a stale-lots note after edits; `getHolding`; store tests. The repeated value and P&L arithmetic (finding 11) is unchanged.
 - **Still open:** the unique `(userId, symbol)` index and the dedupe migration (#677, finding 9). Maintainer runs the migration.

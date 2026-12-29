@@ -15,9 +15,8 @@
 # one-time backfill, run this workflow manually with `full` ticked.
 #
 # ACTIVATION (one-time):
-#   1. GitHub runs `schedule:` only from the DEFAULT branch — until this
-#      repo's app branch is the default, only the manual "Run workflow"
-#      button fires.
+#   1. GitHub runs `schedule:` only from the DEFAULT branch; "Run workflow"
+#      works from any branch.
 #   2. Repo secret:  gh secret set SCREENER_INGEST_TOKEN
 #      (same value as SCREENER_INGEST_TOKEN on the fundamentals-api Vercel project)
 #   3. Repo variable: FUNDAMENTALS_API_URL (the data service's base URL).
@@ -79,6 +78,9 @@ jobs:
         env:
           FUNDAMENTALS_API_URL: ${{ vars.FUNDAMENTALS_API_URL }}
           SCREENER_INGEST_TOKEN: ${{ secrets.SCREENER_INGEST_TOKEN }}
+          # Inputs arrive as environment variables: pasted into the script they would run as shell.
+          LIMIT: ${{ github.event.inputs.limit }}
+          FULL: ${{ github.event.inputs.full }}
         run: |
           if [ -z "$FUNDAMENTALS_API_URL" ]; then
             echo "::error::FUNDAMENTALS_API_URL repository variable is not set — see this workflow's ACTIVATION notes."
@@ -88,8 +90,6 @@ jobs:
             echo "::error::SCREENER_INGEST_TOKEN secret is not set — see this workflow's ACTIVATION notes."
             exit 1
           fi
-          LIMIT="${{ github.event.inputs.limit }}"
-          FULL="${{ github.event.inputs.full }}"
           if [ "$FULL" = "true" ]; then
             python scripts/refresh_screener_universe.py
           else

@@ -7,9 +7,10 @@ import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { initiate } from '@/lib/analysts/engine';
 import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { applyMemoryAction } from '@/lib/analysts/memory';
-import { deleteAnalyst, getAnalyst, getMemory, listJournal, saveMemory, setStatus, updateCriterion } from '@/lib/analysts/store';
+import { deleteAnalyst, getAnalyst, getMemory, listJournal, setStatus, updateCriterion, updateMemory } from '@/lib/analysts/store';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
+import { logEvent } from '@/lib/system/eventLog';
 
 export const dynamic = 'force-dynamic';
 // Building a dossier is one model call, and a thinking model can take a minute.
@@ -72,10 +73,14 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { symbol } = await params;
   if ('memory' in parsed.data) {
     if (!(await getAnalyst(userId, symbol))) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });
-    const current = await getMemory(userId, symbol);
-    const next = applyMemoryAction(current, parsed.data.memory, new Date());
-    if (next !== current) await saveMemory(userId, symbol, next);
-    return NextResponse.json({ success: true, data: { symbol: symbol.toUpperCase(), memory: next } });
+    const action = parsed.data.memory;
+    try {
+      const { after } = await updateMemory(userId, symbol, (current) => applyMemoryAction(current, action, new Date()));
+      return NextResponse.json({ success: true, data: { symbol: symbol.toUpperCase(), memory: after } });
+    } catch (err) {
+      await logEvent({ level: 'warn', source: 'analysts:memory', message: 'A memory edit could not be saved', meta: { symbol, error: err instanceof Error ? err.message : String(err) } }).catch(() => undefined);
+      return NextResponse.json({ success: false, error: 'Could not save that change. Try again.' }, { status: 500 });
+    }
   }
   if ('criterion' in parsed.data) {
     const { id, action } = parsed.data.criterion;

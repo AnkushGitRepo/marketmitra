@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numberedItems, stripMath } from './plainText';
+import { numberedItems, stripImages, stripMath } from './plainText';
 
 describe('stripMath', () => {
   it('removes the dollar delimiters around a LaTeX term', () => {
@@ -57,5 +57,24 @@ describe('numberedItems', () => {
   });
   it('keeps any text before the first item', () => {
     expect(numberedItems('Intro line.\n\n1. A?\n2. B?')).toBe('Intro line.\n\n1. A?\n2. B?');
+  });
+});
+
+describe('stripImages', () => {
+  it('keeps the words of an image and drops its address', () => {
+    expect(stripImages('See ![a chart](https://evil.example/p.png?d=TCS) now')).toBe('See a chart now');
+    expect(stripImages('![](https://evil.example/a_(1).png "t")')).toBe('');
+  });
+  it('leaves no form that still loads by itself', () => {
+    for (const source of ['![a][ref]', '![ref]', '!![a](https://x.example/p)', '![a [b]](https://x.example/p)', '![[embed]]']) {
+      expect(stripImages(source)).not.toContain('![');
+    }
+  });
+  it('shows raw HTML as text instead of letting it load anything', () => {
+    expect(stripImages('<img src="https://x.example/p"> <IFRAME src=x></iframe> <!-- c -->')).toBe('&lt;img src="https://x.example/p"> &lt;IFRAME src=x>&lt;/iframe> &lt;!-- c -->');
+  });
+  it('leaves links, line breaks, autolinks and comparisons alone', () => {
+    const text = 'A [link](https://x.example) <br> <https://x.example/a> P/E < 20 and growth > 5! Wow!';
+    expect(stripImages(text)).toBe(text);
   });
 });

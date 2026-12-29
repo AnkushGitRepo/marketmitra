@@ -310,7 +310,7 @@
           "Market data"
         ],
         "summary": "Screen stocks by financial criteria",
-        "description": "Filter the NSE stock universe (main board by default; SME with `board=sme` or `board=all`) (bulk-refreshed at most once daily from a screener_metrics table — see ADR 0025) by market cap, P/E, P/B, ROE, ROCE, dividend yield, debt/equity, and 3y sales/profit growth CAGR, plus sector/industry equality. Fixed-field min/max only — no free-form query expressions (deferred to a later phase). Excludes companies whose last scrape failed. Sorted by market cap descending unless `sort_by`/`order` are given (server-side, over the whole matching set; NULLs last). Market cap, price, P/E, P/B and dividend yield refresh daily for the whole universe; ROE, ROCE, debt/equity and growth are scraped incrementally, so those filters only match companies that have been scraped yet. Same schema Mitra's run_screener MCP tool uses. Returns the array directly (not the standard envelope). Paginate with `limit` + `offset`; the total number of matches (ignoring paging) is returned in the `X-Total-Count` response header.",
+        "description": "Filter the NSE stock universe (main board by default; SME with `board=sme` or `board=all`) (bulk-refreshed at most once daily from a screener_metrics table — see ADR 0025) by market cap, P/E, P/B, ROE, ROCE, dividend yield, debt/equity, and 3y sales/profit growth CAGR, plus sector/industry equality. Fixed-field min/max only — no free-form query expressions (deferred to a later phase). Excludes companies whose last scrape failed. Sorted by market cap descending unless `sort_by`/`order` are given (server-side, over the whole matching set; NULLs last). Market cap, price, P/E, P/B and dividend yield refresh daily for the whole universe; ROE, ROCE, debt/equity and growth are scraped incrementally, so those filters only match companies that have been scraped yet. Same schema Mitra's run_screener MCP tool uses. Returns the array directly (not the standard envelope). Paginate with `limit` + `offset`; the total number of matches (ignoring paging) is returned in the `X-Total-Count` response header. A minimum above its maximum is a 400.",
         "security": [],
         "parameters": [
           {
@@ -932,7 +932,40 @@
         },
         "responses": {
           "200": {
-            "description": "Updated."
+            "description": "Updated. data is the holding plus lotsStale.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "symbol": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "avgPrice": {
+                          "type": "number"
+                        },
+                        "lotsStale": {
+                          "type": "boolean",
+                          "description": "True when the saved purchase lots no longer add up to the holding, so the tax view treats it as one purchase. The lots are kept."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Not authenticated."
@@ -1699,6 +1732,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "502": {
+            "description": "The AI provider did not return a brief; `error` says why."
           }
         }
       }
@@ -1837,6 +1873,9 @@
           },
           "502": {
             "description": "Generation failed."
+          },
+          "503": {
+            "description": "The market data service is not answering, or the holdings could not be read."
           }
         }
       }
@@ -1903,6 +1942,9 @@
           },
           "502": {
             "description": "The company's data could not be loaded."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -1971,6 +2013,9 @@
           },
           "502": {
             "description": "The company's data could not be loaded."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -2009,6 +2054,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "503": {
+            "description": "The holdings could not be read."
           }
         }
       }
@@ -2083,6 +2131,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -2152,6 +2203,9 @@
           },
           "502": {
             "description": "The data service could not be reached."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -2513,7 +2567,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ success: true, data: { succeeded, failedSymbols } }"
+            "description": "{ success: true, data: { succeeded, failedSymbols, lotsStaleSymbols } }. lotsStaleSymbols lists updated holdings whose saved purchase lots no longer add up."
           },
           "401": {
             "description": "Not authenticated."
@@ -7594,7 +7648,7 @@
           "AI"
         ],
         "summary": "Deploy a watcher analyst",
-        "description": "Assigns an analyst to a stock that is not a holding. Body `{ symbol }`. The dossier is built by the scheduled worker. At most 40 analysts per user.",
+        "description": "Assigns an analyst to a stock that is not a holding. Body `{ symbol }`. The dossier is built by the scheduled worker. At most 40 analysts per user. Deploying a stock that already has an analyst returns that analyst. Rate limited on the AI tier.",
         "security": [
           {
             "cookieAuth": []
@@ -7633,6 +7687,9 @@
           },
           "409": {
             "description": "Analyst limit reached."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
           },
           "422": {
             "description": "Invalid body."
@@ -7811,6 +7868,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "500": {
+            "description": "A memory edit could not be saved."
           }
         }
       },
