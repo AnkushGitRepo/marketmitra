@@ -74,3 +74,17 @@ describe('truncateBody', () => {
     expect(big.text).toHaveLength(MAX_RESPONSE_CHARS);
   });
 });
+
+describe('buildCatalog and admin-only routes', () => {
+  // The chat forwards the user's own session, so an admin's chat could read an operator route into a model.
+  it('holds no route whose handler is admin, operator or cron only', () => {
+    const reachable = catalog
+      .map((e) => e.template)
+      .filter((template) => {
+        const segments = template.slice('/api/'.length).replace(/\{([^}]+)\}/g, '[$1]');
+        const src = readFileSync(join(process.cwd(), 'src', 'app', 'api', segments, 'route.ts'), 'utf8');
+        return /isAdminUser|requireAdmin|advisorGate|authorizeCron|bearerMatches/.test(src);
+      });
+    expect(reachable).toEqual([]);
+  });
+});
