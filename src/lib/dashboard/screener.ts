@@ -25,18 +25,6 @@ import { DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
 export { buildScreenerQuery };
 export type { ScreenerFacets, ScreenerPage, ScreenerResultRow, ScreenerStats };
 
-/** Filters the bulk-refreshed screener_metrics table. Never throws — an
- * unreachable fundamentals-api or a bad query returns [], same "no data
- * available, not a crash" contract every other function in this module
- * follows. Cached for an hour: this table is refreshed at most once a day
- * by the bulk job, so a tighter revalidate window buys nothing. */
-export async function runScreener(filters: ScreenerFilters): Promise<ScreenerResultRow[]> {
-  const query = buildScreenerQuery(filters);
-  const path = query ? `/screener?${query}` : '/screener';
-  const result = await getJson<ScreenerResultRow[]>(path, 3600);
-  return result ?? [];
-}
-
 /** One page of results plus the total match count (from fundamentals-api's
  * `X-Total-Count` header), for pagination and CSV export. Never throws — an
  * unreachable backend yields an empty page marked `unavailable`, so a caller can tell an outage from "no matches". Short revalidate: the table only
