@@ -12,6 +12,9 @@ const API_DIR = join(ROOT, 'src', 'app', 'api');
 
 const spec = JSON.parse(readFileSync(join(ROOT, 'public', 'openapi.json'), 'utf8')) as {
   tags?: Array<{ name: string }>;
+  components?: {
+    responses?: Record<string, { headers?: Record<string, unknown>; content?: Record<string, { schema?: unknown }> }>;
+  };
   paths: Record<string, Record<string, unknown>>;
 };
 
@@ -150,5 +153,30 @@ describe('outage responses', () => {
       }
     }
     expect(missing, `undocumented outage statuses: ${missing.join(', ')}`).toEqual([]);
+  });
+});
+
+describe('rate limit responses', () => {
+  const REF = '#/components/responses/RateLimited';
+  // The proxy limits every /api route except these, which limit themselves where they need to (src/proxy.ts).
+  const ownLimit = /^\/api\/(mcp|insights|ai|cron)(\/|$)/;
+
+  it('documents 429 on every operation the proxy limits', () => {
+    const missing = Object.entries(spec.paths)
+      .filter(([p]) => !ownLimit.test(p))
+      .flatMap(([p, ops]) =>
+        Object.entries(ops)
+          .filter(([, op]) => !(op as SpecOperation).responses['429'])
+          .map(([m]) => `${m.toUpperCase()} ${p}`)
+      );
+    expect(missing, `operations without a 429: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('describes the retry headers and body once, in components', () => {
+    const limited = spec.components?.responses?.RateLimited;
+    expect(Object.keys(limited?.headers ?? {})).toEqual(['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset']);
+    expect(limited?.content?.['application/json']?.schema).toEqual({ $ref: '#/components/schemas/Envelope' });
+    expect((spec.paths['/api/news'].get as SpecOperation).responses['429']).toEqual({ $ref: REF });
+    expect((spec.paths['/api/mcp'].post as SpecOperation).responses['429']).toEqual({ $ref: REF });
   });
 });

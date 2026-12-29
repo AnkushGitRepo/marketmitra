@@ -101,6 +101,49 @@
           }
         }
       }
+    },
+    "responses": {
+      "RateLimited": {
+        "description": "Rate limit exceeded. The hosted site limits requests per user, access token or IP address; a self-hosted install does not. Try again after Retry-After seconds.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before the next request.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Limit": {
+            "description": "Requests allowed per window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Remaining": {
+            "description": "Requests left in the window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Reset": {
+            "description": "Seconds until the window resets.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            },
+            "example": {
+              "success": false,
+              "data": null,
+              "error": "Rate limit exceeded. Slow down and try again shortly."
+            }
+          }
+        }
+      }
     }
   },
   "paths": {
@@ -152,6 +195,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -191,6 +237,9 @@
           },
           "503": {
             "description": "The data service could not be reached."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -233,6 +282,9 @@
           },
           "404": {
             "description": "{ symbol, found: false, message } — not a symbol the fundamentals service recognises, or every source came up short."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -303,6 +355,9 @@
           },
           "502": {
             "description": "The data service did not answer. This does not mean there is no data; try again."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -576,6 +631,9 @@
           },
           "502": {
             "description": "The data service did not answer. This does not mean there is no data; try again."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -780,6 +838,9 @@
           },
           "400": {
             "description": "Invalid filter parameter."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -814,6 +875,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -877,6 +941,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -978,6 +1045,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1013,6 +1083,9 @@
           },
           "422": {
             "description": "Invalid reason or sale price."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "requestBody": {
@@ -1070,6 +1143,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1145,6 +1221,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1205,6 +1284,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1237,6 +1319,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1261,6 +1346,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1307,6 +1395,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1357,6 +1448,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1389,6 +1483,9 @@
           },
           "404": {
             "description": "Not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1465,6 +1562,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1489,6 +1589,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1532,6 +1635,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1554,6 +1660,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1623,6 +1732,9 @@
           },
           "503": {
             "description": "SETTINGS_ENC_KEY not configured."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -1642,6 +1754,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -1693,7 +1808,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The model or the data it needs could not be loaded."
@@ -1740,7 +1855,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The AI provider did not return a brief; `error` says why."
@@ -1795,7 +1910,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The brief could not be generated."
@@ -1881,7 +1996,7 @@
             "description": "Invalid subject."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "Generation failed."
@@ -1950,7 +2065,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The company's data could not be loaded."
@@ -2021,7 +2136,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The company's data could not be loaded."
@@ -2065,7 +2180,7 @@
             "description": "The portfolio has no holdings."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "The holdings could not be read."
@@ -2142,7 +2257,7 @@
             "description": "Not two to four different companies."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "The market data service is not answering."
@@ -2218,6 +2333,9 @@
           },
           "503": {
             "description": "The market data service is not answering."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -2289,7 +2407,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The AI request failed."
@@ -2349,7 +2467,7 @@
             "description": "A JSON-RPC result (as an SSE `message` event or JSON, per the client's Accept header)."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -2512,7 +2630,7 @@
             "description": "unreadable or no_holdings_found."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -2594,7 +2712,7 @@
             "description": "Invalid request."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -2655,6 +2773,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -2702,6 +2823,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "description": "The name `Holdings` (any casing) is reserved for the list derived from the portfolio and returns 422."
@@ -2759,6 +2883,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "description": "The name `Holdings` (any casing) is reserved for the list derived from the portfolio and returns 422."
@@ -2792,6 +2919,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -2884,6 +3014,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -2958,6 +3091,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3046,6 +3182,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -3165,6 +3304,9 @@
           },
           "503": {
             "description": "No SETTINGS_ENC_KEY configured on this deployment."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3218,6 +3360,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3255,6 +3400,9 @@
           },
           "503": {
             "description": "The setting could not be read or saved. Try again."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -3308,6 +3456,9 @@
           },
           "422": {
             "description": "Invalid request body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3323,6 +3474,9 @@
         "responses": {
           "200": {
             "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, version } }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3391,6 +3545,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3458,6 +3615,9 @@
         "responses": {
           "200": {
             "description": "{ sectors: string[], industries: string[], sector_counts: {name: n}, industry_counts: {name: n} }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3707,6 +3867,9 @@
           },
           "502": {
             "description": "The data service did not answer. This does not mean there is no data; try again. No partial file is sent."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -3962,6 +4125,9 @@
           },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4200,6 +4366,9 @@
           },
           "503": {
             "description": "The mutual fund data service did not answer."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4215,6 +4384,9 @@
         "responses": {
           "200": {
             "description": "{ categories: string[], sub_categories: { [category]: string[] }, fund_houses: string[], nav_as_of: string | null }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4252,6 +4424,9 @@
           },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4305,6 +4480,9 @@
           },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4339,6 +4517,9 @@
           },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4383,6 +4564,9 @@
           },
           "503": {
             "description": "The data service did not answer."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4418,6 +4602,9 @@
           },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4443,6 +4630,9 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -4466,6 +4656,9 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4500,6 +4693,9 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -4535,6 +4731,9 @@
           },
           "422": {
             "description": "Invalid policy; `issues` lists each problem."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4569,6 +4768,9 @@
           },
           "422": {
             "description": "Invalid query."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4614,6 +4816,9 @@
           },
           "502": {
             "description": "Fundamentals unavailable."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4655,6 +4860,9 @@
           },
           "422": {
             "description": "Invalid symbol."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -4725,6 +4933,9 @@
           },
           "502": {
             "description": "Upstream failure."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4753,6 +4964,9 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -4810,6 +5024,9 @@
           },
           "422": {
             "description": "Invalid request."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4880,6 +5097,9 @@
           },
           "422": {
             "description": "Invalid request."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4908,6 +5128,9 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -4987,6 +5210,9 @@
           },
           "502": {
             "description": "Price history unavailable."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5019,6 +5245,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5060,6 +5289,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5083,6 +5315,9 @@
           },
           "500": {
             "description": "Failed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5118,6 +5353,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5172,6 +5410,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5205,6 +5446,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5332,7 +5576,7 @@
             "description": "Invalid message, a missing/foreign attachment, or attachment_unsupported (e.g. audio on a Claude key)."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The AI request failed."
@@ -5395,7 +5639,7 @@
             "description": "Invalid request or empty file."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5437,6 +5681,9 @@
           },
           "416": {
             "description": "Range not satisfiable."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5470,6 +5717,9 @@
           },
           "404": {
             "description": "Not found, not owned, or already attached."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5492,6 +5742,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5650,6 +5903,9 @@
           },
           "422": {
             "description": "Invalid preferences."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5722,7 +5978,7 @@
             "description": "invalid_ticker or invalid_period."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "price_history_unavailable."
@@ -5793,6 +6049,9 @@
           },
           "503": {
             "description": "Bearer call while CRON_SECRET is not configured."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5815,6 +6074,9 @@
           },
           "401": {
             "description": "Not signed in."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -5898,6 +6160,9 @@
           },
           "500": {
             "description": "Deletion could not be completed; a retry is queued automatically."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -5948,6 +6213,9 @@
           },
           "403": {
             "description": "Not an admin."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6016,6 +6284,9 @@
         "responses": {
           "200": {
             "description": "{ success, data: { breadth, sectors, asOf } }. Fields are null / empty when the data source is down."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6031,6 +6302,9 @@
         "responses": {
           "200": {
             "description": "{ success, data: { metals[{ id, label, unit, priceInr, changePct, week52HighInr, week52LowInr, estimate, note }], goldSilverRatio, etfs[{ symbol, name, metal, price, changePct, week52High, week52Low }], assumptions{ usdInr, importDutyPct, dutyEffectiveFrom, dutyCheckedOn, dutyStale, gstPct }, asOf } }. A figure is null when its source is down."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6074,7 +6348,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "Market data unavailable."
@@ -6124,7 +6398,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "No headlines available."
@@ -6230,6 +6504,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6297,6 +6574,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6396,6 +6676,9 @@
           },
           "422": {
             "description": "Too short or long, or looks like identity, bank or login details."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6428,6 +6711,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6539,6 +6825,9 @@
           },
           "422": {
             "description": "Too short or long, or looks like identity, bank or login details."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6583,6 +6872,9 @@
           },
           "404": {
             "description": "Memory not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6605,6 +6897,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6634,6 +6929,9 @@
           },
           "422": {
             "description": "Validation or safety rejection."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6653,6 +6951,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6690,6 +6991,9 @@
           },
           "422": {
             "description": "Validation or safety rejection."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6722,6 +7026,9 @@
           },
           "404": {
             "description": "Rule not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6744,6 +7051,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -6788,6 +7098,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6818,7 +7131,7 @@
             "description": "no_ai_key: nothing stored to test."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6834,6 +7147,9 @@
         "responses": {
           "200": {
             "description": "{ success, data: { stars, contributors, licence, latestRelease } }. Each field is a number or string, or null."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6849,6 +7165,9 @@
         "responses": {
           "200": {
             "description": "{ success, data: { version, commit } }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6906,6 +7225,9 @@
           },
           "404": {
             "description": "Requested version not found in CHANGELOG.md."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -6966,6 +7288,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true
@@ -7014,6 +7339,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -7072,6 +7400,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -7106,6 +7437,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -7200,6 +7534,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true
@@ -7275,6 +7612,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -7370,6 +7710,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -7438,6 +7781,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -7473,6 +7819,9 @@
           },
           "404": {
             "description": "Not found / not yours / already revoked."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -7524,7 +7873,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The model or the data it needs could not be loaded."
@@ -7587,7 +7936,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The model call failed or its answer could not be read."
@@ -7676,6 +8025,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -7725,7 +8077,7 @@
             "description": "Analyst limit reached."
           },
           "429": {
-            "description": "Rate limit exceeded."
+            "$ref": "#/components/responses/RateLimited"
           },
           "422": {
             "description": "Invalid body."
@@ -7764,6 +8116,9 @@
           },
           "404": {
             "description": "No analyst for this stock."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -7907,6 +8262,9 @@
           },
           "500": {
             "description": "A memory edit could not be saved."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -7939,6 +8297,9 @@
           },
           "404": {
             "description": "No analyst for this stock."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -8005,6 +8366,9 @@
           },
           "502": {
             "description": "The build failed; error carries the reason"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8093,6 +8457,9 @@
           },
           "502": {
             "description": "The AI request failed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8140,6 +8507,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -8184,6 +8554,9 @@
           },
           "422": {
             "description": "Invalid request"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8206,6 +8579,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8267,6 +8643,9 @@
           },
           "500": {
             "description": "Could not load the portfolio."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8334,6 +8713,9 @@
           },
           "500": {
             "description": "Could not run the check."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8395,7 +8777,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "Not enough price history, or the model reply was unusable."
@@ -8512,6 +8894,9 @@
           },
           "502": {
             "description": "candles_unavailable (retryable)."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8545,6 +8930,9 @@
           },
           "502": {
             "description": "quote_unavailable (retryable)."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8664,6 +9052,9 @@
           },
           "500": {
             "description": "Could not save."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8701,7 +9092,7 @@
             "description": "Not found / not owned."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8738,7 +9129,7 @@
             "description": "Not found / not owned."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -8777,7 +9168,7 @@
             "description": "Invalid feedback payload."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -8846,7 +9237,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9132,6 +9523,9 @@
           },
           "422": {
             "description": "bookedShort or bookedLong is not a number."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -9177,6 +9571,9 @@
           },
           "422": {
             "description": "A figure is missing or not a number."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9240,6 +9637,9 @@
           },
           "422": {
             "description": "Not a real, past date."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9288,6 +9688,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -9361,6 +9764,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9438,6 +9844,9 @@
           },
           "422": {
             "description": "Invalid input, or neither label nor amount sent."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -9470,6 +9879,9 @@
           },
           "404": {
             "description": "No such entry."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9495,6 +9907,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -9622,6 +10037,9 @@
           },
           "422": {
             "description": "Invalid input (weight must be above zero; purity applies to gold only)."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9742,6 +10160,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -9774,6 +10195,9 @@
           },
           "404": {
             "description": "Not found or not yours."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -9923,6 +10347,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -9955,6 +10382,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10130,6 +10560,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -10163,6 +10596,9 @@
           },
           "404": {
             "description": "No such entry."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10260,6 +10696,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -10439,6 +10878,9 @@
           },
           "404": {
             "description": "No such fund."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10488,6 +10930,9 @@
           },
           "404": {
             "description": "No entry for that symbol."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10518,7 +10963,7 @@
             "description": "invalid_ticker."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
@@ -10547,6 +10992,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -10620,7 +11068,7 @@
             "description": "Invalid input."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "SETTINGS_ENC_KEY not configured."
@@ -10667,6 +11115,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10750,6 +11201,9 @@
           },
           "503": {
             "description": "This deployment has no SETTINGS_ENC_KEY set, so keys cannot be stored."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -10782,6 +11236,9 @@
           },
           "404": {
             "description": "Key not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10825,7 +11282,7 @@
             "description": "The saved key can no longer be decrypted; enter it again."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10848,6 +11305,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10938,6 +11398,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -10961,6 +11424,9 @@
           },
           "422": {
             "description": "Invalid SKILL.md or safety check failed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -10999,6 +11465,9 @@
           },
           "422": {
             "description": "Invalid input or safety check failed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -11031,6 +11500,9 @@
           },
           "404": {
             "description": "Skill not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11065,6 +11537,9 @@
           },
           "404": {
             "description": "No prior version available."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11089,6 +11564,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -11194,6 +11672,9 @@
           },
           "422": {
             "description": "Invalid name or legs."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11228,6 +11709,9 @@
           },
           "404": {
             "description": "No such scenario."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11326,6 +11810,9 @@
           },
           "422": {
             "description": "Missing or invalid legs."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11405,6 +11892,9 @@
           },
           "422": {
             "description": "Invalid lots, or they do not add up to the holding."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11428,6 +11918,9 @@
           },
           "503": {
             "description": "Figures or controls unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "security": [
@@ -11457,6 +11950,9 @@
           },
           "503": {
             "description": "Figures or controls unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "security": [
@@ -11492,6 +11988,9 @@
           },
           "503": {
             "description": "Figures or controls unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "security": [
@@ -11511,6 +12010,9 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "security": []
@@ -11534,6 +12036,9 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
@@ -11589,6 +12094,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11621,6 +12129,9 @@
           },
           "500": {
             "description": "Could not save; try again."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11743,6 +12254,9 @@
           },
           "503": {
             "description": "Email sending is not configured."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
@@ -11873,6 +12387,9 @@
           },
           "503": {
             "description": "Figures unavailable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "security": [

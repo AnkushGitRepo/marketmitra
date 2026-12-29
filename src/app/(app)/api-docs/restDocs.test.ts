@@ -6,6 +6,8 @@ import {
   DOC_HOST,
   exampleUrl,
   jsSample,
+  listEndpoints,
+  type OpenApiSpec,
   pySample,
   resolveHost,
   type Operation,
@@ -125,5 +127,16 @@ describe('sendWarningFor (#726)', () => {
     expect(sendWarningFor('get', '/api/holdings')).toBeNull();
     expect(sendWarningFor('get', '/api/insights/stock')).toBeNull();
     expect(sendWarningFor('post', '/api/holdings')).toBeNull();
+  });
+});
+
+describe('shared response components', () => {
+  it('shows the component a $ref response points at', () => {
+    const spec = {
+      info: { title: 't', version: '1' },
+      paths: { '/api/x': { get: { responses: { '429': { $ref: '#/components/responses/RateLimited' } } } } },
+      components: { responses: { RateLimited: { description: 'Rate limited.' } } },
+    } as unknown as OpenApiSpec;
+    expect(listEndpoints(spec)[0].op.responses).toEqual({ '429': { description: 'Rate limited.' } });
   });
 });
