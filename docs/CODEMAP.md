@@ -77,7 +77,7 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 | Portfolio sub-pages | `(app)/portfolio/tax`, `(app)/portfolio/cash` | `tax`, `cash`, `holdings/[id]/purchase-date` | `components/portfolio/TaxHub`, `CashHub`; `components/appshell/AccountMenu` (the profile menu); `components/stock/ThesisCard` (stock page, My journal tab); `lib/tax/ledger.ts` |
 | Value chart | `(app)/dashboard`, `(app)/portfolio` | none | `components/dashboard-charts/LineChart` (interactive SVG), `lib/dashboard/chartGeometry.ts` (pure geometry, stats, ticks) |
 | `cash` | cash and liquid funds (`lib/cash/`; the what-if maths is `lib/portfolio/rebalance.ts`) |
-| `journal` | decision and trade journal (`lib/tradeJournal/`: snapshot on every holding change via `lib/holdings.ts`, pure view helpers) |
+| `journal` | decision and trade journal (`lib/tradeJournal/`: snapshot on every holding change via `lib/holdingCommands.ts`, pure view helpers) |
 | `conviction` | conviction board entries (`lib/conviction/`: pure board logic, store, target-price alert sync) |
 | `notes`, `notifications`, `watchlists`, `wishlists` | user data (each has `[id]` / `symbols` children) |
 | `portfolio-import/*` | extract + confirm file import (parsing in `lib/portfolio-import/extractStructured.ts` + `normalize.ts`) |
@@ -93,7 +93,7 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 Top-level files: `mongodb.ts` (lazy Mongo client) · `deployment-mode.ts` (`isHosted()` gate,
 ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hosted) · `routes.ts`
 (page list + legacy redirects) · `rateLimit.ts` (Upstash, no-op without credentials) ·
-`crypto.ts` (secret encryption) · `holdings.ts` · `insights.ts` · `userSettings.ts` · `version.ts`.
+`crypto.ts` (secret encryption) · `holdings.ts` (store) · `holdingCommands.ts` (every holding change and its side effects) · `insights.ts` · `userSettings.ts` · `version.ts`.
 
 | Folder | What lives there |
 | --- | --- |
@@ -175,7 +175,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | --- | --- | --- | --- | --- |
 | Dashboard home | `(app)/dashboard` | `markets/overview`, `news`, `screener/sip` | `lib/dashboard` (`stockSip.ts`), `lib/markets` | `components/dashboard-charts` (`HistoricalStockSipCard`), `appshell` |
 | First-run onboarding | `onboarding`, `onboarding/demo` (outside `(app)/`) | `onboarding` | `lib/onboarding` (`profiles`, `gate`, `state`, `holdingInput`, `holdingsSummary`, `demoPortfolio`) | `components/onboarding` |
-| Portfolio + import | `(app)/portfolio` | `holdings`, `portfolio-import/*` | `lib/holdings.ts`, `lib/portfolio*` | `components/portfolio` |
+| Portfolio + import | `(app)/portfolio` | `holdings`, `portfolio-import/*` | `lib/holdings.ts`, `lib/holdingCommands.ts`, `lib/portfolio*` | `components/portfolio` |
 | Stock page / brief | `(app)/stock/[ticker]` | `stock/[ticker]`, `stock/[ticker]/sip-history`, `insights/stock-brief` | `lib/stock` (`sip.ts`, `sipChart.ts`, `sipHistory.ts`), `lib/ai/stockBrief.ts`, `lib/chart/aiOverlay.ts`, `lib/chart/overlayRuns*.ts`, `lib/chart/timeframes.ts`, `lib/dashboard/yahooCandles.ts` | `components/stock` (`StockChartPanel`, `StockSipSimulator`), `pro-chart` |
 | Screener | `(app)/screener` | `screener/*` (`screener/sip`); data service `screener/sip`, cron `refresh-screener-quotes`, `refresh-stock-sips` | `lib/screener` (`sipSchema.ts`) | `components/screener` (`ScreenerModeTabs`, `ScreenerTabsShell`, `ScreenerSipView`) |
 | Mutual funds | `(app)/funds`, `(app)/funds/[code]` | `funds/*`; data service `funds`; job `refresh-funds` | `lib/funds` | `components/funds` |
