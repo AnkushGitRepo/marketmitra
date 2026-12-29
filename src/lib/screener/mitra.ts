@@ -100,21 +100,20 @@ export async function screenForModel(
   filters: ScreenerFilters,
   limit: number = MODEL_RESULT_LIMIT,
 ): Promise<ScreenForModel> {
-  const { limit: _limit, offset: _offset, ...applied } = filters;
-  void _limit;
-  void _offset;
+  const { limit: asked, offset = 0, ...applied } = filters;
   const inverted = invertedRangeMessage(applied);
   if (inverted) {
     return { count: 0, results: [], truncated: false, appliedFilters: applied, invalid: true, hint: `${inverted}. Fix the bounds and try again.` };
   }
   const [page, stats] = await Promise.all([
-    runScreenerPage({ ...applied, limit, offset: 0 }),
+    // A caller may ask for fewer rows than the cap, never more.
+    runScreenerPage({ ...applied, limit: Math.min(asked ?? limit, limit), offset }),
     usesFundamentals(applied) ? getScreenerStats(applied.board ?? 'mainboard') : Promise.resolve(null),
   ]);
   const out: ScreenForModel = {
     count: page.total,
     results: page.rows.map(compact),
-    truncated: page.total > page.rows.length,
+    truncated: page.total > offset + page.rows.length,
     appliedFilters: applied,
   };
   if (page.unavailable) {
