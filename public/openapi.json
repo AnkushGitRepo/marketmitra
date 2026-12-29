@@ -3,7 +3,7 @@
   "info": {
     "title": "MarketMitra API",
     "version": "0.7.0",
-    "description": "Public + session-scoped HTTP API for the MarketMitra dashboard. For automated / agent access to public market data, prefer the MCP server at /api/mcp (see /llms.txt and docs/api-surface.md). Session-scoped endpoints authenticate via the Clerk session cookie in hosted mode; in self-host mode they resolve to a single local user with no login."
+    "description": "Public + session-scoped HTTP API for the MarketMitra dashboard. For automated / agent access to public market data, prefer the MCP server at /api/mcp (see /llms.txt and docs/api-surface.md). Session-scoped endpoints authenticate via the Clerk session cookie in hosted mode (a listed set of reads also accepts a read-only personal access token, see the bearerAuth scheme); in self-host mode they resolve to a single local user with no login."
   },
   "servers": [
     {
@@ -2460,7 +2460,7 @@
           "Market data"
         ],
         "summary": "MCP server (JSON-RPC over Streamable HTTP)",
-        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools: search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier).",
+        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools (all read-only): search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices, run_screener, get_screener_options, validate_ipo_metrics. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier).",
         "security": [],
         "requestBody": {
           "required": true,

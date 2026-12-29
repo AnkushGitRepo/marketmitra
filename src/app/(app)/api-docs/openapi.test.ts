@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { toolNames } from '@/lib/mcp/tools';
 import { isPatReadRoute } from '@/lib/tokens/patPolicy';
 
 interface SpecOperation {
@@ -195,5 +196,22 @@ describe('route handlers ↔ openapi.json', () => {
       return METHODS.filter((M) => exportsMethod(src, M) && !spec.paths[p]?.[M.toLowerCase()]).map((M) => `${M} ${p}`);
     });
     expect(missing, `undocumented methods: ${missing.join(', ')}`).toEqual([]);
+  });
+});
+
+describe('agent discovery text', () => {
+  const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
+  const described = (spec.paths['/api/mcp'].post as { description: string }).description;
+
+  it.each([
+    ['the spec description of POST /api/mcp', described],
+    ['public/llms.txt', read('public/llms.txt')],
+    ['docs/api-surface.md', read('docs/api-surface.md')],
+  ])('%s names every MCP tool', (_, text) => {
+    expect(toolNames.filter((name) => !new RegExp(`\\b${name}\\b`).test(text))).toEqual([]);
+  });
+
+  it('tells a reader of the spec that access tokens exist', () => {
+    expect((spec as { info?: { description?: string } }).info?.description).toContain('personal access token');
   });
 });
