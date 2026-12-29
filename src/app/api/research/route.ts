@@ -18,9 +18,10 @@ import {
   getRatios,
   getShareholding,
   getPeers,
-  searchSymbols,
 } from '@/lib/dashboard/fundamentalsApi';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { resolveSymbol } from '@/lib/research/resolveSymbol';
+import { answerOutages, HoldingsUnavailableError, strictLookups } from '@/lib/research/outage';
 import { summariseRatios } from '@/lib/research/ratioSummary';
 import { themeFacts } from '@/lib/research/themeFacts';
 import type { ResearchBlock } from '@/lib/research/blocks';
@@ -31,7 +32,7 @@ import { comparisonBlocks } from '@/lib/research/comparisonBlocks';
 import { portfolioBlocks } from '@/lib/research/portfolioBlocks';
 import { parseThesis, salvageSummary, thesisBlock } from '@/lib/research/thesis';
 import { suggestNote } from '@/lib/research/saveNote';
-import { getEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
+import { loadEnrichedHoldings, type EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -135,7 +136,8 @@ interface Assembled {
 
 async function assemble(
   subject: ResearchSubject,
-  userId: string
+  userId: string,
+  holdings: readonly EnrichedHolding[]
 ): Promise<Assembled> {
   switch (subject.type) {
     case 'company': {
@@ -161,11 +163,13 @@ async function assemble(
         docTypes: ['news', 'filing', 'note'],
         limit: 12,
       });
-      const theme = await themeFacts(subject.text).catch(() => ({ factBlocks: [], blocks: [] }));
+      const theme = await themeFacts(subject.text).catch((err: unknown) => {
+        if (err instanceof DataServiceUnavailableError) throw err;
+        return { factBlocks: [], blocks: [] };
+      });
       return { factBlocks: theme.factBlocks, grounding, reportBlocks: theme.blocks };
     }
     case 'portfolio': {
-      const holdings = await getEnrichedHoldings(userId).catch(() => []);
       const ratioLines = await Promise.all(
         holdings.slice(0, MAX_RATIO_HOLDINGS).map((h) => getRatios(h.symbol).then(summariseRatios, () => ''))
       );
@@ -220,7 +224,7 @@ type Subject = z.infer<typeof bodySchema>['subject'];
 async function resolveSubject(subject: Subject): Promise<{ subject: Subject } | { missing: string[] }> {
   if (subject.type !== 'company' && subject.type !== 'comparison') return { subject };
   const typed = subject.type === 'company' ? [subject.symbol] : subject.symbols;
-  const resolved = await Promise.all(typed.map((t) => resolveSymbol(t, { getCompany, searchSymbols })));
+  const resolved = await Promise.all(typed.map((t) => resolveSymbol(t, strictLookups)));
   const missing = typed.filter((_, i) => resolved[i] === null);
   if (missing.length > 0) return { missing };
   const symbols = resolved.map((r) => r!.symbol);
@@ -256,14 +260,17 @@ async function handlePOST(request: Request) {
     );
   }
   const subject = resolution.subject;
+  let holdings: readonly EnrichedHolding[] = [];
   if (subject.type === 'portfolio') {
-    const holdings = await getEnrichedHoldings(userId).catch(() => []);
+    const loaded = await loadEnrichedHoldings(userId);
+    if (!loaded) throw new HoldingsUnavailableError();
+    holdings = loaded;
     if (holdings.length === 0) {
       return NextResponse.json({ success: false, error: 'No holdings to research yet.' }, { status: 400 });
     }
   }
 
-  const { factBlocks, grounding, names, reportBlocks } = await assemble(subject, userId);
+  const { factBlocks, grounding, names, reportBlocks } = await assemble(subject, userId, holdings);
   const promptSubject: ResearchSubject =
     subject.type === 'company'
       ? { type: 'company', symbol: subject.symbol, name: names?.[subject.symbol] }
@@ -304,4 +311,4 @@ async function handlePOST(request: Request) {
   });
 }
 
-export const POST = withRateLimit(handlePOST, 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'ai');

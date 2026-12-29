@@ -28,10 +28,13 @@ vi.mock('@/lib/dashboard/fundamentalsApi', () => ({
   getPrices: h.getPrices,
   getPeers: h.getPeers,
   searchSymbols: h.searchSymbols,
+  getCompanyStrict: h.getCompany,
+  searchSymbolsStrict: h.searchSymbols,
 }));
 vi.mock('@/lib/research/themeFacts', () => ({ themeFacts: h.themeFacts }));
-vi.mock('@/lib/dashboard/enrichedHoldings', () => ({ getEnrichedHoldings: h.getEnrichedHoldings }));
+vi.mock('@/lib/dashboard/enrichedHoldings', () => ({ loadEnrichedHoldings: h.getEnrichedHoldings }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { POST } from './route';
 
 const call = (body: unknown) =>
@@ -140,6 +143,26 @@ describe('POST /api/research', () => {
     const { abortSignal } = h.generateInsightText.mock.calls[0][3] as { abortSignal: AbortSignal };
     reader.abort();
     expect(abortSignal.aborted).toBe(true);
+  });
+
+  it('503s, not 404, when the data service cannot be asked about a company (#744)', async () => {
+    h.getCompany.mockRejectedValue(new DataServiceUnavailableError('/companies/TCS'));
+    const res = await call({ subject: { type: 'company', symbol: 'TCS' } });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/not answering/);
+    expect(h.generateInsightText).not.toHaveBeenCalled();
+  });
+
+  it('503s, not "no holdings", when the holdings cannot be read (#744)', async () => {
+    h.getEnrichedHoldings.mockResolvedValue(null);
+    const res = await call({ subject: { type: 'portfolio' } });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/holdings/);
+  });
+
+  it('503s a theme brief when the sector figures cannot be read (#744)', async () => {
+    h.themeFacts.mockRejectedValue(new DataServiceUnavailableError('/screener'));
+    expect((await call({ subject: { type: 'theme', text: 'PSU banks' } })).status).toBe(503);
   });
 
   it('fans out a comparison over each symbol', async () => {

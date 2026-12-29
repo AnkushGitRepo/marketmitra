@@ -15,11 +15,13 @@ vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: h.getUserAiConfig }))
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({
   getCompany: h.getCompany, searchSymbols: h.searchSymbols, getRatios: vi.fn(), getFinancials: vi.fn(), getShareholding: vi.fn(),
   getPeers: vi.fn(), getPrices: vi.fn(), getAnnouncements: vi.fn(), getInsights: vi.fn(),
+  getCompanyStrict: h.getCompany, searchSymbolsStrict: h.searchSymbols,
 }));
 vi.mock('@/lib/research/report/gather', () => ({ gatherReportInputs: h.gatherReportInputs }));
 vi.mock('@/lib/research/report/liveDeps', () => ({ liveRunDeps: h.liveRunDeps }));
 vi.mock('@/lib/research/report/run', () => ({ runReport: h.runReport }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { POST } from './route';
 
 const call = (body: unknown) => POST(new Request('http://localhost/api/research/report', { method: 'POST', body: JSON.stringify(body) }));
@@ -55,6 +57,13 @@ describe('POST /api/research/report', () => {
     const res = await call({ symbol: 'NOTACO' });
     expect(res.status).toBe(404);
     expect((await res.json()).error).toContain('"NOTACO"');
+    expect(h.runReport).not.toHaveBeenCalled();
+  });
+
+  it('503s, not 404, when the data service cannot be asked (#744)', async () => {
+    h.getCompany.mockRejectedValueOnce(new DataServiceUnavailableError('/companies/BHARTIARTL'));
+    const res = await call({ symbol: 'airtel' });
+    expect(res.status).toBe(503);
     expect(h.runReport).not.toHaveBeenCalled();
   });
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
+import { answerOutages } from '@/lib/research/outage';
 import { gatherPortfolioInputs } from '@/lib/research/portfolio/gather';
 import { livePortfolioDeps, livePortfolioGetters } from '@/lib/research/portfolio/liveDeps';
 import { runPortfolioReport } from '@/lib/research/portfolio/run';
@@ -28,4 +29,4 @@ async function handlePOST(request: Request): Promise<Response> {
   return ndjsonResponse(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
-export const POST = withRateLimit(handlePOST, 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'ai');
