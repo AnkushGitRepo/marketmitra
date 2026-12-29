@@ -36,7 +36,11 @@ export const MAX_CRITERIA = 4;
 const MIN_PROPOSED = 2;
 
 export const isMetric = (m: unknown): m is CriterionMetric => typeof m === 'string' && m in METRICS;
-export const readMetric = (s: StockSignals, m: CriterionMetric): number | null => METRICS[m].read(s);
+/** The metric's figure today; NaN, infinity or a missing field count as not readable. */
+export const readMetric = (s: StockSignals, m: CriterionMetric): number | null => {
+  const value = METRICS[m].read(s);
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
 
 const round = (n: number, digits: number): number => Number(n.toFixed(digits));
 
@@ -61,7 +65,7 @@ export function describeCriterion(c: Pick<ThesisCriterion, 'metric' | 'op' | 'th
 
 function make(metric: CriterionMetric, threshold: number, signals: StockSignals, source: ThesisCriterion['source'], why: string): ThesisCriterion | null {
   const d = METRICS[metric];
-  const baseline = d.read(signals);
+  const baseline = readMetric(signals, metric);
   // A metric we cannot read cannot be checked later; one already past its threshold would be a breach on day one, not a trigger.
   if (baseline === null || isPast(d.op, baseline, threshold)) return null;
   return { id: metric, metric, op: d.op, threshold: round(threshold, 2), baseline: round(baseline, 2), why, source, enabled: true, breached: false };
@@ -69,9 +73,9 @@ function make(metric: CriterionMetric, threshold: number, signals: StockSignals,
 
 /** Deterministic proposals from today's figures: a margin of safety before a condition counts as a break. */
 export function defaultCriteria(s: StockSignals): ThesisCriterion[] {
-  const roce = s.quality.roce;
-  const roe = s.quality.roe;
-  const de = METRICS.debtToEquity.read(s);
+  const roce = readMetric(s, 'roce');
+  const roe = readMetric(s, 'roe');
+  const de = readMetric(s, 'debtToEquity');
   const proposals: Array<ThesisCriterion | null> = [
     roce !== null && roce > 0 ? make('roce', Math.max(1, round(roce * 0.7, 1)), s, 'default', '') : null,
     // Banks and insurers have no ROCE; ROE is their measure of capital efficiency.
@@ -94,7 +98,8 @@ export function validateProposed(raw: unknown, s: StockSignals): ThesisCriterion
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const o = item as Record<string, unknown>;
-    const threshold = typeof o.threshold === 'number' ? o.threshold : typeof o.threshold === 'string' ? Number(o.threshold) : NaN;
+    // Number('') is 0, so a blank string is rejected before converting.
+    const threshold = typeof o.threshold === 'number' ? o.threshold : typeof o.threshold === 'string' && o.threshold.trim() ? Number(o.threshold) : NaN;
     if (!isMetric(o.metric) || out.has(o.metric) || !Number.isFinite(threshold)) continue;
     const d = METRICS[o.metric];
     if (threshold < d.min || threshold > d.max) continue;
@@ -125,7 +130,7 @@ export function evaluateCriteria(criteria: readonly ThesisCriterion[], s: StockS
   const breaches: Breach[] = [];
   const next = criteria.map((c) => {
     if (!c.enabled) return c;
-    const value = METRICS[c.metric].read(s);
+    const value = readMetric(s, c.metric);
     if (value === null) return c;
     const past = isPast(c.op, value, c.threshold);
     if (past && !c.breached) {
