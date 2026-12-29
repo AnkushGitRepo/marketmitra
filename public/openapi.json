@@ -3298,10 +3298,10 @@
         ],
         "security": [],
         "summary": "Live system health snapshot and 30-day history",
-        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time, records sanitized daily check snapshots in systemUptimeDays (30-day TTL), and returns sanitized latest cron runs ({ id, ts, level, source, durationMs? }, without raw message/meta) plus 30-day component/cron history arrays. Backs the public /status page and admin /system page.",
+        "description": "Public. Checks MongoDB, the fundamentals API, the MCP tool registry, the Upstash rate limiter, and Clerk auth configuration in real time (it records nothing; only the scheduled probe writes history), and returns sanitized latest cron runs ({ id, ts, level, source, durationMs? }, without raw message/meta) plus 30-day component/cron history arrays. availability.history and availability.jobs are false when the stored data could not be read, so an empty array then means unknown. Backs the public /status page and admin /system page.",
         "responses": {
           "200": {
-            "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, version } }"
+            "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, availability: { history, jobs }, version } }"
           }
         }
       }
@@ -3312,7 +3312,7 @@
           "System"
         ],
         "summary": "List recent system event-log entries",
-        "description": "Session-scoped (signed-in users only). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (status-check, evaluate-alerts, index-corpus).",
+        "description": "Operator session only (ADMIN_USER_IDS on hosted; access tokens are refused). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (status-check, evaluate-alerts, index-corpus).",
         "security": [
           {
             "cookieAuth": []
@@ -3370,6 +3370,12 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "403": {
+            "description": "Not an admin."
+          },
+          "503": {
+            "description": "The event log could not be read."
           }
         }
       }

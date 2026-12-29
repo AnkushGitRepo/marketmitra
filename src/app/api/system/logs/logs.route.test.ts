@@ -53,4 +53,15 @@ describe('GET /api/system/logs', () => {
     const body = await res.json();
     expect(body).toEqual({ success: true, data: [{ id: 'e1', message: 'ran' }] });
   });
+
+  it('answers 503 in the envelope when the log cannot be read, without the driver message', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    listEvents.mockRejectedValue(new Error('getaddrinfo ENOTFOUND db.internal'));
+    const res = await GET(new Request('http://localhost/api/system/logs'));
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(JSON.stringify(body)).not.toContain('db.internal');
+    spy.mockRestore();
+  });
 });

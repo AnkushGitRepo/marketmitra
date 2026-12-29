@@ -64,6 +64,12 @@
   text-decoration: underline;
 }
 
+.errorNote {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-danger-text);
+}
+
 .refreshBtn {
   flex-shrink: 0;
   font-family: var(--font-sans);

@@ -9,6 +9,8 @@ import styles from './page.module.css';
 interface Props {
   initialStatus: SystemStatus;
   initialEvents: SystemEvent[];
+  /** The first read of the event log failed, so an empty table means unknown. */
+  initialLogsUnavailable: boolean;
   /** Operator-only; false hides the event log (the API refuses it too). */
   canViewLogs: boolean;
 }
@@ -39,9 +41,13 @@ function formatTs(iso: string | Date): string {
 
 const LEVELS: Array<EventLevel | 'all'> = ['all', 'info', 'warn', 'error'];
 
-export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: Props) {
+const LOG_ERROR = 'Could not read the event log. Try again.';
+
+export function SystemPageClient({ initialStatus, initialEvents, initialLogsUnavailable, canViewLogs }: Props) {
   const [status, setStatus] = useState(initialStatus);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [logError, setLogError] = useState<string | null>(initialLogsUnavailable ? LOG_ERROR : null);
 
   const [events, setEvents] = useState(initialEvents);
   const [level, setLevel] = useState<EventLevel | 'all'>('all');
@@ -50,12 +56,14 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
 
   const refreshStatus = async () => {
     setRefreshing(true);
+    setRefreshError(null);
     try {
       const res = await fetch('/api/status', { cache: 'no-store' });
       const json = await res.json();
-      if (json.success) setStatus(json.data);
+      if (res.ok && json.success) setStatus(json.data);
+      else setRefreshError('Could not refresh. Showing the last known result.');
     } catch {
-      // leave the last known status on screen
+      setRefreshError('Could not reach the server. Showing the last known result.');
     } finally {
       setRefreshing(false);
     }
@@ -63,6 +71,7 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
 
   const loadLogs = async (opts: { level?: EventLevel | 'all'; before?: string } = {}) => {
     setLoadingLogs(true);
+    setLogError(null);
     try {
       const params = new URLSearchParams();
       const useLevel = opts.level ?? level;
@@ -71,10 +80,16 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
       params.set('limit', '50');
       const res = await fetch(`/api/system/logs?${params.toString()}`, { cache: 'no-store' });
       const json = await res.json();
-      if (!json.success) return;
+      if (!res.ok || !json.success) throw new Error('log request failed');
       const batch: SystemEvent[] = json.data;
       setEvents((prev) => (opts.before ? [...prev, ...batch] : batch));
       setHasMore(batch.length === 50);
+    } catch {
+      setLogError(LOG_ERROR);
+      if (!opts.before) {
+        setEvents([]);
+        setHasMore(false);
+      }
     } finally {
       setLoadingLogs(false);
     }
@@ -115,6 +130,11 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
         Overall: <StatusPill status={status.overall} /> &middot; checked{' '}
         {formatTs(status.checkedAt)}
       </p>
+      {refreshError && (
+        <p className={styles.errorNote} role="alert">
+          {refreshError}
+        </p>
+      )}
 
       <div className={styles.componentGrid}>
         {status.components.map((c) => (
@@ -187,6 +207,12 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
             </div>
           </div>
 
+          {logError && (
+            <p className={styles.errorNote} role="alert">
+              {logError}
+            </p>
+          )}
+
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -215,7 +241,7 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
                 {events.length === 0 && (
                   <tr>
                     <td colSpan={5} className={styles.emptyRow}>
-                      {loadingLogs ? 'Loading…' : 'No events recorded yet.'}
+                      {loadingLogs ? 'Loading…' : logError ? 'Event log unavailable.' : 'No events recorded yet.'}
                     </td>
                   </tr>
                 )}
