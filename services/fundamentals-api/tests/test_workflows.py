@@ -1,5 +1,6 @@
 """The data workflows send an ingest token, so they must never guess where to send it (#767)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -22,3 +23,20 @@ def test_dispatch_inputs_reach_the_shell_only_through_env():
     uses = [line.strip() for line in text.splitlines() if "github.event.inputs" in line]
     assert uses, "expected the workflow to read its inputs"
     assert all(line.startswith(("LIMIT: ${{", "FULL: ${{")) for line in uses), uses
+
+
+def test_ci_runs_every_real_sql_suite():
+    """A suite that is skipped everywhere rots: each one's database variable must be set in CI (#691)."""
+    ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    names = set()
+    for path in Path(__file__).parent.glob("test_*_db.py"):
+        names.update(re.findall(r'environ\.get\("(\w+_TEST_DATABASE_URL)"\)', path.read_text(encoding="utf-8")))
+    assert names, "expected real-SQL test files"
+    assert all(f"{name}: " in ci for name in names), names
+    assert "alembic upgrade head" in ci
+
+
+def test_the_fund_refresh_workflow_pins_its_actions_to_commits():
+    text = (WORKFLOWS / "refresh-funds.yml").read_text(encoding="utf-8")
+    uses = re.findall(r"uses:\s*(\S+)", text)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses

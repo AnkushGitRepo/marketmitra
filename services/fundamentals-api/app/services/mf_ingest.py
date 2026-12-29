@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import MfFactsheetORM, MfMetricsORM, MfNavORM, MfSchemeORM
+from app.ingestion.mf_amfi import MAX_NAV
 from app.ingestion.mf_ter import SOURCE_LABEL, SchemeRef, TerRow, match_ter
 from app.security import log_safe
 from app.services.mf_metrics import compute_metrics
@@ -23,7 +24,8 @@ logger = logging.getLogger("fundamentals.mf_ingest")
 
 CHUNK = 1000
 MIN_TER_ROWS = 500  # the real file has ~2,200; a far smaller one is a bad download, not a TER change
-MAX_NAV = 1e10  # Numeric(18,6) headroom; larger is a data error
+MAX_TER_DROP_SHARE = 0.3  # a file matching this much fewer schemes than hold a ratio now is refused
+MIN_STORED_FOR_TER_GUARD = 100  # below this the catalogue is still being seeded
 MAX_SWEEP_SHARE = 0.2  # a daily run that would deactivate more than this share of active schemes is refused
 MIN_ACTIVE_FOR_SWEEP_GUARD = 100  # below this the catalogue is still being seeded, so a big sweep is normal
 ACTIVE_WINDOW_DAYS = 10  # a scheme whose last NAV is older than this vs the newest NAV is dormant
@@ -270,6 +272,21 @@ async def metrics_queue(session: AsyncSession, after: int, limit: int) -> list[i
     return list(await session.scalars(stmt))
 
 
+async def _stored_ter_count(session: AsyncSession) -> int:
+    """Active schemes whose expense ratio currently comes from the community tracker."""
+    stmt = (
+        select(func.count())
+        .select_from(MfFactsheetORM)
+        .join(MfSchemeORM, MfSchemeORM.scheme_code == MfFactsheetORM.scheme_code)
+        .where(
+            MfSchemeORM.is_active.is_(True),
+            MfFactsheetORM.source == SOURCE_LABEL,
+            MfFactsheetORM.expense_ratio.is_not(None),
+        )
+    )
+    return (await session.execute(stmt)).scalar_one()
+
+
 async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date | None) -> dict:
     """Match community-tracker TER rows to active schemes and store the expense ratio.
 
@@ -294,6 +311,12 @@ async def ingest_ter(session: AsyncSession, rows: list[TerRow], as_of: date | No
     if not assigned:
         # A name-format change upstream would otherwise clear every stored expense ratio below.
         return {"error": "refusing a TER file that matched no scheme", **stats}
+    previous = await _stored_ter_count(session)
+    if previous >= MIN_STORED_FOR_TER_GUARD and len(assigned) < previous * (1 - MAX_TER_DROP_SHARE):
+        # A truncated or reformatted file would otherwise clear most stored ratios below.
+        error = f"refusing a TER file that fills {len(assigned)} schemes where {previous} have a ratio now"
+        logger.warning("%s", error)
+        return {"error": error, "previous_schemes": previous, **stats}
 
     items = list(assigned.items())
     for chunk in _chunks(items):

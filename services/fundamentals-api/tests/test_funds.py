@@ -329,3 +329,25 @@ class TestBackfillQueueParams:
     def test_bad_values_are_422(self, client, monkeypatch, qs):
         monkeypatch.setattr(routes._settings, "mf_ingest_token", "secret")
         assert client.get(f"/funds/ingest/backfill-queue?{qs}", headers=self.AUTH).status_code == 422
+
+
+class TestIngestBodyCap:
+    """A chunked request has no Content-Length, so the cap has to count the bytes (#691)."""
+
+    AUTH: ClassVar = {"Authorization": "Bearer secret", "Content-Type": "application/json"}
+
+    def test_an_oversized_chunked_body_is_413(self, client, monkeypatch):
+        monkeypatch.setattr(routes._settings, "mf_ingest_token", "secret")
+        sent = (b" " * (1024 * 1024) for _ in range(3))
+        r = client.post("/funds/ingest/metrics", content=sent, headers=self.AUTH)
+        assert r.status_code == 413
+
+    def test_a_chunked_body_within_the_cap_still_reaches_the_service(self, client, monkeypatch):
+        monkeypatch.setattr(routes._settings, "mf_ingest_token", "secret")
+
+        async def fake(session, codes):
+            return {"computed": len(codes)}
+
+        monkeypatch.setattr(mf_ingest, "recompute_metrics", fake)
+        r = client.post("/funds/ingest/metrics", content=iter([b'{"scheme_codes": ', b"[1, 2]}"]), headers=self.AUTH)
+        assert r.status_code == 200 and r.json() == {"computed": 2}
