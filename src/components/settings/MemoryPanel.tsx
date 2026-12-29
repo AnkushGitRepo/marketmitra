@@ -34,7 +34,7 @@ export function MemoryPanel({ enabled }: MemoryPanelProps) {
 
   const load = useCallback(async () => {
     const r = await read();
-    setItems(r.items);
+    if (!r.failed) setItems(r.items);
     setError(r.failed ? 'Could not load your memory.' : null);
   }, [read]);
 
@@ -42,7 +42,7 @@ export function MemoryPanel({ enabled }: MemoryPanelProps) {
     let current = true;
     void read().then((r) => {
       if (!current) return;
-      setItems(r.items);
+      if (!r.failed) setItems(r.items);
       setError(r.failed ? 'Could not load your memory.' : null);
     });
     return () => {
@@ -82,7 +82,8 @@ export function MemoryPanel({ enabled }: MemoryPanelProps) {
           : 'Memory is off: Mitra is not saving or using anything. What is below stays until you delete it.'}
       </p>
       {items === null ? (
-        <p className={styles.empty}>Loading…</p>
+        // After a failed load there is no list to show; the error below says so, instead of "nothing remembered".
+        error ? null : <p className={styles.empty}>Loading…</p>
       ) : items.length === 0 ? (
         <p className={styles.empty}>Nothing remembered yet. Tell Mitra something about how you invest, or add it below.</p>
       ) : (
@@ -120,7 +121,7 @@ export function MemoryPanel({ enabled }: MemoryPanelProps) {
         )}
       </form>
       <p className={styles.small}>
-        {items?.length ?? 0} of {MAX_MEMORIES}. Never add identity, bank or login details.
+        {items === null ? `Up to ${MAX_MEMORIES}` : `${items.length} of ${MAX_MEMORIES}`}. Never add identity, bank or login details.
       </p>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <ConfirmDialog
