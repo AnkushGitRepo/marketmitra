@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Symbol search and the backup price lookup now wait long enough for the data service to start up in most cases, instead of usually coming back empty on the first request after a quiet spell. (#894)
+- The scheduled status check no longer records an outage when the data service is only slow to start: it tries once more and records degraded performance if it answers. (#884)
 - The Screener no longer records a company with negative net worth and no borrowings as having zero debt; existing figures correct themselves at the next refresh. (#897)
 - The dashboard's Stock SIP card now shows an error with a retry when a tenure or sector change fails, instead of the previous filter's rows. (#886)
 - A research report now raises a risk when a company's net worth is zero or negative, and says so where debt to equity is blank. (#885)
