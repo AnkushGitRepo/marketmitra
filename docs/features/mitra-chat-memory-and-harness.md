@@ -103,8 +103,8 @@ patterns and duplicates, then saves it with source `chat`. The chat shows a **Re
 shows **Updated memory** with no Undo; a repeat of one written in Settings changes nothing (#753).
 
 **The user adds or edits a memory.** Settings lists every memory newest first (`MemoryPanel.tsx:27`). The user can add a
-fact (source `manual`), edit its text or kind (`PATCH`), delete one, or clear all. A memory the user wrote is never
-rewritten from a chat (#753).
+fact (source `manual`), edit its text or kind (`PATCH`), delete one, or clear all. A memory the user wrote or edited
+(an edit sets source `manual`) is never rewritten from a chat (#753).
 
 **The user forgets a fact.** Either the user asks in chat (the model calls `forget` with the id, `tools.ts:43-54`), or
 the user deletes it in Settings. A forgotten memory has no undo in the chat.

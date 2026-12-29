@@ -63,7 +63,7 @@ describe('/api/mitra/memories', () => {
 
   it('edits and deletes one memory of this user, and 404s one that is not theirs', async () => {
     expect((await patch('a1', { text: 'Now a 15 year horizon' })).status).toBe(200);
-    expect(h.store.update).toHaveBeenCalledWith('u1', 'a1', { text: 'Now a 15 year horizon', kind: undefined });
+    expect(h.store.update).toHaveBeenCalledWith('u1', 'a1', { text: 'Now a 15 year horizon', kind: undefined, source: 'manual' });
     expect((await del('a1')).status).toBe(200);
     expect(h.store.remove).toHaveBeenCalledWith('u1', 'a1');
     h.store.remove.mockResolvedValue(null);
