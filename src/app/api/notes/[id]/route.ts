@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { deleteNote, NoteTooLongError, updateNote } from '@/lib/notes/userNotes';
 import { updateNoteSchema } from '@/lib/notes/schema';
@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
   if (!note) return NextResponse.json({ success: false, error: 'Note not found' }, { status: 404 });
 
-  void syncUserNote(userId, note);
+  after(() => syncUserNote(userId, note));
 
   return NextResponse.json({ success: true, data: note });
 }
@@ -36,7 +36,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const ok = await deleteNote(userId, id);
   if (!ok) return NextResponse.json({ success: false, error: 'Note not found' }, { status: 404 });
 
-  void removeUserNote(id);
+  after(() => removeUserNote(id));
 
   return NextResponse.json({ success: true, data: { id } });
 }

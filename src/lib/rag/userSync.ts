@@ -1,5 +1,5 @@
 // Keeps a user's private retrieval layer (ADR 0020) in step with their
-// notes and holdings. Called fire-and-forget from the notes routes and
+// notes and holdings. Called with after() from the notes routes and
 // after a holdings mutation — a sync failure must never fail the write, so
 // every function here swallows its errors and returns a boolean.
 

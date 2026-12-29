@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { createNote, listNotes } from '@/lib/notes/userNotes';
 import { createNoteSchema } from '@/lib/notes/schema';
@@ -27,8 +27,8 @@ export async function POST(request: Request) {
     );
   }
 
-  // Index into the user's private corpus layer — best-effort.
-  void syncUserNote(userId, note);
+  // Index into the user's private corpus layer — best-effort. after() keeps the function alive until it is done.
+  after(() => syncUserNote(userId, note));
 
   return NextResponse.json({ success: true, data: note }, { status: 201 });
 }
