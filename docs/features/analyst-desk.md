@@ -80,7 +80,7 @@ Non-goals (as implemented today):
 
 **Criteria.** The user switches a criterion on or off, or removes it (`PATCH` with `{ criterion }`). A removed criterion is never re-proposed for that analyst. Criteria are set once at the first build, and filled from defaults only when they are missing, so the only way back is to delete and re-add the analyst (`store.ts` `updateCriterion`, `engine.ts` `checkCriteria`). Each user action is one atomic update and the daily check writes only the breach flags, so neither overwrites the other (#748).
 
-**Memory edits.** The user adds, edits or removes a fact, removes an open question, or removes a change record (`PATCH` with `{ memory }`). A fact the user writes is marked `user` and the analyst never overwrites it (`memory.ts:106-143`).
+**Memory edits.** The user adds, edits or removes a fact, removes an open question, or removes a change record (`PATCH` with `{ memory }`). A fact the user writes is marked `user` and the analyst never overwrites it (`memory.ts:106-143`). An edit made while a check is running is kept: both sides apply their change to the memory as it is at write time, and retry if another write got in first (`store.ts` `updateMemory`, #748).
 
 **Stalled dossiers.** A dossier that failed on an unexpected error goes back to the queue up to three times, then stays `error` with a message. "Retry all stalled" (`POST /api/analysts/retry`) re-queues every stalled analyst and resets the attempt count (`store.ts:175-180`). The sweep rebuilds them one at a time, under the cap.
 

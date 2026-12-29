@@ -42,7 +42,7 @@ export function realDeps(): EngineDeps {
       return run.ok ? { ok: true, text: run.text, model: run.model, urls: urls(), searches: run.searched.length } : { ok: false, error: run.error };
     },
     getMemory: store.getMemory,
-    saveMemory: store.saveMemory,
+    updateMemory: store.updateMemory,
     appendActivity: store.appendActivity,
     dailyCap: dailyAiCap,
     getUsage: (userId) => store.getUsage(userId),

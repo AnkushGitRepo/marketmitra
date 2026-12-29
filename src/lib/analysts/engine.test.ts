@@ -33,6 +33,8 @@ let notices: Array<{ title: string; body: string; href: string }>;
 let notifyFails: boolean;
 let memory: AnalystMemory;
 let savedMemory: AnalystMemory | null;
+/** What the store holds by the time the check writes, when the user edited memory during the search. */
+let storedMemory: AnalystMemory | null;
 let activity: Array<{ action: string; summary: string; callsUsed: number }>;
 let researchCalls: number;
 let researchReply: Researched;
@@ -55,7 +57,12 @@ const deps = (): EngineDeps => ({
     return researchReply;
   },
   getMemory: async () => memory,
-  saveMemory: async (_u, _s, m) => void (savedMemory = m),
+  updateMemory: async (_u, _s, change) => {
+    const before = storedMemory ?? memory;
+    const after = change(before);
+    if (after !== before) savedMemory = after;
+    return { before, after };
+  },
   appendActivity: async (e) => void activity.push({ action: e.action, summary: e.summary, callsUsed: e.callsUsed }),
   dailyCap: () => DAILY_AI_CAP,
   getUsage: async () => usage,
@@ -85,6 +92,7 @@ beforeEach(() => {
   savedBreaches = undefined;
   memory = emptyMemory();
   savedMemory = null;
+  storedMemory = null;
   activity = [];
   researchCalls = 0;
   // Unless a test sets one, web search is "off": no call is made or counted.
@@ -315,6 +323,15 @@ describe('heartbeat with web search (#612)', () => {
     expect(savedMemory?.deltas[0]).toMatchObject({ was: 'Promoter held 56.7%.', now: 'Promoter holds 55.5%.' });
     expect(activity.map((a) => a.action)).toEqual(['web_search', 'memory_updated']);
     expect(activity[0].callsUsed).toBe(3);
+  });
+  it('adds its findings to the memory as it is at write time, keeping what the user wrote during the search (#748)', async () => {
+    reply = { ok: true, text: entryJson };
+    bars = spike;
+    researchReply = found();
+    storedMemory = { ...emptyMemory(), facts: [{ id: 'mine', fact: 'Written while searching.', source: null, updatedAt: NOW.toISOString(), origin: 'user' }] };
+    await heartbeat(analyst(), deps());
+    expect(savedMemory?.facts.map((f) => f.id)).toContain('mine');
+    expect(savedMemory?.facts.length).toBeGreaterThan(1);
   });
   it('drops a fact whose address the search did not return, and gives the entry no source link', async () => {
     bars = spike;

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
+const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, memoryFails: false, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
 
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: async () => (state.held ? null : async () => void state.released++) }));
 vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({}) }));
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: async () => undefined }));
 vi.mock('@/lib/analysts/engine', () => ({ initiate: async () => (state.builds++, state.initiated) }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => state.userId }));
 vi.mock('@/lib/analysts/store', () => ({
@@ -12,6 +13,11 @@ vi.mock('@/lib/analysts/store', () => ({
   getAnalyst: async () => (state.analyst ? { ...state.analyst, statusNote: state.note } : null),
   listJournal: async () => [],
   setStatus: async () => true,
+  updateMemory: async (_u: string, _s: string, change: (m: object) => object) => {
+    if (state.memoryFails) throw new Error('kept changing');
+    const before = { facts: [], openQuestions: [], deltas: [], updatedAt: null };
+    return { before, after: change(before) };
+  },
   updateCriterion: async (...args: unknown[]) => (state.calls.push(args), state.criteria),
 }));
 
@@ -21,6 +27,7 @@ const patch = (body: unknown) => PATCH(new Request('http://x', { method: 'PATCH'
 
 beforeEach(() => {
   state.held = false;
+  state.memoryFails = false;
   state.released = 0;
   state.userId = 'u1';
   state.criteria = [{ id: 'roce' }];
@@ -51,6 +58,18 @@ describe('PATCH /api/analysts/[symbol] - thesis criteria', () => {
   it('still pauses and resumes', async () => {
     expect((await patch({ status: 'paused' })).status).toBe(200);
     expect(state.calls).toEqual([]);
+  });
+});
+
+describe('PATCH /api/analysts/[symbol] - memory', () => {
+  it('applies the edit and returns the new memory, or a plain message when it could not be saved', async () => {
+    const ok = await patch({ memory: { action: 'add', text: 'A fact' } });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { data: { memory: { facts: Array<{ fact: string }> } } }).data.memory.facts[0].fact).toBe('A fact');
+    state.memoryFails = true;
+    const failed = await patch({ memory: { action: 'add', text: 'A fact' } });
+    expect(failed.status).toBe(500);
+    expect(((await failed.json()) as { error: string }).error).toBe('Could not save that change. Try again.');
   });
 });
 

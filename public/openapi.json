@@ -7847,6 +7847,9 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "500": {
+            "description": "A memory edit could not be saved."
           }
         }
       },

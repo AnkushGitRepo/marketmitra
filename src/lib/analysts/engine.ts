@@ -49,7 +49,8 @@ export interface EngineDeps {
    */
   research?: (config: AiConfig, system: string, prompt: string, userId: string) => Promise<Researched>;
   getMemory: (userId: string, symbol: string) => Promise<AnalystMemory>;
-  saveMemory: (userId: string, symbol: string, memory: AnalystMemory) => Promise<void>;
+  /** Applies a change to the memory as it is at write time, so an edit made during a search is not lost. */
+  updateMemory: (userId: string, symbol: string, change: (memory: AnalystMemory) => AnalystMemory) => Promise<{ before: AnalystMemory; after: AnalystMemory }>;
   /** The record of what an analyst did, shown on the desk. */
   appendActivity: (entry: Omit<ActivityEntry, 'id'> & { userId: string }) => Promise<void>;
   /** The day's cap on AI calls for one user: small when hosted, high locally. */
@@ -188,11 +189,10 @@ async function researchEvents(a: AnalystRecord, events: readonly MaterialEvent[]
   if (!entry) return null;
   const allowed = new Set(run.urls.flatMap((u) => normalizeUrl(u) ?? []));
   const findings = parseFindings(run.text);
-  const next = applyFindings(memory, findings, allowed, now);
-  const memoryChanged = next !== memory;
-  if (memoryChanged) await deps.saveMemory(a.userId, a.symbol, next);
+  const { before, after: next } = await deps.updateMemory(a.userId, a.symbol, (current) => applyFindings(current, findings, allowed, now));
+  const memoryChanged = next !== before;
   const firstSource = next.deltas[0]?.source ?? next.facts.filter((f) => f.origin === 'agent').at(-1)?.source ?? null;
-  return { entry: { ...entry, sourceUrl: memoryChanged ? firstSource : null }, memoryChanged, searches: run.searches, facts: next.facts.length - memory.facts.length };
+  return { entry: { ...entry, sourceUrl: memoryChanged ? firstSource : null }, memoryChanged, searches: run.searches, facts: next.facts.length - before.facts.length };
 }
 
 export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<HeartbeatResult> {

@@ -49,6 +49,8 @@ interface MemoryDoc extends AnalystMemory {
   _id: ObjectId;
   userId: string;
   symbol: string;
+  /** Counts writes, to detect a concurrent one. Absent on memory written before it (#748). */
+  rev?: number | null;
 }
 
 interface ActivityDoc {
@@ -365,22 +367,45 @@ export async function listHoldingPairs(limit: number, onlyUserId?: string): Prom
   return docs.map((d) => ({ userId: d.userId, symbol: String(d.symbol).toUpperCase() }));
 }
 
+const toMemory = (d: MemoryDoc): AnalystMemory => ({ facts: d.facts ?? [], openQuestions: d.openQuestions ?? [], deltas: d.deltas ?? [], updatedAt: d.updatedAt ?? null });
+
 /** What the analyst remembers about the stock; an empty memory when it has none yet. */
 export async function getMemory(userId: string, symbol: string): Promise<AnalystMemory> {
   const d = await (await memoryCol()).findOne({ userId, symbol: symbol.toUpperCase() });
-  return d ? { facts: d.facts ?? [], openQuestions: d.openQuestions ?? [], deltas: d.deltas ?? [], updatedAt: d.updatedAt ?? null } : emptyMemory();
+  return d ? toMemory(d) : emptyMemory();
 }
 
-export async function saveMemory(userId: string, symbol: string, memory: AnalystMemory): Promise<void> {
+const MEMORY_WRITE_ATTEMPTS = 3;
+
+/**
+ * Applies `change` to the memory and writes the result only if nobody else wrote in between, trying again on a fresh read when they did,
+ * so a user's edit and a running check keep each other's work. `change` must be pure and return its input when there is nothing to do.
+ */
+export async function updateMemory(userId: string, symbol: string, change: (memory: AnalystMemory) => AnalystMemory): Promise<{ before: AnalystMemory; after: AnalystMemory }> {
+  const col = await memoryCol();
   const sym = symbol.toUpperCase();
-  await (await memoryCol()).updateOne({ userId, symbol: sym }, { $set: { ...memory }, $setOnInsert: { _id: new ObjectId(), userId, symbol: sym } }, { upsert: true });
+  for (let attempt = 0; attempt < MEMORY_WRITE_ATTEMPTS; attempt++) {
+    const doc = await col.findOne({ userId, symbol: sym });
+    const before = doc ? toMemory(doc) : emptyMemory();
+    const after = change(before);
+    if (after === before) return { before, after };
+    if (!doc) {
+      const res = await col.updateOne({ userId, symbol: sym }, { $setOnInsert: { _id: new ObjectId(), userId, symbol: sym, ...after, rev: 1 } }, { upsert: true });
+      if (res.upsertedCount > 0) return { before, after };
+    } else {
+      // `updatedAt` is not bumped by removals, so writes are told apart by a counter. A null filter matches memory written before it.
+      const res = await col.updateOne({ userId, symbol: sym, rev: doc.rev ?? null }, { $set: { ...after, rev: (doc.rev ?? 0) + 1 } });
+      if (res.matchedCount > 0) return { before, after };
+    }
+  }
+  throw new Error(`Analyst memory for ${sym} kept changing; the change was not saved.`);
 }
 
 /** Memory for several analysts at once, for the desk's morning memo. */
 export async function getMemories(userId: string, symbols: readonly string[]): Promise<Record<string, AnalystMemory>> {
   if (symbols.length === 0) return {};
   const docs = await (await memoryCol()).find({ userId, symbol: { $in: symbols.map((s) => s.toUpperCase()) } }).toArray();
-  return Object.fromEntries(docs.map((d) => [d.symbol, { facts: d.facts ?? [], openQuestions: d.openQuestions ?? [], deltas: d.deltas ?? [], updatedAt: d.updatedAt ?? null }]));
+  return Object.fromEntries(docs.map((d) => [d.symbol, toMemory(d)]));
 }
 
 export async function appendActivity(entry: Omit<ActivityEntry, 'id'> & { userId: string }): Promise<void> {
