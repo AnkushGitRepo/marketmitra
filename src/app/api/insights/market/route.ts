@@ -68,7 +68,8 @@ async function handlePOST(request: Request) {
     ttlMs: TTL_MS,
     force,
     generate: async () => {
-      const out = await generateStructuredBrief({ aiConfig, system: MARKET_BRIEF_SYSTEM, prompt: buildMarketBriefPrompt(input), spec: MARKET_SPEC });
+      // The facts name indices and sectors, never a stock, so any ticker tag in the reply is invented.
+      const out = await generateStructuredBrief({ aiConfig, system: MARKET_BRIEF_SYSTEM, prompt: buildMarketBriefPrompt(input), spec: MARKET_SPEC, allowedTickers: new Set() });
       return 'error' in out ? out : { content: out.content, model: out.model };
     },
   });
