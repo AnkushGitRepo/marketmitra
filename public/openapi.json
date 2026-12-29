@@ -7627,7 +7627,7 @@
           "AI"
         ],
         "summary": "Deploy a watcher analyst",
-        "description": "Assigns an analyst to a stock that is not a holding. Body `{ symbol }`. The dossier is built by the scheduled worker. At most 40 analysts per user.",
+        "description": "Assigns an analyst to a stock that is not a holding. Body `{ symbol }`. The dossier is built by the scheduled worker. At most 40 analysts per user. Deploying a stock that already has an analyst returns that analyst. Rate limited on the AI tier.",
         "security": [
           {
             "cookieAuth": []
@@ -7666,6 +7666,9 @@
           },
           "409": {
             "description": "Analyst limit reached."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
           },
           "422": {
             "description": "Invalid body."

@@ -480,7 +480,7 @@ All routes below call `getCurrentUserId({ allowPat: false })`, so only a browser
 | Method and path | Auth | Purpose | Responses in code | OpenAPI |
 | --- | --- | --- | --- | --- |
 | GET `/api/analysts` | Session | Desk roster, `auto`, usage and activity | 200, 401, 500 (`analysts/route.ts:13-21`) | 200, 401. **No 500 listed.** |
-| POST `/api/analysts` | Session | Add a watcher (`symbol`) | 201, 401, 404 (unknown symbol), 409 (40 analysts), 422, 500 (`analysts/route.ts:23-43`) | 201, 401, 404, 409, 422. **No 500 listed.** No rate limit in code. |
+| POST `/api/analysts` | Session | Add a watcher (`symbol`) | 201, 401, 404 (unknown symbol), 409 (40 analysts), 422, 500 (`analysts/route.ts:23-43`) | 201, 401, 404, 409, 422, 429. **No 500 listed.** Rate limited on the `ai` tier (#748). |
 | GET `/api/analysts/[symbol]` | Session | Dossier, journal, memory, criteria, breach evidence | 200, 401, 404 | 200, 401, 404. Agrees. |
 | PATCH `/api/analysts/[symbol]` | Session | Pause or resume, criterion action, memory edit | 200, 401, 404, 422 (`[symbol]/route.ts:67-91`) | 200, 401, 404, 422. Body is a `oneOf` of the three shapes; agrees. |
 | DELETE `/api/analysts/[symbol]` | Session | Remove analyst, journal, memory, activity | 200, 401, 404 | 200, 401, 404. Agrees. |
@@ -566,7 +566,7 @@ The sweep and the brief never touch another user's records on a non-hosted proce
 - **Injection-shaped text in memory.** Tags, line breaks and leading role words are removed from every stored string (`memory.ts:19-27`).
 - **Logging.** Errors are logged by name only (`dispatchJob.ts:44`, `chat/route.ts:126`). A reply that cannot be parsed is logged with a 600-character snippet and the finish reason (`engine.ts:108-112`). That snippet is model output and may contain text from the web. It is logged to the event log for diagnosis.
 - **Erasure.** The six collections are in the erasure list (section 7).
-- **Rate limits.** Chat and dossier builds are on the `ai` tier. The dispatch test and the retry are on the `default` tier (`rateLimit.ts:27`). Create, pause, delete and the cron routes are not rate limited in code (the cron routes are protected by the secret).
+- **Rate limits.** Chat, dossier builds and deploying an analyst are on the `ai` tier. The dispatch test and the retry are on the `default` tier (`rateLimit.ts:27`). Pause, delete and the cron routes are not rate limited in code (the cron routes are protected by the secret).
 - **Email content.** The plain brief text ends with "Not investment advice." (`dispatch.ts:214`). The designed brief template (`src/emails/emails.ts`) was not read, so its footer is not verified.
 
 ## 12. Failure modes and degradation (and open questions)
