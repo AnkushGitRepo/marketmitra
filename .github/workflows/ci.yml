@@ -56,6 +56,19 @@ jobs:
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A throwaway database for the tests that run real SQL (they truncate tables).
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: throwaway
+          POSTGRES_DB: tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: services/fundamentals-api
@@ -69,9 +82,20 @@ jobs:
           cache-dependency-path: services/fundamentals-api/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest pytest-asyncio
+        run: pip install -r requirements.txt pytest pytest-asyncio "alembic>=1.13"
 
-      - name: Unit tests
+      - name: Migrate the test database
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
+        run: alembic upgrade head
+
+      - name: Unit and SQL tests
+        env:
+          ANNOUNCEMENTS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
+          ENTERPRISE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
+          MF_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
+          NEWS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
+          SCREENER_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
         run: python -m pytest -q
 
 
