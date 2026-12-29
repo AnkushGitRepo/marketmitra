@@ -9,6 +9,12 @@ import {
   xirrFieldForTenure,
   type StockSipRow,
 } from '@/lib/screener/sipSchema';
+import {
+  fetchSipLeaderboard,
+  loadingSipView,
+  settledSipView,
+  type SipLeaderboardView,
+} from '@/lib/dashboard/sipLeaderboard';
 import { CompanyLogo } from './CompanyLogo';
 import styles from './HistoricalStockSipCard.module.css';
 
@@ -24,17 +30,20 @@ interface HistoricalStockSipCardProps {
 export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStockSipCardProps) {
   const [tenure, setTenure] = useState<CardTenure>('5Y');
   const [sector, setSector] = useState<string>('');
-  const [fetchedRows, setFetchedRows] = useState<StockSipRow[]>(initialRows);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [fetched, setFetched] = useState<SipLeaderboardView>({ status: 'ready', rows: initialRows });
 
   const isDefaultView = tenure === '5Y' && sector === '' && initialRows.length > 0;
-  const rows = isDefaultView ? initialRows : fetchedRows;
+  const view: SipLeaderboardView = isDefaultView ? { status: 'ready', rows: initialRows } : fetched;
+  const { rows } = view;
+  const loading = view.status === 'loading';
   const abortRef = useRef<AbortController | null>(null);
+  const sectorRef = useRef<HTMLSelectElement | null>(null);
 
   const loadLeaderboard = (nextTenure: CardTenure, nextSector: string) => {
     abortRef.current?.abort();
     if (nextTenure === '5Y' && nextSector === '' && initialRows.length > 0) {
-      setLoading(false);
+      // The server rows are the default view; drop any loading or error state left by another filter.
+      setFetched(settledSipView(initialRows));
       return;
     }
 
@@ -48,20 +57,14 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
     });
     if (nextSector) qs.set('sector', nextSector);
 
-    setLoading(true);
-    fetch(`/api/screener/sip?${qs.toString()}`, { signal: ctrl.signal })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const json = (await res.json()) as { success?: boolean; data?: { rows?: StockSipRow[] } };
-        if (json.success && Array.isArray(json.data?.rows)) {
-          setFetchedRows(json.data.rows);
-        }
+    setFetched(loadingSipView);
+    fetchSipLeaderboard(`/api/screener/sip?${qs.toString()}`, ctrl.signal)
+      .then((nextRows) => {
+        if (!ctrl.signal.aborted) setFetched(settledSipView(nextRows));
       })
-      .catch((err: unknown) => {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      })
-      .finally(() => {
-        if (abortRef.current === ctrl) setLoading(false);
+      .catch(() => {
+        // A superseded request is aborted on purpose; only the live one may report a failure.
+        if (!ctrl.signal.aborted) setFetched(settledSipView(null));
       });
   };
 
@@ -103,6 +106,7 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
         <label className={styles.sectorWrap}>
           <span className={styles.srOnly}>Filter by sector</span>
           <select
+            ref={sectorRef}
             className={styles.select}
             value={sector}
             onChange={(e) => {
@@ -122,7 +126,22 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
         </label>
       </div>
 
-      {rows.length === 0 ? (
+      {view.status === 'error' ? (
+        <div className={styles.error} role="alert">
+          <p className={styles.errorText}>Could not load the leaderboard for this filter.</p>
+          <button type="button" className={styles.retry} onClick={() => {
+            // The button goes away while loading; keep keyboard focus on the filter.
+            sectorRef.current?.focus();
+            loadLeaderboard(tenure, sector);
+          }}>
+            Try again
+          </button>
+        </div>
+      ) : loading && rows.length === 0 ? (
+        <p className={styles.empty} role="status">
+          Loading…
+        </p>
+      ) : rows.length === 0 ? (
         <p className={styles.empty}>
           Precomputed historical Stock SIP figures will appear here after the post-close batch sync runs.
         </p>

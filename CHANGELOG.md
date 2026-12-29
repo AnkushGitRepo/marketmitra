@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The dashboard's Stock SIP card now shows an error with a retry when a tenure or sector change fails, instead of the previous filter's rows. (#886)
 - The Screener no longer treats a company with negative net worth as low-debt or cheap: maximum filters on debt/equity and P/B leave it out, and low-to-high sorting puts it last. (#883)
 - One bad line in an upstream fund file, or one refused request, no longer stops the rest of the daily mutual fund refresh. (#691)
 - A truncated or changed expense ratio file can no longer clear most funds' stored expense ratios. (#691)
