@@ -10,6 +10,7 @@ from app.security import require_bearer
 from app.services import screener_service as svc
 from app.services import stock_sip_service as sip_svc
 from app.services.board import resolve_board
+from app.services.screener_rows import MAX_INGEST_ROWS, QuoteIngestRow, ScreenerIngestRow
 
 router = APIRouter(prefix="/screener", tags=["screener"])
 _settings = get_settings()
@@ -157,7 +158,7 @@ async def get_screener_metrics(
 
 
 class IngestIn(BaseModel):
-    rows: list[dict]
+    rows: list[ScreenerIngestRow] = Field(max_length=MAX_INGEST_ROWS)
 
 
 @router.post("/ingest")
@@ -170,11 +171,11 @@ async def ingest_screener_metrics(
     `screener_ingest_token` — refused (503) if that isn't configured, same
     shared-secret-bearer-token pattern as POST /ipos/ingest."""
     require_bearer(authorization, _settings.screener_ingest_token, name="screener_ingest_token")
-    return await svc.ingest_screener_metrics(session, body.rows)
+    return await svc.ingest_screener_metrics(session, [r.model_dump(exclude_unset=True) for r in body.rows])
 
 
 class QuotesIn(BaseModel):
-    rows: list[dict]
+    rows: list[QuoteIngestRow] = Field(max_length=MAX_INGEST_ROWS)
 
 
 @router.post("/quotes")
@@ -187,7 +188,7 @@ async def ingest_screener_quotes(
     yield %), posted by the Next app's refresh-screener-quotes cron. Same
     bearer token as /ingest."""
     require_bearer(authorization, _settings.screener_ingest_token, name="screener_ingest_token")
-    return await svc.ingest_quotes(session, body.rows)
+    return await svc.ingest_quotes(session, [r.model_dump(exclude_unset=True) for r in body.rows])
 
 
 @router.get("/stale")
