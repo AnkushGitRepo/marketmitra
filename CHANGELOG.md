@@ -77,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Changes to your holdings now reliably finish their follow-up work, such as the journal entry, default alerts and analyst setup, after the page responds. (#679)
+- Removing a holding now also removes its saved purchase date. (#679)
+- If an edit or import leaves your purchase lots no longer adding up to a holding, you are now told, and the lots are kept for you to update. (#679)
 - On the dashboard, the `1W` portfolio chart now slices the last 7 calendar days (preserving point dates) instead of a fixed point count, `IpoOpenCard` formats GMP with Indian digit grouping and handles full ISO close timestamps, and `relativeTime` accepts an explicit `now` timestamp. (#715)
 - Adding a stock symbol to a watchlist or the conviction board now checks that the symbol is listed (returning `404` if not), matching the public price routes; a slow or unavailable data service still allows the write. (#712)
 - On the status page and operator console, rate limiting now reports `degraded` with a clear message when Upstash credentials are missing on a hosted deployment, instead of claiming self-host runs unthrottled. (#670)
