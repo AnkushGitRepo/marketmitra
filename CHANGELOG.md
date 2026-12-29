@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- One bad line in an upstream fund file, or one refused request, no longer stops the rest of the daily mutual fund refresh. (#691)
+- A truncated or changed expense ratio file can no longer clear most funds' stored expense ratios. (#691)
 - The screener tool for AI agents and Mitra now applies `limit` (up to 20) and `offset`, so results can be paged. (#726)
 - The MCP server now reports the MarketMitra version instead of 1.0.0. (#726)
 - The API reference now lists the 502 and 503 answers, the rate limit reply and its retry headers, the cron and MCP `GET` methods, all ten MCP tools and personal access tokens, and gives every operation an `operationId`. (#726)
@@ -239,6 +241,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Mutual fund data downloads and uploads are now size-limited, downloads no longer follow redirects, and the refresh job will not send its token over plain HTTP to another machine. (#691)
 - Cache clears, announcement sends and user-list downloads now record which operator did them. (#733)
 - The public status page no longer names which service credentials are missing or how many tools are registered. (#733)
 - The manual screener refresh workflow no longer pastes its inputs into a shell script. (#685)
