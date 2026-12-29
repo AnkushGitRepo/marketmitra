@@ -26,7 +26,8 @@ export const noteFileBase = (n: Exportable): string => `MarketMitra-note-${safe(
 export function noteMarkdown(n: Exportable): string {
   const tickers = noteTickers(n);
   const front = ['---', `title: ${JSON.stringify(n.title)}`, `kind: ${n.source === 'research' ? 'saved research' : 'note'}`, `date: ${isoDate(n.updatedAt)}`, ...(tickers.length > 0 ? [`tickers: [${tickers.join(', ')}]`] : []), '---'].join('\n');
-  // Saved research is model text; a note the user wrote keeps what they put in it.
+  // A note saved from research holds model text, so its images and raw HTML are removed. It stays a research note after the
+  // user edits it, so what they added to it is removed too. Other notes are exported as written.
   const body = n.source === 'research' ? stripImages(n.body) : n.body;
   return `${front}\n\n# ${n.title}\n\n${body.trim()}\n`;
 }

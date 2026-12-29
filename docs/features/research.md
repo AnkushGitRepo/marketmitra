@@ -423,7 +423,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 - Research calls pass the user id to the web-search quota since #775 (finding R1 fixed). The operator's free-plan quota is still shared by all users, each limited by their daily share.
 - Native search quota is not capped for OpenAI and Gemini (finding R15).
 
-**Exports.** The Markdown export of a report, and of a saved-research note, turns images into their alt text and shows raw HTML as text (`stripImages`, `report/plainText.ts`), so opening the file in another reader fetches nothing by itself. Notes the user wrote are exported as written.
+**Exports.** The Markdown export of a report, and of a saved-research note, turns images into their alt text and shows raw HTML as text (`stripImages`, `report/plainText.ts`), so opening the file in another reader fetches nothing by itself. A saved-research note stays one after the user edits it, so images and HTML they added to it are removed too. Other notes are exported as written.
 
 **Notes.** The reader draws markdown with the lightweight parser. Whether it can ever emit raw HTML from a note was not verified. Ticker tags are checked only in the browser (finding R7).
 
