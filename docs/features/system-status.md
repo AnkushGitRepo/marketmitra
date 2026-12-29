@@ -196,7 +196,7 @@ sequenceDiagram
   P->>H: getSystemStatus()
   par five checks in parallel
     H->>M: ping (getDb, command ping)
-    H->>F: GET /health (15 s box)
+    H->>F: GET /health (15 s box, scheduled probe retries once after a timeout, 6 s)
     H->>R: GET mm:health:ping (only if Upstash set)
     H->>H: MCP tool count, Clerk key presence (no I/O)
   end
@@ -306,7 +306,7 @@ Snapshots and the event log are written with best-effort catch blocks. A write e
 | Id | Label | What it does | Degraded or down when |
 | --- | --- | --- | --- |
 | `mongodb` | MongoDB Atlas | `db.command({ ping: 1 })` through `getDb()` | Any error, or no answer in 5 s: `down`. |
-| `fundamentals-api` | Fundamentals API | `GET ${FUNDAMENTALS_API_URL}/health`, 15 s timeout, `cache: no-store` | Non-2xx: `degraded` with `HTTP nnn`. Timeout or network error: `down`. |
+| `fundamentals-api` | Fundamentals API | `GET ${FUNDAMENTALS_API_URL}/health`, 15 s timeout, `cache: no-store`. The scheduled probe retries once (6 s) after a timeout | Non-2xx: `degraded` with `HTTP nnn`. Probe retry answers: `degraded` with `Slow to respond`. Network error, or timeout (on the probe, two timeouts): `down`. |
 | `mcp` | MCP server | In-process count of registered tools (`tools.length`) | Zero tools: `down`. No network call. |
 | `rate-limit` | Rate limiting (Upstash) | Redis `GET mm:health:ping` | No Upstash variables: `not_configured` on self-host, `degraded` on hosted. Error or 5 s: `down`. |
 | `auth` | Authentication (Clerk) | Environment presence only, no call to Clerk | Self-host: `not_configured`. Hosted with a missing key: `down`. |
@@ -315,7 +315,7 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Public detail text.** A failed check shows `Not responding`. The real error goes to `console.error` on the server (`health.ts:64-67`). Other detail is fixed text (section 11).
 
-**Unavailable is not empty.** `getSystemStatus()` returns `availability: { history, jobs }`. `history` is false when the snapshot read failed or MongoDB is down; `jobs` is false when either cron event read did. `/status` then replaces the affected history card with a note (no uptime figure), shows a dash for the job count, and both `/status` and `/system` say the last run is unavailable instead of "No runs recorded yet". Each of the three reads and the probe's snapshot write is limited to 5 s. A failed write is logged to the server log.
+**Unavailable is not empty.** `getSystemStatus()` returns `availability: { history, jobs }`. `history` is false when the snapshot read failed or MongoDB is down; `jobs` is false when either cron event read did. `/status` then replaces the affected history card with a note (no uptime figure), shows a dash for the job count, and both `/status` and `/system` say the last run is unavailable instead of "No runs recorded yet". Each of the three reads and the probe's snapshot write is limited to 5 s (on the probe, less if a retry has used up its 23 s budget, never under 1 s). A failed write is logged to the server log.
 
 **Event entries are bounded** (`eventLog.ts`). Messages are one line of at most 1000 characters; meta over 4000 characters, or not serialisable, is trimmed (lists to 5 items with a `<key>Count`, strings to 200 characters, then numbers and booleans only) and marked `truncated`. A write is given up after 5 s; a lost write goes to the server log.
 
@@ -472,7 +472,7 @@ Hidden: driver and network error text, hostnames, addresses and `message`/`meta`
 | MongoDB down during a probe | The probe answers 503 with `overall` `down` (so the workflow run fails), but the event is not written (the insert fails silently) and no snapshot is stored, so the outage leaves no mark in the history (#733). | `eventLog.ts`, `status-check/route.ts` |
 | Snapshot write fails | Returns `false` silently. The live status still merges into today's history (`todayAlreadyPersisted` is false). | `uptimeStore.ts:120-122`, `uptime.ts` |
 | Missed half-hour slots | Stored as no data (`none`), not as down. They are excluded from the uptime average, so the percentage overstates availability (F9). | `uptime.ts:169-187` |
-| fundamentals API slow | `down` after 15 seconds (allows Cloud Run cold starts without reporting a false outage, #790). | `health.ts` |
+| fundamentals API slow | Page views: `down` after 15 seconds (#790). Scheduled probe: one more 6 s attempt, recorded as `degraded` if it answers, so the run stays green and the check counts as half in the uptime figure; `down` if both time out (#884). | `health.ts` |
 | fundamentals API variable unset on hosted | The default `localhost` address is used. Shows `down` (F3). | `health.ts:92` |
 | Redis down or not configured | Rate limit `down` or `not_configured`. The overall status does not change. | `health.ts:116-128` |
 | Clerk keys missing on hosted | `down` for auth. The overall status does not change. | `health.ts:134-144` |
@@ -570,3 +570,5 @@ Already in place when checked: the smoke test asserts that anonymous `GET /api/s
 Left as they are: the `HTTP nnn` detail, build commit and `lastRun.id` (used by history notes, deploy checks and the documented response); `authorizeCronOrSelfHost` on three routes (open only in a non-hosted development run, by design); the uniform 401 for cron (503 is the documented "not configured" answer).
 
 Still open on #733: an independent record of probe outcomes and counting missed slots (ADR); moving the probe off GitHub cron, an outside check and alerting; the `adminAudit` collection (ADR); fail-open admin on a missing deployment-mode variable; email cap fail direction, per-user caps and token accounting for unfinished streams.
+
+**2026-12-29, #884:** a Cloud Run cold start of 19.9 s outlasted the 15 s health check. The scheduled probe now retries once after a timeout (6 s) and records `degraded` if the service then answers. The history note reads `Degraded response`. Page views and `GET /api/status` do not retry, so they can still show `Not responding` during a long cold start. To stay under the route's `maxDuration = 30`, the probe's history write and reads share a 23 s budget. Stored history is unchanged. **Production check after deploy:** watch scheduled `status-check` runs for a day.

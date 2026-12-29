@@ -67,6 +67,11 @@ export interface SystemStatus {
 const CHECK_TIMEOUT_MS = 5000;
 /** Cloud Run can take ~9 s to cold-start the data service; keep it below the probe route's `maxDuration = 30` (#790). */
 const FUNDAMENTALS_CHECK_TIMEOUT_MS = 15000;
+/** Second attempt, scheduled probe only: the first one has already started the instance (#884). */
+const FUNDAMENTALS_RETRY_TIMEOUT_MS = 6000;
+/** The probe's history write and read shrink to fit this, leaving 5 s for the route's event log plus a margin under its `maxDuration`. */
+const PROBE_BUDGET_MS = 23000;
+const MIN_HISTORY_TIMEOUT_MS = 1000;
 
 /** What a visitor sees for a failed check. The real error stays in the server log: driver errors can carry hostnames and addresses (#312). */
 const PUBLIC_FAILURE_DETAIL = 'Not responding';
@@ -96,17 +101,31 @@ async function checkMongo(): Promise<ComponentHealth> {
   }
 }
 
-async function checkFundamentalsApi(): Promise<ComponentHealth> {
+function isTimeout(err: unknown): boolean {
+  return err instanceof Error && err.name === 'TimeoutError';
+}
+
+function pingFundamentals(base: string, timeoutMs: number): Promise<Response> {
+  return withTimeout(fetch(`${base}/health`, { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' }), timeoutMs);
+}
+
+/** A cold start can outlast the first limit (19.9 s seen), so the probe asks once more after a timeout (#884). */
+async function checkFundamentalsApi(retryOnTimeout: boolean): Promise<ComponentHealth> {
   const id = 'fundamentals-api';
   const label = 'Fundamentals API';
   const base = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
+  const started = Date.now();
+  let retried = false;
   try {
-    const { ms, value: res } = await timed(
-      () => fetch(`${base}/health`, { signal: AbortSignal.timeout(FUNDAMENTALS_CHECK_TIMEOUT_MS), cache: 'no-store' }),
-      FUNDAMENTALS_CHECK_TIMEOUT_MS
-    );
-    if (!res.ok) return { id, label, status: 'degraded', detail: `HTTP ${res.status}`, latencyMs: ms };
-    return { id, label, status: 'operational', latencyMs: ms };
+    const res = await pingFundamentals(base, FUNDAMENTALS_CHECK_TIMEOUT_MS).catch((err: unknown) => {
+      if (!retryOnTimeout || !isTimeout(err)) throw err;
+      retried = true;
+      return pingFundamentals(base, FUNDAMENTALS_RETRY_TIMEOUT_MS);
+    });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) return { id, label, status: 'degraded', detail: `HTTP ${res.status}`, latencyMs };
+    if (retried) return { id, label, status: 'degraded', detail: 'Slow to respond', latencyMs };
+    return { id, label, status: 'operational', latencyMs };
   } catch (err) {
     return { id, label, status: 'down', detail: failureDetail(id, err) };
   }
@@ -181,15 +200,19 @@ function toPublicCronRun(ev: SystemEvent | null | undefined): PublicCronRun | nu
 }
 
 export interface GetSystemStatusOptions {
-  /** Write this run into the uptime history. Only the scheduled probe sets it, so page views cannot change the figures (#730). */
+  /** Write this run into the uptime history. Only the scheduled probe sets it, so page views cannot change the figures (#730); it also lets the probe retry a slow data service (#884). */
   persist?: boolean;
 }
 
 export async function getSystemStatus(options: GetSystemStatusOptions = {}): Promise<SystemStatus> {
   const now = new Date();
+  const historyTimeoutMs = (): number =>
+    options.persist
+      ? Math.max(MIN_HISTORY_TIMEOUT_MS, Math.min(CHECK_TIMEOUT_MS, PROBE_BUDGET_MS - (Date.now() - now.getTime())))
+      : CHECK_TIMEOUT_MS;
   const [mongo, fundamentalsApi, rateLimiter, auth] = await Promise.all([
     checkMongo(),
-    checkFundamentalsApi(),
+    checkFundamentalsApi(options.persist === true),
     checkRateLimiter(),
     Promise.resolve(checkAuth()),
   ]);
@@ -211,15 +234,16 @@ export async function getSystemStatus(options: GetSystemStatusOptions = {}): Pro
     // Time-boxed like the checks: a hung write or read must not hold the page or run the probe past its limit.
     const persisted =
       options.persist && recordsStatusHistory()
-        ? await withTimeout(recordComponentSnapshots(components, now), CHECK_TIMEOUT_MS).catch((err: unknown) => {
+        ? await withTimeout(recordComponentSnapshots(components, now), historyTimeoutMs()).catch((err: unknown) => {
             failureDetail('history-write', err);
             return false;
           })
         : false;
+    const readTimeoutMs = historyTimeoutMs();
     const [latestRes, recentRes, snapsRes] = await Promise.allSettled([
-      withTimeout(latestEventPerSource(cronIds), CHECK_TIMEOUT_MS),
-      withTimeout(listEventsForSourcesSince(cronIds, windowStart), CHECK_TIMEOUT_MS),
-      withTimeout(listComponentSnapshotsSince(sinceDay), CHECK_TIMEOUT_MS),
+      withTimeout(latestEventPerSource(cronIds), readTimeoutMs),
+      withTimeout(listEventsForSourcesSince(cronIds, windowStart), readTimeoutMs),
+      withTimeout(listComponentSnapshotsSince(sinceDay), readTimeoutMs),
     ]);
     for (const result of [latestRes, recentRes, snapsRes]) {
       if (result.status === 'rejected') failureDetail('history-read', result.reason);
