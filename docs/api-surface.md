@@ -32,13 +32,13 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Purpose:** Update a holding's quantity/average price.
 - **Auth:** required; only the owning user's holding can be updated (matched by `userId` + `_id`).
 - **Request:** body `{ quantity: number > 0, avgPrice: number > 0, reason?: string, salePrice?: number > 0 }`. `salePrice` is kept on the journal entry when the quantity goes down.
-- **Response:** `data`: the updated holding.
+- **Response:** `data`: the updated holding plus `lotsStale: boolean`. True when the saved purchase lots no longer add up to the holding, so the tax view counts it as one purchase; the lots are never changed or removed by this call.
 - **Errors:** `401` unauthenticated, `404` if the holding doesn't exist or belongs to someone else, `422` on invalid input.
 
 ### `DELETE /api/holdings/[id]`
 - **Purpose:** Remove a holding.
 - **Auth:** required; scoped to the owning user, same as `PATCH`.
-- **Request:** optional body `{ reason?: string, salePrice?: number > 0 }`, saved on the journal's exit entry; a bad body answers `422` and removes nothing.
+- **Request:** optional body `{ reason?: string, salePrice?: number > 0 }`, saved on the journal's exit entry; a bad body answers `422` and removes nothing. The holding's purchase lots and purchase date are removed with it.
 - **Response:** `data: null` on success.
 - **Errors:** `401` unauthenticated, `404` if not found/not owned.
 

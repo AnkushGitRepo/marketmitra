@@ -3,19 +3,15 @@ import type { Holding } from '@/lib/holdings';
 
 const m = vi.hoisted(() => ({
   getCurrentUserId: vi.fn<() => Promise<string | null>>(),
-  addHolding: vi.fn(),
-  updateHolding: vi.fn(),
+  createHolding: vi.fn(),
+  changeHolding: vi.fn(),
   listHoldings: vi.fn<(userId: string) => Promise<unknown[]>>(),
-  createGuardrailAlertsForHolding: vi.fn(async () => []),
-  resyncUserHoldings: vi.fn(async () => {}),
-  autoSpawnForHolding: vi.fn(async () => {}),
+  scheduleHoldingsResync: vi.fn(),
   logEvent: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: m.getCurrentUserId }));
-vi.mock('@/lib/holdings', () => ({ addHolding: m.addHolding, updateHolding: m.updateHolding, listHoldings: m.listHoldings }));
-vi.mock('@/lib/alerts/guardrails', () => ({ createGuardrailAlertsForHolding: m.createGuardrailAlertsForHolding }));
-vi.mock('@/lib/rag/userSync', () => ({ resyncUserHoldings: m.resyncUserHoldings }));
-vi.mock('@/lib/analysts/spawn', () => ({ autoSpawnForHolding: m.autoSpawnForHolding }));
+vi.mock('@/lib/holdings', () => ({ listHoldings: m.listHoldings }));
+vi.mock('@/lib/holdingCommands', () => ({ createHolding: m.createHolding, changeHolding: m.changeHolding, scheduleHoldingsResync: m.scheduleHoldingsResync }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: m.logEvent }));
 
 const { POST } = await import('./route');
@@ -66,63 +62,64 @@ describe('POST /api/portfolio-import/confirm', () => {
       expect(res.status).toBe(422);
       expect(await res.json()).toMatchObject({ success: false });
     }
-    expect(m.addHolding).not.toHaveBeenCalled();
+    expect(m.createHolding).not.toHaveBeenCalled();
   });
 
-  it('creates a holding that is not held yet, with guardrails, and runs the same side effects as a manual add', async () => {
-    m.addHolding.mockResolvedValue(holding());
-    const res = await post({ changes: [change('tcs')] });
+  it('creates a holding that is not held yet, with one resync for the batch', async () => {
+    m.createHolding.mockResolvedValue(holding());
+    const res = await post({ changes: [change('tcs'), change('INFY')] });
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [] });
-    expect(m.addHolding).toHaveBeenCalledWith('u1', { symbol: 'TCS', quantity: 10, avgPrice: 3200 }, { beforeSnapshot: expect.any(Function) });
-    const { beforeSnapshot } = m.addHolding.mock.calls[0][2] as { beforeSnapshot: (s: string) => Promise<unknown> };
-    await beforeSnapshot('TCS');
-    expect(m.createGuardrailAlertsForHolding).toHaveBeenCalledWith('u1', 'TCS');
-    expect(m.autoSpawnForHolding).toHaveBeenCalledWith('u1', 'TCS');
-    expect(m.resyncUserHoldings).toHaveBeenCalledTimes(1);
+    expect((await res.json()).data).toEqual({ succeeded: 2, failedSymbols: [], lotsStaleSymbols: [] });
+    expect(m.createHolding).toHaveBeenCalledWith('u1', { symbol: 'TCS', quantity: 10, avgPrice: 3200 }, { resync: false });
+    expect(m.scheduleHoldingsResync).toHaveBeenCalledTimes(1);
   });
 
   it('updates, instead of duplicating, when the symbol is already held, even if the client says create', async () => {
     m.listHoldings.mockResolvedValue([holding({ id: 'h1', symbol: 'TCS' })]);
-    m.updateHolding.mockResolvedValue(holding({ quantity: 15 }));
+    m.changeHolding.mockResolvedValue(holding({ quantity: 15 }));
     const res = await post({ changes: [change('TCS', { after: { quantity: 15, avgPrice: 3300 } })] });
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [] });
-    expect(m.updateHolding).toHaveBeenCalledWith('u1', 'h1', { quantity: 15, avgPrice: 3300 });
-    expect(m.addHolding).not.toHaveBeenCalled();
-    expect(m.createGuardrailAlertsForHolding).not.toHaveBeenCalled();
-    expect(m.autoSpawnForHolding).not.toHaveBeenCalled();
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [], lotsStaleSymbols: [] });
+    expect(m.changeHolding).toHaveBeenCalledWith('u1', 'h1', { quantity: 15, avgPrice: 3300 }, { resync: false });
+    expect(m.createHolding).not.toHaveBeenCalled();
+  });
+
+  it('names the holdings whose saved lots no longer add up', async () => {
+    m.listHoldings.mockResolvedValue([holding({ id: 'h1', symbol: 'TCS' })]);
+    m.changeHolding.mockResolvedValue({ ...holding({ quantity: 15 }), lotsStale: true });
+    const res = await post({ changes: [change('TCS', { after: { quantity: 15, avgPrice: 3300 } })] });
+    expect((await res.json()).data.lotsStaleSymbols).toEqual(['TCS']);
   });
 
   it('ignores a stale or tampered holding id: the target is found by symbol, so another stock is never overwritten', async () => {
     m.listHoldings.mockResolvedValue([holding({ id: 'h1', symbol: 'TCS' }), holding({ id: 'h2', symbol: 'INFY' })]);
-    m.updateHolding.mockResolvedValue(holding());
+    m.changeHolding.mockResolvedValue(holding());
     await post({ changes: [change('TCS', { action: 'update', existingHoldingId: 'h2' })] });
-    expect(m.updateHolding).toHaveBeenCalledWith('u1', 'h1', { quantity: 10, avgPrice: 3200 });
+    expect(m.changeHolding).toHaveBeenCalledWith('u1', 'h1', { quantity: 10, avgPrice: 3200 }, { resync: false });
   });
 
   it('adds two rows for the same new symbol together, so the second does not replace the first', async () => {
-    m.addHolding.mockResolvedValue(holding({ id: 'new1', symbol: 'INFY' }));
+    m.createHolding.mockResolvedValue(holding({ id: 'new1', symbol: 'INFY' }));
     const res = await post({
       changes: [change('INFY', { after: { quantity: 4, avgPrice: 1000 } }), change('INFY', { after: { quantity: 12, avgPrice: 2000 } })],
     });
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [] });
-    expect(m.addHolding).toHaveBeenCalledWith('u1', { symbol: 'INFY', quantity: 16, avgPrice: 1750 }, expect.anything());
-    expect(m.updateHolding).not.toHaveBeenCalled();
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [], lotsStaleSymbols: [] });
+    expect(m.createHolding).toHaveBeenCalledWith('u1', { symbol: 'INFY', quantity: 16, avgPrice: 1750 }, { resync: false });
+    expect(m.changeHolding).not.toHaveBeenCalled();
   });
 
   it('reports a failed symbol, logs why, and keeps going with the rest', async () => {
-    m.addHolding.mockResolvedValueOnce(holding({ symbol: 'TCS' })).mockRejectedValueOnce(new Error('db down'));
+    m.createHolding.mockResolvedValueOnce(holding({ symbol: 'TCS' })).mockRejectedValueOnce(new Error('db down'));
     const res = await post({ changes: [change('TCS'), change('INFY')] });
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: ['INFY'] });
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: ['INFY'], lotsStaleSymbols: [] });
     expect(m.logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', source: 'portfolio-import', meta: expect.objectContaining({ symbol: 'INFY' }) }));
   });
 
   it('answers success: false when nothing could be saved, so the screen does not say "Added"', async () => {
-    m.addHolding.mockRejectedValue(new Error('db down'));
+    m.createHolding.mockRejectedValue(new Error('db down'));
     const res = await post({ changes: [change('TCS')] });
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ success: false, data: { succeeded: 0, failedSymbols: ['TCS'] } });
-    expect(m.resyncUserHoldings).not.toHaveBeenCalled();
+    expect(m.scheduleHoldingsResync).not.toHaveBeenCalled();
   });
 });

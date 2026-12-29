@@ -932,7 +932,40 @@
         },
         "responses": {
           "200": {
-            "description": "Updated."
+            "description": "Updated. data is the holding plus lotsStale.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "symbol": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "avgPrice": {
+                          "type": "number"
+                        },
+                        "lotsStale": {
+                          "type": "boolean",
+                          "description": "True when the saved purchase lots no longer add up to the holding, so the tax view treats it as one purchase. The lots are kept."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Not authenticated."
@@ -2513,7 +2546,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ success: true, data: { succeeded, failedSymbols } }"
+            "description": "{ success: true, data: { succeeded, failedSymbols, lotsStaleSymbols } }. lotsStaleSymbols lists updated holdings whose saved purchase lots no longer add up."
           },
           "401": {
             "description": "Not authenticated."

@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { setPurchaseDate } from '@/lib/tax/dates';
 import { saveLots } from '@/lib/tax/lotStore';
-import { recordHoldingEvent } from '@/lib/tradeJournal/record';
 
 export interface Holding {
   id: string;
@@ -61,15 +61,16 @@ export async function listHoldings(userId: string): Promise<Holding[]> {
   return docs.map(toHolding);
 }
 
-export async function addHolding(
-  userId: string,
-  input: { symbol: string; quantity: number; avgPrice: number },
-  options: {
-    reason?: string | null;
-    /** Runs (and is awaited) before the journal snapshot, so the snapshot sees what it creates, e.g. the default guardrail alerts. Must not throw. */
-    beforeSnapshot?: (symbol: string) => Promise<unknown>;
-  } = {}
-): Promise<Holding> {
+/** One holding of this user's, or null when it does not exist or is someone else's. */
+export async function getHolding(userId: string, id: string): Promise<Holding | null> {
+  if (!ObjectId.isValid(id)) return null;
+  const col = await collection();
+  const doc = await col.findOne({ _id: new ObjectId(id), userId });
+  return doc ? toHolding(doc) : null;
+}
+
+/** Store only: callers that change holdings go through holdingCommands.ts, which adds the side effects. */
+export async function addHolding(userId: string, input: { symbol: string; quantity: number; avgPrice: number }): Promise<Holding> {
   const col = await collection();
   const now = new Date();
   const doc: HoldingDocument = {
@@ -82,51 +83,37 @@ export async function addHolding(
     updatedAt: now,
   };
   await col.insertOne(doc);
-  const holding = toHolding(doc);
-  // Trade journal (#412): fire-and-forget, the holding is already saved.
-  void (options.beforeSnapshot?.(holding.symbol) ?? Promise.resolve()).then(() =>
-    recordHoldingEvent(userId, holding.symbol, null, { quantity: holding.quantity, avgPrice: holding.avgPrice }, options.reason)
-  );
-  return holding;
+  return toHolding(doc);
 }
 
+/** The holding as it now is and as it was, or null when it is not this user's. Lots are never touched here. */
 export async function updateHolding(
   userId: string,
   id: string,
-  input: { quantity: number; avgPrice: number },
-  options: { reason?: string | null; salePrice?: number | null } = {}
-): Promise<Holding | null> {
+  input: { quantity: number; avgPrice: number }
+): Promise<{ holding: Holding; previous: Holding } | null> {
   if (!ObjectId.isValid(id)) return null;
   const col = await collection();
+  const updatedAt = new Date();
   const previous = await col.findOneAndUpdate(
     { _id: new ObjectId(id), userId },
-    { $set: { quantity: input.quantity, avgPrice: input.avgPrice, updatedAt: new Date() } },
+    { $set: { quantity: input.quantity, avgPrice: input.avgPrice, updatedAt } },
     { returnDocument: 'before' }
   );
   if (!previous) return null;
-  const holding = toHolding({ ...previous, quantity: input.quantity, avgPrice: input.avgPrice, updatedAt: new Date() });
-  void recordHoldingEvent(
-    userId,
-    holding.symbol,
-    { quantity: previous.quantity, avgPrice: previous.avgPrice },
-    { quantity: holding.quantity, avgPrice: holding.avgPrice },
-    options.reason,
-    options.salePrice
-  );
-  return holding;
+  return { holding: toHolding({ ...previous, quantity: input.quantity, avgPrice: input.avgPrice, updatedAt }), previous: toHolding(previous) };
 }
 
-export async function deleteHolding(
-  userId: string,
-  id: string,
-  options: { reason?: string | null; salePrice?: number | null } = {}
-): Promise<boolean> {
-  if (!ObjectId.isValid(id)) return false;
+/** Removes the holding with its lots and purchase date, and returns what was removed. */
+export async function deleteHolding(userId: string, id: string): Promise<Holding | null> {
+  if (!ObjectId.isValid(id)) return null;
   const col = await collection();
   const removed = await col.findOneAndDelete({ _id: new ObjectId(id), userId });
-  if (!removed) return false;
-  // Purchase lots belong to the holding (#414). A failure leaves unused rows, which nothing reads.
-  await saveLots(userId, id, []).catch((err) => console.error('[holdings] could not remove lots', err));
-  void recordHoldingEvent(userId, removed.symbol, { quantity: removed.quantity, avgPrice: removed.avgPrice }, null, options.reason, options.salePrice);
-  return true;
+  if (!removed) return null;
+  // Purchase lots and the purchase date belong to the holding (#414). A failure leaves unused rows, which nothing reads.
+  await Promise.all([
+    saveLots(userId, id, []).catch((err) => console.error('[holdings] could not remove lots', err)),
+    setPurchaseDate(userId, id, null).catch((err) => console.error('[holdings] could not remove the purchase date', err)),
+  ]);
+  return toHolding(removed);
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { formatInr } from '@/lib/dashboard/format';
 import { outcomeText, requestFor, validEntry, type HoldingProposal, type HoldingProposalOutput } from '@/lib/mitra-chat/holdingProposal';
+import { lotsStaleMessage } from '@/lib/tax/lots';
 import styles from './HoldingProposalCard.module.css';
 
 interface HoldingProposalCardProps {
@@ -40,7 +41,9 @@ export function HoldingProposalCard({ proposal, output, onDecision }: HoldingPro
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(body?.error ?? 'Could not save the change.');
       }
-      onDecision?.(outcomeText(action, symbol, 'confirmed', qty, price));
+      const saved = (await res.json().catch(() => null)) as { data?: { lotsStale?: boolean } | null } | null;
+      const note = saved?.data?.lotsStale ? ` ${lotsStaleMessage([symbol])}` : '';
+      onDecision?.(`${outcomeText(action, symbol, 'confirmed', qty, price)}${note}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the change.');
       setBusy(false);

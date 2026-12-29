@@ -476,7 +476,8 @@ unavailable.
   IPO insight routes; retrieved passages go into the hashed cache key so a re-index
   invalidates stale insights.
 - **Per-user sync** — `src/lib/rag/userSync.ts` + `/api/notes` CRUD + `/notes`
-  panel + `resyncUserHoldings` on every holdings mutation. All fire-and-forget.
+  panel + `resyncUserHoldings` on every holdings mutation. Note sync is fire-and-forget; holding changes run their
+  side effects in `after()` through `src/lib/holdingCommands.ts`.
 - **Research surface (Phase 10b)** — `POST /api/research` + `/research`: a longer
   **structured** brief (fixed markdown sections) on a company / theme / portfolio /
   comparison. Retrieval + synthesis only — no agentic loop (the Phase 11 pipeline was removed, ADR 0122). Ephemeral (not
