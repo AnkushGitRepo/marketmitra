@@ -23,6 +23,8 @@ from datetime import date, datetime
 
 import httpx
 
+from app.ingestion.capped_fetch import get_capped
+
 logger = logging.getLogger("fundamentals.mf_ter")
 
 TER_CSV_URL = "https://raw.githubusercontent.com/captn3m0/india-mutual-fund-ter-tracker/main/data.csv"
@@ -143,14 +145,8 @@ def match_ter(rows: list[TerRow], schemes: list[SchemeRef]) -> tuple[dict[int, f
 
 
 async def fetch_ter_csv(client: httpx.AsyncClient) -> str:
-    """Download the CSV (size-capped). Raises on HTTP errors or an oversized body."""
-    async with client.stream("GET", TER_CSV_URL, timeout=60) as response:
-        response.raise_for_status()
-        body = bytearray()
-        async for chunk in response.aiter_bytes():
-            body.extend(chunk)
-            if len(body) > MAX_CSV_BYTES:
-                raise ValueError("TER file is larger than expected; refusing to read it")
+    """Download the CSV (size-capped, no redirects). Raises on a bad status or an oversized body."""
+    body, _ = await get_capped(client, TER_CSV_URL, max_bytes=MAX_CSV_BYTES, timeout=60)
     return body.decode("utf-8")
 
 
@@ -167,4 +163,4 @@ async def fetch_ter_as_of(client: httpx.AsyncClient) -> date | None:
 
 
 def make_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, follow_redirects=True)
+    return httpx.AsyncClient(headers={"User-Agent": _USER_AGENT})

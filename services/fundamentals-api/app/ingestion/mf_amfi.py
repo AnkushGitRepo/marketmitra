@@ -21,6 +21,8 @@ from decimal import Decimal, InvalidOperation
 
 import httpx
 
+from app.ingestion.capped_fetch import get_capped
+
 logger = logging.getLogger("fundamentals.mf_amfi")
 
 NAVALL_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
@@ -28,6 +30,7 @@ _USER_AGENT = "MarketMitra/2 (+https://github.com/AnkushGitRepo/marketmitra)"
 
 MAX_NAV = 10**10  # mf_nav.nav is Numeric(18,6); anything larger is a data error
 _MAX_SCHEME_CODE = 2_147_483_647  # scheme_code is a Postgres integer
+MAX_NAVALL_BYTES = 20 * 1024 * 1024  # the real file is a few MB
 
 _SCHEME_TYPES = {"open": "open_ended", "close": "close_ended", "interval": "interval"}
 _HEADER_RE = re.compile(r"^(Open|Close|Interval)\b[^(]*\((.*)\)\s*\**\s*$", re.IGNORECASE)
@@ -227,15 +230,12 @@ def parse_navall(text: str) -> list[SchemeRow]:
 
 
 async def fetch_navall(client: httpx.AsyncClient | None = None) -> str:
-    """Download the file. Raises on HTTP errors — the caller decides how to react."""
+    """Download the file (size-capped, no redirects). Raises on a bad status or an oversized body."""
     owns = client is None
-    client = client or httpx.AsyncClient(
-        timeout=60, follow_redirects=True, headers={"User-Agent": _USER_AGENT}
-    )
+    client = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT})
     try:
-        response = await client.get(NAVALL_URL)
-        response.raise_for_status()
-        return response.text
+        body, encoding = await get_capped(client, NAVALL_URL, max_bytes=MAX_NAVALL_BYTES, timeout=60)
+        return body.decode(encoding, errors="replace")
     finally:
         if owns:
             await client.aclose()
