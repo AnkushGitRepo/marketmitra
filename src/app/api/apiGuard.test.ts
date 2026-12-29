@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
 // or be listed as public on purpose.
 
 const API_DIR = __dirname;
-const GUARD = /getCurrentUserId|authorizeCron|bearerMatches|advisorGate|requireAdmin|isAdminUser|withRateLimit|CRON_SECRET/;
+// A rate limiter or a mention of CRON_SECRET is not a guard: neither turns a caller away for who they are.
+const GUARD = /getCurrentUserId|authorizeCron|bearerMatches|advisorGate|requireAdmin|isAdminUser/;
+const COMMENTS = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+const hasGuard = (src: string) => GUARD.test(src.replace(COMMENTS, ''));
 const RE_EXPORT_ONLY = /^\s*(\/\/[^\n]*\n)*\s*export\s*\{[^}]*\}\s*from\s*['"][^'"]+['"];?\s*$/;
 
 /** Public on purpose: shared market data, status and the one-click email links. Add a route here only with a reason. */
@@ -19,6 +22,7 @@ const PUBLIC_ROUTES: readonly string[] = [
   'funds',
   'github/repo',
   'markets/overview',
+  'mcp', // anonymous read-only market data, rate limited (ADR 0019)
   'news',
   'research/themes',
   'screener',
@@ -45,10 +49,17 @@ describe('every API route decides who may call it', () => {
     expect(files.length).toBeGreaterThan(100);
   });
 
+  it('does not count a comment, a rate limiter or a secret name as a guard', () => {
+    expect(hasGuard('// call getCurrentUserId first')).toBe(false);
+    expect(hasGuard('/* authorizeCron */')).toBe(false);
+    expect(hasGuard("export const GET = withRateLimit(handler); process.env.CRON_SECRET")).toBe(false);
+    expect(hasGuard('const userId = await getCurrentUserId();')).toBe(true);
+  });
+
   it('uses a guard, re-exports a guarded handler, or is listed as public', () => {
     const unguarded = files
       .map((f) => ({ rel: relative(API_DIR, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }))
-      .filter(({ rel, src }) => !GUARD.test(src) && !RE_EXPORT_ONLY.test(src) && !isPublic(rel))
+      .filter(({ rel, src }) => !hasGuard(src) && !RE_EXPORT_ONLY.test(src) && !isPublic(rel))
       .map(({ rel }) => rel);
     expect(unguarded, `these routes have no auth guard and are not in PUBLIC_ROUTES: ${unguarded.join(', ')}`).toEqual([]);
   });

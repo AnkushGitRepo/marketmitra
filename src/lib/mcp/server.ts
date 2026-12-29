@@ -5,12 +5,13 @@
 
 import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { logEvent } from '@/lib/system/eventLog';
+import { APP_VERSION } from '@/lib/version';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { tools } from './tools';
 
 export const MCP_SERVER_INFO = {
   name: 'marketmitra',
-  version: '1.0.0',
+  version: APP_VERSION,
 } as const;
 
 /**

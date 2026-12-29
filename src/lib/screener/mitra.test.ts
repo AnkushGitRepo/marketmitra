@@ -102,3 +102,25 @@ describe('screenForModel with a minimum above the maximum', () => {
     expect(screenerApi.runScreenerPage).not.toHaveBeenCalled();
   });
 });
+
+describe('screenForModel paging', () => {
+  const page = { rows: [], total: 45 };
+
+  it('honours a limit below the cap and the offset', async () => {
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValueOnce(page);
+    await screenForModel({ pe_max: 15, limit: 5, offset: 10 });
+    expect(screenerApi.runScreenerPage).toHaveBeenLastCalledWith({ pe_max: 15, limit: 5, offset: 10 });
+  });
+
+  it('never returns more rows than the model cap', async () => {
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValueOnce(page);
+    await screenForModel({ limit: 500 });
+    expect(screenerApi.runScreenerPage).toHaveBeenLastCalledWith({ limit: 20, offset: 0 });
+  });
+
+  it('does not call a last page truncated', async () => {
+    const rows = Array.from({ length: 5 }, () => ({}) as never);
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValueOnce({ rows, total: 45 });
+    expect((await screenForModel({ offset: 40 })).truncated).toBe(false);
+  });
+});

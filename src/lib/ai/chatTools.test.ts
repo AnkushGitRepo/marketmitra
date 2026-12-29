@@ -423,3 +423,11 @@ describe('buildAskUserTools', () => {
     expect(out).toEqual({ status: 'waiting_for_user' });
   });
 });
+
+describe('open_screener paging', () => {
+  // The page URL never carries paging, so Mitra must not be able to name rows the page does not show first.
+  it('takes no limit or offset', () => {
+    const schema = (buildChatTools('u1').open_screener as unknown as { inputSchema: { parse: (v: unknown) => unknown } }).inputSchema;
+    expect(schema.parse({ pe_max: 15, limit: 5, offset: 40 })).toEqual({ pe_max: 15 });
+  });
+});

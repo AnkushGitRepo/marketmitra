@@ -11,6 +11,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - Response envelope: `{ success: boolean, data: <payload> | null, error: string | null }`
 - Paginated responses include `meta: { total, page, limit }`
 - All endpoints validate input at the boundary and return 4xx with a clear `error` message on invalid input.
+- The hosted site rate limits requests per user, access token or IP address (a self-hosted install does not). A limited reply is `429` with `Retry-After` and `RateLimit-Limit` / `-Remaining` / `-Reset` headers.
 
 ## Endpoints
 
@@ -190,7 +191,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Response:** `data`: `MitraAction[]` — `{ id, userId, action, alertId, symbol, before, after, reason, source, createdAt }`. `action` ∈ `alert_created | alert_updated | alert_paused | alert_resumed`; `source` ∈ `auto_guardrail | mitra`; `before`/`after` are partial param/status snapshots for the diff shown on `/mitra-activity`.
 - **Errors:** `401` unauthenticated.
 
-> **Renamed:** these endpoints were `/api/wishlists…`. `/api/wishlists…` still works as a deprecated alias (same handlers) and is marked `deprecated` in `openapi.json`; stored data and the export field keep the old name.
+> **Renamed:** these endpoints were `/api/wishlists…`. `/api/wishlists…` still works as a deprecated alias (same handlers) and is marked `deprecated` in `openapi.json`; stored data and the export field keep the old name. Alias responses carry `Deprecation` (RFC 9745) and a `Link` to `/api/watchlists` with `rel="successor-version"`; there is no `Sunset` date.
 
 ### `GET /api/watchlists`
 - **Purpose:** List the current user's stock wishlists (Markets page, ADR 0028), oldest-created first.
@@ -575,7 +576,7 @@ stateless Streamable HTTP MCP server mounted in the Next app
 `src/lib/dashboard/*` clients the dashboard uses. Tool logic lives in
 `src/lib/mcp/tools.ts`; `src/lib/mcp/server.ts` registers it.
 
-- **Endpoint:** `GET|POST /api/mcp` — client config `{ "url": "https://<host>/api/mcp" }`. Streamable HTTP (2025-era clients get the SDK's stateless fallback). No SSE, no sessions.
+- **Endpoint:** `POST /api/mcp` (`GET` answers 405: the server is stateless and opens no stream) — client config `{ "url": "https://<host>/api/mcp" }`. Streamable HTTP (2025-era clients get the SDK's stateless fallback). No SSE, no sessions.
 - **Auth:** none in v1 — all tools are read-only public data. Rate-limited (Phase 9 Part 2). Per-user tools (portfolio / alerts / settings) are explicitly deferred pending an MCP auth design.
 - **Guardrail:** every tool result that touches market data carries a "public reference data, not investment advice" note; news carries "headline tone, not a signal"; IPO GMP carries "unofficial grey-market estimate".
 - **Discovery:** `/llms.txt` (static, `public/llms.txt`) points agents here.
@@ -585,13 +586,13 @@ stateless Streamable HTTP MCP server mounted in the Next app
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `search_symbols` | `{ query: string }` | `{ query, count, results: [{type,symbol,name}] }` — ≤15 matches across ~2,570 NSE equities + indices |
-| `get_quote` | `{ symbols: string[1..50] }` | `{ count, quotes: QuoteOut[], missing: string[], note }` — unknown symbols reported in `missing`, never faked |
+| `get_quote` | `{ symbols: string[1..25] }` | `{ count, quotes: QuoteOut[], missing: string[], note }` — unknown symbols reported in `missing`, never faked |
 | `get_company_fundamentals` | `{ symbol: string, sections?: ("company"\|"quote"\|"ratios"\|"shareholding"\|"peers"\|"documents"\|"financials")[] }` | `{ symbol, found, company?, quote?, ratios?, shareholding?, peers?, documents?, financials?: {profit_and_loss,balance_sheet,cash_flow} }` — `found:false` with a hint when the symbol is unknown. As of ADR 0024 this also includes a live `quote`, and the same aggregation backs the plain REST `GET /api/stock/{ticker}` above |
 | `get_price_history` | `{ symbol: string, period?: "1mo"\|"6mo"\|"1y"\|"5y" }` (default `1y`) | `{ symbol, period, count, points: PricePointOut[] }` — newest first |
-| `get_news` | `{ symbols?: string[≤20], limit?: 1..50, cursor?: string }` (default limit 20) | `{ count, items: NewsItem[], next_cursor, note }` — omit `symbols` for the broad stream; `sentiment` = headline tone only |
+| `get_news` | `{ symbols?: string[≤10], limit?: 1..50, cursor?: string }` (default limit 20) | `{ count, items: NewsItem[], next_cursor, note }` — omit `symbols` for the broad stream; `sentiment` = headline tone only |
 | `list_ipos` | `{ status?: "upcoming"\|"open"\|"closed"\|"listed" }` | `{ count, ipos: Ipo[], note }` — GMP fields are an unofficial third-party estimate; `sub_qib` / `sub_nii` / `sub_snii` / `sub_bnii` / `sub_retail` are the latest category-wise subscription multiples (null when unknown) with `sub_as_of` |
 | `get_market_indices` | `{}` | `{ count, indices: IndexQuoteOut[], note }` — NIFTY 50, SENSEX, NIFTY BANK, INDIA VIX |
-| `run_screener` | `ScreenerFilters` (see [ADR 0025](./decisions/0025-screener-bulk-ingestion-and-shared-filter-schema.md), [0033](./decisions/0033-screener-hybrid-refresh-and-ranked-search.md)) — `<field>_min`/`<field>_max` for market cap/P-E/P-B/ROE/ROCE/dividend yield/debt-equity/sales & profit growth CAGR, plus `sector`/`industry`/`q`/`sort_by`/`order`/`limit`/`offset` | `{ count, results: CompactRow[≤20], truncated, appliedFilters, coverage?, hint?, note }` — `count` is the true total match count; compact rows use `market_cap_cr`, `roe_pct`, …; `coverage` appears when the screen uses scraped fundamentals |
+| `run_screener` | `ScreenerFilters` (see [ADR 0025](./decisions/0025-screener-bulk-ingestion-and-shared-filter-schema.md), [0033](./decisions/0033-screener-hybrid-refresh-and-ranked-search.md)) — `<field>_min`/`<field>_max` for market cap/P-E/P-B/ROE/ROCE/dividend yield/debt-equity/sales & profit growth CAGR, plus `sector`/`industry`/`q`/`sort_by`/`order`/`limit` (at most 20 rows)/`offset` (rows to skip) | `{ count, results: CompactRow[≤20], truncated, appliedFilters, coverage?, hint?, note }` — `count` is the true total match count; compact rows use `market_cap_cr`, `roe_pct`, …; `coverage` appears when the screen uses scraped fundamentals |
 | `get_screener_options` | `{ sector?: string }` | `{ sectors: {name, companies}[] }`, or with `sector` `{ industries: {name, companies}[] }` — the exact names `run_screener` accepts; a misspelled name silently matches nothing |
 | `validate_ipo_metrics` | `{ subscription?: { qib, nii, retail, total, categories_as_of, total_as_of }, valuation?: { upper_price, post_issue_shares_cr, stated_market_cap_cr, revenue_cr, pat_cr, borrowings_cr, cash_cr, net_worth_cr, contingent_liabilities_cr } }` (numbers nullable) | `{ subscription: { status, min, max, reportable_total, flags } \| null, valuation: { post_issue_market_cap_cr, enterprise_value_cr, price_to_sales, ev_to_sales, pe, pe_label, contingent_liability_to_net_worth_pct } \| null, note }` — pure arithmetic for the `/ipo` skill: a Total outside the QIB/NII/Retail range or read on another day comes back as `reportable_total: null`; uncomputable cells are null, never guessed (#540) |
 

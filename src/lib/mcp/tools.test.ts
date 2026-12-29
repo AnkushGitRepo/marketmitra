@@ -276,14 +276,14 @@ describe('run_screener', () => {
     fetched_at: '2026-11-06T00:00:00Z',
   });
 
-  it('passes filters to the screener page query, without paging the caller supplied', async () => {
+  it('passes filters and the offset to the screener page query, capping the limit at 20', async () => {
     screenerApi.runScreenerPage.mockResolvedValue({ rows: [row('TCS')], total: 1 });
     await tool('run_screener').run({ pe_max: 20, roe_min: 15, limit: 500, offset: 9 });
     expect(screenerApi.runScreenerPage).toHaveBeenCalledWith({
       pe_max: 20,
       roe_min: 15,
       limit: 20,
-      offset: 0,
+      offset: 9,
     });
   });
 
@@ -483,5 +483,13 @@ describe('a data service that does not answer is an error, not an empty result (
     const out = (await tool('get_quote').run({ symbols: ['TCS', 'INFY'] })) as { missing: string[]; unavailable: string[] };
     expect(out.missing).toEqual([]);
     expect(out.unavailable).toEqual(['INFY']);
+  });
+});
+
+describe('MCP server info', () => {
+  it('reports the product version from package.json, not a fixed string', async () => {
+    const { MCP_SERVER_INFO } = await import('./server');
+    const { APP_VERSION } = await import('@/lib/version');
+    expect(MCP_SERVER_INFO).toEqual({ name: 'marketmitra', version: APP_VERSION });
   });
 });

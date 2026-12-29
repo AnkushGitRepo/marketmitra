@@ -72,6 +72,13 @@ const SECURITY_HEADERS = [
   { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
 ];
 
+// The old name of /api/watchlists still works. RFC 9745: says since when it is deprecated and what replaces it. No Sunset
+// date, because removing it has not been decided.
+const WISHLISTS_DEPRECATION = [
+  { key: 'Deprecation', value: `@${Date.UTC(2026, 10, 11) / 1000}` },
+  { key: 'Link', value: '</api/watchlists>; rel="successor-version"' },
+];
+
 const nextConfig: NextConfig = {
   // unzipper 0.12 (the Zip Slip fix, #484) has an optional S3 helper that
   // statically requires @aws-sdk/client-s3. Turbopack follows that require
@@ -92,7 +99,10 @@ const nextConfig: NextConfig = {
     return legacyDashboardRedirects();
   },
   async headers() {
-    return [{ source: '/(.*)', headers: SECURITY_HEADERS }];
+    return [
+      { source: '/(.*)', headers: SECURITY_HEADERS },
+      { source: '/api/wishlists/:path*', headers: WISHLISTS_DEPRECATION },
+    ];
   },
 };
 

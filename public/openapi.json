@@ -3,7 +3,7 @@
   "info": {
     "title": "MarketMitra API",
     "version": "0.7.0",
-    "description": "Public + session-scoped HTTP API for the MarketMitra dashboard. For automated / agent access to public market data, prefer the MCP server at /api/mcp (see /llms.txt and docs/api-surface.md). Session-scoped endpoints authenticate via the Clerk session cookie in hosted mode; in self-host mode they resolve to a single local user with no login."
+    "description": "Public + session-scoped HTTP API for the MarketMitra dashboard. For automated / agent access to public market data, prefer the MCP server at /api/mcp (see /llms.txt and docs/api-surface.md). Session-scoped endpoints authenticate via the Clerk session cookie in hosted mode (a listed set of reads also accepts a read-only personal access token, see the bearerAuth scheme); in self-host mode they resolve to a single local user with no login."
   },
   "servers": [
     {
@@ -101,11 +101,55 @@
           }
         }
       }
+    },
+    "responses": {
+      "RateLimited": {
+        "description": "Rate limit exceeded. The hosted site limits requests per user, access token or IP address; a self-hosted install does not. Try again after Retry-After seconds.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before the next request.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Limit": {
+            "description": "Requests allowed per window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Remaining": {
+            "description": "Requests left in the window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Reset": {
+            "description": "Seconds until the window resets.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            },
+            "example": {
+              "success": false,
+              "data": null,
+              "error": "Rate limit exceeded. Slow down and try again shortly."
+            }
+          }
+        }
+      }
     }
   },
   "paths": {
     "/api/search": {
       "get": {
+        "operationId": "getSearch",
         "tags": [
           "Market data"
         ],
@@ -152,12 +196,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/search/universe": {
       "get": {
+        "operationId": "getSearchUniverse",
         "tags": [
           "Market data"
         ],
@@ -189,6 +237,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "The data service could not be reached."
           }
@@ -197,6 +248,7 @@
     },
     "/api/stock/{ticker}": {
       "get": {
+        "operationId": "getStockByTicker",
         "tags": [
           "Market data"
         ],
@@ -233,12 +285,16 @@
           },
           "404": {
             "description": "{ symbol, found: false, message } — not a symbol the fundamentals service recognises, or every source came up short."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/news": {
       "get": {
+        "operationId": "getNews",
         "tags": [
           "Market data"
         ],
@@ -300,12 +356,19 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again."
           }
         }
       }
     },
     "/api/screener": {
       "get": {
+        "operationId": "getScreener",
         "tags": [
           "Market data"
         ],
@@ -570,12 +633,19 @@
           },
           "400": {
             "description": "A `_min`/`_max`/`limit` value wasn't a valid number."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again."
           }
         }
       }
     },
     "/api/screener/sip": {
       "get": {
+        "operationId": "getScreenerSip",
         "tags": [
           "Market data"
         ],
@@ -774,12 +844,16 @@
           },
           "400": {
             "description": "Invalid filter parameter."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/holdings": {
       "get": {
+        "operationId": "getHoldings",
         "tags": [
           "Portfolio"
         ],
@@ -808,10 +882,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postHoldings",
         "tags": [
           "Portfolio"
         ],
@@ -863,20 +941,24 @@
           "201": {
             "description": "Created."
           },
-          "409": {
-            "description": "The symbol is already held, or the holdings limit is reached."
-          },
           "401": {
             "description": "Not authenticated."
           },
+          "409": {
+            "description": "The symbol is already held, or the holdings limit is reached."
+          },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/holdings/{id}": {
       "patch": {
+        "operationId": "patchHoldingsById",
         "tags": [
           "Portfolio"
         ],
@@ -972,10 +1054,14 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteHoldingsById",
         "tags": [
           "Portfolio"
         ],
@@ -1007,6 +1093,9 @@
           },
           "422": {
             "description": "Invalid reason or sale price."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "requestBody": {
@@ -1035,6 +1124,7 @@
     },
     "/api/notes": {
       "get": {
+        "operationId": "getNotes",
         "tags": [
           "Portfolio"
         ],
@@ -1064,10 +1154,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postNotes",
         "tags": [
           "Portfolio"
         ],
@@ -1139,12 +1233,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/notes/{id}": {
       "patch": {
+        "operationId": "patchNotesById",
         "tags": [
           "Portfolio"
         ],
@@ -1199,10 +1297,14 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteNotesById",
         "tags": [
           "Portfolio"
         ],
@@ -1231,12 +1333,16 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/alerts": {
       "get": {
+        "operationId": "getAlerts",
         "tags": [
           "Alerts"
         ],
@@ -1255,10 +1361,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAlerts",
         "tags": [
           "Alerts"
         ],
@@ -1301,12 +1411,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/alerts/{id}": {
       "patch": {
+        "operationId": "patchAlertsById",
         "tags": [
           "Alerts"
         ],
@@ -1351,10 +1465,14 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteAlertsById",
         "tags": [
           "Alerts"
         ],
@@ -1383,12 +1501,16 @@
           },
           "404": {
             "description": "Not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra-activity": {
       "get": {
+        "operationId": "getMitraActivity",
         "tags": [
           "Alerts"
         ],
@@ -1459,12 +1581,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/notifications": {
       "get": {
+        "operationId": "getNotifications",
         "tags": [
           "Notifications"
         ],
@@ -1483,12 +1609,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/notifications/read": {
       "post": {
+        "operationId": "postNotificationsRead",
         "tags": [
           "Notifications"
         ],
@@ -1526,12 +1656,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/ai": {
       "get": {
+        "operationId": "getSettingsAi",
         "tags": [
           "Settings"
         ],
@@ -1548,10 +1682,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putSettingsAi",
         "tags": [
           "Settings"
         ],
@@ -1615,12 +1753,16 @@
           "401": {
             "description": "Not authenticated."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "SETTINGS_ENC_KEY not configured."
           }
         }
       },
       "delete": {
+        "operationId": "deleteSettingsAi",
         "tags": [
           "Settings"
         ],
@@ -1636,12 +1778,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/insights/stock": {
       "post": {
+        "operationId": "postInsightsStock",
         "tags": [
           "AI"
         ],
@@ -1687,13 +1833,17 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The model or the data it needs could not be loaded."
           }
         }
       }
     },
     "/api/insights/portfolio": {
       "post": {
+        "operationId": "postInsightsPortfolio",
         "tags": [
           "AI"
         ],
@@ -1731,7 +1881,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The AI provider did not return a brief; `error` says why."
@@ -1741,6 +1891,7 @@
     },
     "/api/insights/ipo": {
       "post": {
+        "operationId": "postInsightsIpo",
         "tags": [
           "AI"
         ],
@@ -1786,13 +1937,17 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The brief could not be generated."
           }
         }
       }
     },
     "/api/research": {
       "post": {
+        "operationId": "postResearch",
         "tags": [
           "AI"
         ],
@@ -1869,7 +2024,7 @@
             "description": "Invalid subject."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "Generation failed."
@@ -1882,6 +2037,7 @@
     },
     "/api/research/report": {
       "post": {
+        "operationId": "postResearchReport",
         "tags": [
           "AI"
         ],
@@ -1938,7 +2094,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The company's data could not be loaded."
@@ -1951,6 +2107,7 @@
     },
     "/api/research/sector-report": {
       "post": {
+        "operationId": "postResearchSectorReport",
         "tags": [
           "AI"
         ],
@@ -2009,7 +2166,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The company's data could not be loaded."
@@ -2022,6 +2179,7 @@
     },
     "/api/research/portfolio-report": {
       "post": {
+        "operationId": "postResearchPortfolioReport",
         "tags": [
           "AI"
         ],
@@ -2053,7 +2211,7 @@
             "description": "The portfolio has no holdings."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "The holdings could not be read."
@@ -2063,6 +2221,7 @@
     },
     "/api/research/compare-report": {
       "post": {
+        "operationId": "postResearchCompareReport",
         "tags": [
           "AI"
         ],
@@ -2130,7 +2289,7 @@
             "description": "Not two to four different companies."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "The market data service is not answering."
@@ -2140,6 +2299,7 @@
     },
     "/api/research/themes": {
       "get": {
+        "operationId": "getResearchThemes",
         "tags": [
           "Market data"
         ],
@@ -2201,6 +2361,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "The data service could not be reached."
           },
@@ -2212,6 +2375,7 @@
     },
     "/api/ai/chat": {
       "post": {
+        "operationId": "postAiChat",
         "tags": [
           "AI"
         ],
@@ -2277,11 +2441,18 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The AI request failed."
+          },
+          "503": {
+            "description": "The AI settings could not be read."
           }
         }
       },
       "delete": {
+        "operationId": "deleteAiChat",
         "tags": [
           "AI"
         ],
@@ -2303,12 +2474,30 @@
       }
     },
     "/api/mcp": {
+      "get": {
+        "operationId": "getMcp",
+        "tags": [
+          "Market data"
+        ],
+        "summary": "MCP server: no GET stream",
+        "description": "The server is stateless and opens no server-to-client stream, so GET answers 405. Send JSON-RPC with POST.",
+        "security": [],
+        "responses": {
+          "405": {
+            "description": "Method not allowed (a JSON-RPC error body)."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
       "post": {
+        "operationId": "postMcp",
         "tags": [
           "Market data"
         ],
         "summary": "MCP server (JSON-RPC over Streamable HTTP)",
-        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools: search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier).",
+        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools (all read-only): search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices, run_screener, get_screener_options, validate_ipo_metrics. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier).",
         "security": [],
         "requestBody": {
           "required": true,
@@ -2331,13 +2520,38 @@
             "description": "A JSON-RPC result (as an SSE `message` event or JSON, per the client's Accept header)."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/cron/status-check": {
+      "get": {
+        "operationId": "getCronStatusCheck",
+        "tags": [
+          "System"
+        ],
+        "summary": "Run real dependency health probes and record daily uptime (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ checkedAt, overall, components }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronStatusCheck",
         "tags": [
           "System"
         ],
@@ -2362,7 +2576,46 @@
       }
     },
     "/api/cron/evaluate-alerts": {
+      "get": {
+        "operationId": "getCronEvaluateAlerts",
+        "tags": [
+          "System"
+        ],
+        "summary": "Run one alert-evaluation cycle (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Bypass the market-hours gate."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ ran, fired, skippedNoData, errors, ... }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronEvaluateAlerts",
         "tags": [
           "System"
         ],
@@ -2401,7 +2654,56 @@
       }
     },
     "/api/cron/index-corpus": {
+      "get": {
+        "operationId": "getCronIndexCorpus",
+        "tags": [
+          "System"
+        ],
+        "summary": "Rebuild the shared retrieval corpus (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "indexesOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Ensure indexes only; do not index."
+          },
+          {
+            "name": "newsLimit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "How many recent news items to (re)consider (default 150)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ vectorIndex, news: { seen, changed, pruned }, errors, ms }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronIndexCorpus",
         "tags": [
           "System"
         ],
@@ -2451,6 +2753,7 @@
     },
     "/api/portfolio-import/extract": {
       "post": {
+        "operationId": "postPortfolioImportExtract",
         "tags": [
           "AI"
         ],
@@ -2494,13 +2797,14 @@
             "description": "unreadable or no_holdings_found."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/portfolio-import/confirm": {
       "post": {
+        "operationId": "postPortfolioImportConfirm",
         "tags": [
           "Portfolio"
         ],
@@ -2576,13 +2880,14 @@
             "description": "Invalid request."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/watchlists": {
       "get": {
+        "operationId": "getWatchlists",
         "tags": [
           "Watchlists"
         ],
@@ -2637,10 +2942,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postWatchlists",
         "tags": [
           "Watchlists"
         ],
@@ -2684,6 +2993,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "description": "The name `Holdings` (any casing) is reserved for the list derived from the portfolio and returns 422."
@@ -2691,6 +3003,7 @@
     },
     "/api/watchlists/{id}": {
       "patch": {
+        "operationId": "patchWatchlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -2741,11 +3054,15 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "description": "The name `Holdings` (any casing) is reserved for the list derived from the portfolio and returns 422."
       },
       "delete": {
+        "operationId": "deleteWatchlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -2774,12 +3091,16 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/watchlists/{id}/symbols": {
       "post": {
+        "operationId": "postWatchlistsByIdSymbols",
         "tags": [
           "Watchlists"
         ],
@@ -2866,12 +3187,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/watchlists/{id}/symbols/{symbol}": {
       "delete": {
+        "operationId": "deleteWatchlistsByIdSymbolsBySymbol",
         "tags": [
           "Watchlists"
         ],
@@ -2940,12 +3265,16 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/notifications": {
       "get": {
+        "operationId": "getSettingsNotifications",
         "tags": [
           "Settings"
         ],
@@ -3028,10 +3357,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putSettingsNotifications",
         "tags": [
           "Settings"
         ],
@@ -3145,6 +3478,9 @@
           "422": {
             "description": "Invalid input (e.g. a malformed URL)."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "No SETTINGS_ENC_KEY configured on this deployment."
           }
@@ -3153,6 +3489,7 @@
     },
     "/api/settings/notifications/test": {
       "post": {
+        "operationId": "postSettingsNotificationsTest",
         "tags": [
           "Settings"
         ],
@@ -3200,12 +3537,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/guardrails": {
       "get": {
+        "operationId": "getSettingsGuardrails",
         "tags": [
           "Settings"
         ],
@@ -3234,10 +3575,17 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The setting could not be read or saved. Try again."
           }
         }
       },
       "put": {
+        "operationId": "putSettingsGuardrails",
         "tags": [
           "Settings"
         ],
@@ -3287,12 +3635,16 @@
           },
           "422": {
             "description": "Invalid request body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/status": {
       "get": {
+        "operationId": "getStatus",
         "tags": [
           "System"
         ],
@@ -3302,12 +3654,16 @@
         "responses": {
           "200": {
             "description": "{ data: { checkedAt, overall, components[], crons[{ id, label, lastRun }], history: { days, endDate, components[], crons[], recent24h: { slots, endSlotMs, components[], crons[] } }, availability: { history, jobs }, version } }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/system/logs": {
       "get": {
+        "operationId": "getSystemLogs",
         "tags": [
           "System"
         ],
@@ -3374,6 +3730,9 @@
           "403": {
             "description": "Not an admin."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "The event log could not be read."
           }
@@ -3381,7 +3740,35 @@
       }
     },
     "/api/cron/refresh-screener-quotes": {
+      "get": {
+        "operationId": "getCronRefreshScreenerQuotes",
+        "tags": [
+          "System"
+        ],
+        "summary": "Refresh the screener's price-derived fields for the whole NSE universe (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ universe, quoted, ingested, skipped, ms }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "500": {
+            "description": "Quote fetch or ingest failed."
+          },
+          "503": {
+            "description": "CRON_SECRET or SCREENER_INGEST_TOKEN not set."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronRefreshScreenerQuotes",
         "tags": [
           "System"
         ],
@@ -3410,6 +3797,7 @@
     },
     "/api/screener/facets": {
       "get": {
+        "operationId": "getScreenerFacets",
         "tags": [
           "Market data"
         ],
@@ -3443,12 +3831,16 @@
         "responses": {
           "200": {
             "description": "{ sectors: string[], industries: string[], sector_counts: {name: n}, industry_counts: {name: n} }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/screener/export": {
       "get": {
+        "operationId": "getScreenerExport",
         "tags": [
           "Market data"
         ],
@@ -3689,12 +4081,19 @@
           },
           "400": {
             "description": "Invalid filter."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer. This does not mean there is no data; try again. No partial file is sent."
           }
         }
       }
     },
     "/api/funds": {
       "get": {
+        "operationId": "getFunds",
         "tags": [
           "Market data"
         ],
@@ -3942,6 +4341,9 @@
           "400": {
             "description": "{ error, message } for an invalid parameter"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down"
           }
@@ -3950,6 +4352,7 @@
     },
     "/api/funds/export": {
       "get": {
+        "operationId": "getFundsExport",
         "tags": [
           "Market data"
         ],
@@ -4180,6 +4583,9 @@
           "400": {
             "description": "A filter value is invalid."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "The mutual fund data service did not answer."
           }
@@ -4188,6 +4594,7 @@
     },
     "/api/funds/facets": {
       "get": {
+        "operationId": "getFundsFacets",
         "tags": [
           "Market data"
         ],
@@ -4197,12 +4604,16 @@
         "responses": {
           "200": {
             "description": "{ categories: string[], sub_categories: { [category]: string[] }, fund_houses: string[], nav_as_of: string | null }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/funds/{code}": {
       "get": {
+        "operationId": "getFundsByCode",
         "tags": [
           "Market data"
         ],
@@ -4232,6 +4643,9 @@
           "404": {
             "description": "{ error: \"not_found\" }"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down"
           }
@@ -4240,6 +4654,7 @@
     },
     "/api/funds/{code}/nav": {
       "get": {
+        "operationId": "getFundsByCodeNav",
         "tags": [
           "Market data"
         ],
@@ -4285,6 +4700,9 @@
           "400": {
             "description": "{ error, message } for an invalid parameter"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
           }
@@ -4293,6 +4711,7 @@
     },
     "/api/funds/{code}/peers": {
       "get": {
+        "operationId": "getFundsByCodePeers",
         "tags": [
           "Market data"
         ],
@@ -4319,6 +4738,9 @@
           "400": {
             "description": "{ error, message } for an invalid parameter"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down (an empty array only ever means no data stored)"
           }
@@ -4327,6 +4749,7 @@
     },
     "/api/funds/{code}/xray": {
       "get": {
+        "operationId": "getFundsByCodeXray",
         "tags": [
           "Market data"
         ],
@@ -4363,6 +4786,9 @@
           "404": {
             "description": "No fund with that code."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "The data service did not answer."
           }
@@ -4371,6 +4797,7 @@
     },
     "/api/funds/compare": {
       "get": {
+        "operationId": "getFundsCompare",
         "tags": [
           "Market data"
         ],
@@ -4398,6 +4825,9 @@
           "404": {
             "description": "{ error: \"not_found\", message } naming the unknown code"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "{ error: \"data_unavailable\", message } when the data service is down"
           }
@@ -4406,6 +4836,7 @@
     },
     "/api/advisor/acknowledge": {
       "get": {
+        "operationId": "getAdvisorAcknowledge",
         "tags": [
           "Advisor"
         ],
@@ -4425,10 +4856,14 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAdvisorAcknowledge",
         "tags": [
           "Advisor"
         ],
@@ -4448,12 +4883,16 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/advisor/policy": {
       "get": {
+        "operationId": "getAdvisorPolicy",
         "tags": [
           "Advisor"
         ],
@@ -4474,18 +4913,22 @@
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
           },
+          "404": {
+            "description": "Advisor is not enabled."
+          },
           "409": {
             "description": "A policy is stored but no longer passes validation."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "The saved policy could not be read; nothing was changed."
-          },
-          "404": {
-            "description": "Advisor is not enabled."
           }
         }
       },
       "put": {
+        "operationId": "putAdvisorPolicy",
         "tags": [
           "Advisor"
         ],
@@ -4506,23 +4949,27 @@
           "403": {
             "description": "The Advisor disclaimer has not been accepted."
           },
-          "409": {
-            "description": "A stored policy no longer passes validation; send ?replace=1 to overwrite it."
-          },
-          "503": {
-            "description": "The saved policy could not be read; nothing was changed."
-          },
           "404": {
             "description": "Advisor is not enabled."
           },
+          "409": {
+            "description": "A stored policy no longer passes validation; send ?replace=1 to overwrite it."
+          },
           "422": {
             "description": "Invalid policy; `issues` lists each problem."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The saved policy could not be read; nothing was changed."
           }
         }
       }
     },
     "/api/advisor/plan": {
       "get": {
+        "operationId": "getAdvisorPlan",
         "tags": [
           "Advisor"
         ],
@@ -4551,12 +4998,16 @@
           },
           "422": {
             "description": "Invalid query."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/advisor/screen": {
       "get": {
+        "operationId": "getAdvisorScreen",
         "tags": [
           "Advisor"
         ],
@@ -4594,6 +5045,9 @@
           "422": {
             "description": "Missing or invalid symbol."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "Fundamentals unavailable."
           }
@@ -4602,6 +5056,7 @@
     },
     "/api/advisor/memo": {
       "get": {
+        "operationId": "getAdvisorMemo",
         "tags": [
           "Advisor"
         ],
@@ -4637,10 +5092,14 @@
           },
           "422": {
             "description": "Invalid symbol."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAdvisorMemo",
         "tags": [
           "Advisor"
         ],
@@ -4705,6 +5164,9 @@
           "424": {
             "description": "Annual report unavailable or unreadable."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "Upstream failure."
           }
@@ -4713,6 +5175,7 @@
     },
     "/api/advisor/journal": {
       "get": {
+        "operationId": "getAdvisorJournal",
         "tags": [
           "Advisor"
         ],
@@ -4735,10 +5198,14 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAdvisorJournal",
         "tags": [
           "Advisor"
         ],
@@ -4792,12 +5259,16 @@
           },
           "422": {
             "description": "Invalid request."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/advisor/journal/{id}": {
       "patch": {
+        "operationId": "patchAdvisorJournalById",
         "tags": [
           "Advisor"
         ],
@@ -4862,12 +5333,16 @@
           },
           "422": {
             "description": "Invalid request."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/advisor/review": {
       "post": {
+        "operationId": "postAdvisorReview",
         "tags": [
           "Advisor"
         ],
@@ -4890,12 +5365,16 @@
           },
           "404": {
             "description": "Advisor is not enabled."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/cron/advisor-review": {
       "get": {
+        "operationId": "getCronAdvisorReview",
         "tags": [
           "Cron"
         ],
@@ -4919,6 +5398,7 @@
         }
       },
       "post": {
+        "operationId": "postCronAdvisorReview",
         "tags": [
           "Cron"
         ],
@@ -4944,6 +5424,7 @@
     },
     "/api/advisor/performance": {
       "get": {
+        "operationId": "getAdvisorPerformance",
         "tags": [
           "Advisor"
         ],
@@ -4967,6 +5448,9 @@
           "404": {
             "description": "Advisor is not enabled."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "Price history unavailable."
           }
@@ -4975,6 +5459,7 @@
     },
     "/api/mitra/conversations": {
       "get": {
+        "operationId": "getMitraConversations",
         "tags": [
           "AI"
         ],
@@ -5001,10 +5486,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postMitraConversations",
         "tags": [
           "AI"
         ],
@@ -5042,10 +5531,14 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraConversations",
         "tags": [
           "AI"
         ],
@@ -5063,6 +5556,9 @@
           "401": {
             "description": "Not authenticated."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "Failed."
           }
@@ -5071,6 +5567,7 @@
     },
     "/api/mitra/conversations/{id}": {
       "get": {
+        "operationId": "getMitraConversationsById",
         "tags": [
           "AI"
         ],
@@ -5100,10 +5597,14 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "patch": {
+        "operationId": "patchMitraConversationsById",
         "tags": [
           "AI"
         ],
@@ -5154,10 +5655,14 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraConversationsById",
         "tags": [
           "AI"
         ],
@@ -5187,12 +5692,16 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/conversations/{id}/messages": {
       "post": {
+        "operationId": "postMitraConversationsByIdMessages",
         "tags": [
           "AI"
         ],
@@ -5314,13 +5823,17 @@
             "description": "Invalid message, a missing/foreign attachment, or attachment_unsupported (e.g. audio on a Claude key)."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The AI request failed."
           }
         }
       }
     },
     "/api/mitra/files": {
       "post": {
+        "operationId": "postMitraFiles",
         "tags": [
           "AI"
         ],
@@ -5374,13 +5887,14 @@
             "description": "Invalid request or empty file."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/files/{id}": {
       "get": {
+        "operationId": "getMitraFilesById",
         "tags": [
           "AI"
         ],
@@ -5416,10 +5930,14 @@
           },
           "416": {
             "description": "Range not satisfiable."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraFilesById",
         "tags": [
           "AI"
         ],
@@ -5449,12 +5967,16 @@
           },
           "404": {
             "description": "Not found, not owned, or already attached."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/preferences": {
       "get": {
+        "operationId": "getSettingsPreferences",
         "tags": [
           "Settings"
         ],
@@ -5471,10 +5993,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "patch": {
+        "operationId": "patchSettingsPreferences",
         "tags": [
           "Settings"
         ],
@@ -5629,12 +6155,16 @@
           },
           "422": {
             "description": "Invalid preferences."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/export": {
       "get": {
+        "operationId": "getSettingsExport",
         "tags": [
           "Settings"
         ],
@@ -5663,6 +6193,7 @@
     },
     "/api/stock/{ticker}/prices": {
       "get": {
+        "operationId": "getStockByTickerPrices",
         "tags": [
           "Market data"
         ],
@@ -5701,7 +6232,7 @@
             "description": "invalid_ticker or invalid_period."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "price_history_unavailable."
@@ -5711,6 +6242,7 @@
     },
     "/api/system/revalidate": {
       "post": {
+        "operationId": "postSystemRevalidate",
         "tags": [
           "System"
         ],
@@ -5770,6 +6302,9 @@
           "403": {
             "description": "Signed in but not an admin, or a personal access token."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "Bearer call while CRON_SECRET is not configured."
           }
@@ -5778,6 +6313,7 @@
     },
     "/api/settings/account": {
       "get": {
+        "operationId": "getSettingsAccount",
         "tags": [
           "Settings"
         ],
@@ -5794,10 +6330,14 @@
           },
           "401": {
             "description": "Not signed in."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postSettingsAccount",
         "tags": [
           "Settings"
         ],
@@ -5875,6 +6415,9 @@
           "409": {
             "description": "The change does not apply (already deactivated, deletion already scheduled, already active)."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "Deletion could not be completed; a retry is queued automatically."
           }
@@ -5882,7 +6425,32 @@
       }
     },
     "/api/cron/account-purge": {
+      "get": {
+        "operationId": "getCronAccountPurge",
+        "tags": [
+          "System"
+        ],
+        "summary": "Erase accounts past their 30-day deletion grace period (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { due, purged, failed } }"
+          },
+          "401": {
+            "description": "Bad or missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronAccountPurge",
         "tags": [
           "System"
         ],
@@ -5908,6 +6476,7 @@
     },
     "/api/system/emails/status": {
       "get": {
+        "operationId": "getSystemEmailsStatus",
         "tags": [
           "System"
         ],
@@ -5927,12 +6496,16 @@
           },
           "403": {
             "description": "Not an admin."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/system/emails/test": {
       "post": {
+        "operationId": "postSystemEmailsTest",
         "tags": [
           "System"
         ],
@@ -5986,6 +6559,7 @@
     },
     "/api/markets/overview": {
       "get": {
+        "operationId": "getMarketsOverview",
         "tags": [
           "Market data"
         ],
@@ -5995,12 +6569,16 @@
         "responses": {
           "200": {
             "description": "{ success, data: { breadth, sectors, asOf } }. Fields are null / empty when the data source is down."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/commodities": {
       "get": {
+        "operationId": "getCommodities",
         "tags": [
           "Market data"
         ],
@@ -6010,12 +6588,16 @@
         "responses": {
           "200": {
             "description": "{ success, data: { metals[{ id, label, unit, priceInr, changePct, week52HighInr, week52LowInr, estimate, note }], goldSilverRatio, etfs[{ symbol, name, metal, price, changePct, week52High, week52Low }], assumptions{ usdInr, importDutyPct, dutyEffectiveFrom, dutyCheckedOn, dutyStale, gstPct }, asOf } }. A figure is null when its source is down."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/insights/market": {
       "post": {
+        "operationId": "postInsightsMarket",
         "tags": [
           "AI"
         ],
@@ -6053,7 +6635,10 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The brief could not be generated."
           },
           "503": {
             "description": "Market data unavailable."
@@ -6063,6 +6648,7 @@
     },
     "/api/insights/news": {
       "post": {
+        "operationId": "postInsightsNews",
         "tags": [
           "AI"
         ],
@@ -6100,7 +6686,10 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The brief could not be generated."
           },
           "503": {
             "description": "No headlines available."
@@ -6110,6 +6699,7 @@
     },
     "/api/insights/news-tone": {
       "post": {
+        "operationId": "postInsightsNewsTone",
         "tags": [
           "AI insights"
         ],
@@ -6187,6 +6777,7 @@
     },
     "/api/mitra/context": {
       "get": {
+        "operationId": "getMitraContext",
         "tags": [
           "AI"
         ],
@@ -6203,12 +6794,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/memories": {
       "get": {
+        "operationId": "getMitraMemories",
         "tags": [
           "Mitra"
         ],
@@ -6270,10 +6865,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postMitraMemories",
         "tags": [
           "Mitra"
         ],
@@ -6369,10 +6968,14 @@
           },
           "422": {
             "description": "Too short or long, or looks like identity, bank or login details."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraMemories",
         "tags": [
           "Mitra"
         ],
@@ -6401,12 +7004,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/memories/{id}": {
       "patch": {
+        "operationId": "patchMitraMemoriesById",
         "tags": [
           "Mitra"
         ],
@@ -6512,10 +7119,14 @@
           },
           "422": {
             "description": "Too short or long, or looks like identity, bank or login details."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraMemoriesById",
         "tags": [
           "Mitra"
         ],
@@ -6556,12 +7167,16 @@
           },
           "404": {
             "description": "Memory not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/experience": {
       "get": {
+        "operationId": "getMitraExperience",
         "tags": [
           "Mitra"
         ],
@@ -6578,10 +7193,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postMitraExperience",
         "tags": [
           "Mitra"
         ],
@@ -6607,10 +7226,14 @@
           },
           "422": {
             "description": "Validation or safety rejection."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraExperience",
         "tags": [
           "Mitra"
         ],
@@ -6626,12 +7249,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/experience/{id}": {
       "patch": {
+        "operationId": "patchMitraExperienceById",
         "tags": [
           "Mitra"
         ],
@@ -6663,10 +7290,14 @@
           },
           "422": {
             "description": "Validation or safety rejection."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraExperienceById",
         "tags": [
           "Mitra"
         ],
@@ -6695,12 +7326,16 @@
           },
           "404": {
             "description": "Rule not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/email-alerts": {
       "get": {
+        "operationId": "getSettingsEmailAlerts",
         "tags": [
           "Settings"
         ],
@@ -6717,10 +7352,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putSettingsEmailAlerts",
         "tags": [
           "Settings"
         ],
@@ -6761,12 +7400,16 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/ai/test": {
       "post": {
+        "operationId": "postSettingsAiTest",
         "tags": [
           "Settings"
         ],
@@ -6791,13 +7434,14 @@
             "description": "no_ai_key: nothing stored to test."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/github/repo": {
       "get": {
+        "operationId": "getGithubRepo",
         "tags": [
           "System"
         ],
@@ -6807,12 +7451,16 @@
         "responses": {
           "200": {
             "description": "{ success, data: { stars, contributors, licence, latestRelease } }. Each field is a number or string, or null."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/version": {
       "get": {
+        "operationId": "getVersion",
         "tags": [
           "System"
         ],
@@ -6822,12 +7470,16 @@
         "responses": {
           "200": {
             "description": "{ success, data: { version, commit } }"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/changelog": {
       "get": {
+        "operationId": "getChangelog",
         "tags": [
           "System"
         ],
@@ -6879,12 +7531,16 @@
           },
           "404": {
             "description": "Requested version not found in CHANGELOG.md."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/wishlists": {
       "get": {
+        "operationId": "getWishlists",
         "tags": [
           "Watchlists"
         ],
@@ -6939,11 +7595,15 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true
       },
       "post": {
+        "operationId": "postWishlists",
         "tags": [
           "Watchlists"
         ],
@@ -6987,6 +7647,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -6995,6 +7658,7 @@
     },
     "/api/wishlists/{id}": {
       "patch": {
+        "operationId": "patchWishlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -7045,12 +7709,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
         "description": "Deprecated: use `/api/watchlists/{id}`. Same behaviour; kept so existing clients keep working."
       },
       "delete": {
+        "operationId": "deleteWishlistsById",
         "tags": [
           "Watchlists"
         ],
@@ -7079,6 +7747,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -7087,6 +7758,7 @@
     },
     "/api/wishlists/{id}/symbols": {
       "post": {
+        "operationId": "postWishlistsByIdSymbols",
         "tags": [
           "Watchlists"
         ],
@@ -7173,6 +7845,9 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true
@@ -7180,6 +7855,7 @@
     },
     "/api/wishlists/{id}/symbols/{symbol}": {
       "delete": {
+        "operationId": "deleteWishlistsByIdSymbolsBySymbol",
         "tags": [
           "Watchlists"
         ],
@@ -7248,6 +7924,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "deprecated": true,
@@ -7256,6 +7935,7 @@
     },
     "/api/settings/tokens": {
       "get": {
+        "operationId": "getSettingsTokens",
         "tags": [
           "Settings"
         ],
@@ -7343,10 +8023,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postSettingsTokens",
         "tags": [
           "Settings"
         ],
@@ -7411,12 +8095,16 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/tokens/{id}": {
       "delete": {
+        "operationId": "deleteSettingsTokensById",
         "tags": [
           "Settings"
         ],
@@ -7446,12 +8134,16 @@
           },
           "404": {
             "description": "Not found / not yours / already revoked."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/insights/stock-brief": {
       "post": {
+        "operationId": "postInsightsStockBrief",
         "tags": [
           "AI"
         ],
@@ -7497,13 +8189,17 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The model or the data it needs could not be loaded."
           }
         }
       }
     },
     "/api/insights/fund-xray": {
       "post": {
+        "operationId": "postInsightsFundXray",
         "tags": [
           "AI"
         ],
@@ -7557,7 +8253,7 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "The model call failed or its answer could not be read."
@@ -7570,6 +8266,7 @@
     },
     "/api/analysts": {
       "get": {
+        "operationId": "getAnalysts",
         "tags": [
           "AI"
         ],
@@ -7646,10 +8343,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAnalysts",
         "tags": [
           "AI"
         ],
@@ -7694,17 +8395,18 @@
           "409": {
             "description": "Analyst limit reached."
           },
-          "429": {
-            "description": "Rate limit exceeded."
-          },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/analysts/{symbol}": {
       "get": {
+        "operationId": "getAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -7734,10 +8436,14 @@
           },
           "404": {
             "description": "No analyst for this stock."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "patch": {
+        "operationId": "patchAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -7875,12 +8581,16 @@
           "422": {
             "description": "Invalid body."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "A memory edit could not be saved."
           }
         }
       },
       "delete": {
+        "operationId": "deleteAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -7909,10 +8619,14 @@
           },
           "404": {
             "description": "No analyst for this stock."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAnalystsBySymbol",
         "tags": [
           "AI"
         ],
@@ -7973,6 +8687,9 @@
           "422": {
             "description": "Invalid request"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "The build failed; error carries the reason"
           }
@@ -7980,7 +8697,32 @@
       }
     },
     "/api/cron/stock-analysts": {
+      "get": {
+        "operationId": "getCronStockAnalysts",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ considered, written, skipped, error, pruned, errors }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        },
+        "summary": "Run the stock analyst sweep (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read."
+      },
       "post": {
+        "operationId": "postCronStockAnalysts",
         "tags": [
           "System"
         ],
@@ -8006,6 +8748,7 @@
     },
     "/api/analysts/chat": {
       "post": {
+        "operationId": "postAnalystsChat",
         "tags": [
           "AI"
         ],
@@ -8060,12 +8803,43 @@
           },
           "422": {
             "description": "Invalid request"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The AI request failed."
           }
         }
       }
     },
     "/api/cron/analyst-dispatch": {
+      "get": {
+        "operationId": "getCronAnalystDispatch",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ considered, written, skipped, error, pruned, errors }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET not set (production)."
+          }
+        },
+        "summary": "Analyst morning dispatch (cron) (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read."
+      },
       "post": {
+        "operationId": "postCronAnalystDispatch",
         "tags": [
           "System"
         ],
@@ -8091,6 +8865,7 @@
     },
     "/api/analysts/dispatch": {
       "get": {
+        "operationId": "getAnalystsDispatch",
         "tags": [
           "AI"
         ],
@@ -8107,10 +8882,14 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postAnalystsDispatch",
         "tags": [
           "AI"
         ],
@@ -8151,12 +8930,16 @@
           },
           "422": {
             "description": "Invalid request"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/analysts/retry": {
       "post": {
+        "operationId": "postAnalystsRetry",
         "tags": [
           "AI"
         ],
@@ -8173,12 +8956,16 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/advisor/overview": {
       "get": {
+        "operationId": "getAdvisorOverview",
         "tags": [
           "Advisor"
         ],
@@ -8232,6 +9019,9 @@
           "422": {
             "description": "Invalid query."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "Could not load the portfolio."
           }
@@ -8240,6 +9030,7 @@
     },
     "/api/advisor/fit": {
       "get": {
+        "operationId": "getAdvisorFit",
         "tags": [
           "Advisor"
         ],
@@ -8299,6 +9090,9 @@
           "422": {
             "description": "Invalid symbol."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "Could not run the check."
           }
@@ -8307,6 +9101,7 @@
     },
     "/api/insights/chart-overlay": {
       "post": {
+        "operationId": "postInsightsChartOverlay",
         "tags": [
           "AI"
         ],
@@ -8362,7 +9157,7 @@
             "description": "Not authenticated."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "Not enough price history, or the model reply was unusable."
@@ -8370,6 +9165,7 @@
         }
       },
       "get": {
+        "operationId": "getInsightsChartOverlay",
         "tags": [
           "AI"
         ],
@@ -8424,6 +9220,7 @@
     },
     "/api/stock/{ticker}/candles": {
       "get": {
+        "operationId": "getStockByTickerCandles",
         "tags": [
           "Market data"
         ],
@@ -8477,6 +9274,9 @@
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "candles_unavailable (retryable)."
           }
@@ -8485,6 +9285,7 @@
     },
     "/api/stock/{ticker}/live": {
       "get": {
+        "operationId": "getStockByTickerLive",
         "tags": [
           "Market data"
         ],
@@ -8510,6 +9311,9 @@
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "502": {
             "description": "quote_unavailable (retryable)."
           }
@@ -8518,6 +9322,7 @@
     },
     "/api/insights/chart-overlay/{id}": {
       "delete": {
+        "operationId": "deleteInsightsChartOverlayById",
         "tags": [
           "AI"
         ],
@@ -8547,12 +9352,40 @@
           },
           "404": {
             "description": "No such run for this user."
+          },
+          "502": {
+            "description": "The saved run could not be deleted."
           }
         }
       }
     },
     "/api/cron/ipo-briefs": {
+      "get": {
+        "operationId": "getCronIpoBriefs",
+        "tags": [
+          "System"
+        ],
+        "summary": "Pre-generate the shared IPO briefs (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sweep finished (or skipped for lack of a key)."
+          },
+          "401": {
+            "description": "Missing or wrong bearer token."
+          },
+          "503": {
+            "description": "CRON_SECRET is not configured."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronIpoBriefs",
         "tags": [
           "System"
         ],
@@ -8578,6 +9411,7 @@
     },
     "/api/onboarding": {
       "post": {
+        "operationId": "postOnboarding",
         "tags": [
           "Settings"
         ],
@@ -8626,6 +9460,9 @@
           "422": {
             "description": "Invalid request."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "Could not save."
           }
@@ -8634,6 +9471,7 @@
     },
     "/api/mitra/conversations/{id}/title": {
       "post": {
+        "operationId": "postMitraConversationsByIdTitle",
         "tags": [
           "AI"
         ],
@@ -8665,13 +9503,14 @@
             "description": "Not found / not owned."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/conversations/{id}/feedback": {
       "get": {
+        "operationId": "getMitraConversationsByIdFeedback",
         "tags": [
           "AI"
         ],
@@ -8702,11 +9541,12 @@
             "description": "Not found / not owned."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postMitraConversationsByIdFeedback",
         "tags": [
           "AI"
         ],
@@ -8741,13 +9581,14 @@
             "description": "Invalid feedback payload."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/ai/models": {
       "post": {
+        "operationId": "postSettingsAiModels",
         "tags": [
           "Settings"
         ],
@@ -8810,13 +9651,14 @@
             "description": "Invalid body."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/tax": {
       "get": {
+        "operationId": "getTax",
         "tags": [
           "Portfolio"
         ],
@@ -9096,10 +9938,14 @@
           },
           "422": {
             "description": "bookedShort or bookedLong is not a number."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putTax",
         "tags": [
           "Portfolio"
         ],
@@ -9141,12 +9987,16 @@
           },
           "422": {
             "description": "A figure is missing or not a number."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/holdings/{id}/purchase-date": {
       "put": {
+        "operationId": "putHoldingsByIdPurchaseDate",
         "tags": [
           "Portfolio"
         ],
@@ -9204,12 +10054,16 @@
           },
           "422": {
             "description": "Not a real, past date."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/cash": {
       "get": {
+        "operationId": "getCash",
         "tags": [
           "Portfolio"
         ],
@@ -9252,10 +10106,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postCash",
         "tags": [
           "Portfolio"
         ],
@@ -9325,12 +10183,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/cash/{id}": {
       "patch": {
+        "operationId": "patchCashById",
         "tags": [
           "Portfolio"
         ],
@@ -9402,10 +10264,14 @@
           },
           "422": {
             "description": "Invalid input, or neither label nor amount sent."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteCashById",
         "tags": [
           "Portfolio"
         ],
@@ -9434,12 +10300,16 @@
           },
           "404": {
             "description": "No such entry."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/bullion": {
       "get": {
+        "operationId": "getBullion",
         "tags": [
           "Portfolio"
         ],
@@ -9459,10 +10329,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postBullion",
         "tags": [
           "Portfolio"
         ],
@@ -9586,12 +10460,16 @@
           },
           "422": {
             "description": "Invalid input (weight must be above zero; purity applies to gold only)."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/bullion/{id}": {
       "patch": {
+        "operationId": "patchBullionById",
         "tags": [
           "Portfolio"
         ],
@@ -9706,10 +10584,14 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteBullionById",
         "tags": [
           "Portfolio"
         ],
@@ -9738,12 +10620,16 @@
           },
           "404": {
             "description": "Not found or not yours."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/journal": {
       "get": {
+        "operationId": "getJournal",
         "tags": [
           "Portfolio"
         ],
@@ -9887,10 +10773,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteJournal",
         "tags": [
           "Portfolio"
         ],
@@ -9919,12 +10809,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/journal/{id}": {
       "patch": {
+        "operationId": "patchJournalById",
         "tags": [
           "Portfolio"
         ],
@@ -10094,10 +10988,14 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteJournalById",
         "tags": [
           "Portfolio"
         ],
@@ -10127,12 +11025,16 @@
           },
           "404": {
             "description": "No such entry."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/conviction": {
       "get": {
+        "operationId": "getConviction",
         "tags": [
           "Watchlists"
         ],
@@ -10224,10 +11126,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putConviction",
         "tags": [
           "Watchlists"
         ],
@@ -10395,20 +11301,24 @@
           "401": {
             "description": "Not authenticated."
           },
+          "404": {
+            "description": "No such fund."
+          },
           "409": {
             "description": "Per-user limit (200 entries) reached."
           },
           "422": {
             "description": "Invalid input."
           },
-          "404": {
-            "description": "No such fund."
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/conviction/{symbol}": {
       "delete": {
+        "operationId": "deleteConvictionBySymbol",
         "tags": [
           "Watchlists"
         ],
@@ -10452,12 +11362,16 @@
           },
           "404": {
             "description": "No entry for that symbol."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/stock/{ticker}/sip-history": {
       "get": {
+        "operationId": "getStockByTickerSipHistory",
         "tags": [
           "Market data"
         ],
@@ -10481,11 +11395,11 @@
           "400": {
             "description": "invalid_ticker."
           },
-          "429": {
-            "description": "Rate limited."
-          },
           "404": {
             "description": "unknown_symbol: not a listed company or tracked index."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "502": {
             "description": "sip_history_unavailable."
@@ -10495,6 +11409,7 @@
     },
     "/api/settings/ai/keys": {
       "get": {
+        "operationId": "getSettingsAiKeys",
         "tags": [
           "Settings"
         ],
@@ -10511,10 +11426,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postSettingsAiKeys",
         "tags": [
           "Settings"
         ],
@@ -10584,7 +11503,7 @@
             "description": "Invalid input."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "SETTINGS_ENC_KEY not configured."
@@ -10592,6 +11511,7 @@
         }
       },
       "patch": {
+        "operationId": "patchSettingsAiKeys",
         "tags": [
           "Settings"
         ],
@@ -10631,12 +11551,16 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/ai/keys/{id}": {
       "patch": {
+        "operationId": "patchSettingsAiKeysById",
         "tags": [
           "Settings"
         ],
@@ -10711,10 +11635,17 @@
           },
           "422": {
             "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "This deployment has no SETTINGS_ENC_KEY set, so keys cannot be stored."
           }
         }
       },
       "delete": {
+        "operationId": "deleteSettingsAiKeysById",
         "tags": [
           "Settings"
         ],
@@ -10743,12 +11674,16 @@
           },
           "404": {
             "description": "Key not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/settings/ai/keys/{id}/test": {
       "post": {
+        "operationId": "postSettingsAiKeysByIdTest",
         "tags": [
           "Settings"
         ],
@@ -10786,13 +11721,14 @@
             "description": "The saved key can no longer be decrypted; enter it again."
           },
           "429": {
-            "description": "Rate limited."
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/models": {
       "get": {
+        "operationId": "getMitraModels",
         "tags": [
           "Mitra"
         ],
@@ -10809,12 +11745,16 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/speech": {
       "post": {
+        "operationId": "postMitraSpeech",
         "tags": [
           "Mitra"
         ],
@@ -10883,6 +11823,7 @@
     },
     "/api/mitra/skills": {
       "get": {
+        "operationId": "getMitraSkills",
         "tags": [
           "Mitra"
         ],
@@ -10899,10 +11840,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "post": {
+        "operationId": "postMitraSkills",
         "tags": [
           "Mitra"
         ],
@@ -10922,12 +11867,16 @@
           },
           "422": {
             "description": "Invalid SKILL.md or safety check failed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/skills/{name}": {
       "patch": {
+        "operationId": "patchMitraSkillsByName",
         "tags": [
           "Mitra"
         ],
@@ -10960,10 +11909,14 @@
           },
           "422": {
             "description": "Invalid input or safety check failed."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "delete": {
+        "operationId": "deleteMitraSkillsByName",
         "tags": [
           "Mitra"
         ],
@@ -10992,12 +11945,16 @@
           },
           "404": {
             "description": "Skill not found."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/mitra/skills/{name}/rollback": {
       "post": {
+        "operationId": "postMitraSkillsByNameRollback",
         "tags": [
           "Mitra"
         ],
@@ -11026,12 +11983,16 @@
           },
           "404": {
             "description": "No prior version available."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/what-if/scenarios": {
       "get": {
+        "operationId": "getWhatIfScenarios",
         "tags": [
           "Portfolio"
         ],
@@ -11050,10 +12011,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putWhatIfScenarios",
         "tags": [
           "Portfolio"
         ],
@@ -11155,12 +12120,16 @@
           },
           "422": {
             "description": "Invalid name or legs."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/what-if/scenarios/{id}": {
       "delete": {
+        "operationId": "deleteWhatIfScenariosById",
         "tags": [
           "Portfolio"
         ],
@@ -11189,12 +12158,16 @@
           },
           "404": {
             "description": "No such scenario."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/what-if/simulate": {
       "post": {
+        "operationId": "postWhatIfSimulate",
         "tags": [
           "Portfolio"
         ],
@@ -11287,12 +12260,16 @@
           },
           "422": {
             "description": "Missing or invalid legs."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/holdings/{id}/lots": {
       "put": {
+        "operationId": "putHoldingsByIdLots",
         "tags": [
           "Portfolio"
         ],
@@ -11366,12 +12343,16 @@
           },
           "422": {
             "description": "Invalid lots, or they do not add up to the holding."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/system/costs": {
       "get": {
+        "operationId": "getSystemCosts",
         "tags": [
           "System"
         ],
@@ -11387,6 +12368,9 @@
           "403": {
             "description": "Not an admin"
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "503": {
             "description": "Figures or controls unavailable"
           }
@@ -11398,6 +12382,7 @@
         ]
       },
       "patch": {
+        "operationId": "patchSystemCosts",
         "tags": [
           "System"
         ],
@@ -11415,6 +12400,9 @@
           },
           "422": {
             "description": "Invalid cost controls"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "Figures or controls unavailable"
@@ -11439,6 +12427,7 @@
     },
     "/api/settings/usage": {
       "get": {
+        "operationId": "getSettingsUsage",
         "tags": [
           "System"
         ],
@@ -11450,6 +12439,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "Figures or controls unavailable"
@@ -11464,6 +12456,7 @@
     },
     "/api/cost-controls/operator-ai": {
       "get": {
+        "operationId": "getCostControlsOperatorAi",
         "tags": [
           "System"
         ],
@@ -11472,6 +12465,9 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         },
         "security": []
@@ -11479,6 +12475,7 @@
     },
     "/api/settings/mailings": {
       "get": {
+        "operationId": "getSettingsMailings",
         "tags": [
           "Settings"
         ],
@@ -11495,10 +12492,14 @@
           },
           "401": {
             "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       },
       "put": {
+        "operationId": "putSettingsMailings",
         "tags": [
           "Settings"
         ],
@@ -11550,12 +12551,16 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }
     },
     "/api/email/unsubscribe": {
       "post": {
+        "operationId": "postEmailUnsubscribe",
         "tags": [
           "Settings"
         ],
@@ -11580,6 +12585,9 @@
           "400": {
             "description": "The link is not valid."
           },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
           "500": {
             "description": "Could not save; try again."
           }
@@ -11587,7 +12595,32 @@
       }
     },
     "/api/cron/send-whats-new": {
+      "get": {
+        "operationId": "getCronSendWhatsNew",
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the \"what's new\" email for the latest release (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ version, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronSendWhatsNew",
         "tags": [
           "System"
         ],
@@ -11613,6 +12646,7 @@
     },
     "/api/system/emails/promo": {
       "post": {
+        "operationId": "postSystemEmailsPromo",
         "tags": [
           "System"
         ],
@@ -11701,12 +12735,57 @@
           },
           "422": {
             "description": "Invalid body."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Email sending is not configured."
           }
         }
       }
     },
     "/api/cron/send-digest": {
+      "get": {
+        "operationId": "getCronSendDigest",
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the daily market digest (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Send outside the usual day (weekend for the digest, not-Monday for the summary)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ day, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronSendDigest",
         "tags": [
           "System"
         ],
@@ -11745,7 +12824,46 @@
       }
     },
     "/api/cron/send-mitra-summary": {
+      "get": {
+        "operationId": "getCronSendMitraSummary",
+        "tags": [
+          "System"
+        ],
+        "summary": "Send the weekly Mitra summary (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Send outside the usual day (weekend for the digest, not-Monday for the summary)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ week, audience, sent, alreadySent, noAddress, nothingToSend, failed } or { skipped }"
+          },
+          "401": {
+            "description": "Bad / missing bearer."
+          },
+          "503": {
+            "description": "CRON_SECRET or the unsubscribe secret is not set."
+          }
+        }
+      },
       "post": {
+        "operationId": "postCronSendMitraSummary",
         "tags": [
           "System"
         ],
@@ -11785,6 +12903,7 @@
     },
     "/api/system/users": {
       "get": {
+        "operationId": "getSystemUsers",
         "tags": [
           "System"
         ],
@@ -11828,6 +12947,9 @@
           },
           "404": {
             "description": "Self-hosted install"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "503": {
             "description": "Figures unavailable"

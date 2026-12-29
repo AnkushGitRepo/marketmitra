@@ -23,6 +23,7 @@ export interface Param {
 }
 
 export interface ResponseObj {
+  $ref?: string;
   description?: string;
   content?: Record<string, { schema?: JsonSchema; example?: unknown }>;
 }
@@ -49,6 +50,7 @@ export interface OpenApiSpec {
   components?: {
     schemas?: Record<string, unknown>;
     securitySchemes?: Record<string, { type: string; description?: string }>;
+    responses?: Record<string, ResponseObj>;
   };
 }
 
@@ -193,9 +195,17 @@ const AI_SPENDING_PATHS = [
   '/api/portfolio-import/extract',
 ];
 
-/** Warning shown before the API explorer fires a real DELETE or AI-spending request on the signed-in account (#726). */
+/** Warning shown before the API explorer fires a real DELETE, AI-spending or scheduled-job request (#726). */
 export function sendWarningFor(method: Method, path: string): SendWarning | null {
   const m = method.toLowerCase();
+  // A cron route does its work on GET too, so the method says nothing about safety.
+  if (path.startsWith('/api/cron/')) {
+    return {
+      title: 'Run a real scheduled job?',
+      message: `This will send ${m.toUpperCase()} ${path}, which runs the job for real and may send emails or spend AI credit.`,
+      confirmLabel: 'Run job',
+    };
+  }
   if (m === 'delete') {
     return {
       title: 'Send real DELETE request?',
@@ -292,13 +302,23 @@ export interface RunResult {
   ok: boolean;
 }
 
+/** The operation with each `$ref` response replaced by the shared component it names. */
+function withSharedResponses(op: Operation, spec: OpenApiSpec): Operation {
+  if (!op.responses) return op;
+  const resolve = (r: ResponseObj): ResponseObj => {
+    const name = r.$ref?.replace('#/components/responses/', '');
+    return (name ? spec.components?.responses?.[name] : undefined) ?? r;
+  };
+  return { ...op, responses: Object.fromEntries(Object.entries(op.responses).map(([code, r]) => [code, resolve(r)])) };
+}
+
 export function listEndpoints(spec: OpenApiSpec): Endpoint[] {
   const list: Endpoint[] = [];
   for (const [path, ops] of Object.entries(spec.paths)) {
     for (const method of METHOD_ORDER) {
       const op = ops[method];
       // Deprecated aliases stay in openapi.json but would only duplicate the reference.
-      if (op && !op.deprecated) list.push({ path, method, op, id: `${method.toUpperCase()} ${path}` });
+      if (op && !op.deprecated) list.push({ path, method, op: withSharedResponses(op, spec), id: `${method.toUpperCase()} ${path}` });
     }
   }
   return list;

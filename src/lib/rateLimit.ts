@@ -127,11 +127,18 @@ function clientIp(req: Request): string {
  * `opts.userId === null` means "known anonymous, skip the lookup".
  */
 let limiterFailureReported = false;
+let limiterReportedAt: number | null = null;
+/** A store that keeps failing and recovering must not write an entry on every flip. */
+const LIMITER_REPORT_COOLDOWN_MS = 10 * 60_000;
 
-/** Writes one System-log entry per process when the limiter store fails, so "rate limiting is off" is visible. */
+/** Writes one System-log entry per outage of the limiter store, and no more than one per cooldown, so "rate limiting is off" is
+ * visible without flooding the log. */
 function reportLimiterFailure(error: unknown): void {
   if (limiterFailureReported) return;
+  const now = Date.now();
+  if (limiterReportedAt !== null && now - limiterReportedAt < LIMITER_REPORT_COOLDOWN_MS) return;
   limiterFailureReported = true;
+  limiterReportedAt = now;
   void import('@/lib/system/eventLog')
     .then(({ logEvent }) =>
       logEvent({
@@ -170,6 +177,7 @@ export async function checkRateLimit(
 
   try {
     const r = await getLimiter(tier, authed).limit(key);
+    limiterFailureReported = false;
     return { ok: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
   } catch (error) {
     // A limiter/store failure must not take the endpoint down — fail open, but say so once so it is not silent.

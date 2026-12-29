@@ -136,4 +136,25 @@ describe('rateLimit — enabled', () => {
     await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(1));
     expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'warn', source: 'rate-limit' }));
   });
+
+  it('logs a new outage after a recovery, but at most one entry per 10 minutes', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const rl = await import('./rateLimit');
+    logEvent.mockClear();
+    const flip = async () => {
+      limitFn.mockRejectedValueOnce(new Error('down'));
+      await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+      limitFn.mockResolvedValueOnce({ success: true, limit: 120, remaining: 119, reset: 0 });
+      await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    };
+    await flip();
+    await flip();
+    clock.mockReturnValue(1_000_000 + 10 * 60_000 - 1);
+    await flip();
+    await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(1));
+    clock.mockReturnValue(1_000_000 + 10 * 60_000);
+    await flip();
+    await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(2));
+    clock.mockRestore();
+  });
 });
