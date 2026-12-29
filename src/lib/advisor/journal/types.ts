@@ -16,11 +16,15 @@ export interface StoredKill {
   source: 'memo' | 'standing';
 }
 
+/** One period's reading (null = unavailable). The strings mark a year where debt/equity
+ * has no meaningful ratio because net worth is not positive. */
+export type KillObservation = number | 'negative net worth' | 'zero net worth' | null;
+
 export interface KillFiring {
   key: string;
   description: string;
   at: string;
-  observed: Array<number | null>;
+  observed: KillObservation[];
 }
 
 export interface JournalEntry {

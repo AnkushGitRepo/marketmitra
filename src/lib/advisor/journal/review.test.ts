@@ -54,6 +54,15 @@ describe('runKillReview', () => {
     expect(payload.body).toMatch(/nothing has been sold/);
   });
 
+  it('says net worth is negative when that fires a debt/equity criterion', async () => {
+    const ceiling = { description: 'Debt/equity above 0.8', metric: 'debt_to_equity' as const, operator: '>' as const, threshold: 0.8, consecutivePeriods: 1, periodUnit: 'year' as const, source: 'standing' as const };
+    entries.push(entry({ killCriteria: [ceiling] }));
+    const data = healthy({ annual: [year(0, { reserves: -200 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
+    vi.mocked(loadScreenData).mockResolvedValue(okData(data));
+    await runKillReview('2026-11-07');
+    expect(vi.mocked(deliverNotification).mock.calls[0][1].body).toContain('Observed: negative net worth.');
+  });
+
   it('does not notify when another run recorded the same firing first', async () => {
     entries.push(entry());
     vi.mocked(loadScreenData).mockResolvedValue(okData(weak));

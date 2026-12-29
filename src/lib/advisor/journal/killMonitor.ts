@@ -2,6 +2,7 @@ import { deriveRoce } from '../screen/rules';
 import type { ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
+import type { KillObservation } from './types';
 
 // Thesis monitoring: decides whether a kill criterion has fired, from the same
 // normalised data the screen uses. Pure and LLM-free — a criterion is a number
@@ -18,15 +19,15 @@ export interface KillRule {
 export type KillStatus = 'fired' | 'ok' | 'unknown';
 export interface KillCheck {
   status: KillStatus;
-  /** The values compared, newest first (null = unavailable). */
-  observed: Array<number | null>;
+  /** The values compared, newest first. */
+  observed: KillObservation[];
   detail: string;
 }
 
 interface Series {
   unit: 'year' | 'quarter';
   /** Newest first. */
-  values: Array<number | null>;
+  values: KillObservation[];
 }
 
 function growth(values: Array<number | null>): Array<number | null> {
@@ -46,10 +47,12 @@ export function seriesFor(metric: KillMetric, data: ScreenData): Series {
       if (DEFAULT_SCREEN_CONFIG.debtToEquityExemptSectors.includes(data.sector ?? '')) return { unit: 'year', values: [] };
       return {
         unit: 'year',
-        values: data.annual.map((y) => {
-          if (y.borrowings === null || y.equityCapital === null || y.reserves === null) return null;
+        values: data.annual.map((y): KillObservation => {
+          if (y.equityCapital === null || y.reserves === null) return null;
           const equity = y.equityCapital + y.reserves;
-          return equity > 0 ? y.borrowings / equity : null;
+          if (equity < 0) return 'negative net worth';
+          if (equity === 0) return 'zero net worth';
+          return y.borrowings === null ? null : y.borrowings / equity;
         }),
       };
     case 'free_cash_flow_cr':
@@ -75,16 +78,26 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
   if (window.length < rule.consecutivePeriods || window.some((v) => v === null)) {
     return { status: 'unknown', observed: window, detail: 'Not enough data to evaluate this criterion.' };
   }
-  const breached = (window as number[]).every((v) =>
-    rule.operator === '<' ? v < rule.threshold : v > rule.threshold,
-  );
+  const readings = window as Array<Exclude<KillObservation, null>>;
+  // No positive net worth is worse than any ratio: over every ceiling, never under a floor.
+  const breached = readings.every((v) => {
+    if (typeof v !== 'number') return rule.operator === '>';
+    return rule.operator === '<' ? v < rule.threshold : v > rule.threshold;
+  });
   return {
     status: breached ? 'fired' : 'ok',
     observed: window,
-    detail: breached
-      ? `${rule.metric} was ${rule.operator} ${rule.threshold} for the last ${rule.consecutivePeriods} ${rule.periodUnit}(s).`
-      : 'Not breached.',
+    detail: breached ? firedDetail(rule, readings) : 'Not breached.',
   };
+}
+
+function firedDetail(rule: KillRule, readings: Array<Exclude<KillObservation, null>>): string {
+  const span = `${rule.consecutivePeriods} ${rule.periodUnit}(s)`;
+  const noRatio = readings.filter((v) => typeof v !== 'number');
+  if (noRatio.length === 0) return `${rule.metric} was ${rule.operator} ${rule.threshold} for the last ${span}.`;
+  const kinds = new Set(noRatio);
+  const state = kinds.size > 1 ? 'zero or negative' : kinds.has('zero net worth') ? 'zero' : 'negative';
+  return `Net worth was ${state} in ${noRatio.length} of the last ${span}, which breaches a ${rule.metric} ceiling of ${rule.threshold}.`;
 }
 
 /** Stable identity of a criterion, so one breach notifies once. */

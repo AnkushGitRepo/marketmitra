@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { healthy, year } from '../screen/fixtures';
+import type { AnnualYear } from '../screen/types';
 import { evaluateKill, killKey, seriesFor, type KillRule } from './killMonitor';
 
 const rule = (over: Partial<KillRule> = {}): KillRule => ({
@@ -29,6 +30,48 @@ describe('evaluateKill', () => {
   it('handles debt/equity above a ceiling', () => {
     const d = healthy({ annual: [year(0, { borrowings: 900 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
     expect(evaluateKill(rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 }), d).status).toBe('fired');
+  });
+  describe('debt/equity with negative net worth', () => {
+    const ceiling = (over: Partial<KillRule> = {}) =>
+      rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1, ...over });
+    const negative = { reserves: -200 }; // equity capital 50, so net worth is -150
+    const company = (...latest: Array<Partial<AnnualYear>>) =>
+      healthy({ annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, latest[b] ?? {})) });
+
+    it('breaches a ceiling, and says so instead of giving a ratio', () => {
+      const r = evaluateKill(ceiling(), company(negative));
+      expect(r.status).toBe('fired');
+      expect(r.observed).toEqual(['negative net worth']);
+      expect(r.detail).toMatch(/net worth was negative/i);
+    });
+    it('does not need the borrowings figure to know net worth is negative', () => {
+      expect(evaluateKill(ceiling(), company({ ...negative, borrowings: null })).status).toBe('fired');
+    });
+    it('treats zero net worth as a breach too, without calling it negative', () => {
+      const r = evaluateKill(ceiling(), company({ reserves: -50 }));
+      expect(r.status).toBe('fired');
+      expect(r.observed).toEqual(['zero net worth']);
+      expect(r.detail).toMatch(/net worth was zero/i);
+    });
+    it('counts as a breached year alongside a ratio above the ceiling', () => {
+      const r = evaluateKill(ceiling({ consecutivePeriods: 2 }), company(negative, { borrowings: 1400 }));
+      expect(r.status).toBe('fired');
+      expect(r.observed).toEqual(['negative net worth', 2]);
+    });
+    it('does not fire a multi-year criterion when another year is within the ceiling', () => {
+      expect(evaluateKill(ceiling({ consecutivePeriods: 2 }), company(negative)).status).toBe('ok');
+    });
+    it('stays unknown when another year in the window is missing', () => {
+      const d = company(negative, { reserves: null });
+      expect(evaluateKill(ceiling({ consecutivePeriods: 2 }), d).status).toBe('unknown');
+    });
+    it('is never "below" a floor', () => {
+      expect(evaluateKill(ceiling({ operator: '<' }), company(negative)).status).toBe('ok');
+    });
+    it('is still not judged for lenders', () => {
+      const d = { ...company(negative), sector: 'Financial Services' };
+      expect(evaluateKill(ceiling(), d).status).toBe('unknown');
+    });
   });
   it('debt/equity is not judged for lenders, whose debt is the business', () => {
     const d = healthy({ sector: 'Financial Services', annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
