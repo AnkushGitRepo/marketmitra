@@ -34,6 +34,9 @@ async function load(): Promise<MarketOverview> {
     return changePct === null ? [] : [{ label, changePct }];
   });
 
+  // Thrown, not returned, so the cache does not keep an empty answer for a minute after both batches fail.
+  if (changes.length === 0 && sectors.length === 0) throw new Error('No market quotes came back');
+
   return { breadth: computeBreadth(changes), sectors: rankSectors(sectors), asOf: new Date().toISOString() };
 }
 
