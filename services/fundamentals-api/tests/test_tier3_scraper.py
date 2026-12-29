@@ -177,6 +177,17 @@ def test_compute_debt_to_equity_none_when_equity_is_zero():
     assert _compute_debt_to_equity(items) is None
 
 
+@pytest.mark.parametrize(("borrowings", "expected"), [(0, None), (100, Decimal(-2))])
+def test_compute_debt_to_equity_never_reports_zero_debt_on_negative_equity(borrowings, expected):
+    # 0 / negative would be stored as 0 and pass every low-debt filter (#897).
+    values = {"Borrowings": borrowings, "Equity Capital": 10, "Reserves": -60}
+    items = [
+        {"label": label, "period_type": PeriodType.ANNUAL, "period_end": date(2026, 3, 31), "value": Decimal(value)}
+        for label, value in values.items()
+    ]
+    assert _compute_debt_to_equity(items) == expected
+
+
 def _pnl_row(label: str, year: int, value) -> dict:
     return {
         "label": label,

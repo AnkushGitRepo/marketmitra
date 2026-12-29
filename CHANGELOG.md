@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Screener no longer records a company with negative net worth and no borrowings as having zero debt; existing figures correct themselves at the next refresh. (#897)
 - The dashboard's Stock SIP card now shows an error with a retry when a tenure or sector change fails, instead of the previous filter's rows. (#886)
 - A research report now raises a risk when a company's net worth is zero or negative, and says so where debt to equity is blank. (#885)
 - The portfolio report's weighted debt to equity no longer counts holdings with negative net worth as lowering the book's debt. (#885)
