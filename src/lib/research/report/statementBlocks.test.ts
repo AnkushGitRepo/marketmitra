@@ -74,4 +74,15 @@ describe('net debt and net cash', () => {
     if (table?.type !== 'data_table') throw new Error();
     expect(table.rows.map((r) => r.net)).toEqual([null, 300]);
   });
+  it('says why debt to equity is blank when net worth is zero or negative', () => {
+    const [kpi, , table] = statementBlocks([year('FY24', { equity: 0 }), year('FY25'), year('FY26', { equity: -500 })]);
+    if (kpi.type !== 'kpi_grid' || table.type !== 'data_table') throw new Error();
+    expect(kpi.items[2]).toMatchObject({ label: 'Borrowings, FY26', note: 'No debt to equity: net worth is zero or negative' });
+    expect(table.note).toContain('Debt / equity is blank for FY24, FY26: net worth is zero or negative.');
+  });
+  it('adds no net worth remark when every net worth is positive', () => {
+    const table = statementBlocks([year('FY26')]).at(-1);
+    if (table?.type !== 'data_table') throw new Error();
+    expect(table.note).not.toContain('net worth');
+  });
 });

@@ -1,6 +1,6 @@
 import { compactBlocks, type BarChartBlock, type DataTableBlock, type KpiGridBlock, type KpiItem, type ResearchBlock } from '../blocks';
 import { formatCrore, formatNumber, formatPercent } from '../formatters';
-import { debtToEquity, interestCover, isEmptyYear, netDebt, type YearFigures } from './statements';
+import { debtToEquity, hasNoNetWorth, interestCover, isEmptyYear, netDebt, type YearFigures } from './statements';
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 
@@ -12,6 +12,7 @@ function kpis(years: readonly YearFigures[]): KpiGridBlock | null {
   const profit = sum(both.map((y) => y.netProfit as number));
   const withFcf = live.filter((y) => y.fcf !== null);
   const dte = debtToEquity(latest);
+  const dteNote = hasNoNetWorth(latest) ? 'No debt to equity: net worth is zero or negative' : undefined;
   const cover = interestCover(latest);
   const net = netDebt(latest);
 
@@ -27,7 +28,7 @@ function kpis(years: readonly YearFigures[]): KpiGridBlock | null {
       ? { label: 'Free cash flow', value: formatCrore(sum(withFcf.map((y) => y.fcf as number))), note: `Added up over ${withFcf.length} years` }
       : null,
     latest.borrowings !== null
-      ? { label: `Borrowings, ${latest.label}`, value: formatCrore(latest.borrowings), note: dte === null ? undefined : `Debt to equity ${formatNumber(dte, 2)}x` }
+      ? { label: `Borrowings, ${latest.label}`, value: formatCrore(latest.borrowings), note: dte === null ? dteNote : `Debt to equity ${formatNumber(dte, 2)}x` }
       : null,
     net !== null
       ? {
@@ -60,10 +61,13 @@ function profitVsCash(years: readonly YearFigures[]): BarChartBlock | null {
 
 function leverageTable(years: readonly YearFigures[]): DataTableBlock | null {
   if (years.every(isEmptyYear)) return null;
+  // Without this, a dash here reads as a gap in the data, to the reader and to the model that is given this table.
+  const sunk = years.filter(hasNoNetWorth).map((y) => y.label);
+  const sunkNote = sunk.length === 0 ? '' : ` Debt / equity is blank for ${sunk.join(', ')}: net worth is zero or negative.`;
   return {
     type: 'data_table',
     title: 'Cash flow and leverage by year',
-    note: 'From the stored annual statements. A year with dashes is not in the source data.',
+    note: `From the stored annual statements. A year with dashes is not in the source data.${sunkNote}`,
     columns: [
       { key: 'period', label: 'Year', format: 'text' },
       { key: 'netProfit', label: 'Net profit', format: 'crore' },
