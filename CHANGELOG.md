@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The status page now says when its history or job records cannot be read, instead of showing them as empty or fully up. (#733)
+- The operator console now says when the event log cannot be read or a status refresh fails. (#733)
+- Scheduled alert, search-index and screener runs are no longer at risk of going unrecorded on the status page. (#733)
+- Long or multi-line error text can no longer distort the event log. (#733)
 - One out-of-range figure from Screener.in, or one refused batch, no longer stops the nightly fundamentals refresh. (#685)
 - A screener filter that cannot be honoured, such as a minimum above the maximum, is now rejected instead of returning a misleading list. (#685)
 - A malformed reply from the data service now shows the screener as unavailable instead of being displayed as data. (#685)
@@ -226,6 +230,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Cache clears, announcement sends and user-list downloads now record which operator did them. (#733)
+- The public status page no longer names which service credentials are missing or how many tools are registered. (#733)
 - The manual screener refresh workflow no longer pastes its inputs into a shell script. (#685)
 - Markdown exports of research reports and saved research no longer contain images or raw HTML that could contact another site when the file is opened. (#744)
 - Adding a watcher to the Analyst Desk now has its own rate limit. (#748)
