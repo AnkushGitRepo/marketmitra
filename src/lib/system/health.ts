@@ -18,6 +18,7 @@ import {
   type UptimeHistory,
 } from './uptime';
 import { recordsStatusHistory } from './sharedData';
+import { withTimeout } from './timeout';
 import { listComponentSnapshotsSince, recordComponentSnapshots } from './uptimeStore';
 
 export type ComponentStatus = 'operational' | 'degraded' | 'down' | 'not_configured';
@@ -73,15 +74,6 @@ const PUBLIC_FAILURE_DETAIL = 'Not responding';
 function failureDetail(componentId: string, err: unknown): string {
   console.error(`[status] ${componentId}: ${err instanceof Error ? err.message : 'unknown error'}`);
   return PUBLIC_FAILURE_DETAIL;
-}
-
-/** Rejects when `work` takes longer than `ms`, so a hung driver cannot hold up the page or the probe. */
-export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
-  });
-  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 async function timed<T>(fn: () => Promise<T>, timeoutMs = CHECK_TIMEOUT_MS): Promise<{ ms: number; value: T }> {

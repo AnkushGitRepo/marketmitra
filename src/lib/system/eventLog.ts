@@ -7,6 +7,7 @@
 
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
+import { withTimeout } from './timeout';
 
 export type EventLevel = 'info' | 'warn' | 'error';
 
@@ -37,6 +38,8 @@ const MAX_META_CHARS = 4000;
 const MAX_META_ITEMS = 5;
 const MAX_META_STRING_CHARS = 200;
 const MAX_META_DEPTH = 4;
+/** An awaited run record must not hold a cron past its function limit. */
+const WRITE_TIMEOUT_MS = 5000;
 
 /** One bounded line: messages can carry provider error text, which must not look like further log entries (#733). */
 function cleanMessage(message: string): string {
@@ -141,8 +144,10 @@ export async function logEvent(input: LogEventInput): Promise<void> {
       message: cleanMessage(input.message),
       ...(input.meta ? { meta: boundMeta(input.meta) } : {}),
     };
-    const col = await collection();
-    await col.insertOne(doc);
+    await withTimeout(
+      collection().then((col) => col.insertOne(doc)),
+      WRITE_TIMEOUT_MS
+    );
   } catch (err) {
     console.error(`[eventLog] lost an event from ${input.source}`, err instanceof Error ? err.message : 'unknown error');
   }

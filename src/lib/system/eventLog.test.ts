@@ -225,6 +225,22 @@ describe('what gets stored', () => {
     expect(() => JSON.stringify(store[0].meta)).not.toThrow();
   });
 
+  it('gives up on a hung write, so an awaited run record cannot hang a cron', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fakeCol.insertOne.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    vi.useFakeTimers();
+    let done = false;
+    const pending = logEvent({ level: 'info', source: 'cron:x', message: 'ran' }).then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(done).toBe(true);
+    await pending;
+    vi.useRealTimers();
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('cron:x'), expect.stringContaining('timed out'));
+    spy.mockRestore();
+  });
+
   it('tells the server log when a write is lost', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fakeCol.insertOne.mockImplementationOnce(async () => {
