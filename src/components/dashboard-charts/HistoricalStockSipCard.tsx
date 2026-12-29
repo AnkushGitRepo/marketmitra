@@ -37,6 +37,7 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
   const { rows } = view;
   const loading = view.status === 'loading';
   const abortRef = useRef<AbortController | null>(null);
+  const sectorRef = useRef<HTMLSelectElement | null>(null);
 
   const loadLeaderboard = (nextTenure: CardTenure, nextSector: string) => {
     abortRef.current?.abort();
@@ -105,6 +106,7 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
         <label className={styles.sectorWrap}>
           <span className={styles.srOnly}>Filter by sector</span>
           <select
+            ref={sectorRef}
             className={styles.select}
             value={sector}
             onChange={(e) => {
@@ -127,7 +129,11 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
       {view.status === 'error' ? (
         <div className={styles.error} role="alert">
           <p className={styles.errorText}>Could not load the leaderboard for this filter.</p>
-          <button type="button" className={styles.retry} onClick={() => loadLeaderboard(tenure, sector)}>
+          <button type="button" className={styles.retry} onClick={() => {
+            // The button goes away while loading; keep keyboard focus on the filter.
+            sectorRef.current?.focus();
+            loadLeaderboard(tenure, sector);
+          }}>
             Try again
           </button>
         </div>
