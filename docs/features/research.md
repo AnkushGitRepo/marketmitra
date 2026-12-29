@@ -37,7 +37,7 @@ Status of the parts covered here:
 | Theme and sector suggestions | Built. `GET /api/research/themes`, public, read-only. |
 | Symbol and name resolution (aliases, then live search) | Built. Hand-kept alias map of 11 entries (`symbolAliases.ts:4-16`). |
 | Keyless and provider-backed web search and page reading | Built. Provider chain with four optional services (section 8). |
-| Cancel on client disconnect (stops model calls) | Built (#775). Cancelling the stream stops the generator and fires an AbortController that every model call of the report receives. An aborted provider search does not fall back to a second keyless run. |
+| Cancel on client disconnect (stops in-flight calls) | Built (#775, #744). A cancelled stream or an aborted request (`request.signal`) aborts every model call, web search and page read in progress, and no further search provider is asked. The one-shot brief passes `request.signal` to its model call. |
 | Save to Notes (research note, 100,000 characters) | Built. |
 | Export: PDF (print), Word, Markdown, plain text | Built for reports and for notes. |
 | Per-user daily cap on research web-search quota | Applied (#775): the four report types pass `liveWebDeps(userId)`, so the daily per-user share of the free search quotas applies, as in Mitra chat and the analysts. Finding R1 is fixed. |
@@ -278,7 +278,7 @@ flowchart TB
 1. Upper-cases it and applies the alias map (`symbolAliases.ts:19-21`). The map is hand-kept and small: AIRTEL, BHARTI, VI, VODAFONE, JIO, HDFC, SBI, LNT, HUL, INFOSYS, ZOMATO.
 2. Looks up the result as an NSE symbol. If found, done.
 3. Otherwise runs the live symbol search and takes the first hit of type `company`, then looks that up.
-4. Returns null when nothing matches. The company route then returns 404 and names the input.
+4. Returns null when nothing matches. The company route then returns 404 and names the input. The research routes use `strictLookups` (`outage.ts`), so a data service that does not answer is a 503, not a 404, and typed text that is not a symbol goes straight to search.
 
 Two aliases need a check against the data service before the next release (finding R9): `JIO` maps to `JPL` (`symbolAliases.ts:9`), and the Compare preset "Jio vs Airtel vs Vi" uses `JPL` too (`ResearchPageClient.tsx:30`).
 
@@ -316,12 +316,12 @@ Checked against `public/openapi.json`. All research POST routes require a sessio
 
 | Method and path | Auth | Body | Success | Errors in code | In openapi | Disagreement |
 | --- | --- | --- | --- | --- | --- | --- |
-| `POST /api/research` | session | `{ subject }`, subject one of company (symbol), theme (text 2 to 200), portfolio, comparison (symbols 2 to 4) | 200 JSON `{ success, data: { content, summary, blocks, model, generatedAt, note }, meta }` | 400 `no_ai_key`, 401, 404 unknown company or comparison symbol (a theme is never checked here), 422, 502 model failure. Portfolio with no holdings returns 400 (`route.ts:261`). | 200, 400, 401, 404, 422, 429, 502 | Matches the status codes. The page does not call it (R16). |
-| `POST /api/research/report` | session | `{ symbol }`, 1 to 40 characters | `application/x-ndjson` stream of `start`, `chapter`, `done` or `error` | 400 `no_ai_key`, 401, 404 unknown, 422, 502 when the company data is unreadable | 200, 400, 401, 404, 422, 429, 502 | Matches. |
-| `POST /api/research/sector-report` | session | `{ theme }`, 2 to 80 characters | NDJSON as above | 400, 401, 404 no theme matches, 422 | 200, 400, 401, 404, 422, 429, 502 | Openapi lists **502**, but this handler never returns 502 (`sector-report/route.ts:31-32`). A thrown error would be a 500. |
-| `POST /api/research/portfolio-report` | session | none (the holdings) | NDJSON | 400 `no_ai_key`, 401, 404 no holdings | 200, 400, 401, 404, 429 | Matches. The openapi says "No request body", and the handler takes none. |
-| `POST /api/research/compare-report` | session | `{ symbols }`, 2 to 4 strings | NDJSON | 400, 401, 404 unknown names, 422 wrong count or all the same company | 200, 400, 401, 404, 422, 429 | Matches. |
-| `GET /api/research/themes?q=` | none (public) | query `q`, up to 80 characters | 200 `{ success, data }` | 502 when the screener read fails | 200, 502 | Matches. The route reads only the screener. It is not in the protected-route list (`src/proxy.ts`), and it appears not to be in the proxy's rate-limit exempt list, so the default API tier applies (the exempt list was read in part only). |
+| `POST /api/research` | session | `{ subject }`, subject one of company (symbol), theme (text 2 to 200), portfolio, comparison (symbols 2 to 4) | 200 JSON `{ success, data: { content, summary, blocks, model, generatedAt, note }, meta }` | 400 `no_ai_key`, 401, 404 unknown company or comparison symbol (a theme is never checked here), 422, 502 model failure. Portfolio with no holdings returns 400; 503 when the data service or the holdings cannot be read. | 200, 400, 401, 404, 422, 429, 502, 503 | Matches the status codes. The page does not call it (R16). |
+| `POST /api/research/report` | session | `{ symbol }`, 1 to 40 characters | `application/x-ndjson` stream of `start`, `chapter`, `done` or `error` | 400 `no_ai_key`, 401, 404 unknown, 422, 502 when the company data is unreadable, 503 when the data service does not answer | 200, 400, 401, 404, 422, 429, 502, 503 | Matches. |
+| `POST /api/research/sector-report` | session | `{ theme }`, 2 to 80 characters | NDJSON as above | 400, 401, 404 no theme matches, 422, 503 data service | 200, 400, 401, 404, 422, 429, 502, 503 | Openapi lists **502**, but this handler never returns 502 (`sector-report/route.ts:31-32`). A thrown error would be a 500. |
+| `POST /api/research/portfolio-report` | session | none (the holdings) | NDJSON | 400 `no_ai_key`, 401, 404 no holdings, 503 holdings unreadable | 200, 400, 401, 404, 429, 503 | Matches. The openapi says "No request body", and the handler takes none. |
+| `POST /api/research/compare-report` | session | `{ symbols }`, 2 to 4 strings | NDJSON | 400, 401, 404 unknown names, 422 wrong count or all the same company, 503 data service | 200, 400, 401, 404, 422, 429, 503 | Matches. |
+| `GET /api/research/themes?q=` | none (public) | query `q`, up to 80 characters | 200 `{ success, data }` | 503 when the data service does not answer, 502 on any other failure | 200, 502, 503 | Matches. The route reads only the screener. It is not in the protected-route list (`src/proxy.ts`), and it appears not to be in the proxy's rate-limit exempt list, so the default API tier applies (the exempt list was read in part only). |
 | `GET /api/notes` | session | none | 200 `{ success, data: notes }` | 401 | 200, 401 | Matches. |
 | `POST /api/notes` | session | `{ title, body, symbol, tickers, source }` | 201 note | 401, 409 at 200 notes, 422 | 201, 401, 409, 422 | Matches. |
 | `PATCH /api/notes/{id}` | session | `{ title, body, symbol }` in openapi | 200 note | 401, 404 not found or not yours, 422 | 200, 401, 404 | **Disagreement.** Code also accepts `tickers` (`schema.ts:25`) and returns **422** (`[id]/route.ts:14`). Openapi lists neither. |
@@ -336,7 +336,7 @@ Research keeps no report history. The data below is what the feature writes or r
 | Store | Collection or key | Written by | Holds | Owner key and retention |
 | --- | --- | --- | --- | --- |
 | Notes | `userNotes` (`UserNoteDoc`: `_id`, `userId`, `title`, `body`, `symbol`, `tickers`, `source`, `createdAt`, `updatedAt`) | `userNotes.ts` | Manual notes and saved research | `userId`. Kept until the user deletes it or the account is erased (`src/lib/account/erasure.ts`). |
-| Note retrieval index | Embedded rows via `syncUserNote` (`src/lib/rag/userSync.ts`) | `/api/notes` POST and PATCH, delete removes it | Note text for the user's private retrieval | `userId`, as with the note. |
+| Note retrieval index | Embedded rows via `syncUserNote` (`src/lib/rag/userSync.ts`) | `/api/notes` POST and PATCH, delete removes it, all in `after()`. A sync that finishes after its note was deleted drops the rows again | Note text for the user's private retrieval | `userId`, as with the note. |
 | Operator spend | `costDaily` (`costs/ledger.ts`), metric `aiCall` | `costs/meter.ts` `record` on every metered model call | Calls and input and output tokens, per day, per owner | Owner is the user (hosted) or `operator` (self-host env key). |
 | Provider state (hosted) | `web_provider_state` (deployment-wide, no user id), `web_provider_user_usage` (one row per user and day) | `providers/mongoHealthStore.ts` | Rests, monthly credits, per-user daily calls | Rows expire by TTL. `web_provider_user_usage` is removed on account erasure. |
 | Provider state (self-host) | In-process memory (`health.ts` `processStore`) | `providers/health.ts` | The same, lost on restart | None. |
@@ -423,6 +423,8 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 - Research calls pass the user id to the web-search quota since #775 (finding R1 fixed). The operator's free-plan quota is still shared by all users, each limited by their daily share.
 - Native search quota is not capped for OpenAI and Gemini (finding R15).
 
+**Exports.** The Markdown export of a report, and of a saved-research note, turns images into their alt text and shows raw HTML as text (`stripImages`, `report/plainText.ts`), so opening the file in another reader fetches nothing by itself. A saved-research note stays one after the user edits it, so images and HTML they added to it are removed too. Other notes are exported as written.
+
 **Notes.** The reader draws markdown with the lightweight parser. Whether it can ever emit raw HTML from a note was not verified. Ticker tags are checked only in the browser (finding R7).
 
 **Logs.** Operator logs carry error text only. The cost gate logs a message when its controls cannot be read (`costs/gate.ts:12`). Not verified for every path.
@@ -433,9 +435,10 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | --- | --- | --- |
 | No AI key | Prompt to add a key in Settings | 400 `no_ai_key`, before any work (`report/route.ts:29-30`). |
 | Unknown company or theme | "No listed company matches" with a suggestion | 404 (`report/route.ts:33`, `route.ts:248-255`). |
+| Data service does not answer | "The market data service is not answering right now." | 503 (`research/outage.ts`), before any model call (#744). |
 | Company data unreadable | "Could not load data for that company." | 502 (`report/route.ts:36`). Any single read that throws counts as null (`gather.ts:24-33`), so a partial failure still produces a report with fewer cards. |
-| Peers or themes lookup fails (brief) | Brief without peers or theme facts | Silent catch (`route.ts:141`, `route.ts:163`). Finding R5. |
-| Holdings read fails (brief) | "No holdings to research yet." | `getEnrichedHoldings(...).catch(() => [])` (`route.ts:259`) turns a failure into the empty state. Finding R4. The portfolio report's gather (`portfolio/gather.ts`) was not checked for the same pattern. |
+| Peers or theme facts lookup fails (brief) | Brief without them. A data service outage on the theme figures answers 503 only when no passages were retrieved either | Silent catch for other errors. Finding R5. |
+| Holdings read fails (brief and portfolio report) | "Could not load your holdings." | 503 (`research/outage.ts`, #744). Finding R4 is fixed. |
 | Model call fails for one task | Those chapters say "failed" with the error note | `settle` marks the task's chapters failed (`run.ts:53`). Others continue. |
 | Every task fails | An `error` event with the first error | `run.ts:86-89`. The risk call is not made. |
 | Risk call fails | Risk chapter failed, others kept | `run.ts:96`. |
@@ -444,7 +447,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | Brief reply not the JSON | Summary is salvaged or the whole reply is shown as markdown, `meta.structured` false | `route.ts:283-285`. |
 | Stream cut by a crash | An `error` event "The report stopped unexpectedly" | `ndjsonResponse.ts:10-12`. |
 | Line in the stream is not JSON | The line is dropped, not fatal | `stream.ts:57-71`. |
-| Client closes the tab | Stream stops on the client and the server stops the generator (#742) and aborts running model calls (#775). | Finding R2 fixed in #742 and #775. |
+| Client closes the tab | Stream stops on the client, the server stops the generator (#742) and aborts running model calls, searches and page reads (#775, #744). | Finding R2 fixed. |
 | Search services down | Results are headlines only, and the model is told | Notices `DEGRADED_NOTICE` or `USER_CAP_NOTICE` (`providers/index.ts:33-36`, `:117`). |
 | Page cannot be read | The model is told the reason and asked to ask the user for a link | `webTools.ts:109-111`. |
 | Note save at the cap | "Note limit reached (200)." | 409 (`api/notes/route.ts:23-27`). |
@@ -452,7 +455,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | Note PATCH body over the note's limit | Answers 422 with the limit since #742 (`NoteTooLongError`); before, a manual note was cut to 4,000 silently | `userNotes.ts`, `notes/[id]/route.ts` |
 
 Open questions (not answered by the code read):
-- Whether a dropped client connection stops the provider's own search calls (the provider SDK may stop on the signal, but no signal is passed).
+- Whether a provider stops its own server-side search when the request is aborted (the SDK call is aborted; the provider side was not verified).
 - How long a hosted run can go. `maxDuration` is 300 seconds on the streamed routes and 120 on the brief (`report/route.ts:15`, `route.ts:37`). Not measured.
 
 ## 13. Testing
@@ -460,7 +463,7 @@ Open questions (not answered by the code read):
 Not run for this page. Files found in scope (names only):
 
 - Route tests: `src/app/api/research/research.route.test.ts` (brief), `report/report.route.test.ts`, `sector-report/route.test.ts`, `portfolio-report/route.test.ts`, `compare-report/route.test.ts`.
-- Missing route tests: `src/app/api/research/themes/route.ts` and both notes routes (no test file found in `src/app/api/notes`).
+- Missing route tests: `src/app/api/research/themes/route.ts`. The notes routes are covered by `src/app/api/notes/[id]/notes.route.test.ts`.
 - Company report: `src/lib/research/report/*.test.ts` (run, gather, tasks, stream, computed, statements, valuation, working capital, risk blocks, governance blocks, sources, plain text, chapters, nav).
 - Sector, portfolio, comparison: `src/lib/research/sector/*.test.ts`, `portfolio/*.test.ts`, `compare/*.test.ts` (run, gather, tasks, blocks, structure, analysis).
 - Export: `src/lib/research/report/export/*.test.ts` (docx, formats, printDoc, sector, compare).
@@ -515,5 +518,6 @@ Reviewed on 2026-12-25 under issue #742 by five read-only agents (code, security
 - **#776 (part of #680, #710, #716):** the company and price reads that research makes through the data-service client have a time limit (`src/lib/net/timeouts.ts`, 15 s for a read the service may scrape first).
 - **#743 (design & a11y pass, 2026-12-27):** omitted `aria-current` on unselected rows in `NoteList`, removed overlapping `role="status"` live regions from per-chapter `Writing…` badges in `ChapterSection` (keeping `aria-busy` and the report-level progress region), replaced the hardcoded `#40389c` fallback and low-contrast `--app-border` chart series colour in `palette.ts` with `--color-violet-text` and `--app-text-muted`, and raised all 25 sub-`12px` font sizes across 7 Research and Notes CSS modules to `12px`.
 - **#745 (partial, 2026-12-27):** added the lazy non-unique `{ userId: 1, updatedAt: -1 }` (`user_updated`) index on `userNotes` in `src/lib/notes/userNotes.ts` and wrapped `ChapterSection` in `React.memo` so streaming updates do not re-render unchanged chapters. The shared report pipeline, concurrency/deadline tuning, notes list projection, strict JSON parsing and missing route tests remain open on `#745`.
+- **#744 (hardening):** `request.signal` and the web tools are wired to the abort; the notes index runs in `after()` and never re-adds a deleted note; Markdown exports strip images and HTML; unreadable data answers 503.
 - **Still open:** the rest of finding 7 (concurrency cap, the portfolio report's search of holdings, model-written tables), and findings 9 and 10 (#745).
 

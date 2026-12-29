@@ -15,11 +15,13 @@ vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: h.getUserAiConfig }))
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({
   getCompany: h.getCompany, searchSymbols: h.searchSymbols, getRatios: vi.fn(), getFinancials: vi.fn(), getShareholding: vi.fn(),
   getPeers: vi.fn(), getPrices: vi.fn(), getAnnouncements: vi.fn(), getInsights: vi.fn(),
+  getCompanyStrict: h.getCompany, searchSymbolsStrict: h.searchSymbols,
 }));
 vi.mock('@/lib/research/report/gather', () => ({ gatherReportInputs: h.gatherReportInputs }));
 vi.mock('@/lib/research/report/liveDeps', () => ({ liveRunDeps: h.liveRunDeps }));
 vi.mock('@/lib/research/report/run', () => ({ runReport: h.runReport }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { POST } from './route';
 
 const call = (body: unknown) => POST(new Request('http://localhost/api/research/report', { method: 'POST', body: JSON.stringify(body) }));
@@ -58,6 +60,13 @@ describe('POST /api/research/report', () => {
     expect(h.runReport).not.toHaveBeenCalled();
   });
 
+  it('503s, not 404, when the data service cannot be asked (#744)', async () => {
+    h.getCompany.mockRejectedValueOnce(new DataServiceUnavailableError('/companies/BHARTIARTL'));
+    const res = await call({ symbol: 'airtel' });
+    expect(res.status).toBe(503);
+    expect(h.runReport).not.toHaveBeenCalled();
+  });
+
   it('502s when the company’s data cannot be loaded', async () => {
     h.gatherReportInputs.mockResolvedValueOnce(null);
     expect((await call({ symbol: 'AIRTEL' })).status).toBe(502);
@@ -72,6 +81,15 @@ describe('POST /api/research/report', () => {
 
     const lines = (await res.text()).trim().split('\n').map((l) => JSON.parse(l) as { type: string });
     expect(lines.map((l) => l.type)).toEqual(['start', 'done']);
+  });
+
+  it('aborts the model calls when the request is aborted (#744)', async () => {
+    const reader = new AbortController();
+    await POST(new Request('http://localhost/api/research/report', { method: 'POST', body: JSON.stringify({ symbol: 'airtel' }), signal: reader.signal }));
+    const signal = h.liveRunDeps.mock.calls[0][3] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    reader.abort();
+    expect(signal.aborted).toBe(true);
   });
 
   it('ends the stream with an error event, not a broken connection, if the run throws', async () => {

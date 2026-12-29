@@ -2,6 +2,7 @@
 // pipe tables, and the disclaimer. Pure.
 
 import { CHAPTERS, chaptersToMarkdown, type ReportChapter } from '../chapters';
+import { stripImages } from '../plainText';
 import { headlineFigures, isGroupReport, reportDate, reportRef, subjectInline, type ExportMeta } from './meta';
 
 export const DISCLAIMER_TEXT =
@@ -35,5 +36,5 @@ export function reportMarkdown(chapters: readonly ReportChapter[], meta: ExportM
     `chapters: ${CHAPTERS.filter((c) => chapters.some((r) => r.id === c.id && (r.prose || r.blocks.length > 0))).length}`,
     '---',
   ].join('\n');
-  return [front, `# ${isGroupReport(meta) ? meta.name : `${meta.name} (NSE: ${meta.symbol})`}`, `*${DISCLAIMER_TEXT}*`, chaptersToMarkdown(chapters)].filter(Boolean).join('\n\n') + '\n';
+  return [front, `# ${isGroupReport(meta) ? meta.name : `${meta.name} (NSE: ${meta.symbol})`}`, `*${DISCLAIMER_TEXT}*`, stripImages(chaptersToMarkdown(chapters))].filter(Boolean).join('\n\n') + '\n';
 }

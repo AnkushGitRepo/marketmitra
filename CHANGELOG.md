@@ -77,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Leaving a research report now also stops its web searches, page reads and the one-shot brief's model call. (#744)
+- New, edited and deleted notes are now reliably reflected in what Mitra and research can retrieve, including a note deleted while it was still being indexed. (#744)
+- When market data or your holdings cannot be loaded, Research now says so instead of reporting an unknown company, an unknown sector or an empty portfolio. (#744)
 - The dashboard now says IPO data is unavailable, with a way to retry, instead of "No IPOs open" when the list cannot be loaded. (#715)
 - A malformed index, quote or IPO record from the data service is now left out instead of being shown wrongly or breaking the card. (#715)
 - Market breadth and sector figures are no longer held blank, by the server or the CDN, after a failed Yahoo request. (#715)
@@ -219,6 +222,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Markdown exports of research reports and saved research no longer contain images or raw HTML that could contact another site when the file is opened. (#744)
 - Adding a watcher to the Analyst Desk now has its own rate limit. (#748)
 - Source links on the Analyst Desk now open only web (http or https) addresses. (#748)
 - Scheduled probe and alert-evaluation workflows now force HTTPS (`--proto '=https' --tlsv1.2`) when calling their target URLs, and the public auth health check no longer names secret environment variables. (#733)

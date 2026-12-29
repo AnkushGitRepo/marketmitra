@@ -1873,6 +1873,9 @@
           },
           "502": {
             "description": "Generation failed."
+          },
+          "503": {
+            "description": "The market data service is not answering, or the holdings could not be read."
           }
         }
       }
@@ -1939,6 +1942,9 @@
           },
           "502": {
             "description": "The company's data could not be loaded."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -2007,6 +2013,9 @@
           },
           "502": {
             "description": "The company's data could not be loaded."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -2045,6 +2054,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "503": {
+            "description": "The holdings could not be read."
           }
         }
       }
@@ -2119,6 +2131,9 @@
           },
           "429": {
             "description": "Rate limited."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }
@@ -2188,6 +2203,9 @@
           },
           "502": {
             "description": "The data service could not be reached."
+          },
+          "503": {
+            "description": "The market data service is not answering."
           }
         }
       }

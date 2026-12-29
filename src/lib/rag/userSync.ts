@@ -1,10 +1,10 @@
 // Keeps a user's private retrieval layer (ADR 0020) in step with their
-// notes and holdings. Called fire-and-forget from the notes routes and
+// notes and holdings. Called with after() from the notes routes and
 // after a holdings mutation — a sync failure must never fail the write, so
 // every function here swallows its errors and returns a boolean.
 
 import { getEnrichedHoldings, type EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
-import type { UserNote } from '@/lib/notes/userNotes';
+import { getNote, type UserNote } from '@/lib/notes/userNotes';
 import { chunkText } from './chunk';
 import { deleteSourceChunks, replaceSourceChunks, type ChunkMeta } from './chunks';
 import { embedBatch } from './embed';
@@ -33,7 +33,7 @@ export function noteSource(noteId: string): string {
 }
 
 export async function syncUserNote(userId: string, note: UserNote): Promise<boolean> {
-  return embedAndReplace(
+  const synced = await embedAndReplace(
     noteSource(note.id),
     {
       docType: 'note',
@@ -44,6 +44,14 @@ export async function syncUserNote(userId: string, note: UserNote): Promise<bool
     },
     [note.title, note.body].filter(Boolean).join('\n\n')
   );
+  if (!synced) return false;
+  // Embedding takes seconds: a note deleted meanwhile has had its chunks removed already, and must not get them back.
+  try {
+    if (!(await getNote(userId, note.id))) await deleteSourceChunks(noteSource(note.id));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function removeUserNote(noteId: string): Promise<boolean> {

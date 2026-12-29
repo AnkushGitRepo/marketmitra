@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
+import { answerOutages } from '@/lib/research/outage';
 import { gatherCompareInputs, MAX_COMPANIES, MIN_COMPANIES } from '@/lib/research/compare/gather';
 import { liveCompareDeps, liveCompareGetters } from '@/lib/research/compare/liveDeps';
 import { runCompareReport } from '@/lib/research/compare/run';
@@ -32,7 +33,7 @@ async function handlePOST(request: Request): Promise<Response> {
   if (gathered.companies.length < MIN_COMPANIES) return fail('Those are the same company. Give at least two different companies to compare.', 422);
 
   const abort = new AbortController();
-  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, abort.signal)), abort);
+  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
 }
 
-export const POST = withRateLimit(handlePOST, 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'ai');
