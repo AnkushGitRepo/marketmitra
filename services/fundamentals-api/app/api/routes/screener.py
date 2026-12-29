@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,8 @@ from app.services.screener_rows import MAX_INGEST_ROWS, QuoteIngestRow, Screener
 
 router = APIRouter(prefix="/screener", tags=["screener"])
 _settings = get_settings()
+# An unknown sort column is refused (422), not quietly replaced by market cap.
+_SORT_PATTERN = f"^({'|'.join(svc._NUMERIC_FIELDS)})$"
 
 
 class ScreenerMetricOut(BaseModel):
@@ -98,28 +100,28 @@ async def get_screener_stats(
 async def get_screener_metrics(
     response: Response,
     board: str = Query(default="mainboard", pattern="^(mainboard|sme|all)$"),
-    sector: str | None = Query(default=None),
-    industry: str | None = Query(default=None),
+    sector: str | None = Query(default=None, max_length=128),
+    industry: str | None = Query(default=None, max_length=128),
     q: str | None = Query(default=None, max_length=64),
-    market_cap_min: float | None = Query(default=None),
-    market_cap_max: float | None = Query(default=None),
-    pe_min: float | None = Query(default=None),
-    pe_max: float | None = Query(default=None),
-    pb_min: float | None = Query(default=None),
-    pb_max: float | None = Query(default=None),
-    dividend_yield_min: float | None = Query(default=None),
-    dividend_yield_max: float | None = Query(default=None),
-    roce_min: float | None = Query(default=None),
-    roce_max: float | None = Query(default=None),
-    roe_min: float | None = Query(default=None),
-    roe_max: float | None = Query(default=None),
-    debt_to_equity_min: float | None = Query(default=None),
-    debt_to_equity_max: float | None = Query(default=None),
-    sales_growth_3y_cagr_min: float | None = Query(default=None),
-    sales_growth_3y_cagr_max: float | None = Query(default=None),
-    profit_growth_3y_cagr_min: float | None = Query(default=None),
-    profit_growth_3y_cagr_max: float | None = Query(default=None),
-    sort_by: str | None = Query(default=None, pattern="^[a-z_0-9]+$", max_length=40),
+    market_cap_min: float | None = Query(default=None, allow_inf_nan=False),
+    market_cap_max: float | None = Query(default=None, allow_inf_nan=False),
+    pe_min: float | None = Query(default=None, allow_inf_nan=False),
+    pe_max: float | None = Query(default=None, allow_inf_nan=False),
+    pb_min: float | None = Query(default=None, allow_inf_nan=False),
+    pb_max: float | None = Query(default=None, allow_inf_nan=False),
+    dividend_yield_min: float | None = Query(default=None, allow_inf_nan=False),
+    dividend_yield_max: float | None = Query(default=None, allow_inf_nan=False),
+    roce_min: float | None = Query(default=None, allow_inf_nan=False),
+    roce_max: float | None = Query(default=None, allow_inf_nan=False),
+    roe_min: float | None = Query(default=None, allow_inf_nan=False),
+    roe_max: float | None = Query(default=None, allow_inf_nan=False),
+    debt_to_equity_min: float | None = Query(default=None, allow_inf_nan=False),
+    debt_to_equity_max: float | None = Query(default=None, allow_inf_nan=False),
+    sales_growth_3y_cagr_min: float | None = Query(default=None, allow_inf_nan=False),
+    sales_growth_3y_cagr_max: float | None = Query(default=None, allow_inf_nan=False),
+    profit_growth_3y_cagr_min: float | None = Query(default=None, allow_inf_nan=False),
+    profit_growth_3y_cagr_max: float | None = Query(default=None, allow_inf_nan=False),
+    sort_by: str | None = Query(default=None, pattern=_SORT_PATTERN),
     order: str = Query(default="desc", pattern="^(asc|desc)$"),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0, le=100_000),
@@ -150,6 +152,10 @@ async def get_screener_metrics(
         "limit": limit,
         "offset": offset,
     }
+    for field in svc._NUMERIC_FIELDS:
+        low, high = filters[f"{field}_min"], filters[f"{field}_max"]
+        if low is not None and high is not None and low > high:
+            raise HTTPException(status_code=422, detail=f"{field}_min cannot be more than {field}_max")
     rows = await svc.query_screener_metrics(session, filters)
     # Total matches (ignoring limit/offset) for pagination — a header so the
     # body stays the plain array existing consumers already parse.
