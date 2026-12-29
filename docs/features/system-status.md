@@ -317,7 +317,7 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Unavailable is not empty.** `getSystemStatus()` returns `availability: { history, jobs }`. `history` is false when the snapshot read failed or MongoDB is down; `jobs` is false when either cron event read did. `/status` then replaces the affected history card with a note (no uptime figure), shows a dash for the job count, and both `/status` and `/system` say the last run is unavailable instead of "No runs recorded yet". Each of the three reads and the probe's snapshot write is limited to 5 s. A failed write is logged to the server log.
 
-**Event entries are bounded** (`eventLog.ts`). Messages are one line of at most 1000 characters; meta over 4000 characters, or not serialisable, is replaced by `{ truncated: true, keys }`. A lost write goes to the server log.
+**Event entries are bounded** (`eventLog.ts`). Messages are one line of at most 1000 characters; meta over 4000 characters, or not serialisable, is trimmed (lists to 5 items with a `<key>Count`, strings to 200 characters, then numbers and booleans only) and marked `truncated`. A lost write goes to the server log.
 
 **Daily snapshots** (`uptimeStore.ts:74-124`). One document per UTC day and component. Each call increments `checksCount` and one of `okCount`, `degradedCount` or `downCount`. `worstRank` is the day's worst status. `slotRanks` keeps the worst status per UTC half-hour slot (48 slots). `updates` keeps the last six incident entries (`$slice: -6`) with the time and a safe note.
 
@@ -384,7 +384,7 @@ Collections are named as in code. Nothing here is copied from a live database.
 
 Schema notes:
 
-- `systemEvents` holds no user content by design (`erasure.ts`, `NOT_PER_USER_COLLECTIONS`). The `costs` and `revalidate` routes put operator input into `meta` or `message`.
+- `systemEvents` holds no user content by design (`erasure.ts`, `NOT_PER_USER_COLLECTIONS`); operator actions record the operator's user id in `meta.by`. The `costs` and `revalidate` routes put operator input into `meta` or `message`.
 - `systemUptimeDays` holds only counts and sanitised notes, never raw errors (`uptimeStore.ts:1-3`).
 - `costDaily` rows for a user (not `operator`) exist only when a user's own AI call is metered. The operator report reads `operator` rows only (`report.ts:59`).
 

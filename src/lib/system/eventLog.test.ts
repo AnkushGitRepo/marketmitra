@@ -195,18 +195,34 @@ describe('what gets stored', () => {
     expect(store[0].message).toHaveLength(1000);
   });
 
-  it('replaces oversized meta with a marker and leaves small meta alone', async () => {
-    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { blob: 'x'.repeat(10_000) } });
-    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { ok: 1 } });
-    expect(store[0].meta).toEqual({ truncated: true, keys: ['blob'] });
-    expect(store[1].meta).toEqual({ ok: 1 });
+  it('trims long lists and strings in oversized meta and keeps the counts', async () => {
+    const errors = Array.from({ length: 300 }, (_, i) => `news https://example.com/${i}: ${'x'.repeat(500)}`);
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { indexed: 12, pruned: 3, errors } });
+    const meta = store[0].meta as { errors: string[] };
+    expect(meta).toMatchObject({ indexed: 12, pruned: 3, errorsCount: 300, truncated: true });
+    expect(meta.errors).toHaveLength(5);
+    expect(meta.errors[0]).toHaveLength(200);
+    expect(JSON.stringify(meta).length).toBeLessThanOrEqual(4000);
   });
 
-  it('records meta that cannot be serialised as a marker instead of losing the event', async () => {
-    const loop: Record<string, unknown> = {};
+  it('keeps the scalar fields when trimming is not enough', async () => {
+    const wide = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, { note: 'x'.repeat(100) }]));
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { indexed: 7, wide } });
+    expect(store[0].meta).toEqual({ indexed: 7, truncated: true });
+  });
+
+  it('leaves small meta alone', async () => {
+    const at = new Date('2026-12-29T00:00:00Z');
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { ok: 1, at } });
+    expect(store[0].meta).toEqual({ ok: 1, at });
+  });
+
+  it('still records an event whose meta cannot be serialised', async () => {
+    const loop: Record<string, unknown> = { n: 1 };
     loop.self = loop;
     await logEvent({ level: 'info', source: 'a', message: 'm', meta: loop });
-    expect(store[0].meta).toEqual({ truncated: true, keys: ['self'] });
+    expect(store[0].meta).toMatchObject({ n: 1, truncated: true });
+    expect(() => JSON.stringify(store[0].meta)).not.toThrow();
   });
 
   it('tells the server log when a write is lost', async () => {
