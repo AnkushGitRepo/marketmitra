@@ -34,3 +34,9 @@ def test_ci_runs_every_real_sql_suite():
     assert names, "expected real-SQL test files"
     assert all(f"{name}: " in ci for name in names), names
     assert "alembic upgrade head" in ci
+
+
+def test_the_fund_refresh_workflow_pins_its_actions_to_commits():
+    text = (WORKFLOWS / "refresh-funds.yml").read_text(encoding="utf-8")
+    uses = re.findall(r"uses:\s*(\S+)", text)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses
