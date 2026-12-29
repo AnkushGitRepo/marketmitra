@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The dashboard now says IPO data is unavailable, with a way to retry, instead of "No IPOs open" when the list cannot be loaded. (#715)
+- A malformed index, quote or IPO record from the data service is now left out instead of being shown wrongly or breaking the card. (#715)
+- Market breadth and sector figures are no longer held blank, by the server or the CDN, after a failed Yahoo request. (#715)
+- The market brief no longer turns made-up ticker tags into stock links. (#715)
 - Thesis criteria no longer alert or reset on an unreadable figure, or accept a blank threshold as zero. (#748)
 - Switching off or removing a thesis criterion while a check is running is no longer undone. (#748)
 - Changes you make to an analyst's memory while it is checking a stock are no longer overwritten. (#748)
