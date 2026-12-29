@@ -143,3 +143,19 @@ async def test_the_pre_read_of_quoted_symbols_is_limited_to_the_batch():
     await svc.ingest_screener_metrics(session, [{"symbol": "a", "name": "A"}])
     reads = [str(s.compile(dialect=postgresql.dialect())) for s in session.statements[:2]]
     assert all(" IN (" in sql for sql in reads)
+
+
+@pytest.mark.parametrize("path", ["/screener/ingest", "/screener/quotes"])
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer nope"}])
+def test_a_caller_without_the_token_is_refused_before_the_rows_are_looked_at(client, received, caplog, path, headers):
+    """Validation logs every dropped value, so it must not run for a stranger."""
+    for rows in ([{"symbol": "ACME", "pe": "junk"}], [{"symbol": "ACME", "nope": 1}]):
+        assert client.post(path, json={"rows": rows}, headers=headers).status_code == 401
+    assert "screener ingest" not in caplog.text
+    assert received == []
+
+
+def test_a_dropped_value_is_cut_short_in_the_log(client, received, caplog):
+    client.post("/screener/ingest", json={"rows": [{"symbol": "ACME", "pe": "x" * 100_000}]}, headers=AUTH)
+    assert "dropped pe=" in caplog.text
+    assert len(caplog.text) < 500

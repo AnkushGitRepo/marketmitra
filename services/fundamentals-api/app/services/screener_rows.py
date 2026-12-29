@@ -19,6 +19,7 @@ logger = logging.getLogger("fundamentals.screener_rows")
 
 # The refresh script posts 100 rows at a time and the quote job 500.
 MAX_INGEST_ROWS = 500
+_MAX_LOGGED_VALUE = 80
 
 _COLUMNS = ScreenerMetricsORM.__table__.columns
 
@@ -35,7 +36,8 @@ def _number_or_none(value: object, info: ValidationInfo) -> float | None:
     # Rounded first: Postgres rounds to the column's scale before it checks the precision.
     if math.isfinite(number) and abs(round(number, column.scale)) < limit:
         return number
-    logger.warning("screener ingest: dropped %s=%r for %s", info.field_name, value, info.data.get("symbol"))
+    shown = repr(value)[:_MAX_LOGGED_VALUE]
+    logger.warning("screener ingest: dropped %s=%s for %s", info.field_name, shown, info.data.get("symbol"))
     return None
 
 
