@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harvestCandidates, lotTax, markSellOrder, parseDate, summarise } from './india';
-import { checkLots, lotsSchema, taxLotsFor, type PurchaseLot } from './lots';
+import { checkLots, lotsSchema, taxLotsFor, type PurchaseLot, lotsStaleMessage } from './lots';
 
 const TODAY = parseDate('2026-12-11') as Date;
 const holding = { id: 'h1', symbol: 'TCS', quantity: 15, avgPrice: 110, ltp: 120 };
@@ -66,5 +66,16 @@ describe('lotsSchema', () => {
       expect(schema.safeParse({ lots: [bad] }).success).toBe(false);
     }
     expect(schema.safeParse({ lots: Array(51).fill(lots[0]) }).success).toBe(false);
+  });
+});
+
+describe('lotsStaleMessage', () => {
+  it('says what happened to one holding and that the lots are kept', () => {
+    expect(lotsStaleMessage(['TCS'])).toBe(
+      'Check lots: the purchase lots saved for TCS no longer add up to the holding, so the Tax page counts it as one purchase. Your lots are kept.'
+    );
+  });
+  it('names several holdings', () => {
+    expect(lotsStaleMessage(['TCS', 'INFY'])).toContain('for TCS, INFY no longer add up to those holdings, so the Tax page counts each as one purchase.');
   });
 });
