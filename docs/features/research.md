@@ -437,7 +437,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | Unknown company or theme | "No listed company matches" with a suggestion | 404 (`report/route.ts:33`, `route.ts:248-255`). |
 | Data service does not answer | "The market data service is not answering right now." | 503 (`research/outage.ts`), before any model call (#744). |
 | Company data unreadable | "Could not load data for that company." | 502 (`report/route.ts:36`). Any single read that throws counts as null (`gather.ts:24-33`), so a partial failure still produces a report with fewer cards. |
-| Peers or theme facts lookup fails (brief) | Brief without them; a data service outage on the theme figures answers 503 | Silent catch for other errors. Finding R5. |
+| Peers or theme facts lookup fails (brief) | Brief without them. A data service outage on the theme figures answers 503 only when no passages were retrieved either | Silent catch for other errors. Finding R5. |
 | Holdings read fails (brief and portfolio report) | "Could not load your holdings." | 503 (`research/outage.ts`, #744). Finding R4 is fixed. |
 | Model call fails for one task | Those chapters say "failed" with the error note | `settle` marks the task's chapters failed (`run.ts:53`). Others continue. |
 | Every task fails | An `error` event with the first error | `run.ts:86-89`. The risk call is not made. |

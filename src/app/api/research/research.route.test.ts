@@ -160,7 +160,15 @@ describe('POST /api/research', () => {
     expect((await res.json()).error).toMatch(/holdings/);
   });
 
-  it('503s a theme brief when the sector figures cannot be read (#744)', async () => {
+  it('still writes a theme brief from news when only the sector figures cannot be read (#744)', async () => {
+    h.themeFacts.mockRejectedValue(new DataServiceUnavailableError('/screener'));
+    h.retrieveInsightGrounding.mockResolvedValue({ passages: [{ source: 'PSU banks rally', text: 'Lenders gained.' }], text: '' });
+    const res = await call({ subject: { type: 'theme', text: 'PSU banks' } });
+    expect(res.status).toBe(200);
+    expect(h.generateInsightText.mock.calls[0][2]).toContain('Lenders gained.');
+  });
+
+  it('503s a theme brief when the sector figures cannot be read and there is no news either (#744)', async () => {
     h.themeFacts.mockRejectedValue(new DataServiceUnavailableError('/screener'));
     expect((await call({ subject: { type: 'theme', text: 'PSU banks' } })).status).toBe(503);
   });

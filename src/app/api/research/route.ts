@@ -163,8 +163,9 @@ async function assemble(
         docTypes: ['news', 'filing', 'note'],
         limit: 12,
       });
+      // Without the sector figures the retrieved passages can still answer; with neither there is nothing to write from.
       const theme = await themeFacts(subject.text).catch((err: unknown) => {
-        if (err instanceof DataServiceUnavailableError) throw err;
+        if (err instanceof DataServiceUnavailableError && grounding.passages.length === 0) throw err;
         return { factBlocks: [], blocks: [] };
       });
       return { factBlocks: theme.factBlocks, grounding, reportBlocks: theme.blocks };
