@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Thesis criteria no longer alert or reset on an unreadable figure, or accept a blank threshold as zero. (#748)
+- Switching off or removing a thesis criterion while a check is running is no longer undone. (#748)
+- Changes you make to an analyst's memory while it is checking a stock are no longer overwritten. (#748)
+- An interrupted analyst check no longer records, or spends your AI key on, the same event twice. (#748)
 - Mitra no longer says it has nothing saved about you, and Settings no longer shows an empty memory list, when your memories could not be loaded. (#753)
 - A temporary database error no longer makes Mitra ask you to add an AI key you already have, including in the model menu. (#753)
 - Mitra no longer overwrites a memory you wrote or edited yourself, and no longer offers an Undo that would delete a memory you already had. (#753)
@@ -211,6 +215,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Adding a watcher to the Analyst Desk now has its own rate limit. (#748)
+- Source links on the Analyst Desk now open only web (http or https) addresses. (#748)
 - Scheduled probe and alert-evaluation workflows now force HTTPS (`--proto '=https' --tlsv1.2`) when calling their target URLs, and the public auth health check no longer names secret environment variables. (#733)
 - Outbound URL validation now also blocks Teredo (`2001::/32`), ORCHID/ORCHIDv2, IPv6 benchmarking, NAT64 local-use, discard-only, deprecated site-local (`fec0::/10`) and IPv4-compatible (`::/96`) addresses. (#671)
 - Deleting or scheduling deletion of a hosted account now asks you to verify your identity again. (#738)
