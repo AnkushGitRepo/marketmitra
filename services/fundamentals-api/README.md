@@ -145,13 +145,14 @@ Everything is served from Postgres; nothing is fetched on a read.
 - `GET /funds/{scheme_code}/nav?range=1m|6m|1y|3y|5y|10y|max` — raw stored NAV. `GET /funds/{scheme_code}/peers` — same sub-category, plan and option.
 - Ingest (bearer `MF_INGEST_TOKEN`, 503 if unset): `POST /funds/ingest/{schemes,nav,metrics,ter,factsheet}`, `GET /funds/ingest/{backfill-queue,metrics-queue}` (`backfill-queue` takes `category` and an `after` cursor).
   Driven by `scripts/refresh_funds.py` (`schemes`, `backfill`, `seed`, `metrics`, `ter`, `factsheet` stages) and the `refresh-funds` workflow.
+  A refused batch is reported and the script carries on, then exits 1. `FUNDAMENTALS_API_URL` must be https unless it is this machine.
 
 **Fill it locally** (same idea as the screener; nothing comes from the hosted service): `alembic upgrade head`, set a throwaway `MF_INGEST_TOKEN` in `.env`, restart, then
 `FUNDAMENTALS_API_URL=http://localhost:8420 MF_INGEST_TOKEN=<same> .venv/bin/python scripts/refresh_funds.py seed --category Equity` (add `--max-minutes N` to stop cleanly and
 re-run to continue). A plain `refresh_funds.py` afterwards is the daily update. Step by step, with timings and sizes: wiki [Getting Started](../../docs/wiki/Getting-Started.md#7-fill-the-funds-screener).
 
 Tests: `tests/test_mf_*.py`, `tests/test_funds.py` run offline. `tests/test_mf_db.py` runs the real SQL and is skipped unless
-`MF_TEST_DATABASE_URL` points at a throwaway, migrated Postgres (it truncates the `mf_*` tables; never a shared database).
+`MF_TEST_DATABASE_URL` points at a throwaway, migrated Postgres (it truncates the `mf_*` tables; never a shared database). CI sets it, and the other `*_TEST_DATABASE_URL` variables, against its own Postgres service.
 
 ## Stock SIP analytics (`/screener/sip`)
 
