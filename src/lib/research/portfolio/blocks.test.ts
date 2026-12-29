@@ -54,6 +54,16 @@ describe('portfolio blocks', () => {
     expect(kpi(qualityBlocks(book())).items.find((i) => i.label === 'Weighted debt / equity')?.note).not.toContain('negative');
   });
 
+  it('treats a negative P/B as negative net worth when zero borrowings left debt at 0', () => {
+    const hold = (symbol: string, debt: number, pb: number) => ({
+      symbol, name: symbol, sector: 'Telecom', quantity: 1, avgPrice: 100, ltp: 100, volatilityPct: null,
+      fundamentals: fundamentals(symbol, { debt_to_equity: debt, pb }),
+    });
+    const debt = kpi(qualityBlocks(toPositions([hold('SOUND', 1, 3), hold('SUNK', 0, -2)]))).items.find((i) => i.label === 'Weighted debt / equity');
+    expect(debt?.value).toBe('1.0');
+    expect(debt?.note).toContain('negative net worth left out: SUNK');
+  });
+
   it('draws the scenario range from volatility, with base equal to today', () => {
     const md = blocksToMarkdown(scenarioBlocks(book()));
     expect(md).toMatch(/Bear/);

@@ -181,13 +181,16 @@ export function factorBlocks(positions: readonly Position[]): ResearchBlock[] {
 }
 
 /** Chapter 4: weighted quality and valuation, then each holding's own figures. */
+/** P/B too: with no borrowings, debt over negative equity is stored as 0 and would pass as debt-free. */
+const hasNegativeNetWorth = (p: Position): boolean => (debtOf(p) ?? 0) < 0 || (p.fundamentals?.pb ?? 0) < 0;
+
 export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
   if (positions.length === 0) return [];
   const pe = weightedPe(positions);
   const roce = weightedAverage(positions, roceOf);
   const roe = weightedAverage(positions, roeOf);
   // A negative ratio means negative net worth: averaging it in would make the book look less indebted.
-  const sunk = positions.filter((p) => (debtOf(p) ?? 0) < 0).map((p) => p.symbol);
+  const sunk = positions.filter(hasNegativeNetWorth).map((p) => p.symbol);
   const debt = weightedAverage(positions, (p) => (sunk.includes(p.symbol) ? null : debtOf(p)));
   const withData = positions.filter((p) => p.fundamentals !== null);
   const loss = positions.filter(isLossMaking).length;
