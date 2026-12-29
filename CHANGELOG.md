@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Screener no longer treats a company with negative net worth as low-debt or cheap: maximum filters on debt/equity and P/B leave it out, and low-to-high sorting puts it last. (#883)
 - One bad line in an upstream fund file, or one refused request, no longer stops the rest of the daily mutual fund refresh. (#691)
 - A truncated or changed expense ratio file can no longer clear most funds' stored expense ratios. (#691)
 - The screener tool for AI agents and Mitra now applies `limit` (up to 20) and `offset`, so results can be paged. (#726)
