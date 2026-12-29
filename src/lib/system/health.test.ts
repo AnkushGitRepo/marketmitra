@@ -303,3 +303,78 @@ describe('getSystemStatus', () => {
     }
   });
 });
+
+describe('scheduled probe retries a fundamentals API timeout once (#884)', () => {
+  const ok = () => new Response(null, { status: 200 });
+  const hang = () => new Promise<Response>(() => undefined);
+  const answerAfter = (ms: number) => () =>
+    new Promise<Response>((resolve) => {
+      setTimeout(() => resolve(ok()), ms);
+    });
+  const fundamentals = (status: Awaited<ReturnType<typeof getSystemStatus>>) =>
+    status.components.find((c) => c.id === 'fundamentals-api')!;
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('reports degraded, not down, when the retry answers after a cold start', async () => {
+    fetchMock.mockImplementationOnce(hang).mockImplementationOnce(answerAfter(4900));
+    const pending = getSystemStatus({ persist: true });
+    await vi.advanceTimersByTimeAsync(19900);
+    const status = await pending;
+    expect(fundamentals(status)).toMatchObject({ status: 'degraded', detail: 'Slow to respond', latencyMs: 19900 });
+    expect(status.overall).toBe('degraded');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries when fetch's own abort signal reports the timeout", async () => {
+    fetchMock.mockRejectedValueOnce(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+    const status = await getSystemStatus({ persist: true });
+    expect(fundamentals(status).status).toBe('degraded');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the HTTP status when the retry answers with an error', async () => {
+    fetchMock.mockImplementationOnce(hang).mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const pending = getSystemStatus({ persist: true });
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(fundamentals(await pending)).toMatchObject({ status: 'degraded', detail: 'HTTP 503' });
+  });
+
+  it('reports down after a second timeout, without a third attempt', async () => {
+    fetchMock.mockImplementation(hang);
+    const pending = getSystemStatus({ persist: true });
+    await vi.advanceTimersByTimeAsync(23000);
+    expect(fundamentals(await pending)).toMatchObject({ status: 'down', detail: 'Not responding' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry a failure that is not a timeout', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+    const status = await getSystemStatus({ persist: true });
+    expect(fundamentals(status).status).toBe('down');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry on a page view, so visitors do not wait longer', async () => {
+    fetchMock.mockImplementation(hang);
+    const pending = getSystemStatus();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(fundamentals(await pending).status).toBe('down');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("finishes inside the probe route's 30 s even when the history store then hangs", async () => {
+    fetchMock.mockImplementation(hang);
+    recordComponentSnapshots.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    listComponentSnapshotsSince.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    let done = false;
+    const pending = getSystemStatus({ persist: true }).then((status) => {
+      done = true;
+      return status;
+    });
+    await vi.advanceTimersByTimeAsync(28000);
+    expect(done).toBe(true);
+    await pending;
+  });
+});
