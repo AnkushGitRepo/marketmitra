@@ -148,7 +148,7 @@ export function SystemPageClient({ initialStatus, initialEvents, canViewLogs }: 
             {status.crons.map((c: CronStatus) => (
               <tr key={c.id}>
                 <td>{c.label}</td>
-                <td>{c.lastRun ? formatTs(c.lastRun.ts) : 'No runs recorded yet'}</td>
+                <td>{c.lastRun ? formatTs(c.lastRun.ts) : status.availability.jobs ? 'No runs recorded yet' : 'Unavailable'}</td>
                 <td>
                   {c.lastRun ? (
                     <span className={`${styles.levelTag} ${styles[`level_${c.lastRun.level}`]}`}>

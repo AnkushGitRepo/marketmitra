@@ -197,7 +197,8 @@ describe('uptimeStore', () => {
     await expect(
       freshStore.recordComponentSnapshots([{ id: 'mongodb', label: 'MongoDB Atlas', status: 'down' }])
     ).resolves.toBe(false);
-    await expect(freshStore.listComponentSnapshotsSince('2026-12-01')).resolves.toEqual([]);
+    // A failed read is not an empty history: the caller has to be able to tell (#733).
+    await expect(freshStore.listComponentSnapshotsSince('2026-12-01')).rejects.toThrow('mongo unavailable');
 
     throwOnDb = false;
     await expect(

@@ -45,6 +45,11 @@ export interface CronStatus {
   lastRun: PublicCronRun | null;
 }
 
+export interface StatusAvailability {
+  history: boolean;
+  jobs: boolean;
+}
+
 export interface SystemStatus {
   checkedAt: string;
   overall: ComponentStatus;
@@ -52,6 +57,8 @@ export interface SystemStatus {
   crons: CronStatus[];
   /** Real 30-day history aggregated from daily check snapshots and `systemEvents`. */
   history: UptimeHistory;
+  /** False when the stored data could not be read, so an empty chart or job list means "unknown", not "nothing happened" (#733). */
+  availability: StatusAvailability;
   /** The running product version and build commit. */
   version: VersionInfo;
 }
@@ -206,14 +213,29 @@ export async function getSystemStatus(options: GetSystemStatusOptions = {}): Pro
   let recentCronEvents: SystemEvent[] = [];
   let snapshots: Awaited<ReturnType<typeof listComponentSnapshotsSince>> = [];
   let todayAlreadyPersisted = false;
+  let availability: StatusAvailability = { history: false, jobs: false };
 
   if (mongo.status === 'operational') {
-    const persisted = options.persist && recordsStatusHistory() ? await recordComponentSnapshots(components, now) : false;
+    // Time-boxed like the checks: a hung write or read must not hold the page or run the probe past its limit.
+    const persisted =
+      options.persist && recordsStatusHistory()
+        ? await withTimeout(recordComponentSnapshots(components, now), CHECK_TIMEOUT_MS).catch((err: unknown) => {
+            failureDetail('history-write', err);
+            return false;
+          })
+        : false;
     const [latestRes, recentRes, snapsRes] = await Promise.allSettled([
-      latestEventPerSource(cronIds),
-      listEventsForSourcesSince(cronIds, windowStart),
-      listComponentSnapshotsSince(sinceDay),
+      withTimeout(latestEventPerSource(cronIds), CHECK_TIMEOUT_MS),
+      withTimeout(listEventsForSourcesSince(cronIds, windowStart), CHECK_TIMEOUT_MS),
+      withTimeout(listComponentSnapshotsSince(sinceDay), CHECK_TIMEOUT_MS),
     ]);
+    for (const result of [latestRes, recentRes, snapsRes]) {
+      if (result.status === 'rejected') failureDetail('history-read', result.reason);
+    }
+    availability = {
+      history: snapsRes.status === 'fulfilled',
+      jobs: latestRes.status === 'fulfilled' && recentRes.status === 'fulfilled',
+    };
     if (latestRes.status === 'fulfilled') cronEvents = latestRes.value;
     if (recentRes.status === 'fulfilled') recentCronEvents = recentRes.value;
     if (snapsRes.status === 'fulfilled') {
@@ -268,6 +290,7 @@ export async function getSystemStatus(options: GetSystemStatusOptions = {}): Pro
     components,
     crons,
     history,
+    availability,
     version: getVersionInfo(),
   };
 }

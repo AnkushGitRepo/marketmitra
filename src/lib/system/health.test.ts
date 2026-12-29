@@ -262,4 +262,34 @@ describe('getSystemStatus', () => {
     expect(JSON.stringify(status)).not.toContain('secret-stack');
     expect(JSON.stringify(status)).not.toContain('ECONNREFUSED');
   });
+
+  it('says the history could not be read instead of showing it as empty (#733)', async () => {
+    listComponentSnapshotsSince.mockRejectedValueOnce(new Error('read failed'));
+    listEventsForSourcesSince.mockRejectedValueOnce(new Error('read failed'));
+    const status = await getSystemStatus();
+    expect(status.availability).toEqual({ history: false, jobs: false });
+  });
+
+  it('marks history and jobs unavailable when MongoDB is down (#733)', async () => {
+    dbPing.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    const status = await getSystemStatus();
+    expect(status.availability).toEqual({ history: false, jobs: false });
+  });
+
+  it('marks everything available when the reads succeed', async () => {
+    const status = await getSystemStatus();
+    expect(status.availability).toEqual({ history: true, jobs: true });
+  });
+
+  it('gives up on a hung history read so the page and probe still answer (#733)', async () => {
+    vi.useFakeTimers();
+    listComponentSnapshotsSince.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    latestEventPerSource.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    recordComponentSnapshots.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    const pending = getSystemStatus({ persist: true });
+    await vi.advanceTimersByTimeAsync(10100);
+    const status = await pending;
+    vi.useRealTimers();
+    expect(status.availability).toEqual({ history: false, jobs: false });
+  });
 });

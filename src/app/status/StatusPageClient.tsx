@@ -123,6 +123,66 @@ export function StatusPageClient({ initialStatus }: Props) {
       ? status.history.components
       : status.history.crons;
 
+  const historyTitle = recent24h
+    ? historyTab === 'components'
+      ? 'Infrastructure (last 24 hours)'
+      : 'Scheduled jobs (last 24 hours)'
+    : historyTab === 'components'
+      ? 'Infrastructure uptime (30 days)'
+      : 'Scheduled job history (30 days)';
+  const historyReadable = historyTab === 'components' ? status.availability.history : status.availability.jobs;
+
+  const historyControls = (
+    <div className={styles.switchStack}>
+      <div className={styles.tabGroup} role="group" aria-label="History view">
+        <button
+          type="button"
+          aria-pressed={historyTab === 'components'}
+          className={`${styles.tabBtn} ${
+            historyTab === 'components' ? styles.tabBtnActive : ''
+          }`}
+          onClick={() => setHistoryTab('components')}
+        >
+          Infrastructure
+        </button>
+        <button
+          type="button"
+          aria-pressed={historyTab === 'crons'}
+          className={`${styles.tabBtn} ${
+            historyTab === 'crons' ? styles.tabBtnActive : ''
+          }`}
+          onClick={() => setHistoryTab('crons')}
+        >
+          Scheduled jobs
+        </button>
+      </div>
+      {status.history.recent24h && (
+        <div className={styles.tabGroup} role="group" aria-label="Timeframe resolution">
+          <button
+            type="button"
+            aria-pressed={resolution === '30d'}
+            className={`${styles.tabBtn} ${
+              resolution === '30d' ? styles.tabBtnActive : ''
+            }`}
+            onClick={() => setResolution('30d')}
+          >
+            30d daily
+          </button>
+          <button
+            type="button"
+            aria-pressed={resolution === '24h'}
+            className={`${styles.tabBtn} ${
+              resolution === '24h' ? styles.tabBtnActive : ''
+            }`}
+            onClick={() => setResolution('24h')}
+          >
+            24h (30m)
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <header className={styles.heroBand}>
@@ -197,7 +257,7 @@ export function StatusPageClient({ initialStatus }: Props) {
               <div className={styles.summaryCell}>
                 <div className={styles.summaryLabel}>Scheduled jobs</div>
                 <div className={styles.summaryValue}>
-                  {summaryStats.cronsOk}/{summaryStats.cronCount}
+                  {status.availability.jobs ? `${summaryStats.cronsOk}/${summaryStats.cronCount}` : '—'}
                 </div>
                 <div className={styles.summaryHint}>Healthy latest run</div>
               </div>
@@ -212,80 +272,38 @@ export function StatusPageClient({ initialStatus }: Props) {
       </header>
 
       <main className={styles.content}>
-        <UptimeCard
-          key={`${historyTab}-${resolution}`}
-          title={
-            recent24h
-              ? historyTab === 'components'
-                ? 'Infrastructure (last 24 hours)'
-                : 'Scheduled jobs (last 24 hours)'
-              : historyTab === 'components'
-                ? 'Infrastructure uptime (30 days)'
-                : 'Scheduled job history (30 days)'
-          }
-          services={historyServices}
-          mode={recent24h ? 'slots' : 'days'}
-          days={recent24h ? recent24h.slots : status.history.days}
-          endDate={status.history.endDate}
-          endSlotMs={recent24h?.endSlotMs}
-          intervalLabel={
-            recent24h
-              ? '1 bar = 30 min · 48 real probes/24h'
-              : '1 bar = 1 UTC day · up to 48 checks/day'
-          }
-          emptyNoun={historyTab === 'components' ? 'checks' : 'job runs'}
-          itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
-          headerAction={
-            <div className={styles.switchStack}>
-              <div className={styles.tabGroup} role="group" aria-label="History view">
-                <button
-                  type="button"
-                  aria-pressed={historyTab === 'components'}
-                  className={`${styles.tabBtn} ${
-                    historyTab === 'components' ? styles.tabBtnActive : ''
-                  }`}
-                  onClick={() => setHistoryTab('components')}
-                >
-                  Infrastructure
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={historyTab === 'crons'}
-                  className={`${styles.tabBtn} ${
-                    historyTab === 'crons' ? styles.tabBtnActive : ''
-                  }`}
-                  onClick={() => setHistoryTab('crons')}
-                >
-                  Scheduled jobs
-                </button>
-              </div>
-              {status.history.recent24h && (
-                <div className={styles.tabGroup} role="group" aria-label="Timeframe resolution">
-                  <button
-                    type="button"
-                    aria-pressed={resolution === '30d'}
-                    className={`${styles.tabBtn} ${
-                      resolution === '30d' ? styles.tabBtnActive : ''
-                    }`}
-                    onClick={() => setResolution('30d')}
-                  >
-                    30d daily
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={resolution === '24h'}
-                    className={`${styles.tabBtn} ${
-                      resolution === '24h' ? styles.tabBtnActive : ''
-                    }`}
-                    onClick={() => setResolution('24h')}
-                  >
-                    24h (30m)
-                  </button>
-                </div>
-              )}
+        {historyReadable ? (
+          <UptimeCard
+            key={`${historyTab}-${resolution}`}
+            title={historyTitle}
+            services={historyServices}
+            mode={recent24h ? 'slots' : 'days'}
+            days={recent24h ? recent24h.slots : status.history.days}
+            endDate={status.history.endDate}
+            endSlotMs={recent24h?.endSlotMs}
+            intervalLabel={
+              recent24h
+                ? '1 bar = 30 min · 48 real probes/24h'
+                : '1 bar = 1 UTC day · up to 48 checks/day'
+            }
+            emptyNoun={historyTab === 'components' ? 'checks' : 'job runs'}
+            itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
+            headerAction={historyControls}
+          />
+        ) : (
+          <section className={styles.sectionBlock} aria-labelledby="history-heading">
+            <div className={styles.sectionHead}>
+              <h2 id="history-heading" className={styles.sectionTitle}>
+                {historyTitle}
+              </h2>
+              {historyControls}
             </div>
-          }
-        />
+            <p className={styles.unavailableNote} role="status">
+              The stored history could not be read just now, so no uptime figure is shown. This does not mean nothing
+              happened.
+            </p>
+          </section>
+        )}
 
         <section className={styles.sectionBlock} aria-labelledby="components-heading">
           <div className={styles.sectionHead}>
@@ -338,8 +356,10 @@ export function StatusPageClient({ initialStatus }: Props) {
                       <>
                         Last ran <time dateTime={new Date(c.lastRun.ts).toISOString()}>{formatTs(c.lastRun.ts)}</time>
                       </>
-                    ) : (
+                    ) : status.availability.jobs ? (
                       'No runs recorded yet'
+                    ) : (
+                      'Last run unavailable'
                     )}
                   </span>
                   {typeof c.lastRun?.durationMs === 'number' && (
