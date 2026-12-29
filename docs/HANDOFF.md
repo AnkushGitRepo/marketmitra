@@ -17,8 +17,8 @@
 
 | What | State |
 |---|---|
-| `main` | `2d8a93d` (#882). Open issues: **38**. No open pull requests (MongoDB driver 8 and the minor/patch group merged; run `npm install` after pulling) |
-| Production app | `2d8a93d` (v0.7.0), deployed 2026-12-29. Nothing on `main` awaits deploy |
+| `main` | `5b6ac06` (#887). Open issues include `#884`–`#886`, filed from side findings. No open pull requests |
+| Production app | `2d8a93d` (v0.7.0), deployed 2026-12-29. Awaiting deploy: `#887` (needs the data service too) |
 | Data service | Cloud Run `marketmitra-fundamentals-00017-cds`, deployed 2026-12-29 (rollback `00016-9ct`). The fund refresh script runs from `main`: watch its next daily run |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
