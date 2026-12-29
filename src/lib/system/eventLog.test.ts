@@ -186,3 +186,68 @@ describe('listEventsForSourcesSince', () => {
     );
   });
 });
+
+describe('what gets stored', () => {
+  it('keeps a message on one line and bounded, so input cannot forge log entries (#733)', async () => {
+    await logEvent({ level: 'error', source: 'a', message: `bad\nINFO all fine\r\u0007${'x'.repeat(2000)}` });
+    expect(store[0].message).not.toMatch(/[\n\r\u0007]/);
+    expect(store[0].message.startsWith('bad INFO all fine')).toBe(true);
+    expect(store[0].message).toHaveLength(1000);
+  });
+
+  it('trims long lists and strings in oversized meta and keeps the counts', async () => {
+    const errors = Array.from({ length: 300 }, (_, i) => `news https://example.com/${i}: ${'x'.repeat(500)}`);
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { indexed: 12, pruned: 3, errors } });
+    const meta = store[0].meta as { errors: string[] };
+    expect(meta).toMatchObject({ indexed: 12, pruned: 3, errorsCount: 300, truncated: true });
+    expect(meta.errors).toHaveLength(5);
+    expect(meta.errors[0]).toHaveLength(200);
+    expect(JSON.stringify(meta).length).toBeLessThanOrEqual(4000);
+  });
+
+  it('keeps the scalar fields when trimming is not enough', async () => {
+    const wide = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`k${i}`, { note: 'x'.repeat(100) }]));
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { indexed: 7, wide } });
+    expect(store[0].meta).toEqual({ indexed: 7, truncated: true });
+  });
+
+  it('leaves small meta alone', async () => {
+    const at = new Date('2026-12-29T00:00:00Z');
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: { ok: 1, at } });
+    expect(store[0].meta).toEqual({ ok: 1, at });
+  });
+
+  it('still records an event whose meta cannot be serialised', async () => {
+    const loop: Record<string, unknown> = { n: 1 };
+    loop.self = loop;
+    await logEvent({ level: 'info', source: 'a', message: 'm', meta: loop });
+    expect(store[0].meta).toMatchObject({ n: 1, truncated: true });
+    expect(() => JSON.stringify(store[0].meta)).not.toThrow();
+  });
+
+  it('gives up on a hung write, so an awaited run record cannot hang a cron', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fakeCol.insertOne.mockImplementationOnce(() => new Promise<never>(() => undefined));
+    vi.useFakeTimers();
+    let done = false;
+    const pending = logEvent({ level: 'info', source: 'cron:x', message: 'ran' }).then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(done).toBe(true);
+    await pending;
+    vi.useRealTimers();
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('cron:x'), expect.stringContaining('timed out'));
+    spy.mockRestore();
+  });
+
+  it('tells the server log when a write is lost', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fakeCol.insertOne.mockImplementationOnce(async () => {
+      throw new Error('store down');
+    });
+    await logEvent({ level: 'info', source: 'cron:x', message: 'ran' });
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('cron:x'), 'store down');
+    spy.mockRestore();
+  });
+});

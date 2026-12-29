@@ -1,5 +1,5 @@
 // Bounded 30-day daily component health snapshot store (`systemUptimeDays`).
-// Best-effort only: recording or reading failures never break /status or /api/status.
+// Recording is best-effort; a failed read throws so the caller can say the history is unavailable. Neither breaks /status or /api/status.
 // Never stores raw driver or network error details (#312).
 
 import { getDb } from '@/lib/mongodb';
@@ -117,48 +117,44 @@ export async function recordComponentSnapshots(
     if (ops.length === 0) return false;
     await Promise.all(ops);
     return true;
-  } catch {
-    /* best-effort persistence only */
+  } catch (err) {
+    console.error('[uptimeStore] could not record the snapshot', err instanceof Error ? err.message : 'unknown error');
     return false;
   }
 }
 
-/** Reads persisted daily component snapshots from `sinceDay` (`YYYY-MM-DD`) onward. */
+/** Reads persisted daily component snapshots from `sinceDay` (`YYYY-MM-DD`) onward. Throws when they cannot be read: that is not the same as none (#733). */
 export async function listComponentSnapshotsSince(
   sinceDay: string
 ): Promise<DailyComponentSnapshot[]> {
-  try {
-    const col = await collection();
-    const docs = await col
-      .find({ day: { $gte: sinceDay } })
-      .sort({ day: 1 })
-      .limit(300)
-      .toArray();
+  const col = await collection();
+  const docs = await col
+    .find({ day: { $gte: sinceDay } })
+    .sort({ day: 1 })
+    .limit(300)
+    .toArray();
 
-    return docs.map((d) => {
-      const slotStatuses: Record<number, Exclude<DayStatus, 'none'>> = {};
-      if (d.slotRanks) {
-        for (const [key, rank] of Object.entries(d.slotRanks)) {
-          const idx = Number(key);
-          if (Number.isInteger(idx) && idx >= 0 && idx < 48) {
-            slotStatuses[idx] = rankToStatus(rank);
-          }
+  return docs.map((d) => {
+    const slotStatuses: Record<number, Exclude<DayStatus, 'none'>> = {};
+    if (d.slotRanks) {
+      for (const [key, rank] of Object.entries(d.slotRanks)) {
+        const idx = Number(key);
+        if (Number.isInteger(idx) && idx >= 0 && idx < 48) {
+          slotStatuses[idx] = rankToStatus(rank);
         }
       }
-      return {
-        day: d.day,
-        componentId: d.componentId,
-        worstStatus: rankToStatus(d.worstRank),
-        checksCount: d.checksCount,
-        ...(typeof d.okCount === 'number' ? { okCount: d.okCount } : {}),
-        ...(typeof d.degradedCount === 'number' ? { degradedCount: d.degradedCount } : {}),
-        ...(typeof d.downCount === 'number' ? { downCount: d.downCount } : {}),
-        issueCount: d.issueCount,
-        ...(Object.keys(slotStatuses).length > 0 ? { slotStatuses } : {}),
-        updates: d.updates ?? [],
-      };
-    });
-  } catch {
-    return [];
-  }
+    }
+    return {
+      day: d.day,
+      componentId: d.componentId,
+      worstStatus: rankToStatus(d.worstRank),
+      checksCount: d.checksCount,
+      ...(typeof d.okCount === 'number' ? { okCount: d.okCount } : {}),
+      ...(typeof d.degradedCount === 'number' ? { degradedCount: d.degradedCount } : {}),
+      ...(typeof d.downCount === 'number' ? { downCount: d.downCount } : {}),
+      issueCount: d.issueCount,
+      ...(Object.keys(slotStatuses).length > 0 ? { slotStatuses } : {}),
+      updates: d.updates ?? [],
+    };
+  });
 }

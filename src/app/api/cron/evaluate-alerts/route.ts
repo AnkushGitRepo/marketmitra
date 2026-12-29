@@ -37,7 +37,7 @@ async function handle(request: Request) {
   const started = Date.now();
   try {
     const summary = await evaluateAlerts(now);
-    void logEvent({
+    await logEvent({
       level: 'info',
       source: SOURCE,
       message: 'Alert evaluation completed',
@@ -47,7 +47,7 @@ async function handle(request: Request) {
     return NextResponse.json({ success: true, data: { ran: true, at: now.toISOString(), ...summary } });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'evaluation failed';
-    void logEvent({
+    await logEvent({
       level: 'error',
       source: SOURCE,
       message: `Alert evaluation failed: ${errorMessage}`,

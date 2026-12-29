@@ -47,3 +47,16 @@ describe('cron/index-corpus newsLimit clamping (#703)', () => {
     expect(indexCorpus).toHaveBeenLastCalledWith({ newsLimit: undefined });
   });
 });
+
+describe('cron run record (#733)', () => {
+  it('waits for the event write before answering, so a frozen function cannot drop it', async () => {
+    let written = false;
+    logEvent.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      written = true;
+      return undefined;
+    });
+    await POST(new Request('http://localhost/api/cron/index-corpus', { method: 'POST', headers: { authorization: 'Bearer top-secret' } }));
+    expect(written).toBe(true);
+  });
+});

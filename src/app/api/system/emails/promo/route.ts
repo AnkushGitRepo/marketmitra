@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       key: `promo:${campaign}`,
       build: ({ appUrl, contactLine, unsubscribeUrl }) => buildPromoEmail({ appUrl, contactLine, unsubscribeUrl, ...copy }),
     });
-    await logEvent({ level: 'info', source: 'email:promo', message: `Announcement "${campaign}": ${report.sent} sent, ${report.failed} failed, ${report.alreadySent} already had it` });
+    await logEvent({ level: 'info', source: 'email:promo', message: `Announcement "${campaign}": ${report.sent} sent, ${report.failed} failed, ${report.alreadySent} already had it`, meta: { by: userId, campaign } });
     return NextResponse.json({ success: true, data: report });
   } catch (e) {
     if (e instanceof MailingNotConfigured) return err(e.message, 503);

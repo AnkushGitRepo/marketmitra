@@ -35,11 +35,11 @@ async function handle(request: Request) {
   try {
     const result = await refreshScreenerQuotes({ baseUrl, token });
     const ms = Date.now() - started;
-    void logEvent({ level: 'info', source: SOURCE, message: 'Screener quote refresh completed', durationMs: ms, meta: { ...result } });
+    await logEvent({ level: 'info', source: SOURCE, message: 'Screener quote refresh completed', durationMs: ms, meta: { ...result } });
     return NextResponse.json({ success: true, data: { ...result, ms } });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'quote refresh failed';
-    void logEvent({ level: 'error', source: SOURCE, message: `Screener quote refresh failed: ${message}`, durationMs: Date.now() - started });
+    await logEvent({ level: 'error', source: SOURCE, message: `Screener quote refresh failed: ${message}`, durationMs: Date.now() - started });
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

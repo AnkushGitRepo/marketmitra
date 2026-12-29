@@ -18,6 +18,7 @@ import {
   type UptimeHistory,
 } from './uptime';
 import { recordsStatusHistory } from './sharedData';
+import { withTimeout } from './timeout';
 import { listComponentSnapshotsSince, recordComponentSnapshots } from './uptimeStore';
 
 export type ComponentStatus = 'operational' | 'degraded' | 'down' | 'not_configured';
@@ -45,6 +46,11 @@ export interface CronStatus {
   lastRun: PublicCronRun | null;
 }
 
+export interface StatusAvailability {
+  history: boolean;
+  jobs: boolean;
+}
+
 export interface SystemStatus {
   checkedAt: string;
   overall: ComponentStatus;
@@ -52,6 +58,8 @@ export interface SystemStatus {
   crons: CronStatus[];
   /** Real 30-day history aggregated from daily check snapshots and `systemEvents`. */
   history: UptimeHistory;
+  /** False when the stored data could not be read, so an empty chart or job list means "unknown", not "nothing happened" (#733). */
+  availability: StatusAvailability;
   /** The running product version and build commit. */
   version: VersionInfo;
 }
@@ -66,15 +74,6 @@ const PUBLIC_FAILURE_DETAIL = 'Not responding';
 function failureDetail(componentId: string, err: unknown): string {
   console.error(`[status] ${componentId}: ${err instanceof Error ? err.message : 'unknown error'}`);
   return PUBLIC_FAILURE_DETAIL;
-}
-
-/** Rejects when `work` takes longer than `ms`, so a hung driver cannot hold up the page or the probe. */
-export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
-  });
-  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 async function timed<T>(fn: () => Promise<T>, timeoutMs = CHECK_TIMEOUT_MS): Promise<{ ms: number; value: T }> {
@@ -120,7 +119,7 @@ function checkMcp(): ComponentHealth {
   const id = 'mcp';
   const label = 'MCP server';
   if (tools.length > 0) {
-    return { id, label, status: 'operational', detail: `${tools.length} tools registered` };
+    return { id, label, status: 'operational' };
   }
   return { id, label, status: 'down', detail: 'No tools registered' };
 }
@@ -130,9 +129,9 @@ async function checkRateLimiter(): Promise<ComponentHealth> {
   const label = 'Rate limiting (Upstash)';
   if (!rateLimitEnabled) {
     if (isHosted()) {
-      return { id, label, status: 'degraded', detail: 'Rate limiting is off — no Upstash credentials configured' };
+      return { id, label, status: 'degraded', detail: 'Rate limiting is off' };
     }
-    return { id, label, status: 'not_configured', detail: 'No Upstash credentials — self-host runs unthrottled' };
+    return { id, label, status: 'not_configured', detail: 'Self-host mode — requests are not rate limited' };
   }
   try {
     const { ms } = await timed(pingRedis);
@@ -206,14 +205,29 @@ export async function getSystemStatus(options: GetSystemStatusOptions = {}): Pro
   let recentCronEvents: SystemEvent[] = [];
   let snapshots: Awaited<ReturnType<typeof listComponentSnapshotsSince>> = [];
   let todayAlreadyPersisted = false;
+  let availability: StatusAvailability = { history: false, jobs: false };
 
   if (mongo.status === 'operational') {
-    const persisted = options.persist && recordsStatusHistory() ? await recordComponentSnapshots(components, now) : false;
+    // Time-boxed like the checks: a hung write or read must not hold the page or run the probe past its limit.
+    const persisted =
+      options.persist && recordsStatusHistory()
+        ? await withTimeout(recordComponentSnapshots(components, now), CHECK_TIMEOUT_MS).catch((err: unknown) => {
+            failureDetail('history-write', err);
+            return false;
+          })
+        : false;
     const [latestRes, recentRes, snapsRes] = await Promise.allSettled([
-      latestEventPerSource(cronIds),
-      listEventsForSourcesSince(cronIds, windowStart),
-      listComponentSnapshotsSince(sinceDay),
+      withTimeout(latestEventPerSource(cronIds), CHECK_TIMEOUT_MS),
+      withTimeout(listEventsForSourcesSince(cronIds, windowStart), CHECK_TIMEOUT_MS),
+      withTimeout(listComponentSnapshotsSince(sinceDay), CHECK_TIMEOUT_MS),
     ]);
+    for (const result of [latestRes, recentRes, snapsRes]) {
+      if (result.status === 'rejected') failureDetail('history-read', result.reason);
+    }
+    availability = {
+      history: snapsRes.status === 'fulfilled',
+      jobs: latestRes.status === 'fulfilled' && recentRes.status === 'fulfilled',
+    };
     if (latestRes.status === 'fulfilled') cronEvents = latestRes.value;
     if (recentRes.status === 'fulfilled') recentCronEvents = recentRes.value;
     if (snapsRes.status === 'fulfilled') {
@@ -268,6 +282,7 @@ export async function getSystemStatus(options: GetSystemStatusOptions = {}): Pro
     components,
     crons,
     history,
+    availability,
     version: getVersionInfo(),
   };
 }

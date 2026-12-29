@@ -4,9 +4,10 @@ import { loadUserReport } from '@/lib/admin/userStatsLoad';
 import { isAdminUser } from '@/lib/auth/admin';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { isHosted } from '@/lib/deployment-mode';
+import { logEvent } from '@/lib/system/eventLog';
 
 // The operator's view of who uses the app (#652, ADR 0116): counts and dates only, derived from Clerk and data we already keep. Admin
-// session only (access tokens are refused), hosted only, read-only. `?format=csv` downloads the whole people table; `?refresh=1` skips
+// session only (access tokens are refused), hosted only; it changes nothing, and a CSV download is written to the event log. `?format=csv` downloads the whole people table; `?refresh=1` skips
 // the five-minute cache.
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
   try {
     const report = await loadUserReport({ refresh: params.get('refresh') === '1' });
     if (params.get('format') === 'csv') {
+      // The one way personal data leaves the console, so it is recorded (#733).
+      await logEvent({ level: 'info', source: 'system:users', message: 'Exported the people table as CSV', meta: { by: userId, rows: report.people.length } });
       return new NextResponse(toCsv(report.people), {
         status: 200,
         headers: {
