@@ -227,6 +227,28 @@ def _parse_pledge(page) -> Decimal | None:
     return None
 
 
+def _last_year_end(page) -> date | None:
+    """The date the latest year in the P&L ended, or None if the page has no dated P&L column."""
+    headings = page.css(f"#{_STATEMENT_SECTION_IDS[StatementType.PROFIT_AND_LOSS]} table")[:1]
+    ends = (
+        _period_end_for_label(cell.get_all_text().replace(_STANDALONE_MARK, ""))[1]
+        for table in headings
+        for cell in table.css("th")
+    )
+    return max((end for end in ends if end is not None), default=None)
+
+
+def _balance_sheet_periods(page, periods: list[tuple[PeriodType, date | None]]) -> list[tuple[PeriodType, date | None]]:
+    """A balance on a date has no length, so a column is a year end however long that year was. The exception is one
+    dated after the last year in the P&L: Screener adds the half-year balance sheet as a plain month column, such as
+    "Sep 2026" for a March year end (#976)."""
+    year_end = _last_year_end(page)
+    return [
+        (PeriodType.QUARTERLY if year_end and end and end > year_end else PeriodType.ANNUAL, end)
+        for _, end in periods
+    ]
+
+
 def _parse_financial_statement(page, statement_type: StatementType) -> list[dict]:
     """Returns [{"label": str, "period_type": PeriodType, "period_end": date | None,
     "value": Decimal}, ...] for the given statement's table."""
@@ -244,8 +266,8 @@ def _parse_financial_statement(page, statement_type: StatementType) -> list[dict
 
     period_labels = [cell.get_all_text().strip() for cell in rows[0].css("th")][1:]
     periods = [_period_end_for_label(label) for label in period_labels]
-    if statement_type is StatementType.BALANCE_SHEET:  # a balance on a date has no length
-        periods = [(PeriodType.ANNUAL, end) if kind is PeriodType.IRREGULAR else (kind, end) for kind, end in periods]
+    if statement_type is StatementType.BALANCE_SHEET:
+        periods = _balance_sheet_periods(page, periods)
 
     line_items: list[dict] = []
     for row in rows[1:]:
