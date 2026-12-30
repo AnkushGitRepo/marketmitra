@@ -211,7 +211,9 @@ plain-language coverage table in [`services/fundamentals-api/README.md`](../serv
   latest period; the Screener scrape fills the history and serves as the fallback when
   discovery comes up empty. The NSE fetch is unverified from a blocked environment (ADR 0011)
   — parsers are fixture-tested and every failure collapses to "Tier 1 had nothing", so no
-  regression. `financials_tier1_enabled` config flag turns it off.
+  regression. `financials_tier1_enabled` config flag turns it off. A cash flow is read
+  as the year to date and labelled from its XBRL context (`quarterly`, `irregular` for six or nine
+  months, or `annual`); when it is not a full year, Screener is read too for the years (#985).
 
 ## Alerts engine (`/alerts`)
 
