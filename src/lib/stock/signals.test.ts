@@ -152,6 +152,16 @@ describe('ownership', () => {
   it('gives the promoter change over four quarters when there is enough history', () => {
     expect(buildSignals({ ...base, shareholding: rows }).ownership.promoter?.delta4q).toBeCloseTo(1.7, 5);
   });
+  it('gives no change across a missing quarter (#929)', () => {
+    const gappy = [
+      sh('Promoters', '2024-06-30', '55.0'), sh('Promoters', '2024-09-30', '55.0'), sh('Promoters', '2024-12-31', '55.5'),
+      sh('Promoters', '2025-03-31', '56.0'), sh('Promoters', '2025-09-30', '56.7'),
+    ];
+    const o = buildSignals({ ...base, shareholding: gappy }).ownership;
+    expect(o.promoter).toEqual({ pct: 56.7, delta1q: null, delta4q: expect.closeTo(1.7, 5) });
+    const noYearAgo = gappy.filter((r) => r.quarter_end !== '2024-09-30');
+    expect(buildSignals({ ...base, shareholding: noYearAgo }).ownership.promoter?.delta4q).toBeNull();
+  });
   it('is empty when there is no shareholding data', () => {
     const o = buildSignals(base).ownership;
     expect(o).toMatchObject({ promoter: null, fii: null, dii: null, latestQuarter: null });

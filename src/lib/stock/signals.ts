@@ -4,7 +4,7 @@
 import type { Bar } from '@/lib/chart/bars';
 import type { LineItemOut, PeerOut, RatioOut, ShareholdingOut } from '@/lib/dashboard/fundamentalsApi';
 import type { NewsSentiment } from '@/lib/dashboard/newsApi';
-import { spansYears } from '@/lib/periodSpan';
+import { rowQuartersBefore, spansYears } from '@/lib/periodSpan';
 import { medianPeerPe } from './keyRatios';
 import { peFromRatios } from './pe';
 
@@ -27,7 +27,7 @@ export interface SignalInputs {
 
 export interface Holding {
   pct: number;
-  /** Change since the previous quarter, in percentage points. */
+  /** Change since the previous quarter, in percentage points; null when that quarter is missing. */
   delta1q: number | null;
 }
 
@@ -96,16 +96,22 @@ function cagr(points: Array<{ period: string; value: number }>): number | null {
   return (Math.pow(end.value / start.value, 1 / CAGR_YEARS) - 1) * 100;
 }
 
-function holding(rows: readonly ShareholdingOut[], category: string): { latest: Holding; all: Array<{ q: string; v: number }> } | null {
+function holding(rows: readonly ShareholdingOut[], category: string): (Holding & { delta4q: number | null }) | null {
   const all = rows
     .filter((r) => r.category === category && num(r.percentage) !== null)
     .map((r) => ({ q: r.quarter_end, v: Number(r.percentage) }))
     .sort((a, b) => a.q.localeCompare(b.q));
   if (all.length === 0) return null;
-  const last = all[all.length - 1];
-  const prev = all.length > 1 ? all[all.length - 2] : null;
-  return { latest: { pct: last.v, delta1q: prev ? last.v - prev.v : null }, all };
+  const pct = all[all.length - 1].v;
+  const changeSince = (quarters: number) => {
+    const before = rowQuartersBefore(all, (r) => r.q, quarters);
+    return before ? pct - before.v : null;
+  };
+  return { pct, delta1q: changeSince(1), delta4q: changeSince(4) };
 }
+
+/** A holding with only its quarter-on-quarter change. */
+const quarterly = (h: (Holding & { delta4q: number | null }) | null): Holding | null => (h ? { pct: h.pct, delta1q: h.delta1q } : null);
 
 const isFinancialCompany = (sector: string | null, industry: string | null) => /financ|bank|insur/i.test(`${sector ?? ''} ${industry ?? ''}`);
 
@@ -137,7 +143,6 @@ export function buildSignals(i: SignalInputs): StockSignals {
   const dii = holding(i.shareholding, 'DIIs');
   const quarters = new Set(i.shareholding.map((r) => r.quarter_end));
   const latestQuarter = quarters.size ? [...quarters].sort().at(-1)! : null;
-  const promoter4q = promoter && promoter.all.length >= 5 ? promoter.latest.pct - promoter.all[promoter.all.length - 5].v : null;
 
   // Sentiment
   const total = i.news.length;
@@ -172,9 +177,9 @@ export function buildSignals(i: SignalInputs): StockSignals {
       qtrProfitYoyPct: num(target?.qtr_profit_var_pct),
     },
     ownership: {
-      promoter: promoter ? { ...promoter.latest, delta4q: promoter4q } : null,
-      fii: fii ? fii.latest : null,
-      dii: dii ? dii.latest : null,
+      promoter,
+      fii: quarterly(fii),
+      dii: quarterly(dii),
       latestQuarter,
     },
     sentiment: { total, positivePct: pct('positive'), negativePct: pct('negative') },
