@@ -73,14 +73,26 @@ export function priceOnOrBefore(prices: RawPrice[], isoDate: string): number | n
   return gapDays <= 10 ? toNum(best.close) : null;
 }
 
+const monthNumber = (isoDate: string): number => Number(isoDate.slice(0, 4)) * 12 + Number(isoDate.slice(5, 7));
+
+/** The fiscal year ends among the annual period ends, newest first. A company can change its year end, so no single
+ * month is required (#930). Ends on the commoner month are taken first, and any other must be at least a year from all
+ * of those already taken, which leaves out a half-year or other row falling inside a fiscal year. */
+function fiscalYearEnds(annualEnds: readonly string[]): string[] {
+  const month = (d: string) => d.slice(5, 7);
+  const count = (d: string) => annualEnds.filter((e) => month(e) === month(d)).length;
+  return [...new Set(annualEnds)]
+    .sort((a, b) => count(b) - count(a) || month(a).localeCompare(month(b)) || b.localeCompare(a))
+    .reduce<string[]>(
+      (kept, end) => (kept.every((k) => Math.abs(monthNumber(k) - monthNumber(end)) >= 12) ? [...kept, end] : kept),
+      [],
+    )
+    .sort()
+    .reverse();
+}
+
 export function normalizeScreenInputs(raw: RawScreenInputs): ScreenData {
-  // Fiscal-year-end month = the most common month among annual P&L rows; this
-  // drops half-year balance-sheet rows (e.g. a September row among March year-ends).
-  const annualEnds = raw.profitAndLoss.filter((i) => i.period_type === 'annual').map((i) => i.period_end);
-  const monthCounts = new Map<string, number>();
-  for (const d of annualEnds) monthCounts.set(d.slice(5, 7), (monthCounts.get(d.slice(5, 7)) ?? 0) + 1);
-  const fyMonth = [...monthCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
-  const ends = [...new Set(annualEnds)].filter((d) => d.slice(5, 7) === fyMonth).sort().reverse();
+  const ends = fiscalYearEnds(raw.profitAndLoss.filter((i) => i.period_type === 'annual').map((i) => i.period_end));
 
   const annual: AnnualYear[] = ends.map((periodEnd) => ({
     periodEnd,

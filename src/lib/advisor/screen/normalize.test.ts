@@ -68,6 +68,24 @@ describe('normalizeScreenInputs', () => {
   });
 });
 
+describe('a changed fiscal year end (#930)', () => {
+  const years = (...ends: string[]) =>
+    normalizeScreenInputs({ ...raw, profitAndLoss: ends.map((end) => li('Sales', end, '1')) }).annual.map((y) => y.periodEnd);
+  const december = ['2019-12-31', '2020-12-31', '2021-12-31', '2022-12-31'];
+
+  it('keeps the years reported on the new year end', () => {
+    expect(years(...december, '2025-03-31')).toEqual(['2025-03-31', ...[...december].reverse()]);
+    expect(years(...december, '2025-03-31', '2026-03-31').slice(0, 3)).toEqual(['2026-03-31', '2025-03-31', '2022-12-31']);
+  });
+  it('keeps the older years once the new year end is the commoner one', () => {
+    expect(years('2020-06-30', '2023-03-31', '2024-03-31', '2025-03-31')).toEqual(['2025-03-31', '2024-03-31', '2023-03-31', '2020-06-30']);
+  });
+  it('still drops a row that falls inside a fiscal year', () => {
+    const march = ['2024-03-31', '2025-03-31', '2026-03-31'];
+    expect(years('2023-09-30', ...march, '2025-09-30', '2026-09-30')).toEqual([...march].reverse());
+  });
+});
+
 describe('priceOnOrBefore', () => {
   it('returns null when the nearest earlier price is more than 10 days away', () => {
     expect(priceOnOrBefore([{ trade_date: '2026-01-01', close: '5' }], '2026-03-31')).toBeNull();

@@ -18,6 +18,12 @@ describe('ownershipBlocks', () => {
     expect(table.rows[1]).toMatchObject({ promoters: 50.44, fii: 16.67 });
   });
 
+  it('gives no quarterly change across a missing quarter (#929)', () => {
+    const kpi = ownershipBlocks([sh('FIIs', '2026-09-30', '16.67'), sh('FIIs', '2026-03-31', '17.19')], null)[0];
+    if (kpi.type !== 'kpi_grid') throw new Error();
+    expect(kpi.items[0]).toMatchObject({ value: '16.7%', note: undefined, tone: 'neutral' });
+  });
+
   it('says "none flagged", not zero, when Screener flags no pledge', () => {
     const kpi = ownershipBlocks(rows, null)[0];
     if (kpi.type !== 'kpi_grid') throw new Error();

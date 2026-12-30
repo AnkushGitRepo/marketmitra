@@ -6,6 +6,8 @@ import type { ScreenData } from './types';
 
 const statusOf = (d: ScreenData, id: string) => runScreen(d, cfg).gates.find((g) => g.id === id)!;
 
+const FIVE_QUARTERS = ['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31', '2025-09-30'];
+
 describe('lenderStatus', () => {
   const status = (industry: string | null, sector = 'Financial Services') => lenderStatus({ sector, industry }, cfg);
 
@@ -181,13 +183,34 @@ describe('runScreen', () => {
 
   it('fails a sustained promoter decline but not a one-quarter dip', () => {
     const sliding = healthy({
-      promoter: [58, 59, 60, 61, 62].map((pct, i) => ({ quarterEnd: `2026-0${9 - i * 3 > 0 ? 9 - i * 3 : 1}-30`, pct })),
+      promoter: [58, 59, 60, 61, 62].map((pct, i) => ({ quarterEnd: FIVE_QUARTERS[i], pct })),
     });
     expect(statusOf(sliding, 'promoter_trend').status).toBe('fail');
     const dip = healthy({
-      promoter: [59.5, 60, 60, 60, 60].map((pct, i) => ({ quarterEnd: `q${i}`, pct })),
+      promoter: [59.5, 60, 60, 60, 60].map((pct, i) => ({ quarterEnd: FIVE_QUARTERS[i], pct })),
     });
     expect(statusOf(dip, 'promoter_trend').status).toBe('pass');
+  });
+
+  it('does not average or compare years across a missing one (#930)', () => {
+    const d = healthy({ annual: [0, 1, 3, 4, 5, 6].map((b) => year(b)) });
+    for (const id of ['roce', 'fcf', 'growth_consistency']) expect(statusOf(d, id).status).toBe('unknown');
+    expect(runScreen(d, cfg).eligible).toBe(false);
+  });
+
+  it('marks promoter trend unknown when a quarter is missing (#929)', () => {
+    const dates = ['2026-09-30', '2026-06-30', '2025-12-31', '2025-09-30', '2025-06-30'];
+    const g = statusOf(healthy({ promoter: dates.map((quarterEnd) => ({ quarterEnd, pct: 60 })) }), 'promoter_trend');
+    expect(g.status).toBe('unknown');
+    expect(g.detail).toMatch(/quarter is missing/i);
+  });
+
+  it('judges a half-yearly filer on its filings and says so (#929)', () => {
+    const dates = ['2026-09-30', '2026-03-31', '2025-09-30', '2025-03-31', '2024-09-30'];
+    const g = statusOf(healthy({ promoter: [58, 59, 60, 61, 62].map((pct, i) => ({ quarterEnd: dates[i], pct })) }), 'promoter_trend');
+    expect(g.status).toBe('fail');
+    expect(g.detail).toBe('Over the last 4 half-yearly filings.');
+    expect(g.threshold).toMatch(/every half-year for 4 half-years/);
   });
 
   it('marks promoter trend unknown with too little history', () => {
