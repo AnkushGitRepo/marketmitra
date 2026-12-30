@@ -13,6 +13,7 @@ export function useSymbolSearch() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultOut[]>([]);
   const [loading, setLoading] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -33,8 +34,13 @@ export function useSymbolSearch() {
         .then((data: SearchResultOut[]) => {
           setResults(data);
           setActiveIndex(-1);
+          setUnavailable(false);
         })
-        .catch(() => {})
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setResults([]);
+          setUnavailable(true);
+        })
         .finally(() => setLoading(false));
     }, DEBOUNCE_MS);
 
@@ -85,6 +91,7 @@ export function useSymbolSearch() {
     setQuery,
     results: visibleResults,
     loading: trimmedQuery.length === 0 ? false : loading,
+    unavailable: trimmedQuery.length === 0 ? false : unavailable,
     open,
     setOpen,
     selectResult,

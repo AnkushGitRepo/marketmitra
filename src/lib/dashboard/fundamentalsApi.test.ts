@@ -6,7 +6,7 @@ vi.mock('./yahooQuote', () => ({
   fetchYahooQuotes: fetchYahooQuotesMock,
 }));
 
-const { getQuotes, getAnnouncements, getInsights, searchSymbols } = await import('./fundamentalsApi');
+const { getQuotes, getAnnouncements, getInsights, searchSymbolsStrict } = await import('./fundamentalsApi');
 
 const okJson = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
 
@@ -106,13 +106,22 @@ describe('timeouts (#680)', () => {
     vi.mocked(fetch).mockResolvedValue(okJson([]));
     await getInsights('TCS');
     await getQuotes(['TCS']);
-    await searchSymbols('tcs');
+    await searchSymbolsStrict('tcs');
     expect(vi.mocked(fetch).mock.calls.map(([, init]) => init?.signal instanceof AbortSignal)).toEqual([true, true, true]);
   });
 
   it('answers a timed-out read like any other unreachable service', async () => {
     vi.mocked(fetch).mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
     expect(await getInsights('TCS')).toBeNull();
-    expect(await searchSymbols('tcs')).toEqual([]);
+    await expect(searchSymbolsStrict('tcs')).rejects.toThrow('The data service did not answer');
+  });
+});
+
+describe('searchSymbolsStrict', () => {
+  it('cuts a query to the length the data service accepts, so a long name is not read as an outage (#907)', async () => {
+    vi.mocked(fetch).mockResolvedValue(okJson([]));
+    await searchSymbolsStrict('a'.repeat(100));
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain(`q=${'a'.repeat(64)}`);
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).not.toContain('a'.repeat(65));
   });
 });

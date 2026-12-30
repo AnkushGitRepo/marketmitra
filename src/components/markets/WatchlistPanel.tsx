@@ -50,6 +50,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultOut[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchUnavailable, setSearchUnavailable] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
 
   const trimmedQuery = query.trim();
@@ -61,8 +62,15 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
     const timer = setTimeout(() => {
       setSearchLoading(true);
       searchSymbolsClient(trimmedQuery, controller.signal)
-        .then((data: SearchResultOut[]) => setResults(data.filter((r) => r.type === 'company')))
-        .catch(() => {})
+        .then((data: SearchResultOut[]) => {
+          setResults(data.filter((r) => r.type === 'company'));
+          setSearchUnavailable(false);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setResults([]);
+          setSearchUnavailable(true);
+        })
         .finally(() => setSearchLoading(false));
     }, DEBOUNCE_MS);
     return () => {
@@ -73,6 +81,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
 
   const displayResults = trimmedQuery.length === 0 ? [] : results;
   const displayLoading = trimmedQuery.length === 0 ? false : searchLoading;
+  const displayUnavailable = trimmedQuery.length === 0 ? false : searchUnavailable;
 
   // The server-component prop is the source of truth (refreshed after every mutation); fall back to the first list if the active one is gone.
   const active = lists.find((l) => l.id === activeId) ?? lists[0] ?? null;
@@ -239,7 +248,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
               aria-label={`Add a symbol to ${active.name}`}
             />
             {searchFocused && (
-              <SearchResultsDropdown results={displayResults} loading={displayLoading} onSelect={addSymbol} query={query} />
+              <SearchResultsDropdown results={displayResults} loading={displayLoading} unavailable={displayUnavailable} onSelect={addSymbol} query={query} />
             )}
           </div>
           )}

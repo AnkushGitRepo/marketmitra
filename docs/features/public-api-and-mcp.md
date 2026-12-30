@@ -334,7 +334,7 @@ The window is a 60-second sliding window (Upstash `slidingWindow`). The key is t
 
 | Tool | Input (zod) | Wraps | Read-only | Output (top level) |
 | --- | --- | --- | --- | --- |
-| `search_symbols` | `query` string, trimmed, 1 to 80 (no symbol rule) | `fundamentalsApi.searchSymbols` | yes | `{ query, count, results }`, at most 15 matches |
+| `search_symbols` | `query` string, trimmed, 1 to 80 (no symbol rule) | `fundamentalsApi.searchSymbolsStrict` | yes | `{ query, count, results }`, at most 15 matches |
 | `get_quote` | `symbols` array of 1 to 25 names: symbols or index names (`QUOTE_NAME`, 1 to 30 chars) | `fundamentalsApi.getQuotes` | yes | `{ count, quotes, missing, note }` |
 | `get_company_fundamentals` | `symbol` (`SYMBOL` rule), optional `sections` (enum: `company`, `quote`, `ratios`, `shareholding`, `peers`, `documents`, `financials`) | `stockAggregate.getStockAggregate` | yes | the aggregate, plus `note` |
 | `get_price_history` | `symbol`, `period` enum `1mo`, `6mo`, `1y`, `5y` (default `1y`) | `fundamentalsApi.getPrices` | yes | `{ symbol, period, count, points }`, newest first |
@@ -437,7 +437,7 @@ Self-host therefore has no PAT and no limit. The MCP tools still call the same f
 | Upstash not configured | Limiter passes every request, no headers. Logged once as a System event when the store fails at run time (`reportLimiterFailure`). | `rateLimit.ts:137`, `:113-130` |
 | Upstash fails at run time | Fails open: the request passes and one warning is written per process. | `rateLimit.ts:158-161` |
 | Fundamentals service down | Tools that call it throw; MCP returns `isError` text saying the data service is not answering (no result, not an empty one), and logs the detail (#775). `get_quote` reports the symbols as `unavailable`. | `server.ts:29-41`, `tools.ts` |
-| Fundamentals service starting from zero | Search and the quote fallback wait up to 15 s, the same as every data-service read, so a typical Cloud Run cold start (about 9.5 s) is waited out (#894). A slower start, up to about 20 s, still fails: `/api/search` answers `[]` and `search_symbols` errors. | `fundamentalsApi.ts`, `timeouts.ts` |
+| Fundamentals service starting from zero | Search and the quote fallback wait up to 15 s, the same as every data-service read, so a typical Cloud Run cold start (about 9.5 s) is waited out (#894). A slower start, up to about 20 s, still fails: `/api/search` answers 503 and `search_symbols` errors (#907). | `fundamentalsApi.ts`, `timeouts.ts` |
 | Tool name not found | Handled by the MCP SDK (not verified here). | `route.ts` |
 | A token is sent to `/api/mcp` | Refused 403 by the proxy, although the endpoint is public: the client must drop the header. | `proxy.ts`, `patPolicy.ts` |
 | Revoked, expired or unknown token on a data route | `resolveToken` returns none, so `getCurrentUserId` returns null and the route answers 401. | `currentUserId.ts:33-34` |
@@ -528,3 +528,5 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 **Update, 2026-12-25 (#665):** the token part of rows 8 and 9 is decided and built: an allow-list of read routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)). Write tokens reach no AI route, and a token is refused on `/api/mcp`, which replaces the #775 pre-guard for tokens on the AI, insights and MCP routes. Not checked against production.
 
 **Update, 2026-12-29 (#726):** the spec now lists the cron and MCP `GET` handlers, all ten tools, the 429 headers and the 502 and 503 outages; `run_screener` applies `limit` and `offset`; the MCP server reports the product version; the limiter logs every store outage and not only the first. Still waiting for a decision: an allow-list for Mitra's platform catalog, rate-limit tiers and weighted cost, a stability and idempotency policy, an error `code` field, MCP output schemas and result size caps.
+
+- **#907:** `GET /api/search` answered `[]` when the data service could not be asked. It now answers 503 `{ error }`, and every search box says search is unavailable instead of showing no match. Verified by unit tests only; the UI was not checked in a browser.

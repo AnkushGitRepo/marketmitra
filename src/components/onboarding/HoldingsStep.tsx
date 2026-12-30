@@ -34,7 +34,7 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, activeIds }:
   const [changes, setChanges] = useState<ProposedChange[] | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const { results, loading } = useTickerSearch(symbol ? '' : query);
+  const { results, loading, unavailable } = useTickerSearch(symbol ? '' : query);
 
   const pick = (r: SearchResultOut) => {
     setSymbol(r.symbol);
@@ -147,7 +147,7 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, activeIds }:
             />
             {open && !symbol && (
               <div className={styles.dropdownAnchor}>
-                <SearchResultsDropdown results={results} loading={loading} onSelect={pick} query={query} />
+                <SearchResultsDropdown results={results} loading={loading} unavailable={unavailable} onSelect={pick} query={query} />
               </div>
             )}
           </div>

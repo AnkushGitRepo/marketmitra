@@ -231,7 +231,7 @@ stateDiagram-v2
   Closed --> [*]
 ```
 
-Row states inside `Review`: a `matched` row starts ticked. An `ambiguous` or `unmatched` row starts unticked and cannot be
+Row states inside `Review`: a `matched` row starts ticked. An `ambiguous`, `unmatched` or `unavailable` row starts unticked and cannot be
 ticked until the user picks a symbol from the candidates or the search box (`ImportPreviewCard.tsx`).
 
 ### 4.1 File import sequence
@@ -400,7 +400,7 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Extract run time | 60 seconds maximum | `extract/route.ts` (`maxDuration`) |
 | Confirm batch size | 1 to 100 changes per request; symbol up to 20 characters | `confirm/route.ts` |
 | Matching thresholds | An exact ticker matches on its own. Otherwise a row is matched only when its best score is 0.9 or more and beats the next contender by more than 0.10 (#771). A score of 0.55 or more is a contender the user picks from; up to 3 are shown. A word-boundary prefix scores 0.75. Company names are compared without a trailing Limited or Ltd | `match.ts` |
-| Match outcome | `matched` (exact ticker, or one clear contender as above), `ambiguous` (two or more contenders, the user picks), `unmatched` (no contender at 0.55) | `match.ts` |
+| Match outcome | `matched` (exact ticker, or one clear contender as above), `ambiguous` (two or more contenders, the user picks), `unmatched` (no contender at 0.55), `unavailable` (a lookup could not be answered and no exact ticker was found, #907) | `match.ts` |
 
 The thresholds are described in code as a starting point, not tuned on labelled data.
 
@@ -487,7 +487,7 @@ is no foreign-key enforcement.
 | Dependency | Used for | Called from |
 | --- | --- | --- |
 | MongoDB | All collections in section 7 | Every store module (`getDb`) |
-| fundamentals-api `/search` | Symbol and name candidates for imports | `match.ts` through `searchSymbols` |
+| fundamentals-api `/search` | Symbol and name candidates for imports | `match.ts` through `searchSymbolsStrict` |
 | fundamentals-api company, ratios, prices | Company name and sector, P/E and ROCE for journal snapshots, five-year closes for the value chart and peak | `enrichedHoldings.ts`, `tradeJournal/record.ts`, `portfolioHistory.ts`, `portfolio/page.tsx` |
 | Yahoo quotes, then fundamentals-api quotes | Live price, previous close, 52-week range | `getQuotes` in `dashboard/fundamentalsApi.ts` (Yahoo first, per ADR 0024) |
 | User's AI provider (through the Vercel AI SDK `generateObject`) | Reading images, PDFs and DOCX files only | `extractUnstructured.ts` |
@@ -601,7 +601,7 @@ The tax view says it is an estimate and not tax advice.
 | Import: `update` | Replaces the stored quantity and average price with the file's figures. It does not add the file's quantity to the existing one | `updateHolding` |
 | Import: a row the user picked by hand for a stock already held | The preview loads the holdings and shows **Update** with the current figures. Until they load it shows no tag and the add is not allowed, so nothing is replaced unseen (#771) | `resolve.ts` (`resolveChange`), `ImportPreviewCard.tsx` |
 | Import: a long PDF or DOCX | Silently cut at 20,000 characters, so later holdings are lost | `extractUnstructured.ts` |
-| Import: fundamentals-api search fails | `searchSymbols` returns an empty list on any error, so the row is `unmatched` and the user picks a symbol by hand. The extract request does not fail for this reason | `fundamentalsApi.ts`, `match.ts` |
+| Import: fundamentals-api search fails | The row is `unavailable`, not `unmatched`, unless an exact ticker was found by a lookup that did answer. The card says the stock could not be checked; the user searches for it or imports again. The extract request does not fail for this reason (#907) | `match.ts`, `ImportPreviewCard.tsx` |
 | Import: many rows | One lookup per row and fragment, all started at once, with no concurrency cap | `diff.ts`, `match.ts` |
 | What-if: unpriced holding | Not in the what-if. Trimming it reports "you do not hold this" | `simulateWhatIf` |
 | What-if: trim of a symbol added earlier in the same run | Uses 0 shares and reports it | `simulateWhatIf` |
@@ -705,3 +705,4 @@ run locally: `npm run build` (CI). **Not verified:** the live page, and whether 
 - **#681 (design & a11y pass, 2026-12-27):** added an unpriced-holdings note and typographic minus sign (`−`) on `PortfolioHero`, added a screen-reader summary on `CompareChart`, locked body scrolling while `HoldingDrawer` is open, replaced all raw hex colors (`#fff`, `#faf8f2`, `#f4f1e8`, `#9fe0cb` fallback) with design tokens, and raised all 19 sub-`12px` font sizes across Portfolio CSS modules to `12px`. (Note: `RowActions` arrow-key menu/touch target and `ConfirmDialog` for cash and scenario deletes were already landed.)
 - **#679:** holding side effects moved to `lib/holdingCommands.ts` and run in `after()`; delete removes the purchase date; a stale-lots note after edits; `getHolding`; store tests. The repeated value and P&L arithmetic (finding 11) is unchanged.
 - **Still open:** the unique `(userId, symbol)` index and the dedupe migration (#677, finding 9). Maintainer runs the migration.
+- **#907:** a search outage no longer reads as `unmatched`: the row is `unavailable` and says so. Fragments longer than the service's 64-character limit are cut, so a long company name is not taken for an outage. Verified by unit tests only; the card was not checked in a browser.

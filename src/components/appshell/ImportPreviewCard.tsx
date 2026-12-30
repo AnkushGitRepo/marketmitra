@@ -184,6 +184,11 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
 
               {!row.resolvedSymbol && (
                 <div className={styles.resolve}>
+                  {change.matchStatus === 'unavailable' && (
+                    <p className={styles.formError} role="status">
+                      Could not check this stock because search is unavailable. Search for it below, or import the file again later.
+                    </p>
+                  )}
                   {change.candidates.length > 0 && !row.searching && (
                     <div className={styles.candidatePills}>
                       {change.candidates.map((candidate) => (
@@ -241,7 +246,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
 }
 
 function RowSearch({ onResolve }: { onResolve: (result: SearchResultOut) => void }) {
-  const { query, setQuery, results, loading } = useSymbolSearch();
+  const { query, setQuery, results, loading, unavailable } = useSymbolSearch();
   const companyResults = results.filter((r) => r.type === 'company');
   return (
     <div className={styles.searchWrap}>
@@ -252,7 +257,7 @@ function RowSearch({ onResolve }: { onResolve: (result: SearchResultOut) => void
         className={styles.searchInput}
       />
       {query.trim().length > 0 && (
-        <SearchResultsDropdown results={companyResults} loading={loading} onSelect={onResolve} />
+        <SearchResultsDropdown results={companyResults} loading={loading} unavailable={unavailable} onSelect={onResolve} />
       )}
     </div>
   );

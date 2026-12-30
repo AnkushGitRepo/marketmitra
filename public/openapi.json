@@ -199,6 +199,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The data service could not be reached, so the search was not run. Body: { error }. An empty array always means nothing matched."
           }
         }
       }
@@ -2761,7 +2764,7 @@
           "AI"
         ],
         "summary": "Extract proposed portfolio holdings from an uploaded file (ADR 0022)",
-        "description": "Upload a broker screenshot (image), XLSX/CSV export, DOCX, or PDF statement. CSV/XLSX are parsed deterministically (no AI call); image/PDF/DOCX go through the caller's own AI key via structured output. Matches each extracted holding against the company database and diffs against the caller's existing holdings. Writes nothing — returns a proposed change list for the caller to review and separately approve via POST /api/portfolio-import/confirm.",
+        "description": "Upload a broker screenshot (image), XLSX/CSV export, DOCX, or PDF statement. CSV/XLSX are parsed deterministically (no AI call); image/PDF/DOCX go through the caller's own AI key via structured output. Matches each extracted holding against the company database and diffs against the caller's existing holdings. Writes nothing — returns a proposed change list for the caller to review and separately approve via POST /api/portfolio-import/confirm. A row's matchStatus is matched, ambiguous, unmatched or unavailable (the company search could not be reached, so the row was not checked).",
         "security": [
           {
             "cookieAuth": []

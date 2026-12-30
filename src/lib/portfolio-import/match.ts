@@ -9,7 +9,8 @@
 // `/search` call is the existing, unmodified endpoint.
 
 import { distance } from 'fastest-levenshtein';
-import { searchSymbols, type SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
+import { searchSymbolsStrict, type SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import type { ExtractedHolding, MatchStatus } from './types';
 
 // Empirically-picked thresholds on a 0-1 normalized-edit-distance score —
@@ -86,20 +87,40 @@ function queryFragments(extracted: ExtractedHolding): string[] {
   return [...fragments].filter((f) => f.length >= 2);
 }
 
+/** Null stands for a lookup the data service could not answer; any other failure is a bug and is thrown. */
+async function lookUp(query: string): Promise<SearchResultOut[] | null> {
+  try {
+    return await searchSymbolsStrict(query);
+  } catch (err) {
+    if (err instanceof DataServiceUnavailableError) return null;
+    throw err;
+  }
+}
+
 export async function matchHolding(extracted: ExtractedHolding): Promise<MatchResult> {
   const fragments = queryFragments(extracted);
   if (fragments.length === 0) {
     return { matchStatus: 'unmatched', matchedSymbol: null, matchedName: null, candidates: [] };
   }
 
-  const results = await Promise.all(fragments.map((q) => searchSymbols(q)));
+  const results = await Promise.all(fragments.map(lookUp));
+  const incomplete = results.includes(null);
   const bySymbol = new Map<string, SearchResultOut>();
   for (const page of results) {
-    for (const r of page) {
+    for (const r of page ?? []) {
       if (r.type === 'company') bySymbol.set(r.symbol, r);
     }
   }
   const candidates = [...bySymbol.values()];
+  const ticker = extracted.rawSymbol?.trim().toUpperCase();
+  const exact = candidates.find((c) => c.symbol.toUpperCase() === ticker);
+  // An exact ticker is certain. Anything else is a comparison, which a missing answer could change.
+  if (incomplete && !exact) {
+    return { matchStatus: 'unavailable', matchedSymbol: null, matchedName: null, candidates: [] };
+  }
+  if (exact) {
+    return { matchStatus: 'matched', matchedSymbol: exact.symbol, matchedName: exact.name, candidates: [] };
+  }
   if (candidates.length === 0) {
     return { matchStatus: 'unmatched', matchedSymbol: null, matchedName: null, candidates: [] };
   }
@@ -113,12 +134,6 @@ export async function matchHolding(extracted: ExtractedHolding): Promise<MatchRe
       ),
     }))
     .sort((a, b) => b.score - a.score);
-
-  const ticker = extracted.rawSymbol?.trim().toUpperCase();
-  const exact = candidates.find((c) => c.symbol.toUpperCase() === ticker);
-  if (exact) {
-    return { matchStatus: 'matched', matchedSymbol: exact.symbol, matchedName: exact.name, candidates: [] };
-  }
 
   // Only candidates that clear the bar at all are real contenders — a weak
   // runner-up (e.g. a same-conglomerate sibling that merely shares a

@@ -1,6 +1,6 @@
 'use client';
 
-import { searchSymbolsClient } from '@/lib/search/client';
+import { SEARCH_UNAVAILABLE_MESSAGE, searchSymbolsClient } from '@/lib/search/client';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import styles from './SymbolCombobox.module.css';
@@ -26,6 +26,7 @@ export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubm
   const [options, setOptions] = useState<readonly SearchResultOut[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [unavailable, setUnavailable] = useState(false);
   const justPicked = useRef(false);
   const shown = value.trim().length >= MIN_QUERY ? options : [];
 
@@ -42,8 +43,12 @@ export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubm
         const rows = await searchSymbolsClient(query, controller.signal);
         setOptions(rows.filter((r) => r.type === 'company').slice(0, MAX_OPTIONS));
         setActive(-1);
+        setUnavailable(false);
       } catch {
-        // Aborted or offline: keep the typed text, the server still resolves it.
+        // The typed text is kept either way: the server still resolves it.
+        if (controller.signal.aborted) return;
+        setOptions([]);
+        setUnavailable(true);
       }
     }, SEARCH_DELAY_MS);
     return () => {
@@ -102,6 +107,11 @@ export function SymbolCombobox({ id, value, placeholder, label, onChange, onSubm
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
       />
+      {open && unavailable && value.trim().length >= MIN_QUERY && (
+        <p className={styles.notice} role="status">
+          {SEARCH_UNAVAILABLE_MESSAGE}
+        </p>
+      )}
       {open && shown.length > 0 && (
         <ul id={listId} role="listbox" className={styles.list}>
           {shown.map((o, i) => (

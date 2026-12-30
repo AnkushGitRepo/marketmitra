@@ -1,6 +1,7 @@
 'use client';
 
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
+import { SEARCH_UNAVAILABLE_MESSAGE } from '@/lib/search/client';
 import { CompanyLogo } from './CompanyLogo';
 import styles from './SearchResultsDropdown.module.css';
 
@@ -12,9 +13,21 @@ interface SearchResultsDropdownProps {
   activeIndex?: number;
   /** When set and nothing matched, shows a "no results" line instead of nothing. */
   query?: string;
+  /** The search could not be run; says so instead of "no matches" (#907). */
+  unavailable?: boolean;
 }
 
-export function SearchResultsDropdown({ results, loading, onSelect, activeIndex = -1, query }: SearchResultsDropdownProps) {
+export function SearchResultsDropdown({ results, loading, onSelect, activeIndex = -1, query, unavailable = false }: SearchResultsDropdownProps) {
+  if (unavailable && !loading) {
+    return (
+      <div className={styles.dropdown}>
+        <div className={styles.empty} role="status">
+          {SEARCH_UNAVAILABLE_MESSAGE}
+        </div>
+      </div>
+    );
+  }
+
   if (results.length === 0 && !loading) {
     if (!query?.trim()) return null;
     return (

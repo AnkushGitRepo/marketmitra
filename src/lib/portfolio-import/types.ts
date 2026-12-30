@@ -16,7 +16,8 @@ export interface ExtractedHolding {
   avgPrice: number;
 }
 
-export type MatchStatus = 'matched' | 'ambiguous' | 'unmatched';
+/** `unavailable`: the company search could not be asked, so whether the row matches is not known (#907). */
+export type MatchStatus = 'matched' | 'ambiguous' | 'unmatched' | 'unavailable';
 
 export interface HoldingSnapshot {
   quantity: number;
@@ -32,7 +33,8 @@ export interface ProposedChange {
   matchedSymbol: string | null;
   matchedName: string | null;
   /** Populated for `ambiguous` (a few close candidates to choose from);
-   * empty for `matched` (already resolved) and `unmatched` (none found). */
+   * empty for `matched` (already resolved), `unmatched` (none found) and
+   * `unavailable` (not checked). */
   candidates: SearchResultOut[];
   action: 'create' | 'update';
   existingHoldingId: string | null;

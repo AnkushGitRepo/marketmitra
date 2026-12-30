@@ -72,7 +72,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Auth:** public — no session required.
 - **Request:** query param `q` (required, min length 1).
 - **Response:** `data`-less shape (returns the array directly, not the `{success,data,error}` envelope — see note below): `[{ type: "company" | "index", symbol, name }]`, capped at 15 results, index matches first.
-- **Errors:** empty `q` returns `[]`.
+- **Errors:** empty `q` returns `[]`. `503` `{ error }` when the data service cannot be asked (#907), so an empty array always means nothing matched. A `q` longer than 64 characters is cut to 64. `429` rate limited.
 - **Note:** this is a thin proxy to fundamentals-api's own `GET /search` (see ADR 0012's amendment) — a deliberate, narrow exception to the "consume fundamentals-api directly from Server Components" rule below, needed only because live-as-you-type search must run client-side and the browser needs a same-origin endpoint. It intentionally doesn't follow this file's usual response envelope convention since it's a pass-through of the Python service's own response shape.
 
 ### `GET /api/screener`
@@ -493,8 +493,8 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Purpose:** Extract candidate holdings from an uploaded broker screenshot/XLSX/CSV/DOCX/PDF, match each against the company database, and diff against the caller's existing holdings. **Writes nothing** — this is the preview step.
 - **Auth:** required. CSV/XLSX need no AI key (deterministic parsing); image/PDF/DOCX use the per-user key (`getUserAiConfig`, `400 no_ai_key` when none). `ai` rate-limit tier.
 - **Request:** `multipart/form-data`, field `file` (≤10 MB).
-- **Response:** `data`: `ProposedChange[]` — each `{ tempId, extracted: {rawName, rawSymbol, quantity, avgPrice}, matchStatus: 'matched'|'ambiguous'|'unmatched', matchedSymbol, matchedName, candidates: SearchResultOut[], action: 'create'|'update', existingHoldingId, before, after }`.
-- **Errors:** `401`, `400 no_ai_key`, `422 {error:'unreadable'|'no_holdings_found', message}`, `429` rate limited.
+- **Response:** `data`: `ProposedChange[]` — each `{ tempId, extracted: {rawName, rawSymbol, quantity, avgPrice}, matchStatus: 'matched'|'ambiguous'|'unmatched'|'unavailable', matchedSymbol, matchedName, candidates: SearchResultOut[], action: 'create'|'update', existingHoldingId, before, after }`.
+- **Errors:** `401`, `400 no_ai_key`, `422 {error:'unreadable'|'no_holdings_found', message}`, `429` rate limited. A company search that cannot be reached does not fail the request: the affected rows are `unavailable` (#907).
 
 ### `POST /api/portfolio-import/confirm`  _(ADR 0022)_
 - **Purpose:** Commit the caller's explicitly approved subset of a `/extract` response. The only route that writes a Mitra-proposed portfolio change; no AI involvement.

@@ -23,7 +23,7 @@ interface AppHeaderProps {
 const TIP_DELAY_MS = 450;
 
 export function AppHeader({ onToggleMask }: AppHeaderProps) {
-  const { query, setQuery, results, loading, selectResult, activeIndex, handleKeyDown } = useSymbolSearch();
+  const { query, setQuery, results, loading, unavailable, selectResult, activeIndex, handleKeyDown } = useSymbolSearch();
   const [focused, setFocused] = useState(false);
   const isMac = useIsMac();
   const { tip, tipProps } = useFloatingTip({ place: 'below', delayMs: TIP_DELAY_MS });
@@ -70,6 +70,7 @@ export function AppHeader({ onToggleMask }: AppHeaderProps) {
               <SearchResultsDropdown
                 results={results}
                 loading={loading}
+                unavailable={unavailable}
                 onSelect={selectResult}
                 activeIndex={activeIndex}
                 query={query}
