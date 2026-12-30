@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { stripCitationMarkers, toCandleSeries, toRangeSeries } from './transforms';
-import type { PricePointOut } from './fundamentalsApi';
+import { pivotFinancials, stripCitationMarkers, toCandleSeries, toRangeSeries } from './transforms';
+import type { LineItemOut, PricePointOut } from './fundamentalsApi';
 
 describe('stripCitationMarkers', () => {
   it('strips a single trailing citation marker', () => {
@@ -96,5 +96,15 @@ describe('toRangeSeries keeps the range extremes (#715)', () => {
     expect(series.v.indexOf(5)).toBeLessThan(series.v.indexOf(900));
     expect(series.v.length).toBeLessThanOrEqual(16);
     expect(series.v.at(-1)).toBe(100);
+  });
+});
+
+describe('pivotFinancials with a period that is not 12 months', () => {
+  const item = (period_end: string, period_type: string): LineItemOut => ({ label: 'Sales', period_end, period_type, value: '100' }) as LineItemOut;
+
+  it('marks the column so it is not read as a full year', () => {
+    const { cols } = pivotFinancials([item('2023-03-31', 'annual'), item('2024-03-31', 'irregular')]);
+    expect(cols[1]).not.toContain('not 12m');
+    expect(cols[2]).toMatch(/24 \(not 12m\)$/);
   });
 });

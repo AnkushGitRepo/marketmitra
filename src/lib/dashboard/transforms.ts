@@ -1,6 +1,9 @@
 import type { LineItemOut, PricePeriod, PricePointOut, ShareholdingOut } from './fundamentalsApi';
 import type { CandlePoint, RangeSeries } from './chartMath';
 
+/** Ends the header of a column that does not cover 12 months (e.g. a 15-month year), so no chart reads it as a full year. */
+export const IRREGULAR_PERIOD_SUFFIX = ' (not 12m)';
+
 export interface FinTable {
   cols: string[];
   rows: { label: string; cells: string[] }[];
@@ -52,8 +55,13 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
     labelOrder.sort((a, b) => (rank.get(a) ?? canonical.length) - (rank.get(b) ?? canonical.length));
   }
 
+  const header = (p: string): string => {
+    const irregular = items.filter((i) => i.period_end === p).every((i) => i.period_type === 'irregular');
+    return `${formatPeriodHeader(p)}${irregular ? IRREGULAR_PERIOD_SUFFIX : ''}`;
+  };
+
   return {
-    cols: ['', ...periods.map(formatPeriodHeader)],
+    cols: ['', ...periods.map(header)],
     rows: labelOrder.map((label) => ({
       label,
       cells: periods.map((p) => byLabel.get(label)?.get(p) ?? '—'),
