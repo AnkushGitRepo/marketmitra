@@ -6,6 +6,16 @@ import { searchUniverse, type Universe } from './rank';
 
 type Fetcher = typeof fetch;
 
+/** What a person is told when the search could not be run, which is not the same as finding nothing (#907). */
+export const SEARCH_UNAVAILABLE_MESSAGE = 'Search is unavailable right now. Try again in a minute.';
+
+export class SearchUnavailableError extends Error {
+  constructor() {
+    super(SEARCH_UNAVAILABLE_MESSAGE);
+    this.name = 'SearchUnavailableError';
+  }
+}
+
 let loading: Promise<Universe | null> | null = null;
 
 export function resetUniverse(): void {
@@ -27,10 +37,12 @@ export function preloadUniverse(fetcher: Fetcher = fetch): Promise<Universe | nu
   return loading;
 }
 
+/** Rejects when the search could not be run; an empty list means nothing matched. */
 export async function searchSymbolsClient(query: string, signal?: AbortSignal, fetcher: Fetcher = fetch): Promise<SearchResultOut[]> {
   const universe = await preloadUniverse(fetcher);
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   if (universe) return searchUniverse(universe, query);
   const res = await fetcher(`/api/search?q=${encodeURIComponent(query)}`, { signal });
-  return res.ok ? ((await res.json()) as SearchResultOut[]) : [];
+  if (!res.ok) throw new SearchUnavailableError();
+  return (await res.json()) as SearchResultOut[];
 }

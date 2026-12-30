@@ -11,6 +11,7 @@ export function useTickerSearch(query: string) {
   const trimmed = query.trim();
   const [results, setResults] = useState<SearchResultOut[]>([]);
   const [loading, setLoading] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     if (trimmed.length === 0) return;
@@ -18,8 +19,15 @@ export function useTickerSearch(query: string) {
     const timer = setTimeout(() => {
       setLoading(true);
       searchSymbolsClient(trimmed, controller.signal)
-        .then((data: SearchResultOut[]) => setResults(data.filter((r) => r.type === 'company')))
-        .catch(() => undefined)
+        .then((data: SearchResultOut[]) => {
+          setResults(data.filter((r) => r.type === 'company'));
+          setUnavailable(false);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setResults([]);
+          setUnavailable(true);
+        })
         .finally(() => setLoading(false));
     }, DEBOUNCE_MS);
     return () => {
@@ -28,5 +36,6 @@ export function useTickerSearch(query: string) {
     };
   }, [trimmed]);
 
-  return { results: trimmed.length === 0 ? [] : results, loading: trimmed.length === 0 ? false : loading };
+  const idle = trimmed.length === 0;
+  return { results: idle ? [] : results, loading: idle ? false : loading, unavailable: idle ? false : unavailable };
 }

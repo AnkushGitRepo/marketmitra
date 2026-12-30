@@ -241,7 +241,7 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
 }
 
 function RowSearch({ onResolve }: { onResolve: (result: SearchResultOut) => void }) {
-  const { query, setQuery, results, loading } = useSymbolSearch();
+  const { query, setQuery, results, loading, unavailable } = useSymbolSearch();
   const companyResults = results.filter((r) => r.type === 'company');
   return (
     <div className={styles.searchWrap}>
@@ -252,7 +252,7 @@ function RowSearch({ onResolve }: { onResolve: (result: SearchResultOut) => void
         className={styles.searchInput}
       />
       {query.trim().length > 0 && (
-        <SearchResultsDropdown results={companyResults} loading={loading} onSelect={onResolve} />
+        <SearchResultsDropdown results={companyResults} loading={loading} unavailable={unavailable} onSelect={onResolve} />
       )}
     </div>
   );

@@ -199,6 +199,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The data service could not be reached, so the search was not run. Body: { error }. An empty array always means nothing matched."
           }
         }
       }

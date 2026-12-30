@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetUniverse, searchSymbolsClient } from './client';
+import { resetUniverse, SearchUnavailableError, searchSymbolsClient } from './client';
 
 const universe = { companies: [{ symbol: 'TCS', name: 'Tata Consultancy Services Limited' }], indices: [] };
 const reply = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
@@ -19,5 +19,10 @@ describe('searchSymbolsClient', () => {
     expect(await searchSymbolsClient('infy', undefined, fetcher as never)).toEqual([{ symbol: 'INFY' }]);
     await searchSymbolsClient('infy', undefined, fetcher as never);
     expect(fetcher.mock.calls.filter(([url]) => url.endsWith('universe'))).toHaveLength(2);
+  });
+
+  it('says the search is unavailable when both the list and the query fail', async () => {
+    const fetcher = vi.fn().mockResolvedValue(reply({ error: 'down' }, false));
+    await expect(searchSymbolsClient('infy', undefined, fetcher)).rejects.toBeInstanceOf(SearchUnavailableError);
   });
 });
