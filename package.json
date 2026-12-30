@@ -106,11 +106,11 @@
       "zod": "$zod"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25"
     },
     "glob": {
       ".": "14.0.7",
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25"
     }
   }
 }
