@@ -53,7 +53,7 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
                   <input className={styles.input} list={isFund ? undefined : 'whatif-symbols'} value={d.symbol} onChange={(e) => update(d.id, { symbol: e.target.value })} aria-label={isFund ? 'Fund name' : 'Symbol'} placeholder={isFund ? 'Fund name' : 'Symbol'} />
                   <input className={styles.input} inputMode="decimal" value={d.value} onChange={(e) => update(d.id, { value: e.target.value })} aria-label={d.kind === 'add' ? 'Amount in rupees' : 'Number of shares'} placeholder={d.kind === 'add' ? 'Amount (₹)' : 'Shares'} />
                   {d.kind === 'add' && !isFund && !held && d.symbol.trim() ? (
-                    <select className={styles.input} value={d.sector} onChange={(e) => update(d.id, { sector: e.target.value })} aria-label="Sector of the new position">
+                    <select className={styles.input} value={d.sector && canonicalSector(d.sector)} onChange={(e) => update(d.id, { sector: e.target.value })} aria-label="Sector of the new position">
                       <option value="">Sector…</option>
                       {sectors.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
