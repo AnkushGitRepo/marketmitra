@@ -321,7 +321,9 @@ def _compute_cagr(pnl_items: list[dict], label: str, years: int = 3) -> Decimal 
     already uses (ROE/ROCE/Dividend Yield are all raw percentage numbers,
     not fractions, straight from Screener's own ratio box), so callers
     never need to special-case which fields are "already ×100" and which
-    aren't. None if fewer than `years`+1 annual data points exist, or the
+    aren't. None if fewer than `years`+1 annual data points exist, if the
+    first and last of them are not exactly `years` years apart (a missing or
+    irregular year, or a changed year end), or if the
     base (oldest) value isn't positive (a loss-making or zero base year
     makes a CAGR meaningless, not just arithmetically awkward — never
     fabricate one)."""
@@ -335,8 +337,10 @@ def _compute_cagr(pnl_items: list[dict], label: str, years: int = 3) -> Decimal 
     )
     if len(points) < years + 1:
         return None
-    oldest_value = points[-(years + 1)][1]
-    latest_value = points[-1][1]
+    oldest_end, oldest_value = points[-(years + 1)]
+    latest_end, latest_value = points[-1]
+    if (latest_end.year - oldest_end.year, latest_end.month) != (years, oldest_end.month):
+        return None
     if oldest_value <= 0:
         return None
     ratio = latest_value / oldest_value

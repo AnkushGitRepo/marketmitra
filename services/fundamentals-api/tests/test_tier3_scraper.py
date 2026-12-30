@@ -509,3 +509,15 @@ def test_compute_growth_keeps_a_true_zero_sales_growth():
     items = [_pnl_row("Sales", y, 100) for y in (2022, 2023, 2024, 2025)]
     sales_growth, _ = _compute_growth(items)
     assert sales_growth == 0
+
+
+def test_compute_cagr_none_when_a_year_is_missing_from_the_span():
+    # Four points, but 2022 to 2026 is four years, not three.
+    items = [_pnl_row("Sales", y, v) for y, v in [(2022, 100), (2023, 110), (2025, 120), (2026, 130)]]
+    assert _compute_cagr(items, "Sales") is None
+
+
+def test_compute_cagr_none_across_a_year_end_change():
+    items = [_pnl_row("Sales", y, v) for y, v in [(2023, 100), (2024, 110), (2025, 120), (2026, 130)]]
+    items[0] = items[0] | {"period_end": date(2022, 12, 31)}
+    assert _compute_cagr(items, "Sales") is None
