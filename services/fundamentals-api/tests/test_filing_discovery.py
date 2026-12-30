@@ -366,3 +366,22 @@ async def test_period_type_depends_on_the_statement(monkeypatch, subject, statem
     [item] = await fd.extract_tier1_line_items(filing, statement_type)
 
     assert item["period_type"] == expected
+
+
+@pytest.mark.parametrize("text", ["Fourth Quarter", "Quarterly"])
+def test_a_march_filing_covers_the_year_for_cash_flow_and_balance_sheet(text):
+    from datetime import date
+
+    from app.ingestion.filing_discovery import _cumulative_period_type_for, _period_type_for
+
+    assert _cumulative_period_type_for(date(2026, 3, 31), text).value == "annual"
+    assert _period_type_for(date(2026, 3, 31), text).value == "quarterly"
+
+
+@pytest.mark.parametrize(("month", "text"), [(9, "Second Quarter"), (3, "First Quarter"), (3, "Third Quarter")])
+def test_an_interim_quarter_stays_quarterly_for_cash_flow(month, text):
+    from datetime import date
+
+    from app.ingestion.filing_discovery import _cumulative_period_type_for
+
+    assert _cumulative_period_type_for(date(2026, month, 30 if month == 9 else 31), text).value == "quarterly"

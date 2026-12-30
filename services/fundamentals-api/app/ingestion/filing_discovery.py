@@ -140,6 +140,7 @@ def _period_end_from_text(text: str | None) -> date | None:
 # Matched in this order: what the figures cover, not merely which words appear (#965).
 _QUARTER = re.compile(r"quarter")
 _PART_YEAR = re.compile(r"half[\s-]*year|(?:six|nine)[\s-]+months")
+_EARLIER_QUARTER = re.compile(r"\b(?:first|second|third)\b")
 _FULL_YEAR = re.compile(r"\bannual\b|\byearly\b|\byear\s+ended\b")
 
 
@@ -163,6 +164,9 @@ def _cumulative_period_type_for(period_end: date, relating_to: str | None) -> Pe
     if _PART_YEAR.search(text):
         return PeriodType.IRREGULAR
     if _FULL_YEAR.search(text):
+        return PeriodType.ANNUAL
+    # A March filing closes the financial year unless it names an earlier quarter (#988).
+    if period_end.month == 3 and not _EARLIER_QUARTER.search(text):
         return PeriodType.ANNUAL
     return _period_type_for(period_end, relating_to)
 
