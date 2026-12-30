@@ -42,6 +42,18 @@ describe('runKillReview', () => {
     expect(deliverNotification).not.toHaveBeenCalled();
   });
 
+  it('lists a rule that does not apply to a lender apart from missing data (#922)', async () => {
+    entries.push(entry());
+    vi.mocked(loadScreenData).mockResolvedValue(okData({ ...weak, sector: 'Financial Services', industry: 'Private Sector Bank' }));
+    const s = await runKillReview('2026-11-07');
+    expect(s.fired).toEqual([]);
+    expect(s.evaluated).toBe(0);
+    expect(s.unknown).toBe(0);
+    expect(s.notApplied).toEqual([
+      { symbol: 'ABC', description: rocePrecondition.description, reason: expect.stringMatching(/deposits/) },
+    ]);
+  });
+
   it('notifies once when a criterion fires, and records it first', async () => {
     entries.push(entry());
     vi.mocked(loadScreenData).mockResolvedValue(okData(weak));

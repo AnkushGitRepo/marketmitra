@@ -11,6 +11,7 @@ const li = (label: string, period_end: string, value: string | null, period_type
 const raw: RawScreenInputs = {
   symbol: 'X',
   sector: 'Technology',
+  industry: 'IT Services',
   asOf: '2026-11-07',
   profitAndLoss: [
     li('Revenue from Operations', '2026-03-31', '1000'),

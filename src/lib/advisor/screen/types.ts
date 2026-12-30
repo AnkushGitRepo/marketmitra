@@ -25,6 +25,8 @@ export interface PromoterPoint {
 export interface ScreenData {
   symbol: string;
   sector: string | null;
+  /** Narrower than the sector; tells lenders apart from other financial companies. */
+  industry: string | null;
   /** ISO date the screen is evaluated for. */
   asOf: string;
   /** Newest first. */

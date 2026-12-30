@@ -14,7 +14,7 @@ vi.mock('@/lib/advisor/flag', () => ({ isAdvisorEnabled: () => enabled() }));
 vi.mock('./review', () => ({ runKillReview: (asOf: string, userId?: string) => review(asOf, userId) }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: (input: LogInput) => log(input) }));
 
-const summary = (over: Partial<ReviewSummary> = {}): ReviewSummary => ({ entriesChecked: 2, criteriaChecked: 6, fired: [], unknown: 1, errors: [], ...over });
+const summary = (over: Partial<ReviewSummary> = {}): ReviewSummary => ({ entriesChecked: 2, criteriaChecked: 6, evaluated: 5, fired: [], unknown: 1, notApplied: [], errors: [], ...over });
 
 describe('runAdvisorReviewJob', () => {
   beforeEach(() => {

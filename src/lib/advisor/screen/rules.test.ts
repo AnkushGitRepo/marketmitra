@@ -1,10 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCREEN_CONFIG as cfg } from './config';
 import { healthy, year } from './fixtures';
-import { deriveRoce, median, runScreen } from './rules';
+import { deriveRoce, lenderStatus, median, runScreen } from './rules';
 import type { ScreenData } from './types';
 
 const statusOf = (d: ScreenData, id: string) => runScreen(d, cfg).gates.find((g) => g.id === id)!;
+
+describe('lenderStatus', () => {
+  const status = (industry: string | null, sector = 'Financial Services') => lenderStatus({ sector, industry }, cfg);
+
+  it.each([
+    'Private Sector Bank', 'Public Sector Bank', 'Other Bank', 'Banks', 'Banks - Regional', 'Finance',
+    'Non Banking Financial Company (NBFC)', 'Housing Finance Company', 'Microfinance Institutions',
+    'Financial Institution', 'Credit Services', 'Mortgage Finance',
+  ])('treats %s as a lender', (industry) => {
+    expect(status(industry)).toBe('lender');
+  });
+
+  it.each([
+    'Asset Management Company', 'Life Insurance', 'General Insurance', 'Exchange and Data Platform',
+    'Depositories Clearing Houses and Other Intermediaries', 'Stockbroking & Allied',
+    'Financial Technology (Fintech)', 'Holding Company', 'Capital Markets',
+  ])('does not treat %s as a lender', (industry) => {
+    expect(status(industry)).toBe('not_lender');
+  });
+
+  it('goes by the industry even when the sector is named differently', () => {
+    expect(status('Private Sector Bank', 'Banks')).toBe('lender');
+  });
+
+  it('falls back to the sector without an industry', () => {
+    expect(status(null, 'Banks')).toBe('lender');
+    expect(status(null)).toBe('unknown');
+    expect(status(null, 'Consumer Goods')).toBe('not_lender');
+  });
+});
 
 describe('runScreen', () => {
   it('passes a healthy company when pledge data is supplied', () => {
@@ -52,6 +82,38 @@ describe('runScreen', () => {
     expect(r.gates.find((g) => g.id === 'debt_equity')!.status).toBe('not_applicable');
     expect(r.flags.join(' ')).toMatch(/Debt\/equity was skipped/);
     expect(r.eligible).toBe(true);
+  });
+
+  it('does not judge lenders on ROCE, and says so instead of passing them (#922)', () => {
+    const lowRoce = healthy({
+      sector: 'Financial Services',
+      industry: 'Private Sector Bank',
+      reportedRocePct: 40,
+      annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, { profitBeforeTax: 50 })),
+    });
+    const r = runScreen(lowRoce, cfg);
+    const g = r.gates.find((x) => x.id === 'roce')!;
+    expect(g.status).toBe('not_applicable');
+    expect(g.detail).toMatch(/deposits/);
+    expect(r.flags.join(' ')).toMatch(/ROCE was skipped/);
+    expect(r.flags.join(' ')).not.toMatch(/reported ROCE/);
+  });
+
+  it('judges ROCE for a financial company that does not lend (#922)', () => {
+    const d = healthy({
+      sector: 'Financial Services',
+      industry: 'Asset Management Company',
+      annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, { profitBeforeTax: 12 })),
+    });
+    expect(statusOf(d, 'roce').status).toBe('fail');
+  });
+
+  it('leaves ROCE unknown, blocking eligibility, when a financial company has no industry (#922)', () => {
+    const r = runScreen(healthy({ sector: 'Financial Services', industry: null }), cfg);
+    const g = r.gates.find((x) => x.id === 'roce')!;
+    expect(g.status).toBe('unknown');
+    expect(g.detail).toMatch(/industry/i);
+    expect(r.eligible).toBe(false);
   });
 
   it('honours a per-sector D/E override', () => {

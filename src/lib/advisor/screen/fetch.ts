@@ -37,6 +37,7 @@ export async function loadScreenData(symbol: string, asOf: string): Promise<Scre
   const data = normalizeScreenInputs({
     symbol,
     sector: company.sector ?? null,
+    industry: company.industry ?? null,
     asOf,
     profitAndLoss: pnl,
     balanceSheet: bs,

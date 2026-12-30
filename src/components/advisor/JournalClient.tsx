@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { reviewHeadline } from '@/lib/advisor/journal/reviewMessage';
 import type { JournalEntry } from '@/lib/advisor/journal/types';
 import styles from './advisor.module.css';
 import { formatInrRounded } from '@/lib/format/money';
@@ -10,7 +11,9 @@ interface Review {
   entriesChecked: number;
   criteriaChecked: number;
   fired: Array<{ symbol: string; description: string }>;
+  evaluated: number;
   unknown: number;
+  notApplied: Array<{ symbol: string; description: string; reason: string }>;
   errors: string[];
 }
 
@@ -72,8 +75,9 @@ export function JournalClient({ entries, prices }: { entries: JournalEntry[]; pr
       {review && (
         <p className={styles.note}>
           Checked {review.entriesChecked} recommendation(s), {review.criteriaChecked} criteria.{' '}
-          {review.fired.length === 0 ? 'No kill criterion has fired.' : `Fired: ${review.fired.map((f) => `${f.symbol} — ${f.description}`).join('; ')}.`}
+          {reviewHeadline(review)}
           {review.unknown > 0 && ` ${review.unknown} could not be evaluated (data unavailable).`}
+          {review.notApplied.length > 0 && ` Not checked: ${review.notApplied.map((n) => `${n.symbol}, "${n.description}" (${n.reason})`).join('; ')}`}
           {review.errors.length > 0 && ` Problems: ${review.errors.join('; ')}`}
         </p>
       )}

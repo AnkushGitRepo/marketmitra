@@ -1,4 +1,4 @@
-import { deriveRoce } from '../screen/rules';
+import { deriveRoce, lenderStatus } from '../screen/rules';
 import type { AnnualYear, ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
@@ -22,6 +22,8 @@ export interface KillCheck {
   /** The values compared, newest first. */
   observed: KillObservation[];
   detail: string;
+  /** Why this rule is not applied to this company at all, as opposed to data being missing. */
+  notApplied?: string;
 }
 
 interface Series {
@@ -30,16 +32,33 @@ interface Series {
   values: KillObservation[];
   /** For 'loss widened' periods only: the change as a % of the prior loss (negative). */
   lossChangePct?: Array<number | null>;
+  notApplied?: string;
+  /** Why the series cannot be read, when that is not simply a missing figure. */
+  unreadable?: string;
 }
 
-/** Sectors where borrowings and capital employed say little: debt is their business. */
-const isLender = (data: ScreenData) => DEFAULT_SCREEN_CONFIG.debtToEquityExemptSectors.includes(data.sector ?? '');
+/** The screen does not judge lenders on these, so neither does the monitor. */
+function lenderExemption(metric: KillMetric, data: ScreenData): Series | null {
+  const none: Series = { unit: 'year', values: [] };
+  if (metric === 'debt_to_equity' && DEFAULT_SCREEN_CONFIG.debtToEquityExemptSectors.includes(data.sector ?? '')) {
+    return { ...none, notApplied: 'Debt/equity is not applied to lenders: debt is the business.' };
+  }
+  if (metric !== 'roce_pct') return null;
+  switch (lenderStatus(data, DEFAULT_SCREEN_CONFIG)) {
+    case 'lender':
+      return { ...none, notApplied: 'ROCE is not applied to lenders: the capital figure leaves out deposits.' };
+    case 'unknown':
+      return { ...none, unreadable: 'The industry is not known, so ROCE cannot be judged for this financial company.' };
+    case 'not_lender':
+      return null;
+  }
+}
 
 /** ROCE, or the one case without a ratio that is plainly bad: an operating loss and no capital employed.
  * An operating profit on no capital could be distress or an asset-light business, so it stays unknown. */
-function roce(y: AnnualYear, lender: boolean): KillObservation {
+function roce(y: AnnualYear): KillObservation {
   const ratio = deriveRoce(y);
-  if (ratio !== null || lender) return ratio;
+  if (ratio !== null) return ratio;
   const { profitBeforeTax, interest, equityCapital, reserves, borrowings } = y;
   if (profitBeforeTax === null || interest === null) return null;
   if (equityCapital === null || reserves === null || borrowings === null) return null;
@@ -76,12 +95,12 @@ function growth(values: Array<number | null>): Array<number | null> {
 }
 
 export function seriesFor(metric: KillMetric, data: ScreenData): Series {
+  const exempt = lenderExemption(metric, data);
+  if (exempt) return exempt;
   switch (metric) {
     case 'roce_pct':
-      return { unit: 'year', values: data.annual.map((y) => roce(y, isLender(data))) };
+      return { unit: 'year', values: data.annual.map(roce) };
     case 'debt_to_equity':
-      // Debt is the business for lenders: the screen does not judge them on it, so neither does the monitor.
-      if (isLender(data)) return { unit: 'year', values: [] };
       return {
         unit: 'year',
         values: data.annual.map((y): KillObservation => {
@@ -111,9 +130,12 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
   if (series.unit !== rule.periodUnit) {
     return { status: 'unknown', observed: [], detail: `${rule.metric} is only available per ${series.unit}, not per ${rule.periodUnit}.` };
   }
+  if (series.notApplied) {
+    return { status: 'unknown', observed: [], detail: series.notApplied, notApplied: series.notApplied };
+  }
   const window = series.values.slice(0, rule.consecutivePeriods);
   if (window.length < rule.consecutivePeriods || window.some((v) => v === null)) {
-    return { status: 'unknown', observed: window, detail: 'Not enough data to evaluate this criterion.' };
+    return { status: 'unknown', observed: window, detail: series.unreadable ?? 'Not enough data to evaluate this criterion.' };
   }
   const readings = window as Reading[];
   const verdicts = readings.map((v, i) => breaches(rule, v, series.lossChangePct?.[i] ?? null));

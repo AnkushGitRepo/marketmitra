@@ -8,7 +8,11 @@ export interface ReviewSummary {
   entriesChecked: number;
   criteriaChecked: number;
   fired: Array<{ symbol: string; description: string }>;
+  /** Criteria that got a verdict in this run, fired or not. */
+  evaluated: number;
   unknown: number;
+  /** Rules that never apply to this company (lenders), listed so they are not mistaken for passes. */
+  notApplied: Array<{ symbol: string; description: string; reason: string }>;
   errors: string[];
 }
 
@@ -16,7 +20,7 @@ export interface ReviewSummary {
  * notify — once per criterion — only when one has fired. Quiet otherwise. */
 export async function runKillReview(asOf: string, userId?: string): Promise<ReviewSummary> {
   const entries: Array<JournalEntry & { userId: string }> = await listMonitoredEntries(userId);
-  const summary: ReviewSummary = { entriesChecked: 0, criteriaChecked: 0, fired: [], unknown: 0, errors: [] };
+  const summary: ReviewSummary = { entriesChecked: 0, criteriaChecked: 0, fired: [], evaluated: 0, unknown: 0, notApplied: [], errors: [] };
 
   const bySymbol = new Map<string, Awaited<ReturnType<typeof loadScreenData>>>();
   for (const entry of entries) {
@@ -34,10 +38,15 @@ export async function runKillReview(asOf: string, userId?: string): Promise<Revi
       const key = killKey(rule);
       if (already.has(key)) continue;
       const check = evaluateKill(rule, loaded.data);
+      if (check.notApplied) {
+        summary.notApplied.push({ symbol: entry.symbol, description: rule.description, reason: check.notApplied });
+        continue;
+      }
       if (check.status === 'unknown') {
         summary.unknown += 1;
         continue;
       }
+      summary.evaluated += 1;
       if (check.status !== 'fired') continue;
 
       const firing = { key, description: rule.description, at: new Date().toISOString(), observed: check.observed };

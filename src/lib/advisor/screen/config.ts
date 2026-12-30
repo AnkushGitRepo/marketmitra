@@ -10,6 +10,9 @@ export interface ScreenConfig {
   debtToEquityBySector: Record<string, number>;
   /** Sectors where D/E is not meaningful (lenders); the gate is skipped, and flagged. */
   debtToEquityExemptSectors: string[];
+  /** Matches the industry (or, without one, the sector) of a lender. Deposits are not in the
+   * capital figures, so ROCE is skipped for them. The sources name these differently. */
+  lenderIndustryPattern: RegExp;
   /** Gate 3: years of positive free cash flow needed out of `fcfWindowYears`. */
   minPositiveFcfYears: number;
   fcfWindowYears: number;
@@ -37,6 +40,7 @@ export const DEFAULT_SCREEN_CONFIG: ScreenConfig = {
   maxDebtToEquity: 0.5,
   debtToEquityBySector: {},
   debtToEquityExemptSectors: ['Financial Services'],
+  lenderIndustryPattern: /\bbanks?\b|non[ -]?banking|\bnbfc\b|housing finance|mortgage|micro ?finance|credit services|financial institution|^finance$/i,
   minPositiveFcfYears: 4,
   fcfWindowYears: 5,
   maxDownYears: 1,
