@@ -5,6 +5,7 @@ newest relevant row is older than the TTL.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -175,7 +176,7 @@ async def _with_decision_tones(session: AsyncSession, items: list[dict]) -> list
 
 async def _refresh_broad(session: AsyncSession) -> None:
     await ensure_company_master_populated(session)
-    items = await ingest.fetch_broad_items()
+    items, notices = await asyncio.gather(ingest.fetch_broad_items(), regulators.fetch_regulator_items())
     if items:
         name_index = await _build_name_index(session)
         for item in items:
@@ -184,7 +185,6 @@ async def _refresh_broad(session: AsyncSession) -> None:
         items = await _with_decision_tones(session, items)
         await _store(session, items, symbols=[])
     # Regulator notices (#365) are sector-wide, so they are not tagged to companies.
-    notices = await regulators.fetch_regulator_items()
     if notices:
         await _store(session, notices, symbols=[])
     if items or notices:

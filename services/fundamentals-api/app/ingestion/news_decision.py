@@ -23,7 +23,7 @@ ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/decisions"
 LABELS = ("positive", "neutral", "negative")
 MIN_CONFIDENCE = 0.6
 BATCH_SIZE = 30
-TIMEOUT_SECONDS = 20.0
+TIMEOUT_SECONDS = 5.0  # scoring runs inside a read that the app gives 15 s (#942)
 SUMMARY_CHARS = 200
 
 _CRITERIA = {

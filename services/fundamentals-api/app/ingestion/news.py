@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from datetime import UTC, datetime
 from urllib.parse import quote_plus
 
@@ -155,17 +156,19 @@ def entry_to_item(entry: feedparser.FeedParserDict, source: str) -> dict | None:
 
 
 _USER_AGENT = "MarketMitra research agent (+https://github.com/AnkushGitRepo/marketmitra)"
-_FEED_TIMEOUT_SECONDS = 20.0
+# Every feed is downloaded inside a read that the app gives 15 s (#942). One slower than this is left out until next time.
+FEED_DEADLINE_SECONDS = 6.0
 MAX_FEED_BYTES = 2 * 1024 * 1024
 
 
 def fetch_feed_bytes(url: str, client: httpx.Client | None = None) -> bytes:
     """One feed's body, downloaded with a timeout, an honest User-Agent, a status check and a size cap. feedparser's own
     downloader has none of these, so a hung or blocking publisher stalled the request and a 403 looked like an empty
-    feed."""
+    feed. The deadline covers the whole body: httpx's timeout is per read, so a slow drip would never trip it."""
+    deadline = time.monotonic() + FEED_DEADLINE_SECONDS
     owns = client is None
     http = client or httpx.Client(
-        headers={"User-Agent": _USER_AGENT}, timeout=_FEED_TIMEOUT_SECONDS, follow_redirects=True
+        headers={"User-Agent": _USER_AGENT}, timeout=FEED_DEADLINE_SECONDS, follow_redirects=True
     )
     try:
         with http.stream("GET", url) as response:
@@ -175,6 +178,8 @@ def fetch_feed_bytes(url: str, client: httpx.Client | None = None) -> bytes:
                 body.extend(chunk)
                 if len(body) > MAX_FEED_BYTES:
                     raise ValueError(f"feed larger than {MAX_FEED_BYTES} bytes")
+                if time.monotonic() > deadline:
+                    raise TimeoutError(f"feed took longer than {FEED_DEADLINE_SECONDS} s")
             return bytes(body)
     finally:
         if owns:
@@ -185,24 +190,31 @@ def _parse(url: str) -> list[feedparser.FeedParserDict]:
     return list(feedparser.parse(fetch_feed_bytes(url)).entries)
 
 
+async def _entries(url: str) -> list[feedparser.FeedParserDict]:
+    """One feed's entries within the deadline. A thread cannot be cancelled: it ends at the download's own deadline."""
+    return await asyncio.wait_for(asyncio.to_thread(_parse, url), FEED_DEADLINE_SECONDS)
+
+
+async def _broad_feed_items(source: str, url: str) -> list[dict]:
+    try:
+        entries = await _entries(url)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("broad feed %s failed: %s %s", source, type(exc).__name__, exc)
+        return []
+    return [item for e in entries if (item := entry_to_item(e, source))]
+
+
 async def fetch_broad_items() -> list[dict]:
-    """All items across BROAD_FEEDS. A failing feed is skipped, not fatal."""
-    out: list[dict] = []
-    for source, url in BROAD_FEEDS:
-        try:
-            entries = await asyncio.to_thread(_parse, url)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("broad feed %s failed: %s", source, exc)
-            continue
-        out.extend(item for e in entries if (item := entry_to_item(e, source)))
-    return out
+    """All items across BROAD_FEEDS, downloaded together. A failing feed is skipped, not fatal."""
+    feeds = await asyncio.gather(*(_broad_feed_items(source, url) for source, url in BROAD_FEEDS))
+    return [item for items in feeds for item in items]
 
 
 async def fetch_symbol_items(company_name: str) -> list[dict]:
     """Google-News-RSS items for one company name."""
     try:
-        entries = await asyncio.to_thread(_parse, google_news_rss_url(company_name))
+        entries = await _entries(google_news_rss_url(company_name))
     except Exception as exc:  # noqa: BLE001
-        logger.warning("google news feed for %r failed: %s", company_name, exc)
+        logger.warning("google news feed for %r failed: %s %s", company_name, type(exc).__name__, exc)
         return []
     return [item for e in entries if (item := entry_to_item(e, _google_source(e)))]
