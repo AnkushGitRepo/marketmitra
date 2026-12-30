@@ -53,3 +53,14 @@ describe('a data service starting from zero', () => {
     await expect(result).resolves.toMatchObject({ quotes: [{ symbol: 'TCS', price: '100' }], fallbackFailed: false });
   });
 });
+
+describe('a query longer than the data service accepts', () => {
+  it('is trimmed without cutting a character in half', async () => {
+    const service = slowService(0, []);
+    vi.stubGlobal('fetch', service);
+    const result = expect(searchSymbolsStrict(`${'a'.repeat(63)}😀tail`)).resolves.toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
+    await result;
+    expect(String(service.mock.calls[0]?.[0])).toContain(`q=${'a'.repeat(63)}${encodeURIComponent('😀')}`);
+  });
+});
