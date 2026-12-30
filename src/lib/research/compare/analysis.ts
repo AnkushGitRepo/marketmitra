@@ -86,6 +86,8 @@ const FADE = 0.8;
 const MAX_GROWTH = 0.3;
 const MIN_GROWTH = -0.15;
 const MIN_ACTUAL_YEARS = 3;
+/** A company this many years behind the axis (results not yet in) is still projected; an older history is not. */
+const MAX_YEARS_BEHIND = 1;
 
 const yearOf = (periodEnd: string): number => Number(periodEnd.slice(0, 4));
 const MARCH = '03';
@@ -98,7 +100,7 @@ export function cagr(first: number | null, last: number | null, years: number): 
 }
 
 /** The next years after the last actual, growing at the company's own past rate and fading each year; empty when the history is too short or not positive. */
-export function project(actuals: readonly (number | null)[]): number[] {
+export function project(actuals: readonly (number | null)[], steps: number = PROJECTED_YEARS): number[] {
   const known = actuals.flatMap((v, i) => (v === null ? [] : [{ v, i }]));
   if (known.length < MIN_ACTUAL_YEARS) return [];
   const first = known[0];
@@ -107,11 +109,21 @@ export function project(actuals: readonly (number | null)[]): number[] {
   if (rate === null) return [];
   let growth = Math.min(MAX_GROWTH, Math.max(MIN_GROWTH, rate));
   let value = last.v;
-  return Array.from({ length: PROJECTED_YEARS }, () => {
+  return Array.from({ length: steps }, () => {
     growth *= FADE;
     value *= 1 + growth;
     return value;
   });
+}
+
+/**
+ * The estimates for the axis's projected years. A company a year behind is projected one step further and the step for
+ * the last actual year is dropped, so each estimate sits under the year it is for (#960).
+ */
+function projectedYears(actual: readonly (number | null)[]): (number | null)[] {
+  const behind = actual.length - 1 - actual.findLastIndex((v) => v !== null);
+  const ahead = behind <= MAX_YEARS_BEHIND ? project(actual, PROJECTED_YEARS + behind).slice(behind) : [];
+  return Array.from({ length: PROJECTED_YEARS }, (_, i) => ahead[i] ?? null);
 }
 
 const round = (v: number): number => Math.round(v * 10) / 10;
@@ -135,9 +147,8 @@ export function trajectory(companies: readonly CompareCompany[]): Trajectory | n
       const a = c.annual.find((x) => yearOf(x.periodEnd) === y && isMarch(x.periodEnd));
       return a ? pick(a) : null;
     });
-    const ahead = project(actual);
     // Padded with gaps, so every series is exactly as long as the axis.
-    return [...actual, ...Array.from({ length: PROJECTED_YEARS }, (_, i) => ahead[i] ?? null)];
+    return [...actual, ...projectedYears(actual)];
   };
   const mapped = (pick: (a: AnnualFigures) => number | null) => companies.map((c) => ({ name: c.symbol, values: line(c, pick) }));
   const sales = mapped((a) => a.sales);
