@@ -117,13 +117,15 @@ export function project(actuals: readonly (number | null)[]): number[] {
 const round = (v: number): number => Math.round(v * 10) / 10;
 
 /**
- * Every company on one fiscal-year axis: the years the data holds for any of them (March year ends), then three projected years.
+ * Every company on one fiscal-year axis: each year from the first to the last the data holds for any of them (March year ends), then three projected years.
  * A company missing a year has a gap there; a company whose history cannot be projected stops at its last actual.
  */
 export function trajectory(companies: readonly CompareCompany[]): Trajectory | null {
-  const years = [...new Set(companies.flatMap((c) => c.annual.filter((a) => isMarch(a.periodEnd)).map((a) => yearOf(a.periodEnd))))].sort((a, b) => a - b);
-  if (years.length < 2) return null;
-  const last = years[years.length - 1];
+  const held = [...new Set(companies.flatMap((c) => c.annual.filter((a) => isMarch(a.periodEnd)).map((a) => yearOf(a.periodEnd))))].sort((a, b) => a - b);
+  if (held.length < 2) return null;
+  const last = held[held.length - 1];
+  // Every year from the first to the last, held or not: the growth rate counts positions on this axis as years (#955).
+  const years = Array.from({ length: last - held[0] + 1 }, (_, i) => held[0] + i);
   const future = Array.from({ length: PROJECTED_YEARS }, (_, i) => last + i + 1);
   const label = (y: number, projected: boolean): string => `FY${String(y).slice(2)}${projected ? 'E' : ''}`;
   const labels = [...years.map((y) => label(y, false)), ...future.map((y) => label(y, true))];

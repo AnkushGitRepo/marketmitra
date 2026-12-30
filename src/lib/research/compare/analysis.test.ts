@@ -89,3 +89,13 @@ describe('valuationVsGrowth', () => {
     expect(b.peToGrowth).toBeNull();
   });
 });
+
+describe('trajectory counts years, not columns (#955)', () => {
+  const years = (rows: Array<[number, number]>) => rows.map(([y, sales]) => ({ periodEnd: `${y}-03-31`, sales, operatingProfit: null }));
+  it('keeps a year no company has on the axis, and compounds over the years that passed', () => {
+    const t = trajectory([co('A', { annual: years([[2020, 100], [2021, 110], [2023, 133.1]]) })]);
+    expect(t?.labels.slice(0, 5)).toEqual(['FY20', 'FY21', 'FY22', 'FY23', 'FY24E']);
+    // 10% a year, faded by a fifth for the first projected year.
+    expect(t?.series.sales[0].values.slice(0, 5)).toEqual([100, 110, null, 133, 144]);
+  });
+});
