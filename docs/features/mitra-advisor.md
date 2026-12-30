@@ -199,7 +199,7 @@ Known gap: the tranche counter and current sleeve values are never stored. They 
 
 | Check | Rule | Fails when | Source |
 | --- | --- | --- | --- |
-| Your exclusions | ticker or sector on the exclusion list | yes, when listed | `fit.ts:42, 53-60` |
+| Your exclusions | ticker or sector on the exclusion list; a listed sector also covers its synonyms and the names filed inside it, not the wider sector (#971) | yes, when listed | `fit.ts:42, 53-60` |
 | Single-stock limit | stock weight after the amount above the limit | above `maxStockPct` | `fit.ts:44-45, 62-67` |
 | Sector limit | sector weight after the amount above the limit, equivalent sector names counted together (#964) | above `maxSectorPct`; `unknown` if the sector is unknown | `fit.ts:46-49, 68-76` |
 | Overlap | count of other holdings in the same sector | never (status is always `pass`) | `fit.ts:78-88` |
