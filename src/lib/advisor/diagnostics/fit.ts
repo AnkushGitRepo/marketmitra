@@ -1,3 +1,4 @@
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits } from './profiles';
 
@@ -33,17 +34,18 @@ const valueOf = (h: HoldingLike) => (h.ltp === null ? 0 : h.quantity * h.ltp);
 
 /** Would adding this amount of one name break the user's own rules? Pure. */
 export function checkFit(input: FitInput): FitResult {
-  const { holdings, sector, limits } = input;
+  const { holdings, limits } = input;
+  const sector = input.sector === null ? null : canonicalSector(input.sector);
   const symbol = input.symbol.trim().toUpperCase();
   const amount = Math.max(0, input.amountINR);
   const total = holdings.reduce((sum, h) => sum + valueOf(h), 0);
   const after = total + amount;
 
-  const excluded = input.excludedTickers.some((t) => same(t, symbol)) || (sector !== null && input.excludedSectors.some((s) => same(s, sector)));
+  const excluded = input.excludedTickers.some((t) => same(t, symbol)) || (input.sector !== null && input.excludedSectors.some((s) => same(s, input.sector as string)));
   const heldValue = holdings.filter((h) => same(h.symbol, symbol)).reduce((sum, h) => sum + valueOf(h), 0);
   const stockBefore = total > 0 ? (heldValue / total) * 100 : 0;
   const stockPct = after > 0 ? ((heldValue + amount) / after) * 100 : 0;
-  const sectorHeld = sector === null ? [] : holdings.filter((h) => h.sector !== null && same(h.sector, sector));
+  const sectorHeld = sector === null ? [] : holdings.filter((h) => h.sector !== null && same(canonicalSector(h.sector), sector));
   const sectorValue = sectorHeld.reduce((sum, h) => sum + valueOf(h), 0);
   const sectorBefore = total > 0 ? (sectorValue / total) * 100 : 0;
   const sectorPct = after > 0 ? ((sectorValue + amount) / after) * 100 : 0;
