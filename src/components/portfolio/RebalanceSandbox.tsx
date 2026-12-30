@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import { formatInr } from '@/lib/dashboard/format';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
@@ -23,7 +24,7 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
   const [drafts, setDrafts] = useState<readonly LegDraft[]>([]);
   const nextId = drafts.reduce((m, d) => Math.max(m, d.id + 1), 1);
 
-  const sectors = [...new Set([...holdings.map((h) => h.sector).filter((s): s is string => !!s), OTHER_SECTOR])];
+  const sectors = [...new Set([...holdings.map((h) => h.sector).filter((s): s is string => !!s).map(canonicalSector), OTHER_SECTOR])];
   const legs = drafts.map(draftToLeg).filter((l): l is WhatIfLeg => l !== null);
   const result = legs.length > 0 ? simulateWhatIf(holdings, cash, legs) : null;
 

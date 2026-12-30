@@ -12,14 +12,14 @@ describe('simulateWhatIf', () => {
   it('reports the starting point unchanged when there are no legs', () => {
     const r = simulateWhatIf(book, 0, []);
     expect(r.after).toEqual(r.before);
-    expect(r.before.topSector).toEqual({ name: 'Banks', pct: 60 });
+    expect(r.before.topSector).toEqual({ name: 'Financial Services', pct: 60 });
     expect(r.before.largest).toEqual({ symbol: 'HDFC', pct: 60 });
   });
 
   it('adding fresh money to another sector dilutes the concentrated one', () => {
     const r = simulateWhatIf(book, 0, [{ kind: 'add', symbol: 'NIFTYBEES', amount: 1000, sector: 'Index' }]);
     expect(r.after.equity).toBe(2000);
-    expect(r.after.sectors.find((s) => s.name === 'Banks')?.pct).toBeCloseTo(30);
+    expect(r.after.sectors.find((s) => s.name === 'Financial Services')?.pct).toBeCloseTo(30);
     expect(r.after.sectors.find((s) => s.name === 'Index')?.pct).toBeCloseTo(50);
   });
 

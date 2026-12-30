@@ -2,6 +2,8 @@
 // as arguments and a new result comes out. Nothing is saved or traded, and nothing here is advice; it is arithmetic
 // on the user's own numbers.
 
+import { canonicalSector } from '@/lib/funds/sectorNames';
+
 import type { HoldingLike } from './portfolioMetrics';
 
 export const OTHER_SECTOR = 'Other';
@@ -48,7 +50,7 @@ const upper = (s: string) => s.trim().toUpperCase();
 function positionsOf(holdings: readonly HoldingLike[]): Position[] {
   return holdings
     .filter((h) => h.ltp !== null)
-    .map((h) => ({ symbol: upper(h.symbol), sector: h.sector ?? OTHER_SECTOR, value: h.quantity * (h.ltp as number), shares: h.quantity, price: h.ltp }));
+    .map((h) => ({ symbol: upper(h.symbol), sector: canonicalSector(h.sector ?? OTHER_SECTOR), value: h.quantity * (h.ltp as number), shares: h.quantity, price: h.ltp }));
 }
 
 function snapshotOf(positions: readonly Position[], cash: number): Snapshot {
@@ -98,7 +100,7 @@ export function simulateWhatIf(holdings: readonly HoldingLike[], cash: number, l
       }
       positions = held
         ? positions.map((p) => (p.symbol === symbol ? { ...p, value: p.value + amount } : p))
-        : [...positions, { symbol, sector: leg.sector?.trim() || OTHER_SECTOR, value: amount, shares: 0, price: null }];
+        : [...positions, { symbol, sector: canonicalSector(leg.sector?.trim() || OTHER_SECTOR), value: amount, shares: 0, price: null }];
     } else {
       if (!held) {
         warnings.push(`${symbol}: you do not hold this, so there is nothing to trim.`);

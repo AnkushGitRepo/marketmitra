@@ -64,3 +64,30 @@ const OTHER_NAMES: Readonly<Record<string, readonly string[]>> = {
 export function storedSectorNames(sectors: readonly string[]): ReadonlySet<string> {
   return new Set(sectors.flatMap((sector) => [sector, ...(OTHER_NAMES[sector] ?? [])]).map((name) => name.toLowerCase()));
 }
+
+// Narrower than the lists above, which answer "is this holding inside that sector". These are the names that are a
+// sector of their own under another provider's label, or one of its industries, so concentration may add them up
+// (#964). A wider roll-up such as Consumer Cyclical or Basic Materials is deliberately left apart.
+const SAME_SECTOR: Readonly<Record<string, readonly string[]>> = {
+  'Financial Services': OTHER_NAMES['Financial Services'],
+  Healthcare: OTHER_NAMES.Healthcare,
+  Technology: OTHER_NAMES.Technology,
+  Energy: OTHER_NAMES.Energy,
+  'Consumer Defensive': OTHER_NAMES['Consumer Defensive'],
+  Utilities: OTHER_NAMES.Utilities,
+  'Real Estate': OTHER_NAMES['Real Estate'],
+  'Automobile and Auto Components': ['Automobiles', 'Auto Components'],
+  'Metals & Mining': ['Ferrous Metals', 'Non - Ferrous Metals', 'Minerals & Mining', 'Metals & Minerals Trading', 'Diversified Metals'],
+  'Construction Materials': ['Cement & Cement Products', 'Other Construction Materials'],
+  Chemicals: ['Chemicals & Petrochemicals'],
+  Textiles: ['Textiles & Apparels'],
+};
+
+const CANONICAL: ReadonlyMap<string, string> = new Map(
+  Object.entries(SAME_SECTOR).flatMap(([sector, names]) => [sector, ...names].map((name) => [name.toLowerCase(), sector] as const))
+);
+
+/** The one name a stored sector is counted under; a name with no known equivalent is returned unchanged. */
+export function canonicalSector(stored: string): string {
+  return CANONICAL.get(stored.trim().toLowerCase()) ?? stored;
+}
