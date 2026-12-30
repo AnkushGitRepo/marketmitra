@@ -5,9 +5,24 @@
 
 import { randomUUID } from 'node:crypto';
 import { listHoldings } from '@/lib/holdings';
-import { matchHolding } from './match';
+import { mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
+import { matchHolding, type MatchResult } from './match';
 import { mergeBySymbol } from './merge';
 import type { ExtractedHolding, ProposedChange } from './types';
+
+/** A row asks the data service up to four searches at once, so this keeps about a dozen open. */
+const ROWS_AT_ONCE = 3;
+/** No new lookups after this, leaving the request (60 s limit) time to answer with what it has. */
+const LOOKUP_BUDGET_MS = 30_000;
+
+async function matchAll(extracted: readonly ExtractedHolding[]): Promise<MatchResult[]> {
+  const deadline = Date.now() + LOOKUP_BUDGET_MS;
+  return mapWithConcurrency(extracted, ROWS_AT_ONCE, async (item) =>
+    Date.now() < deadline
+      ? matchHolding(item)
+      : { matchStatus: 'unavailable', matchedSymbol: null, matchedName: null, candidates: [] }
+  );
+}
 
 export async function buildProposedChanges(
   userId: string,
@@ -15,7 +30,7 @@ export async function buildProposedChanges(
 ): Promise<ProposedChange[]> {
   const [existing, matches] = await Promise.all([
     listHoldings(userId),
-    Promise.all(extracted.map(matchHolding)),
+    matchAll(extracted),
   ]);
   const existingBySymbol = new Map(existing.map((h) => [h.symbol, h]));
 
