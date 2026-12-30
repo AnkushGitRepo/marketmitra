@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from scrapling import Selector
 
+from app.ingestion.tier3_screener_scrapling import scraper
 from app.ingestion.tier3_screener_scrapling.scraper import (
     _clean_label,
     _compute_cagr,
@@ -24,7 +25,7 @@ from app.ingestion.tier3_screener_scrapling.scraper import (
     _parse_ratios,
     _parse_sector_industry,
     _parse_shareholding,
-    _parse_warehouse_id,
+    fetch_peers,
 )
 from app.schemas import PeriodType, StatementType
 
@@ -132,10 +133,6 @@ def test_parse_peers_includes_the_target_company_and_real_peers(newgen_page):
     tcs = next(p for p in peers if p["symbol"] == "TCS")
     assert tcs["market_cap"] > 0
     assert tcs["pe"] > 0
-
-
-def test_parse_warehouse_id_extracts_screener_internal_id(newgen_page):
-    assert _parse_warehouse_id(newgen_page) == "19226378"
 
 
 def test_parse_annual_reports_finds_bse_hosted_pdf_links(newgen_page):
@@ -386,3 +383,55 @@ def test_sector_falls_back_to_broad_industry_when_screener_omits_it():
         '<a title="Industry">Computers - Software &amp; Consulting</a></section>'
     )
     assert _parse_sector_industry(page) == ("IT - Software", "Computers - Software & Consulting")
+
+
+GROUPED_PEERS_PATH = FIXTURE_PATH.parent / "screener_grouped_peers.html"
+
+
+def test_parse_peers_keeps_rows_that_share_a_key_insights_cell():
+    peers = _parse_peers(Selector(GROUPED_PEERS_PATH.read_text(encoding="utf-8")), "LAURUSLABS")
+
+    assert [p["symbol"] for p in peers] == ["DIVISLAB", "LAURUSLABS", "SAILIFE", "SYMBIOTEC"]
+    assert [p["cmp"] for p in peers] == [Decimal(13190), Decimal(2704), Decimal(2244), Decimal(1762)]
+    assert peers[-1]["roce_pct"] == Decimal(12)
+
+
+def test_parse_peers_finds_the_company_own_row_without_a_company_link():
+    peers = _parse_peers(Selector(GROUPED_PEERS_PATH.read_text(encoding="utf-8")), "lauruslabs")
+
+    target = next(p for p in peers if p["is_target"])
+    assert (target["symbol"], target["name"], target["pe"]) == ("LAURUSLABS", "Laurus Labs", Decimal("109.0"))
+
+
+def _serve(monkeypatch, pages: dict[str, str]) -> list[str]:
+    requested: list[str] = []
+
+    async def fake_fetch(symbol: str, url_template: str = scraper._BASE_URL):
+        requested.append(url_template.format(symbol=symbol))
+        return Selector(pages[requested[-1]])
+
+    monkeypatch.setattr(scraper, "_fetch_with_retry", fake_fetch)
+    return requested
+
+
+async def test_fetch_peers_reads_the_standalone_page_when_consolidated_has_no_peers(monkeypatch):
+    requested = _serve(
+        monkeypatch,
+        {
+            "https://www.screener.in/company/LAURUSLABS/consolidated/": '<section id="quarters"></section>',
+            "https://www.screener.in/company/LAURUSLABS/": GROUPED_PEERS_PATH.read_text(encoding="utf-8"),
+        },
+    )
+
+    assert len(await fetch_peers("LAURUSLABS")) == 4
+    assert len(requested) == 2
+
+
+async def test_fetch_peers_fetches_one_page_when_consolidated_has_the_table(monkeypatch):
+    requested = _serve(
+        monkeypatch,
+        {"https://www.screener.in/company/LAURUSLABS/consolidated/": GROUPED_PEERS_PATH.read_text(encoding="utf-8")},
+    )
+
+    assert len(await fetch_peers("LAURUSLABS")) == 4
+    assert len(requested) == 1

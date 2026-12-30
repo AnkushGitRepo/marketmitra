@@ -53,6 +53,8 @@ from app.schemas import PeriodType, StatementType
 logger = logging.getLogger("fundamentals.tier3_screener")
 
 _BASE_URL = "https://www.screener.in/company/{symbol}/consolidated/"
+# For a company with no consolidated results, the consolidated page lacks some sections (#934).
+_STANDALONE_URL = "https://www.screener.in/company/{symbol}/"
 _MAX_RETRIES = 3
 _RETRY_BACKOFF_SECONDS = 2.0
 _BROWSER_HEADERS = {
@@ -78,8 +80,8 @@ _MONTH_ABBR = {
 _PERIOD_LABEL_RE = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})$")
 
 
-async def _fetch_with_retry(symbol: str) -> Selector | None:
-    url = _BASE_URL.format(symbol=symbol)
+async def _fetch_with_retry(symbol: str, url_template: str = _BASE_URL) -> Selector | None:
+    url = url_template.format(symbol=symbol)
     last_error: Exception | None = None
 
     for attempt in range(1, _MAX_RETRIES + 1):
@@ -234,9 +236,7 @@ def _parse_sector_industry(page) -> tuple[str | None, str | None]:
     narrower of the two breadcrumb levels Screener shows (it also has a
     "Broad Sector"/"Broad Industry" pair; the narrower one is more useful
     for filtering). This breadcrumb is part of the section's static header
-    markup, not the peer-comparison table itself (which fetch_peers's own
-    docstring notes is sometimes AJAX-loaded) — confirmed present in the
-    saved fixture regardless of whether the table rows below it are."""
+    markup, not the peer-comparison table itself."""
     # Public pages now carry only Broad Industry and Industry (#570), so Broad Industry stands in for the missing Sector.
     sector_nodes = page.css('#peers a[title="Sector"]') or page.css('#peers a[title="Broad Industry"]')
     industry_nodes = page.css('#peers a[title="Industry"]')
@@ -436,6 +436,13 @@ _PEER_HEADER_PREFIXES: tuple[tuple[str, str], ...] = (
 _PEER_CORE_FIELDS = frozenset({"cmp", "pe", "market_cap"})
 _PEER_UNIT_PREFIX_RE = re.compile(r"^(?:rs\.?\s*cr\.?|rs\.?)\s*")
 _PEER_SOURCE_LINK_TEXT = "source"
+# The sector KPI columns. "Other similar companies" rows replace them with one cell spanning several rows and columns, so
+# they are left out of both the header and the rows before cells are matched to headers (#934).
+_PEER_KPI_GROUP_ATTR = "data-column-group"
+
+
+def _standard_cells(row, tag: str) -> list:
+    return [cell for cell in row.css(tag) if _PEER_KPI_GROUP_ATTR not in cell.attrib]
 
 
 def _peer_field_for_header(header_text: str) -> str | None:
@@ -448,28 +455,27 @@ def _peer_column_map(table) -> tuple[int, dict[int, str]]:
     for row in table.css("tr"):
         if row.attrib.get("data-row-company-id") or not row.css("th"):
             continue
-        headers = row.css("th")
+        headers = _standard_cells(row, "th")
         fields = {i: _peer_field_for_header(th.get_all_text()) for i, th in enumerate(headers)}
         return len(headers), {i: f for i, f in fields.items() if f is not None}
     return 0, {}
 
 
-def _peer_identity(cells) -> tuple[str, str] | None:
-    """(symbol, name) for a peer row, from its company link. The page's own company has no name link (only a
-    "Source" link to itself), so its name is the first line of the first cell."""
-    links = [a for a in (link for cell in cells for link in cell.css("a")) if _PEER_LINK_RE.search(a.attrib.get("href", ""))]
+def _peer_identity(row, own_symbol: str | None) -> tuple[str, str] | None:
+    """(symbol, name) for a peer row, from its company link. The page's own company (``own_symbol`` set) has no name
+    link, and sometimes no company link at all, so its name is the first line of the first cell."""
+    links = [a for a in row.css("td a") if _PEER_LINK_RE.search(a.attrib.get("href", ""))]
+    named = next((" ".join(a.get_all_text().split()) for a in links if a.get_all_text().strip().lower() != _PEER_SOURCE_LINK_TEXT), "")
+    if own_symbol is not None:
+        return own_symbol, named or _first_line(row.css("td")[0].get_all_text())
     if not links:
         return None
     symbol = _PEER_LINK_RE.search(links[0].attrib["href"]).group(1).upper()  # type: ignore[union-attr]
-    named = next((" ".join(a.get_all_text().split()) for a in links if a.get_all_text().strip().lower() != _PEER_SOURCE_LINK_TEXT), "")
-    name = named or _first_line(cells[0].get_all_text())
-    return symbol, name
+    return symbol, named or _first_line(row.css("td")[0].get_all_text())
 
 
-def _parse_peer_rows(table_container, target_symbol: str) -> list[dict]:
-    """Shared row-parsing logic for a `#peers table` — used both for the
-    inline server-rendered case and the AJAX fragment fetched separately
-    for companies where Screener lazy-loads this table (see fetch_peers).
+def _parse_peer_rows(table_container, target_symbol: str, own_company_id: str | None) -> list[dict]:
+    """Row-parsing logic for the `#peers table`.
 
     Columns are read by header name (see _PEER_HEADER_PREFIXES). A table
     without cmp / P/E / market cap, or a row whose cell count differs from
@@ -485,8 +491,9 @@ def _parse_peer_rows(table_container, target_symbol: str) -> list[dict]:
 
     peers: list[dict] = []
     for row in tables[0].css("tbody tr[data-row-company-id], tr[data-row-company-id]"):
-        cells = row.css("td")
-        identity = _peer_identity(cells) if len(cells) == header_count else None
+        cells = _standard_cells(row, "td")
+        is_own = own_company_id is not None and row.attrib.get("data-row-company-id") == own_company_id
+        identity = _peer_identity(row, target_symbol.upper() if is_own else None) if len(cells) == header_count else None
         if identity is None:
             logger.warning("screener.in peers row skipped: %d cells for %d headers", len(cells), header_count)
             continue
@@ -503,29 +510,12 @@ def _parse_peers(page, target_symbol: str) -> list[dict]:
     """Returns [{"symbol", "name", "is_target", "cmp", "pe", "market_cap",
     "div_yield", "net_profit_qtr", "qtr_profit_var_pct", "sales_qtr",
     "qtr_sales_var_pct", "roce_pct"}, ...] from Screener's #peers table —
-    one row per peer, including the company itself (flagged `is_target`).
-    Empty if the table is lazy-loaded rather than server-rendered inline
-    (see fetch_peers, which handles that case with a follow-up request)."""
+    one row per peer, including the company itself (flagged `is_target`)."""
     sections = page.css("#peers")
     if not sections:
         return []
-    return _parse_peer_rows(sections[0], target_symbol)
-
-
-def _parse_warehouse_id(page) -> str | None:
-    """Screener's internal numeric "warehouse id" — distinct from both the
-    NSE/BSE symbol and `data-company-id` (a separate id used for other
-    endpoints, e.g. `/company/{id}/schedules/`) — is what the peers AJAX
-    endpoint is actually keyed by. Confirmed by reading Screener's own
-    `company.customisation.js`: `loadPeersTable(warehouseId)` builds
-    `/api/company/{warehouseId}/peers/`. Guessing `data-company-id` first
-    seemed to work for one company (Reliance) purely by numeric-range
-    coincidence and 404'd for two others (TCS, Newgen) — this is the real
-    fix, not the coincidence."""
-    info_div = page.css("#company-info")
-    if not info_div:
-        return None
-    return info_div[0].attrib.get("data-warehouse-id")
+    info = page.css("#company-info")
+    return _parse_peer_rows(sections[0], target_symbol, info[0].attrib.get("data-company-id") if info else None)
 
 
 _ANNUAL_REPORT_YEAR_RE = re.compile(r"(\d{4})\s*$")
@@ -595,40 +585,18 @@ async def fetch_about(symbol: str) -> str | None:
 
 
 async def fetch_peers(symbol: str) -> list[dict]:
-    """Fetches the peer-comparison table. Screener lazy-loads this table via
-    AJAX (a `Loading peers table ...` placeholder, filled in client-side)
-    far more often than server-rendering it inline — true for large caps
-    (Reliance, TCS) and even a mid-cap (Newgen) whose page used to render it
-    inline when this module's test fixture was saved. This falls back to
-    that request whenever the inline parse comes up empty, keyed by
-    Screener's "warehouse id" (see _parse_warehouse_id) — confirmed working
-    for all three of the above once the correct id was used."""
+    """Fetches the peer-comparison table, which comes with the company page. A company with no consolidated results has no
+    #peers section on its consolidated page, so the standalone page is read instead (#934)."""
     page = await _fetch_with_retry(symbol)
+    if page is not None and not page.css("#peers"):
+        page = await _fetch_with_retry(symbol, _STANDALONE_URL)
     if page is None:
         return []
 
     peers = _parse_peers(page, symbol)
     if not peers:
-        warehouse_id = _parse_warehouse_id(page)
-        if warehouse_id:
-            peers = await _fetch_peers_via_ajax(warehouse_id, symbol)
-
-    if not peers:
         logger.warning("screener.in peer comparison for %s parsed to zero rows — markup may have changed", symbol)
     return peers
-
-
-async def _fetch_peers_via_ajax(warehouse_id: str, target_symbol: str) -> list[dict]:
-    url = f"https://www.screener.in/api/company/{warehouse_id}/peers/"
-    try:
-        async with httpx.AsyncClient(headers=_BROWSER_HEADERS, timeout=15.0) as client:
-            response = await client.get(url)
-        if response.status_code != 200:
-            return []
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("screener.in AJAX peers fetch for warehouse_id=%s failed: %s", warehouse_id, exc)
-        return []
-    return _parse_peer_rows(Selector(response.text), target_symbol)
 
 
 async def fetch_annual_reports(symbol: str) -> list[dict]:
