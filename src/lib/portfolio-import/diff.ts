@@ -12,11 +12,11 @@ import type { ExtractedHolding, ProposedChange } from './types';
 
 /** A row asks the data service up to four searches at once, so this keeps about a dozen open. */
 const ROWS_AT_ONCE = 3;
-/** No new lookups after this, leaving the request (60 s limit) time to answer with what it has. */
-const LOOKUP_BUDGET_MS = 30_000;
+/** No new lookups this long after the request began: one already running can take 15 s more, inside the 60 s limit. */
+const LOOKUP_BUDGET_MS = 35_000;
 
-async function matchAll(extracted: readonly ExtractedHolding[]): Promise<MatchResult[]> {
-  const deadline = Date.now() + LOOKUP_BUDGET_MS;
+async function matchAll(extracted: readonly ExtractedHolding[], startedAt: number): Promise<MatchResult[]> {
+  const deadline = startedAt + LOOKUP_BUDGET_MS;
   return mapWithConcurrency(extracted, ROWS_AT_ONCE, async (item) =>
     Date.now() < deadline
       ? matchHolding(item)
@@ -26,11 +26,12 @@ async function matchAll(extracted: readonly ExtractedHolding[]): Promise<MatchRe
 
 export async function buildProposedChanges(
   userId: string,
-  extracted: ExtractedHolding[]
+  extracted: ExtractedHolding[],
+  startedAt: number = Date.now()
 ): Promise<ProposedChange[]> {
   const [existing, matches] = await Promise.all([
     listHoldings(userId),
-    matchAll(extracted),
+    matchAll(extracted, startedAt),
   ]);
   const existingBySymbol = new Map(existing.map((h) => [h.symbol, h]));
 

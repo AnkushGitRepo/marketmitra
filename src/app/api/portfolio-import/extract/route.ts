@@ -34,6 +34,7 @@ function unreadable(message: string) {
 }
 
 async function handlePOST(request: Request) {
+  const startedAt = Date.now();
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
@@ -88,7 +89,7 @@ async function handlePOST(request: Request) {
     );
   }
 
-  const changes = await buildProposedChanges(userId, holdings);
+  const changes = await buildProposedChanges(userId, holdings, startedAt);
   return NextResponse.json({ success: true, data: changes });
 }
 

@@ -142,4 +142,13 @@ describe('buildProposedChanges', () => {
     expect(changes).toHaveLength(50);
     expect(changes.every((c) => c.matchStatus === 'unavailable')).toBe(true);
   });
+
+  it('counts time already spent reading the file against the lookup budget (#916)', async () => {
+    listHoldings.mockResolvedValue([]);
+
+    const changes = await buildProposedChanges('u1', [extracted({ rawSymbol: 'S1' })], Date.now() - 36_000);
+
+    expect(matchHolding).not.toHaveBeenCalled();
+    expect(changes[0].matchStatus).toBe('unavailable');
+  });
 });
