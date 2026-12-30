@@ -1,4 +1,4 @@
-import { deriveRoce, isDebtExempt, lenderStatus, unbrokenYears } from '../screen/rules';
+import { deriveRoce, isDebtExempt, lenderStatus, unbrokenPromoterQuarters, unbrokenYears } from '../screen/rules';
 import type { AnnualYear, ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
@@ -120,7 +120,7 @@ export function seriesFor(metric: KillMetric, data: ScreenData): Series {
     case 'net_profit_growth_pct':
       return netProfitSeries(annual);
     case 'promoter_holding_pct':
-      return { unit: 'quarter', values: data.promoter.map((p) => p.pct) };
+      return { unit: 'quarter', values: unbrokenPromoterQuarters(data.promoter).map((p) => p.pct) };
     case 'promoter_pledge_pct':
       // Only the current figure is ever available.
       return { unit: 'quarter', values: [data.promoterPledgePct] };
@@ -137,10 +137,8 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
   }
   const window = series.values.slice(0, rule.consecutivePeriods);
   if (window.length < rule.consecutivePeriods || window.some((v) => v === null)) {
-    const gap = series.unit === 'year' && window.length < rule.consecutivePeriods && unbrokenYears(data.annual).length < data.annual.length;
-    const detail = gap
-      ? 'A fiscal year is missing, so the years either side of it are not treated as consecutive.'
-      : (series.unreadable ?? 'Not enough data to evaluate this criterion.');
+    const cut = window.length < rule.consecutivePeriods ? gapDetail(rule.metric, series.unit, data) : null;
+    const detail = cut ?? series.unreadable ?? 'Not enough data to evaluate this criterion.';
     return { status: 'unknown', observed: window, detail };
   }
   const readings = window as Reading[];
@@ -151,6 +149,18 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
     return { status: 'unknown', observed: window, detail: 'A period in the window cannot be compared with this threshold.' };
   }
   return { status: 'fired', observed: window, detail: firedDetail(rule, readings) };
+}
+
+/** Why a series stops short when a period is missing from it; null when it is simply short. */
+function gapDetail(metric: KillMetric, unit: Series['unit'], data: ScreenData): string | null {
+  if (unit === 'year') {
+    return unbrokenYears(data.annual).length < data.annual.length
+      ? 'A fiscal year is missing, so the years either side of it are not treated as consecutive.'
+      : null;
+  }
+  return metric === 'promoter_holding_pct' && unbrokenPromoterQuarters(data.promoter).length < data.promoter.length
+    ? 'A shareholding quarter is missing, so the quarters either side of it are not treated as consecutive.'
+    : null;
 }
 
 type Reading = Exclude<KillObservation, null>;

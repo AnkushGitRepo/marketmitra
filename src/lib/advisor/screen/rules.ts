@@ -1,5 +1,6 @@
+import { unbrokenQuarters } from '@/lib/periodSpan';
 import type { ScreenConfig } from './config';
-import type { AnnualYear, GateResult, ScreenData, ScreenResult } from './types';
+import type { AnnualYear, GateResult, PromoterPoint, ScreenData, ScreenResult } from './types';
 
 // The quantitative screen. Pure and deterministic: same ScreenData + config in,
 // same result out. Every gate reports what it measured; a gate that cannot be
@@ -47,6 +48,11 @@ export function unbrokenYears(annual: AnnualYear[]): AnnualYear[] {
     return gap < 10 || gap > 14;
   });
   return end === -1 ? annual : annual.slice(0, end);
+}
+
+/** The newest promoter figures up to the first missing quarter, one per quarter. */
+export function unbrokenPromoterQuarters(promoter: readonly PromoterPoint[]): PromoterPoint[] {
+  return unbrokenQuarters(promoter, (p) => p.quarterEnd);
 }
 
 /** ROCE = EBIT ÷ capital employed, with EBIT = PBT + interest and capital
@@ -203,8 +209,16 @@ function promoterTrendGate(data: ScreenData, cfg: ScreenConfig): GateResult {
     threshold: `not down every quarter for ${cfg.promoterDeclineQuarters} quarters by ≥ ${cfg.promoterMinTotalDropPts} pt`,
   };
   const need = cfg.promoterDeclineQuarters + 1;
-  const pts = data.promoter.slice(0, need);
-  if (pts.length < need) return unknown(base, 'Not enough quarters of shareholding history.');
+  const run = unbrokenPromoterQuarters(data.promoter);
+  const pts = run.slice(0, need);
+  if (pts.length < need) {
+    return unknown(
+      base,
+      data.promoter.length >= need
+        ? 'A quarter is missing from the shareholding history, so the change cannot be judged quarter by quarter.'
+        : 'Not enough quarters of shareholding history.',
+    );
+  }
   let allDown = true;
   for (let i = 0; i < pts.length - 1; i += 1) if (!(pts[i].pct < pts[i + 1].pct)) allDown = false;
   const drop = pts[pts.length - 1].pct - pts[0].pct;

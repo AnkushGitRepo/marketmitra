@@ -6,6 +6,7 @@ import { evaluateKill, killKey, seriesFor, type KillRule } from './killMonitor';
 const rule = (over: Partial<KillRule> = {}): KillRule => ({
   metric: 'roce_pct', operator: '<', threshold: 12, consecutivePeriods: 2, periodUnit: 'year', ...over,
 });
+const quarters = (...rows: Array<[string, number]>) => rows.map(([quarterEnd, pct]) => ({ quarterEnd, pct }));
 const weak = (n: number) => [0, 1, 2, 3, 4, 5].map((b) => year(b, b < n ? { profitBeforeTax: 40 } : {}));
 
 describe('evaluateKill', () => {
@@ -234,8 +235,17 @@ describe('evaluateKill', () => {
     expect(evaluateKill(r, healthy({ promoterPledgePct: null })).status).toBe('unknown');
   });
   it('promoter holding below a floor over quarters', () => {
-    const d = healthy({ promoter: [40, 41, 42].map((pct, i) => ({ quarterEnd: `q${i}`, pct })) });
+    const d = healthy({ promoter: quarters(['2026-09-30', 40], ['2026-06-30', 41], ['2026-03-31', 42]) });
     expect(evaluateKill(rule({ metric: 'promoter_holding_pct', consecutivePeriods: 2, threshold: 45, periodUnit: 'quarter' }), d).status).toBe('fired');
+  });
+  it('does not read the quarters either side of a missing one as consecutive (#929)', () => {
+    const d = healthy({ promoter: quarters(['2026-09-30', 40], ['2026-03-31', 41], ['2025-12-31', 42]) });
+    const floor = (consecutivePeriods: number) =>
+      evaluateKill(rule({ metric: 'promoter_holding_pct', consecutivePeriods, threshold: 45, periodUnit: 'quarter' }), d);
+    const r = floor(2);
+    expect(r.status).toBe('unknown');
+    expect(r.detail).toMatch(/quarter is missing/i);
+    expect(floor(1).status).toBe('fired');
   });
   it('revenue growth is computed year on year', () => {
     const d = healthy({ annual: [year(0, { sales: 900 }), year(1, { sales: 1000 }), year(2, { sales: 1100 }), year(3), year(4), year(5)] });

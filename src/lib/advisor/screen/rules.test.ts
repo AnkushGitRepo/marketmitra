@@ -6,6 +6,8 @@ import type { ScreenData } from './types';
 
 const statusOf = (d: ScreenData, id: string) => runScreen(d, cfg).gates.find((g) => g.id === id)!;
 
+const FIVE_QUARTERS = ['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31', '2025-09-30'];
+
 describe('lenderStatus', () => {
   const status = (industry: string | null, sector = 'Financial Services') => lenderStatus({ sector, industry }, cfg);
 
@@ -181,13 +183,20 @@ describe('runScreen', () => {
 
   it('fails a sustained promoter decline but not a one-quarter dip', () => {
     const sliding = healthy({
-      promoter: [58, 59, 60, 61, 62].map((pct, i) => ({ quarterEnd: `2026-0${9 - i * 3 > 0 ? 9 - i * 3 : 1}-30`, pct })),
+      promoter: [58, 59, 60, 61, 62].map((pct, i) => ({ quarterEnd: FIVE_QUARTERS[i], pct })),
     });
     expect(statusOf(sliding, 'promoter_trend').status).toBe('fail');
     const dip = healthy({
-      promoter: [59.5, 60, 60, 60, 60].map((pct, i) => ({ quarterEnd: `q${i}`, pct })),
+      promoter: [59.5, 60, 60, 60, 60].map((pct, i) => ({ quarterEnd: FIVE_QUARTERS[i], pct })),
     });
     expect(statusOf(dip, 'promoter_trend').status).toBe('pass');
+  });
+
+  it('marks promoter trend unknown when a quarter is missing (#929)', () => {
+    const dates = ['2026-09-30', '2026-06-30', '2025-12-31', '2025-09-30', '2025-06-30'];
+    const g = statusOf(healthy({ promoter: dates.map((quarterEnd) => ({ quarterEnd, pct: 60 })) }), 'promoter_trend');
+    expect(g.status).toBe('unknown');
+    expect(g.detail).toMatch(/quarter is missing/i);
   });
 
   it('marks promoter trend unknown with too little history', () => {
