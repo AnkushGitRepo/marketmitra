@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Importing a large portfolio file looks up a few holdings at a time instead of all at once, so rows are less likely to show as unavailable. (#916)
 - The Research theme box no longer keeps suggestions for your previous text when loading new ones fails; it says they could not load. (#890)
 - Sector concentration now counts names for the same sector together, such as Banks, Finance and Financial Services, so your top sector can read higher and a sector limit warning may now appear. (#964)
+- In a company comparison, the projections for a company whose latest results are a year behind the others now sit under the years they estimate, and a company further behind is not projected. (#960)
 - Quarterly and half-year results read from exchange filings are no longer stored as full-year figures because the filing mentions a year. (#965)
 - A share that Yahoo has no price history for is no longer asked about again on every page load; the data service waits 15 minutes before trying again. (#951)
 - The data service can now save its Yahoo Finance cache instead of logging permission denied. (#932)

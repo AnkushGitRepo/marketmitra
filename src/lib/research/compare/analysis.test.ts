@@ -99,3 +99,28 @@ describe('trajectory counts years, not columns (#955)', () => {
     expect(t?.series.sales[0].values.slice(0, 5)).toEqual([100, 110, null, 133, 144]);
   });
 });
+
+describe('a company whose latest year is behind the axis (#960)', () => {
+  const current = co('A'); // FY22 to FY26
+  const behind = co('B', { annual: annual([100, 110, 121, 133.1], 2022) }); // FY22 to FY25
+
+  it('has each projected year under the year it estimates', () => {
+    const t = trajectory([current, behind])!;
+    const [, b] = t.series.sales;
+    const ahead = project([100, 110, 121, 133.1], 4).map((v) => Math.round(v));
+    expect(t.labels.slice(4)).toEqual(['FY26', 'FY27E', 'FY28E', 'FY29E']);
+    // The FY26 estimate has no projected column of its own, so it is left as a gap and never shown as an actual.
+    expect(b.values.slice(4)).toEqual([null, ...ahead.slice(1)]);
+  });
+  it('is not projected when it is more than one year behind', () => {
+    const t = trajectory([current, co('C', { annual: annual([100, 110, 121], 2022) })])!;
+    expect(t.series.sales[1].values.slice(3)).toEqual([null, null, null, null, null]);
+  });
+  it('works per measure when only one figure is missing for the latest year', () => {
+    const rows = current.annual.map((a, i) => (i === 4 ? { ...a, operatingProfit: null } : a));
+    const t = trajectory([co('D', { annual: rows })])!;
+    const profit = project(rows.map((a) => a.operatingProfit).slice(0, 4), 4).map((v) => Math.round(v));
+    expect(t.series.operatingProfit[0].values.slice(4)).toEqual([null, ...profit.slice(1)]);
+    expect(t.series.sales[0].values[4]).toBe(146);
+  });
+});

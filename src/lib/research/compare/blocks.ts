@@ -27,7 +27,7 @@ export function verdictBlocks(companies: readonly CompareCompany[]): ResearchBlo
 }
 
 export const PROJECTION_NOTE =
-  'Years marked E are a projection, not an analyst forecast: each company’s own sales or profit growth over the years shown, carried forward and fading by a fifth each year (capped at +30% and −15%). A company whose history is too short or loss-making is not projected.';
+  'Years marked E are a projection, not an analyst forecast: each company’s own sales or profit growth over the years shown, carried forward and fading by a fifth each year (capped at +30% and −15%). A company whose history is too short, loss-making or more than a year old is not projected.';
 
 /** Chapter 2: every company on one chart, switchable between revenue, operating profit and growth from a common base of 100. */
 export function trajectoryBlocks(companies: readonly CompareCompany[]): ResearchBlock[] {
