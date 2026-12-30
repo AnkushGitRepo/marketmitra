@@ -77,6 +77,15 @@ describe('sectorWeights', () => {
     expect(w[w.length - 1].name).toBe('Other');
   });
 
+  it('keeps a single Other slice when unclassified holdings are large enough to make the cut (#972)', () => {
+    const many = [h('NONE', 1, 1, 100, null), ...Array.from({ length: 8 }, (_, i) => h(`S${i}`, 1, 1, 10 + i, `Sector ${i}`))];
+    const w = sectorWeights(many, 6);
+    expect(w.filter((s) => s.name === 'Other')).toHaveLength(1);
+    expect(w).toHaveLength(7);
+    expect(w[w.length - 1]).toMatchObject({ name: 'Other', value: 100 + 10 + 11 });
+    expect(w.reduce((sum, s) => sum + s.pct, 0)).toBeCloseTo(100, 5);
+  });
+
   it('returns nothing when no holding is priced', () => {
     expect(sectorWeights([h('X', 1, 1, null, 'Tech')])).toEqual([]);
   });

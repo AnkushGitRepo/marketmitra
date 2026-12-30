@@ -99,8 +99,9 @@ export function sectorWeights(holdings: readonly HoldingLike[], maxSlices = 6): 
     .sort((a, b) => b.value - a.value);
 
   if (sorted.length <= maxSlices) return sorted;
-  const head = sorted.slice(0, maxSlices);
-  const tailValue = sorted.slice(maxSlices).reduce((sum, s) => sum + s.value, 0);
+  // Unclassified holdings are already called "Other", so they join the folded tail instead of making a second one (#972).
+  const head = sorted.filter((s) => s.name !== OTHER_SECTOR).slice(0, maxSlices);
+  const tailValue = sorted.filter((s) => !head.includes(s)).reduce((sum, s) => sum + s.value, 0);
   return [...head, { name: OTHER_SECTOR, value: tailValue, pct: (tailValue / total) * 100 }];
 }
 
