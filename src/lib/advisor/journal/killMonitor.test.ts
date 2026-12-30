@@ -207,6 +207,26 @@ describe('evaluateKill', () => {
     const r = rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 });
     expect(evaluateKill(r, d).status).toBe('unknown');
   });
+  describe('debt/equity and the stored sector (#936)', () => {
+    const leveraged = (sector: string, industry: string | null) =>
+      healthy({ sector, industry, annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
+    const ceiling = () => rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 });
+
+    it.each([
+      ['Banks', 'Private Sector Bank'],
+      ['Banks', null],
+      ['Finance', 'Housing Finance Company'],
+      ['Finance', null],
+    ])('is not applied to a lender under sector %s, industry %s', (sector, industry) => {
+      const r = evaluateKill(ceiling(), leveraged(sector, industry));
+      expect(r.status).toBe('unknown');
+      expect(r.notApplied).toMatch(/debt is the business/i);
+    });
+
+    it.each(['Holding Company', 'Asset Management Company'])('still fires for %s under sector Finance', (industry) => {
+      expect(evaluateKill(ceiling(), leveraged('Finance', industry)).status).toBe('fired');
+    });
+  });
   it('pledge: fires above the ceiling, unknown when no source supplies it', () => {
     const r = rule({ metric: 'promoter_pledge_pct', operator: '>', threshold: 10, consecutivePeriods: 1, periodUnit: 'quarter' });
     expect(evaluateKill(r, healthy({ promoterPledgePct: 15 })).status).toBe('fired');

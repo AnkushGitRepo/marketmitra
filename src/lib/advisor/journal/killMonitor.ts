@@ -1,4 +1,4 @@
-import { deriveRoce, lenderStatus, unbrokenYears } from '../screen/rules';
+import { deriveRoce, isDebtExempt, lenderStatus, unbrokenYears } from '../screen/rules';
 import type { AnnualYear, ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
@@ -40,7 +40,7 @@ interface Series {
 /** The screen does not judge lenders on these, so neither does the monitor. */
 function lenderExemption(metric: KillMetric, data: ScreenData): Series | null {
   const none: Series = { unit: 'year', values: [] };
-  if (metric === 'debt_to_equity' && DEFAULT_SCREEN_CONFIG.debtToEquityExemptSectors.includes(data.sector ?? '')) {
+  if (metric === 'debt_to_equity' && isDebtExempt(data, DEFAULT_SCREEN_CONFIG)) {
     return { ...none, notApplied: 'Debt/equity is not applied to lenders: debt is the business.' };
   }
   if (metric !== 'roce_pct') return null;
