@@ -99,3 +99,13 @@ describe('sector names that contain a comma (#989)', () => {
     expect(excludes('Oil, Gas & Consumable Fuels', ['Gas & Consumable Fuels', 'Oil'])).toBe(false);
   });
 });
+
+describe('a comma name typed again still covers what its halves did (#989)', () => {
+  it.each([
+    ['Media', 'Media, Entertainment & Publication'],
+    ['Entertainment & Publication', 'Media, Entertainment & Publication'],
+    ['Paper', 'Paper, Forest & Jute Products'],
+  ])('excludes %s under %s', (stored, typed) => {
+    expect(isExcludedSector(stored, parseSectorList(typed))).toBe(true);
+  });
+});

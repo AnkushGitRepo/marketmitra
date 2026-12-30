@@ -100,16 +100,6 @@ const SYNONYMS: readonly (readonly string[])[] = [
   ['Real Estate', 'Realty'],
 ];
 
-const key = (name: string): string => name.trim().toLowerCase();
-
-/** A sector's own name and every name filed inside it, in either list above. */
-function namesInside(sector: string): readonly string[] {
-  const within = [OTHER_NAMES, SAME_SECTOR].flatMap((lists) =>
-    Object.entries(lists).flatMap(([name, names]) => (key(name) === key(sector) ? names : []))
-  );
-  return [sector, ...within];
-}
-
 // Sector names that themselves contain a comma, which a comma-separated list would otherwise cut in two (#989).
 const COMMA_NAMES = [
   'Oil, Gas & Consumable Fuels',
@@ -117,6 +107,18 @@ const COMMA_NAMES = [
   'Paper, Forest & Jute Products',
   'Media, Entertainment & Publication',
 ] as const;
+
+const key = (name: string): string => name.trim().toLowerCase();
+
+/** A sector's own name and every name filed inside it, in either list above. */
+function namesInside(sector: string): readonly string[] {
+  const within = [OTHER_NAMES, SAME_SECTOR].flatMap((lists) =>
+    Object.entries(lists).flatMap(([name, names]) => (key(name) === key(sector) ? names : []))
+  );
+  // The halves of a comma name were excluded on their own while the list was cut at the comma, so they stay covered.
+  const halves = COMMA_NAMES.some((name) => key(name) === key(sector)) ? sector.split(',').map((part) => part.trim()) : [];
+  return [sector, ...within, ...halves];
+}
 
 const COMMA_NAME_PARTS = COMMA_NAMES.map((name) => ({ name, parts: name.split(',').map(key) }));
 
