@@ -2,7 +2,7 @@
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HistoricalStockSipCard } from '@/components/dashboard-charts/HistoricalStockSipCard';
 import type { StockSipPage, StockSipRow } from '@/lib/screener/sipSchema';
 import { ScreenerSipView } from './ScreenerSipView';
@@ -14,6 +14,17 @@ const card = (initialRows: StockSipRow[] | null) =>
   renderToStaticMarkup(createElement(HistoricalStockSipCard, { initialRows, sectors: [] }));
 
 describe('Stock SIP tab', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('does not tell hosted users to run the refresh script (#912)', () => {
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'hosted');
+    const html = view({ rows: [], total: 0 });
+    expect(html).toContain('No stocks match these filters');
+    expect(html).not.toContain('refresh_stock_sips');
+  });
+
   it('says the data is unavailable and offers a retry, with no match count', () => {
     const html = view({ rows: [], total: 0, unavailable: true });
     expect(html).toContain('Stock SIP data is not available right now');
