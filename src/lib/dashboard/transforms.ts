@@ -63,7 +63,7 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
     labelOrder.sort((a, b) => (rank.get(a) ?? canonical.length) - (rank.get(b) ?? canonical.length));
   }
 
-  const header = (p: string): string => `${formatPeriodHeader(p)}${periodSuffix(items.filter((i) => i.period_end === p))}`;
+  const header = (p: string): string => `${formatPeriodHeader(p)}${periodSuffix(items.filter((i) => i.period_end === p), statementKey)}`;
 
   return {
     cols: ['', ...periods.map(header)],
@@ -74,9 +74,12 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
   };
 }
 
-/** Nothing for a date with an annual figure; otherwise what the date's figures cover. */
-function periodSuffix(items: readonly LineItemOut[]): string {
+/** Nothing for a date with an annual figure; otherwise what the date's figures cover. A March cash flow or balance sheet
+ * filed as a fourth quarter is the year's (it runs from April), so it is not marked either (#988). */
+function periodSuffix(items: readonly LineItemOut[], statementKey?: string): string {
   if (items.some((i) => i.period_type === 'annual')) return '';
+  const yearToDate = statementKey === 'cash_flow' || statementKey === 'balance_sheet';
+  if (yearToDate && items.every((i) => i.period_end.slice(5, 7) === '03' && i.period_type === 'quarterly')) return '';
   if (items.every((i) => i.period_type === 'quarterly')) return QUARTER_PERIOD_SUFFIX;
   return items.some((i) => i.period_type === 'irregular') ? IRREGULAR_PERIOD_SUFFIX : '';
 }

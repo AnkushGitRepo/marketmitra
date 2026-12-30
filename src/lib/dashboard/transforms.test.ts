@@ -135,3 +135,17 @@ describe('pivotFinancials with a date that has only part-year filings (#972)', (
     expect(headers(item('Sales', '2025-09-30', 'quarterly'), item('Net Profit', '2025-09-30', 'irregular'))[0]).toMatch(/\(not 12m\)$/);
   });
 });
+
+describe('pivotFinancials year-end columns filed as quarterly (#972)', () => {
+  const item = (period_end: string) => ({ label: 'Free Cash Flow', period_end, value: '10', period_type: 'quarterly' }) as LineItemOut;
+
+  it('keeps a March cash flow or balance sheet as a year end, and marks other months', () => {
+    for (const key of ['cash_flow', 'balance_sheet']) {
+      expect(pivotFinancials([item('2025-09-30'), item('2026-03-31')], key).cols).toEqual(['', expect.stringContaining('(quarter)'), expect.not.stringContaining('(')]);
+    }
+  });
+
+  it('still marks a March quarter of profit and loss', () => {
+    expect(pivotFinancials([item('2026-03-31')], 'profit_and_loss').cols[1]).toContain('(quarter)');
+  });
+});
