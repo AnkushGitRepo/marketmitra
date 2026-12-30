@@ -238,8 +238,8 @@ export function PolicyForm({ initial, hasSaved, replaceUnreadable = false }: Pro
             onChange={(e) => { setSaved(false); setSectors(e.target.value); }}
           />
           <div id="xs-warnings" role="status">
-            {unknownSectors.map((w) => (
-              <p key={w} className={styles.fieldWarning}>
+            {unknownSectors.map((w, i) => (
+              <p key={`${i}-${w}`} className={styles.fieldWarning}>
                 Warning: {w}
               </p>
             ))}
