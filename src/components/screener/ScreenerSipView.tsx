@@ -38,6 +38,7 @@ const MAX_PRICE_PRESETS = [
 ] as const;
 
 const PAGE_SIZE = 50;
+const UNAVAILABLE_PAGE: StockSipPage = { rows: [], total: 0, unavailable: true };
 
 function formatVol(vol: number | null): string {
   if (vol === null || !Number.isFinite(vol)) return '—';
@@ -62,7 +63,7 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
 
   const [data, setData] = useState<StockSipPage>(initialPage);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<number>(0);
 
   const isFirstRender = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
@@ -107,30 +108,29 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
     });
 
     setLoading(true);
-    setError(null);
 
     fetch(`/api/screener/sip?${qs}`, { signal: ctrl.signal })
       .then(async (res) => {
         const json = (await res.json()) as {
           success?: boolean;
           data?: StockSipPage;
-          error?: string;
         };
         if (!res.ok || !json.success || !json.data) {
-          throw new Error(json.error ?? 'Unable to load Stock SIP screener.');
+          throw new Error(`Stock SIP screener: HTTP ${res.status}`);
         }
         setData(json.data);
       })
       .catch((err: unknown) => {
         if ((err as { name?: string })?.name === 'AbortError') return;
-        setError('Unable to load precomputed Stock SIP data right now.');
+        // The previous filter's rows must not stay under the new selection.
+        setData(UNAVAILABLE_PAGE);
       })
       .finally(() => {
         if (abortRef.current === ctrl) setLoading(false);
       });
 
     return () => ctrl.abort();
-  }, [board, sector, tier, maxPrice, searchQuery, applyQualityFloor, sortBy, order, pageIdx]);
+  }, [board, sector, tier, maxPrice, searchQuery, applyQualityFloor, sortBy, order, pageIdx, attempt]);
 
   const handleTenureChange = (next: SipTenure) => {
     setTenure(next);
@@ -313,19 +313,26 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
 
       <div className={styles.resultsBar}>
         <p className={styles.count}>
-          Historical SIP Return Screener ·{' '}
-          <strong>{data.total.toLocaleString('en-IN')}</strong> stocks matching
+          Historical SIP Return Screener
+          {!data.unavailable && (
+            <>
+              {' · '}
+              <strong>{data.total.toLocaleString('en-IN')}</strong> stocks matching
+            </>
+          )}
         </p>
         <span className={styles.baselineTag}>₹5,000/mo whole-share baseline</span>
       </div>
 
-      {error && (
-        <p className={styles.errorBanner} role="alert">
-          {error}
-        </p>
-      )}
-
-      {data.rows.length === 0 ? (
+      {data.unavailable ? (
+        <div className={styles.empty} role="alert" aria-busy={loading}>
+          <h2 className={styles.emptyTitle}>The Stock SIP data is not available right now</h2>
+          <p className={styles.emptyBody}>This does not mean that no stocks match. Try again in a moment.</p>
+          <button type="button" className={styles.resetBtn} onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : data.rows.length === 0 ? (
         <div className={styles.empty}>
           <h2 className={styles.emptyTitle}>No Stock SIP records match right now</h2>
           <p className={styles.emptyBody}>
