@@ -146,11 +146,42 @@ def extract_facts(xml_bytes: bytes, period_end: date, period_type: PeriodType | 
     document has no such context, so the caller can use another source.
     """
     root = etree.fromstring(xml_bytes)
-    wanted = _wanted_context_ids(_contexts(root), period_end, period_type)
-    facts: dict[str, Decimal] = {}
+    return _facts_in(root, _wanted_context_ids(_contexts(root), period_end, period_type))
 
+
+_CASH_FLOW_TAGS = frozenset(tag for tag, (kind, _) in TAXONOMY_TAG_MAP.items() if kind is StatementType.CASH_FLOW)
+
+
+def _span_type(days: int) -> PeriodType:
+    if days in _QUARTER_DAYS:
+        return PeriodType.QUARTERLY
+    return PeriodType.ANNUAL if days in _YEAR_DAYS else PeriodType.IRREGULAR
+
+
+def extract_cumulative_facts(xml_bytes: bytes, period_end: date) -> tuple[dict[str, Decimal], PeriodType | None]:
+    """The facts of the year to date ending on ``period_end``, and what span that is (#985).
+
+    A cash flow runs from the start of the financial year, so it is the longest entity-wide context of up to a year that
+    carries a cash-flow tag. The context itself says what it covers: a quarter, a year, or neither (irregular).
+    ``({}, None)`` when there is none.
+    """
+    root = etree.fromstring(xml_bytes)
+    ending = {
+        key: c
+        for key, c in _contexts(root).items()
+        if c.end == period_end and c.start is not None and c.days <= _YEAR_DAYS[-1]
+    }
+    used = {e.get("contextRef") for e in root.iter(etree.Element) if _local_name(e.tag) in _CASH_FLOW_TAGS}
+    longest = max((c.days for key, c in ending.items() if key in used), default=0)
+    if not longest:
+        return {}, None
+    return _facts_in(root, {key for key, c in ending.items() if c.days == longest}), _span_type(longest)
+
+
+def _facts_in(root: etree._Element, context_ids: set[str]) -> dict[str, Decimal]:
+    facts: dict[str, Decimal] = {}
     for element in root.iter():
-        if element.get("contextRef") not in wanted:
+        if element.get("contextRef") not in context_ids:
             continue
         if element.text is None or not element.text.strip():
             continue
@@ -159,7 +190,6 @@ def extract_facts(xml_bytes: bytes, period_end: date, period_type: PeriodType | 
         except InvalidOperation:
             continue
         facts[_local_name(element.tag)] = value
-
     return facts
 
 

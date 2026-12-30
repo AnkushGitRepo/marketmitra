@@ -53,7 +53,7 @@ from app.db.models import (
 from app.ingestion import filing_discovery, tier1_nse_bse, tier2_yfinance, yahoo_enterprise
 from app.ingestion.orchestrator import TieredResolver, resolve_with_fallback
 from app.ingestion.tier3_screener_scrapling import scraper as tier3
-from app.schemas import DocumentType, SourceTier, StatementType
+from app.schemas import DocumentType, PeriodType, SourceTier, StatementType
 
 logger = logging.getLogger("fundamentals.service")
 _settings = get_settings()
@@ -452,7 +452,10 @@ async def _get_financial_statement_base(
         .order_by(FinancialLineItemORM.period_end.desc())
     )
     existing = list((await session.execute(stmt)).scalars())
-    if existing and not _is_stale(existing[0].fetched_at, _settings.financials_cache_ttl_hours):
+    # The last read of any row, not of the newest period: a filed interim row that no refresh rewrites would
+    # otherwise force one on every request (#985). Yahoo's rows are refreshed on their own.
+    fetched = [i.fetched_at for i in existing if not _is_yahoo_cash_or_debt(i)]
+    if fetched and not _is_stale(max(fetched), _settings.financials_cache_ttl_hours):
         return existing
 
     if not company.nse_symbol:
@@ -484,14 +487,19 @@ async def _get_financial_statement_base(
     tier1_items = (
         await filing_discovery.extract_tier1_line_items(filing, statement_type) if filing else []
     )
-    if len(tier1_items) >= _MIN_USEFUL_TIER1_ITEMS:
-        await _upsert_financial_items(
-            session, company, statement_type, tier1_items, SourceTier.TIER1_NSE_BSE
-        )
-    else:
+    filed = len(tier1_items) >= _MIN_USEFUL_TIER1_ITEMS
+    # An interim cash flow is one part-year column, so Screener is still read for the years (#985).
+    part_year_cash = statement_type is StatementType.CASH_FLOW and all(
+        item["period_type"] is not PeriodType.ANNUAL for item in tier1_items
+    )
+    if not filed or part_year_cash:
         scraped = await tier3.fetch_financial_statement(company.nse_symbol, statement_type)
         await _upsert_financial_items(
             session, company, statement_type, scraped, SourceTier.TIER3_SCREENER
+        )
+    if filed:
+        await _upsert_financial_items(
+            session, company, statement_type, tier1_items, SourceTier.TIER1_NSE_BSE
         )
     await session.commit()
     return await _read_statement(session, company, statement_type)

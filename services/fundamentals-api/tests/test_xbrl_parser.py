@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from app.ingestion.xbrl_parser import extract_facts, map_facts_to_line_items
+from app.ingestion.xbrl_parser import (
+    extract_cumulative_facts,
+    extract_facts,
+    map_facts_to_line_items,
+)
 from app.schemas import PeriodType, StatementType
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "sample_xbrl_result.xml"
@@ -129,3 +133,46 @@ def test_a_full_year_is_twelve_months_not_the_last_quarter():
     ).encode()
 
     assert extract_facts(xml, date(2026, 3, 31), PeriodType.ANNUAL) == {"OtherIncome": Decimal(400)}
+
+
+# --- an interim cash flow runs from the start of the financial year (#985) ---
+
+_CFO = "CashFlowsFromUsedInOperatingActivities"
+
+
+@pytest.mark.parametrize(
+    ("start", "period_type"),
+    [
+        ("2026-07-01", PeriodType.QUARTERLY),  # a first quarter's year to date is the quarter
+        ("2026-04-01", PeriodType.IRREGULAR),  # six months
+        ("2026-01-01", PeriodType.IRREGULAR),  # nine months
+        ("2025-10-01", PeriodType.ANNUAL),
+    ],
+)
+def test_cumulative_facts_are_labelled_by_the_span_of_their_context(start, period_type):
+    xml = (
+        '<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance">'
+        f'{_context("C", _duration(start, "2026-09-30"))}<{_CFO} contextRef="C">70</{_CFO}></xbrli:xbrl>'
+    ).encode()
+
+    assert extract_cumulative_facts(xml, date(2026, 9, 30)) == ({_CFO: Decimal(70)}, period_type)
+
+
+def test_cumulative_facts_take_the_year_to_date_over_the_quarter_and_ignore_breakdowns():
+    xml = _document(
+        (_CFO, "Quarter", 30), (_CFO, "YearToDate", 70), (_CFO, "SegmentQuarter", 5), (_CFO, "PriorQuarter", 9)
+    )
+
+    assert extract_cumulative_facts(xml, date(2026, 9, 30)) == ({_CFO: Decimal(70)}, PeriodType.IRREGULAR)
+
+
+def test_a_longer_context_without_cash_flow_figures_does_not_decide_the_span():
+    xml = _document((_CFO, "Quarter", 30), ("RevenueFromOperations", "YearToDate", 190))
+
+    assert extract_cumulative_facts(xml, date(2026, 9, 30)) == ({_CFO: Decimal(30)}, PeriodType.QUARTERLY)
+
+
+def test_no_cumulative_facts_without_a_cash_flow_context_ending_on_the_date():
+    xml = _document(("RevenueFromOperations", "YearToDate", 190))
+
+    assert extract_cumulative_facts(xml, date(2026, 9, 30)) == ({}, None)
