@@ -5,7 +5,7 @@ import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { parseCsvText, parseXlsxBuffer } from '@/lib/portfolio-import/extractStructured';
 import { extractFromDocx, extractFromImage, extractFromPdf } from '@/lib/portfolio-import/extractUnstructured';
 import { buildProposedChanges } from '@/lib/portfolio-import/diff';
-import type { ExtractedHolding } from '@/lib/portfolio-import/types';
+import { MAX_IMPORT_ROWS, type ExtractedHolding } from '@/lib/portfolio-import/types';
 
 // ADR 0022, part C — file-based portfolio import, extract step. Writes
 // nothing: returns a proposed diff for the user to review and (separately,
@@ -87,6 +87,10 @@ async function handlePOST(request: Request) {
       { error: 'no_holdings_found', message: "Couldn't find any recognizable holdings in that file." },
       { status: 422 }
     );
+  }
+
+  if (holdings.length > MAX_IMPORT_ROWS) {
+    return unreadable(`That file has ${holdings.length} holdings and one import takes up to ${MAX_IMPORT_ROWS}. Split it into smaller files.`);
   }
 
   const changes = await buildProposedChanges(userId, holdings, startedAt);
