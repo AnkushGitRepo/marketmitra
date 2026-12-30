@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import { formatInr } from '@/lib/dashboard/format';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
@@ -23,7 +24,7 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
   const [drafts, setDrafts] = useState<readonly LegDraft[]>([]);
   const nextId = drafts.reduce((m, d) => Math.max(m, d.id + 1), 1);
 
-  const sectors = [...new Set([...holdings.map((h) => h.sector).filter((s): s is string => !!s), OTHER_SECTOR])];
+  const sectors = [...new Set([...holdings.map((h) => h.sector).filter((s): s is string => !!s).map(canonicalSector), OTHER_SECTOR])];
   const legs = drafts.map(draftToLeg).filter((l): l is WhatIfLeg => l !== null);
   const result = legs.length > 0 ? simulateWhatIf(holdings, cash, legs) : null;
 
@@ -52,7 +53,7 @@ export function RebalanceSandbox({ holdings, cash, scenarios }: RebalanceSandbox
                   <input className={styles.input} list={isFund ? undefined : 'whatif-symbols'} value={d.symbol} onChange={(e) => update(d.id, { symbol: e.target.value })} aria-label={isFund ? 'Fund name' : 'Symbol'} placeholder={isFund ? 'Fund name' : 'Symbol'} />
                   <input className={styles.input} inputMode="decimal" value={d.value} onChange={(e) => update(d.id, { value: e.target.value })} aria-label={d.kind === 'add' ? 'Amount in rupees' : 'Number of shares'} placeholder={d.kind === 'add' ? 'Amount (₹)' : 'Shares'} />
                   {d.kind === 'add' && !isFund && !held && d.symbol.trim() ? (
-                    <select className={styles.input} value={d.sector} onChange={(e) => update(d.id, { sector: e.target.value })} aria-label="Sector of the new position">
+                    <select className={styles.input} value={d.sector && canonicalSector(d.sector)} onChange={(e) => update(d.id, { sector: e.target.value })} aria-label="Sector of the new position">
                       <option value="">Sector…</option>
                       {sectors.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>

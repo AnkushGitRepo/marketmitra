@@ -1,3 +1,4 @@
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 
 export type StressScenario =
@@ -19,7 +20,7 @@ export function stressTest(holdings: readonly HoldingLike[], scenario: StressSce
   const priced = holdings.filter((h) => h.ltp !== null);
   const value = (h: HoldingLike) => h.quantity * (h.ltp ?? 0);
   const totalValue = priced.reduce((sum, h) => sum + value(h), 0);
-  const hit = priced.filter((h) => scenario.kind === 'market' || (h.sector !== null && same(h.sector, scenario.sector)));
+  const hit = priced.filter((h) => scenario.kind === 'market' || (h.sector !== null && same(canonicalSector(h.sector), canonicalSector(scenario.sector))));
   const lossINR = hit.reduce((sum, h) => sum + value(h), 0) * (scenario.fallPct / 100);
   const lossPct = totalValue > 0 ? (lossINR / totalValue) * 100 : 0;
   return { totalValue, lossINR, lossPct, tolerancePct, withinTolerance: lossPct <= tolerancePct + 1e-9 };

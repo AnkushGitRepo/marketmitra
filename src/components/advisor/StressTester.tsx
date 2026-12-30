@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import { stressTest } from '@/lib/advisor/diagnostics/stress';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import styles from './advisor.module.css';
@@ -17,7 +18,7 @@ const WHOLE_MARKET = '';
 export function StressTester({ holdings, tolerancePct }: Props) {
   const [fall, setFall] = useState<number>(15);
   const [sector, setSector] = useState(WHOLE_MARKET);
-  const sectors = useMemo(() => [...new Set(holdings.map((h) => h.sector).filter((s): s is string => s !== null))].sort(), [holdings]);
+  const sectors = useMemo(() => [...new Set(holdings.map((h) => h.sector).filter((s): s is string => s !== null).map(canonicalSector))].sort(), [holdings]);
   const result = useMemo(
     () => stressTest(holdings, sector === WHOLE_MARKET ? { kind: 'market', fallPct: fall } : { kind: 'sector', sector, fallPct: fall }, tolerancePct),
     [holdings, fall, sector, tolerancePct],

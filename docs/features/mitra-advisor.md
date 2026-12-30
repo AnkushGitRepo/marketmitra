@@ -201,7 +201,7 @@ Known gap: the tranche counter and current sleeve values are never stored. They 
 | --- | --- | --- | --- |
 | Your exclusions | ticker or sector on the exclusion list | yes, when listed | `fit.ts:42, 53-60` |
 | Single-stock limit | stock weight after the amount above the limit | above `maxStockPct` | `fit.ts:44-45, 62-67` |
-| Sector limit | sector weight after the amount above the limit | above `maxSectorPct`; `unknown` if the sector is unknown | `fit.ts:46-49, 68-76` |
+| Sector limit | sector weight after the amount above the limit, equivalent sector names counted together (#964) | above `maxSectorPct`; `unknown` if the sector is unknown | `fit.ts:46-49, 68-76` |
 | Overlap | count of other holdings in the same sector | never (status is always `pass`) | `fit.ts:78-88` |
 
 The limits come from `effectiveRules`, which merges the chosen preset with the saved policy (`src/lib/advisor/diagnostics/profiles.ts:69`; preset values not read in this pass). Holdings come from the enriched holdings of the user (`src/app/api/advisor/fit/route.ts:29-35`).

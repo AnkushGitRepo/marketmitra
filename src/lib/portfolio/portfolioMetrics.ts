@@ -1,5 +1,7 @@
 /** Pure portfolio maths for the Portfolio page: no clock, network or storage, so it tests without mocks. */
 
+import { canonicalSector } from '@/lib/funds/sectorNames';
+
 export interface HoldingLike {
   readonly symbol: string;
   readonly name: string;
@@ -54,6 +56,7 @@ const CONCENTRATION_MEDIUM_PCT = 35;
 const SECTOR_HIGH_PCT = 40;
 const SECTOR_MEDIUM_PCT = 30;
 
+const sectorOf = (h: HoldingLike): string => (h.sector === null ? OTHER_SECTOR : canonicalSector(h.sector));
 const valueOf = (h: HoldingLike): number | null => (h.ltp === null ? null : h.quantity * h.ltp);
 const cost = (h: HoldingLike): number => h.quantity * h.avgPrice;
 const pl = (h: HoldingLike): number | null => {
@@ -88,7 +91,7 @@ export function sectorWeights(holdings: readonly HoldingLike[], maxSlices = 6): 
 
   const bySector = new Map<string, number>();
   for (const h of pricedHoldings) {
-    const name = h.sector ?? OTHER_SECTOR;
+    const name = sectorOf(h);
     bySector.set(name, (bySector.get(name) ?? 0) + (valueOf(h) ?? 0));
   }
   const sorted = [...bySector.entries()]
@@ -186,7 +189,7 @@ export function buildRiskCards(holdings: readonly HoldingLike[], options: { read
   const concentrationSeverity = severityFor(top3Pct, CONCENTRATION_HIGH_PCT, CONCENTRATION_MEDIUM_PCT);
   const sectors = sectorWeights(holdings, Number.POSITIVE_INFINITY);
   const topSector = sectors[0];
-  const tickersInTopSector = pricedHoldings.filter((h) => (h.sector ?? OTHER_SECTOR) === topSector.name).length;
+  const tickersInTopSector = pricedHoldings.filter((h) => sectorOf(h) === topSector.name).length;
 
   const { gainers, losers } = returnRanking(holdings);
 
