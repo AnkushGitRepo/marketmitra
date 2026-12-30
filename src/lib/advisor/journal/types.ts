@@ -16,9 +16,18 @@ export interface StoredKill {
   source: 'memo' | 'standing';
 }
 
-/** One period's reading (null = unavailable). The strings mark a year where debt/equity
- * has no meaningful ratio because net worth is not positive. */
-export type KillObservation = number | 'negative net worth' | 'zero net worth' | null;
+/** One period's reading (null = unavailable). The strings mark a period with no meaningful
+ * number whose meaning is still known: debt/equity without positive net worth, ROCE without
+ * capital employed, and net profit growth from a loss or break-even. */
+export type KillObservation =
+  | number
+  | 'negative net worth'
+  | 'zero net worth'
+  | 'operating loss with no capital employed'
+  | 'loss widened'
+  | 'loss after break-even'
+  | 'turned to profit'
+  | null;
 
 export interface KillFiring {
   key: string;
