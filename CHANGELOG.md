@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Loading news for your holdings no longer fails when old headlines are being cleared at the same moment, and a database connection that stalls is retried instead of holding the page for a minute and then failing. (#896)
 - A production build run on your own machine no longer adds its checks to the public status history when it shares the live site's database. A self-hosted install still records its own. (#895)
 - Negative net worth is now handled in three more places: the sector report and Mitra's screen results no longer show a debt-to-equity figure for such a company and say why, and the portfolio report lists it as a critical risk that lowers the health score. (#914)
 - Mitra Advisor ROCE and net profit growth kill criteria can now fire in clear worst cases, such as a widening loss or an operating loss with no capital employed, instead of reading as unknown. (#900)

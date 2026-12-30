@@ -94,12 +94,10 @@ def _is_stale(newest: datetime | None, ttl_minutes: int, now: datetime | None = 
 
 # --- persistence ---------------------------------------------------------
 
-async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -> None:
-    """Upsert items (dedup on url) and attach `symbols` to each. Broad items
-    pass their own matched symbols; per-symbol fetches pass [that symbol]."""
-    for item in items:
-        row = {k: v for k, v in item.items() if not k.startswith("_")}
-        tags = item.get("_symbols", symbols)
+async def _upsert_item(session: AsyncSession, row: dict) -> int:
+    """The id of the stored item for `row["url"]`, inserting it if needed. The row stays locked until the
+    commit, so a concurrent prune cannot delete it before the symbols are linked (#896)."""
+    while True:
         result = await session.execute(
             insert(NewsItemORM)
             .values(**row)
@@ -107,17 +105,36 @@ async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -
             .returning(NewsItemORM.id)
         )
         item_id = result.scalar_one_or_none()
-        if item_id is None:  # already stored — get its id to (re)link symbols
+        if item_id is None:  # already stored — lock it (FOR KEY SHARE) to (re)link symbols
             item_id = await session.scalar(
-                select(NewsItemORM.id).where(NewsItemORM.url == row["url"])
+                select(NewsItemORM.id)
+                .where(NewsItemORM.url == row["url"])
+                .with_for_update(read=True, key_share=True)
             )
-        for sym in tags:
-            await session.execute(
-                insert(NewsItemSymbolORM)
-                .values(news_item_id=item_id, symbol=sym)
-                .on_conflict_do_nothing(index_elements=["news_item_id", "symbol"])
-            )
-    await session.commit()
+        if item_id is not None:  # None: pruned between the two statements, so insert it again
+            return item_id
+
+
+async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -> None:
+    """Upsert items (dedup on url) and attach `symbols` to each. Broad items
+    pass their own matched symbols; per-symbol fetches pass [that symbol].
+    Each item is its own transaction, so only one row is ever locked and a
+    concurrent prune cannot deadlock with it. All of them run on one held
+    connection: under NullPool a commit would otherwise close it, and every
+    item would connect again."""
+    await session.commit()  # give back the caller's connection while we hold our own
+    async with session.bind.connect() as connection, AsyncSession(bind=connection) as writer:
+        for item in items:
+            row = {k: v for k, v in item.items() if not k.startswith("_")}
+            tags = item.get("_symbols", symbols)
+            item_id = await _upsert_item(writer, row)
+            for sym in tags:
+                await writer.execute(
+                    insert(NewsItemSymbolORM)
+                    .values(news_item_id=item_id, symbol=sym)
+                    .on_conflict_do_nothing(index_elements=["news_item_id", "symbol"])
+                )
+            await writer.commit()
 
 
 async def _prune(session: AsyncSession) -> None:

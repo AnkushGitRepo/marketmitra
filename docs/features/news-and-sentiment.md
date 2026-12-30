@@ -42,7 +42,7 @@ Status of the parts covered here:
 Goals (as implemented):
 
 - A free, public feed with no article bodies and no scraping. Only title, plain-text summary, link and publish time are stored (`news.py`, `_clean_summary`, `entry_to_item`).
-- One row per URL. Dedup is on `url` (`news_items` unique key; `_store` uses `on_conflict_do_nothing`).
+- One row per URL. Dedup is on `url` (`news_items` unique key; `_store` uses `on_conflict_do_nothing`, and locks an already stored row until it has linked the symbols, so a concurrent prune cannot remove it in between, #896).
 - Tone is labelled as headline tone everywhere: the badge tooltip (`feed.ts`, `TONE_VIEW`), the MCP tool description (`mcp/tools.ts:146`) and the OpenAPI description.
 - Regulator notices are stored for retrieval but are not headlines, so the public feed and MCP `get_news` leave them out by default (`news_service.py`, `include_regulatory`).
 - Gemini tone is optional and never required. Any failure keeps the VADER tone (`news_decision.py`, `apply_tones`).
@@ -371,6 +371,8 @@ Names only. Values are never documented here. Service settings are named as the 
 | Tone re-read fails | A specific message for `rate_limited`, `invalid_key` or `unavailable`; a generic message otherwise. | `NewsFeedClient.tsx`, `RESCORE_ERRORS`. |
 | Pulse has no headlines | 503 "No headlines are available right now." | The card shows the error. |
 | Pulse brief is old | Shown with its age; marked expired after six hours. | `briefAge.ts`. The stored brief is not regenerated on read. |
+| A database connect stalls | The read takes about 10 s longer, then carries on. | `app/db/session.py`, `connect_with_retry` (every route of the data service, #896). A second stall fails the request. |
+| The database drops a connection mid-query | That one read fails with a 500; the next one works. | Seen once (26 December 2026, "server conn crashed?"). Not retried. |
 | Feed has rows older than retention | Old rows stay visible until a refresh that fetches something prunes them. | No age filter in `get_news` (`news_service.py`, `get_news`). |
 | Corpus keeps regulator notices for 45 days, not 180 | Mitra's `search_context` stops finding RBI, TRAI and SEBI notices after 45 days, though Postgres keeps them for 180. | `indexer.ts:133-136` deletes every `docType: 'news'` chunk older than 45 days (default at `indexer.ts:220`). `newsMeta` (`indexer.ts:109`) uses that type for regulator items too, because `fetchRecentNews` sends `includeRegulatory: true` (`indexer.ts:125`). |
 | Corpus chunks outlive their source rows | A story the feed has dropped after 30 days can still be retrieved until its chunk passes 45 days. | Two retention clocks: `NEWS_RETENTION_DAYS` (30) in Postgres and the indexer's 45 days in Mongo. Not reconciled in code. |
