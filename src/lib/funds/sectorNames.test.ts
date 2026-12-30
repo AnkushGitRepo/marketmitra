@@ -9,7 +9,7 @@ import { portfolioBlocks } from '@/lib/research/portfolioBlocks';
 import { scenarioBlocks } from '@/lib/research/portfolio/blocks';
 import { sectorShares } from '@/lib/research/portfolio/analysis';
 
-import { canonicalSector, isExcludedSector, parseSectorList } from './sectorNames';
+import { canonicalSector, isExcludedSector, parseSectorList, unrecognisedSectors } from './sectorNames';
 
 const h = (symbol: string, sector: string | null): HoldingLike => ({ symbol, name: symbol, quantity: 1, avgPrice: 100, ltp: 100, sector, dayChange: 0 });
 /** One financial book under three stored names, a quarter each, and one software holding. */
@@ -107,5 +107,32 @@ describe('a comma name typed again still covers what its halves did (#989)', () 
     ['Paper', 'Paper, Forest & Jute Products'],
   ])('excludes %s under %s', (stored, typed) => {
     expect(isExcludedSector(stored, parseSectorList(typed))).toBe(true);
+  });
+});
+
+describe('unrecognisedSectors (#987)', () => {
+  it('names the entries that are no sector we know, as typed', () => {
+    expect(unrecognisedSectors(['Financials', 'Banks', 'Health Care', 'healthcare'])).toEqual(['Financials', 'Health Care']);
+  });
+
+  it.each([
+    'Technology',
+    'Financial Services',
+    'Communication Services',
+    'Telecommunication',
+    'Telecom - Services',
+    'Services',
+    'Diversified',
+    'Media',
+    'it - software',
+    'Fast Moving Consumer Goods',
+    'Oil, Gas & Consumable Fuels',
+    'Cement & Cement Products',
+  ])('knows %s', (name) => {
+    expect(unrecognisedSectors([name])).toEqual([]);
+  });
+
+  it('does not warn about the halves of a comma name saved before #989', () => {
+    expect(unrecognisedSectors(['Oil', 'Gas & Consumable Fuels', 'Gas & Consumable Fuels'])).toEqual(['Gas & Consumable Fuels']);
   });
 });

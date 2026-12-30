@@ -47,3 +47,18 @@ describe('/api/advisor/policy when the saved policy cannot be read', () => {
     expect((await put()).status).toBe(200);
   });
 });
+
+describe('/api/advisor/policy excluded sector warnings (#987)', () => {
+  it('saves an unrecognised name and says it may exclude nothing', async () => {
+    m.findOne.mockResolvedValue(null);
+    const res = await PUT(
+      new Request('http://localhost/api/advisor/policy', {
+        method: 'PUT',
+        body: JSON.stringify({ ...DEFAULT_POLICY, excludedSectors: ['Financials', 'Banks'] }),
+      })
+    );
+    const { data } = await res.json();
+    expect(data.policy.excludedSectors).toEqual(['Financials', 'Banks']);
+    expect(data.warnings).toEqual([expect.stringContaining('“Financials”')]);
+  });
+});

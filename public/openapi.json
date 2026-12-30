@@ -4942,7 +4942,7 @@
           "Advisor"
         ],
         "summary": "Save the Investment Policy",
-        "description": "Validates (allocation sums to 100, index weights sum to 100, position limits can fill the satellite sleeve) and saves. Returns 404 unless ADVISOR_MODE=enabled and the caller is a local user or a hosted admin (ADMIN_USER_IDS, ADR 0070).",
+        "description": "Validates (allocation sums to 100, index weights sum to 100, position limits can fill the satellite sleeve) and saves. `data.warnings` lists each excluded sector name the app does not recognise; the policy is still saved. Returns 404 unless ADVISOR_MODE=enabled and the caller is a local user or a hosted admin (ADMIN_USER_IDS, ADR 0070).",
         "security": [
           {
             "cookieAuth": []
