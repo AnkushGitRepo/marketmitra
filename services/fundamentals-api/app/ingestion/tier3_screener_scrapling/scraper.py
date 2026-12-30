@@ -42,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -53,7 +54,8 @@ from app.schemas import PeriodType, StatementType
 logger = logging.getLogger("fundamentals.tier3_screener")
 
 _BASE_URL = "https://www.screener.in/company/{symbol}/consolidated/"
-# For a company with no consolidated results, the consolidated page lacks some sections (#934).
+# For a company with no consolidated results, the consolidated page has blank ratios, no #peers section, and its standalone
+# figures in columns marked "(S)" (#934, #940).
 _STANDALONE_URL = "https://www.screener.in/company/{symbol}/"
 _MAX_RETRIES = 3
 _RETRY_BACKOFF_SECONDS = 2.0
@@ -103,6 +105,39 @@ async def _fetch_with_retry(symbol: str, url_template: str = _BASE_URL) -> Selec
 
     logger.error("screener.in fetch for %s failed after %d attempts: %s", symbol, _MAX_RETRIES, last_error)
     return None
+
+
+# The sections whose column headings carry "(S)"; shareholding and peers have no such mark.
+_DATED_SECTION_IDS = ("quarters", *_STATEMENT_SECTION_IDS.values())
+_STANDALONE_MARK = "(S)"
+
+
+def _is_standalone_only(page) -> bool:
+    """True when every dated column on the consolidated page is marked standalone. A page with even one consolidated
+    column is a company that does publish consolidated results, and is read as it is."""
+    labels = [
+        label
+        for section_id in _DATED_SECTION_IDS
+        # The first table only: "Compounded Sales Growth" and the like follow it, with unmarked headings.
+        for table in page.css(f"#{section_id} table")[:1]
+        for cell in table.css("th")
+        if (label := cell.get_all_text().strip()) and label.upper() != "TTM"
+    ]
+    return bool(labels) and all(_STANDALONE_MARK in label for label in labels)
+
+
+async def _fetch_company_page(
+    symbol: str, before_standalone: Callable[[], Awaitable[None]] | None = None
+) -> Selector | None:
+    """The page a company's figures are read from: consolidated, or the standalone page for a company that publishes
+    only standalone results. All figures come from the one page, so the two are never mixed. None if the page needed
+    could not be fetched; ``before_standalone`` lets a bulk caller pace the second request."""
+    page = await _fetch_with_retry(symbol)
+    if page is None or not _is_standalone_only(page):
+        return page
+    if before_standalone is not None:
+        await before_standalone()
+    return await _fetch_with_retry(symbol, _STANDALONE_URL)
 
 
 # financial_line_items.label is varchar(128).
@@ -319,8 +354,10 @@ def _compute_growth(pnl_items: list[dict]) -> tuple[Decimal | None, Decimal | No
     return sales, profit
 
 
-async def fetch_screener_snapshot(symbol: str) -> dict | None:
-    """One page fetch → every field the Screener bulk-ingestion job needs
+async def fetch_screener_snapshot(
+    symbol: str, before_standalone: Callable[[], Awaitable[None]] | None = None
+) -> dict | None:
+    """One page (two requests for a standalone-only company) → every field the Screener bulk-ingestion job needs
     (ADR 0025), reusing _parse_ratios/_parse_financial_statement on the
     SAME page object — deliberately not the per-field-separate-fetch
     pattern fetch_ratios/fetch_financial_statement use individually today
@@ -329,7 +366,7 @@ async def fetch_screener_snapshot(symbol: str) -> dict | None:
     page fetch itself failed; a dict with some fields None (and
     fetch_status="partial") if the page loaded but a section didn't parse.
     """
-    page = await _fetch_with_retry(symbol)
+    page = await _fetch_company_page(symbol, before_standalone)
     if page is None:
         return None
 
@@ -540,7 +577,7 @@ def _parse_annual_reports(page) -> list[dict]:
 
 
 async def fetch_ratios(symbol: str) -> list[dict]:
-    page = await _fetch_with_retry(symbol)
+    page = await _fetch_company_page(symbol)
     if page is None:
         return []
     ratios = _parse_ratios(page)
@@ -550,7 +587,7 @@ async def fetch_ratios(symbol: str) -> list[dict]:
 
 
 async def fetch_financial_statement(symbol: str, statement_type: StatementType) -> list[dict]:
-    page = await _fetch_with_retry(symbol)
+    page = await _fetch_company_page(symbol)
     if page is None:
         return []
     line_items = _parse_financial_statement(page, statement_type)
@@ -585,9 +622,9 @@ async def fetch_about(symbol: str) -> str | None:
 
 
 async def fetch_peers(symbol: str) -> list[dict]:
-    """Fetches the peer-comparison table, which comes with the company page. A company with no consolidated results has no
-    #peers section on its consolidated page, so the standalone page is read instead (#934)."""
-    page = await _fetch_with_retry(symbol)
+    """Fetches the peer-comparison table, which comes with the company page. If the page chosen has no #peers section, the
+    standalone page is read instead (#934)."""
+    page = await _fetch_company_page(symbol)
     if page is not None and not page.css("#peers"):
         page = await _fetch_with_retry(symbol, _STANDALONE_URL)
     if page is None:
@@ -703,7 +740,7 @@ async def fetch_announcements(symbol: str) -> list[dict]:
 
 
 async def fetch_insights(symbol: str) -> list[dict]:
-    page = await _fetch_with_retry(symbol)
+    page = await _fetch_company_page(symbol)
     if page is None:
         return []
     return _parse_insights(page)
