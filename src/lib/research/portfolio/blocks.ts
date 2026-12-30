@@ -222,7 +222,7 @@ export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
         { key: 'pb', label: 'P/B', format: 'multiple' },
         { key: 'roce', label: 'ROCE', format: 'percent', best: 'high' },
         { key: 'roe', label: 'ROE', format: 'percent', best: 'high' },
-        { key: 'debt', label: 'Debt / equity', format: 'number', best: 'low' },
+        { key: 'debt', label: 'Debt / equity', format: 'number', best: 'low_or_zero' },
         { key: 'sales', label: 'Sales 3y CAGR', format: 'percent' },
         { key: 'profit', label: 'Profit 3y CAGR', format: 'percent' },
       ],
