@@ -35,6 +35,34 @@ describe('sectorsForTheme', () => {
   });
 });
 
+describe('sectorExposure with stored industry names (#954)', () => {
+  const weightOf = (theme: string, stored: string) => sectorExposure([holding('X', stored, 100)], sectorsForTheme(theme))?.pct;
+
+  it.each([
+    ['Financial services', ['Banks', 'Finance', 'Insurance', 'Capital Markets', 'Financial Technology (Fintech)']],
+    ['Healthcare', ['Pharmaceuticals & Biotechnology', 'Healthcare Services', 'Healthcare Equipment & Supplies']],
+    ['Technology', ['Information Technology', 'IT - Software', 'IT - Services', 'IT - Hardware']],
+    ['Energy and resources', ['Oil, Gas & Consumable Fuels', 'Petroleum Products', 'Oil', 'Gas', 'Consumable Fuels', 'Chemicals', 'Chemicals & Petrochemicals', 'Fertilizers & Agrochemicals', 'Cement & Cement Products', 'Other Construction Materials', 'Ferrous Metals', 'Non - Ferrous Metals', 'Minerals & Mining', 'Metals & Minerals Trading', 'Diversified Metals', 'Paper, Forest & Jute Products', 'Construction Materials', 'Metals & Mining', 'Forest Materials']],
+    ['Consumption', ['Fast Moving Consumer Goods', 'Agricultural Food & other Products', 'Food Products', 'Beverages', 'Personal Products', 'Household Products', 'Cigarettes & Tobacco Products', 'Diversified FMCG', 'Automobile and Auto Components', 'Automobiles', 'Auto Components', 'Consumer Durables', 'Textiles', 'Textiles & Apparels', 'Consumer Services', 'Leisure Services', 'Retailing', 'Other Consumer Services']],
+    ['Infrastructure', ['Capital Goods', 'Industrial Products', 'Industrial Manufacturing', 'Electrical Equipment', 'Aerospace & Defense', 'Agricultural, Commercial & Construction Vehicles', 'Construction', 'Power', 'Other Utilities']],
+    ['Defence', ['Capital Goods', 'Aerospace & Defense', 'Construction']],
+    ['Housing', ['Realty']],
+  ])('counts %s holdings stored under an industry name', (theme, names) => {
+    expect(names.filter((name) => weightOf(theme, name) !== 100)).toEqual([]);
+  });
+
+  it.each([
+    ['Consumption', 'Realty'],
+    ['Consumption', 'Media, Entertainment & Publication'],
+    ['Energy and resources', 'Power'],
+    ['Infrastructure', 'Services'],
+    ['Defence', 'Power'],
+    ['Financial services', 'Diversified'],
+  ])('%s leaves out %s', (theme, stored) => {
+    expect(weightOf(theme, stored)).toBe(0);
+  });
+});
+
 describe('sectorExposure', () => {
   it('sums the weight of the named sectors and lists the holdings, biggest first', () => {
     expect(sectorExposure(bankBook, ['Financial Services'])).toEqual({ pct: 47.5, symbols: ['ICICIBANK', 'PNB'], unpriced: 0, unclassified: 0 });
