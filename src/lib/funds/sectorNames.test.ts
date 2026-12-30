@@ -9,7 +9,7 @@ import { portfolioBlocks } from '@/lib/research/portfolioBlocks';
 import { scenarioBlocks } from '@/lib/research/portfolio/blocks';
 import { sectorShares } from '@/lib/research/portfolio/analysis';
 
-import { canonicalSector } from './sectorNames';
+import { canonicalSector, isExcludedSector, parseSectorList } from './sectorNames';
 
 const h = (symbol: string, sector: string | null): HoldingLike => ({ symbol, name: symbol, quantity: 1, avgPrice: 100, ltp: 100, sector, dayChange: 0 });
 /** One financial book under three stored names, a quarter each, and one software holding. */
@@ -65,5 +65,47 @@ describe('concentration counts one sector once (#964)', () => {
     const sectorCheck = fit.checks.find((c) => c.id === 'sector-limit');
     expect(sectorCheck).toMatchObject({ status: 'fail', chip: 'Financial Services 80.0%' });
     expect(fit.checks.find((c) => c.id === 'overlap')?.chip).toBe('3 in sector');
+  });
+});
+
+describe('sector names that contain a comma (#989)', () => {
+  const excludes = (stored: string, excluded: readonly string[]) => isExcludedSector(stored, excluded);
+
+  it.each([
+    ['Oil, Gas & Consumable Fuels', 'Oil, Gas & Consumable Fuels'],
+    ['oil, gas & consumable fuels, Realty', 'Oil, Gas & Consumable Fuels|Realty'],
+    ['Banks, Agricultural, Commercial & Construction Vehicles', 'Banks|Agricultural, Commercial & Construction Vehicles'],
+    ['Paper,Forest & Jute Products', 'Paper, Forest & Jute Products'],
+    ['Media, Entertainment & Publication', 'Media, Entertainment & Publication'],
+    ['Oil, Gas, Consumable Fuels', 'Oil|Gas|Consumable Fuels'],
+    [' Banks ,, Insurance, ', 'Banks|Insurance'],
+  ])('reads %j as %s', (text, expected) => {
+    expect(parseSectorList(text)).toEqual(expected.split('|'));
+  });
+
+  // A policy saved before the fix holds the two halves; it must exclude the whole name and everything it did before.
+  it.each(['Oil, Gas & Consumable Fuels', 'Energy', 'Petroleum Products', 'Oil', 'Gas & Consumable Fuels'])(
+    'excludes %s for a policy saved with the name split in two',
+    (stored) => {
+      expect(excludes(stored, ['Oil', 'Gas & Consumable Fuels'])).toBe(true);
+    }
+  );
+
+  it('does the same for other split names, without widening to unrelated ones', () => {
+    const saved = ['Paper', 'Forest & Jute Products'];
+    expect(excludes('Paper, Forest & Jute Products', saved)).toBe(true);
+    expect(excludes('Paper', saved)).toBe(true);
+    expect(excludes('Chemicals', saved)).toBe(false);
+    expect(excludes('Oil, Gas & Consumable Fuels', ['Gas & Consumable Fuels', 'Oil'])).toBe(false);
+  });
+});
+
+describe('a comma name typed again still covers what its halves did (#989)', () => {
+  it.each([
+    ['Media', 'Media, Entertainment & Publication'],
+    ['Entertainment & Publication', 'Media, Entertainment & Publication'],
+    ['Paper', 'Paper, Forest & Jute Products'],
+  ])('excludes %s under %s', (stored, typed) => {
+    expect(isExcludedSector(stored, parseSectorList(typed))).toBe(true);
   });
 });
