@@ -73,6 +73,112 @@ describe('evaluateKill', () => {
       expect(evaluateKill(ceiling(), d).status).toBe('unknown');
     });
   });
+  describe('ROCE with no capital employed (#900)', () => {
+    const floor = (over: Partial<KillRule> = {}) => rule({ consecutivePeriods: 1, ...over });
+    // Equity capital 50, borrowings 100: capital employed is -250. Interest is 10.
+    const wiped = { reserves: -400 };
+    const lossMaking = { ...wiped, profitBeforeTax: -80 };
+    const company = (...latest: Array<Partial<AnnualYear>>) =>
+      healthy({ annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, latest[b] ?? {})) });
+
+    it('breaches a floor when there is also an operating loss', () => {
+      const r = evaluateKill(floor(), company(lossMaking));
+      expect(r.status).toBe('fired');
+      expect(r.observed).toEqual(['operating loss with no capital employed']);
+      expect(r.detail).toMatch(/operating loss with no capital employed/i);
+    });
+    it('counts zero capital employed the same way', () => {
+      expect(evaluateKill(floor(), company({ reserves: -150, profitBeforeTax: -80 })).status).toBe('fired');
+    });
+    it('is never "above" a ceiling', () => {
+      expect(evaluateKill(floor({ operator: '>' }), company(lossMaking)).status).toBe('ok');
+    });
+    it('stays unknown when the business still earns an operating profit, or breaks even', () => {
+      expect(evaluateKill(floor(), company(wiped)).status).toBe('unknown');
+      expect(evaluateKill(floor({ operator: '>' }), company(wiped)).status).toBe('unknown');
+      expect(evaluateKill(floor(), company({ ...wiped, profitBeforeTax: -10 })).status).toBe('unknown');
+    });
+    it('stays unknown without the borrowings figure', () => {
+      expect(evaluateKill(floor(), company({ ...lossMaking, borrowings: null })).status).toBe('unknown');
+    });
+    it('stays unknown for lenders, whose deposits are not in the capital figure', () => {
+      const d = { ...company(lossMaking), sector: 'Financial Services' };
+      expect(evaluateKill(floor(), d).status).toBe('unknown');
+    });
+    it('counts as a breached year alongside a ROCE below the floor', () => {
+      const r = evaluateKill(floor({ consecutivePeriods: 2 }), company(lossMaking, { profitBeforeTax: 40 }));
+      expect(r.status).toBe('fired');
+      expect(r.observed[0]).toBe('operating loss with no capital employed');
+      expect(r.observed[1]).toBeCloseTo(6.25);
+    });
+  });
+  describe('net profit growth from a loss or break-even (#900)', () => {
+    const floor = (over: Partial<KillRule> = {}) =>
+      rule({ metric: 'net_profit_growth_pct', threshold: 0, consecutivePeriods: 1, ...over });
+    /** Net profit, newest first. */
+    const profits = (...values: number[]) =>
+      healthy({ annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, b < values.length ? { netProfit: values[b] } : {})) });
+
+    it('breaches a floor of zero or more when the loss widens', () => {
+      for (const threshold of [0, 15]) {
+        const r = evaluateKill(floor({ threshold }), profits(-101, -100));
+        expect(r.status).toBe('fired');
+        expect(r.observed).toEqual(['loss widened']);
+      }
+      expect(evaluateKill(floor(), profits(-101, -100)).detail).toMatch(/loss widened/i);
+    });
+    it('breaches a negative floor only when the loss widened by more than that', () => {
+      expect(evaluateKill(floor({ threshold: -20 }), profits(-150, -100)).status).toBe('fired');
+      expect(evaluateKill(floor({ threshold: -20 }), profits(-110, -100)).status).toBe('unknown');
+    });
+    it('does not judge a floor below -100% on a widening loss', () => {
+      expect(evaluateKill(floor({ threshold: -150 }), profits(-900, -100)).status).toBe('unknown');
+    });
+    it('breaches when break-even turns into a loss', () => {
+      const r = evaluateKill(floor(), profits(-5, 0));
+      expect(r.status).toBe('fired');
+      expect(r.observed).toEqual(['loss after break-even']);
+      expect(evaluateKill(floor({ threshold: -20 }), profits(-5, 0)).status).toBe('unknown');
+    });
+    it('a widening loss is never "above" a ceiling', () => {
+      expect(evaluateKill(floor({ operator: '>' }), profits(-200, -100)).status).toBe('ok');
+      expect(evaluateKill(floor({ operator: '>' }), profits(-5, 0)).status).toBe('ok');
+      expect(evaluateKill(floor({ operator: '>', threshold: -20 }), profits(-110, -100)).status).toBe('unknown');
+    });
+    it('a turnaround is not below a floor', () => {
+      for (const prior of [-100, 0]) {
+        const r = evaluateKill(floor({ threshold: 15 }), profits(50, prior));
+        expect(r.status).toBe('ok');
+        expect(r.observed).toEqual(['turned to profit']);
+      }
+    });
+    it('a turnaround has no rate to put against a ceiling', () => {
+      expect(evaluateKill(floor({ operator: '>', threshold: 50 }), profits(50, -100)).status).toBe('unknown');
+    });
+    it('stays unknown for a narrowing, unchanged or erased loss, and for break-even twice', () => {
+      for (const d of [profits(-50, -100), profits(-100, -100), profits(0, -100), profits(0, 0)]) {
+        expect(evaluateKill(floor(), d).status).toBe('unknown');
+        expect(evaluateKill(floor({ operator: '>' }), d).status).toBe('unknown');
+      }
+    });
+    it('applies to lenders too: a widening loss means the same for them', () => {
+      expect(evaluateKill(floor(), { ...profits(-200, -100), sector: 'Financial Services' }).status).toBe('fired');
+    });
+    it('fires a multi-year criterion across a swing into loss and a widening loss', () => {
+      const r = evaluateKill(floor({ consecutivePeriods: 2 }), profits(-200, -100, 100));
+      expect(r.status).toBe('fired');
+      expect(r.observed).toEqual(['loss widened', -200]);
+    });
+    it('does not fire when another year in the window was a turnaround', () => {
+      const mixed = evaluateKill(floor({ consecutivePeriods: 2 }), profits(120, 100, -50));
+      expect(mixed.status).toBe('ok');
+      expect(mixed.observed[1]).toBe('turned to profit');
+    });
+    it('leaves revenue growth from a zero base unknown', () => {
+      const d = healthy({ annual: [year(0), year(1, { sales: 0 }), year(2), year(3), year(4), year(5)] });
+      expect(evaluateKill(floor({ metric: 'revenue_growth_pct' }), d).status).toBe('unknown');
+    });
+  });
   it('debt/equity is not judged for lenders, whose debt is the business', () => {
     const d = healthy({ sector: 'Financial Services', annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
     const r = rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 });
