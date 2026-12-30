@@ -50,9 +50,9 @@ export async function runScreenerPage(filters: ScreenerFilters): Promise<Screene
 /** Facets are cheap and fill in as the fundamentals backfill progresses, so
  * they're cached only briefly — an hour-long cache froze the dropdown at
  * whatever the first (nearly empty) scrape had produced. `sector` narrows
- * `industries` to that sector. */
+ * `industries` to that sector. Never throws: an outage yields empty lists marked `unavailable`. */
 export async function getScreenerFacets(sector?: string, board?: ScreenerBoard): Promise<ScreenerFacets> {
-  return (await getScreenerFacetsOrNull(sector, board)) ?? { sectors: [], industries: [] };
+  return (await getScreenerFacetsOrNull(sector, board)) ?? { sectors: [], industries: [], unavailable: true };
 }
 
 /** The facets, or null when the data service could not be reached. */

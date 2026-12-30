@@ -41,7 +41,7 @@ export default async function DashboardPage() {
     userId ? settle(resolveHasAiKey(getUserAiConfig(userId)), false, 'dashboard:ai-key') : Promise.resolve(false),
     userId ? getCachedInsight('portfolio', 'portfolio', userId).catch(() => null) : Promise.resolve(null),
     settle(getTopHistoricalSips({ tenure: '5Y', limit: 5 }), null, 'dashboard:sips'),
-    settle(getScreenerFacets(undefined, 'mainboard'), { sectors: [], industries: [] }, 'dashboard:facets'),
+    settle(getScreenerFacets(undefined, 'mainboard'), { sectors: [], industries: [], unavailable: true }, 'dashboard:facets'),
   ]);
 
   // The value history needs only what is held, not the quotes, so it starts as soon as the holdings are read.
@@ -73,6 +73,7 @@ export default async function DashboardPage() {
       insightGeneratedAt={cachedInsight?.generatedAt.toISOString() ?? null}
       topStockSips={topStockSips}
       sipSectors={facets.sectors}
+      sipSectorsUnavailable={facets.unavailable}
     />
   );
 }

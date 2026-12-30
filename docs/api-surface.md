@@ -90,7 +90,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - Adds `q` (company/symbol contains-match), `industry`, `limit` (1–500, default 100) and `offset`. The body is still the plain array; the **total** matches (ignoring paging) is in the `X-Total-Count` response header. The Screener page pages with `limit` 25/50/100/200 + `offset`, and keeps the whole screen in the URL so it is shareable.
 
 ### `GET /api/screener/facets`
-- **Purpose:** sector/industry options for the Screener dropdowns, with company counts: `{ sectors, industries, sector_counts, industry_counts }`. `?sector=` narrows `industries` to that sector. Public, read-only, cached ≤5 min (it grows as the fundamentals backfill progresses).
+- **Purpose:** sector/industry options for the Screener dropdowns, with company counts: `{ sectors, industries, sector_counts, industry_counts }`. `?sector=` narrows `industries` to that sector. Public, read-only, cached ≤5 min (it grows as the fundamentals backfill progresses). Answers `502` when the data service cannot be read, rather than empty lists (#913).
 
 ### `GET /api/funds`  _(Mutual funds, ADR 0067, #220)_
 - **Purpose:** the mutual fund screener behind `/funds`: Indian mutual fund schemes with returns and risk ratios computed from AMFI's daily NAV. Direct-plan Growth schemes unless `plan`/`option` say otherwise.

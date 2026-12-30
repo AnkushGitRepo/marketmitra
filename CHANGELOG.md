@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The screener's sector and industry filters say the list could not load during a data outage, instead of looking empty; `/api/screener/facets` now answers 502 then. (#913)
 - The fund X-Ray's sector overlap now counts holdings stored under an industry name, such as Banks, Finance or IT - Software, which were left out before. (#954)
 - Adding, removing or deleting on a watchlist now says when it could not reach the server and offers to try again, instead of doing nothing. (#915)
 - Research report tables now highlight a debt-free company (debt to equity 0) as best in sector and portfolio tables, as the head-to-head table already did. (#905)

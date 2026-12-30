@@ -22,7 +22,7 @@ import {
 } from '@/lib/screener/sipSchema';
 import { sipNoMatchMessage } from '@/lib/screener/sipEmptyState';
 import { isHosted } from '@/lib/deployment-mode';
-import type { ScreenerFacets } from '@/lib/dashboard/screenerSchema';
+import { SECTORS_UNAVAILABLE_LABEL, type ScreenerFacets } from '@/lib/dashboard/screenerSchema';
 import { BoardTabs } from './BoardTabs';
 import styles from './ScreenerSipView.module.css';
 
@@ -231,7 +231,7 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
                 setPageIdx(0);
               }}
             >
-              <option value="">All sectors</option>
+              <option value="">{facets.unavailable ? SECTORS_UNAVAILABLE_LABEL : 'All sectors'}</option>
               {facets.sectors.map((s) => (
                 <option key={s} value={s}>
                   {s}

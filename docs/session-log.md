@@ -82,3 +82,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Merged `#961` (`#950`), `#962` (`#953`) and `#963` (`#955`). Filed `#959` and `#960`.
 **Verified:** tests first; a reviewer found no blocking problems; CI.
 **Not verified:** none of the three is deployed; no browser check of the growth figures.
+
+## 2026-12-30 — Fund overlap, watchlist errors, debt highlighting and period gaps
+
+**What changed:** Merged `#966` (`#954`), `#967` (`#915`), `#968` (`#905`) and `#969` (`#929`, `#930`). Filed `#964` and `#965`.
+**Verified:** tests first; a reviewer found that half-yearly SME filings would have silenced promoter alerts, fixed before merge; CI.
+**Not verified:** not deployed; no browser check; the half-yearly rule was not reviewed by the reviewer again or checked against real SME data.
+
+## 2026-12-30 — Deploy of c2b35d9 and data service 00022-f64
+
+**What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00022-f64`, rollback `00021-jkd`) and then the app (`c2b35d9`, v0.7.0).
+**Verified:** deploy smoke checks; price, ratio, balance sheet, shareholding and news requests on the data service; no errors on the new revision at check time.
+**Not verified:** signed-in pages; watchlist errors, growth figures and Advisor wording in a browser.

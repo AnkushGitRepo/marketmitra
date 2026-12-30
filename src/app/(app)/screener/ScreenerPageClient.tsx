@@ -59,6 +59,7 @@ export function ScreenerPageClient({
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [data, setData] = useState({ rows: initialResults, total: initialTotal });
   const [industries, setIndustries] = useState<string[]>(facets.industries);
+  const [industriesFailed, setIndustriesFailed] = useState(false);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [loading, setLoading] = useState(false);
@@ -137,12 +138,19 @@ export function ScreenerPageClient({
 
     if (key === 'sector') {
       // Industry options follow the chosen sector.
+      setIndustriesFailed(false);
       if (!value) setIndustries(facets.industries);
       else {
         fetch(`/api/screener/facets?sector=${encodeURIComponent(value)}&board=${next.board}`)
-          .then((res) => (res.ok ? res.json() : null))
-          .then((f: ScreenerFacets | null) => setIndustries(f?.industries ?? []))
-          .catch(() => setIndustries([]));
+          .then((res) => {
+            if (!res.ok) throw new Error(`facets answered ${res.status}`);
+            return res.json() as Promise<ScreenerFacets>;
+          })
+          .then((f) => setIndustries(f.industries))
+          .catch(() => {
+            setIndustries([]);
+            setIndustriesFailed(true);
+          });
       }
     }
 
@@ -155,6 +163,7 @@ export function ScreenerPageClient({
   const syncDraft = (filters: ScreenerFilters) => {
     setDraft(draftFromFilters(filters));
     setIndustries(facets.industries);
+    setIndustriesFailed(false);
   };
 
   const handleClear = () => {
@@ -198,6 +207,7 @@ export function ScreenerPageClient({
     void load(next, 0, pageSize);
   };
 
+  const shownFacets = industriesFailed ? { ...facets, industriesUnavailable: true } : facets;
   const chips = describeFilters(applied);
   const highlighted = highlightedKeys(applied);
   // The export ignores paging, so it carries the filters + sort only.
@@ -208,7 +218,7 @@ export function ScreenerPageClient({
     <>
       <ScreenerToolbar
         draft={draft}
-        facets={facets}
+        facets={shownFacets}
         boardCounts={boardCounts}
         industries={industries}
         chips={chips}
@@ -247,7 +257,7 @@ export function ScreenerPageClient({
       <FilterSheet
         open={sheetOpen}
         draft={draft}
-        facets={facets}
+        facets={shownFacets}
         industries={industries}
         total={data.total}
         loading={loading}

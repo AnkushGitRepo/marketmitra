@@ -37,6 +37,7 @@ interface DashboardPageClientProps {
   insightGeneratedAt: string | null;
   topStockSips: StockSipRow[] | null;
   sipSectors: string[];
+  sipSectorsUnavailable?: boolean;
 }
 
 export function DashboardPageClient({
@@ -54,6 +55,7 @@ export function DashboardPageClient({
   insightGeneratedAt,
   topStockSips,
   sipSectors,
+  sipSectorsUnavailable,
 }: DashboardPageClientProps) {
   const { masked } = useMask();
 
@@ -110,7 +112,7 @@ export function DashboardPageClient({
             <MoverPanel title="Top losers · large caps" rows={losers} />
           </div>
           <div className={styles.sipSlot}>
-            <HistoricalStockSipCard initialRows={topStockSips} sectors={sipSectors} />
+            <HistoricalStockSipCard initialRows={topStockSips} sectors={sipSectors} sectorsUnavailable={sipSectorsUnavailable} />
           </div>
         </div>
 
