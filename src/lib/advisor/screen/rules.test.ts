@@ -192,6 +192,12 @@ describe('runScreen', () => {
     expect(statusOf(dip, 'promoter_trend').status).toBe('pass');
   });
 
+  it('does not average or compare years across a missing one (#930)', () => {
+    const d = healthy({ annual: [0, 1, 3, 4, 5, 6].map((b) => year(b)) });
+    for (const id of ['roce', 'fcf', 'growth_consistency']) expect(statusOf(d, id).status).toBe('unknown');
+    expect(runScreen(d, cfg).eligible).toBe(false);
+  });
+
   it('marks promoter trend unknown when a quarter is missing (#929)', () => {
     const dates = ['2026-09-30', '2026-06-30', '2025-12-31', '2025-09-30', '2025-06-30'];
     const g = statusOf(healthy({ promoter: dates.map((quarterEnd) => ({ quarterEnd, pct: 60 })) }), 'promoter_trend');

@@ -79,8 +79,9 @@ function gate(
 const unknown = (base: Pick<GateResult, 'id' | 'label' | 'threshold'>, detail: string) =>
   gate(base, 'unknown', 'n/a', detail);
 
+/** Up to `n` newest fiscal years with no missing or irregular one between them. */
 function lastYears(data: ScreenData, n: number): AnnualYear[] {
-  return data.annual.slice(0, n);
+  return unbrokenYears(data.annual).slice(0, n);
 }
 
 // ---- data sanity ------------------------------------------------------------
@@ -233,7 +234,9 @@ function valuationGate(data: ScreenData, cfg: ScreenConfig): GateResult {
     threshold: `≤ ${cfg.valuationMedianFactor === 1 ? '' : `${cfg.valuationMedianFactor} × `}median of last ${cfg.valuationYears} years`,
   };
   if (data.currentPe === null || data.currentPe <= 0) return unknown(base, 'Current P/E is missing or not meaningful (negative earnings).');
-  const historic = lastYears(data, cfg.valuationYears)
+  // Each year-end P/E stands alone, so a gap between years does not matter here.
+  const historic = data.annual
+    .slice(0, cfg.valuationYears)
     .map((y) => (y.eps !== null && y.eps > 0 && y.priceAtYearEnd !== null ? y.priceAtYearEnd / y.eps : null))
     .filter((v): v is number => v !== null);
   if (historic.length < cfg.minValuationPoints) {
