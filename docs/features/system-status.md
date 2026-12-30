@@ -24,7 +24,7 @@ Status of the parts covered here:
 | Public status page, server-rendered on each request | Built (`page.tsx`, `force-dynamic`). |
 | Public JSON `GET /api/status` | Built. Same data as the page. |
 | Five component checks (MongoDB, fundamentals API, MCP registry, rate limiter, auth config) | Built (`health.ts`). Every check, history read and snapshot write has a time limit. |
-| Daily snapshots and half-hour slots in `systemUptimeDays` | Built (`uptimeStore.ts`, `uptime.ts`). Written on every production status call, not only by the probe. |
+| Daily snapshots and half-hour slots in `systemUptimeDays` | Built (`uptimeStore.ts`, `uptime.ts`). Written only by the scheduled probe (#730), under the recording gate (section 5). |
 | Cron run history from `systemEvents` | Built (`eventLog.ts`). Three sources are shown publicly. |
 | 30-day retention of `systemEvents` by TTL index | Built since #730: the accessor creates the indexes once per process (`eventLog.ts`). Whether production already had them is unverified. |
 | Scheduled probe every 30 minutes | Built (`status-check.yml` and the cron route). Whether the GitHub schedule is enabled was not checked. |
@@ -97,7 +97,7 @@ flowchart LR
     Uptime["uptime.ts (pure aggregation)"]
     UStore["uptimeStore.ts (daily snapshots)"]
     Events["eventLog.ts (systemEvents)"]
-    Shared["sharedData.ts recordsStatusHistory"]
+    Shared["sharedData.ts statusHistoryWriter"]
   end
 
   subgraph Console["Operator console"]
@@ -331,7 +331,7 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Cron history** (`uptime.ts:236`). Three sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing) (`health.ts:146-150`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
 
-**Recording gate** (`sharedData.ts:4-6`). Snapshots are written only when `NODE_ENV` is not `development` and `VERCEL_ENV` (default `production` when unset) is `production`. Previews and `next dev` never write. See section 10 for the self-host effect.
+**Recording gate** (`sharedData.ts` `statusHistoryWriter`, `uptimeStore.ts`). `next dev` and Vercel previews never write. In hosted mode only the Vercel production deployment (`VERCEL_ENV=production`) writes, and it marks the day documents `writtenBy: 'hosted'`. A self-hosted install writes without any Vercel variable, unless the database holds a marked document: then it is the public site's database and the install writes nothing (#895). The mark expires with the 30-day TTL, and history written before #895 has none, so both start to protect from the first hosted probe after it.
 
 **Event levels.** The probe writes `error` when overall is `down`, `warn` when `degraded`, `info` otherwise (`status-check/route.ts:24-26`). The message lists the failing component ids. Skipped jobs write `warn`. Control changes write `warn`.
 
@@ -378,7 +378,7 @@ Collections are named as in code. Nothing here is copied from a live database.
 | Collection | Key | Fields | Indexes in code | Retention in code |
 | --- | --- | --- | --- | --- |
 | `systemEvents` | `_id` (ObjectId), `ts` | `level`, `source`, `message` (not public), `durationMs`, `meta` (not public) | `ensureEventLogIndexes` (`ts` desc, `source` and `ts`, TTL on `ts` at 30 days), run once per process on first use since #730. | 30 days once the TTL exists. |
-| `systemUptimeDays` | `day` and `componentId` (unique) | `checksCount`, `okCount`, `degradedCount`, `downCount`, `worstRank`, `issueCount`, `slotRanks`, `updates` (max 6), `updatedAt` | Unique `day_component`, TTL on `updatedAt` at 30 days. Created on first write (`uptimeStore.ts:41-55`). | 30 days after the last write. |
+| `systemUptimeDays` | `day` and `componentId` (unique) | `checksCount`, `okCount`, `degradedCount`, `downCount`, `worstRank`, `issueCount`, `slotRanks`, `updates` (max 6), `updatedAt`, `writtenBy` (hosted only) | Unique `day_component`, TTL on `updatedAt` at 30 days. Created on first write (`uptimeStore.ts:41-55`). | 30 days after the last write. |
 | `costControls` | `_id: 'controls'` | `stopped`, `limits`, `rates`, `updatedAt` | None traced (single document). | Permanent (one document). |
 | `costDaily` | `_id` = `day|userId|metric` | `day`, `userId` (`operator` or a user id), `metric` (`aiCall`, `email`, `jobRun`), `calls`, `inputTokens`, `outputTokens` | None traced (the `_id` is the key). | **No TTL and no pruning in code.** The row count grows with users and days (F7). |
 
@@ -415,7 +415,7 @@ Variable names only. No values are recorded here.
 | `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `health.ts:140` | Presence checked on hosted. Missing: `down`. |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | `isHosted()` in `deployment-mode.ts` | `hosted` on production. Controls the auth check, the admin gate and the users route. |
 | `ADMIN_USER_IDS` | `auth/admin.ts:16` | Hosted operator ids. Empty means nobody. |
-| `VERCEL_ENV`, `NODE_ENV` | `sharedData.ts:4-5` | Whether snapshots are written (section 5). |
+| `VERCEL_ENV`, `NODE_ENV`, `NEXT_PUBLIC_DEPLOYMENT_MODE` | `sharedData.ts` | Whether snapshots are written (section 5). |
 | `NEXT_PUBLIC_APP_COMMIT` | `version.ts:9` | Build commit shown in the version info. Default `dev`. |
 | `MONGODB_URI` | `getDb()` via `@/lib/mongodb` | Database for every check and write. |
 
@@ -428,7 +428,7 @@ Variable names only. No values are recorded here.
 | Operator | The single `local` user, any signed-in local request (`admin.ts:19`). | Only ids in `ADMIN_USER_IDS`. |
 | Auth check | `not_configured`, "no login required". | Presence of Clerk keys (`down` if missing). |
 | Rate-limit check | `not_configured` unless Upstash variables are set. Self-host runs unthrottled. | Expected to be configured. |
-| Snapshot writes | Written when `NODE_ENV` is not `development` and `VERCEL_ENV` is unset. A production build run locally (`next start`) therefore **writes to the database it points at** (F4). | Written only on Vercel production. |
+| Snapshot writes | Written by any build other than `next dev` or a preview, into its own database. Nothing is written to a database the hosted site records in (#895). | Written only on Vercel production. |
 | Users route | 404 ("a self-hosted install has one user"). | Available to operators. |
 | Probe | Self-hosters run their own scheduler against the route (workflow comment). | GitHub Actions. |
 | Cost controls | Same. The `operatorAi` switch covers the deployment key. | Same. |
@@ -572,3 +572,5 @@ Left as they are: the `HTTP nnn` detail, build commit and `lastRun.id` (used by 
 Still open on #733: an independent record of probe outcomes and counting missed slots (ADR); moving the probe off GitHub cron, an outside check and alerting; the `adminAudit` collection (ADR); fail-open admin on a missing deployment-mode variable; email cap fail direction, per-user caps and token accounting for unfinished streams.
 
 **2026-12-29, #884:** a Cloud Run cold start of 19.9 s outlasted the 15 s health check. The scheduled probe now retries once after a timeout (6 s) and records `degraded` if the service then answers. The history note reads `Degraded response`. Page views and `GET /api/status` do not retry, so they can still show `Not responding` during a long cold start. To stay under the route's `maxDuration = 30`, the probe's history write and reads share a 23 s budget. Stored history is unchanged. **Production check after deploy:** watch scheduled `status-check` runs for a day.
+
+**2026-12-30, #895:** a production build run on a local machine no longer adds to the public history: the gate now depends on the deployment mode, and hosted day documents are marked so a self-hosted-mode build on the same database stays out. Stored history is unchanged. **Production check after deploy:** after the next `status-check` run, today's `systemUptimeDays` documents have `writtenBy: 'hosted'`.
