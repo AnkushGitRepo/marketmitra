@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A stock page request that refreshed stored data now answers with the new figures instead of the ones it had before the refresh, which affected the newest price bar, shareholding and financial statements. (#950)
 - Banks, NBFCs and other lenders listed under a sector such as "Banks" or "Finance" no longer show EV/EBITDA, net debt or the related debt and cash figures, including figures already stored for them. (#953)
+- Multi-year and year-on-year growth on the stock page and in research reports is no longer worked out across a missing or irregular year or a changed year end, which could overstate it. (#955)
 - Five-year price history no longer takes longer than the app waits when the stored prices are due a refresh: the data service saves a stock's bars in one write instead of one per day. (#944)
 - Financial statements now include P&L columns that are not 12 months long (such as a 15-month year), marked "(not 12m)" and left out of charts and growth figures; a flat 0% three-year sales growth is shown instead of left empty, and a 3-year growth figure is no longer worked out across a missing or irregular year. (#946)
 - Mitra Advisor no longer judges banks and finance companies on debt to equity, in the screen or in kill criteria, when their sector is stored as "Banks" or "Finance" instead of "Financial Services". (#936)
