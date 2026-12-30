@@ -126,6 +126,28 @@ async def test_a_bank_gets_no_enterprise_figures_and_yahoo_is_not_even_asked_for
     assert "Enterprise Value" not in names and "Stock P/E" in names
 
 
+@pytest.mark.parametrize(("sector", "industry"), [("Banks", None), ("Finance", "Finance")])
+async def test_figures_stored_before_a_company_counted_as_a_lender_are_not_served(session, screener, monkeypatch, sector, industry):
+    """#953: rows written by the old sector-only rule stay in the table, so reads have to leave them out."""
+    yahoo = _Yahoo({"info": INFO, "balance_sheet": BS})
+    monkeypatch.setattr(svc.tier2_yfinance, "get_enterprise_data", yahoo)
+    company = await _company(session, "ZZENTCO")
+    company.sector, company.industry = "Energy", None  # the module shares this row: start as a non-lender
+    await session.commit()
+    assert "Net Debt" in {r.name for r in await svc.get_ratios(session, company)}
+    await svc.get_financial_statement(session, company, StatementType.BALANCE_SHEET)
+
+    company.sector, company.industry = sector, industry
+    await session.commit()
+
+    assert {r.name for r in await svc.get_ratios(session, company)} == {"Stock P/E"}
+    items = await svc.get_financial_statement(session, company, StatementType.BALANCE_SHEET)
+    assert {i.label for i in items} == {"Borrowings"}
+
+    company.sector, company.industry = "Energy", None
+    await session.commit()
+
+
 async def test_a_yahoo_miss_leaves_the_statement_alone_and_is_remembered(session, screener, monkeypatch):
     yahoo = _Yahoo(None)
     monkeypatch.setattr(svc.tier2_yfinance, "get_enterprise_data", yahoo)

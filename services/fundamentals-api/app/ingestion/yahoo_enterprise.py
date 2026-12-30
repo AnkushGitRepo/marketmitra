@@ -9,12 +9,14 @@ Pure functions over plain dicts (the fetch in ``tier2_yfinance`` turns Yahoo's D
 without pandas or a network.
 
 EV and EBITDA mean nothing for a bank or an NBFC (deposits and loans are the business, not debt), so lenders get no
-enterprise figures rather than a misleading multiple.
+enterprise figures rather than a misleading multiple. A lender is told by its industry, or without one its sector
+(#953), and every company in the "Financial Services" sector is left out as well.
 """
 
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
@@ -26,12 +28,26 @@ DEBT_LABEL: Final = "Total Debt"
 _RUPEES_PER_CRORE: Final = Decimal(10_000_000)
 _PAISA: Final = Decimal("0.01")
 _CASH_ROWS: Final = ("Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents")
-_LENDER_SECTORS: Final = frozenset({"financial services"})
+# The sector whose companies all go without enterprise figures, insurers and asset managers included.
+_EXCLUDED_SECTOR: Final = "financial services"
+# Kept the same as ``lenderIndustryPattern`` in src/lib/advisor/screen/config.ts: the sources name lenders differently.
+_LENDER_PATTERN: Final = re.compile(
+    r"\bbanks?\b|non[ -]?banking|\bnbfc\b|housing finance|mortgage|micro ?finance|credit services|financial institution|^finance$",
+    re.IGNORECASE,
+)
+ENTERPRISE_RATIO_NAMES: Final = frozenset(
+    {"Enterprise Value", "Total Cash", "Total Debt (latest)", "Net Debt", "EBITDA (TTM)", "EV/EBITDA"}
+)
 
 
-def is_lender(sector: str | None) -> bool:
-    """True for banks, NBFCs and insurers, where EV/EBITDA is not meaningful."""
-    return sector is not None and sector.strip().lower() in _LENDER_SECTORS
+def is_lender(sector: str | None, industry: str | None = None) -> bool:
+    """True where EV/EBITDA and net debt are withheld: a bank, NBFC or other lender, or any "Financial Services" company.
+
+    The industry decides who lends; the sector (such as "Banks" or "Finance") is read only when there is no industry."""
+    sector_name = (sector or "").strip()
+    if sector_name.lower() == _EXCLUDED_SECTOR:
+        return True
+    return bool(_LENDER_PATTERN.search((industry or "").strip() or sector_name))
 
 
 def _crore(value: object) -> Decimal | None:
@@ -66,11 +82,11 @@ def balance_sheet_items(rows: Mapping[str, Mapping[date, object]]) -> list[dict]
     return items
 
 
-def enterprise_ratios(info: Mapping[str, object], sector: str | None) -> list[dict]:
+def enterprise_ratios(info: Mapping[str, object], sector: str | None, industry: str | None = None) -> list[dict]:
     """Current enterprise value, cash, debt, net debt, EBITDA and EV/EBITDA as ratio rows.
 
     Empty for a lender, and for a report in any currency but rupees (a mislabelled figure is worse than none)."""
-    if is_lender(sector) or info.get("financialCurrency") != "INR":
+    if is_lender(sector, industry) or info.get("financialCurrency") != "INR":
         return []
     ev, cash, debt, ebitda = (_crore(info.get(k)) for k in ("enterpriseValue", "totalCash", "totalDebt", "ebitda"))
     net_debt = debt - cash if debt is not None and cash is not None else None

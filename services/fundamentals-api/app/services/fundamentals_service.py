@@ -193,6 +193,19 @@ async def _enterprise_data(company: CompanyORM) -> dict | None:
 
 
 async def get_ratios(session: AsyncSession, company: CompanyORM) -> list[RatioORM]:
+    """The latest ratios. A lender's stored enterprise figures are left out: a snapshot written before the company
+    counted as one (#953) is still served while it is fresh, or for as long as Screener returns nothing newer."""
+    ratios = await _get_ratios_base(session, company)
+    if not yahoo_enterprise.is_lender(company.sector, company.industry):
+        return ratios
+    return [
+        r
+        for r in ratios
+        if not (r.source_tier == SourceTier.TIER2_YFINANCE.value and r.name in yahoo_enterprise.ENTERPRISE_RATIO_NAMES)
+    ]
+
+
+async def _get_ratios_base(session: AsyncSession, company: CompanyORM) -> list[RatioORM]:
     existing = await _latest_snapshot(session, RatioORM, company.id, RatioORM.name)
     most_recent_fetch = existing[0].fetched_at if existing else None
 
@@ -224,7 +237,7 @@ async def get_ratios(session: AsyncSession, company: CompanyORM) -> list[RatioOR
 
     # Enterprise value, cash, debt, net debt and EV/EBITDA (#365), best-effort from Yahoo: a miss leaves the Screener ratios as they are.
     enterprise = await _enterprise_data(company)
-    for item in yahoo_enterprise.enterprise_ratios(enterprise["info"], company.sector) if enterprise else []:
+    for item in yahoo_enterprise.enterprise_ratios(enterprise["info"], company.sector, company.industry) if enterprise else []:
         await session.execute(
             insert(RatioORM)
             .values(
@@ -356,18 +369,29 @@ async def get_financial_statement(
     session: AsyncSession, company: CompanyORM, statement_type: StatementType
 ) -> list[FinancialLineItemORM]:
     items = await _get_financial_statement_base(session, company, statement_type)
-    if statement_type is not StatementType.BALANCE_SHEET or not company.nse_symbol:
+    if statement_type is not StatementType.BALANCE_SHEET:
+        return items
+    if yahoo_enterprise.is_lender(company.sector, company.industry):
+        return _without_yahoo_cash_and_debt(items)
+    if not company.nse_symbol:
         return items
     return await _with_yahoo_cash_and_debt(session, company, items)
 
 
+def _is_yahoo_cash_or_debt(item: FinancialLineItemORM) -> bool:
+    return item.source_tier == SourceTier.TIER2_YFINANCE.value and item.label in (
+        yahoo_enterprise.DEBT_LABEL,
+        yahoo_enterprise.CASH_LABEL,
+    )
+
+
+def _without_yahoo_cash_and_debt(items: list[FinancialLineItemORM]) -> list[FinancialLineItemORM]:
+    """A lender's balance sheet: rows stored before the company counted as one (#953) stay in the table, unserved."""
+    return [i for i in items if not _is_yahoo_cash_or_debt(i)]
+
+
 def _yahoo_rows_are_fresh(items: list[FinancialLineItemORM]) -> bool:
-    ours = [
-        i
-        for i in items
-        if i.source_tier == SourceTier.TIER2_YFINANCE.value
-        and i.label in (yahoo_enterprise.DEBT_LABEL, yahoo_enterprise.CASH_LABEL)
-    ]
+    ours = [i for i in items if _is_yahoo_cash_or_debt(i)]
     return bool(ours) and not _is_stale(max(i.fetched_at for i in ours), _settings.financials_cache_ttl_hours)
 
 
@@ -376,8 +400,8 @@ async def _with_yahoo_cash_and_debt(
 ) -> list[FinancialLineItemORM]:
     """The balance sheet with Yahoo's annual ``Total Debt`` and ``Cash and Short-Term Investments`` added (#365), which
     Screener's balance sheet has no cash line for. Best-effort: when Yahoo has nothing, the statement is returned as it was.
-    Lenders get none (their debt and cash are the business, so net debt would mislead)."""
-    if yahoo_enterprise.is_lender(company.sector) or _yahoo_rows_are_fresh(items):
+    Not called for lenders, whose debt and cash are the business, so net debt would mislead."""
+    if _yahoo_rows_are_fresh(items):
         return items
     enterprise = await _enterprise_data(company)
     rows = yahoo_enterprise.balance_sheet_items(enterprise["balance_sheet"]) if enterprise else []
