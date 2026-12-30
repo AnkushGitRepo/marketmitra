@@ -350,7 +350,7 @@ async def test_period_type_depends_on_the_statement(monkeypatch, subject, statem
         return b""
 
     monkeypatch.setattr(fd, "_download", fake_dl)
-    monkeypatch.setattr(fd.xbrl_parser, "extract_facts", lambda _b: {})
+    monkeypatch.setattr(fd.xbrl_parser, "extract_facts", lambda *_: {})
     monkeypatch.setattr(
         fd.xbrl_parser,
         "map_facts_to_line_items",

@@ -20,11 +20,13 @@ run this against a handful of real filings and correct the map.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from lxml import etree
 
-from app.schemas import StatementType
+from app.schemas import PeriodType, StatementType
 
 # element local-name -> (statement_type, our line-item label)
 # Best-effort starting set — see module docstring.
@@ -78,21 +80,77 @@ def _local_name(tag: str) -> str:
     return tag.split("}", 1)[-1] if "}" in tag else tag
 
 
-def extract_facts(xml_bytes: bytes) -> dict[str, Decimal]:
-    """Walk an XBRL instance document and return every numeric, tagged
-    (contextRef-bearing) fact as {element_local_name: Decimal}.
+@dataclass(frozen=True)
+class _Context:
+    start: date | None  # None for an instant (a balance on a date)
+    end: date
 
-    Facts with duplicate local names keep the last occurrence — quarterly
-    result XBRL typically reports the same tag under multiple contexts
-    (current period, year-ago period, YTD); callers that need a specific
-    context should query by contextRef directly rather than use this
-    convenience view.
+    @property
+    def days(self) -> int:
+        return 0 if self.start is None else (self.end - self.start).days + 1
+
+
+# Inclusive day counts: a calendar quarter is 90 to 92, a year 365 or 366.
+_QUARTER_DAYS = range(80, 101)
+_YEAR_DAYS = range(350, 381)
+
+
+def _date_of(element: etree._Element | None) -> date | None:
+    if element is None or not element.text:
+        return None
+    try:
+        return date.fromisoformat(element.text.strip()[:10])
+    except ValueError:
+        return None
+
+
+def _contexts(root: etree._Element) -> dict[str, _Context]:
+    """The entity-wide contexts by id. One carrying a segment or scenario is a breakdown of a figure, not the figure."""
+    found: dict[str, _Context] = {}
+    for context in root.iter("{*}context"):
+        if context.find("{*}entity/{*}segment") is not None or context.find("{*}scenario") is not None:
+            continue
+        instant = _date_of(context.find("{*}period/{*}instant"))
+        start = _date_of(context.find("{*}period/{*}startDate"))
+        end = instant or _date_of(context.find("{*}period/{*}endDate"))
+        if end is not None and (instant is not None or start is not None):
+            found[context.get("id", "")] = _Context(None if instant else start, end)
+    return found
+
+
+def _wanted_context_ids(
+    contexts: dict[str, _Context], period_end: date, period_type: PeriodType | None
+) -> set[str]:
+    """Ids of the contexts that end on ``period_end`` and cover what ``period_type`` says; None means a balance."""
+    ending = {key: c for key, c in contexts.items() if c.end == period_end}
+    if period_type is None:
+        return {key for key, c in ending.items() if c.start is None}
+    if period_type is PeriodType.QUARTERLY:
+        return {key for key, c in ending.items() if c.days in _QUARTER_DAYS}
+    if period_type is PeriodType.ANNUAL:
+        return {key for key, c in ending.items() if c.days in _YEAR_DAYS}
+    # A half year or nine months: the longest span, and never the quarter inside it.
+    longest = max((c.days for c in ending.values()), default=0)
+    if longest <= _QUARTER_DAYS[-1]:
+        return set()
+    return {key for key, c in ending.items() if c.days == longest}
+
+
+def extract_facts(xml_bytes: bytes, period_end: date, period_type: PeriodType | None) -> dict[str, Decimal]:
+    """The numeric facts of one period as {element_local_name: Decimal}.
+
+    A results filing reports the same tag for the quarter, the year to date,
+    the year before and each segment, told apart only by ``contextRef`` (#970).
+    Only entity-wide contexts ending on ``period_end`` and matching
+    ``period_type`` are read (None: a balance on that date). Empty when the
+    document has no such context, so the caller can use another source.
     """
     root = etree.fromstring(xml_bytes)
+    wanted = _wanted_context_ids(_contexts(root), period_end, period_type)
     facts: dict[str, Decimal] = {}
 
     for element in root.iter():
-        if element.get("contextRef") is None:
+        if element.get("contextRef") not in wanted:
             continue
         if element.text is None or not element.text.strip():
             continue

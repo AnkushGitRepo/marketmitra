@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Figures read from a results filing now come from the period filed, so a year-to-date, prior-year or segment figure is no longer shown as the latest quarter. (#970)
 - The screener's sector and industry filters say the list could not load during a data outage, instead of looking empty; `/api/screener/facets` now answers 502 then. (#913)
 - Importing a large portfolio file looks up a few holdings at a time instead of all at once, so rows are less likely to show as unavailable. (#916)
 - The Research theme box no longer keeps suggestions for your previous text when loading new ones fails; it says they could not load. (#890)

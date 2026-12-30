@@ -359,7 +359,9 @@ async def extract_tier1_line_items(
     if filing.xbrl_url:
         try:
             xml_bytes = await _download(filing.xbrl_url)
-            facts = xbrl_parser.extract_facts(xml_bytes)
+            # A balance sheet is a balance on the date; the others cover the span their row is labelled with.
+            span = None if statement_type is StatementType.BALANCE_SHEET else filing.period_type_of(statement_type)
+            facts = xbrl_parser.extract_facts(xml_bytes, filing.period_end, span)
             mapped, _raw = xbrl_parser.map_facts_to_line_items(facts)
             raw_items = [
                 {"label": it["label"], "value": it["value"]}
