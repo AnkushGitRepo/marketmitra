@@ -17,9 +17,9 @@
 
 | What | State |
 |---|---|
-| `main` | `767c04b` (#984). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946` (bank borrowings), `#965` (old wrong rows). See `gh issue list` for the rest |
-| Production app | `767c04b` (v0.7.0), deployed 2026-12-30. Nothing on `main` awaits deploy |
-| Data service | Cloud Run `marketmitra-fundamentals-00023-25w` (`767c04b`), deployed 2026-12-30 (rollback `00022-f64`). The fund refresh script runs from `main`: watch its next daily run |
+| `main` | `211659a` (#994). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946` (bank borrowings), `#965`/`#976` (cleanup of old rows). See `gh issue list` for the rest |
+| Production app | `211659a` (v0.7.0), deployed 2026-12-30. Nothing on `main` awaits deploy |
+| Data service | Cloud Run `marketmitra-fundamentals-00024-lh4` (`211659a`), deployed 2026-12-30 (rollback `00023-25w`). The fund refresh script runs from `main`: watch its next daily run |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
 **Last deploy (2026-12-29):** shipped `#872`, `#873` (MongoDB driver 8) and `#880`–`#882`. Details in the session log.
