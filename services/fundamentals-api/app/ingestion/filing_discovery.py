@@ -140,7 +140,9 @@ def _period_end_from_text(text: str | None) -> date | None:
 # Matched in this order: what the figures cover, not merely which words appear (#965).
 _QUARTER = re.compile(r"quarter")
 _PART_YEAR = re.compile(r"half[\s-]*year|(?:six|nine)[\s-]+months")
-_EARLIER_QUARTER = re.compile(r"\b(?:first|second|third)\b")
+_FIRST_QUARTER = re.compile(r"\bfirst\b")
+_MIDDLE_QUARTER = re.compile(r"\b(?:second|third)\b")
+_FOURTH_QUARTER = re.compile(r"\bfourth\b")
 _FULL_YEAR = re.compile(r"\bannual\b|\byearly\b|\byear\s+ended\b")
 
 
@@ -159,16 +161,21 @@ def _period_type_for(period_end: date, relating_to: str | None) -> PeriodType:
 
 
 def _cumulative_period_type_for(period_end: date, relating_to: str | None) -> PeriodType:
-    """What the filing's cash flow and balance sheet cover: they run from the start of the financial year."""
+    """What the filing's cash flow and balance sheet cover: they run from the start of the financial year. Six or nine
+    months are irregular (#985)."""
     text = (relating_to or "").lower()
     if _PART_YEAR.search(text):
         return PeriodType.IRREGULAR
-    if _FULL_YEAR.search(text):
+    if _FULL_YEAR.search(text) or _FOURTH_QUARTER.search(text):
         return PeriodType.ANNUAL
-    # A March filing closes the financial year unless it names an earlier quarter (#988).
-    if period_end.month == 3 and not _EARLIER_QUARTER.search(text):
+    if _FIRST_QUARTER.search(text):
+        return PeriodType.QUARTERLY
+    if _MIDDLE_QUARTER.search(text):
+        return PeriodType.IRREGULAR
+    # Nothing names the span, so an April year is assumed: March closes it (#988) and June is its first quarter.
+    if period_end.month == 3:
         return PeriodType.ANNUAL
-    return _period_type_for(period_end, relating_to)
+    return PeriodType.QUARTERLY if period_end.month == 6 else PeriodType.IRREGULAR
 
 
 # --- pure parsers ---------------------------------------------------------
@@ -359,19 +366,27 @@ async def extract_tier1_line_items(
     XBRL first (structured), PDF as the fallback. Returns `[]` on any
     failure so the caller falls through to Tier 3."""
     raw_items: list[dict] = []
+    period_type = filing.period_type_of(statement_type)
 
     if filing.xbrl_url:
         try:
             xml_bytes = await _download(filing.xbrl_url)
-            # A balance sheet is a balance on the date; the others cover the span their row is labelled with.
-            span = None if statement_type is StatementType.BALANCE_SHEET else filing.period_type_of(statement_type)
-            facts = xbrl_parser.extract_facts(xml_bytes, filing.period_end, span)
+            covered = None
+            if statement_type is StatementType.CASH_FLOW:
+                # The year to date, whatever quarter the filing names: its context says what span that is (#985).
+                facts, covered = xbrl_parser.extract_cumulative_facts(xml_bytes, filing.period_end)
+            else:
+                # A balance sheet is a balance on the date; the P&L covers the span its row is labelled with.
+                span = None if statement_type is StatementType.BALANCE_SHEET else period_type
+                facts = xbrl_parser.extract_facts(xml_bytes, filing.period_end, span)
             mapped, _raw = xbrl_parser.map_facts_to_line_items(facts)
             raw_items = [
                 {"label": it["label"], "value": it["value"]}
                 for it in mapped
                 if it["statement_type"] == statement_type
             ]
+            if raw_items and covered is not None:
+                period_type = covered
         except Exception as exc:  # noqa: BLE001 — download/parse is best-effort
             logger.info("XBRL parse for %s failed: %s", filing.xbrl_url, exc)
 
@@ -389,7 +404,7 @@ async def extract_tier1_line_items(
             "label": it["label"],
             "value": it["value"],
             "period_end": filing.period_end,
-            "period_type": filing.period_type_of(statement_type),
+            "period_type": period_type,
         }
         for it in raw_items
     ]

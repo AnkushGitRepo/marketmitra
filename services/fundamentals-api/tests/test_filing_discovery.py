@@ -351,6 +351,7 @@ async def test_period_type_depends_on_the_statement(monkeypatch, subject, statem
 
     monkeypatch.setattr(fd, "_download", fake_dl)
     monkeypatch.setattr(fd.xbrl_parser, "extract_facts", lambda *_: {})
+    monkeypatch.setattr(fd.xbrl_parser, "extract_cumulative_facts", lambda *_: ({}, None))
     monkeypatch.setattr(
         fd.xbrl_parser,
         "map_facts_to_line_items",
@@ -378,10 +379,77 @@ def test_a_march_filing_covers_the_year_for_cash_flow_and_balance_sheet(text):
     assert _period_type_for(date(2026, 3, 31), text).value == "quarterly"
 
 
-@pytest.mark.parametrize(("month", "text"), [(9, "Second Quarter"), (3, "First Quarter"), (3, "Third Quarter")])
-def test_an_interim_quarter_stays_quarterly_for_cash_flow(month, text):
+@pytest.mark.parametrize(
+    ("month", "text", "expected"),
+    [
+        (6, "First Quarter", "quarterly"),
+        (6, "Quarterly", "quarterly"),
+        (3, "First Quarter", "quarterly"),
+        (9, "Second Quarter", "irregular"),
+        (9, "Quarterly", "irregular"),
+        (12, "Third Quarter", "irregular"),
+        (3, "Third Quarter", "irregular"),
+        (6, "Fourth Quarter", "annual"),
+    ],
+)
+def test_an_interim_cash_flow_covers_the_year_to_date(month, text, expected):
+    """A second or third quarter's cash flow is six or nine months, not a quarter (#985)."""
     from datetime import date
 
     from app.ingestion.filing_discovery import _cumulative_period_type_for
 
-    assert _cumulative_period_type_for(date(2026, month, 30 if month == 9 else 31), text).value == "quarterly"
+    day = 31 if month in (3, 12) else 30
+    assert _cumulative_period_type_for(date(2026, month, day), text).value == expected
+
+
+@pytest.mark.asyncio
+async def test_a_year_to_date_xbrl_cash_flow_is_read_and_labelled_by_its_span(monkeypatch):
+    xml = (
+        b'<x:xbrl xmlns:x="http://www.xbrl.org/2003/instance"><x:context id="C"><x:entity/><x:period>'
+        b"<x:startDate>2026-04-01</x:startDate><x:endDate>2026-09-30</x:endDate></x:period></x:context>"
+        b'<CashFlowsFromUsedInOperatingActivities contextRef="C">70000000</CashFlowsFromUsedInOperatingActivities></x:xbrl>'
+    )
+
+    async def fake_dl(url):
+        return xml
+
+    monkeypatch.setattr(fd, "_download", fake_dl)
+    # The filing names only the quarter, which is not what its cash flow covers.
+    filing = fd.FilingRef("NSE", date(2026, 9, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
+
+    [item] = await fd.extract_tier1_line_items(filing, StatementType.CASH_FLOW)
+
+    assert (item["value"], item["period_type"]) == (Decimal(7), PeriodType.IRREGULAR)
+
+
+@pytest.mark.parametrize(
+    ("period_type", "screener_read"), [(PeriodType.IRREGULAR, True), (PeriodType.ANNUAL, False)]
+)
+@pytest.mark.asyncio
+async def test_a_part_year_cash_flow_does_not_stand_in_for_the_screener_history(monkeypatch, period_type, screener_read):
+    from app.db.models import CompanyORM
+    from app.services import fundamentals_service as svc
+
+    async def fake_discover(nse, bse):
+        return fd.FilingRef("NSE", date(2026, 9, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
+
+    async def fake_extract(filing, statement_type):
+        return [
+            {"label": label, "value": Decimal(1), "period_end": date(2026, 9, 30), "period_type": period_type}
+            for label in "abcd"
+        ]
+
+    calls: list[str] = []
+
+    async def fake_tier3(symbol, statement_type):
+        calls.append(symbol)
+        return []
+
+    monkeypatch.setattr(svc.filing_discovery, "discover_latest_financial_filing", fake_discover)
+    monkeypatch.setattr(svc.filing_discovery, "extract_tier1_line_items", fake_extract)
+    monkeypatch.setattr(svc.tier3, "fetch_financial_statement", fake_tier3)
+
+    company = CompanyORM(id=1, nse_symbol="RELIANCE", bse_code="500325")
+    await svc.get_financial_statement(_FakeSession(), company, StatementType.CASH_FLOW)
+
+    assert bool(calls) is screener_read
