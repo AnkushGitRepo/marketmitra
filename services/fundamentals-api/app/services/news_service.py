@@ -202,6 +202,11 @@ async def _with_decision_tones(session: AsyncSession, items: list[dict]) -> list
 async def _refresh_broad(session: AsyncSession) -> None:
     await ensure_company_master_populated(session)
     items, notices = await asyncio.gather(ingest.fetch_broad_items(), regulators.fetch_regulator_items())
+    fetched = bool(items or notices)
+    now = datetime.now(UTC)
+    # What is already past retention is dropped here: stored, it would be pruned and stored again as new (#943).
+    items = _within_retention(items, now, _settings.news_retention_days)
+    notices = _within_retention(notices, now, _settings.regulator_retention_days)
     if items:
         name_index = await _build_name_index(session)
         for item in items:
@@ -212,7 +217,7 @@ async def _refresh_broad(session: AsyncSession) -> None:
     # Regulator notices (#365) are sector-wide, so they are not tagged to companies.
     if notices:
         await _store(session, notices, symbols=[])
-    if items or notices:
+    if fetched:
         await _prune(session)
 
 
