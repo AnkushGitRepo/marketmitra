@@ -62,7 +62,7 @@ Non-goals (as implemented today):
 
 **Open a mover or an index.** Clicking a mover row goes to `/stock/{symbol}` in lower case (`MoverPanel.tsx:25`); the stock page upper-cases the segment. Index cards link to their index pages (`IndexCard.tsx`, not read in full).
 
-**Use the SIP leaderboard.** The default view (5Y, all sectors) uses the rows rendered on the server. Changing the tenure or the sector fetches `/api/screener/sip` from the browser (`sipLeaderboard.ts`), and the previous request is aborted. The old rows stay, dimmed, while the new ones load. If the request fails (network error, non-2xx or an unexpected body), the old rows are removed and the card shows "Could not load the leaderboard for this filter." with a "Try again" button that repeats the same request (#886). Each row links to `/stock/{symbol}`.
+**Use the SIP leaderboard.** The default view (5Y, all sectors) uses the rows rendered on the server. Changing the tenure or the sector fetches `/api/screener/sip` from the browser (`sipLeaderboard.ts`), and the previous request is aborted. The old rows stay, dimmed, while the new ones load. If the request fails (network error, non-2xx or an unexpected body), the old rows are removed and the card shows "The Stock SIP data is not available right now." with a "Try again" button that repeats the same request (#886). The same state shows when the server could not load the default rows (`getTopHistoricalSips` returns `null`; `[]` means the service answered with nothing), and `/api/screener/sip` answers 503 during an outage (#888). Each row links to `/stock/{symbol}`.
 
 **Read alerts.** The card shows up to three triggered alerts from the last seven days, unread first, newest first. "All alerts" goes to `/alerts`.
 
@@ -421,7 +421,8 @@ Tests were run for the fixes in #714 (full suite 4,669 passing, see section 15);
 | Brief route | not found by file name | Not read for this page. |
 | Stock SIP | `src/lib/dashboard/stockSip.test.ts` | Not read for this page. |
 | Stock SIP card states | `src/lib/dashboard/sipLeaderboard.test.ts` | Failed, empty and successful responses; which rows each state keeps (#886). |
-| Screener SIP route | `src/app/api/screener/sip/route.test.ts` | Not read for this page. |
+| Screener SIP route | `src/app/api/screener/sip/route.test.ts` | Includes the uncached 503 for an outage (#888). |
+| Stock SIP outage rendering | `src/components/screener/sipOutage.test.ts` | Server-rendered card and screener tab: unavailable and no-data states (#888). |
 
 Gaps visible from the file list:
 - No component test for `DashboardPageClient`, `HeroPortfolioCard`, `StructuredBriefCard` or `HistoricalStockSipCard`. The project's test environment is node only (per the stock page doc), so component behaviour is untested.
@@ -498,4 +499,4 @@ the model the second time.
 - **#716 (partial, 2026-12-27):** added lazy non-unique MongoDB indexes on `holdings` (`user_created`, `{ userId: 1, createdAt: 1 }`) and `insights` (`scope_key_user`, `{ scope: 1, key: 1, userId: 1 }`), and added `Cache-Control: public, s-maxage=60, stale-while-revalidate=120` to `GET /api/markets/overview`.
 - **#886 (2026-12-29):** a failed SIP leaderboard filter change now shows an error with a retry instead of the previous filter's rows (`sipLeaderboard.ts` and its test). The card itself was not checked in a browser.
 - **Still open:** the brief cost and TTL items (#715, item 4 above), and the remaining #716 items (Suspense boundaries, RSC payload, client islands).
-
+- **#888 (2026-12-30):** an outage of the data service no longer shows the "figures will appear after the post-close sync" text on the SIP card. Not checked in a browser.
