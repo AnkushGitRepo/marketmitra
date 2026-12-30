@@ -8,7 +8,7 @@ export interface ScreenConfig {
   maxDebtToEquity: number;
   /** Per-sector override of maxDebtToEquity (sector names as the API returns them). */
   debtToEquityBySector: Record<string, number>;
-  /** Sectors where D/E is not meaningful (lenders); the gate is skipped, and flagged. */
+  /** Sectors where D/E is not judged as a whole; lenders are exempt under any sector (see `isDebtExempt`). */
   debtToEquityExemptSectors: string[];
   /** Matches the industry (or, without one, the sector) of a lender. Deposits are not in the
    * capital figures, so ROCE is skipped for them. The sources name these differently. */

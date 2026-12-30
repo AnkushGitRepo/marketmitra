@@ -33,6 +33,12 @@ export function lenderStatus(company: Pick<ScreenData, 'sector' | 'industry'>, c
   return cfg.debtToEquityExemptSectors.includes(sector) ? 'unknown' : 'not_lender';
 }
 
+/** Whether debt/equity is left unjudged: a lender, or any company in an exempt sector. The stored
+ * sector can be "Banks" or "Finance", so the sector list alone misses lenders. */
+export function isDebtExempt(company: Pick<ScreenData, 'sector' | 'industry'>, cfg: ScreenConfig): boolean {
+  return cfg.debtToEquityExemptSectors.includes(company.sector ?? '') || lenderStatus(company, cfg) === 'lender';
+}
+
 /** The newest rows up to the first missing or irregular fiscal year (newest first). */
 export function unbrokenYears(annual: AnnualYear[]): AnnualYear[] {
   const end = annual.findIndex((y, i) => {
@@ -131,8 +137,9 @@ function debtGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const sector = data.sector ?? '';
   const limit = cfg.debtToEquityBySector[sector] ?? cfg.maxDebtToEquity;
   const base = { id: 'debt_equity', label: 'Debt / equity', threshold: `≤ ${limit}` };
-  if (cfg.debtToEquityExemptSectors.includes(sector)) {
-    return gate(base, 'not_applicable', 'n/a', `Debt is the business for ${sector}; judge lenders on separate measures.`);
+  if (isDebtExempt(data, cfg)) {
+    const named = cfg.debtToEquityExemptSectors.includes(sector) ? sector : data.industry?.trim() || sector;
+    return gate(base, 'not_applicable', 'n/a', `Debt is the business for ${named}; judge lenders on separate measures.`);
   }
   const y = data.annual[0];
   if (!y || y.borrowings === null || y.equityCapital === null || y.reserves === null) {

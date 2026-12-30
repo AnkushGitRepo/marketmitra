@@ -84,6 +84,38 @@ describe('runScreen', () => {
     expect(r.eligible).toBe(true);
   });
 
+  const leveraged = (sector: string | null, industry: string | null) =>
+    healthy({ sector, industry, annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
+
+  it.each([
+    ['Banks', 'Private Sector Bank'],
+    ['Banks', null],
+    ['Finance', 'Non Banking Financial Company (NBFC)'],
+    ['Finance', 'Housing Finance Company'],
+    ['Finance', null],
+  ])('exempts a lender stored under sector %s, industry %s, from debt/equity (#936)', (sector, industry) => {
+    const r = runScreen(leveraged(sector, industry), cfg);
+    const g = r.gates.find((x) => x.id === 'debt_equity')!;
+    expect(g.status).toBe('not_applicable');
+    expect(g.detail).toContain(industry ?? sector);
+    expect(r.flags.join(' ')).toMatch(/Debt\/equity was skipped/);
+  });
+
+  it.each([
+    ['Finance', 'Holding Company'],
+    ['Finance', 'Asset Management Company'],
+    ['Consumer Goods', null],
+  ])('still judges debt/equity under sector %s, industry %s (#936)', (sector, industry) => {
+    expect(statusOf(leveraged(sector, industry), 'debt_equity').status).toBe('fail');
+  });
+
+  it.each(['Life Insurance', 'Asset Management Company', null])(
+    'keeps the whole Financial Services sector exempt from debt/equity, industry %s (#936)',
+    (industry) => {
+      expect(statusOf(leveraged('Financial Services', industry), 'debt_equity').status).toBe('not_applicable');
+    },
+  );
+
   it('does not judge lenders on ROCE, and says so instead of passing them (#922)', () => {
     const lowRoce = healthy({
       sector: 'Financial Services',
