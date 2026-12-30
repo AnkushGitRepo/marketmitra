@@ -31,6 +31,12 @@ describe('bestRows', () => {
     expect(bestRows([0, 12], 'low')).toEqual(new Set());
   });
 
+  it('lets zero win where no debt is the best figure, but still never a negative one (#905)', () => {
+    expect(bestRows([0, 12, -3], 'low_or_zero')).toEqual(new Set([0]));
+    expect(bestRows([0, null, 0, 1.2], 'low_or_zero')).toEqual(new Set([0, 2]));
+    expect(bestRows([0, null], 'low_or_zero')).toEqual(new Set());
+  });
+
   it('finds the highest or lowest, ties included', () => {
     expect(bestRows([1, 5, null, 5], 'high')).toEqual(new Set([1, 3]));
     expect(bestRows([1, 5, null], 'low')).toEqual(new Set([0]));

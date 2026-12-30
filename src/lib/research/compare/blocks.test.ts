@@ -51,6 +51,19 @@ describe('matrixBlocks', () => {
   });
 });
 
+describe('a debt-free company (#905)', () => {
+  const marked = (debts: readonly number[]) => {
+    const table = matrixBlocks(debts.map((debtToEquity, i) => co(`C${i}`, { debtToEquity })))[0] as Extract<ReturnType<typeof matrixBlocks>[number], { type: 'data_table' }>;
+    const row = table.rows.findIndex((r) => r.measure === 'Debt / equity');
+    return table.highlights?.filter((h) => h.row === row).map((h) => h.column);
+  };
+
+  it('is marked best on debt / equity, every one of them when there are several', () => {
+    expect(marked([0.4, 0])).toEqual(['C1']);
+    expect(marked([0, 0.4, 0])).toEqual(['C0', 'C2']);
+  });
+});
+
 describe('valuationBlocks', () => {
   it('divides P/E by growth only where both are positive', () => {
     const t = valuationBlocks(set).find((b) => b.type === 'data_table') as Extract<ReturnType<typeof valuationBlocks>[number], { type: 'data_table' }>;

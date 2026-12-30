@@ -55,7 +55,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'pb', label: 'P/B', format: 'number' },
   { key: 'roce', label: 'ROCE', format: 'percent', best: 'high' },
   { key: 'roe', label: 'ROE', format: 'percent', best: 'high' },
-  { key: 'de', label: 'Debt / equity', format: 'number', best: 'low' },
+  { key: 'de', label: 'Debt / equity', format: 'number', best: 'low_or_zero' },
   { key: 'sales', label: 'Sales 3y CAGR', format: 'percent', best: 'high' },
   { key: 'profit', label: 'Profit 3y CAGR', format: 'percent', best: 'high' },
 ];
