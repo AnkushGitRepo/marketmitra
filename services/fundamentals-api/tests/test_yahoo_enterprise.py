@@ -3,12 +3,15 @@
 The numbers are what Yahoo returned for Reliance (a large, indebted group) and Newgen (a small, cash-rich company) on 2026-11-25.
 """
 
+import re
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from app.ingestion.yahoo_enterprise import (
+    _LENDER_PATTERN,
     CASH_LABEL,
     DEBT_LABEL,
     balance_sheet_items,
@@ -161,3 +164,12 @@ def test_an_empty_or_missing_frame_is_no_rows():
 
     assert frame_to_rows(pd.DataFrame()) == {}
     assert frame_to_rows(None) == {}
+
+
+def test_the_lender_pattern_is_the_one_the_app_screens_with():
+    """Both services tell a lender by name; a change to one pattern must be made to the other (#959)."""
+    config = Path(__file__).parents[3] / "src/lib/advisor/screen/config.ts"
+    declared = re.search(r"^\s*lenderIndustryPattern: /(.+)/([a-z]*),$", config.read_text(), re.MULTILINE)
+    assert declared is not None, "lenderIndustryPattern not found in config.ts"
+    assert declared.group(1) == _LENDER_PATTERN.pattern
+    assert declared.group(2) == "i" and _LENDER_PATTERN.flags & re.IGNORECASE

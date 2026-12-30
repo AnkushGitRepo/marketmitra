@@ -26,7 +26,7 @@ class _FakeScalars:
 class _FakeSession:
     """`select_responses` is popped from the front on each execute() call —
     first the pre-insert "does it exist" check, then (on conflict) the
-    re-select after rollback."""
+    re-select after rollback. Any later read (the Screener lookup) finds nothing."""
 
     def __init__(self, select_responses, *, commit_raises=None):
         self._select_responses = list(select_responses)
@@ -35,7 +35,7 @@ class _FakeSession:
         self.added = None
 
     async def execute(self, _stmt):
-        return _FakeScalars(self._select_responses.pop(0))
+        return _FakeScalars(self._select_responses.pop(0) if self._select_responses else [])
 
     def add(self, obj):
         self.added = obj
