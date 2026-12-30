@@ -39,6 +39,8 @@ class PeriodType(StrEnum):
     ANNUAL = "annual"
     QUARTERLY = "quarterly"
     TTM = "ttm"
+    # A P&L or cash-flow column that does not cover 12 months, e.g. "Mar 2024 15m"; never compared with full years.
+    IRREGULAR = "irregular"
 
 
 class DocumentType(StrEnum):

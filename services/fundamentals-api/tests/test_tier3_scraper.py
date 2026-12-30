@@ -521,3 +521,23 @@ def test_compute_cagr_none_across_a_year_end_change():
     items = [_pnl_row("Sales", y, v) for y, v in [(2023, 100), (2024, 110), (2025, 120), (2026, 130)]]
     items[0] = items[0] | {"period_end": date(2022, 12, 31)}
     assert _compute_cagr(items, "Sales") is None
+
+
+def _irregular_page(section_id: str) -> Selector:
+    return Selector(
+        f'<section id="{section_id}"><table><tr><th></th><th>Mar 2023</th><th>Mar 2024 15m</th></tr>'
+        "<tr><td>Sales</td><td>100</td><td>130</td></tr></table></section>"
+    )
+
+
+def test_an_irregular_period_is_kept_but_not_as_a_year():
+    items = _parse_financial_statement(_irregular_page("profit-loss"), StatementType.PROFIT_AND_LOSS)
+    assert [(i["period_type"], i["period_end"]) for i in items] == [
+        (PeriodType.ANNUAL, date(2023, 3, 31)),
+        (PeriodType.IRREGULAR, date(2024, 3, 31)),
+    ]
+
+
+def test_a_balance_sheet_date_stays_annual_whatever_the_period_length():
+    items = _parse_financial_statement(_irregular_page("balance-sheet"), StatementType.BALANCE_SHEET)
+    assert [i["period_type"] for i in items] == [PeriodType.ANNUAL, PeriodType.ANNUAL]

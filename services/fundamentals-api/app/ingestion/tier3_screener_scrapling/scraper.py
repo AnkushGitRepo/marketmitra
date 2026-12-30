@@ -79,7 +79,7 @@ _MONTH_ABBR = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
     "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
 }
-_PERIOD_LABEL_RE = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})$")
+_PERIOD_LABEL_RE = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})(?:\s+(\d{1,2})m)?$")
 
 
 async def _fetch_with_retry(symbol: str, url_template: str = _BASE_URL) -> Selector | None:
@@ -183,7 +183,8 @@ def _period_end_for_label(label: str) -> tuple[PeriodType, date | None]:
     else:
         next_month_first = date(year, month + 1, 1)
     period_end = date(next_month_first.year, next_month_first.month, 1) - timedelta(days=1)
-    return PeriodType.ANNUAL, period_end
+    irregular = match.group(3) not in (None, "12")
+    return PeriodType.IRREGULAR if irregular else PeriodType.ANNUAL, period_end
 
 
 def _parse_ratios(page) -> list[dict]:
@@ -243,6 +244,8 @@ def _parse_financial_statement(page, statement_type: StatementType) -> list[dict
 
     period_labels = [cell.get_all_text().strip() for cell in rows[0].css("th")][1:]
     periods = [_period_end_for_label(label) for label in period_labels]
+    if statement_type is StatementType.BALANCE_SHEET:  # a balance on a date has no length
+        periods = [(PeriodType.ANNUAL, end) if kind is PeriodType.IRREGULAR else (kind, end) for kind, end in periods]
 
     line_items: list[dict] = []
     for row in rows[1:]:
