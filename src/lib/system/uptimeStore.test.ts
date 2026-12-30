@@ -12,6 +12,7 @@ type StoredDoc = {
   slotRanks?: Record<string, 1 | 2 | 3>;
   updates?: Array<{ time: string; label: string; note?: string }>;
   updatedAt: Date;
+  writtenBy?: 'hosted';
 };
 
 let docs: StoredDoc[] = [];
@@ -33,7 +34,7 @@ const fakeCol = {
           downCount?: number;
           issueCount: number;
         };
-        $set?: { updatedAt: Date };
+        $set?: { updatedAt: Date; writtenBy?: 'hosted' };
         $push?: { updates: { $each: Array<{ time: string; label: string; note?: string }>; $slice: number } };
       }
     ) => {
@@ -76,6 +77,7 @@ const fakeCol = {
       }
       if (update.$set) {
         existing.updatedAt = update.$set.updatedAt;
+        if (update.$set.writtenBy) existing.writtenBy = update.$set.writtenBy;
       }
       if (update.$push) {
         const merged = [...(existing.updates ?? []), ...update.$push.updates.$each];
@@ -84,6 +86,10 @@ const fakeCol = {
       return { acknowledged: true };
     }
   ),
+  findOne: vi.fn(async (filter: { writtenBy: 'hosted' }) => {
+    if (throwOnDb) throw new Error('mongo unavailable');
+    return docs.find((d) => d.writtenBy === filter.writtenBy) ?? null;
+  }),
   find: vi.fn((filter: { day?: { $gte: string } } = {}) => ({
     sort: () => ({
       limit: () => ({
@@ -108,6 +114,23 @@ beforeEach(() => {
 });
 
 describe('uptimeStore', () => {
+  const probe = [{ id: 'mongodb', label: 'MongoDB Atlas', status: 'down' as const }];
+  const at = new Date('2026-12-08T08:00:00Z');
+
+  it('leaves a history the hosted site writes to alone (#895)', async () => {
+    await expect(recordComponentSnapshots(probe, at, 'hosted')).resolves.toBe(true);
+    await expect(recordComponentSnapshots(probe, at, 'own')).resolves.toBe(false);
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({ checksCount: 1, writtenBy: 'hosted' });
+  });
+
+  it('keeps recording a self-hosted history of its own', async () => {
+    await expect(recordComponentSnapshots(probe, at, 'own')).resolves.toBe(true);
+    await expect(recordComponentSnapshots(probe, at, 'own')).resolves.toBe(true);
+    expect(docs[0].checksCount).toBe(2);
+    expect(docs[0].writtenBy).toBeUndefined();
+  });
+
   it('atomically preserves worst daily status, skips not_configured, and sanitizes notes', async () => {
     const t1 = new Date('2026-12-08T08:00:00Z');
     const t2 = new Date('2026-12-08T09:00:00Z');

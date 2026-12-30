@@ -513,7 +513,7 @@ Tests next to the code (names read from the files; all are unit tests, none run 
 | `src/lib/auth/admin.test.ts` | Self-host admin, hosted allowlist, closed by default, exact match, missing user |
 | `src/lib/auth/accounts.test.ts` | Single-session state, display name fallback, active sessions, current first, no mutation |
 | `src/lib/auth/clientSession.test.ts` | `__client_uat` parsing, signed-out zero, suffixed names, unrelated cookies ignored |
-| `src/lib/system/sharedData.test.ts` | Status history only in production, hosted and local data kept apart |
+| `src/lib/system/sharedData.test.ts` | Who may write status history, hosted and local data kept apart |
 
 Gaps (from the file list):
 
