@@ -80,11 +80,24 @@ def matcher_name(raw_name: str) -> str | None:
     return stripped
 
 
-def build_name_pattern(name: str) -> re.Pattern[str]:
-    return re.compile(r"\b" + re.escape(name) + r"\b", re.IGNORECASE)
+class NamePattern:
+    """A whole-phrase, case-insensitive company-name match. A plain substring check comes first and the regex is compiled
+    only on a hit: running thousands of regexes over every headline held the event loop for seconds (#942)."""
+
+    def __init__(self, name: str) -> None:
+        self._needle = name.lower()
+
+    def search(self, text: str) -> re.Match[str] | None:
+        if self._needle not in text.lower():
+            return None
+        return re.search(r"\b" + re.escape(self._needle) + r"\b", text, re.IGNORECASE)
 
 
-def tag_symbols(text: str, name_index: list[tuple[str, re.Pattern[str]]]) -> list[str]:
+def build_name_pattern(name: str) -> NamePattern:
+    return NamePattern(name)
+
+
+def tag_symbols(text: str, name_index: list[tuple[str, NamePattern]]) -> list[str]:
     """Symbols whose matcher-name appears (whole phrase, word-bounded) in
     `text`. Order-preserving, deduped. Empty is a normal result."""
     hits: list[str] = []
