@@ -15,6 +15,7 @@ import {
   type IncidentUpdate,
   type MinimalComponentHealth,
 } from './uptime';
+import type { StatusHistoryWriter } from './sharedData';
 
 interface SystemUptimeDayDoc {
   readonly day: string;
@@ -28,6 +29,8 @@ interface SystemUptimeDayDoc {
   readonly slotRanks?: Readonly<Record<string, 1 | 2 | 3>>;
   readonly updates?: readonly IncidentUpdate[];
   readonly updatedAt: Date;
+  /** Set on days the public site wrote, so a local install on the same database stays out (#895). */
+  readonly writtenBy?: 'hosted';
 }
 
 const COLLECTION = 'systemUptimeDays';
@@ -69,15 +72,18 @@ function rankForDayStatus(status: 'up' | 'degraded' | 'down'): 1 | 2 | 3 {
 /**
  * Atomically records sanitized daily check counts and worst status per configured component.
  * Skips `not_configured` components and swallows DB errors so health checks never fail.
+ * An `own` writer records nothing into a history the hosted site writes to (#895).
  * Returns `true` when today's snapshot was persisted, `false` otherwise.
  */
 export async function recordComponentSnapshots(
   components: readonly MinimalComponentHealth[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  writer: Exclude<StatusHistoryWriter, 'none'> = 'own'
 ): Promise<boolean> {
   try {
     await ensureUptimeIndexes();
     const col = await collection();
+    if (writer === 'own' && (await col.findOne({ writtenBy: 'hosted' }, { projection: { _id: 1 } }))) return false;
     const day = utcDayKey(now);
     const slot = utcHalfHourSlot(now);
     const time = utcTimeLabel(now);
@@ -105,7 +111,7 @@ export async function recordComponentSnapshots(
           downCount: rank === 3 ? 1 : 0,
           issueCount: rank > 1 ? 1 : 0,
         },
-        $set: { updatedAt: now },
+        $set: { updatedAt: now, ...(writer === 'hosted' ? { writtenBy: writer } : {}) },
       };
       if (updateEntry) {
         updateDoc.$push = { updates: { $each: [updateEntry], $slice: -6 } };

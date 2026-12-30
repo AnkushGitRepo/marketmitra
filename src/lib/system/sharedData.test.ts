@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { recordsStatusHistory, servesUser } from './sharedData';
+import { servesUser, statusHistoryWriter } from './sharedData';
 
 describe('shared database rules', () => {
-  it('records status history only from a real deployment', () => {
-    expect(recordsStatusHistory({ NODE_ENV: 'production', VERCEL_ENV: 'production' })).toBe(true);
-    expect(recordsStatusHistory({ NODE_ENV: 'production' })).toBe(true);
-    expect(recordsStatusHistory({ NODE_ENV: 'development' })).toBe(false);
-    expect(recordsStatusHistory({ NODE_ENV: 'production', VERCEL_ENV: 'preview' })).toBe(false);
+  it('writes the shared history only from the hosted production deployment (#895)', () => {
+    expect(statusHistoryWriter(true, { NODE_ENV: 'production', VERCEL_ENV: 'production' })).toBe('hosted');
+    expect(statusHistoryWriter(true, { NODE_ENV: 'production' })).toBe('none');
+    expect(statusHistoryWriter(true, { NODE_ENV: 'production', VERCEL_ENV: 'preview' })).toBe('none');
+    expect(statusHistoryWriter(true, { NODE_ENV: 'development', VERCEL_ENV: 'production' })).toBe('none');
+  });
+
+  it('lets a self-hosted install keep its own history, but not from dev or a preview', () => {
+    expect(statusHistoryWriter(false, { NODE_ENV: 'production' })).toBe('own');
+    expect(statusHistoryWriter(false, { NODE_ENV: 'production', VERCEL_ENV: 'production' })).toBe('own');
+    expect(statusHistoryWriter(false, { NODE_ENV: 'development' })).toBe('none');
+    expect(statusHistoryWriter(false, { NODE_ENV: 'production', VERCEL_ENV: 'preview' })).toBe('none');
+    expect(statusHistoryWriter(false, { NODE_ENV: 'production', VERCEL_ENV: 'development' })).toBe('none');
   });
 
   it('keeps hosted and local alerts apart', () => {

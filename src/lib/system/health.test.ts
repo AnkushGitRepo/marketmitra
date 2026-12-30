@@ -38,7 +38,7 @@ vi.mock('./eventLog', () => ({
 const recordComponentSnapshots = vi.fn(async () => true);
 const listComponentSnapshotsSince = vi.fn(async () => []);
 vi.mock('./uptimeStore', () => ({
-  recordComponentSnapshots: () => recordComponentSnapshots(),
+  recordComponentSnapshots: (...args: unknown[]) => recordComponentSnapshots(...(args as [])),
   listComponentSnapshotsSince: () => listComponentSnapshotsSince(),
 }));
 
@@ -50,6 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   rateLimitEnabled = false;
   hosted = true;
+  vi.stubEnv('VERCEL_ENV', 'production');
   dbPing.mockResolvedValue({ ok: 1 });
   fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
@@ -58,6 +59,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -130,6 +132,20 @@ describe('getSystemStatus', () => {
   it('writes the history only when asked to persist', async () => {
     await getSystemStatus({ persist: true });
     expect(recordComponentSnapshots).toHaveBeenCalledTimes(1);
+    expect(recordComponentSnapshots).toHaveBeenCalledWith(expect.any(Array), expect.any(Date), 'hosted');
+  });
+
+  it('writes no history from a hosted-mode build run outside the production deployment (#895)', async () => {
+    vi.stubEnv('VERCEL_ENV', undefined);
+    await getSystemStatus({ persist: true });
+    expect(recordComponentSnapshots).not.toHaveBeenCalled();
+  });
+
+  it('records a self-hosted probe as its own history', async () => {
+    hosted = false;
+    vi.stubEnv('VERCEL_ENV', undefined);
+    await getSystemStatus({ persist: true });
+    expect(recordComponentSnapshots).toHaveBeenCalledWith(expect.any(Array), expect.any(Date), 'own');
   });
 
   it('marks MongoDB down when the ping hangs past the time limit', async () => {

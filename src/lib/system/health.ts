@@ -17,7 +17,7 @@ import {
   utcDayKey,
   type UptimeHistory,
 } from './uptime';
-import { recordsStatusHistory } from './sharedData';
+import { statusHistoryWriter } from './sharedData';
 import { withTimeout } from './timeout';
 import { listComponentSnapshotsSince, recordComponentSnapshots } from './uptimeStore';
 
@@ -232,9 +232,10 @@ export async function getSystemStatus(options: GetSystemStatusOptions = {}): Pro
 
   if (mongo.status === 'operational') {
     // Time-boxed like the checks: a hung write or read must not hold the page or run the probe past its limit.
+    const writer = options.persist ? statusHistoryWriter(isHosted()) : 'none';
     const persisted =
-      options.persist && recordsStatusHistory()
-        ? await withTimeout(recordComponentSnapshots(components, now), historyTimeoutMs()).catch((err: unknown) => {
+      writer !== 'none'
+        ? await withTimeout(recordComponentSnapshots(components, now, writer), historyTimeoutMs()).catch((err: unknown) => {
             failureDetail('history-write', err);
             return false;
           })
