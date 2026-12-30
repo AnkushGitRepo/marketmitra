@@ -238,23 +238,30 @@ async def _fetch_within_budget(names: dict[str, str]) -> dict[str, list[dict]]:
 
 
 async def _refresh_symbols(session: AsyncSession, symbols: list[str]) -> None:
-    """Fetch and store news for `symbols` within the refresh budget. One that does not make it is forgotten from
-    `_attempts`, so the next read tries it instead of waiting out the TTL."""
+    """Fetch and store news for `symbols` within the refresh budget. The caller has recorded them all in `_attempts`;
+    one that was not processed (timed out, over budget, or an error on the way) is forgotten, so the next read tries it
+    instead of waiting out the TTL."""
     deadline = asyncio.get_running_loop().time() + SYMBOL_REFRESH_BUDGET_SECONDS
-    rows = await session.execute(
-        select(CompanyMasterORM.symbol, CompanyMasterORM.name).where(CompanyMasterORM.symbol.in_(symbols))
-    )
-    found = dict(rows.all())
-    names = {symbol: found[symbol] for symbol in symbols if found.get(symbol)}
-    fetched = await _fetch_within_budget(names)
-    for symbol in names:
-        if symbol not in fetched or asyncio.get_running_loop().time() > deadline:
+    unprocessed = set(symbols)
+    try:
+        rows = await session.execute(
+            select(CompanyMasterORM.symbol, CompanyMasterORM.name).where(CompanyMasterORM.symbol.in_(symbols))
+        )
+        found = dict(rows.all())
+        names = {symbol: found[symbol] for symbol in symbols if found.get(symbol)}
+        unprocessed = set(names)  # one with no company name has nothing to fetch, now or on the next read
+        fetched = await _fetch_within_budget(names)
+        for symbol in names:
+            if symbol not in fetched or asyncio.get_running_loop().time() > deadline:
+                continue
+            items = _within_retention(fetched[symbol], datetime.now(UTC), _settings.news_retention_days)
+            if items:
+                items = await _with_decision_tones(session, items)
+                await _store(session, items, symbols=[symbol])
+            unprocessed.discard(symbol)
+    finally:
+        for symbol in unprocessed:
             _attempts.pop(f"sym:{symbol}", None)
-            continue
-        items = _within_retention(fetched[symbol], datetime.now(UTC), _settings.news_retention_days)
-        if items:
-            items = await _with_decision_tones(session, items)
-            await _store(session, items, symbols=[symbol])
 
 
 # --- public read -----------------------------------------------------------

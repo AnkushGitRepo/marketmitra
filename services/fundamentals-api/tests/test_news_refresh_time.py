@@ -263,3 +263,39 @@ async def test_a_company_feed_that_answers_with_nothing_is_still_remembered(monk
     _attempted("QUIET")
     await svc._refresh_symbols(_ReadSession({"QUIET": "Quiet Limited"}), ["QUIET"])
     assert set(svc._attempts) == {"sym:QUIET"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("step", ["_with_decision_tones", "_store"])
+async def test_an_error_leaves_every_unprocessed_symbol_for_the_next_read(monkeypatch, step):
+    async def fetch(_name):
+        return [_item()]
+
+    _symbol_fakes(monkeypatch, fetch)
+    calls = 0
+
+    async def fails_the_second_time(_session, items, symbols=None):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("boom")
+        return items
+
+    monkeypatch.setattr(svc, step, fails_the_second_time)
+    _attempted("A", "B", "C", "UNKNOWN")
+    session = _ReadSession({s: f"{s} Limited" for s in "ABC"})
+    with pytest.raises(RuntimeError):
+        await svc._refresh_symbols(session, ["A", "B", "C", "UNKNOWN"])
+    assert set(svc._attempts) == {"sym:A", "sym:UNKNOWN"}  # done, and not a listed company: no point asking again
+
+
+@pytest.mark.asyncio
+async def test_a_failed_name_lookup_leaves_the_symbols_for_the_next_read():
+    class _Broken:
+        async def execute(self, _stmt):
+            raise RuntimeError("connection lost")
+
+    _attempted("A")
+    with pytest.raises(RuntimeError):
+        await svc._refresh_symbols(_Broken(), ["A"])
+    assert svc._attempts == {}
