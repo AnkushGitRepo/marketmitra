@@ -282,7 +282,7 @@ const MAX_SEARCH_QUERY = 64;
 /** Throws `DataServiceUnavailableError` when the service cannot be asked, so an empty list always means "no match" (#907). */
 export async function searchSymbolsStrict(query: string): Promise<SearchResultOut[]> {
   // No caching: search results must reflect the live query string.
-  const path = `/search?q=${encodeURIComponent(query.slice(0, MAX_SEARCH_QUERY))}`;
+  const path = `/search?q=${encodeURIComponent(Array.from(query).slice(0, MAX_SEARCH_QUERY).join(''))}`;
   try {
     const response = await fetch(`${BASE_URL}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
     if (response.ok) return (await response.json()) as SearchResultOut[];
