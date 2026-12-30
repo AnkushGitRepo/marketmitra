@@ -99,7 +99,7 @@ def test_get_company_peers_includes_target_flag(client, monkeypatch):
                 is_target=True,
                 cmp=Decimal("1322.0"),
                 pe=Decimal("21.8"),
-                market_cap=Decimal("900000"),
+                market_cap=Decimal(900000),
                 div_yield=None,
                 net_profit_qtr=None,
                 qtr_profit_var_pct=None,
