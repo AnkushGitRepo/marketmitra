@@ -223,7 +223,7 @@ The drawdown review, the portfolio audit, the deployment simulator (`diagnostics
 
 | Gate | Default rule (`config.ts`) |
 | --- | --- |
-| 1. Return on capital | average of the last 5 derived ROCE values at least 15 per cent; Financial Services exempt |
+| 1. Return on capital | average of the last 5 derived ROCE values at least 15 per cent; lenders exempt |
 | 2. Debt | borrowings to equity at most 0.5; Financial Services exempt |
 | 3. Cash | at least 4 of the last 5 years with positive free cash flow |
 | 4. Growth | at most 1 down year in the last 5, for revenue and for profit |
@@ -231,7 +231,7 @@ The drawdown review, the portfolio audit, the deployment simulator (`diagnostics
 | 6. Promoter trend | fails if promoter holding fell in each of the last 4 quarters and by at least 1 point in total |
 | 7. Valuation | current P/E at most the 5-year median P/E times 1, with at least 3 points |
 
-For lenders (`lenderSectors`, currently the whole Financial Services sector) the debt and return-on-capital gates show as Skipped with the reason, and each raises a flag (#922). The capital figure leaves out deposits, so either number would mislead. A skipped gate does not count for or against eligibility or the score, so the Advisor has no leverage or return check for these companies: judge them separately.
+Lenders are told apart by the company's industry (`lenderStatus` in `screen/rules.ts`, pattern `lenderIndustryPattern`): banks, NBFCs, housing finance, microfinance and financial institutions, in the spellings of the different sources, including the broad "Finance" (#922). Their return-on-capital gate shows as Skipped and raises a flag, because the capital figure leaves out deposits. Other financial companies (insurers, asset managers, exchanges, depositories, brokers) are judged. With no industry, a sector such as "Banks" still counts as a lender; a Financial Services company with no industry shows the gate as Unknown, which blocks eligibility. The debt gate is unchanged and still skips the whole Financial Services sector. A skipped gate does not count for or against eligibility or the score.
 
 Data age is capped at 15 months (`config.ts:50`). Inputs come from `loadScreenData` (`src/lib/advisor/screen/fetch.ts:23-49`). The screen result is computed on every call and is not stored by the Advisor. The memo stores the screen snapshot it was written against (`src/lib/advisor/memo/service.ts:96`).
 
@@ -276,7 +276,7 @@ flowchart TD
 - **Criterion evaluation** is a number and a comparison, with no model (`src/lib/advisor/journal/killMonitor.ts:109-126`). A criterion fires when every value in its window breaches the threshold. A missing value makes the criterion `unknown`, which never alerts (`killMonitor.ts:115-117`).
 - **Net worth at or below zero** (#892): for debt to equity, such a year has no meaningful ratio. It breaches any ceiling (`>`) and never breaches a floor (`<`), even if borrowings are missing. In a multi-year criterion every other year must still breach. The alert shows "negative net worth" (or "zero net worth") in place of a number. Lenders are not judged (see below).
 - **ROCE without capital employed** (#900): when equity, reserves and borrowings add up to zero or less there is no ratio. With an operating loss (profit before tax plus interest below zero) the year breaches any floor and never breaches a ceiling. With an operating profit or break-even it stays `unknown`, because an asset-light business can look the same as a distressed one.
-- **Lenders** (#922): the ROCE and debt-to-equity criteria, standing or from the memo, are not applied to Financial Services companies and never fire. A review lists each one under "Not checked" with the reason, apart from the count of criteria that lacked data. That list appears only on "Check theses now"; the scheduled review does not show it.
+- **Lenders** (#922): ROCE criteria, standing or from the memo, are not applied to lenders (as told apart in section 5.5) and debt-to-equity criteria are not applied to the Financial Services sector. A Financial Services company with no industry has ROCE criteria `unknown`. "Check theses now" lists the rules not applied under "Not checked" with the reason, says how many criteria were evaluated, and does not report that none fired when none was evaluated. The scheduled review does not show this.
 - **Net profit growth from a loss or break-even** (#900): there is no percentage, so the case is read by direction, the same for every sector:
 
 | Prior year | Latest year | Floor (`<` t) | Ceiling (`>` t) |

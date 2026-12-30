@@ -24,6 +24,7 @@ export interface RawPrice {
 export interface RawScreenInputs {
   symbol: string;
   sector: string | null;
+  industry: string | null;
   asOf: string;
   profitAndLoss: RawLineItem[];
   balanceSheet: RawLineItem[];
@@ -105,6 +106,7 @@ export function normalizeScreenInputs(raw: RawScreenInputs): ScreenData {
   return {
     symbol: raw.symbol,
     sector: raw.sector,
+    industry: raw.industry,
     asOf: raw.asOf,
     annual,
     promoter,

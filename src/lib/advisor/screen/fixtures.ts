@@ -24,6 +24,7 @@ export function healthy(over: Partial<ScreenData> = {}): ScreenData {
   return {
     symbol: 'GOODCO',
     sector: 'Consumer Goods',
+    industry: 'Household Products',
     asOf: '2026-11-07',
     annual: [0, 1, 2, 3, 4, 5].map((b) => year(b)),
     promoter: [

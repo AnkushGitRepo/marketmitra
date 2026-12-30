@@ -8,9 +8,11 @@ export interface ScreenConfig {
   maxDebtToEquity: number;
   /** Per-sector override of maxDebtToEquity (sector names as the API returns them). */
   debtToEquityBySector: Record<string, number>;
-  /** Lenders, whose deposits are not in the capital figures: the debt/equity and ROCE
-   * gates are skipped and flagged, and the matching kill rules are not applied. */
-  lenderSectors: string[];
+  /** Sectors where D/E is not meaningful (lenders); the gate is skipped, and flagged. */
+  debtToEquityExemptSectors: string[];
+  /** Matches the industry (or, without one, the sector) of a lender. Deposits are not in the
+   * capital figures, so ROCE is skipped for them. The sources name these differently. */
+  lenderIndustryPattern: RegExp;
   /** Gate 3: years of positive free cash flow needed out of `fcfWindowYears`. */
   minPositiveFcfYears: number;
   fcfWindowYears: number;
@@ -37,7 +39,8 @@ export const DEFAULT_SCREEN_CONFIG: ScreenConfig = {
   roceYears: 5,
   maxDebtToEquity: 0.5,
   debtToEquityBySector: {},
-  lenderSectors: ['Financial Services'],
+  debtToEquityExemptSectors: ['Financial Services'],
+  lenderIndustryPattern: /\bbanks?\b|non[ -]?banking|\bnbfc\b|housing finance|mortgage|micro ?finance|credit services|financial institution|^finance$/i,
   minPositiveFcfYears: 4,
   fcfWindowYears: 5,
   maxDownYears: 1,

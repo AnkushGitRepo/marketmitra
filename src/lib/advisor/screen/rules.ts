@@ -21,9 +21,16 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-/** Banks and NBFCs: debt is their business and deposits are not in the capital figures. */
-export function isLenderSector(sector: string | null, cfg: ScreenConfig): boolean {
-  return cfg.lenderSectors.includes(sector ?? '');
+export type LenderStatus = 'lender' | 'not_lender' | 'unknown';
+
+/** Whether a company lends (bank, NBFC, housing finance). The industry decides; without one a
+ * sector such as "Banks" still does, and a broad financial sector cannot tell. */
+export function lenderStatus(company: Pick<ScreenData, 'sector' | 'industry'>, cfg: ScreenConfig): LenderStatus {
+  const industry = company.industry?.trim();
+  if (industry) return cfg.lenderIndustryPattern.test(industry) ? 'lender' : 'not_lender';
+  const sector = company.sector ?? '';
+  if (cfg.lenderIndustryPattern.test(sector)) return 'lender';
+  return cfg.debtToEquityExemptSectors.includes(sector) ? 'unknown' : 'not_lender';
 }
 
 /** ROCE = EBIT ÷ capital employed, with EBIT = PBT + interest and capital
@@ -86,13 +93,17 @@ function completenessGate(data: ScreenData, cfg: ScreenConfig): GateResult {
 
 function roceGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const base = { id: 'roce', label: `${cfg.roceYears}-year average ROCE`, threshold: `≥ ${cfg.minAvgRocePct}%` };
-  if (isLenderSector(data.sector, cfg)) {
+  const lending = lenderStatus(data, cfg);
+  if (lending === 'lender') {
     return gate(
       base,
       'not_applicable',
       'n/a',
-      `The capital figure leaves out deposits for ${data.sector}, so ROCE would mislead; judge lenders on separate measures.`,
+      `The capital figure leaves out a lender's deposits, so ROCE would mislead (${data.industry ?? data.sector}); judge lenders on separate measures.`,
     );
+  }
+  if (lending === 'unknown') {
+    return unknown(base, 'The industry is not known, so it cannot be told whether this company lends and ROCE is meaningful.');
   }
   const years = lastYears(data, cfg.roceYears);
   const values = years.map(deriveRoce);
@@ -112,7 +123,7 @@ function debtGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const sector = data.sector ?? '';
   const limit = cfg.debtToEquityBySector[sector] ?? cfg.maxDebtToEquity;
   const base = { id: 'debt_equity', label: 'Debt / equity', threshold: `≤ ${limit}` };
-  if (isLenderSector(data.sector, cfg)) {
+  if (cfg.debtToEquityExemptSectors.includes(sector)) {
     return gate(base, 'not_applicable', 'n/a', `Debt is the business for ${sector}; judge lenders on separate measures.`);
   }
   const y = data.annual[0];
@@ -224,8 +235,8 @@ export function runScreen(data: ScreenData, cfg: ScreenConfig): ScreenResult {
   ];
 
   const flags: string[] = [];
-  const roceSkipped = gates.find((g) => g.id === 'roce')?.status === 'not_applicable';
-  const derived = !roceSkipped && data.annual[0] ? deriveRoce(data.annual[0]) : null;
+  const lending = lenderStatus(data, cfg);
+  const derived = lending === 'not_lender' && data.annual[0] ? deriveRoce(data.annual[0]) : null;
   if (derived !== null && data.reportedRocePct !== null) {
     const gap = Math.abs(derived - data.reportedRocePct);
     if (gap > cfg.roceCrossCheckTolerancePts) {
@@ -234,8 +245,8 @@ export function runScreen(data: ScreenData, cfg: ScreenConfig): ScreenResult {
       );
     }
   }
-  if (roceSkipped) {
-    flags.push('ROCE was skipped for this sector; assess returns another way.');
+  if (lending === 'lender') {
+    flags.push('ROCE was skipped for this lender; assess returns another way.');
   }
   if (gates.find((g) => g.id === 'debt_equity')?.status === 'not_applicable') {
     flags.push('Debt/equity was skipped for this sector; assess leverage another way.');

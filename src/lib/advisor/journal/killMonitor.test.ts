@@ -102,7 +102,7 @@ describe('evaluateKill', () => {
       expect(evaluateKill(floor(), company({ ...lossMaking, borrowings: null })).status).toBe('unknown');
     });
     it('stays unknown for lenders, whose deposits are not in the capital figure', () => {
-      const d = { ...company(lossMaking), sector: 'Financial Services' };
+      const d = { ...company(lossMaking), sector: 'Financial Services', industry: 'Housing Finance Company' };
       expect(evaluateKill(floor(), d).status).toBe('unknown');
     });
     it('counts as a breached year alongside a ROCE below the floor', () => {
@@ -180,11 +180,22 @@ describe('evaluateKill', () => {
     });
   });
   it('does not apply a ROCE rule to lenders, and says why (#922)', () => {
-    const d = healthy({ sector: 'Financial Services', annual: weak(2) });
+    const d = healthy({ sector: 'Financial Services', industry: 'Private Sector Bank', annual: weak(2) });
     const r = evaluateKill(rule(), d);
     expect(r.status).toBe('unknown');
     expect(r.notApplied).toMatch(/deposits/);
     expect(r.detail).toBe(r.notApplied);
+  });
+  it('still applies a ROCE rule to a financial company that does not lend (#922)', () => {
+    const d = healthy({ sector: 'Financial Services', industry: 'Life Insurance', annual: weak(2) });
+    expect(evaluateKill(rule(), d).status).toBe('fired');
+  });
+  it('cannot judge a ROCE rule for a financial company with no industry (#922)', () => {
+    const d = healthy({ sector: 'Financial Services', industry: null, annual: weak(2) });
+    const r = evaluateKill(rule(), d);
+    expect(r.status).toBe('unknown');
+    expect(r.notApplied).toBeUndefined();
+    expect(r.detail).toMatch(/industry/i);
   });
   it('says why a debt/equity rule is not applied to a lender', () => {
     const d = healthy({ sector: 'Financial Services' });

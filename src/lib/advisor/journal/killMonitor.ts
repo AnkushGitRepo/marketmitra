@@ -1,4 +1,4 @@
-import { deriveRoce, isLenderSector } from '../screen/rules';
+import { deriveRoce, lenderStatus } from '../screen/rules';
 import type { AnnualYear, ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
@@ -33,13 +33,26 @@ interface Series {
   /** For 'loss widened' periods only: the change as a % of the prior loss (negative). */
   lossChangePct?: Array<number | null>;
   notApplied?: string;
+  /** Why the series cannot be read, when that is not simply a missing figure. */
+  unreadable?: string;
 }
 
 /** The screen does not judge lenders on these, so neither does the monitor. */
-const LENDER_NOT_APPLIED: Partial<Record<KillMetric, string>> = {
-  roce_pct: 'ROCE is not applied to lenders: the capital figure leaves out deposits.',
-  debt_to_equity: 'Debt/equity is not applied to lenders: debt is the business.',
-};
+function lenderExemption(metric: KillMetric, data: ScreenData): Series | null {
+  const none: Series = { unit: 'year', values: [] };
+  if (metric === 'debt_to_equity' && DEFAULT_SCREEN_CONFIG.debtToEquityExemptSectors.includes(data.sector ?? '')) {
+    return { ...none, notApplied: 'Debt/equity is not applied to lenders: debt is the business.' };
+  }
+  if (metric !== 'roce_pct') return null;
+  switch (lenderStatus(data, DEFAULT_SCREEN_CONFIG)) {
+    case 'lender':
+      return { ...none, notApplied: 'ROCE is not applied to lenders: the capital figure leaves out deposits.' };
+    case 'unknown':
+      return { ...none, unreadable: 'The industry is not known, so ROCE cannot be judged for this financial company.' };
+    case 'not_lender':
+      return null;
+  }
+}
 
 /** ROCE, or the one case without a ratio that is plainly bad: an operating loss and no capital employed.
  * An operating profit on no capital could be distress or an asset-light business, so it stays unknown. */
@@ -82,8 +95,8 @@ function growth(values: Array<number | null>): Array<number | null> {
 }
 
 export function seriesFor(metric: KillMetric, data: ScreenData): Series {
-  const notApplied = LENDER_NOT_APPLIED[metric];
-  if (notApplied && isLenderSector(data.sector, DEFAULT_SCREEN_CONFIG)) return { unit: 'year', values: [], notApplied };
+  const exempt = lenderExemption(metric, data);
+  if (exempt) return exempt;
   switch (metric) {
     case 'roce_pct':
       return { unit: 'year', values: data.annual.map(roce) };
@@ -122,7 +135,7 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
   }
   const window = series.values.slice(0, rule.consecutivePeriods);
   if (window.length < rule.consecutivePeriods || window.some((v) => v === null)) {
-    return { status: 'unknown', observed: window, detail: 'Not enough data to evaluate this criterion.' };
+    return { status: 'unknown', observed: window, detail: series.unreadable ?? 'Not enough data to evaluate this criterion.' };
   }
   const readings = window as Reading[];
   const verdicts = readings.map((v, i) => breaches(rule, v, series.lossChangePct?.[i] ?? null));
