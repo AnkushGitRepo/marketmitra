@@ -78,3 +78,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Verified:** deploy smoke checks; `/api/status` components operational; search, SIP, news, IPO and peer requests answered 200 (NEWGEN 5 peers, EQUITASBNK 7); no errors yet on the new revision.
 **Not verified:** signed-in pages, the new unavailable states, Advisor and analyst changes in use. After the next `status-check`, today's `systemUptimeDays` documents should carry `writtenBy: 'hosted'`. Existing analysts and kill rules may alert at their next check.
 **Noticed:** refreshing `/news` requests often exceed 15 s, also before this deploy (`#942`).
+
+## 2026-12-30 — Standalone-only companies and slow news refresh
+
+**What changed:** Merged `#948` (`#940`: about 624 of 3,196 Screener rows had no ratios or sector) and `#949` (part of `#942`). Filed `#943`–`#947`.
+**Verified:** tests first; a reviewer checked 14 live Screener pages and found two retry faults in the news fix, both fixed before merge; CI.
+**Not verified:** neither is deployed; news timings not measured on Cloud Run; the two news fixes were not reviewed again. Screener rows fill in over about 8 days of refreshes after a deploy.
+
+## 2026-12-30 — Deploy of data service 00020-wgg
+
+**What changed:** On the maintainer's "ok, deploy and continue", deployed the data service only (`2aeb81d`, Cloud Run `00020-wgg`, rollback `00019-4bk`); no app files had changed.
+**Verified:** smoke checks; a refreshing `/news` answered in 9.3 s and six companies in 4.0 s; company and peer requests 200; no errors on the new revision.
+**Not verified:** one timing sample each, not a cold start; screener rows for standalone-only companies fill in over about 8 days.

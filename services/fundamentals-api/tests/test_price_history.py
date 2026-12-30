@@ -45,6 +45,18 @@ class _FakeSession:
         pass
 
 
+class _Recording(_FakeSession):
+    """Keeps every statement, so a test can count the writes."""
+
+    def __init__(self, responses):
+        super().__init__(responses)
+        self.statements: list = []
+
+    async def execute(self, stmt):
+        self.statements.append(stmt)
+        return await super().execute(stmt)
+
+
 @pytest.mark.parametrize(
     ("period", "expected_days_back"),
     [
@@ -126,13 +138,6 @@ async def test_a_refetched_bar_replaces_the_whole_stored_bar(monkeypatch):
     async def fake_history(*_args):
         return [{"trade_date": date(2026, 12, 1), "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.5, "volume": 5}]
 
-    class _Recording(_FakeSession):
-        statements: list = []
-
-        async def execute(self, stmt):
-            self.statements.append(stmt)
-            return await super().execute(stmt)
-
     monkeypatch.setattr(svc.tier2_yfinance, "get_price_history", fake_history)
     session = _Recording([_Scalar(None), None, _Scalars([])])
     await svc.get_price_history(session, CompanyORM(id=1, nse_symbol="ACME"), period="1y")
@@ -141,3 +146,46 @@ async def test_a_refetched_bar_replaces_the_whole_stored_bar(monkeypatch):
     update_part = upsert.split("DO UPDATE SET", 1)[1].replace(" ", "")
     for column in ("open", "high", "low", "close", "volume", "source_tier"):
         assert f"{column}=" in update_part, column
+
+
+def _bar(day: date, close: float) -> dict:
+    return {"trade_date": day, "open": close, "high": close, "low": close, "close": close, "volume": 1}
+
+
+@pytest.mark.asyncio
+async def test_a_five_year_history_is_written_in_one_statement(monkeypatch):
+    """One statement per bar was ~1,240 round trips per symbol, and a page asking for 14 symbols took 16-36 s (#944)."""
+    from sqlalchemy.dialects import postgresql
+
+    first = date(2022, 1, 1)
+    bars = [_bar(first + timedelta(days=i), 10.0) for i in range(1240)]
+
+    async def fake_history(*_args):
+        return bars
+
+    monkeypatch.setattr(svc.tier2_yfinance, "get_price_history", fake_history)
+    session = _Recording([_Scalar(None), None, _Scalars([])])
+    await svc.get_price_history(session, CompanyORM(id=1, nse_symbol="ACME"), period="5y")
+
+    assert len(session.statements) == 3  # latest row, one upsert, the read
+    params = session.statements[1].compile(dialect=postgresql.dialect()).params
+    assert len([name for name in params if name.startswith("trade_date")]) == 1240
+
+
+@pytest.mark.asyncio
+async def test_a_day_yahoo_repeats_is_written_once_with_its_last_values(monkeypatch):
+    """Postgres rejects an upsert that touches the same row twice, which would fail the whole history."""
+    from sqlalchemy.dialects import postgresql
+
+    day = date(2026, 12, 1)
+
+    async def fake_history(*_args):
+        return [_bar(day, 10.0), _bar(day, 11.0)]
+
+    monkeypatch.setattr(svc.tier2_yfinance, "get_price_history", fake_history)
+    session = _Recording([_Scalar(None), None, _Scalars([])])
+    await svc.get_price_history(session, CompanyORM(id=1, nse_symbol="ACME"), period="1y")
+
+    params = session.statements[1].compile(dialect=postgresql.dialect()).params
+    assert [value for name, value in params.items() if name.startswith("trade_date")] == [day]
+    assert [value for name, value in params.items() if name.startswith("close")] == [11.0]
