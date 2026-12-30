@@ -541,3 +541,58 @@ def test_an_irregular_period_is_kept_but_not_as_a_year():
 def test_a_balance_sheet_date_stays_annual_whatever_the_period_length():
     items = _parse_financial_statement(_irregular_page("balance-sheet"), StatementType.BALANCE_SHEET)
     assert [i["period_type"] for i in items] == [PeriodType.ANNUAL, PeriodType.ANNUAL]
+
+
+# --- interim balance sheets (#976) ------------------------------------
+
+
+def _dated_section(section_id: str, row_label: str, columns: list[str]) -> str:
+    heads = "".join(f"<th>{column}</th>" for column in columns)
+    cells = "".join(f"<td>{100 + i}</td>" for i in range(len(columns)))
+    return (
+        f'<section id="{section_id}"><table><thead><tr><th></th>{heads}</tr></thead>'
+        f"<tbody><tr><td>{row_label}</td>{cells}</tr></tbody></table></section>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("pnl_columns", "balance_columns", "expected"),
+    [
+        # March year end: the September balance sheet is the half year one.
+        (["Mar 2025", "Mar 2026", "TTM"], ["Mar 2025", "Mar 2026", "Sep 2026"],
+         [PeriodType.ANNUAL, PeriodType.ANNUAL, PeriodType.QUARTERLY]),
+        # A September year end that moved to March through an 18-month year.
+        (["Sep 2024", "Sep 2025", "Mar 2026 18m", "TTM"], ["Sep 2025", "Mar 2026", "Sep 2026"],
+         [PeriodType.ANNUAL, PeriodType.ANNUAL, PeriodType.QUARTERLY]),
+        # A September year end: that column is the year.
+        (["Sep 2025", "Sep 2026", "TTM"], ["Sep 2025", "Sep 2026"], [PeriodType.ANNUAL, PeriodType.ANNUAL]),
+        # Standalone-marked P&L headings still say when the year ended.
+        (["Mar 2025 (S)", "Mar 2026 (S)"], ["Mar 2026", "Sep 2026"], [PeriodType.ANNUAL, PeriodType.QUARTERLY]),
+    ],
+)
+def test_a_balance_sheet_after_the_last_year_end_is_interim(pnl_columns, balance_columns, expected):
+    page = Selector(
+        _dated_section("profit-loss", "Sales", pnl_columns)
+        + _dated_section("balance-sheet", "Borrowings", balance_columns)
+    )
+
+    items = _parse_financial_statement(page, StatementType.BALANCE_SHEET)
+
+    assert [i["period_type"] for i in items] == expected
+
+
+def test_debt_to_equity_is_not_taken_from_an_interim_balance_sheet():
+    balance = "".join(
+        f"<tr><td>{label}</td><td>{year}</td><td>{interim}</td></tr>"
+        for label, year, interim in [("Equity Capital", 10, 10), ("Reserves", 90, 90), ("Borrowings", 50, 80)]
+    )
+    page = Selector(
+        _dated_section("profit-loss", "Sales", ["Mar 2026"])
+        + '<section id="balance-sheet"><table><tr><th></th><th>Mar 2026</th><th>Sep 2026</th></tr>'
+        + balance
+        + "</table></section>"
+    )
+
+    items = _parse_financial_statement(page, StatementType.BALANCE_SHEET)
+
+    assert _compute_debt_to_equity(items) == Decimal("0.5")
