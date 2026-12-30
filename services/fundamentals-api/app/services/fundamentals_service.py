@@ -47,6 +47,7 @@ from app.db.models import (
     PeerComparisonORM,
     PriceHistoryPointORM,
     RatioORM,
+    ScreenerMetricsORM,
     ShareholdingEntryORM,
 )
 from app.ingestion import filing_discovery, tier1_nse_bse, tier2_yfinance, yahoo_enterprise
@@ -70,10 +71,23 @@ async def get_or_create_company(
         raise ValueError("nse_symbol or bse_code is required")
 
     existing = (await session.execute(stmt)).scalar_one_or_none()
-    if existing:
-        return existing
+    company = existing or await _create_company(session, stmt, nse_symbol, bse_code)
+    return await _with_screener_classification(session, company)
 
-    return await _create_company(session, stmt, nse_symbol, bse_code)
+
+async def _with_screener_classification(session: AsyncSession, company: CompanyORM) -> CompanyORM:
+    """Sector and industry are asked for only when the row is created, so a company created with neither would keep
+    the lender rules off for good (#959). The Screener universe job has both, so they are copied from there."""
+    if company.sector or company.industry or not company.nse_symbol:
+        return company
+    stmt = select(ScreenerMetricsORM).where(ScreenerMetricsORM.symbol == company.nse_symbol)
+    metrics = (await session.execute(stmt)).scalar_one_or_none()
+    if metrics is None or not (metrics.sector or metrics.industry):
+        return company
+    company.sector, company.industry = metrics.sector, metrics.industry
+    await session.commit()
+    await session.refresh(company)
+    return company
 
 
 async def _create_company(

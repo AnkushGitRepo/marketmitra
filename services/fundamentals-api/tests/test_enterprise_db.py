@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.db.models import CompanyORM, FinancialLineItemORM, RatioORM
+from app.db.models import CompanyORM, FinancialLineItemORM, RatioORM, ScreenerMetricsORM
 from app.schemas import PeriodType, StatementType
 from app.services import fundamentals_service as svc
 
@@ -160,3 +160,30 @@ async def test_a_yahoo_miss_leaves_the_statement_alone_and_is_remembered(session
     rows = (await session.execute(select(FinancialLineItemORM).where(FinancialLineItemORM.company_id == company.id, FinancialLineItemORM.label == "Total Debt"))).scalars().all()
     assert rows == []
     assert "Enterprise Value" not in {r.name for r in (await session.execute(select(RatioORM).where(RatioORM.company_id == company.id))).scalars()}
+
+
+async def _delete_bare(session):
+    await session.execute(text("DELETE FROM companies WHERE nse_symbol = 'ZZENTBARE'"))
+    await session.execute(text("DELETE FROM screener_metrics WHERE symbol = 'ZZENTBARE'"))
+    await session.commit()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_a_company_stored_without_sector_or_industry_takes_the_screeners(session):
+    await _delete_bare(session)
+    session.add_all([
+        CompanyORM(nse_symbol="ZZENTBARE", name="Bare Bank"),
+        ScreenerMetricsORM(
+            symbol="ZZENTBARE", name="Bare Bank", sector="Financial Services",
+            industry="Private Sector Bank", fetch_status="ok",
+        ),
+    ])
+    await session.commit()
+    try:
+        company = await svc.get_or_create_company(session, nse_symbol="ZZENTBARE")
+        assert (company.sector, company.industry) == ("Financial Services", "Private Sector Bank")
+        session.expunge_all()
+        stored = await _company(session, "ZZENTBARE")
+        assert (stored.sector, stored.industry) == ("Financial Services", "Private Sector Bank")
+    finally:
+        await _delete_bare(session)

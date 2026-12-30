@@ -82,3 +82,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00023-25w`, rollback `00022-f64`) and then the app (`767c04b`, v0.7.0).
 **Verified:** deploy smoke checks; price, statement and screener requests; app screener facets 200; no errors and no "Permission denied" lines on the new revision at check time.
 **Not verified:** that a price fetch from Yahoo ran on the new revision, so `#932` is not yet proven; signed-in pages.
+
+## 2026-12-30 — Filing periods, sector exclusion and table marks
+
+**What changed:** Merged `#986` (`#970`), `#990` (part of `#976`), `#991` (`#988`), `#992` (`#972`), `#993` (`#971`) and `#994` (`#960`). Filed `#985`, `#987`–`#989`.
+**Verified:** tests first; two reviewers. They caught a cleanup SQL on `#976` that could delete real year-end rows (replaced before anyone ran it) and March cash flow being marked as a quarter (fixed). CI.
+**Not verified:** not deployed; `#970` not checked against a real filing; no browser check. The corrected SQL has not been run.
+
+## 2026-12-30 — Deploy of 211659a and data service 00024-lh4
+
+**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00024-lh4`, rollback `00023-25w`) and then the app (`211659a`, v0.7.0).
+**Verified:** deploy smoke checks; balance sheet, cash flow, ratio, price and screener requests; no errors on the new revision at check time.
+**Not verified:** signed-in pages and the new column marks in a browser; the `#976` cleanup SQL has not been run.
