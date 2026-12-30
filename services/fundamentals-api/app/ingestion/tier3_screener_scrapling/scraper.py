@@ -349,7 +349,9 @@ def _compute_growth(pnl_items: list[dict]) -> tuple[Decimal | None, Decimal | No
     """(sales_growth_3y_cagr, profit_growth_3y_cagr). Screener's P&L label
     for revenue varies (\"Sales\" is the common case; some pages use
     \"Revenue\") — try both."""
-    sales = _compute_cagr(pnl_items, "Sales") or _compute_cagr(pnl_items, "Revenue")
+    sales = _compute_cagr(pnl_items, "Sales")
+    if sales is None:  # not `or`: a true 0% is a result, not a missing one
+        sales = _compute_cagr(pnl_items, "Revenue")
     profit = _compute_cagr(pnl_items, "Net Profit")
     return sales, profit
 

@@ -503,3 +503,9 @@ async def test_snapshot_is_a_failed_fetch_when_the_standalone_page_cannot_be_rea
     monkeypatch.setattr(scraper, "_fetch_with_retry", fake_fetch)
 
     assert await scraper.fetch_screener_snapshot("EQUITASBNK") is None
+
+
+def test_compute_growth_keeps_a_true_zero_sales_growth():
+    items = [_pnl_row("Sales", y, 100) for y in (2022, 2023, 2024, 2025)]
+    sales_growth, _ = _compute_growth(items)
+    assert sales_growth == 0
