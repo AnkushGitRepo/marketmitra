@@ -12,7 +12,7 @@ import logging
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, case, func, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -234,9 +234,27 @@ async def stale_symbols(session: AsyncSession, limit: int) -> list[dict]:
 _NEGATIVE_MEANS_NEGATIVE_EQUITY = ("debt_to_equity", "pb")
 
 
+def shown_pb(book_value: float | None, pb: float | None) -> float | None:
+    """P/B comes from the daily quote and book value from the slower scrape. A positive P/B beside a book
+    value of zero or less contradicts it, so it is left blank (#911)."""
+    contradicts = pb is not None and pb > 0 and book_value is not None and book_value <= 0
+    return None if contradicts else pb
+
+
+# `shown_pb` in SQL, so filters and sorting judge the same figure the reply carries.
+_SHOWN_PB = case(
+    (and_(ScreenerMetricsORM.book_value <= 0, ScreenerMetricsORM.pb > 0), null()),
+    else_=ScreenerMetricsORM.pb,
+)
+
+
+def _column(field: str):
+    return _SHOWN_PB if field == "pb" else getattr(ScreenerMetricsORM, field)
+
+
 def _apply_range_filters(stmt, filters: dict):
     for field in _NUMERIC_FIELDS:
-        column = getattr(ScreenerMetricsORM, field)
+        column = _column(field)
         min_val = filters.get(f"{field}_min")
         if min_val is not None:
             stmt = stmt.where(column >= min_val)
@@ -258,7 +276,7 @@ def _order_by(filters: dict) -> list:
     tiebreak = [ScreenerMetricsORM.market_cap.desc().nullslast(), ScreenerMetricsORM.symbol]
     if sort_by not in _NUMERIC_FIELDS:
         return tiebreak
-    column = getattr(ScreenerMetricsORM, sort_by)
+    column = _column(sort_by)
     ascending = filters.get("order") == "asc"
     primary = column.asc() if ascending else column.desc()
     # Ascending means "lowest first": negative net worth goes after every real value.
