@@ -4,30 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-29 — Negative net worth fixes and side findings
-
-**What changed:** Merged `#887` (`#883`), `#891` (`#886`), `#901` (`#885`), `#902` (`#892`) and `#904` (`#897`). Added the side-findings rule to `AGENTS.md` and filed `#884`–`#900` and `#903` from what was noticed along the way. Investigated `#884`: very likely false outages from the old 5 s probe timeout meeting data service cold starts.
-**Verified:** tests first for each fix; typecheck, tests and CI on each PR; screener SQL on a throwaway Postgres; a reviewer on `#886` and `#885`.
-**Not verified:** nothing from this batch is deployed; no browser check of the SIP card or a generated report. `#902` and `#904` had no separate reviewer.
-
-## 2026-12-29 — Cold starts, status probe retry and Word export
-
-**What changed:** Merged `#908` (`#894`), `#909` (part of `#884`: the scheduled probe retries once) and `#910` (`#898`). Filed `#905`–`#907`.
-**Verified:** tests first, a separate reviewer over all three, typecheck, tests and CI.
-**Not verified:** nothing deployed; no real cold start against production; no file opened in Word. Watch `status-check` for a day after the deploy.
-
-## 2026-12-29 — Deploy of 4d8e7e8 and data service 00018-8d5
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00018-8d5`, rollback `00017-cds`) and then the app (`4d8e7e8`, v0.7.0, no version bump).
-**Verified:** deploy smoke checks; `/api/status` components operational; search answered; the live Screener returns no negative debt/equity or P/B in the first 500 rows of the max-filter and low-to-high queries.
-**Not verified:** signed-in pages, SIP card, a generated report or Word file; rows affected by `#897` change only after the next screener refresh; watch `status-check` for a day.
-
-## 2026-12-30 — Outages shown as unavailable, negative net worth explained
-
-**What changed:** Merged `#917` (`#888`, `#889`), `#918` (`#907`), `#919` (`#893`) and `#920` (a `#907` review point). `/api/search` now answers 503 during an outage. Analyst debt limits count negative net worth as breached. Filed `#912`–`#916`.
-**Verified:** tests first, a reviewer over the first three, typecheck, tests and CI; status-check runs since the deploy passed.
-**Not verified:** nothing from this batch is deployed; no browser check of the new unavailable states. `#920` had no separate reviewer.
-
 ## 2026-12-30 — Status history gate, remaining negative net worth gaps, kill rules
 
 **What changed:** Merged `#924` (`#895`), `#925` (`#914`), `#926` (`#900`), `#927` (`#899`) and `#928` (`#912`). Filed `#921`–`#923`.
@@ -94,3 +70,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00022-f64`, rollback `00021-jkd`) and then the app (`c2b35d9`, v0.7.0).
 **Verified:** deploy smoke checks; price, ratio, balance sheet, shareholding and news requests on the data service; no errors on the new revision at check time.
 **Not verified:** signed-in pages; watchlist errors, growth figures and Advisor wording in a browser.
+
+## 2026-12-30 — Small fixes and the minimatch alert
+
+**What changed:** Merged `#974` (`#913`), `#977` (`#916`), `#978` (`#890`), `#979` (`#975`, Dependabot alert 13), `#980` (`#964`), `#981` (`#965`), `#982` (`#951`), `#983` (`#932`), `#984` (`#911`). Filed `#970`–`#973`, `#976`. Left `#945` unchanged with the reason on the issue.
+**Verified:** tests first; two reviewers; the new screener SQL run on a real local Postgres; CI; alert 13 reads `fixed`.
+**Not verified:** nothing deployed; no browser check; the data service image (`#932`) not built locally. Rows already stored with a wrong `annual` label (`#965`) are not rewritten.
+
+## 2026-12-30 — Deploy of 767c04b and data service 00023-25w
+
+**What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00023-25w`, rollback `00022-f64`) and then the app (`767c04b`, v0.7.0).
+**Verified:** deploy smoke checks; price, statement and screener requests; app screener facets 200; no errors and no "Permission denied" lines on the new revision at check time.
+**Not verified:** that a price fetch from Yahoo ran on the new revision, so `#932` is not yet proven; signed-in pages.
