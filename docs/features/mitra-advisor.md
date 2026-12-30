@@ -284,7 +284,7 @@ flowchart TD
 | Loss | Smaller loss, same loss or break-even | `unknown` | `unknown` |
 | Break-even | Break-even | `unknown` | `unknown` |
 
-  In a multi-year criterion, one year that is clearly not breached settles it as not breached; otherwise one year that cannot be judged makes it `unknown`. The screen's own gates are unchanged.
+  In a multi-year criterion, one year that cannot be judged makes it `unknown`. The screen's own gates are unchanged.
 - **Once per criterion**: the key is the metric, operator, threshold, window and unit (`killMonitor.ts:178-179`). The firing is written before the notification, so a delivery failure never causes a repeat (`review.ts:43-45`). Unlike the analyst desk, a fired kill criterion does not re-arm.
 - **Seven metrics**: ROCE, debt to equity, free cash flow, revenue growth, net profit growth, promoter holding, promoter pledge (`killMonitor.ts:78-107`).
 
