@@ -247,6 +247,19 @@ describe('evaluateKill', () => {
     expect(r.detail).toMatch(/quarter is missing/i);
     expect(floor(1).status).toBe('fired');
   });
+  it('fires across half-yearly filings and names them so (#929)', () => {
+    const floor = (consecutivePeriods: number, ...rows: Array<[string, number]>) =>
+      evaluateKill(
+        rule({ metric: 'promoter_holding_pct', consecutivePeriods, threshold: 45, periodUnit: 'quarter' }),
+        healthy({ promoter: quarters(...rows) }),
+      );
+    const r = floor(2, ['2026-09-30', 40], ['2026-03-31', 41]);
+    expect(r.status).toBe('fired');
+    expect(r.detail).toMatch(/last 2 half-yearly filing/);
+    const gappy = floor(3, ['2026-09-30', 40], ['2026-03-31', 41], ['2025-03-31', 42]);
+    expect(gappy.status).toBe('unknown');
+    expect(gappy.detail).toMatch(/half-yearly shareholding filing is missing/i);
+  });
   it('revenue growth is computed year on year', () => {
     const d = healthy({ annual: [year(0, { sales: 900 }), year(1, { sales: 1000 }), year(2, { sales: 1100 }), year(3), year(4), year(5)] });
     const s = seriesFor('revenue_growth_pct', d);

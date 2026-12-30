@@ -26,10 +26,24 @@ export function rowQuartersBefore<T>(rows: readonly T[], dateOf: (row: T) => str
   return sorted.find((row) => quarterIndex(dateOf(row)) === wanted);
 }
 
-/** One row per quarter (its last), newest first, up to the first missing quarter. */
+const lastPerQuarter = <T>(rows: readonly T[], dateOf: (row: T) => string): T[] =>
+  newestFirst(rows, dateOf).filter((row, i, sorted) => i === 0 || quarterIndex(dateOf(row)) !== quarterIndex(dateOf(sorted[i - 1])));
+
+/** Quarters between each row and the next older one. */
+const quarterSteps = <T>(perQuarter: readonly T[], dateOf: (row: T) => string): number[] =>
+  perQuarter.slice(1).map((row, i) => quarterIndex(dateOf(perQuarter[i])) - quarterIndex(dateOf(row)));
+
+/** SME-listed companies file every six months. A history counts as half-yearly when its closest filings are two quarters
+ * apart: a quarterly history that is only missing a quarter still has adjacent quarters somewhere. */
+export function isHalfYearly<T>(rows: readonly T[], dateOf: (row: T) => string): boolean {
+  return Math.min(...quarterSteps(lastPerQuarter(rows, dateOf), dateOf)) === 2;
+}
+
+/** One row per quarter (its last), newest first, up to the first missing filing: the next quarter back, or the next
+ * half-year for a half-yearly history. */
 export function unbrokenQuarters<T>(rows: readonly T[], dateOf: (row: T) => string): T[] {
-  const sorted = newestFirst(rows, dateOf);
-  const perQuarter = sorted.filter((row, i) => i === 0 || quarterIndex(dateOf(row)) !== quarterIndex(dateOf(sorted[i - 1])));
-  const gap = perQuarter.findIndex((row, i) => i > 0 && quarterIndex(dateOf(perQuarter[i - 1])) - quarterIndex(dateOf(row)) !== 1);
-  return gap === -1 ? perQuarter : perQuarter.slice(0, gap);
+  const perQuarter = lastPerQuarter(rows, dateOf);
+  const expected = isHalfYearly(rows, dateOf) ? 2 : 1;
+  const gap = quarterSteps(perQuarter, dateOf).findIndex((step) => step !== expected);
+  return gap === -1 ? perQuarter : perQuarter.slice(0, gap + 1);
 }

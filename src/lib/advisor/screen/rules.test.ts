@@ -205,6 +205,14 @@ describe('runScreen', () => {
     expect(g.detail).toMatch(/quarter is missing/i);
   });
 
+  it('judges a half-yearly filer on its filings and says so (#929)', () => {
+    const dates = ['2026-09-30', '2026-03-31', '2025-09-30', '2025-03-31', '2024-09-30'];
+    const g = statusOf(healthy({ promoter: [58, 59, 60, 61, 62].map((pct, i) => ({ quarterEnd: dates[i], pct })) }), 'promoter_trend');
+    expect(g.status).toBe('fail');
+    expect(g.detail).toBe('Over the last 4 half-yearly filings.');
+    expect(g.threshold).toMatch(/every half-year for 4 half-years/);
+  });
+
   it('marks promoter trend unknown with too little history', () => {
     expect(statusOf(healthy({ promoter: [{ quarterEnd: 'x', pct: 60 }] }), 'promoter_trend').status).toBe('unknown');
   });

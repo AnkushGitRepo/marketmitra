@@ -1,4 +1,4 @@
-import { unbrokenQuarters } from '@/lib/periodSpan';
+import { isHalfYearly, unbrokenQuarters } from '@/lib/periodSpan';
 import type { ScreenConfig } from './config';
 import type { AnnualYear, GateResult, PromoterPoint, ScreenData, ScreenResult } from './types';
 
@@ -50,7 +50,12 @@ export function unbrokenYears(annual: AnnualYear[]): AnnualYear[] {
   return end === -1 ? annual : annual.slice(0, end);
 }
 
-/** The newest promoter figures up to the first missing quarter, one per quarter. */
+/** Whether the company reports its shareholding every six months, as SME-listed ones do. */
+export function filesHalfYearly(promoter: readonly PromoterPoint[]): boolean {
+  return isHalfYearly(promoter, (p) => p.quarterEnd);
+}
+
+/** The newest promoter figures up to the first missing filing, one per quarter. */
 export function unbrokenPromoterQuarters(promoter: readonly PromoterPoint[]): PromoterPoint[] {
   return unbrokenQuarters(promoter, (p) => p.quarterEnd);
 }
@@ -204,10 +209,12 @@ function pledgeGate(data: ScreenData, cfg: ScreenConfig): GateResult {
 }
 
 function promoterTrendGate(data: ScreenData, cfg: ScreenConfig): GateResult {
+  const halfYearly = filesHalfYearly(data.promoter);
+  const [each, periods] = halfYearly ? ['half-year', 'half-years'] : ['quarter', 'quarters'];
   const base = {
     id: 'promoter_trend',
     label: 'No sustained promoter selling',
-    threshold: `not down every quarter for ${cfg.promoterDeclineQuarters} quarters by ≥ ${cfg.promoterMinTotalDropPts} pt`,
+    threshold: `not down every ${each} for ${cfg.promoterDeclineQuarters} ${periods} by ≥ ${cfg.promoterMinTotalDropPts} pt`,
   };
   const need = cfg.promoterDeclineQuarters + 1;
   const run = unbrokenPromoterQuarters(data.promoter);
@@ -224,7 +231,7 @@ function promoterTrendGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   for (let i = 0; i < pts.length - 1; i += 1) if (!(pts[i].pct < pts[i + 1].pct)) allDown = false;
   const drop = pts[pts.length - 1].pct - pts[0].pct;
   const sustained = allDown && drop >= cfg.promoterMinTotalDropPts;
-  return gate(base, sustained ? 'fail' : 'pass', `${f1(pts[pts.length - 1].pct)}% → ${f1(pts[0].pct)}%`, `Over the last ${cfg.promoterDeclineQuarters} quarters.`);
+  return gate(base, sustained ? 'fail' : 'pass', `${f1(pts[pts.length - 1].pct)}% → ${f1(pts[0].pct)}%`, `Over the last ${cfg.promoterDeclineQuarters} ${halfYearly ? 'half-yearly filings' : 'quarters'}.`);
 }
 
 function valuationGate(data: ScreenData, cfg: ScreenConfig): GateResult {

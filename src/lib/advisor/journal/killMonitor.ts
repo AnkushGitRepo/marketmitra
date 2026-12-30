@@ -1,4 +1,4 @@
-import { deriveRoce, isDebtExempt, lenderStatus, unbrokenPromoterQuarters, unbrokenYears } from '../screen/rules';
+import { deriveRoce, filesHalfYearly, isDebtExempt, lenderStatus, unbrokenPromoterQuarters, unbrokenYears } from '../screen/rules';
 import type { AnnualYear, ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
@@ -148,7 +148,8 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
   if (verdicts.includes(null)) {
     return { status: 'unknown', observed: window, detail: 'A period in the window cannot be compared with this threshold.' };
   }
-  return { status: 'fired', observed: window, detail: firedDetail(rule, readings) };
+  const period = rule.metric === 'promoter_holding_pct' && filesHalfYearly(data.promoter) ? 'half-yearly filing' : rule.periodUnit;
+  return { status: 'fired', observed: window, detail: firedDetail(rule, readings, period) };
 }
 
 /** Why a series stops short when a period is missing from it; null when it is simply short. */
@@ -158,9 +159,10 @@ function gapDetail(metric: KillMetric, unit: Series['unit'], data: ScreenData): 
       ? 'A fiscal year is missing, so the years either side of it are not treated as consecutive.'
       : null;
   }
-  return metric === 'promoter_holding_pct' && unbrokenPromoterQuarters(data.promoter).length < data.promoter.length
-    ? 'A shareholding quarter is missing, so the quarters either side of it are not treated as consecutive.'
-    : null;
+  if (metric !== 'promoter_holding_pct' || unbrokenPromoterQuarters(data.promoter).length >= data.promoter.length) return null;
+  return filesHalfYearly(data.promoter)
+    ? 'A half-yearly shareholding filing is missing, so the filings either side of it are not treated as consecutive.'
+    : 'A shareholding quarter is missing, so the quarters either side of it are not treated as consecutive.';
 }
 
 type Reading = Exclude<KillObservation, null>;
@@ -192,8 +194,8 @@ function breaches(rule: KillRule, v: Reading, lossChangePct: number | null): boo
   }
 }
 
-function firedDetail(rule: KillRule, readings: Reading[]): string {
-  const span = `${rule.consecutivePeriods} ${rule.periodUnit}(s)`;
+function firedDetail(rule: KillRule, readings: Reading[], period: string): string {
+  const span = `${rule.consecutivePeriods} ${period}(s)`;
   const noRatio = readings.filter((v) => typeof v !== 'number');
   if (noRatio.length === 0) return `${rule.metric} was ${rule.operator} ${rule.threshold} for the last ${span}.`;
   const limit = rule.operator === '<' ? 'floor' : 'ceiling';

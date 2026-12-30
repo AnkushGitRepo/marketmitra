@@ -162,6 +162,11 @@ describe('ownership', () => {
     const noYearAgo = gappy.filter((r) => r.quarter_end !== '2024-09-30');
     expect(buildSignals({ ...base, shareholding: noYearAgo }).ownership.promoter?.delta4q).toBeNull();
   });
+  it('gives a half-yearly filer a year-on-year change but no quarterly one (#929)', () => {
+    const halfYearly = [sh('Promoters', '2025-03-31', '62.0'), sh('Promoters', '2025-09-30', '61.0'), sh('Promoters', '2026-03-31', '60.0')];
+    const o = buildSignals({ ...base, shareholding: halfYearly }).ownership;
+    expect(o.promoter).toEqual({ pct: 60, delta1q: null, delta4q: -2 });
+  });
   it('is empty when there is no shareholding data', () => {
     const o = buildSignals(base).ownership;
     expect(o).toMatchObject({ promoter: null, fii: null, dii: null, latestQuarter: null });
