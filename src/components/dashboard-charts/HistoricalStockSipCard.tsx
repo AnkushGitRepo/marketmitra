@@ -22,7 +22,8 @@ type CardTenure = '3Y' | '5Y' | '10Y';
 const CARD_TENURES: readonly CardTenure[] = ['3Y', '5Y', '10Y'];
 
 interface HistoricalStockSipCardProps {
-  readonly initialRows: StockSipRow[];
+  /** `null` when the server could not load them (#888). */
+  readonly initialRows: StockSipRow[] | null;
   readonly sectors: readonly string[];
 }
 
@@ -30,10 +31,11 @@ interface HistoricalStockSipCardProps {
 export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStockSipCardProps) {
   const [tenure, setTenure] = useState<CardTenure>('5Y');
   const [sector, setSector] = useState<string>('');
-  const [fetched, setFetched] = useState<SipLeaderboardView>({ status: 'ready', rows: initialRows });
+  const [fetched, setFetched] = useState<SipLeaderboardView>(() => settledSipView(initialRows));
 
-  const isDefaultView = tenure === '5Y' && sector === '' && initialRows.length > 0;
-  const view: SipLeaderboardView = isDefaultView ? { status: 'ready', rows: initialRows } : fetched;
+  const serverRows = initialRows?.length ? initialRows : null;
+  const isDefaultView = tenure === '5Y' && sector === '' && serverRows !== null;
+  const view: SipLeaderboardView = isDefaultView ? settledSipView(serverRows) : fetched;
   const { rows } = view;
   const loading = view.status === 'loading';
   const abortRef = useRef<AbortController | null>(null);
@@ -41,9 +43,9 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
 
   const loadLeaderboard = (nextTenure: CardTenure, nextSector: string) => {
     abortRef.current?.abort();
-    if (nextTenure === '5Y' && nextSector === '' && initialRows.length > 0) {
+    if (nextTenure === '5Y' && nextSector === '' && serverRows) {
       // The server rows are the default view; drop any loading or error state left by another filter.
-      setFetched(settledSipView(initialRows));
+      setFetched(settledSipView(serverRows));
       return;
     }
 
@@ -128,7 +130,7 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
 
       {view.status === 'error' ? (
         <div className={styles.error} role="alert">
-          <p className={styles.errorText}>Could not load the leaderboard for this filter.</p>
+          <p className={styles.errorText}>The Stock SIP data is not available right now.</p>
           <button type="button" className={styles.retry} onClick={() => {
             // The button goes away while loading; keep keyboard focus on the filter.
             sectorRef.current?.focus();

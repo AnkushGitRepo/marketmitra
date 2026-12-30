@@ -17,9 +17,9 @@
 
 | What | State |
 |---|---|
-| `main` | `5b6ac06` (#887). Open issues include `#884`–`#886`, filed from side findings. No open pull requests |
-| Production app | `2d8a93d` (v0.7.0), deployed 2026-12-29. Awaiting deploy: `#887` (needs the data service too) and whatever merged after it |
-| Data service | Cloud Run `marketmitra-fundamentals-00017-cds`, deployed 2026-12-29 (rollback `00016-9ct`). The fund refresh script runs from `main`: watch its next daily run |
+| `main` | `4d8e7e8` (#910). Open from side findings: `#884` (only the old records are left), `#888`–`#890`, `#893`, `#895`, `#896`, `#899`, `#900`, `#903`, `#905`–`#907`. No open pull requests of ours |
+| Production app | `4d8e7e8` (v0.7.0), deployed 2026-12-29 with data service `00018-8d5` (rollback `00017-cds`). Nothing on `main` awaits deploy |
+| Data service | Cloud Run `marketmitra-fundamentals-00018-8d5`, deployed 2026-12-29 (rollback `00017-cds`). The fund refresh script runs from `main`: watch its next daily run |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
 **Last deploy (2026-12-29):** shipped `#872`, `#873` (MongoDB driver 8) and `#880`–`#882`. Details in the session log.

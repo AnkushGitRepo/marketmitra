@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When the data service is down, the Stock SIP screener and dashboard card now say the figures are unavailable and let you try again, instead of showing no results, and that answer is no longer cached. (#888)
 - Symbol search and the backup price lookup now wait long enough for the data service to start up in most cases, instead of usually coming back empty on the first request after a quiet spell. (#894)
 - The scheduled status check no longer records an outage when the data service is only slow to start: it tries once more and records degraded performance if it answers. (#884)
 - The Word export of a research report now shades the same best cells as the web page and the PDF: never a negative debt to equity or P/E, and the marked cells of a head-to-head comparison are included. (#898)

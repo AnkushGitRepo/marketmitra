@@ -28,10 +28,27 @@ describe('stockSip client', () => {
     expect(mockFetch.mock.calls[0]?.[0]).toContain('/screener/sip?');
   });
 
-  it('returns an empty page without throwing when fundamentals-api fails', async () => {
-    global.fetch = vi.fn().mockRejectedValue(new Error('ECONNREFUSED')) as typeof fetch;
+  it.each([
+    ['is unreachable', () => Promise.reject(new Error('ECONNREFUSED'))],
+    ['answers an error status', () => Promise.resolve(new Response('{}', { status: 503 }))],
+    ['answers a body that is not JSON', () => Promise.resolve(new Response('<html>'))],
+    ['answers JSON that is not a list', () => Promise.resolve(new Response('{"detail":"waking up"}'))],
+  ])('marks the page unavailable without throwing when fundamentals-api %s', async (_name, respond) => {
+    global.fetch = vi.fn(respond) as typeof fetch;
     const page = await runStockSipPage({ min_market_cap: 1000 });
-    expect(page).toEqual({ rows: [], total: 0 });
+    expect(page).toEqual({ rows: [], total: 0, unavailable: true });
+  });
+
+  it('does not mark a filter that matches nothing as unavailable', async () => {
+    global.fetch = vi.fn().mockResolvedValue(new Response('[]', { headers: { 'x-total-count': '0' } })) as typeof fetch;
+    await expect(runStockSipPage()).resolves.toEqual({ rows: [], total: 0 });
+  });
+
+  it('tells the dashboard an outage (null) apart from no leaders ([])', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error('ECONNREFUSED')) as typeof fetch;
+    await expect(getTopHistoricalSips()).resolves.toBeNull();
+    global.fetch = vi.fn().mockResolvedValue(new Response('[]')) as typeof fetch;
+    await expect(getTopHistoricalSips()).resolves.toEqual([]);
   });
 
   it('requests top 5 historical SIP leaders with liquidity/cap floors', async () => {

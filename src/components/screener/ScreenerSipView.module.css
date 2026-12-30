@@ -175,15 +175,6 @@
   background: var(--color-surface);
 }
 
-.errorBanner {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--app-loss-bg);
-  color: var(--app-loss-text);
-  font-size: 13px;
-}
-
 .scroll {
   display: none;
   background: var(--color-surface);

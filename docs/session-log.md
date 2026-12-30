@@ -4,30 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-27 to 2026-12-28 — Phase 2 alert concurrency, lazy IPO grounding, and MongoDB indexes (#842 to #846)
-
-**What changed:** Shipped 5 multi-commit PRs (all passing 9/9 CI checks) on `main` (`6ef65c0`): `#842` (`56a30a7`, `#659`/`#661` partial — memoized `getCompany`/`listHoldings` per alert cycle, bounded concurrency pool of 8 with lost-update fix on `summary.notified`, replaced `console.error` in `withEmailData` with `logEvent`, parallelized `/alerts` reads), `#843` (`efa49f9`, `#698` partial — moved `retrieveInsightGrounding` inside `generate()` on cache misses, dropped passage text from `inputHash` `v: 4 → 5`, parallelized `/ipos` reads), `#844` (`b2999fc`, `#680` partial — lazy non-unique indexes on `bullionEntries`, `convictionEntries`, `whatIfScenarios`, `bookedGains`, `holdingPurchaseDates`, `holdingLots`), `#845` (`755c98c`, `#755` partial — lazy indexes on `mitraMessages`, `mitraMemories`, `chatMessages`), and `#846` (`6ef65c0`, `#760` partial — lazy indexes on `advisor_journal`, `advisor_memos`, `advisor_behaviour`, `advisor_policies`, `advisor_acknowledgements`).
-**Verified:** Targeted Vitest suites (`evaluate.test.ts` 32/32 incl. 1,000-alert concurrency test, `ipoBrief*.test.ts` 14/14, portfolio/tax/bullion/conviction 190/190, mitra-chat/chat 291/291, advisor 226/226), `eslint`, and all 9 CI checks on every PR (PR #846 CI ran 5,110/5,110 unit tests after updating `policy.route.test.ts`'s fake collection mock).
-**Not verified:** Production still runs `63478b8` (v0.7.0) — none of `#842`–`#846` is deployed yet. Real cron execution, live IPO brief generation, and Atlas index creation have not been checked in production.
-
-## 2026-12-28 — Deploy and live verification of cb74fd2
-
-**What changed:** Deployed `main` at `cb74fd2` (v0.7.0, no version bump per ADR 0059) via `npm run deploy:prod`, shipping `#842`–`#847`. Cloud Run data service unchanged (`marketmitra-fundamentals-00015-25w`).
-**Verified:** 6/6 deploy smoke checks; `/api/version` → `0.7.0` / `cb74fd2`; `/api/status` → `All systems operational` (MongoDB `1182 ms`, Fundamentals API `62 ms`, MCP `10 tools`, Upstash `50 ms`, Clerk `Configured`, `cron:status-check` 5/5 green in recent 24h); anon auth gates (`logs`/`alerts`/`mitra` → `401`, `advisor` → `404`). Signed-in browser checks at `1280×800` (0 console errors, 0 4xx/5xx): `/status`, `/alerts`, `/ipos`, `/portfolio`, `/mitra` all rendered cleanly (`/advisor` returned expected 404 UI with `ADVISOR_MODE` off).
-**Not verified:** No mutations or AI brief generations triggered; next scheduled `evaluate-alerts` cron run with bounded concurrency and Atlas index list not yet checked; real phone and screen reader checks remain unverified.
-
-## 2026-12-28 — Phase 2 stock memoization, OG cache, alert query pushdown, batched IPO briefs, policy cache(), LineChart memo (#848 to #852)
-
-**What changed:** Shipped 5 multi-commit PRs (all passing 9/9 CI checks) on `main` (`f5e50a2`): `#848` (`2e49128`, `#710` partial — `DeepDive` `React.memo`, stock Open Graph `Cache-Control`, HANDOFF/session-log sync for `cb74fd2`), `#849` (`3a7fbb8`, `#659` partial — pure `activeAlertsFilter` pushdown into MongoDB and `pendingDelivery` projection on `listActiveAlerts`), `#850` (`29301d6`, `#698` partial — batched `getCachedInsights` helper and 1–2 query `getCachedIpoBriefs`), `#851` (`1086a26`, `#760` partial — React `cache()` on Advisor `getPolicy` and `hasAcknowledged`), and `#852` (`f5e50a2`, `#680` partial — `useMemo` for `LineChart` geometry on pointer hover). Archived the 4 oldest session-log entries verbatim to `docs/archive/session-log/2026-12.md` (12 remain).
-**Verified:** Targeted Vitest suites (`store.test.ts` + `evaluate.test.ts` 38/38, `ipoBriefCache.test.ts` + `ipoBrief.test.ts` 8/8, advisor 230/230, `chartGeometry.test.ts` 25/25), `eslint`, and all 9 CI checks on every PR.
-**Not verified:** Production still runs `cb74fd2` (v0.7.0) — none of `#848`–`#852` is deployed yet. Real phone and screen reader checks remain unverified.
-
-## 2026-12-28 — Deploy and live verification of 31afe79
-
-**What changed:** Deployed `main` at `31afe79` (v0.7.0, no version bump per ADR 0059) via `npm run deploy:prod`, shipping `#848`–`#853`. Cloud Run data service unchanged (`marketmitra-fundamentals-00015-25w`).
-**Verified:** 6/6 deploy smoke checks; `/api/version` → `0.7.0` / `31afe79`; anon auth gates (`logs`, `alerts` → `401`). Signed-in browser checks at `1280×800` (0 console errors, 0 4xx/5xx): `/status` (`All systems operational`, `Version 0.7.0 (31afe79)`), `/stock/TCS` (`DeepDive` tabs + `Peers (7)`), `/ipos` (`Live & Upcoming (5)`, `Closed (9)`, `Recently listed (16)`), `/portfolio` (`LineChart` + holdings), `/alerts` (`Triggered (2)` / `All (2)`).
-**Not verified:** `HEAD /stock/TCS/opengraph-image` returned `404` (Clerk / dynamic segment); real phone and screen reader checks remain unverified.
-
 ## 2026-12-28 — Phase 2 alert budget & payloads, llms.txt, Mitra after(), paper perf, /ipos skeleton (#854 to #858)
 
 **What changed:** Shipped 5 PRs (all passing 9/9 CI checks) on `main` (`784e881`): `#854` (`143ce5d`, `#659`/`#726` partial — 45s default alert cycle time budget with `summary.deferred`, updated `public/llms.txt` to list all 10 MCP tools, `/openapi.json`, and read-only PATs), `#855` (`5235834`, `#659` partial — extracted `buildIpoWatchPayload`, `buildIpoAlertPayload`, `buildNavPayload`, `buildAlertPayload` to `src/lib/alerts/payloads.ts` with tests), `#856` (`c1ccbe8`, `#755` partial — switched Mitra chat post-turn tasks to Next.js `after()`), `#857` (`a391e23`, `#760` partial — pre-parsed `xirr` dates and hoisted benchmark lookup in `paper.ts`), and `#858` (`784e881`, `#698` partial — added accessible `/ipos/loading.tsx` skeleton).
@@ -83,3 +59,21 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Not verified:** no writes on driver 8 were exercised by hand; fund refresh and screener refresh not yet run against the new code.
 **Noticed, not investigated:** the 30-day status history shows the data service down on a run of days from about 9 to 26 December; the Screener's low-debt filter lists companies with negative debt to equity (for example -101x).
 
+
+## 2026-12-29 — Negative net worth fixes and side findings
+
+**What changed:** Merged `#887` (`#883`), `#891` (`#886`), `#901` (`#885`), `#902` (`#892`) and `#904` (`#897`). Added the side-findings rule to `AGENTS.md` and filed `#884`–`#900` and `#903` from what was noticed along the way. Investigated `#884`: very likely false outages from the old 5 s probe timeout meeting data service cold starts.
+**Verified:** tests first for each fix; typecheck, tests and CI on each PR; screener SQL on a throwaway Postgres; a reviewer on `#886` and `#885`.
+**Not verified:** nothing from this batch is deployed; no browser check of the SIP card or a generated report. `#902` and `#904` had no separate reviewer.
+
+## 2026-12-29 — Cold starts, status probe retry and Word export
+
+**What changed:** Merged `#908` (`#894`), `#909` (part of `#884`: the scheduled probe retries once) and `#910` (`#898`). Filed `#905`–`#907`.
+**Verified:** tests first, a separate reviewer over all three, typecheck, tests and CI.
+**Not verified:** nothing deployed; no real cold start against production; no file opened in Word. Watch `status-check` for a day after the deploy.
+
+## 2026-12-29 — Deploy of 4d8e7e8 and data service 00018-8d5
+
+**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00018-8d5`, rollback `00017-cds`) and then the app (`4d8e7e8`, v0.7.0, no version bump).
+**Verified:** deploy smoke checks; `/api/status` components operational; search answered; the live Screener returns no negative debt/equity or P/B in the first 500 rows of the max-filter and low-to-high queries.
+**Not verified:** signed-in pages, SIP card, a generated report or Word file; rows affected by `#897` change only after the next screener refresh; watch `status-check` for a day.

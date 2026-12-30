@@ -845,6 +845,9 @@
           "400": {
             "description": "Invalid filter parameter."
           },
+          "503": {
+            "description": "The data service did not answer; {success:false, data:null, error}. Sent with Cache-Control: no-store, so it is not cached."
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }

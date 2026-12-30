@@ -35,7 +35,7 @@ interface DashboardPageClientProps {
   hasAiKey: boolean;
   insight: string | null;
   insightGeneratedAt: string | null;
-  topStockSips: StockSipRow[];
+  topStockSips: StockSipRow[] | null;
   sipSectors: string[];
 }
 
