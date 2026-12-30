@@ -17,7 +17,8 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='BA
 
 COPY app ./app
 
-RUN useradd --system --uid 10001 appuser && chown -R appuser /opt/embed-cache
+# The user needs a home: yfinance keeps its caches under $HOME/.cache.
+RUN useradd --system --create-home --uid 10001 appuser && chown -R appuser /opt/embed-cache
 USER appuser
 
 # Cloud Run sets PORT (8080). One worker: Cloud Run scales by adding instances.
