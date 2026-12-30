@@ -87,6 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sector concentration now counts names for the same sector together, such as Banks, Finance and Financial Services, so your top sector can read higher and a sector limit warning may now appear. (#964)
 - Quarterly and half-year results read from exchange filings are no longer stored as full-year figures because the filing mentions a year. (#965)
 - A share that Yahoo has no price history for is no longer asked about again on every page load; the data service waits 15 minutes before trying again. (#951)
+- The data service can now save its Yahoo Finance cache instead of logging permission denied. (#932)
 - The fund X-Ray's sector overlap now counts holdings stored under an industry name, such as Banks, Finance or IT - Software, which were left out before. (#954)
 - Adding, removing or deleting on a watchlist now says when it could not reach the server and offers to try again, instead of doing nothing. (#915)
 - Research report tables now highlight a debt-free company (debt to equity 0) as best in sector and portfolio tables, as the head-to-head table already did. (#905)
