@@ -17,6 +17,10 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='BA
 
 COPY app ./app
 
+# Compile the stdlib and the app now (#942). The slim base image deletes the stdlib's .pyc files and PYTHONDONTWRITEBYTECODE keeps them from
+# being written at run time, so every new instance would compile them again before listening. pip already compiled site-packages.
+RUN python -m compileall -q -x '/site-packages/' /usr/local/lib/python3.12 /srv/app
+
 # The user needs a home: yfinance keeps its caches under $HOME/.cache.
 RUN useradd --system --create-home --uid 10001 appuser && chown -R appuser /opt/embed-cache
 USER appuser
