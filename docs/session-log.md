@@ -77,3 +77,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00018-8d5`, rollback `00017-cds`) and then the app (`4d8e7e8`, v0.7.0, no version bump).
 **Verified:** deploy smoke checks; `/api/status` components operational; search answered; the live Screener returns no negative debt/equity or P/B in the first 500 rows of the max-filter and low-to-high queries.
 **Not verified:** signed-in pages, SIP card, a generated report or Word file; rows affected by `#897` change only after the next screener refresh; watch `status-check` for a day.
+
+## 2026-12-30 — Outages shown as unavailable, negative net worth explained
+
+**What changed:** Merged `#917` (`#888`, `#889`), `#918` (`#907`), `#919` (`#893`) and `#920` (a `#907` review point). `/api/search` now answers 503 during an outage. Analyst debt limits count negative net worth as breached. Filed `#912`–`#916`.
+**Verified:** tests first, a reviewer over the first three, typecheck, tests and CI; status-check runs since the deploy passed.
+**Not verified:** nothing from this batch is deployed; no browser check of the new unavailable states. `#920` had no separate reviewer.
