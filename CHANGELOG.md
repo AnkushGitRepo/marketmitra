@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Newly filed fourth-quarter cash flow and balance sheets are kept as the year's figures, not a quarter's. (#988)
 - Figures read from a results filing now come from the period filed, so a year-to-date, prior-year or segment figure is no longer shown as the latest quarter. (#970)
 - A company's half-year balance sheet is no longer stored as a full year, so the screener's debt to equity is taken from the last year end; half-year rows already saved are not changed. (#976)
 - The screener's sector and industry filters say the list could not load during a data outage, instead of looking empty; `/api/screener/facets` now answers 502 then. (#913)
