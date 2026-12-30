@@ -1,6 +1,6 @@
 // Pure geometry and ordering for the report blocks, so the components only draw.
 
-import type { DonutSlice, TableCell } from './blocks';
+import type { BestRule, DonutSlice, TableCell } from './blocks';
 
 /** The axis range of a bar chart: always includes zero, so bars grow from a baseline and a loss points down. */
 export function barRange(series: readonly (readonly (number | null)[])[]): { min: number; max: number } {
@@ -35,11 +35,11 @@ export function donutArcs(slices: readonly DonutSlice[]): DonutArc[] {
 }
 
 /** Indexes of the best cell(s) in a column. Needs two figures to compare, so a lone value is not "best". */
-export function bestRows(values: readonly TableCell[], best: 'high' | 'low'): ReadonlySet<number> {
-  // A zero or negative figure is never "best" when lower wins: a loss-maker's P/E or negative equity is not a bargain.
+export function bestRows(values: readonly TableCell[], best: BestRule): ReadonlySet<number> {
+  const counts = (v: number): boolean => best === 'high' || (best === 'low_or_zero' ? v >= 0 : v > 0);
   const numeric = values
     .map((v, i) => [v, i] as const)
-    .filter((p): p is readonly [number, number] => typeof p[0] === 'number' && (best === 'high' || p[0] > 0));
+    .filter((p): p is readonly [number, number] => typeof p[0] === 'number' && counts(p[0]));
   if (numeric.length < 2) return new Set();
   const target = best === 'high' ? Math.max(...numeric.map((p) => p[0])) : Math.min(...numeric.map((p) => p[0]));
   return new Set(numeric.filter((p) => p[0] === target).map((p) => p[1]));

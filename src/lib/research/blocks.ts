@@ -42,12 +42,18 @@ export interface DonutChartBlock {
 }
 
 export type TableCell = string | number | null;
+/**
+ * Which figure wins. 'low' counts only figures above zero (a P/E of zero or less is no bargain); 'low_or_zero' lets
+ * zero win, for debt, where zero means none. A negative figure never wins when lower is better.
+ */
+export type BestRule = 'high' | 'low' | 'low_or_zero';
+
 export interface TableColumn {
   readonly key: string;
   readonly label: string;
   readonly format: CellFormat;
   /** Which end of the column is the best one; that cell is highlighted. Omitted: no highlight. */
-  readonly best?: 'high' | 'low';
+  readonly best?: BestRule;
 }
 export interface DataTableBlock {
   readonly type: 'data_table';
