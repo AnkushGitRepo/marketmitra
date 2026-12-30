@@ -10,6 +10,7 @@ import { WatchlistNameDialog } from '@/components/watchlists/WatchlistNameDialog
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import type { Quote } from '@/lib/dashboard/quotes';
 import type { UserWishlist } from '@/lib/wishlists/userWishlists';
+import { addToList, deleteList, removeFromList, type ListActionResult } from '@/lib/wishlists/actions';
 import { sortSymbols, withHoldingsList, type SortMode } from '@/lib/wishlists/view';
 import { WatchlistRow } from './WatchlistRow';
 import styles from './WatchlistPanel.module.css';
@@ -46,7 +47,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
   const [sort, setSort] = useState<SortMode>('default');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; retry?: () => void } | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultOut[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -126,51 +127,47 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
   };
 
   const openDialog = (next: NonNullable<typeof dialog>) => {
-    setError(null);
+    setFailure(null);
     setDialogError(null);
     setDialog(next);
   };
 
+  /** Runs one list change; a failure is shown under the tabs, with "Try again" where repeating it could help. */
+  const runAction = async (action: () => Promise<ListActionResult>, onDone?: () => void): Promise<void> => {
+    setFailure(null);
+    const result = await action();
+    if (!result.ok) {
+      setFailure({ message: result.error, retry: result.retryable ? () => void runAction(action, onDone) : undefined });
+      return;
+    }
+    onDone?.();
+    router.refresh();
+  };
+
   const deleteActive = async () => {
     if (!active) return;
+    const target = { id: active.id, name: active.name };
     setBusy(true);
-    try {
-      const res = await fetch(`/api/watchlists/${active.id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setActiveId(null);
-        setConfirmDelete(false);
-        router.refresh();
-      } else {
-        setConfirmDelete(false);
-        setError(await errorOf(res, 'Could not delete the watchlist.'));
-      }
-    } finally {
-      setBusy(false);
-    }
+    await runAction(
+      () => deleteList(target),
+      () => setActiveId(null)
+    );
+    setConfirmDelete(false);
+    setBusy(false);
   };
 
   const addSymbol = async (result: SearchResultOut) => {
     if (!active) return;
+    const target = { id: active.id, name: active.name };
     setQuery('');
     setResults([]);
-    setError(null);
-    const res = await fetch(`/api/watchlists/${active.id}/symbols`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ symbol: result.symbol }),
-    });
-    if (!res.ok) {
-      setError(await errorOf(res, 'Could not add that stock.'));
-      return;
-    }
-    router.refresh();
+    await runAction(() => addToList(target, result.symbol));
   };
 
   const removeSymbol = async (symbol: string) => {
     if (!active) return;
-    const res = await fetch(`/api/watchlists/${active.id}/symbols/${encodeURIComponent(symbol)}`, { method: 'DELETE' });
-    if (res.ok) router.refresh();
-    else setError(await errorOf(res, `Could not remove ${symbol}.`));
+    const target = { id: active.id, name: active.name };
+    await runAction(() => removeFromList(target, symbol));
   };
 
   return (
@@ -212,10 +209,15 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
         </button>
       </div>
 
-      {error && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
+      {failure && (
+        <div className={styles.error} role="alert">
+          <span>{failure.message}</span>
+          {failure.retry && (
+            <button type="button" className={styles.linkButton} onClick={failure.retry}>
+              Try again
+            </button>
+          )}
+        </div>
       )}
 
       {active ? (
