@@ -179,6 +179,18 @@ describe('evaluateKill', () => {
       expect(evaluateKill(floor({ metric: 'revenue_growth_pct' }), d).status).toBe('unknown');
     });
   });
+  it('does not apply a ROCE rule to lenders, and says why (#922)', () => {
+    const d = healthy({ sector: 'Financial Services', annual: weak(2) });
+    const r = evaluateKill(rule(), d);
+    expect(r.status).toBe('unknown');
+    expect(r.notApplied).toMatch(/deposits/);
+    expect(r.detail).toBe(r.notApplied);
+  });
+  it('says why a debt/equity rule is not applied to a lender', () => {
+    const d = healthy({ sector: 'Financial Services' });
+    const r = evaluateKill(rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 }), d);
+    expect(r.notApplied).toMatch(/debt is the business/i);
+  });
   it('debt/equity is not judged for lenders, whose debt is the business', () => {
     const d = healthy({ sector: 'Financial Services', annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
     const r = rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 });

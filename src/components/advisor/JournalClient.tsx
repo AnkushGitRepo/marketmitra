@@ -11,6 +11,7 @@ interface Review {
   criteriaChecked: number;
   fired: Array<{ symbol: string; description: string }>;
   unknown: number;
+  notApplied: Array<{ symbol: string; description: string; reason: string }>;
   errors: string[];
 }
 
@@ -74,6 +75,7 @@ export function JournalClient({ entries, prices }: { entries: JournalEntry[]; pr
           Checked {review.entriesChecked} recommendation(s), {review.criteriaChecked} criteria.{' '}
           {review.fired.length === 0 ? 'No kill criterion has fired.' : `Fired: ${review.fired.map((f) => `${f.symbol} — ${f.description}`).join('; ')}.`}
           {review.unknown > 0 && ` ${review.unknown} could not be evaluated (data unavailable).`}
+          {review.notApplied.length > 0 && ` Not checked: ${review.notApplied.map((n) => `${n.symbol}, "${n.description}" (${n.reason})`).join('; ')}`}
           {review.errors.length > 0 && ` Problems: ${review.errors.join('; ')}`}
         </p>
       )}

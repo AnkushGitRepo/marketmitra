@@ -21,6 +21,11 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
+/** Banks and NBFCs: debt is their business and deposits are not in the capital figures. */
+export function isLenderSector(sector: string | null, cfg: ScreenConfig): boolean {
+  return cfg.lenderSectors.includes(sector ?? '');
+}
+
 /** ROCE = EBIT ÷ capital employed, with EBIT = PBT + interest and capital
  * employed = equity + reserves + borrowings. An approximation (the sources give
  * no current-liabilities line), cross-checked against the reported ROCE. */
@@ -81,6 +86,14 @@ function completenessGate(data: ScreenData, cfg: ScreenConfig): GateResult {
 
 function roceGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const base = { id: 'roce', label: `${cfg.roceYears}-year average ROCE`, threshold: `≥ ${cfg.minAvgRocePct}%` };
+  if (isLenderSector(data.sector, cfg)) {
+    return gate(
+      base,
+      'not_applicable',
+      'n/a',
+      `The capital figure leaves out deposits for ${data.sector}, so ROCE would mislead; judge lenders on separate measures.`,
+    );
+  }
   const years = lastYears(data, cfg.roceYears);
   const values = years.map(deriveRoce);
   if (years.length < cfg.roceYears || values.some((v) => v === null)) {
@@ -99,7 +112,7 @@ function debtGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const sector = data.sector ?? '';
   const limit = cfg.debtToEquityBySector[sector] ?? cfg.maxDebtToEquity;
   const base = { id: 'debt_equity', label: 'Debt / equity', threshold: `≤ ${limit}` };
-  if (cfg.debtToEquityExemptSectors.includes(sector)) {
+  if (isLenderSector(data.sector, cfg)) {
     return gate(base, 'not_applicable', 'n/a', `Debt is the business for ${sector}; judge lenders on separate measures.`);
   }
   const y = data.annual[0];
@@ -211,7 +224,8 @@ export function runScreen(data: ScreenData, cfg: ScreenConfig): ScreenResult {
   ];
 
   const flags: string[] = [];
-  const derived = data.annual[0] ? deriveRoce(data.annual[0]) : null;
+  const roceSkipped = gates.find((g) => g.id === 'roce')?.status === 'not_applicable';
+  const derived = !roceSkipped && data.annual[0] ? deriveRoce(data.annual[0]) : null;
   if (derived !== null && data.reportedRocePct !== null) {
     const gap = Math.abs(derived - data.reportedRocePct);
     if (gap > cfg.roceCrossCheckTolerancePts) {
@@ -219,6 +233,9 @@ export function runScreen(data: ScreenData, cfg: ScreenConfig): ScreenResult {
         `Derived ROCE (${f1(derived)}%) and the reported ROCE (${f1(data.reportedRocePct)}%) differ by ${f1(gap)} points — the sources may disagree; verify before relying on this.`,
       );
     }
+  }
+  if (roceSkipped) {
+    flags.push('ROCE was skipped for this sector; assess returns another way.');
   }
   if (gates.find((g) => g.id === 'debt_equity')?.status === 'not_applicable') {
     flags.push('Debt/equity was skipped for this sector; assess leverage another way.');

@@ -54,6 +54,20 @@ describe('runScreen', () => {
     expect(r.eligible).toBe(true);
   });
 
+  it('does not judge lenders on ROCE, and says so instead of passing them (#922)', () => {
+    const lowRoce = healthy({
+      sector: 'Financial Services',
+      reportedRocePct: 40,
+      annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, { profitBeforeTax: 50 })),
+    });
+    const r = runScreen(lowRoce, cfg);
+    const g = r.gates.find((x) => x.id === 'roce')!;
+    expect(g.status).toBe('not_applicable');
+    expect(g.detail).toMatch(/deposits/);
+    expect(r.flags.join(' ')).toMatch(/ROCE was skipped/);
+    expect(r.flags.join(' ')).not.toMatch(/reported ROCE/);
+  });
+
   it('honours a per-sector D/E override', () => {
     const d = healthy({
       sector: 'Utilities',
