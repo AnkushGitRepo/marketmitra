@@ -16,6 +16,7 @@ export interface CompareCompany {
   readonly roce: number | null;
   readonly roe: number | null;
   readonly debtToEquity: number | null;
+  readonly bookValue?: number | null;
   readonly dividendYield: number | null;
   readonly salesCagr3y: number | null;
   readonly profitCagr3y: number | null;
@@ -44,8 +45,8 @@ const best = <T>(items: readonly T[], pick: (t: T) => number | null, dir: 'high'
 
 const f = (v: number, unit: string, digits = 1): string => `${v.toLocaleString('en-IN', { maximumFractionDigits: digits })}${unit}`;
 
-/** A company with a negative net worth (negative P/B or debt to equity) is not "safe" however small its debt ratio looks. */
-const hasPositiveNetWorth = (c: CompareCompany): boolean => (c.pb === null || c.pb > 0) && (c.debtToEquity === null || c.debtToEquity >= 0);
+/** A company with a negative net worth (negative P/B, book value or debt to equity) is not "safe" however small its debt ratio looks. */
+export const hasPositiveNetWorth = (c: CompareCompany): boolean => (c.pb === null || c.pb > 0) && (c.bookValue ?? 0) >= 0 && (c.debtToEquity === null || c.debtToEquity >= 0);
 
 /** Who leads on scale, returns, balance sheet and growth: the largest, the highest ROCE, the lowest debt to equity among sound balance sheets, the fastest profit growth. */
 export function categoryWinners(companies: readonly CompareCompany[]): Winner[] {

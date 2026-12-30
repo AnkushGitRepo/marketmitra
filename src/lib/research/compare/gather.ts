@@ -54,6 +54,7 @@ async function load(g: CompareGetters, resolved: ResolvedSymbol): Promise<Compar
     roce: row?.roce ?? r['ROCE'] ?? null,
     roe: row?.roe ?? r['ROE'] ?? null,
     debtToEquity: row?.debt_to_equity ?? null,
+    bookValue: row?.book_value ?? null,
     dividendYield: row?.dividend_yield ?? r['Dividend Yield'] ?? null,
     salesCagr3y: row?.sales_growth_3y_cagr ?? null,
     profitCagr3y: row?.profit_growth_3y_cagr ?? null,

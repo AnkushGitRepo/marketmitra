@@ -12,7 +12,7 @@ import type { ResearchBlock } from '../blocks';
 import { formatNumber } from '../formatters';
 import { chapterMeta, type CompareChapterId } from '../report/chapters';
 import { SEARCH_HEAVY, SEARCH_LIGHT } from '../report/tasks';
-import type { CompareCompany } from './analysis';
+import { hasPositiveNetWorth, type CompareCompany } from './analysis';
 
 export type CompareTaskId = 'business' | 'issues' | 'outlook' | 'verdict' | 'questions' | 'structure';
 
@@ -63,7 +63,7 @@ const n = (v: number | null, unit = ''): string => (v === null ? 'n/a' : `${form
 export function companyFacts(companies: readonly CompareCompany[]): FactBlock[] {
   const rows = companies.map(
     (c) =>
-      `- ${untrusted(c.name, 80)} (NSE: ${c.symbol}), ${untrusted(c.sector ?? 'sector unknown', 60)} / ${untrusted(c.industry ?? 'industry unknown', 60)}: market cap ₹${n(c.marketCap)} crore, P/E ${n(c.pe)}, P/B ${n(c.pb)}, ROCE ${n(c.roce, '%')}, ROE ${n(c.roe, '%')}, debt/equity ${n(c.debtToEquity)}, dividend yield ${n(c.dividendYield, '%')}, sales 3y CAGR ${n(c.salesCagr3y, '%')}, profit 3y CAGR ${n(c.profitCagr3y, '%')}`
+      `- ${untrusted(c.name, 80)} (NSE: ${c.symbol}), ${untrusted(c.sector ?? 'sector unknown', 60)} / ${untrusted(c.industry ?? 'industry unknown', 60)}: market cap ₹${n(c.marketCap)} crore, P/E ${n(c.pe)}, P/B ${n(c.pb)}, ROCE ${n(c.roce, '%')}, ROE ${n(c.roe, '%')}, debt/equity ${hasPositiveNetWorth(c) ? n(c.debtToEquity) : 'not meaningful (net worth is negative)'}, dividend yield ${n(c.dividendYield, '%')}, sales 3y CAGR ${n(c.salesCagr3y, '%')}, profit 3y CAGR ${n(c.profitCagr3y, '%')}`
   );
   return [{ heading: `The companies compared (${companies.length})`, body: rows.join('\n') }];
 }

@@ -12,7 +12,7 @@ import type { ResearchBlock } from '../blocks';
 import { formatNumber } from '../formatters';
 import { chapterMeta, type PortfolioChapterId } from '../report/chapters';
 import { SEARCH_HEAVY, SEARCH_LIGHT } from '../report/tasks';
-import { holdingsToSearch, severityOf, totalValue, type Position } from './analysis';
+import { hasNegativeNetWorth, holdingsToSearch, severityOf, totalValue, type Position } from './analysis';
 import type { portfolioChapterBlocks } from './blocks';
 
 /** The first batch of calls: the attribution chapter is written after them, from what they found. */
@@ -64,7 +64,7 @@ const num = (v: number | null | undefined, unit = ''): string => (v === null || 
 export function holdingsFacts(positions: readonly Position[], omitted: number): FactBlock[] {
   const rows = positions.map((p) => {
     const f = p.fundamentals;
-    return `- ${untrusted(p.name, 80)} (${p.symbol}), ${untrusted(p.sector ?? 'sector unknown', 60)}${f?.industry ? ` / ${untrusted(f.industry, 60)}` : ''}: weight ${num(p.weightPct, '%')}, cost ₹${num(p.avgPrice)}, price ${p.ltp === null ? 'no live price' : `₹${num(p.ltp)}`}, vs cost ${num(p.plPct, '%')}${severityOf(p.plPct) ? ` [${severityOf(p.plPct)}]` : ''} | P/E ${num(f?.pe)}, P/B ${num(f?.pb)}, ROCE ${num(f?.roce, '%')}, ROE ${num(f?.roe, '%')}, debt/equity ${num(f?.debt_to_equity)}, sales 3y ${num(f?.sales_growth_3y_cagr, '%')}, profit 3y ${num(f?.profit_growth_3y_cagr, '%')}, market cap ₹${num(f?.market_cap)} crore, volatility ${num(p.volatilityPct, '%')}`;
+    return `- ${untrusted(p.name, 80)} (${p.symbol}), ${untrusted(p.sector ?? 'sector unknown', 60)}${f?.industry ? ` / ${untrusted(f.industry, 60)}` : ''}: weight ${num(p.weightPct, '%')}, cost ₹${num(p.avgPrice)}, price ${p.ltp === null ? 'no live price' : `₹${num(p.ltp)}`}, vs cost ${num(p.plPct, '%')}${severityOf(p.plPct) ? ` [${severityOf(p.plPct)}]` : ''} | P/E ${num(f?.pe)}, P/B ${num(f?.pb)}, ROCE ${num(f?.roce, '%')}, ROE ${num(f?.roe, '%')}, debt/equity ${hasNegativeNetWorth(p) ? 'not meaningful (net worth is negative)' : num(f?.debt_to_equity)}, sales 3y ${num(f?.sales_growth_3y_cagr, '%')}, profit 3y ${num(f?.profit_growth_3y_cagr, '%')}, market cap ₹${num(f?.market_cap)} crore, volatility ${num(p.volatilityPct, '%')}`;
   });
   return [
     { heading: `The portfolio: ${positions.length} holdings, value ₹${num(totalValue(positions))}`, body: `${rows.join('\n')}${omitted > 0 ? `\n(${omitted} smaller holdings are not covered.)` : ''}` },

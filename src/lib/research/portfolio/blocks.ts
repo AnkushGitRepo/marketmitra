@@ -8,6 +8,7 @@ import {
   attribution,
   debtOf,
   factorShares,
+  hasNegativeNetWorth,
   healthScore,
   isLossMaking,
   riskRegister,
@@ -26,6 +27,13 @@ const MAX_BARS = 8;
 const MISSING = '—';
 const pct = (v: number | null): string => (v === null ? MISSING : `${formatNumber(v)}%`);
 const toneOf = (n: number): Tone => (n > 0 ? 'positive' : n < 0 ? 'negative' : 'neutral');
+
+/** A debt ratio worked out on a negative net worth would read as little debt, so the cell is left blank and the note says why. */
+const debtCell = (p: Position): number | null => (hasNegativeNetWorth(p) ? null : debtOf(p));
+const debtNote = (positions: readonly Position[]): string => {
+  const sunk = positions.filter(hasNegativeNetWorth).map((p) => p.symbol);
+  return sunk.length === 0 ? '' : ` Debt / equity is blank for ${sunk.join(', ')}: net worth is negative.`;
+};
 
 /** Chapter 1: the four-card strip and the chart of what carried and what dragged. */
 export function healthBlocks(positions: readonly Position[]): ResearchBlock[] {
@@ -137,7 +145,7 @@ function drawdownBlocks(positions: readonly Position[]): ResearchBlock[] {
     {
       type: 'data_table',
       title: 'Holdings below cost',
-      note: 'CRITICAL is 30% or more below cost, MODERATE 15% to 30%, NORMAL under 15%. The reasons are in the text below.',
+      note: `CRITICAL is 30% or more below cost, MODERATE 15% to 30%, NORMAL under 15%. The reasons are in the text below.${debtNote(losing)}`,
       columns,
       rows: losing.map((p) => ({
         name: p.name,
@@ -147,7 +155,7 @@ function drawdownBlocks(positions: readonly Position[]): ResearchBlock[] {
         weight: p.weightPct,
         pe: p.fundamentals?.pe ?? null,
         roe: roeOf(p),
-        debt: debtOf(p),
+        debt: debtCell(p),
       })),
     },
   ];
@@ -181,9 +189,6 @@ export function factorBlocks(positions: readonly Position[]): ResearchBlock[] {
 }
 
 /** Chapter 4: weighted quality and valuation, then each holding's own figures. */
-/** P/B too: with no borrowings, debt over negative equity is stored as 0 and would pass as debt-free. */
-const hasNegativeNetWorth = (p: Position): boolean => (debtOf(p) ?? 0) < 0 || (p.fundamentals?.pb ?? 0) < 0;
-
 export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
   if (positions.length === 0) return [];
   const pe = weightedPe(positions);
@@ -191,7 +196,7 @@ export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
   const roe = weightedAverage(positions, roeOf);
   // A negative ratio means negative net worth: averaging it in would make the book look less indebted.
   const sunk = positions.filter(hasNegativeNetWorth).map((p) => p.symbol);
-  const debt = weightedAverage(positions, (p) => (sunk.includes(p.symbol) ? null : debtOf(p)));
+  const debt = weightedAverage(positions, debtCell);
   const withData = positions.filter((p) => p.fundamentals !== null);
   const loss = positions.filter(isLossMaking).length;
   const cover = (w: { coveragePct: number }): string => `By value, over ${formatNumber(w.coveragePct)}% of the book`;
@@ -209,7 +214,7 @@ export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
     {
       type: 'data_table',
       title: 'Each holding’s quality and valuation',
-      note: 'From the data service; "—" means it holds no figure for that company.',
+      note: `From the data service; "—" means it holds no figure for that company.${debtNote(positions)}`,
       columns: [
         { key: 'name', label: 'Holding', format: 'text' },
         { key: 'weight', label: 'Weight', format: 'percent' },
@@ -228,7 +233,7 @@ export function qualityBlocks(positions: readonly Position[]): ResearchBlock[] {
         pb: p.fundamentals?.pb ?? null,
         roce: roceOf(p),
         roe: roeOf(p),
-        debt: debtOf(p),
+        debt: debtCell(p),
         sales: p.fundamentals?.sales_growth_3y_cagr ?? null,
         profit: p.fundamentals?.profit_growth_3y_cagr ?? null,
       })),
