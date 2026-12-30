@@ -302,3 +302,67 @@ async def test_get_financial_statement_falls_back_to_tier3_when_tier1_too_sparse
 
     await svc.get_financial_statement(_FakeSession(), company, StatementType.PROFIT_AND_LOSS)
     assert tier3_called is True
+
+
+# --- period type from realistic subject lines (#965) ------------------
+
+
+@pytest.mark.parametrize(
+    ("period_end", "text", "expected"),
+    [
+        (date(2026, 9, 30), "Unaudited Financial Results for the Half Year ended 30th September, 2026",
+         PeriodType.IRREGULAR),
+        (date(2026, 9, 30), "Half-Yearly", PeriodType.IRREGULAR),
+        (date(2026, 12, 31), "Unaudited Results for the nine months ended December 31, 2026", PeriodType.IRREGULAR),
+        (date(2026, 9, 30), "Unaudited Financial Results for the quarter and half year ended 30th September, 2026",
+         PeriodType.QUARTERLY),
+        (date(2026, 3, 31), "Audited Financial Results for the quarter and year ended March 31, 2026",
+         PeriodType.QUARTERLY),
+        (date(2026, 3, 31), "Fourth Quarter", PeriodType.QUARTERLY),
+        (date(2026, 6, 30), "Results for Q1 of the financial year 2026-27", PeriodType.QUARTERLY),
+        (date(2026, 3, 31), "Audited Financial Results for the year ended 31st March, 2026", PeriodType.ANNUAL),
+        (date(2025, 12, 31), "Annual Audited Results", PeriodType.ANNUAL),
+        (date(2025, 12, 31), "Yearly", PeriodType.ANNUAL),
+    ],
+)
+def test_period_type_from_filing_text(period_end, text, expected):
+    assert fd._period_type_for(period_end, text) == expected
+
+
+@pytest.mark.parametrize(
+    ("subject", "statement_type", "expected"),
+    [
+        # The P&L's first column is the quarter; the balance sheet and cash flow run to the year end.
+        ("quarter and year ended March 31, 2026", StatementType.PROFIT_AND_LOSS, PeriodType.QUARTERLY),
+        ("quarter and year ended March 31, 2026", StatementType.BALANCE_SHEET, PeriodType.ANNUAL),
+        ("quarter and year ended March 31, 2026", StatementType.CASH_FLOW, PeriodType.ANNUAL),
+        # Half-year cash flow is six months; the balance sheet is an interim one, never a year end.
+        ("quarter and half year ended September 30, 2026", StatementType.CASH_FLOW, PeriodType.IRREGULAR),
+        ("quarter and half year ended September 30, 2026", StatementType.BALANCE_SHEET, PeriodType.QUARTERLY),
+        ("half year ended September 30, 2026", StatementType.PROFIT_AND_LOSS, PeriodType.IRREGULAR),
+        ("half year ended September 30, 2026", StatementType.BALANCE_SHEET, PeriodType.QUARTERLY),
+        ("quarter ended June 30, 2026", StatementType.CASH_FLOW, PeriodType.QUARTERLY),
+    ],
+)
+@pytest.mark.asyncio
+async def test_period_type_depends_on_the_statement(monkeypatch, subject, statement_type, expected):
+    async def fake_dl(url):
+        return b""
+
+    monkeypatch.setattr(fd, "_download", fake_dl)
+    monkeypatch.setattr(fd.xbrl_parser, "extract_facts", lambda _b: {})
+    monkeypatch.setattr(
+        fd.xbrl_parser,
+        "map_facts_to_line_items",
+        lambda _f: ([{"statement_type": statement_type, "label": "X", "value": Decimal(1)}], {}),
+    )
+    payload = {"Table": [{
+        "CATEGORYNAME": "Result",
+        "NEWSSUB": f"Financial Results for the {subject}",
+        "ATTACHMENTNAME": "r.xml",
+    }]}
+    [filing] = fd.parse_bse_annget_data(payload)
+
+    [item] = await fd.extract_tier1_line_items(filing, statement_type)
+
+    assert item["period_type"] == expected
