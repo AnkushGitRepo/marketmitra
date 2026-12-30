@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Five-year price history no longer takes longer than the app waits when the stored prices are due a refresh: the data service saves a stock's bars in one write instead of one per day. (#944)
+- Financial statements now include P&L columns that are not 12 months long (such as a 15-month year), marked "(not 12m)" and left out of charts and growth figures; a flat 0% three-year sales growth is shown instead of left empty, and a 3-year growth figure is no longer worked out across a missing or irregular year. (#946)
 - Companies that publish only standalone results (several small finance and private banks among them) now show their ratios, sector, industry, financial statements and pros and cons, taken from their standalone figures. (#940)
 - News pages no longer come up empty because the headlines took too long to refresh: the feeds are read together, each with a time limit, a long list of holdings is refreshed within a budget (any company left over is picked up on the next visit), and Load more no longer triggers a refresh. (#942)
 - Peer comparison on a stock page no longer drops some companies (sometimes including the company itself), and is no longer empty for companies that publish only standalone results, such as Bandhan Bank. (#934)

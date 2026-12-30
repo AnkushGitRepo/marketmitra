@@ -4,6 +4,7 @@ import { getCompany, getFinancials, getPrices, getRatios, getShareholding } from
 import { getNews } from '@/lib/dashboard/newsApi';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import type { StockInsightInput } from './insightPrompts';
+import { summariseProfitAndLoss } from './plSummary';
 
 /** The stock's prompt input, or null when the company itself could not be loaded. */
 export async function gatherStockInput(symbol: string, userId: string): Promise<StockInsightInput | null> {
@@ -18,19 +19,7 @@ export async function gatherStockInput(symbol: string, userId: string): Promise<
 
   if (!company) return null;
 
-  // Pivot P&L: last two periods for a handful of headline labels.
-  const labels = ['Sales', 'Net Profit', 'Operating Profit', 'EPS', 'Revenue', 'Profit before tax'];
-  const byLabel = new Map<string, { period_end: string; value: string | null }[]>();
-  for (const item of pl ?? []) {
-    if (!byLabel.has(item.label)) byLabel.set(item.label, []);
-    byLabel.get(item.label)!.push({ period_end: item.period_end, value: item.value });
-  }
-  const financialsSummary = labels
-    .filter((l) => byLabel.has(l))
-    .map((l) => {
-      const rows = byLabel.get(l)!.sort((a, b) => b.period_end.localeCompare(a.period_end));
-      return { label: l, latest: rows[0]?.value ?? null, prior: rows[1]?.value ?? null };
-    });
+  const financialsSummary = summariseProfitAndLoss(pl ?? []);
 
   const closes = (prices ?? []).filter((p) => p.close !== null).map((p) => Number(p.close));
 

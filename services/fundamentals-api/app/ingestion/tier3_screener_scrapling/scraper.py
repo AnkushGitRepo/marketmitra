@@ -79,7 +79,7 @@ _MONTH_ABBR = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
     "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
 }
-_PERIOD_LABEL_RE = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})$")
+_PERIOD_LABEL_RE = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})(?:\s+(\d{1,2})m)?$")
 
 
 async def _fetch_with_retry(symbol: str, url_template: str = _BASE_URL) -> Selector | None:
@@ -183,7 +183,8 @@ def _period_end_for_label(label: str) -> tuple[PeriodType, date | None]:
     else:
         next_month_first = date(year, month + 1, 1)
     period_end = date(next_month_first.year, next_month_first.month, 1) - timedelta(days=1)
-    return PeriodType.ANNUAL, period_end
+    irregular = match.group(3) not in (None, "12")
+    return PeriodType.IRREGULAR if irregular else PeriodType.ANNUAL, period_end
 
 
 def _parse_ratios(page) -> list[dict]:
@@ -243,6 +244,8 @@ def _parse_financial_statement(page, statement_type: StatementType) -> list[dict
 
     period_labels = [cell.get_all_text().strip() for cell in rows[0].css("th")][1:]
     periods = [_period_end_for_label(label) for label in period_labels]
+    if statement_type is StatementType.BALANCE_SHEET:  # a balance on a date has no length
+        periods = [(PeriodType.ANNUAL, end) if kind is PeriodType.IRREGULAR else (kind, end) for kind, end in periods]
 
     line_items: list[dict] = []
     for row in rows[1:]:
@@ -321,7 +324,9 @@ def _compute_cagr(pnl_items: list[dict], label: str, years: int = 3) -> Decimal 
     already uses (ROE/ROCE/Dividend Yield are all raw percentage numbers,
     not fractions, straight from Screener's own ratio box), so callers
     never need to special-case which fields are "already ×100" and which
-    aren't. None if fewer than `years`+1 annual data points exist, or the
+    aren't. None if fewer than `years`+1 annual data points exist, if the
+    first and last of them are not exactly `years` years apart (a missing or
+    irregular year, or a changed year end), or if the
     base (oldest) value isn't positive (a loss-making or zero base year
     makes a CAGR meaningless, not just arithmetically awkward — never
     fabricate one)."""
@@ -335,8 +340,10 @@ def _compute_cagr(pnl_items: list[dict], label: str, years: int = 3) -> Decimal 
     )
     if len(points) < years + 1:
         return None
-    oldest_value = points[-(years + 1)][1]
-    latest_value = points[-1][1]
+    oldest_end, oldest_value = points[-(years + 1)]
+    latest_end, latest_value = points[-1]
+    if (latest_end.year - oldest_end.year, latest_end.month) != (years, oldest_end.month):
+        return None
     if oldest_value <= 0:
         return None
     ratio = latest_value / oldest_value
@@ -349,7 +356,9 @@ def _compute_growth(pnl_items: list[dict]) -> tuple[Decimal | None, Decimal | No
     """(sales_growth_3y_cagr, profit_growth_3y_cagr). Screener's P&L label
     for revenue varies (\"Sales\" is the common case; some pages use
     \"Revenue\") — try both."""
-    sales = _compute_cagr(pnl_items, "Sales") or _compute_cagr(pnl_items, "Revenue")
+    sales = _compute_cagr(pnl_items, "Sales")
+    if sales is None:  # not `or`: a true 0% is a result, not a missing one
+        sales = _compute_cagr(pnl_items, "Revenue")
     profit = _compute_cagr(pnl_items, "Net Profit")
     return sales, profit
 

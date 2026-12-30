@@ -503,3 +503,41 @@ async def test_snapshot_is_a_failed_fetch_when_the_standalone_page_cannot_be_rea
     monkeypatch.setattr(scraper, "_fetch_with_retry", fake_fetch)
 
     assert await scraper.fetch_screener_snapshot("EQUITASBNK") is None
+
+
+def test_compute_growth_keeps_a_true_zero_sales_growth():
+    items = [_pnl_row("Sales", y, 100) for y in (2022, 2023, 2024, 2025)]
+    sales_growth, _ = _compute_growth(items)
+    assert sales_growth == 0
+
+
+def test_compute_cagr_none_when_a_year_is_missing_from_the_span():
+    # Four points, but 2022 to 2026 is four years, not three.
+    items = [_pnl_row("Sales", y, v) for y, v in [(2022, 100), (2023, 110), (2025, 120), (2026, 130)]]
+    assert _compute_cagr(items, "Sales") is None
+
+
+def test_compute_cagr_none_across_a_year_end_change():
+    items = [_pnl_row("Sales", y, v) for y, v in [(2023, 100), (2024, 110), (2025, 120), (2026, 130)]]
+    items[0] = items[0] | {"period_end": date(2022, 12, 31)}
+    assert _compute_cagr(items, "Sales") is None
+
+
+def _irregular_page(section_id: str) -> Selector:
+    return Selector(
+        f'<section id="{section_id}"><table><tr><th></th><th>Mar 2023</th><th>Mar 2024 15m</th></tr>'
+        "<tr><td>Sales</td><td>100</td><td>130</td></tr></table></section>"
+    )
+
+
+def test_an_irregular_period_is_kept_but_not_as_a_year():
+    items = _parse_financial_statement(_irregular_page("profit-loss"), StatementType.PROFIT_AND_LOSS)
+    assert [(i["period_type"], i["period_end"]) for i in items] == [
+        (PeriodType.ANNUAL, date(2023, 3, 31)),
+        (PeriodType.IRREGULAR, date(2024, 3, 31)),
+    ]
+
+
+def test_a_balance_sheet_date_stays_annual_whatever_the_period_length():
+    items = _parse_financial_statement(_irregular_page("balance-sheet"), StatementType.BALANCE_SHEET)
+    assert [i["period_type"] for i in items] == [PeriodType.ANNUAL, PeriodType.ANNUAL]

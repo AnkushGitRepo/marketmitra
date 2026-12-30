@@ -243,3 +243,14 @@ describe('year-on-year across a gap', () => {
     expect(growth).toEqual([null, null, 50]);
   });
 });
+
+describe('a column marked as not 12 months', () => {
+  const pl = table(['Mar 23', 'Mar 24 (not 12m)', 'Mar 25'], { Sales: ['100', '130', '120'] });
+
+  it('is left out of the year columns even though it ends in the same month', () => {
+    expect(annualColumns(pl.cols.slice(1))).toEqual({ keep: [0, 2], dropped: ['Mar 24 (not 12m)'] });
+  });
+  it('is not also reported as a year with no figures', () => {
+    expect(buildCharts('profit_and_loss', pl, 'all').note).not.toContain('No figures for');
+  });
+});
