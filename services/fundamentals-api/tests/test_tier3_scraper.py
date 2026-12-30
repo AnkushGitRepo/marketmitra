@@ -435,3 +435,71 @@ async def test_fetch_peers_fetches_one_page_when_consolidated_has_the_table(monk
 
     assert len(await fetch_peers("LAURUSLABS")) == 4
     assert len(requested) == 1
+
+
+# Standalone-only companies (#940): the consolidated page repeats their standalone tables marked "(S)", with blank ratios.
+_STANDALONE_ONLY = {
+    "https://www.screener.in/company/EQUITASBNK/consolidated/": (
+        FIXTURE_PATH.parent / "screener_standalone_only_consolidated.html"
+    ).read_text(encoding="utf-8"),
+    "https://www.screener.in/company/EQUITASBNK/": (
+        FIXTURE_PATH.parent / "screener_standalone_only.html"
+    ).read_text(encoding="utf-8"),
+}
+
+
+async def test_snapshot_of_a_standalone_only_company_reads_the_standalone_page(monkeypatch):
+    requested = _serve(monkeypatch, _STANDALONE_ONLY)
+    waits: list[str] = []
+
+    async def before_standalone() -> None:
+        waits.append(requested[-1])
+
+    snapshot = await scraper.fetch_screener_snapshot("EQUITASBNK", before_standalone=before_standalone)
+
+    assert (snapshot["sector"], snapshot["industry"]) == ("Banks", "Other Bank")
+    assert (snapshot["current_price"], snapshot["roe"]) == (Decimal("47.6"), Decimal("1.68"))
+    assert requested == list(_STANDALONE_ONLY)
+    assert waits == requested[:1]
+
+
+async def test_statements_of_a_standalone_only_company_are_dated(monkeypatch):
+    _serve(monkeypatch, _STANDALONE_ONLY)
+
+    items = await scraper.fetch_financial_statement("EQUITASBNK", StatementType.PROFIT_AND_LOSS)
+
+    assert {i["period_end"] for i in items} == {date(2025, 3, 31), date(2026, 3, 31)}
+
+
+async def test_ratios_of_a_standalone_only_company_come_from_the_standalone_page(monkeypatch):
+    _serve(monkeypatch, _STANDALONE_ONLY)
+
+    assert {r["name"] for r in await scraper.fetch_ratios("EQUITASBNK")} >= {"ROE", "ROCE", "Book Value"}
+
+
+async def test_a_page_with_some_consolidated_years_is_never_mixed_with_standalone(monkeypatch):
+    requested = _serve(
+        monkeypatch,
+        {
+            "https://www.screener.in/company/NESTLEIND/consolidated/": (
+                '<section id="profit-loss"><table><tr><th></th><th>Mar 2016\n(S)</th><th>Mar 2026</th><th>TTM</th></tr>'
+                "<tr><td>Sales</td><td>1</td><td>2</td><td>3</td></tr></table></section>"
+            )
+        },
+    )
+
+    items = await scraper.fetch_financial_statement("NESTLEIND", StatementType.PROFIT_AND_LOSS)
+
+    assert [(i["period_end"], i["value"]) for i in items if i["period_end"]] == [(date(2026, 3, 31), 2)]
+    assert len(requested) == 1
+
+
+async def test_snapshot_is_a_failed_fetch_when_the_standalone_page_cannot_be_read(monkeypatch):
+    async def fake_fetch(symbol: str, url_template: str = scraper._BASE_URL):
+        if url_template == scraper._STANDALONE_URL:
+            return None
+        return Selector(next(iter(_STANDALONE_ONLY.values())))
+
+    monkeypatch.setattr(scraper, "_fetch_with_retry", fake_fetch)
+
+    assert await scraper.fetch_screener_snapshot("EQUITASBNK") is None

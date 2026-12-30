@@ -14,7 +14,7 @@ def run_with(monkeypatch):
         async def universe(base_url):
             return [{"symbol": f"S{i}", "name": f"Company {i}"} for i in range(companies)]
 
-        async def snapshot(symbol):
+        async def snapshot(symbol, before_standalone=None):
             return {"roe": 1}
 
         async def ingest(base_url, token, rows):

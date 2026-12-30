@@ -156,7 +156,7 @@ async def run(limit: int | None, dry_run: bool, stale_first: bool = False) -> in
             main_attempted += 1
         await limiter.wait()
         try:
-            snapshot = await fetch_screener_snapshot(symbol)
+            snapshot = await fetch_screener_snapshot(symbol, before_standalone=limiter.wait)
         except Exception as exc:  # noqa: BLE001 — one bad symbol must never abort the run
             print(f"  {symbol}: unexpected error, skipping ({exc})", file=sys.stderr)
             failed += 1
