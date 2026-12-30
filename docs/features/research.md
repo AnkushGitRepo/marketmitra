@@ -64,7 +64,7 @@ Non-goals (as implemented today):
 
 **Company report.** Research page, Company tab. The user types a symbol, a brand name or a company name (`SymbolCombobox.tsx`). The page posts the text to `/api/research/report`. The server resolves it to an NSE symbol (section 5). The chapters stream in, with the computed figures first (before any model call returns). When the stream ends the user can save the report to Notes, export it, or print it.
 
-**Theme report.** Theme tab. `ThemeCombobox.tsx` calls `GET /api/research/themes?q=` as the user types (aborting the last request on each keystroke). The chosen theme is posted to `/api/research/sector-report`. The text the user typed is kept as the subject even when no suggestion is picked; the route then resolves it against the screener's sectors and industries (`sector/gather.ts`), and returns 404 when none match.
+**Theme report.** Theme tab. `ThemeCombobox.tsx` calls `GET /api/research/themes?q=` as the user types (aborting the last request on each keystroke). A failed request replaces the previous list with "Suggestions could not load" (`loadThemeSuggestions.ts`, #890). The chosen theme is posted to `/api/research/sector-report`. The text the user typed is kept as the subject even when no suggestion is picked; the route then resolves it against the screener's sectors and industries (`sector/gather.ts`), and returns 404 when none match.
 
 **Portfolio report.** Portfolio tab. No input. The server reads the holdings of the session user (`portfolio/gather.ts`, with at most 25 holdings, the largest by cost, `gather.ts:16` and `:46`). With no holdings it returns 404.
 
