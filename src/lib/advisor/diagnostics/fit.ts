@@ -1,4 +1,4 @@
-import { canonicalSector } from '@/lib/funds/sectorNames';
+import { canonicalSector, isExcludedSector } from '@/lib/funds/sectorNames';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits } from './profiles';
 
@@ -41,7 +41,7 @@ export function checkFit(input: FitInput): FitResult {
   const total = holdings.reduce((sum, h) => sum + valueOf(h), 0);
   const after = total + amount;
 
-  const excluded = input.excludedTickers.some((t) => same(t, symbol)) || (input.sector !== null && input.excludedSectors.some((s) => same(s, input.sector as string)));
+  const excluded = input.excludedTickers.some((t) => same(t, symbol)) || (input.sector !== null && isExcludedSector(input.sector, input.excludedSectors));
   const heldValue = holdings.filter((h) => same(h.symbol, symbol)).reduce((sum, h) => sum + valueOf(h), 0);
   const stockBefore = total > 0 ? (heldValue / total) * 100 : 0;
   const stockPct = after > 0 ? ((heldValue + amount) / after) * 100 : 0;

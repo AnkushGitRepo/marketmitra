@@ -91,3 +91,32 @@ const CANONICAL: ReadonlyMap<string, string> = new Map(
 export function canonicalSector(stored: string): string {
   return CANONICAL.get(stored.trim().toLowerCase()) ?? stored;
 }
+
+// Sector-level names that mean the same sector, so excluding either one excludes what is filed under both (#971).
+const SYNONYMS: readonly (readonly string[])[] = [
+  ['Technology', 'Information Technology'],
+  ['Consumer Defensive', 'Fast Moving Consumer Goods'],
+  ['Energy', 'Oil, Gas & Consumable Fuels'],
+  ['Real Estate', 'Realty'],
+];
+
+const key = (name: string): string => name.trim().toLowerCase();
+
+/** A sector's own name and every name filed inside it, in either list above. */
+function namesInside(sector: string): readonly string[] {
+  const within = [OTHER_NAMES, SAME_SECTOR].flatMap((lists) =>
+    Object.entries(lists).flatMap(([name, names]) => (key(name) === key(sector) ? names : []))
+  );
+  return [sector, ...within];
+}
+
+/**
+ * Whether a stored sector falls under one of the sectors the user excluded: the same name, a synonym of it, or a name
+ * filed inside it. It works downwards only, so excluding Banks does not exclude Insurance or all Financial Services.
+ */
+export function isExcludedSector(stored: string, excluded: readonly string[]): boolean {
+  return excluded.some((sector) => {
+    const synonyms = SYNONYMS.find((group) => group.some((name) => key(name) === key(sector))) ?? [sector];
+    return synonyms.flatMap(namesInside).some((name) => key(name) === key(stored));
+  });
+}

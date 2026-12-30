@@ -32,6 +32,36 @@ describe('checkFit', () => {
     expect(status(checkFit({ ...base, symbol: 'ZZZ', sector: 'Energy', amountINR: 100 }), 'exclusion')).toBe('pass');
   });
 
+  it.each([
+    ['Banks', 'Financial Services'],
+    ['Insurance', 'financial services'],
+    ['IT - Software', 'Technology'],
+    ['IT - Software', 'Information Technology'],
+    ['Technology', 'Information Technology'],
+    ['Information Technology', 'Technology'],
+    ['Realty', 'Real Estate'],
+    ['Real Estate', 'Realty'],
+    ['FAST MOVING CONSUMER GOODS', 'Consumer Defensive'],
+    ['Oil', 'Oil, Gas & Consumable Fuels'],
+    ['Ferrous Metals', 'Metals & Mining'],
+    ['Cement & Cement Products', 'Basic Materials'],
+    [' Banks ', ' Financial Services '],
+    ['Banks', 'banks'],
+  ])('excludes a company stored as %s when %s is excluded (#971)', (sector, excluded) => {
+    expect(status(checkFit({ ...base, symbol: 'ZZZ', sector, amountINR: 100, excludedSectors: [excluded] }), 'exclusion')).toBe('fail');
+  });
+
+  // An exclusion covers what sits inside the named sector, never the wider sector around it or its neighbours.
+  it.each([
+    ['Insurance', 'Banks'],
+    ['Financial Services', 'Banks'],
+    ['Technology', 'IT - Software'],
+    ['Consumer Cyclical', 'Automobiles'],
+    ['Healthcare', 'Technology'],
+  ])('does not exclude %s when only %s is excluded (#971)', (sector, excluded) => {
+    expect(status(checkFit({ ...base, symbol: 'ZZZ', sector, amountINR: 100, excludedSectors: [excluded] }), 'exclusion')).toBe('pass');
+  });
+
   it('reports the sector check as unknown when the sector is not known', () => {
     expect(status(checkFit({ ...base, symbol: 'ZZZ', sector: null, amountINR: 100 }), 'sector-limit')).toBe('unknown');
   });
