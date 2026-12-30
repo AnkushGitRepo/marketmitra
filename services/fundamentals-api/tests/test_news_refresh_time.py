@@ -112,3 +112,114 @@ async def test_market_and_regulator_feeds_do_not_wait_for_each_other(monkeypatch
     monkeypatch.setattr(news, "fetch_broad_items", broad)
     monkeypatch.setattr(regulators, "fetch_regulator_items", notices)
     await svc._refresh_broad(None)
+
+
+class _Rows:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def all(self):
+        return self._rows
+
+    def scalars(self):
+        return self
+
+
+class _ReadSession:
+    """Just enough of a session for a read that finds nothing stored."""
+
+    def __init__(self, names: dict[str, str] | None = None):
+        self.names = names or {}
+
+    async def scalar(self, _stmt):
+        return None
+
+    async def execute(self, stmt):
+        return _Rows(list(self.names.items()) if "company_master" in str(stmt) else [])
+
+
+@pytest.mark.asyncio
+async def test_asking_for_an_older_page_does_not_refresh(monkeypatch):
+    async def refresh(*_args):
+        raise AssertionError("a later page is older news: nothing new belongs on it")
+
+    monkeypatch.setattr(svc, "_refresh_broad", refresh)
+    monkeypatch.setattr(svc, "_refresh_symbols", refresh)
+    cursor = svc._encode_cursor(svc.datetime.now(svc.UTC), 1)
+    await svc.get_news(_ReadSession(), cursor=cursor)
+    await svc.get_news(_ReadSession(), symbols=["TCS"], cursor=cursor)
+    assert svc._attempts == {}
+
+
+def _symbol_fakes(monkeypatch, fetch) -> list[str]:
+    stored: list[str] = []
+
+    async def store(_session, _items, symbols):
+        stored.extend(symbols)
+
+    async def tones(_session, items):
+        return items
+
+    monkeypatch.setattr(news, "fetch_symbol_items", fetch)
+    monkeypatch.setattr(svc, "_store", store)
+    monkeypatch.setattr(svc, "_with_decision_tones", tones)
+    return stored
+
+
+def _item() -> dict:
+    return {"url": "https://example.com/a", "published_at": svc.datetime.now(svc.UTC)}
+
+
+@pytest.mark.asyncio
+async def test_symbols_are_fetched_a_few_at_a_time_and_stored_in_the_order_asked(monkeypatch):
+    running, peak = 0, 0
+
+    async def fetch(_name):
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        await asyncio.sleep(0.02)
+        running -= 1
+        return [_item()]
+
+    stored = _symbol_fakes(monkeypatch, fetch)
+    symbols = [f"S{n}" for n in range(10)]
+    await svc._refresh_symbols(_ReadSession({s: f"{s} Limited" for s in symbols}), symbols)
+    assert peak == svc.SYMBOL_FETCH_CONCURRENCY
+    assert stored == symbols
+
+
+@pytest.mark.asyncio
+async def test_a_symbol_that_misses_the_budget_is_left_for_the_next_read(monkeypatch):
+    async def fetch(name):
+        if name == "SLOW Limited":
+            await asyncio.sleep(5)
+        return [_item()]
+
+    stored = _symbol_fakes(monkeypatch, fetch)
+    monkeypatch.setattr(svc, "SYMBOL_FETCH_BUDGET_SECONDS", 0.1)
+    svc._attempts.update({"sym:SLOW": svc.datetime.now(svc.UTC), "sym:FAST": svc.datetime.now(svc.UTC)})
+    session = _ReadSession({"SLOW": "SLOW Limited", "FAST": "FAST Limited"})
+    await asyncio.wait_for(svc._refresh_symbols(session, ["SLOW", "FAST"]), 2)
+    assert stored == ["FAST"]
+    assert set(svc._attempts) == {"sym:FAST"}
+
+
+@pytest.mark.asyncio
+async def test_storing_stops_when_the_refresh_budget_is_spent(monkeypatch):
+    async def fetch(_name):
+        return [_item()]
+
+    _symbol_fakes(monkeypatch, fetch)
+    stored: list[str] = []
+
+    async def slow_store(_session, _items, symbols):
+        stored.extend(symbols)
+        await asyncio.sleep(0.1)
+
+    monkeypatch.setattr(svc, "_store", slow_store)
+    monkeypatch.setattr(svc, "SYMBOL_REFRESH_BUDGET_SECONDS", 0.05)
+    svc._attempts.update({"sym:A": svc.datetime.now(svc.UTC), "sym:B": svc.datetime.now(svc.UTC)})
+    await svc._refresh_symbols(_ReadSession({"A": "A Limited", "B": "B Limited"}), ["A", "B"])
+    assert stored == ["A"]
+    assert set(svc._attempts) == {"sym:A"}
