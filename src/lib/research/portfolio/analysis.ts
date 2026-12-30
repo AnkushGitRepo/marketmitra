@@ -97,10 +97,10 @@ export function weightedPe(positions: readonly Position[]): Weighted {
 
 export const roceOf = (p: Position): number | null => p.fundamentals?.roce ?? null;
 export const roeOf = (p: Position): number | null => p.fundamentals?.roe ?? null;
-export const debtOf = (p: Position): number | null => p.fundamentals?.debt_to_equity ?? null;
+export const debtOf = (p: Pick<Position, 'fundamentals'>): number | null => p.fundamentals?.debt_to_equity ?? null;
 
 /** P/B and book value too: debt over negative equity can be stored as 0 or left blank (#897, #911). */
-export const hasNegativeNetWorth = (p: Position): boolean => (debtOf(p) ?? 0) < 0 || (p.fundamentals?.pb ?? 0) < 0 || (p.fundamentals?.book_value ?? 0) < 0;
+export const hasNegativeNetWorth = (p: Pick<Position, 'fundamentals'>): boolean => (debtOf(p) ?? 0) < 0 || (p.fundamentals?.pb ?? 0) < 0 || (p.fundamentals?.book_value ?? 0) < 0;
 
 /** The data holds a P/E for the company and it is zero or negative: it reported no positive earnings. */
 export const isLossMaking = (p: Position): boolean => p.fundamentals !== null && p.fundamentals.pe !== null && p.fundamentals.pe <= 0;
@@ -173,6 +173,14 @@ export function riskRegister(positions: readonly Position[]): RiskItem[] {
       severity: 'CRITICAL',
       heading: `Deep unrealised losses in ${deep.length} holding${deep.length === 1 ? '' : 's'}`,
       text: `${deep.map((p) => `${p.symbol} (${(p.plPct as number).toFixed(1)}%)`).join(', ')} ${deep.length === 1 ? 'is' : 'are'} more than ${Math.abs(CRITICAL_LOSS_PCT)}% below cost.`,
+    });
+  }
+  const sunk = positions.filter(hasNegativeNetWorth).map((p) => p.symbol);
+  if (sunk.length > 0) {
+    items.push({
+      severity: 'CRITICAL',
+      heading: `Negative net worth in ${sunk.length} holding${sunk.length === 1 ? '' : 's'}`,
+      text: `${sunk.join(', ')}: net worth is negative, so debt to equity has no meaning.`,
     });
   }
   const bySize = [...positions].sort((a, b) => b.weightPct - a.weightPct);

@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A production build run on your own machine no longer adds its checks to the public status history when it shares the live site's database. A self-hosted install still records its own. (#895)
+- Negative net worth is now handled in three more places: the sector report and Mitra's screen results no longer show a debt-to-equity figure for such a company and say why, and the portfolio report lists it as a critical risk that lowers the health score. (#914)
 - A very long search text ending in an emoji no longer causes a server error. (#907)
 - When the data service is down, the Stock SIP screener and dashboard card now say the figures are unavailable and let you try again, instead of showing no results, and that answer is no longer cached. (#888)
 - When the market data service is down, search boxes now say search is unavailable and portfolio import marks the rows it could not check, instead of showing no match; `GET /api/search` answers 503 rather than an empty list. (#907)

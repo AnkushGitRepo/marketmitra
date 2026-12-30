@@ -3,6 +3,7 @@
 
 import type { ResearchBlock, TableColumn } from '../blocks';
 import { formatCrore, formatNumber, median } from '../formatters';
+import { hasNegativeNetWorth } from '../portfolio/analysis';
 import { themeBlocks } from '../themeBlocks';
 import type { SectorInputs } from './inputs';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
@@ -11,9 +12,11 @@ export const LEADERS_SHOWN = 10;
 /** Below this, or with a negative net worth, a company's ratios say little (a 144% ROCE on a tiny base) and it should not top a leaderboard. */
 export const MIN_LEADER_CAP_CR = 1000;
 
-/** A company credible enough to be named a leader: a real size and a positive net worth (negative P/B or debt / equity means the reverse). */
+const isSunk = (r: ScreenerResultRow): boolean => hasNegativeNetWorth({ fundamentals: r });
+
+/** A company credible enough to be named a leader: a real size and a positive net worth (negative P/B, book value or debt / equity means the reverse). */
 export const isCredibleLeader = (r: ScreenerResultRow): boolean =>
-  (r.market_cap ?? 0) >= MIN_LEADER_CAP_CR && (r.pb === null || r.pb > 0) && (r.debt_to_equity === null || r.debt_to_equity >= 0) && (r.roe === null || r.roe > 0);
+  (r.market_cap ?? 0) >= MIN_LEADER_CAP_CR && !isSunk(r) && (r.pb === null || r.pb > 0) && (r.roe === null || r.roe > 0);
 
 const present = (values: readonly (number | null)[]): number[] => values.filter((v): v is number => v !== null);
 const medianOf = (rows: readonly ScreenerResultRow[], pick: (r: ScreenerResultRow) => number | null): number | null => median(present(rows.map(pick)));
@@ -94,10 +97,12 @@ export function leadersBlocks(inputs: SectorInputs): ResearchBlock[] {
   const top = inputs.rows.slice(0, LEADERS_SHOWN);
   if (top.length === 0) return [];
   const leaders = leadershipRows(inputs.rows);
+  const sunk = top.filter(isSunk).map((r) => r.symbol);
   return [
     {
       type: 'data_table',
       title: `Top ${top.length} listed companies by market cap`,
+      ...(sunk.length === 0 ? {} : { note: `Debt / equity is blank for ${sunk.join(', ')}: net worth is negative.` }),
       columns: COLUMNS,
       rows: top.map((r) => ({
         name: `${r.name} (${r.symbol})`,
@@ -106,7 +111,8 @@ export function leadersBlocks(inputs: SectorInputs): ResearchBlock[] {
         pb: r.pb,
         roce: r.roce,
         roe: r.roe,
-        de: r.debt_to_equity,
+        // A ratio over negative equity would read as little debt.
+        de: isSunk(r) ? null : r.debt_to_equity,
         sales: r.sales_growth_3y_cagr,
         profit: r.profit_growth_3y_cagr,
       })),

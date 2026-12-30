@@ -11,6 +11,7 @@ import {
   type ScreenerFilters,
   type ScreenerResultRow,
 } from '@/lib/dashboard/screenerSchema';
+import { hasNegativeNetWorth } from '@/lib/research/portfolio/analysis';
 
 export const MODEL_RESULT_LIMIT = 20;
 
@@ -57,8 +58,17 @@ export interface CompactScreenRow {
   roce_pct: number | null;
   dividend_yield_pct: number | null;
   debt_to_equity: number | null;
+  /** Present when net worth is negative, which is why `debt_to_equity` is null. */
+  debt_to_equity_note?: string;
   sales_growth_3y_cagr_pct: number | null;
   profit_growth_3y_cagr_pct: number | null;
+}
+
+/** A ratio over negative equity reads as little debt to a model, so it is withheld with the reason. */
+function debtFigures(row: ScreenerResultRow): Pick<CompactScreenRow, 'debt_to_equity' | 'debt_to_equity_note'> {
+  return hasNegativeNetWorth({ fundamentals: row })
+    ? { debt_to_equity: null, debt_to_equity_note: 'Net worth is negative, so debt to equity has no meaning.' }
+    : { debt_to_equity: row.debt_to_equity };
 }
 
 function compact(row: ScreenerResultRow): CompactScreenRow {
@@ -74,7 +84,7 @@ function compact(row: ScreenerResultRow): CompactScreenRow {
     roe_pct: row.roe,
     roce_pct: row.roce,
     dividend_yield_pct: row.dividend_yield,
-    debt_to_equity: row.debt_to_equity,
+    ...debtFigures(row),
     sales_growth_3y_cagr_pct: row.sales_growth_3y_cagr,
     profit_growth_3y_cagr_pct: row.profit_growth_3y_cagr,
   };
