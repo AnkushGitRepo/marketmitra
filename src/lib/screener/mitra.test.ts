@@ -124,3 +124,26 @@ describe('screenForModel paging', () => {
     expect((await screenForModel({ offset: 40 })).truncated).toBe(false);
   });
 });
+
+describe('debt to equity on a negative net worth', () => {
+  const screen = async (over: Record<string, unknown>) => {
+    vi.mocked(screenerApi.runScreenerPage).mockResolvedValue({ rows: [{ symbol: 'X', name: 'X', market_cap: 100, pb: 2, book_value: 50, debt_to_equity: 0.4, ...over }], total: 1 } as never);
+    return (await screenForModel({})).results[0];
+  };
+
+  it.each([
+    ['a negative ratio', { debt_to_equity: -4.6 }],
+    ['a negative P/B', { debt_to_equity: 0, pb: -1.5 }],
+    ['a negative book value', { debt_to_equity: 0, pb: null, book_value: -12 }],
+  ])('gives Mitra no ratio, and the reason, for %s', async (_case, over) => {
+    const row = await screen(over);
+    expect(row.debt_to_equity).toBeNull();
+    expect(row.debt_to_equity_note).toBe('Net worth is negative, so debt to equity has no meaning.');
+  });
+
+  it('passes a sound ratio through with no note', async () => {
+    const row = await screen({});
+    expect(row.debt_to_equity).toBe(0.4);
+    expect(row).not.toHaveProperty('debt_to_equity_note');
+  });
+});
