@@ -124,3 +124,20 @@ describe('matchHolding', () => {
     await expect(matchHolding({ rawSymbol: 'TCS', rawName: null, quantity: 1, avgPrice: 1 })).rejects.toThrow('bug');
   });
 });
+
+describe('matchHolding searches (#973)', () => {
+  const tcs = { type: 'company' as const, symbol: 'TCS', name: 'Tata Consultancy Services' };
+  const row = { rawSymbol: 'TCS', rawName: 'Tata Consultancy Services Ltd', quantity: 1, avgPrice: 1 };
+
+  it('asks once when the ticker is found exactly', async () => {
+    searchSymbols.mockResolvedValue([tcs]);
+    expect((await matchHolding(row)).matchedSymbol).toBe('TCS');
+    expect(searchSymbols.mock.calls).toEqual([['TCS']]);
+  });
+
+  it('asks for the name fragments when the ticker is not found, without asking for the ticker twice', async () => {
+    searchSymbols.mockImplementation(async (q) => (q === 'TCS' ? [] : [tcs]));
+    expect((await matchHolding(row)).matchedSymbol).toBe('TCS');
+    expect(searchSymbols.mock.calls.map(([q]) => q)).toEqual(['TCS', 'Tata Consultancy Services Ltd', 'Tata Consultancy', 'Tata']);
+  });
+});
