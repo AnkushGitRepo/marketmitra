@@ -16,4 +16,10 @@ describe('summariseProfitAndLoss', () => {
       { label: 'Sales', latest: '20', prior: '18' },
     ]);
   });
+
+  it('leaves out a filing quarter that ends on the year end (#965)', () => {
+    expect(summariseProfitAndLoss([row('2026-03-31', '250', 'quarterly'), row('2026-03-31', '1000'), row('2025-03-31', '900')])).toEqual([
+      { label: 'Sales', latest: '1000', prior: '900' },
+    ]);
+  });
 });

@@ -15,9 +15,9 @@ export interface PlSummaryLine {
   prior: string | null;
 }
 
-/** An `irregular` column (say 15 months) is left out: the prompt has no dates to show it is longer (#946). */
+/** Annual rows only: the prompt has no dates to show that a column is a filed quarter (#965) or 15 months long (#946). */
 export function summariseProfitAndLoss(rows: readonly PlRow[]): PlSummaryLine[] {
-  const comparable = rows.filter((r) => r.period_type !== 'irregular');
+  const comparable = rows.filter((r) => r.period_type === 'annual');
   return HEADLINE_LABELS.flatMap((label) => {
     const [latest, prior] = comparable.filter((r) => r.label === label).sort((a, b) => b.period_end.localeCompare(a.period_end));
     return latest ? [{ label, latest: latest.value ?? null, prior: prior?.value ?? null }] : [];
