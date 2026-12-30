@@ -3,11 +3,11 @@ import type { StockSignals } from '@/lib/stock/signals';
 import { breachEntry, chooseCriteria, defaultCriteria, describeCriterion, evaluateCriteria, readMetric, validateProposed } from './criteria';
 import type { ThesisCriterion } from './types';
 
-const signals = (over: Partial<{ roce: number | null; roe: number | null; de: number | null; financial: boolean; promoter: number | null; delta: number | null; salesYoy: number | null; profitYoy: number | null; headlines: number; negPct: number | null }> = {}): StockSignals => {
-  const o = { roce: 14, roe: 12, de: 0.02, financial: false, promoter: 56.7, delta: 0, salesYoy: 5, profitYoy: 10, headlines: 10, negPct: 10, ...over };
+const signals = (over: Partial<{ roce: number | null; roe: number | null; de: number | null; financial: boolean; promoter: number | null; delta: number | null; salesYoy: number | null; profitYoy: number | null; headlines: number; negPct: number | null; noNetWorth: boolean }> = {}): StockSignals => {
+  const o = { roce: 14, roe: 12, de: 0.02, financial: false, promoter: 56.7, delta: 0, salesYoy: 5, profitYoy: 10, headlines: 10, negPct: 10, noNetWorth: false, ...over };
   return {
     valuation: { pe: 20, pb: 2, peerMedianPe: 25, peVsPeersPct: -20 },
-    quality: { roce: o.roce, roe: o.roe, debtToEquity: o.de, debtPeriod: null, freeCashFlow: null, isFinancial: o.financial },
+    quality: { roce: o.roce, roe: o.roe, debtToEquity: o.de, debtPeriod: null, freeCashFlow: null, isFinancial: o.financial, noNetWorth: o.noNetWorth },
     growth: { salesCagr3y: null, profitCagr3y: null, qtrSalesYoyPct: o.salesYoy, qtrProfitYoyPct: o.profitYoy },
     ownership: { promoter: o.promoter === null ? null : { pct: o.promoter, delta1q: null, delta4q: o.delta }, fii: null, dii: null, latestQuarter: null },
     sentiment: { total: o.headlines, positivePct: 50, negativePct: o.negPct },
@@ -127,5 +127,39 @@ describe('unreadable figures (#748)', () => {
   it('does not read a blank threshold as zero', () => {
     for (const threshold of ['', '   ']) expect(validateProposed([{ metric: 'roce', threshold }], signals())).toEqual([]);
     expect(validateProposed([{ metric: 'roce', threshold: '10' }], signals())).toHaveLength(1);
+  });
+});
+
+describe('net worth at or below zero', () => {
+  const sunk = (over: Parameters<typeof signals>[0] = {}) => signals({ de: null, noNetWorth: true, ...over });
+  const debtOf = (list: ThesisCriterion[]) => list.find((c) => c.metric === 'debtToEquity');
+  const debtCrit = (over: Partial<ThesisCriterion> = {}) => crit({ id: 'debtToEquity', metric: 'debtToEquity', op: 'above', threshold: 0.5, baseline: 0.2, ...over });
+
+  it('keeps a debt criterion in the defaults, already breached, instead of dropping it', () => {
+    expect(debtOf(defaultCriteria(sunk()))).toMatchObject({ threshold: 1, baseline: null, breached: true, enabled: true });
+  });
+  it('adds it beside the analyst\'s own proposals', () => {
+    const proposed = validateProposed([{ metric: 'roce', threshold: 10 }, { metric: 'qtrSalesYoyPct', threshold: -10 }], sunk());
+    expect(chooseCriteria(proposed, sunk()).map((c) => c.metric)).toEqual(['debtToEquity', 'roce', 'qtrSalesYoyPct']);
+  });
+  it('keeps the threshold the analyst proposed', () => {
+    const proposed = validateProposed([{ metric: 'debtToEquity', threshold: 2 }, { metric: 'roce', threshold: 10 }], sunk());
+    expect(chooseCriteria(proposed, sunk())).toEqual(proposed);
+    expect(debtOf(proposed)).toMatchObject({ threshold: 2, breached: true });
+  });
+  it('leaves debt out for a financial company', () => {
+    expect(debtOf(defaultCriteria(sunk({ financial: true })))).toBeUndefined();
+  });
+  it('breaches an existing debt criterion once, and says why without advice', () => {
+    const { criteria, breaches } = evaluateCriteria([debtCrit()], sunk());
+    expect(criteria[0].breached).toBe(true);
+    expect(breaches).toHaveLength(1);
+    const entry = breachEntry(breaches[0], 'IDEA', new Date('2026-12-30T00:00:00Z'));
+    expect(entry.body).toContain('Net worth is zero or negative');
+    expect(entry.body).toContain('not a recommendation');
+    expect(evaluateCriteria(criteria, sunk()).breaches).toEqual([]);
+  });
+  it('re-arms when net worth recovers', () => {
+    expect(evaluateCriteria([debtCrit({ breached: true })], signals({ de: 0.1 })).criteria[0].breached).toBe(false);
   });
 });
