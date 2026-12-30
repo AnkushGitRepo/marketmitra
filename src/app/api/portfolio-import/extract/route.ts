@@ -5,6 +5,7 @@ import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { parseCsvText, parseXlsxBuffer } from '@/lib/portfolio-import/extractStructured';
 import { extractFromDocx, extractFromImage, extractFromPdf } from '@/lib/portfolio-import/extractUnstructured';
 import { buildProposedChanges } from '@/lib/portfolio-import/diff';
+import { mergeDuplicates } from '@/lib/portfolio-import/normalize';
 import { MAX_IMPORT_ROWS, type ExtractedHolding } from '@/lib/portfolio-import/types';
 
 // ADR 0022, part C — file-based portfolio import, extract step. Writes
@@ -79,7 +80,8 @@ async function handlePOST(request: Request) {
           ? await extractFromPdf(aiConfig, buffer)
           : await extractFromDocx(aiConfig, buffer);
     if (!result.ok) return unreadable(result.error);
-    holdings = result.holdings;
+    // A statement may list each purchase separately; the cap below counts holdings, as for spreadsheets.
+    holdings = mergeDuplicates(result.holdings);
   }
 
   if (!holdings || holdings.length === 0) {
