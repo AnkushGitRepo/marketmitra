@@ -108,6 +108,29 @@ describe('riskRegister and healthScore', () => {
   });
 });
 
+describe('negative net worth in the risk register', () => {
+  const sound = ['A', 'B', 'C', 'D', 'E'].map((sym, i) => h(sym, 10, 100, 110, { sector: `S${i}` }));
+  const withSunk = (over: Partial<ScreenerResultRow>) => toPositions(sound.map((x) => (x.symbol === 'A' ? { ...x, fundamentals: row({ symbol: 'A', ...over }) } : x)));
+
+  it.each<[string, Partial<ScreenerResultRow>]>([
+    ['a negative ratio', { debt_to_equity: -4 }],
+    ['a negative P/B', { debt_to_equity: 0, pb: -2 }],
+    ['a negative book value', { debt_to_equity: null, pb: null, book_value: -12 }],
+  ])('raises a critical item and lowers the health score for %s', (_case, over) => {
+    const positions = withSunk(over);
+    expect(riskRegister(positions).find((i) => i.heading === 'Negative net worth in 1 holding')).toEqual({
+      severity: 'CRITICAL',
+      heading: 'Negative net worth in 1 holding',
+      text: 'A: net worth is negative, so debt to equity has no meaning.',
+    });
+    expect(healthScore(positions).score).toBe(healthScore(toPositions(sound)).score - 15);
+  });
+
+  it('raises nothing when net worth is positive', () => {
+    expect(riskRegister(toPositions(sound)).some((i) => /net worth/i.test(i.heading))).toBe(false);
+  });
+});
+
 describe('scenarioRange', () => {
   it('draws the range from the holdings volatility, with the base case unchanged', () => {
     const range = scenarioRange(toPositions([h('A', 10, 100, 100, { volatilityPct: 20 }), h('B', 10, 100, 100, { volatilityPct: 40 })]));
