@@ -4,32 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-29 — Phase 2 dashboard outages, research hardening and screener ingest (#877, #878, #685)
-
-**What changed:** Same method as the entry above. `#877` (`#715` partial — outages no longer shown as empty data, data-service records validated), `#878` (`#744` partial — abort reaches web calls, note sync in `after()`, exports strip images and HTML, 503 on outages) and the `#685` PR (ingest rows validated, batched upserts, token checked before validation, impossible filters refused).
-**Verified:** lint, typecheck, Vitest, pytest for the screener change, and CI.
-**Not verified:** Nothing deployed. No live model, live Screener.in or production checks; `tests/test_screener_db.py` needs a throwaway Postgres and is skipped in CI.
-
-## 2026-12-29 — Deploy of 2a1f3e9 and data service 00016-9ct
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00016-9ct`, rollback `00015-25w`) and then the app (`2a1f3e9`, v0.7.0, no version bump). Production already ran `acd3890` beforehand, so only `#874`–`#879` were new to the app.
-**Verified:** deploy script smoke checks; `/api/version` → `2a1f3e9`; data service `/health`, `/ipos`, `/screener`, `/screener/stats`, `/companies/TCS`, `/indices` → 200 and both screener ingest routes → 401 without a token; no errors in the new revision's logs at check time; signed-out visitors are sent to sign-in on protected pages.
-**Not verified:** signed-in pages, the next scheduled screener refresh against the new ingest validation, live AI calls, a real phone or screen reader.
-
-## 2026-12-29 — Dependency updates and Phase 2 status, API and funds ingest (#872, #873, #880 to #882)
-
-**What changed:** Merged Dependabot `#872` (10 minor/patch) and `#873` (MongoDB driver 8), plus `#880` (`#733` partial), `#881` (`#726` partial) and `#882` (`#691` partial).
-**Verified:** MongoDB 8 release notes checked against every index call (standard options only); `yahoo-finance2` 4.1.0 returned a live quote, chart and search locally; CI on each PR; separate reviewer on each code PR.
-**Not verified:** Nothing from this batch is deployed. MongoDB 8 not tried against the production cluster; new `/status` and `/system` states not checked in a browser; the fund refresh has not run with the new code.
-
-## 2026-12-29 — Deploy of 2d8a93d and data service 00017-cds
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00017-cds`, rollback `00016-9ct`) and then the app (`2d8a93d`, v0.7.0, no version bump).
-**Verified:** deploy smoke checks; data service main endpoints 200 and ingest routes 401 without a token; `/api/status` operational. Signed-in, read-only in Chrome: the holdings, watchlist, alert, notification, Mitra conversation and memory, note, analyst, key, conviction and model APIs answered 200 on MongoDB driver 8; `/dashboard`, `/portfolio`, `/screener`, `/status` and `/mitra` rendered; no console errors on the final page.
-**Not verified:** no writes on driver 8 were exercised by hand; fund refresh and screener refresh not yet run against the new code.
-**Noticed, not investigated:** the 30-day status history shows the data service down on a run of days from about 9 to 26 December; the Screener's low-debt filter lists companies with negative debt to equity (for example -101x).
-
-
 ## 2026-12-29 — Negative net worth fixes and side findings
 
 **What changed:** Merged `#887` (`#883`), `#891` (`#886`), `#901` (`#885`), `#902` (`#892`) and `#904` (`#897`). Added the side-findings rule to `AGENTS.md` and filed `#884`–`#900` and `#903` from what was noticed along the way. Investigated `#884`: very likely false outages from the old 5 s probe timeout meeting data service cold starts.
@@ -90,3 +64,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "ok, deploy and continue", deployed the data service only (`2aeb81d`, Cloud Run `00020-wgg`, rollback `00019-4bk`); no app files had changed.
 **Verified:** smoke checks; a refreshing `/news` answered in 9.3 s and six companies in 4.0 s; company and peer requests 200; no errors on the new revision.
 **Not verified:** one timing sample each, not a cold start; screener rows for standalone-only companies fill in over about 8 days.
+
+## 2026-12-30 — Price history speed, scraper gaps and lender debt alerts
+
+**What changed:** Merged `#956` (`#944`), `#957` (part of `#946`) and `#958` (`#936`). Filed `#950`–`#955`.
+**Verified:** tests first; a reviewer found the AI summary could compare a 15-month period with a 12-month one, fixed with a test; CI.
+**Not verified:** nothing from this batch is deployed; price history speed only measured locally (4.8 s to 1.2 s). Bank borrowings left unread pending a decision on `#946`.
+
+## 2026-12-30 — Deploy of 8e357d8 and data service 00021-jkd
+
+**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00021-jkd`, rollback `00020-wgg`) and then the app (`8e357d8`, v0.7.0, no version bump).
+**Verified:** deploy smoke checks; price, statement, ratio and news requests on the data service; error log of the new revision (see the report).
+**Not verified:** signed-in pages; price history refill time under the app's 14 parallel requests; irregular periods on a stock page.
