@@ -1,5 +1,5 @@
 import type { LineItemOut, RatioOut, ShareholdingOut } from '@/lib/dashboard/fundamentalsApi';
-import { spansYears } from '@/lib/periodSpan';
+import { rowQuartersBefore, spansYears } from '@/lib/periodSpan';
 import { toNumber } from './formatters';
 
 export interface AnnualFigures {
@@ -42,7 +42,7 @@ function fiiHolding(rows: readonly ShareholdingOut[] | null): CompanyData['fii']
     .filter((r) => FII_CATEGORY.test(r.category))
     .sort((a, b) => b.quarter_end.localeCompare(a.quarter_end));
   const latest = toNumber(fii[0]?.percentage);
-  const prior = toNumber(fii[1]?.percentage);
+  const prior = toNumber(rowQuartersBefore(fii, (r) => r.quarter_end, 1)?.percentage);
   return { latest, change: latest !== null && prior !== null ? latest - prior : null };
 }
 

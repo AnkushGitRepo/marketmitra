@@ -54,6 +54,16 @@ describe('buildCompanyData', () => {
     expect(data.fii.latest).toBe(25.4);
     expect(data.fii.change).toBeCloseTo(1.4);
   });
+  it('gives no FII change across a missing quarter (#929)', () => {
+    const gappy = buildCompanyData({
+      symbol: 'X',
+      name: 'X',
+      ratios: null,
+      profitAndLoss: null,
+      shareholding: [sh('FIIs', '2026-09-30', '25.4'), sh('FIIs', '2026-03-31', '24.0')],
+    });
+    expect(gappy.fii).toEqual({ latest: 25.4, change: null });
+  });
   it('matches the FII category from its start only', () => {
     const only = buildCompanyData({
       symbol: 'X',

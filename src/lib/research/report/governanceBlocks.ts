@@ -1,3 +1,4 @@
+import { rowQuartersBefore } from '@/lib/periodSpan';
 import type { AnnouncementCategory, AnnouncementOut, ShareholdingOut } from '@/lib/dashboard/fundamentalsApi';
 import { compactBlocks, type DataTableBlock, type KpiGridBlock, type KpiItem, type ResearchBlock } from '../blocks';
 import { formatNumber, formatPercent, periodLabel, toNumber } from '../formatters';
@@ -29,7 +30,7 @@ const points = (v: number): string => `${v >= 0 ? '+' : '−'}${formatNumber(Mat
 
 function ownershipKpis(history: ReturnType<typeof holdingByQuarter>, pledge: number | null): KpiGridBlock | null {
   const latest = history.at(-1);
-  const prior = history.at(-2);
+  const prior = rowQuartersBefore(history, (h) => h.quarter, 1);
   const holding = (label: string, holder: Holder): KpiItem | null => {
     const now = latest?.shares[holder];
     if (now === undefined) return null;
