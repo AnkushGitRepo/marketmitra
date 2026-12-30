@@ -83,3 +83,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Merged `#917` (`#888`, `#889`), `#918` (`#907`), `#919` (`#893`) and `#920` (a `#907` review point). `/api/search` now answers 503 during an outage. Analyst debt limits count negative net worth as breached. Filed `#912`–`#916`.
 **Verified:** tests first, a reviewer over the first three, typecheck, tests and CI; status-check runs since the deploy passed.
 **Not verified:** nothing from this batch is deployed; no browser check of the new unavailable states. `#920` had no separate reviewer.
+
+## 2026-12-30 — Status history gate, remaining negative net worth gaps, kill rules
+
+**What changed:** Merged `#924` (`#895`), `#925` (`#914`), `#926` (`#900`), `#927` (`#899`) and `#928` (`#912`). Filed `#921`–`#923`.
+**Verified:** tests first, a reviewer over the first three, typecheck, tests and CI.
+**Not verified:** nothing from this batch is deployed. `#927` and `#928` had no separate reviewer and no browser check. After deploy, today's `systemUptimeDays` documents should carry `writtenBy: 'hosted'`.
