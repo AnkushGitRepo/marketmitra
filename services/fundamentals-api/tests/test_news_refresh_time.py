@@ -3,6 +3,7 @@
 import asyncio
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -112,6 +113,49 @@ async def test_market_and_regulator_feeds_do_not_wait_for_each_other(monkeypatch
     monkeypatch.setattr(news, "fetch_broad_items", broad)
     monkeypatch.setattr(regulators, "fetch_regulator_items", notices)
     await svc._refresh_broad(None)
+
+
+async def test_broad_and_regulator_items_past_their_retention_are_not_scored_or_stored(monkeypatch):
+    """Storing one would only have the prune delete it, and the next refresh store and score it as new (#943)."""
+
+    def aged(url: str, days: int) -> dict:
+        return {"url": url, "title": url, "summary": None, "published_at": datetime.now(UTC) - timedelta(days=days)}
+
+    async def broad():
+        return [aged("new", 1), aged("old", 45)]
+
+    async def notices():
+        return [aged("notice-100d", 100), aged("notice-200d", 200)]
+
+    stored: list[str] = []
+    scored: list[str] = []
+    pruned: list[bool] = []
+
+    async def store(_session, items, symbols):
+        stored.extend(i["url"] for i in items)
+
+    async def tones(_session, items):
+        scored.extend(i["url"] for i in items)
+        return items
+
+    async def nothing(_session):
+        return []
+
+    async def prune(_session):
+        pruned.append(True)
+
+    monkeypatch.setattr(svc, "ensure_company_master_populated", nothing)
+    monkeypatch.setattr(svc, "_build_name_index", nothing)
+    monkeypatch.setattr(svc, "_with_decision_tones", tones)
+    monkeypatch.setattr(svc, "_store", store)
+    monkeypatch.setattr(svc, "_prune", prune)
+    monkeypatch.setattr(news, "fetch_broad_items", broad)
+    monkeypatch.setattr(regulators, "fetch_regulator_items", notices)
+    await svc._refresh_broad(None)
+
+    assert scored == ["new"]
+    assert stored == ["new", "notice-100d"]
+    assert pruned == [True]
 
 
 class _Rows:
