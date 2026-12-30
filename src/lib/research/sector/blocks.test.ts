@@ -46,6 +46,20 @@ describe('leadership', () => {
     expect(by['Lowest P/E (profitable)']).toBe('C (C)');
     expect(by['Lowest debt / equity']).toBe('B (B)');
   });
+  it('does not let a negative book value lead when zero borrowings left debt at 0', () => {
+    const by = Object.fromEntries(leadershipRows([...rows, r('SUNK', 5000, { debt_to_equity: 0, pb: null, book_value: -12, roce: 90 })]).map((x) => [x.metric, x.company]));
+    expect(by['Lowest debt / equity']).toBe('B (B)');
+    expect(by['Highest ROCE']).toBe('B (B)');
+  });
+  it('leaves the debt cell of a negative-net-worth company blank and says why', () => {
+    const [table] = leadersBlocks(inputs([r('SUNK', 5000, { debt_to_equity: -7.9, pb: -3 }), r('ZERO', 4000, { debt_to_equity: 0, pb: null, book_value: -12 }), r('OK', 3000)])) as DataTableBlock[];
+    expect(table.rows.map((row) => row.de)).toEqual([null, null, 0.5]);
+    expect(table.note).toBe('Debt / equity is blank for SUNK, ZERO: net worth is negative.');
+  });
+  it('has no note when every listed company has a positive net worth', () => {
+    const [table] = leadersBlocks(inputs([r('OK', 3000)])) as DataTableBlock[];
+    expect(table.note).toBeUndefined();
+  });
   it('leaves out a measure nobody reports', () => {
     const none = leadershipRows([r('A', 5000, { roce: null })]);
     expect(none.find((x) => x.metric === 'Highest ROCE')).toBeUndefined();
