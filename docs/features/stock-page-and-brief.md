@@ -350,7 +350,7 @@ Shared Postgres tables read by the page (owned by `services/fundamentals-api`; t
 | Company master and profile (name, sector, industry, About, source tier, SME flag) | `companies`, `company_master` | About is cached indefinitely. Name is corrected from the master when the stored name is only a symbol. |
 | Ratios (P/E, P/B inputs, ROCE, ROE, market cap, dividend yield, book value) | ratio rows | `ratios_cache_ttl_hours` (default 24). Refreshed on read when stale. |
 | Financial line items (P&L, balance sheet, cash flow, ratio-section items) | `financial_line_items` | `financials_cache_ttl_hours` (default 168). |
-| Daily prices | price rows | `prices_cache_ttl_hours` (default 4). Refreshed on read when the newest row is stale. |
+| Daily prices | price rows | `prices_cache_ttl_hours` (default 4). Refreshed on read when the newest row is stale. An answer with nothing, or nothing as new as what is stored, is not asked for again for 15 minutes, per instance (`_PRICE_MISS_RETRY`, #951). |
 | Shareholding | shareholding rows | Refreshed with the ratios TTL. |
 | Peers | peer rows | Refreshed with the ratios TTL. |
 | Documents | document rows | Next side caches the read for 24 hours. The service's own TTL for documents was not read. |
