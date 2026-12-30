@@ -15,6 +15,13 @@ from app.db.models import CompanyORM, PriceHistoryPointORM
 from app.services import fundamentals_service as svc
 
 
+@pytest.fixture(autouse=True)
+def _forget_price_misses():
+    svc._price_misses.clear()
+    yield
+    svc._price_misses.clear()
+
+
 class _Scalar:
     def __init__(self, value):
         self._value = value
@@ -189,3 +196,83 @@ async def test_a_day_yahoo_repeats_is_written_once_with_its_last_values(monkeypa
     params = session.statements[1].compile(dialect=postgresql.dialect()).params
     assert [value for name, value in params.items() if name.startswith("trade_date")] == [day]
     assert [value for name, value in params.items() if name.startswith("close")] == [11.0]
+
+
+def _counting_history(monkeypatch, bars: list[dict]) -> list[int]:
+    calls: list[int] = []
+
+    async def fake_history(*_args):
+        calls.append(1)
+        return bars
+
+    monkeypatch.setattr(svc.tier2_yfinance, "get_price_history", fake_history)
+    return calls
+
+
+def _stale_point(day: date) -> PriceHistoryPointORM:
+    fetched = datetime.now(UTC) - timedelta(days=2)
+    return PriceHistoryPointORM(id=1, company_id=1, exchange="NSE", trade_date=day, fetched_at=fetched)
+
+
+@pytest.mark.asyncio
+async def test_a_symbol_yahoo_has_nothing_for_is_not_fetched_again_at_once(monkeypatch):
+    """Nothing is stored, so no `fetched_at` records the attempt: every request went back to Yahoo (#951)."""
+    calls = _counting_history(monkeypatch, [])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+
+    await svc.get_price_history(_FakeSession([_Scalar(None), _Scalars([])]), company)
+    await svc.get_price_history(_FakeSession([_Scalar(None), _Scalars([])]), company)
+
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_symbol_with_no_data_is_tried_again_after_the_retry_window(monkeypatch):
+    calls = _counting_history(monkeypatch, [])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+
+    await svc.get_price_history(_FakeSession([_Scalar(None), _Scalars([])]), company)
+    svc._price_misses[1] -= svc._PRICE_MISS_RETRY
+    await svc.get_price_history(_FakeSession([_Scalar(None), _Scalars([])]), company)
+
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_stale_history_is_still_served_and_not_refetched_after_an_empty_answer(monkeypatch):
+    calls = _counting_history(monkeypatch, [])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+    stored = _stale_point(date.today() - timedelta(days=3))
+
+    for _ in range(2):
+        result = await svc.get_price_history(_FakeSession([_Scalar(stored), _Scalars([stored])]), company)
+        assert result == [stored]
+
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_answer_older_than_the_stored_history_is_not_refetched_at_once(monkeypatch):
+    """The newest stored bar keeps its old `fetched_at` when Yahoo's answer stops short of it."""
+    today = date.today()
+    calls = _counting_history(monkeypatch, [_bar(today - timedelta(days=400), 10.0)])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+    stored = _stale_point(today - timedelta(days=3))
+
+    await svc.get_price_history(_FakeSession([_Scalar(stored), None, _Scalars([stored])]), company)
+    await svc.get_price_history(_FakeSession([_Scalar(stored), _Scalars([stored])]), company)
+
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_good_answer_leaves_no_miss_behind(monkeypatch):
+    """Freshness then rests on the stored `fetched_at` alone, so clearing the rows still forces a refetch."""
+    calls = _counting_history(monkeypatch, [_bar(date.today(), 10.0)])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+
+    for _ in range(2):
+        await svc.get_price_history(_FakeSession([_Scalar(None), None, _Scalars([])]), company)
+
+    assert len(calls) == 2
+    assert svc._price_misses == {}

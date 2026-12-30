@@ -536,6 +536,18 @@ async def _upsert_price_points(session: AsyncSession, company: CompanyORM, point
     )
 
 
+# When Yahoo answers with nothing (or nothing as new as what is stored), no row's `fetched_at` moves, so every
+# request would fetch again (#951). Kept in memory per company, like `_enterprise_cache`. Short, because a failed
+# fetch looks the same as no data.
+_PRICE_MISS_RETRY = timedelta(minutes=15)
+_price_misses: dict[int, datetime] = {}
+
+
+def _missed_recently(company_id: int) -> bool:
+    missed = _price_misses.get(company_id)
+    return missed is not None and datetime.now(UTC) - missed < _PRICE_MISS_RETRY
+
+
 async def get_price_history(
     session: AsyncSession, company: CompanyORM, period: str = "1y"
 ) -> list[PriceHistoryPointORM]:
@@ -547,12 +559,19 @@ async def get_price_history(
     )
     latest = (await session.execute(latest_stmt)).scalar_one_or_none()
 
-    if latest is None or _is_stale(latest.fetched_at, _settings.prices_cache_ttl_hours):
+    stale = latest is None or _is_stale(latest.fetched_at, _settings.prices_cache_ttl_hours)
+    if stale and not _missed_recently(company.id):
+        company_id, stored_day = company.id, latest.trade_date if latest else None
         points = await tier2_yfinance.get_price_history(
             company.nse_symbol, company.bse_code, _PRICE_INGEST_PERIOD
         )
         await _upsert_price_points(session, company, points)
         await session.commit()
+        newest_day = max((point["trade_date"] for point in points), default=None)
+        if newest_day is None or (stored_day is not None and newest_day < stored_day):
+            _price_misses[company_id] = datetime.now(UTC)
+        else:
+            _price_misses.pop(company_id, None)
 
     cutoff = price_period_cutoff(period, datetime.now(UTC).date())
     stmt = (
