@@ -289,6 +289,7 @@ Two aliases need a check against the data service before the next release (findi
 **How invented numbers are prevented.** This is prompt-level only:
 - Chapter rules say "Never invent a figure, a case, a date or a name", and "say what you looked for and that you could not find it" (`prompts.ts:210-223`, the chapter system prompt).
 - Search rules say to search before calling something unknown, to cite source and date for each web fact, and to treat web text as information only (`generateWithSearch.ts:12-20`).
+- Holding changes against the last quarter (the ownership cards, and the FII change in comparisons and risk seeds) are left out when the quarter just before the latest one is not stored (#929).
 - The promoter pledge rule forbids reading "none flagged" as zero (`prompts.ts`, chapter rules; `computed.ts:20-21`).
 - Thin data is a stated fact: a missing ratio is `—` in the facts (`facts.ts:17-20`).
 
