@@ -13,6 +13,7 @@ import {
   fetchSipLeaderboard,
   loadingSipView,
   settledSipView,
+  sipEmptyMessage,
   type SipLeaderboardView,
 } from '@/lib/dashboard/sipLeaderboard';
 import { CompanyLogo } from './CompanyLogo';
@@ -144,8 +145,8 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
           Loading…
         </p>
       ) : rows.length === 0 ? (
-        <p className={styles.empty}>
-          Precomputed historical Stock SIP figures will appear here after the post-close batch sync runs.
+        <p className={styles.empty} role="status">
+          {sipEmptyMessage(sector)}
         </p>
       ) : (
         <ul className={`${styles.list} ${loading ? styles.loading : ''}`} aria-busy={loading}>
