@@ -120,6 +120,16 @@ describe('buildBriefPrompt', () => {
   });
 });
 
+describe('buildBriefPrompt with net worth at or below zero', () => {
+  const none = buildSignals({ sector: null, industry: null, ratios: [{ name: 'Book Value', value: '-5', unit: null, as_of: '', source_tier: 't' }], peers: [], price: null, bars: [], range52: null, profitAndLoss: [], balanceSheet: [], cashFlow: [], shareholding: [], news: [] });
+  const input = { symbol: 'IDEA', company: { name: 'Vodafone Idea', sector: null, industry: null }, latestClose: null, news: [] } as unknown as Parameters<typeof buildBriefPrompt>[0];
+  it('says why there is no debt/equity, for financial companies too', () => {
+    const why = 'debt/equity not meaningful: net worth is zero or negative';
+    expect(buildBriefPrompt(input, none)).toContain(why);
+    expect(buildBriefPrompt(input, { ...none, quality: { ...none.quality, isFinancial: true } })).toContain(why);
+  });
+});
+
 describe('chipPrompts', () => {
   it('offers a neutral summary and a stress question when guarded', () => {
     const [a, b] = chipPrompts('ACC', 'guarded');

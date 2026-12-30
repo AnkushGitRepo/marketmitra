@@ -3,7 +3,7 @@
 
 import type { ResearchBlock, TableCell } from '../blocks';
 import { formatCrore, formatMultiple, formatNumber, formatPercent } from '../formatters';
-import { categoryWinners, negativeNetWorth, trajectory, valuationVsGrowth, type CompareCompany } from './analysis';
+import { categoryWinners, hasPositiveNetWorth, negativeNetWorth, trajectory, valuationVsGrowth, type CompareCompany } from './analysis';
 
 const DASH = '—';
 const num = (v: number | null): string => (v === null ? DASH : formatNumber(v, 2));
@@ -54,6 +54,8 @@ interface MatrixRow {
   readonly show: (v: number | null) => string;
   /** Which end is better; omitted for a figure with no better end (market cap is size, not quality). */
   readonly best?: 'high' | 'low';
+  /** Text shown instead of the figure, which then cannot be the best of its row. */
+  readonly unusable?: (c: CompareCompany) => string | null;
 }
 
 const ROWS: readonly MatrixRow[] = [
@@ -62,15 +64,15 @@ const ROWS: readonly MatrixRow[] = [
   { label: 'P/B', pick: (c) => c.pb, show: (v) => (v === null ? DASH : formatMultiple(v)) },
   { label: 'ROCE', pick: (c) => c.roce, show: (v) => formatPercent(v), best: 'high' },
   { label: 'ROE', pick: (c) => c.roe, show: (v) => formatPercent(v), best: 'high' },
-  { label: 'Debt / equity', pick: (c) => c.debtToEquity, show: num, best: 'low' },
+  { label: 'Debt / equity', pick: (c) => c.debtToEquity, show: num, best: 'low', unusable: (c) => (hasPositiveNetWorth(c) ? null : 'Negative net worth') },
   { label: 'Dividend yield', pick: (c) => c.dividendYield, show: (v) => formatPercent(v), best: 'high' },
   { label: 'Sales growth, 3y CAGR', pick: (c) => c.salesCagr3y, show: (v) => formatPercent(v), best: 'high' },
   { label: 'Profit growth, 3y CAGR', pick: (c) => c.profitCagr3y, show: (v) => formatPercent(v), best: 'high' },
 ];
 
-/** The index of the best value, or none when fewer than two companies have one. A negative debt ratio (negative net worth) never wins "low". */
-function bestIndex(values: readonly (number | null)[], dir: 'high' | 'low', skipNegative: boolean): number | null {
-  const ok = values.flatMap((v, i) => (v === null || (skipNegative && v < 0) ? [] : [{ v, i }]));
+/** The index of the best value, or none when fewer than two companies have one. */
+function bestIndex(values: readonly (number | null)[], dir: 'high' | 'low'): number | null {
+  const ok = values.flatMap((v, i) => (v === null ? [] : [{ v, i }]));
   if (ok.length < 2) return null;
   return ok.reduce((a, b) => ((dir === 'high' ? b.v > a.v : b.v < a.v) ? b : a)).i;
 }
@@ -81,9 +83,10 @@ export function matrixBlocks(companies: readonly CompareCompany[]): ResearchBloc
   const rows: Record<string, TableCell>[] = [];
   const highlights: { row: number; column: string }[] = [];
   ROWS.forEach((r, ri) => {
-    const values = companies.map(r.pick);
-    rows.push({ measure: r.label, ...Object.fromEntries(companies.map((c, i) => [c.symbol, r.show(values[i])])) });
-    const win = r.best ? bestIndex(values, r.best, r.label === 'Debt / equity') : null;
+    const unusable = companies.map((c) => r.unusable?.(c) ?? null);
+    const values = companies.map((c, i) => (unusable[i] === null ? r.pick(c) : null));
+    rows.push({ measure: r.label, ...Object.fromEntries(companies.map((c, i) => [c.symbol, unusable[i] ?? r.show(values[i])])) });
+    const win = r.best ? bestIndex(values, r.best) : null;
     if (win !== null) highlights.push({ row: ri, column: companies[win].symbol });
   });
   return [

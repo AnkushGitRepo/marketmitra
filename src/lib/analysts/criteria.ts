@@ -42,6 +42,13 @@ export const readMetric = (s: StockSignals, m: CriterionMetric): number | null =
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 };
 
+/** The debt limit used when net worth is zero or negative and nobody proposed one: borrowings above net worth. */
+const DEBT_LIMIT_WITHOUT_NET_WORTH = 1;
+const NO_NET_WORTH = 'Net worth is zero or negative, so debt to equity has no meaning';
+
+/** No ratio to read, and worse than any ratio: past every debt limit (as for the advisor's kill criteria, #892). */
+const hasNoDebtRatio = (s: StockSignals, m: CriterionMetric): boolean => m === 'debtToEquity' && !s.quality.isFinancial && s.quality.noNetWorth;
+
 const round = (n: number, digits: number): number => Number(n.toFixed(digits));
 
 function fmt(n: number, unit: Unit): string {
@@ -50,6 +57,10 @@ function fmt(n: number, unit: Unit): string {
 }
 
 const isPast = (op: ThesisCriterion['op'], value: number, threshold: number): boolean => (op === 'below' ? value < threshold : value > threshold);
+
+/** Why a debt criterion is breached with no figure to show; null for every other case. */
+export const noRatioReason = (s: StockSignals, c: Pick<ThesisCriterion, 'metric' | 'threshold'>): string | null =>
+  hasNoDebtRatio(s, c.metric) ? `${NO_NET_WORTH}; this counts as past the ${fmt(c.threshold, METRICS[c.metric].unit)} limit.` : null;
 
 /** The metric's plain name, e.g. "ROCE". */
 export const metricLabel = (m: CriterionMetric): string => METRICS[m].label;
@@ -65,6 +76,8 @@ export function describeCriterion(c: Pick<ThesisCriterion, 'metric' | 'op' | 'th
 
 function make(metric: CriterionMetric, threshold: number, signals: StockSignals, source: ThesisCriterion['source'], why: string): ThesisCriterion | null {
   const d = METRICS[metric];
+  // Shown as breached rather than left out: dropping it would hide the debt risk when it is at its worst.
+  if (hasNoDebtRatio(signals, metric)) return { id: metric, metric, op: d.op, threshold: round(threshold, 2), baseline: null, why, source, enabled: true, breached: true };
   const baseline = readMetric(signals, metric);
   // A metric we cannot read cannot be checked later; one already past its threshold would be a breach on day one, not a trigger.
   if (baseline === null || isPast(d.op, baseline, threshold)) return null;
@@ -80,6 +93,7 @@ export function defaultCriteria(s: StockSignals): ThesisCriterion[] {
     roce !== null && roce > 0 ? make('roce', Math.max(1, round(roce * 0.7, 1)), s, 'default', '') : null,
     // Banks and insurers have no ROCE; ROE is their measure of capital efficiency.
     roce === null && roe !== null && roe > 0 ? make('roe', Math.max(1, round(roe * 0.7, 1)), s, 'default', '') : null,
+    hasNoDebtRatio(s, 'debtToEquity') ? make('debtToEquity', DEBT_LIMIT_WITHOUT_NET_WORTH, s, 'default', '') : null,
     de !== null ? make('debtToEquity', de <= 0.3 ? 0.5 : round(de * 1.5, 2), s, 'default', '') : null,
     make('promoterChange4q', -3, s, 'default', ''),
     make('qtrProfitYoyPct', -25, s, 'default', ''),
@@ -112,14 +126,18 @@ export function validateProposed(raw: unknown, s: StockSignals): ThesisCriterion
 
 /** The analyst's own proposals when there are enough, topped up with defaults (one per metric) to reach two to four. */
 export function chooseCriteria(proposed: readonly ThesisCriterion[], s: StockSignals): ThesisCriterion[] {
-  if (proposed.length >= MIN_PROPOSED) return [...proposed];
+  if (proposed.length >= MIN_PROPOSED) {
+    const debt = hasNoDebtRatio(s, 'debtToEquity') && !proposed.some((c) => c.metric === 'debtToEquity');
+    return debt ? [...defaultCriteria(s).filter((c) => c.metric === 'debtToEquity'), ...proposed].slice(0, MAX_CRITERIA) : [...proposed];
+  }
   const taken = new Set(proposed.map((c) => c.metric));
   return [...proposed, ...defaultCriteria(s).filter((c) => !taken.has(c.metric))].slice(0, MAX_CRITERIA);
 }
 
 export interface Breach {
   criterion: ThesisCriterion;
-  value: number;
+  /** Null when net worth is zero or negative: there is no debt ratio to quote. */
+  value: number | null;
 }
 
 /**
@@ -131,8 +149,9 @@ export function evaluateCriteria(criteria: readonly ThesisCriterion[], s: StockS
   const next = criteria.map((c) => {
     if (!c.enabled) return c;
     const value = readMetric(s, c.metric);
-    if (value === null) return c;
-    const past = isPast(c.op, value, c.threshold);
+    const noRatio = hasNoDebtRatio(s, c.metric);
+    if (value === null && !noRatio) return c;
+    const past = noRatio || (value !== null && isPast(c.op, value, c.threshold));
     if (past && !c.breached) {
       const updated = { ...c, breached: true };
       breaches.push({ criterion: updated, value });
@@ -147,13 +166,17 @@ export function evaluateCriteria(criteria: readonly ThesisCriterion[], s: StockS
 export function breachEntry(b: Breach, symbol: string, now: Date): Omit<JournalEntry, 'id'> {
   const d = METRICS[b.criterion.metric];
   const { baseline, threshold } = b.criterion;
-  const since = baseline !== null ? `, from ${fmt(baseline, d.unit)} when the thesis was written (a change of ${round(b.value - baseline, 2)}${d.unit === '%' ? ' pts' : d.unit})` : '';
+  const since = baseline !== null && b.value !== null ? `, from ${fmt(baseline, d.unit)} when the thesis was written (a change of ${round(b.value - baseline, 2)}${d.unit === '%' ? ' pts' : d.unit})` : '';
+  const observed =
+    b.value === null
+      ? `${NO_NET_WORTH}; this counts as past the ${fmt(threshold, d.unit)} limit.`
+      : `${d.label} is ${fmt(b.value, d.unit)} against a limit of ${fmt(threshold, d.unit)}${since}.`;
   return {
     symbol,
     ts: now.toISOString(),
     kind: 'thesis',
     title: `Thesis check: ${describeCriterion(b.criterion)}`,
-    body: `${d.label} is ${fmt(b.value, d.unit)} against a limit of ${fmt(threshold, d.unit)}${since}. This is one of the conditions set to review the baseline thesis. It is a point to review the dossier, not a recommendation.`,
+    body: `${observed} This is one of the conditions set to review the baseline thesis. It is a point to review the dossier, not a recommendation.`,
     impact: 'negative',
     alert: 'high',
   };

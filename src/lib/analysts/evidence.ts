@@ -1,7 +1,7 @@
 // What caused a breached thesis criterion, so the dossier can show it instead of just "BREACHED" (#617). Pure.
 
 import type { StockSignals } from '@/lib/stock/signals';
-import { describeCriterion, formatMetric, metricLabel, readMetric } from './criteria';
+import { describeCriterion, formatMetric, metricLabel, noRatioReason, readMetric } from './criteria';
 import type { ThesisCriterion } from './types';
 
 export interface EvidenceHeadline {
@@ -28,6 +28,8 @@ export interface NewsLike {
 const MAX_HEADLINES = 3;
 
 export function breachEvidence(c: ThesisCriterion, signals: StockSignals, news: readonly NewsLike[]): BreachEvidence {
+  const noRatio = noRatioReason(signals, c);
+  if (noRatio) return { summary: noRatio, headlines: [] };
   const value = readMetric(signals, c.metric);
   if (value === null) return { summary: `${describeCriterion(c)}: the figure cannot be read right now.`, headlines: [] };
   const summary = `${metricLabel(c.metric)} is ${formatMetric(c.metric, value)} against a limit of ${formatMetric(c.metric, c.threshold)}.`;

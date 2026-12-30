@@ -3,6 +3,7 @@ import { blocksToMarkdown } from '../blocksMarkdown';
 import { factorBlocks, healthBlocks, losersBlocks, qualityBlocks, riskBlocks, scenarioBlocks } from './blocks';
 import { toPositions } from './analysis';
 import { book, fundamentals } from './fixtures';
+import { holdingsFacts } from './tasks';
 
 const kpi = (blocks: ReturnType<typeof healthBlocks>) => blocks.find((b) => b.type === 'kpi_grid') as Extract<(typeof blocks)[number], { type: 'kpi_grid' }>;
 
@@ -81,5 +82,25 @@ describe('portfolio blocks', () => {
     expect(healthBlocks([])).toEqual([]);
     expect(factorBlocks([])).toEqual([]);
     expect(qualityBlocks([])).toEqual([]);
+  });
+});
+
+describe('portfolio report with negative net worth', () => {
+  const hold = (symbol: string, over: Parameters<typeof fundamentals>[1]) => ({
+    symbol, name: symbol, sector: 'Telecom', quantity: 1, avgPrice: 100, ltp: 50, volatilityPct: null, fundamentals: fundamentals(symbol, over),
+  });
+  const positions = toPositions([hold('SOUND', { debt_to_equity: 1.2 }), hold('NEG', { debt_to_equity: -4.6 }), hold('ZERO', { debt_to_equity: 0, pb: -2 }), hold('NONE', { debt_to_equity: null, pb: null, book_value: -0.44 })]);
+  const tableOf = (blocks: ReturnType<typeof qualityBlocks>, title: string) => blocks.find((b) => b.type === 'data_table' && b.title.startsWith(title)) as Extract<(typeof blocks)[number], { type: 'data_table' }>;
+
+  it('blanks debt to equity in both tables and says why', () => {
+    for (const table of [tableOf(qualityBlocks(positions), 'Each holding'), tableOf(losersBlocks(positions), 'Holdings below cost')]) {
+      expect(table.rows.map((r) => r.debt)).toEqual([1.2, null, null, null]);
+      expect(table.note).toContain('Debt / equity is blank for NEG, ZERO, NONE: net worth is negative.');
+    }
+  });
+  it('tells the model what it means instead of giving the figure', () => {
+    const lines = holdingsFacts(positions, 0)[0].body.split('\n');
+    expect(lines[0]).toContain('debt/equity 1.2,');
+    for (const line of lines.slice(1)) expect(line).toContain('debt/equity not meaningful (net worth is negative)');
   });
 });

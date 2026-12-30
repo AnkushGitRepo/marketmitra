@@ -27,3 +27,11 @@ describe('breachEvidence', () => {
     expect(e.summary).toMatch(/no longer|cannot be read/i);
   });
 });
+
+describe('breachEvidence with net worth at or below zero', () => {
+  it('says net worth is negative instead of "cannot be read"', () => {
+    const s = { quality: { debtToEquity: null, isFinancial: false, noNetWorth: true } } as unknown as Parameters<typeof breachEvidence>[1];
+    const e = breachEvidence(crit({ id: 'debtToEquity', metric: 'debtToEquity', op: 'above', threshold: 1 }), s, []);
+    expect(e.summary).toBe('Net worth is zero or negative, so debt to equity has no meaning; this counts as past the 1x limit.');
+  });
+});

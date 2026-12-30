@@ -99,6 +99,9 @@ export const roceOf = (p: Position): number | null => p.fundamentals?.roce ?? nu
 export const roeOf = (p: Position): number | null => p.fundamentals?.roe ?? null;
 export const debtOf = (p: Position): number | null => p.fundamentals?.debt_to_equity ?? null;
 
+/** P/B and book value too: debt over negative equity can be stored as 0 or left blank (#897, #911). */
+export const hasNegativeNetWorth = (p: Position): boolean => (debtOf(p) ?? 0) < 0 || (p.fundamentals?.pb ?? 0) < 0 || (p.fundamentals?.book_value ?? 0) < 0;
+
 /** The data holds a P/E for the company and it is zero or negative: it reported no positive earnings. */
 export const isLossMaking = (p: Position): boolean => p.fundamentals !== null && p.fundamentals.pe !== null && p.fundamentals.pe <= 0;
 

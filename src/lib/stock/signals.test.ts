@@ -68,6 +68,22 @@ describe('quality', () => {
   });
 });
 
+describe('net worth at or below zero', () => {
+  const sheet = (reserves: string) => [line('Borrowings', '2025-03-31', '0'), line('Equity Capital', '2025-03-31', '100'), line('Reserves', '2025-03-31', reserves)];
+  it.each(['-900', '-100'])('is flagged, with no ratio, when reserves are %s', (reserves) => {
+    const q = buildSignals({ ...base, balanceSheet: sheet(reserves) }).quality;
+    expect(q.noNetWorth).toBe(true);
+    expect(q.debtToEquity).toBeNull();
+  });
+  it('is read from a negative book value when the balance sheet is missing', () => {
+    expect(buildSignals({ ...base, ratios: [ratio('Book Value', '-12')] }).quality.noNetWorth).toBe(true);
+  });
+  it('is not flagged for a positive or unknown net worth', () => {
+    expect(buildSignals({ ...base, balanceSheet: sheet('900') }).quality.noNetWorth).toBe(false);
+    expect(buildSignals({ ...base, ratios: [] }).quality.noNetWorth).toBe(false);
+  });
+});
+
 describe('quarterly balance-sheet rows', () => {
   it('never become the latest borrowings', () => {
     const bs = [

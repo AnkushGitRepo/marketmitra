@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blocksToMarkdown } from '../blocksMarkdown';
 import type { CompareCompany } from './analysis';
 import { matrixBlocks, trajectoryBlocks, valuationBlocks, verdictBlocks } from './blocks';
+import { companyFacts } from './tasks';
 
 const annual = (sales: number[]) => sales.map((s, i) => ({ periodEnd: `${2022 + i}-03-31`, sales: s, operatingProfit: s / 5 }));
 const co = (symbol: string, over: Partial<CompareCompany> = {}): CompareCompany => ({
@@ -55,5 +56,21 @@ describe('valuationBlocks', () => {
     const t = valuationBlocks(set).find((b) => b.type === 'data_table') as Extract<ReturnType<typeof valuationBlocks>[number], { type: 'data_table' }>;
     expect(t.rows[0].ratio).toBeCloseTo(2.89, 1);
     expect(t.rows[2].ratio).toBeNull();
+  });
+});
+
+describe('compare report with negative net worth', () => {
+  const companies = [co('A', { debtToEquity: 0.8 }), co('B', { debtToEquity: 1.8 }), co('ZERO', { debtToEquity: 0, pb: -2 }), co('NONE', { debtToEquity: null, pb: null, bookValue: -1 })];
+
+  it('says so in the table and never marks it as lowest debt', () => {
+    const table = matrixBlocks(companies)[0] as Extract<ReturnType<typeof matrixBlocks>[number], { type: 'data_table' }>;
+    const row = table.rows.findIndex((r) => r.measure === 'Debt / equity');
+    expect(table.rows[row]).toMatchObject({ ZERO: 'Negative net worth', NONE: 'Negative net worth' });
+    expect(table.highlights?.find((h) => h.row === row)?.column).toBe('A');
+  });
+  it('tells the model what it means instead of giving the figure', () => {
+    const lines = companyFacts(companies)[0].body.split('\n');
+    for (const line of lines.slice(2)) expect(line).toContain('debt/equity not meaningful (net worth is negative)');
+    expect(lines[0]).not.toContain('not meaningful');
   });
 });

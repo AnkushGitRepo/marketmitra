@@ -57,6 +57,7 @@ export function SignalMatrix({ signals: s }: SignalMatrixProps) {
             </>
           ) : null}
         </dl>
+        {!s.quality.isFinancial && s.quality.noNetWorth ? <p className={styles.foot}>Net worth is zero or negative, so debt to equity has no meaning.</p> : null}
         {s.quality.isFinancial ? (
           <p className={styles.foot}>Debt and free cash flow are not meaningful for a financial company.</p>
         ) : null}

@@ -455,7 +455,9 @@ flowchart TD
 | Latest quarter profit growth (YoY) | below | -90 to 100 (%) |
 | Share of negative headlines (needs five headlines) | above | 10 to 100 (%) |
 
-The analyst proposes two to four with its first memo. Each proposal is checked against the figures: a metric that cannot be read (a non-finite figure counts as unreadable, so it neither breaches nor re-arms), a blank threshold, a threshold outside the range, or a threshold already past its limit is dropped (`validateProposed`, `criteria.ts:91-106`). Defaults fill any gap (`chooseCriteria`). A breach is written once, as a high-alert "Thesis review" entry, and notified once. It re-arms only when the metric recovers (`evaluateCriteria`, `criteria.ts:124-139`).
+The analyst proposes two to four with its first memo. Each proposal is checked against the figures: a metric that cannot be read (a non-finite figure counts as unreadable, so it neither breaches nor re-arms), a blank threshold, a threshold outside the range, or a threshold already past its limit is dropped (`validateProposed`, `criteria.ts:91-106`). Defaults fill any gap (`chooseCriteria`). A breach is written once, as a high-alert "Thesis review" entry, and notified once. It re-arms only when the metric recovers (`evaluateCriteria`, `criteria.ts`).
+
+**Net worth at or below zero** (#893, not for financials). Debt to equity has no figure, and counts as past every limit. A new dossier still gets the debt criterion, shown as breached with no alert (the analyst's threshold, else 1x), even when the analyst's own proposals leave it out. An existing debt criterion breaches, is journaled and is notified once. The evidence box says that net worth is zero or negative.
 
 **No event is journaled twice.** Each entry for market events stores their keys (one per headline or filing, one per session for price, volume and range). Before any paid call the check drops events whose keys are already in the journal, so a run that died between writing the entry and saving the watch state neither spends again nor duplicates (#748). Entries written before this have no keys.
 

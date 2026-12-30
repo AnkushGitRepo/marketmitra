@@ -38,6 +38,8 @@ export interface StockSignals {
     /** Borrowings / (equity capital + reserves), latest balance sheet. Null for financial companies. */
     debtToEquity: number | null;
     debtPeriod: string | null;
+    /** Net worth is zero or negative, so debt to equity has no meaning (whatever figure is stored for it). */
+    noNetWorth: boolean;
     freeCashFlow: { value: number; period: string } | null;
     isFinancial: boolean;
   };
@@ -122,6 +124,8 @@ export function buildSignals(i: SignalInputs): StockSignals {
   const equity = latestOf(i.balanceSheet, 'Equity Capital');
   const reserves = latestOf(i.balanceSheet, 'Reserves');
   const netWorth = equity && reserves ? equity.value + reserves.value : null;
+  // The balance sheet decides; without one, a negative book value says the same.
+  const noNetWorth = netWorth !== null ? netWorth <= 0 : book !== null && book < 0;
   const fcf = latestOf(i.cashFlow, 'Free Cash Flow');
 
   // Growth
@@ -158,6 +162,7 @@ export function buildSignals(i: SignalInputs): StockSignals {
       debtToEquity: !financial && borrowings && netWorth !== null && netWorth > 0 ? borrowings.value / netWorth : null,
       debtPeriod: !financial && borrowings && netWorth !== null && netWorth > 0 ? borrowings.period : null,
       freeCashFlow: !financial && fcf ? { value: fcf.value, period: fcf.period } : null,
+      noNetWorth,
       isFinancial: financial,
     },
     growth: {
