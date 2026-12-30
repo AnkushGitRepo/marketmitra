@@ -98,6 +98,42 @@ def test_is_lender(sector, expected):
     assert is_lender(sector) is expected
 
 
+@pytest.mark.parametrize(
+    ("sector", "industry", "expected"),
+    [
+        # Lenders stored under a sector other than "Financial Services" (#953).
+        ("Banks", None, True),
+        ("Banks", "Private Sector Bank", True),
+        ("Finance", None, True),
+        ("Finance", "Finance", True),
+        (None, "Banks - Regional", True),
+        ("Other", "Non Banking Financial Company (NBFC)", True),
+        ("Other", "Housing Finance Company", True),
+        ("Other", "Mortgage Finance", True),
+        ("Other", "Microfinance Institutions", True),
+        ("Other", "Credit Services", True),
+        ("Other", "Financial Institution", True),
+        # The industry decides over a non-financial reading of the sector.
+        ("Finance", "Life Insurance", False),
+        ("Finance", "Asset Management Company", False),
+        (None, "Exchange and Data Platform", False),
+        ("Capital Markets", None, False),
+        ("Insurance", "  ", False),
+        (None, None, False),
+        # The sector "Financial Services" is excluded whatever the industry says, as before.
+        ("Financial Services", "Life Insurance", True),
+        ("Financial Services", None, True),
+    ],
+)
+def test_is_lender_reads_the_industry_first_and_the_sector_as_a_fallback(sector, industry, expected):
+    assert is_lender(sector, industry) is expected
+
+
+@pytest.mark.parametrize(("sector", "industry"), [("Banks", None), ("Finance", "Finance")])
+def test_a_lender_under_another_sector_gets_no_enterprise_ratios(sector, industry):
+    assert enterprise_ratios(RELIANCE_INFO, sector=sector, industry=industry) == []
+
+
 def test_a_real_yahoo_dataframe_becomes_the_dicts_the_conversion_reads():
     import pandas as pd
 
