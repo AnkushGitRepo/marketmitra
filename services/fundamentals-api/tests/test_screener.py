@@ -194,7 +194,8 @@ def _where(filters: dict) -> str:
 @pytest.mark.parametrize("field", ["debt_to_equity", "pb"])
 def test_an_at_most_filter_leaves_out_negative_net_worth(field):
     # A negative ratio here means negative equity, not "little debt" or "cheap" (#883).
-    assert f"screener_metrics.{field} >= 0" in _where({f"{field}_max": 1})
+    shown = "END" if field == "pb" else f"screener_metrics.{field}"  # pb is filtered as shown (#911)
+    assert f"{shown} >= 0" in _where({f"{field}_max": 1})
 
 
 def test_a_negative_minimum_still_asks_for_negative_ratios():
@@ -205,8 +206,44 @@ def test_a_negative_minimum_still_asks_for_negative_ratios():
 @pytest.mark.parametrize("field", ["debt_to_equity", "pb"])
 def test_ascending_sort_puts_negative_net_worth_after_real_values(field):
     clauses = [str(c) for c in svc._order_by({"sort_by": field, "order": "asc"})]
-    assert f"screener_metrics.{field} < " in clauses[0]
-    assert f"screener_metrics.{field} ASC NULLS LAST" == clauses[1]
+    shown = "END" if field == "pb" else f"screener_metrics.{field}"
+    assert f"{shown} < " in clauses[0]
+    assert clauses[1].endswith(f"{shown} ASC NULLS LAST")
+
+
+@pytest.mark.parametrize(
+    ("book_value", "pb", "shown"),
+    [(-0.44, 140.8, None), (0, 3.0, None), (-5, -2.0, -2.0), (50, 3.0, 3.0), (None, 3.0, 3.0), (-1, None, None)],
+)
+def test_a_positive_pb_is_blank_when_book_value_is_not_positive(book_value, pb, shown):
+    # P/B comes from the daily quote and book value from the slower scrape, so they can disagree (#911).
+    assert svc.shown_pb(book_value, pb) == shown
+
+
+@pytest.mark.parametrize("filters", [{"pb_min": 1}, {"pb_max": 200}])
+def test_pb_filters_judge_the_figure_that_is_shown(filters):
+    where = _where(filters)
+    assert "screener_metrics.book_value <= 0" in where and "screener_metrics.pb > 0" in where
+
+
+@pytest.mark.parametrize("order", ["asc", "desc"])
+def test_pb_sort_uses_the_figure_that_is_shown(order):
+    clauses = [str(c) for c in svc._order_by({"sort_by": "pb", "order": order})]
+    assert any("screener_metrics.book_value" in c and "NULLS LAST" in c for c in clauses)
+
+
+def test_the_reply_blanks_a_pb_that_contradicts_book_value():
+    from datetime import UTC, datetime
+
+    from app.api.routes.screener import _to_out
+    from app.db.models import ScreenerMetricsORM
+
+    row = ScreenerMetricsORM(
+        symbol="AQYLON", name="Aqylon", book_value=-0.44, pb=140.8,
+        fetch_status="ok", source_tier="t", fetched_at=datetime.now(tz=UTC),
+    )
+    out = _to_out(row)
+    assert (out.book_value, out.pb) == (-0.44, None)
 
 
 def test_stats_route_shape(client, monkeypatch):
