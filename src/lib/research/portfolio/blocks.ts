@@ -3,6 +3,7 @@
 
 import type { ResearchBlock, TableColumn, Tone } from '../blocks';
 import { formatNumber, formatPercent, formatRupeesShort } from '../formatters';
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import {
   TOP_WINNERS,
   attribution,
@@ -247,7 +248,10 @@ export function scenarioBlocks(positions: readonly Position[]): ResearchBlock[] 
   if (!range) return [];
   const [bear, base, bull] = range.scenarios;
   const sectors = new Map<string, number>();
-  for (const h of range.byHolding) sectors.set(h.sector, (sectors.get(h.sector) ?? 0) + h.moveRs);
+  for (const h of range.byHolding) {
+    const sector = canonicalSector(h.sector);
+    sectors.set(sector, (sectors.get(sector) ?? 0) + h.moveRs);
+  }
   return [
     {
       type: 'kpi_grid',

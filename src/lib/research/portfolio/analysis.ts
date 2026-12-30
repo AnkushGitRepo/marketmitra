@@ -2,6 +2,7 @@
 // book is weighted towards, and a one-standard-deviation range for the next twelve months. Pure functions of the holdings and the
 // stored figures; nothing here is written by a model, and a figure the data does not hold stays null.
 
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import type { HoldingInput } from '../portfolioBlocks';
 
@@ -112,7 +113,10 @@ export interface SectorShare {
 
 export function sectorShares(positions: readonly Position[]): SectorShare[] {
   const totals = new Map<string, number>();
-  for (const p of positions) totals.set(p.sector ?? 'Unclassified', (totals.get(p.sector ?? 'Unclassified') ?? 0) + p.weightPct);
+  for (const p of positions) {
+    const sector = canonicalSector(p.sector ?? 'Unclassified');
+    totals.set(sector, (totals.get(sector) ?? 0) + p.weightPct);
+  }
   return [...totals].map(([sector, weightPct]) => ({ sector, weightPct })).sort((a, b) => b.weightPct - a.weightPct);
 }
 

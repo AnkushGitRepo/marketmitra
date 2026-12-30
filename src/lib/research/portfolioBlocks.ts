@@ -1,3 +1,4 @@
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { ResearchBlock, Tone } from './blocks';
 import { formatPercent, formatRupeesShort } from './formatters';
 
@@ -35,7 +36,7 @@ const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b
 function sectorSlices(positions: readonly Position[]): { label: string; value: number }[] {
   const totals = new Map<string, number>();
   for (const p of positions) {
-    const sector = p.sector ?? UNKNOWN_SECTOR;
+    const sector = canonicalSector(p.sector ?? UNKNOWN_SECTOR);
     totals.set(sector, (totals.get(sector) ?? 0) + (p.value ?? p.invested));
   }
   const sorted = [...totals].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);

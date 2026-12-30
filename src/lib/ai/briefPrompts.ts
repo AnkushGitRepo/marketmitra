@@ -1,6 +1,7 @@
 // Grounding facts and prompts for the four structured Mitra briefs (#125, ADR 0057). Pure: the figures are computed here from data
 // the pages already hold, so the model writes from numbers instead of inventing them.
 
+import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { Alert } from '@/lib/alerts/types';
 import { allotmentOdds, applicationSizes, hasOddsModel } from '@/lib/dashboard/ipoAllotmentOdds';
 import type { Ipo } from '@/lib/dashboard/iposApi';
@@ -64,7 +65,11 @@ export function buildPortfolioFacts(holdings: readonly HoldingFact[], alerts: re
   const biggest = totalValue ? [...priced].sort((a, b) => value(b) - value(a))[0] : null;
 
   const sectorValue = new Map<string, number>();
-  for (const x of priced) if (x.sector) sectorValue.set(x.sector, (sectorValue.get(x.sector) ?? 0) + value(x));
+  for (const x of priced) {
+    if (!x.sector) continue;
+    const name = canonicalSector(x.sector);
+    sectorValue.set(name, (sectorValue.get(name) ?? 0) + value(x));
+  }
   const topSector = totalValue ? [...sectorValue].sort((a, b) => b[1] - a[1])[0] : undefined;
 
   const ltpBySymbol = new Map(priced.map((x) => [x.symbol, x.ltp as number]));

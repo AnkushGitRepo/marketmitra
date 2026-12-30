@@ -21,7 +21,7 @@ describe('portfolioBlocks', () => {
     const kpi = blocks[0];
     if (kpi.type !== 'kpi_grid') throw new Error();
     expect(kpi.items[2]).toMatchObject({ label: 'Net P&L', value: '₹200', tone: 'positive' });
-    expect(kpi.items[3].value).toBe('Banks');
+    expect(kpi.items[3].value).toBe('Financial Services');
     const bars = blocks[2];
     if (bars.type !== 'bar_chart') throw new Error();
     expect(bars.categories).toEqual(['A', 'C', 'B']);
@@ -38,7 +38,7 @@ describe('portfolioBlocks', () => {
     if (donut.type !== 'donut_chart') throw new Error();
     expect(donut.slices).toEqual([
       { label: 'Unclassified', value: 1000 },
-      { label: 'Banks', value: 800 },
+      { label: 'Financial Services', value: 800 },
     ]);
   });
 
