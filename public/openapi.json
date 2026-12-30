@@ -3838,6 +3838,9 @@
           "200": {
             "description": "{ sectors: string[], industries: string[], sector_counts: {name: n}, industry_counts: {name: n} }"
           },
+          "502": {
+            "description": "The data service did not answer: { error: 'data_unavailable', message }"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }

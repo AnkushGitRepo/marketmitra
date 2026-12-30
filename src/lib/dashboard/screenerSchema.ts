@@ -150,7 +150,14 @@ export interface ScreenerFacets {
   /** Companies per sector / industry (absent from older API versions). */
   sector_counts?: Record<string, number>;
   industry_counts?: Record<string, number>;
+  /** The data service did not answer, so the empty lists are an outage, not "no options". */
+  unavailable?: boolean;
+  /** Only the industry list of a chosen sector could not be loaded (set in the browser). */
+  industriesUnavailable?: boolean;
 }
+
+export const SECTORS_UNAVAILABLE_LABEL = 'Sectors could not load';
+export const INDUSTRIES_UNAVAILABLE_LABEL = 'Industries could not load';
 
 // Runtime checks for what fundamentals-api sends back (the shapes above). The app parses every reply with these, so a
 // drifted or broken service reads as "not available", never as bad data.

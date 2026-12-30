@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { ScreenerFacets } from '@/lib/dashboard/screenerSchema';
+import {
+  INDUSTRIES_UNAVAILABLE_LABEL,
+  SECTORS_UNAVAILABLE_LABEL,
+  type ScreenerFacets,
+} from '@/lib/dashboard/screenerSchema';
 import { BoardTabs } from './BoardTabs';
 import type { ActiveFilter, Draft } from '@/lib/screener/draft';
 import { SCREENER_PRESETS, type ScreenerPreset } from '@/lib/screener/presets';
@@ -81,7 +85,9 @@ export function ScreenerToolbar({
         <label className={styles.control}>
           <span className={styles.srOnly}>Sector</span>
           <select className={styles.input} value={draft.sector} onChange={(e) => onChange('sector', e.target.value)}>
-            <option value="">All sectors{facets.sectors.length ? ` (${facets.sectors.length})` : ''}</option>
+            <option value="">
+              {facets.unavailable ? SECTORS_UNAVAILABLE_LABEL : `All sectors${facets.sectors.length ? ` (${facets.sectors.length})` : ''}`}
+            </option>
             {facets.sectors.map((s) => (
               <option key={s} value={s}>
                 {facets.sector_counts?.[s] ? `${s} (${facets.sector_counts[s]})` : s}
@@ -106,7 +112,9 @@ export function ScreenerToolbar({
             <label className={styles.control}>
               <span className={styles.industryLabel}>Industry</span>
               <select className={styles.input} value={draft.industry} onChange={(e) => onChange('industry', e.target.value)}>
-                <option value="">{draft.sector ? 'All in this sector' : 'All industries'}</option>
+                <option value="">
+                  {facets.unavailable || facets.industriesUnavailable ? INDUSTRIES_UNAVAILABLE_LABEL : draft.sector ? 'All in this sector' : 'All industries'}
+                </option>
                 {industries.map((i) => (
                   <option key={i} value={i}>
                     {facets.industry_counts?.[i] ? `${i} (${facets.industry_counts[i]})` : i}

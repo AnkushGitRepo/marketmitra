@@ -21,9 +21,9 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('getScreenerFacets', () => {
-  it('returns empty arrays (never throws) when the call fails', async () => {
+  it('marks the empty lists unavailable (never throws) when the call fails', async () => {
     getJsonMock.mockResolvedValue(null);
-    expect(await getScreenerFacets()).toEqual({ sectors: [], industries: [] });
+    expect(await getScreenerFacets()).toEqual({ sectors: [], industries: [], unavailable: true });
   });
 
   it('returns the facets unchanged on success', async () => {
@@ -86,7 +86,7 @@ describe('runScreenerPage', () => {
 describe('a malformed reply to the other reads', () => {
   it('reads as no facets and no stats, not as data', async () => {
     getJsonMock.mockResolvedValue({ detail: 'nope' });
-    expect(await getScreenerFacets()).toEqual({ sectors: [], industries: [] });
+    expect(await getScreenerFacets()).toEqual({ sectors: [], industries: [], unavailable: true });
     expect(await getScreenerStats()).toBeNull();
   });
 });

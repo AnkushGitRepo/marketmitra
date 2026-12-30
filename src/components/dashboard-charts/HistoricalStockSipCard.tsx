@@ -17,6 +17,7 @@ import {
   type SipLeaderboardView,
 } from '@/lib/dashboard/sipLeaderboard';
 import { CompanyLogo } from './CompanyLogo';
+import { SECTORS_UNAVAILABLE_LABEL } from '@/lib/dashboard/screenerSchema';
 import styles from './HistoricalStockSipCard.module.css';
 
 type CardTenure = '3Y' | '5Y' | '10Y';
@@ -26,10 +27,12 @@ interface HistoricalStockSipCardProps {
   /** `null` when the server could not load them (#888). */
   readonly initialRows: StockSipRow[] | null;
   readonly sectors: readonly string[];
+  /** The sector list could not be loaded, so the filter is not simply empty. */
+  readonly sectorsUnavailable?: boolean;
 }
 
 /** Compact `/dashboard` bento card: top 5 historical whole-share Stock SIP performers by XIRR. */
-export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStockSipCardProps) {
+export function HistoricalStockSipCard({ initialRows, sectors, sectorsUnavailable = false }: HistoricalStockSipCardProps) {
   const [tenure, setTenure] = useState<CardTenure>('5Y');
   const [sector, setSector] = useState<string>('');
   const [fetched, setFetched] = useState<SipLeaderboardView>(() => settledSipView(initialRows));
@@ -119,7 +122,7 @@ export function HistoricalStockSipCard({ initialRows, sectors }: HistoricalStock
             }}
             aria-label="Sector filter"
           >
-            <option value="">All sectors</option>
+            <option value="">{sectorsUnavailable ? SECTORS_UNAVAILABLE_LABEL : 'All sectors'}</option>
             {sectors.map((s) => (
               <option key={s} value={s}>
                 {s}

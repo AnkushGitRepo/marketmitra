@@ -1,6 +1,11 @@
 'use client';
 
-import { SCREENER_RANGE_FIELDS, type ScreenerFacets } from '@/lib/dashboard/screenerSchema';
+import {
+  INDUSTRIES_UNAVAILABLE_LABEL,
+  SCREENER_RANGE_FIELDS,
+  SECTORS_UNAVAILABLE_LABEL,
+  type ScreenerFacets,
+} from '@/lib/dashboard/screenerSchema';
 import { rangeKey, type Draft, type RangeKey } from '@/lib/screener/draft';
 import { FILTER_GROUPS } from '@/lib/screener/presets';
 import styles from './FilterFields.module.css';
@@ -40,7 +45,9 @@ export function FilterFields({ draft, facets, industries, onChange, includeBasic
           <label className={styles.field}>
             <span className={styles.label}>Sector</span>
             <select className={styles.input} value={draft.sector} onChange={(e) => onChange('sector', e.target.value)}>
-              <option value="">All sectors{facets.sectors.length ? ` (${facets.sectors.length})` : ''}</option>
+              <option value="">
+                {facets.unavailable ? SECTORS_UNAVAILABLE_LABEL : `All sectors${facets.sectors.length ? ` (${facets.sectors.length})` : ''}`}
+              </option>
               {facets.sectors.map((s) => (
                 <option key={s} value={s}>
                   {optionLabel(s, facets.sector_counts)}
@@ -51,7 +58,9 @@ export function FilterFields({ draft, facets, industries, onChange, includeBasic
           <label className={styles.field}>
             <span className={styles.label}>Industry</span>
             <select className={styles.input} value={draft.industry} onChange={(e) => onChange('industry', e.target.value)}>
-              <option value="">{draft.sector ? 'All in this sector' : 'All industries'}</option>
+              <option value="">
+                {facets.unavailable || facets.industriesUnavailable ? INDUSTRIES_UNAVAILABLE_LABEL : draft.sector ? 'All in this sector' : 'All industries'}
+              </option>
               {industries.map((i) => (
                 <option key={i} value={i}>
                   {optionLabel(i, facets.industry_counts)}
