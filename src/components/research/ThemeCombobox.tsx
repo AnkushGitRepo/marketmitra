@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { loadThemeSuggestions, type SuggestionList } from '@/lib/research/loadThemeSuggestions';
 import type { ThemeSuggestion } from '@/lib/research/themeSuggestions';
 import styles from './ThemeCombobox.module.css';
 
@@ -20,8 +21,9 @@ const badge = (s: ThemeSuggestion): string => `${s.count} listed NSE ${s.count =
 /** A text field that suggests themes, sectors and industries as you type, each with its company count and largest tickers. */
 export function ThemeCombobox({ id, value, onChange, onSubmit }: ThemeComboboxProps) {
   const listId = useId();
-  const [options, setOptions] = useState<readonly ThemeSuggestion[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  // Null until the first answer arrives.
+  const [list, setList] = useState<SuggestionList | null>(null);
+  const options = list?.options ?? [];
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const justPicked = useRef(false);
@@ -34,16 +36,10 @@ export function ThemeCombobox({ id, value, onChange, onSubmit }: ThemeComboboxPr
     if (!open) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/research/themes?q=${encodeURIComponent(value.trim())}`, { signal: controller.signal });
-        if (!res.ok) return;
-        const body = (await res.json()) as { data?: ThemeSuggestion[] };
-        setOptions(body.data ?? []);
-        setLoaded(true);
-        setActive(-1);
-      } catch {
-        // Aborted or offline: typed text still works, the server resolves it.
-      }
+      const next = await loadThemeSuggestions(value.trim(), controller.signal);
+      if (!next) return;
+      setList(next);
+      setActive(-1);
     }, DELAY_MS);
     return () => {
       clearTimeout(timer);
@@ -102,11 +98,11 @@ export function ThemeCombobox({ id, value, onChange, onSubmit }: ThemeComboboxPr
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
       />
-      {open && loaded && (
+      {open && list && (
         <ul id={listId} role="listbox" className={styles.list}>
           {options.length === 0 && (
             <li role="presentation" className={styles.empty}>
-              No listed theme matches this. Press Enter to research it as typed.
+              {list.failed ? 'Suggestions could not load.' : 'No listed theme matches this.'} Press Enter to research it as typed.
             </li>
           )}
           {options.map((o, i) => (
