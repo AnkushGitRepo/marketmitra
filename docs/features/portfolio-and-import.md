@@ -312,7 +312,7 @@ functions do not re-check them.
 | Day change, portfolio | `portfolioTotals().todayChange` | Sum of quantity times `dayChange` over priced holdings | `dayChange` null counts as 0 | n/a | n/a |
 | Day change, per holding | `getEnrichedHoldings` (`dashboard/enrichedHoldings.ts`) | ltp minus previous close | null if either is missing | n/a | n/a |
 | Day change %, per holding | `getEnrichedHoldings` | The upstream quote's `change_pct`, passed through, not recomputed | null | n/a | n/a |
-| Sector weight | `sectorWeights` | Priced value per sector divided by priced total, times 100. A sector is counted once whichever name is stored (note below). Sectors beyond 6 fold into "Other". No sector means "Other". Empty when the total is 0 | Excluded | n/a | Not included |
+| Sector weight | `sectorWeights` | Priced value per sector divided by priced total, times 100. A sector is counted once whichever name is stored (note below). Sectors beyond 6 fold into "Other". No sector means "Other"; when sectors are folded, those holdings join the same slice, so there is only one (#972). Empty when the total is 0 | Excluded | n/a | Not included |
 | Holding allocation (table) | `HoldingRow` | value divided by portfolio `totalValue`, times 100 | Shown as 0 | n/a | Not included |
 | Concentration | `concentration` | Top 3 priced values divided by priced total, times 100; largest holding as a share | Excluded | n/a | Not included |
 | Risk card severity | `buildRiskCards` | Top 3 share: high at 50 or more, medium at 35 or more. Top sector: high at 40, medium at 30. A holding above the risk profile's single-stock limit (ADR 0075) names it, and a "low" concentration becomes "medium" | No cards when nothing is priced | n/a | n/a |
