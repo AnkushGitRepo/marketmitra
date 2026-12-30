@@ -122,3 +122,13 @@ describe('comparisonBlocks', () => {
     expect(comparisonBlocks([data])).toEqual([]);
   });
 });
+
+describe('latest-year sales growth across a gap (#955)', () => {
+  const growth = (ends: string[]) =>
+    latestSalesGrowth(buildCompanyData({ symbol: 'X', name: 'X', ratios: null, shareholding: null, profitAndLoss: ends.map((end, i) => item('Sales', end, String(100 + i * 10))) }));
+  it('is left out unless the two latest years are one year apart on the same year end', () => {
+    expect(growth(['2023-03-31', '2025-03-31'])).toBeNull();
+    expect(growth(['2023-12-31', '2025-03-31'])).toBeNull();
+    expect(growth(['2024-03-31', '2025-03-31'])).toBeCloseTo(10);
+  });
+});

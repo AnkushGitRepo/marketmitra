@@ -1,4 +1,5 @@
 import type { LineItemOut, RatioOut, ShareholdingOut } from '@/lib/dashboard/fundamentalsApi';
+import { spansYears } from '@/lib/periodSpan';
 import { toNumber } from './formatters';
 
 export interface AnnualFigures {
@@ -61,9 +62,9 @@ export function buildCompanyData(input: {
   };
 }
 
-/** Year-on-year sales growth in the latest annual period, as a percentage. */
+/** Year-on-year sales growth in the latest annual period, as a percentage; null unless the period before it is one year earlier. */
 export function latestSalesGrowth(data: CompanyData): number | null {
   const [prior, latest] = data.annual.slice(-2);
-  if (!prior || !latest || prior.sales === null || latest.sales === null || prior.sales === 0) return null;
+  if (!prior || !latest || !spansYears(prior.periodEnd, latest.periodEnd, 1) || prior.sales === null || latest.sales === null || prior.sales === 0) return null;
   return ((latest.sales - prior.sales) / Math.abs(prior.sales)) * 100;
 }

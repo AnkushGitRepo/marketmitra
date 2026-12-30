@@ -2,6 +2,7 @@
 // the price history and the current ratios. Pure.
 
 import type { PricePointOut } from '@/lib/dashboard/fundamentalsApi';
+import { spansYears } from '@/lib/periodSpan';
 import { median, toNumber } from '../formatters';
 import type { YearFigures } from './statements';
 
@@ -87,7 +88,7 @@ export function scenariosFromHistory(years: readonly YearFigures[]): ScenarioSet
   const growth: number[] = [];
   for (let i = 1; i < years.length; i += 1) {
     const [a, b] = [years[i - 1].sales, years[i].sales];
-    if (a !== null && b !== null && a > 0) growth.push(((b - a) / a) * 100);
+    if (a !== null && b !== null && a > 0 && spansYears(years[i - 1].periodEnd, years[i].periodEnd, 1)) growth.push(((b - a) / a) * 100);
   }
   const margins = years.filter((y) => y.sales !== null && y.sales > 0 && y.operatingProfit !== null).map((y) => ((y.operatingProfit as number) / (y.sales as number)) * 100);
   const latest = [...years].reverse().find((y) => y.sales !== null && y.sales > 0);

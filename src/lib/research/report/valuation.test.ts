@@ -117,3 +117,10 @@ describe('valuationBlocks', () => {
     expect(only.map((b) => b.type)).toEqual(['kpi_grid']);
   });
 });
+
+describe('scenario growth across a changed year end (#955)', () => {
+  it('does not treat 15 months as one year of growth', () => {
+    const dec = (n: number) => ({ ...year(n), periodEnd: `20${n}-12-31` });
+    expect(scenariosFromHistory([dec(21), dec(22), year(24)])).toBeNull();
+  });
+});
