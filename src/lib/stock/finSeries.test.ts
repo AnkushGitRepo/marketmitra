@@ -269,3 +269,27 @@ describe('5-year sales growth needs a true five-year span (#955)', () => {
     expect(cagrOf(['Mar 19', 'Mar 20', 'Mar 21 (not 12m)', 'Mar 22', 'Mar 23', 'Mar 24', 'Mar 25'])).toBeUndefined();
   });
 });
+
+describe('a column marked as a quarter (#972)', () => {
+  const pl = table(['Mar 24', 'Mar 25', 'Jun 25 (quarter)', 'Sep 25 (quarter)', 'Dec 25 (quarter)', 'Mar 26 (quarter)'], { Sales: ['100', '120', '30', '31', '32', '33'] });
+
+  it('is left out of the year columns, and does not decide the year-end month', () => {
+    expect(annualColumns(pl.cols.slice(1)).keep).toEqual([0, 1]);
+  });
+  it('is named as left out and not also as a year with no figures', () => {
+    const { note } = buildCharts('profit_and_loss', pl, 'all');
+    expect(note).toContain('Mar 26 (quarter)');
+    expect(note).not.toContain('No figures for');
+  });
+});
+
+describe('interim balance sheet columns (#972)', () => {
+  const sheet = table(['Mar 25', 'Mar 26', 'Sep 26 (quarter)'], { 'Equity Capital': ['10', '10', '10'], Reserves: ['90', '90', '190'], Borrowings: ['20', '50', '400'], 'Total Assets': ['200', '250', '900'] });
+
+  it('are not charted as years', () => {
+    expect(buildCharts('balance_sheet', sheet, 'all').charts[0].periods).toEqual(['Mar 25', 'Mar 26']);
+  });
+  it('are not the latest full year of the summary', () => {
+    expect(statementStrip('balance_sheet', sheet).find((i) => i.label === 'Debt to equity')?.value).toBe('0.50x');
+  });
+});
