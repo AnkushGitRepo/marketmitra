@@ -21,7 +21,7 @@ from __future__ import annotations
 import csv
 import io
 import logging
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -37,7 +37,7 @@ _DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 def _parse_date(raw: str) -> date | None:
     try:
-        return datetime.strptime(raw.strip().title(), "%d-%b-%Y").date()
+        return datetime.strptime(raw.strip().title(), "%d-%b-%Y").replace(tzinfo=UTC).date()
     except ValueError:
         return None
 

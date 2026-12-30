@@ -134,11 +134,11 @@ def test_ipos_route_shape(client, monkeypatch):
                 "sub_qib": 1.2, "sub_nii": 3.4, "sub_snii": 2.9, "sub_bnii": 3.7,
                 "sub_retail": 2.5, "sub_as_of": datetime(2026, 9, 6, 13, 30, tzinfo=UTC),
                 "gmp": 12.0, "gmp_pct": 12.0, "gmp_low": 8.0, "gmp_high": 15.0,
-                "gmp_updated_at": datetime(2026, 9, 6, 14, 0),
+                "gmp_updated_at": datetime(2026, 9, 6, 14, 0, tzinfo=UTC),
                 "open_date": date(2026, 9, 5), "close_date": date(2026, 9, 8),
                 "allotment_date": date(2026, 9, 9), "listing_date": date(2026, 9, 12),
                 "source_tier": "tier3_ipo_aggregator",
-                "fetched_at": datetime(2026, 9, 6, 14, 5),
+                "fetched_at": datetime(2026, 9, 6, 14, 5, tzinfo=UTC),
             }
         ]
 
