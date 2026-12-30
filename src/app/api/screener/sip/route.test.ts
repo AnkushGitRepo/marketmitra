@@ -72,4 +72,19 @@ describe('GET /api/screener/sip', () => {
     expect(body.data.rows).toHaveLength(1);
     expect(body.data.note).toContain('split-adjusted');
   });
+
+  it('answers an outage with an uncached 503, not an empty success', async () => {
+    runStockSipPage.mockResolvedValueOnce({ rows: [], total: 0, unavailable: true });
+
+    const res = await GET(new Request('http://localhost/api/screener/sip'));
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('X-Total-Count')).toBeNull();
+    expect(await res.json()).toEqual({
+      success: false,
+      data: null,
+      error: 'The Stock SIP data is not available right now. Try again in a moment.',
+    });
+  });
 });

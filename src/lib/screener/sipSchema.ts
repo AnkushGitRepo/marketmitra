@@ -65,6 +65,8 @@ export interface StockSipRow {
 export interface StockSipPage {
   readonly rows: StockSipRow[];
   readonly total: number;
+  /** The data service did not answer, so the empty rows do not mean "no matches". */
+  readonly unavailable?: boolean;
 }
 
 export const stockSipFiltersSchema = z.object({

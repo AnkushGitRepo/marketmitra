@@ -21,6 +21,17 @@ export async function GET(request: Request) {
   const appliedFilters = withStockSipDefaults(parsed.filters);
   const page = await runStockSipPage(appliedFilters);
 
+  if (page.unavailable) {
+    return NextResponse.json(
+      {
+        success: false,
+        data: null,
+        error: 'The Stock SIP data is not available right now. Try again in a moment.',
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
   return NextResponse.json(
     {
       success: true,

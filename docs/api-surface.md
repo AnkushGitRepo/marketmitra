@@ -135,7 +135,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Auth:** public, read-only.
 - **Request:** `tenure` (`1Y|3Y|5Y|10Y`, default `5Y`), `sector`, `market_cap_tier` (`Large|Mid|Small`), `min_market_cap` (default `1000` INR Cr; `0` opts out), `min_avg_volume` (default `50000` shares/day; `0` opts out), `max_price`, `search` (or `q`), `board` (`mainboard|sme|all`), `sort_by`, `order` (`asc|desc`), `limit` (`1..500`, default `50`), `offset`.
 - **Response:** `{ success: true, data: { rows, total, appliedFilters, note }, error: null }`, plus `X-Total-Count` and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`.
-- **Errors:** `400` on an invalid query parameter.
+- **Errors:** `400` on an invalid query parameter; `503` `{ success: false, data: null, error }` with `Cache-Control: no-store` when the data service does not answer, so an outage is not read or cached as "no matches" (#888).
 
 ### `GET /api/stock/{ticker}`  _(ADR 0024)_
 - **Purpose:** Screener.in-style "everything about this ticker" in one call — company profile, a live quote, ratios, shareholding pattern, peer comparison, document links, and financial statements. Replaces having to stitch together `GET /api/search` (name/symbol only) plus several separate fundamentals-api calls.

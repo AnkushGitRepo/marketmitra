@@ -40,7 +40,7 @@ export default async function DashboardPage() {
       : Promise.resolve([]),
     userId ? settle(resolveHasAiKey(getUserAiConfig(userId)), false, 'dashboard:ai-key') : Promise.resolve(false),
     userId ? getCachedInsight('portfolio', 'portfolio', userId).catch(() => null) : Promise.resolve(null),
-    settle(getTopHistoricalSips({ tenure: '5Y', limit: 5 }), [], 'dashboard:sips'),
+    settle(getTopHistoricalSips({ tenure: '5Y', limit: 5 }), null, 'dashboard:sips'),
     settle(getScreenerFacets(undefined, 'mainboard'), { sectors: [], industries: [] }, 'dashboard:facets'),
   ]);
 
