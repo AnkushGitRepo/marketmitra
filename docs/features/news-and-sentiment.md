@@ -270,7 +270,7 @@ Each feed is parsed on its own. A failing feed is logged and skipped (`news.py`,
 | No further company is stored after | 9 s | `SYMBOL_REFRESH_BUDGET_SECONDS` |
 | Tone scoring requests (per socket operation) | 5 s | `news_decision.py`, `TIMEOUT_SECONDS` |
 
-A company that misses the budget is forgotten from the attempt memory, so the next read tries it. The budget does not cover container start-up: a read that lands on a new Cloud Run instance also waits for that.
+A company whose feed times out, that misses the budget, or that is left unprocessed by an error is forgotten from the attempt memory, so the next read tries it. An empty answer or a refusal (such as a 429) is remembered for the TTL. The budget does not cover container start-up: a read that lands on a new Cloud Run instance also waits for that.
 
 **Cursor.** Keyset pagination on `(published_at, id)`, base64 JSON, newest first. Page size 1 to 50, default 20 (`news_service.py`, `_encode_cursor`). A malformed cursor is ignored and the first page is returned.
 
@@ -376,7 +376,7 @@ Names only. Values are never documented here. Service settings are named as the 
 | --- | --- | --- |
 | Feed or service down | The server page still renders an empty feed (`getNews`), but `/api/news` now answers 502 and the client shows "Could not load the news" with Try again, keeping its cursor (#701). The first server render still reads as "No news right now" (#705). | Errors are swallowed in `newsApi.ts` (the empty state is honest but gives no reason). |
 | Broad refresh fails everywhere | Stale rows keep being served. | *Fixed in #701:* a refresh is attempted at most once per TTL per key in a process (`_should_refresh`), and the broad freshness check looks only at the broad feeds. A cold instance still retries (#702). |
-| A symbol has no Google News hits | Stock block shows nothing. | *Fixed in #701:* the empty result is remembered for one TTL per process (`_attempts`), so it is not re-queried on every read; a persisted state is in #702. |
+| A symbol has no Google News hits | Stock block shows nothing. | *Fixed in #701:* the empty result is remembered for one TTL per process (`_attempts`), so it is not re-queried on every read; a timeout is not remembered (#942). A persisted state is in #702. |
 | A read with many stale symbols | Some companies' newest stories appear only on a later read. | *Changed in #942:* fetched four at a time inside a budget (section 5). The per-symbol cap is 25. |
 | Slow or blocking feed host | One feed is skipped and logged; the others still load. | *Fixed in #701:* feeds are downloaded with httpx (honest User-Agent, 2 MB cap, status check) and parsed from the bytes. *Changed in #942:* the broad and regulator feeds are downloaded together, each with a 6 s deadline. |
 | Gemini Decision ingestion fails | Items keep VADER tone; no error shown. | Batch failures lose only that batch (`score_items`). |
