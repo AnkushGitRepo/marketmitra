@@ -9,7 +9,7 @@ What it does today, in one line each:
 - **Holds the user's rulebook.** A saved Investment Policy (allocation, contribution, limits, exclusions, cooldown) validated by Zod and re-validated on every read (`src/lib/advisor/policy/schema.ts:23-97`, `src/lib/advisor/policy/store.ts:27-29`).
 - **Computes a monthly plan and fit checks in code.** No model is involved in allocation, fit, the screen, the kill monitor or performance (`src/lib/advisor/allocation/core.ts:83`, `src/lib/advisor/diagnostics/fit.ts:35`).
 - **Screens one NSE stock** against seven measured gates and writes a **cited memo** from its annual report through the user's own AI key (`src/lib/advisor/screen/rules.ts`, `src/lib/advisor/memo/service.ts:20`).
-- **Records recommendations in a decision journal** and watches each one's **kill criteria** with no AI call (`src/lib/advisor/journal/killMonitor.ts:72`).
+- **Records recommendations in a decision journal** and watches each one's **kill criteria** with no AI call (`src/lib/advisor/journal/killMonitor.ts:109`).
 - **Measures paper performance** against a Nifty 50 index fund, forward only (`src/lib/advisor/performance/paper.ts:140`).
 - **Puts Mitra on the policy** when the user asks about markets or buying a dip, with read-only tools and a cooldown (`src/lib/advisor/behaviour/chat.ts:25`).
 
@@ -20,7 +20,7 @@ What it does today, in one line each:
 | API | 11 route files, 15 method handlers under `/api/advisor/*` plus the cron route (section 6) |
 | Scheduled work | Thesis (kill-criteria) review every 6 hours, **local install only**, run by the in-process local scheduler (section 5.9) |
 | Recommend-only | Yes. No broker, no order code, no write tool for Mitra (section 11) |
-| This page | Written from the code, then reviewed (section 15). Updated 2026-12-29 for #892 (negative net worth in kill criteria) |
+| This page | Written from the code, then reviewed (section 15). Updated 2026-12-30 for #892 and #900 (kill criteria on periods without a meaningful number) |
 | Five-agent review | Done 2026-12-25 under issue [#757](https://github.com/AnkushGitRepo/marketmitra/issues/757) (section 15); follow-ups #758 to #760 |
 
 ## 2. Goals and non-goals
@@ -271,10 +271,22 @@ flowchart TD
   L --> M["Copy says review your thesis and nothing has been sold"]
 ```
 
-- **Criterion evaluation** is a number and a comparison, with no model (`src/lib/advisor/journal/killMonitor.ts:72-92`). A criterion fires when every value in its window breaches the threshold. A missing value makes the criterion `unknown`, which never alerts (`killMonitor.ts:77-80`).
+- **Criterion evaluation** is a number and a comparison, with no model (`src/lib/advisor/journal/killMonitor.ts:109-126`). A criterion fires when every value in its window breaches the threshold. A missing value makes the criterion `unknown`, which never alerts (`killMonitor.ts:115-117`).
 - **Net worth at or below zero** (#892): for debt to equity, such a year has no meaningful ratio. It breaches any ceiling (`>`) and never breaches a floor (`<`), even if borrowings are missing. In a multi-year criterion every other year must still breach. The alert shows "negative net worth" (or "zero net worth") in place of a number. Exempt lenders are still not judged.
-- **Once per criterion**: the key is the metric, operator, threshold, window and unit (`killMonitor.ts:104-105`). The firing is written before the notification, so a delivery failure never causes a repeat (`review.ts:43-45`). Unlike the analyst desk, a fired kill criterion does not re-arm.
-- **Seven metrics**: ROCE, debt to equity, free cash flow, revenue growth, net profit growth, promoter holding, promoter pledge (`killMonitor.ts:41-70`).
+- **ROCE without capital employed** (#900): when equity, reserves and borrowings add up to zero or less there is no ratio. With an operating loss (profit before tax plus interest below zero) the year breaches any floor and never breaches a ceiling. With an operating profit or break-even it stays `unknown`, because an asset-light business can look the same as a distressed one. Lenders (the debt-exempt sectors) stay `unknown`, since deposits are not in the capital figure.
+- **Net profit growth from a loss or break-even** (#900): there is no percentage, so the case is read by direction, the same for every sector:
+
+| Prior year | Latest year | Floor (`<` t) | Ceiling (`>` t) |
+| --- | --- | --- | --- |
+| Loss | Larger loss | Breached if t is 0 or more; if t is between -100 and 0, only when the loss grew by more than that percentage; otherwise `unknown` | Not breached when the floor column would breach, otherwise `unknown` |
+| Break-even | Loss | Breached if t is 0 or more, otherwise `unknown` | Not breached if t is 0 or more, otherwise `unknown` |
+| Loss or break-even | Profit | Not breached | `unknown` |
+| Loss | Smaller loss, same loss or break-even | `unknown` | `unknown` |
+| Break-even | Break-even | `unknown` | `unknown` |
+
+  In a multi-year criterion, one year that is clearly not breached settles it as not breached; otherwise one year that cannot be judged makes it `unknown`. The screen's own gates are unchanged.
+- **Once per criterion**: the key is the metric, operator, threshold, window and unit (`killMonitor.ts:178-179`). The firing is written before the notification, so a delivery failure never causes a repeat (`review.ts:43-45`). Unlike the analyst desk, a fired kill criterion does not re-arm.
+- **Seven metrics**: ROCE, debt to equity, free cash flow, revenue growth, net profit growth, promoter holding, promoter pledge (`killMonitor.ts:78-107`).
 
 **How this differs from analyst desk criteria.** The analyst desk checks eight other metrics (ROE, qualitative quarter growth, negative-news share and others, `src/lib/analysts/criteria.ts:34`) against a stored signal snapshot, re-arms when the metric recovers and runs once a day. The kill monitor checks only the seven metrics above, against annual or quarterly series, with an explicit window of consecutive periods, and never re-arms. Three metrics overlap in name only (ROCE, debt to equity, promoter holding); the thresholds and windows are separate. The advisor overview reads the analyst desk's breached flags for its tracker (`overview.ts:26-31`), so the two are linked on the page but not in the same rule set.
 
@@ -509,7 +521,7 @@ Every body and query is validated with Zod at the route, and the failure message
 | Fundamentals data missing | screen 502 "try again shortly" | `screen/fetch.ts:33-35` |
 | Benchmark missing | performance 502 | `performance/service.ts:26` |
 | Overview or fit throws | 500 with a generic message, error logged | `overview/route.ts:34-36`, `fit/route.ts:43-45` |
-| Kill criterion data missing | `unknown`, no alert, counted | `killMonitor.ts:77-80` |
+| Kill criterion data missing | `unknown`, no alert, counted | `killMonitor.ts:115-124` |
 | Kill notification fails | recorded in the summary errors, firing already saved | `review.ts:43-58` |
 | Review throws | logged as error and rethrown | `journal/reviewJob.ts:25-27` |
 
@@ -573,6 +585,7 @@ Reviewed on 2026-12-25 under issue #757 by five read-only agents (code, security
 - **#771 (part of #758):** a saved policy that cannot be read is no longer shown as "none saved" (finding 8's "stored policy" part). Reads and PUT refuse it with 409 or 503 as described in section 5 and section 12, and `?replace=1` is needed to overwrite an invalid one. The journal and plan routes answer the same way.
 - **#771 (ADR 0120):** for a paused account, advisor writes return 423 from the proxy, like every other API write (`src/proxy.ts`, `src/lib/account/pausedGate.ts`).
 - **#892:** the debt-to-equity kill criterion read a year with negative net worth as missing data, so it could not fire in the worst case (section 5.7).
+- **#900:** ROCE with no capital employed and net profit growth from a loss or break-even read as missing data, so a widening loss could not fire a kill criterion (section 5.7).
 - **Still open:** the server-side dedupe of journal records (finding 5, #758), and the rest of finding 8.
 
 **Update, 2026-12-25 (#665):** row 9 is closed: a token can no longer call the chat routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
