@@ -110,12 +110,44 @@ function namesInside(sector: string): readonly string[] {
   return [sector, ...within];
 }
 
+// Sector names that themselves contain a comma, which a comma-separated list would otherwise cut in two (#989).
+const COMMA_NAMES = [
+  'Oil, Gas & Consumable Fuels',
+  'Agricultural, Commercial & Construction Vehicles',
+  'Paper, Forest & Jute Products',
+  'Media, Entertainment & Publication',
+] as const;
+
+const COMMA_NAME_PARTS = COMMA_NAMES.map((name) => ({ name, parts: name.split(',').map(key) }));
+
+/** The comma names that appear in a list as neighbouring entries, with where each starts. */
+function splitNames(list: readonly string[]): readonly { name: string; start: number; length: number }[] {
+  return list.flatMap((_, start) =>
+    COMMA_NAME_PARTS.filter(({ parts }) => parts.every((part, i) => key(list[start + i] ?? '') === part)).map(
+      ({ name, parts }) => ({ name, start, length: parts.length })
+    )
+  );
+}
+
+/** A typed comma-separated list of sectors, keeping names that contain a comma whole. */
+export function parseSectorList(text: string): string[] {
+  const list = text.split(',').map((part) => part.trim()).filter(Boolean);
+  const found = splitNames(list);
+  return list.flatMap((part, i) => {
+    const whole = found.find((f) => f.start === i);
+    if (whole) return [whole.name];
+    return found.some((f) => i > f.start && i < f.start + f.length) ? [] : [part];
+  });
+}
+
 /**
  * Whether a stored sector falls under one of the sectors the user excluded: the same name, a synonym of it, or a name
  * filed inside it. It works downwards only, so excluding Banks does not exclude Insurance or all Financial Services.
  */
 export function isExcludedSector(stored: string, excluded: readonly string[]): boolean {
-  return excluded.some((sector) => {
+  // A policy saved before #989 holds a comma name as two entries. The whole name is added, never swapped in, so an
+  // existing exclusion only ever covers more.
+  return [...excluded, ...splitNames(excluded).map((f) => f.name)].some((sector) => {
     const synonyms = SYNONYMS.find((group) => group.some((name) => key(name) === key(sector))) ?? [sector];
     return synonyms.flatMap(namesInside).some((name) => key(name) === key(stored));
   });

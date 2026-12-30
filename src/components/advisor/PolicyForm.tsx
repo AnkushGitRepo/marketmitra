@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { importPolicy } from '@/lib/advisor/policy/io';
 import { PROFILES, PROFILE_IDS, policyFromProfile } from '@/lib/advisor/diagnostics/profiles';
 import { REBALANCE_CADENCES, type InvestmentPolicy } from '@/lib/advisor/policy/schema';
+import { parseSectorList } from '@/lib/funds/sectorNames';
 import styles from './advisor.module.css';
 
 interface Props {
@@ -42,7 +43,7 @@ export function PolicyForm({ initial, hasSaved, replaceUnreadable = false }: Pro
   const save = async () => {
     setBusy(true);
     setErrors([]);
-    const body = { ...p, excludedSectors: csv(sectors), excludedTickers: csv(tickers).map((t) => t.toUpperCase()) };
+    const body = { ...p, excludedSectors: parseSectorList(sectors), excludedTickers: csv(tickers).map((t) => t.toUpperCase()) };
     try {
       const res = await fetch(replaceUnreadable ? '/api/advisor/policy?replace=1' : '/api/advisor/policy', {
         method: 'PUT',
