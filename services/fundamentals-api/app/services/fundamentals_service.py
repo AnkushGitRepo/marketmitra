@@ -452,7 +452,10 @@ async def _get_financial_statement_base(
         .order_by(FinancialLineItemORM.period_end.desc())
     )
     existing = list((await session.execute(stmt)).scalars())
-    if existing and not _is_stale(existing[0].fetched_at, _settings.financials_cache_ttl_hours):
+    # The last read of any row, not of the newest period: a filed interim row that no refresh rewrites would
+    # otherwise force one on every request (#985). Yahoo's rows are refreshed on their own.
+    fetched = [i.fetched_at for i in existing if not _is_yahoo_cash_or_debt(i)]
+    if fetched and not _is_stale(max(fetched), _settings.financials_cache_ttl_hours):
         return existing
 
     if not company.nse_symbol:

@@ -150,3 +150,23 @@ async def test_announcements_return_the_new_fetch_time(sessions, company, monkey
         rows = await svc.get_announcements(s, company)
 
     assert rows[0].fetched_at > _long_ago() + timedelta(days=1)
+
+
+async def test_an_old_filed_row_does_not_force_a_refetch_on_every_request(sessions, company, monkeypatch):
+    filed = _line(company, "Net Cash from Operating Activities", 100, "tier1_nse_bse")
+    filed.statement_type, filed.period_type = StatementType.CASH_FLOW.value, PeriodType.IRREGULAR.value
+    year = _line(company, "Cash from Operating Activity", 200, "tier3_screener")
+    year.statement_type, year.period_end = StatementType.CASH_FLOW.value, date(2026, 3, 31)
+    year.fetched_at = datetime.now(UTC)
+    await _seed(sessions, filed, year)
+
+    async def refetch(*_args, **_kwargs):
+        raise AssertionError("the statement was refreshed although it had just been read")
+
+    monkeypatch.setattr(svc.filing_discovery, "discover_latest_financial_filing", refetch)
+    monkeypatch.setattr(svc.tier3, "fetch_financial_statement", refetch)
+
+    async with sessions() as s:
+        items = await svc.get_financial_statement(s, company, StatementType.CASH_FLOW)
+
+    assert len(items) == 2
