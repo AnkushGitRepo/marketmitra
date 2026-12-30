@@ -8,7 +8,7 @@ Headlines come from free RSS feeds: four Indian business-desk feeds for the mark
 
 A headline's tone is a word-list score (VADER) at ingestion. The operator may set an optional Gemini Decision 2 key, in which case each new headline is re-read once at ingestion and the tone it gets is recorded as `sentiment_source = gemini` (ADR 0105). A signed-in user can also re-read the tones of the headlines on screen with their own Gemini key. The tone is a read of the wording of a headline. It is not an analyst rating, not a price signal and not advice, and every surface says so.
 
-The feed is lazy. There is no scheduled ingestion in this repository. A read of `GET /news` in `services/fundamentals-api` refreshes the rows inline when the newest row is older than a TTL.
+The feed is lazy. There is no scheduled ingestion in this repository. A read of `GET /news` in `services/fundamentals-api` refreshes the rows inline when the newest row is older than a TTL (a first page only, inside a time budget: section 5).
 
 | Item | Value |
 | --- | --- |
@@ -168,15 +168,15 @@ sequenceDiagram
   N->>F: GET /news?limit=50 (Next fetch cache 300 s)
   F->>S: get_news(symbols=None)
   S->>DB: MAX(published_at) over all rows
-  alt newest row older than 30 min, or no rows
-    S->>R: fetch 4 broad feeds (sequential, httpx, 20 s timeout, 2 MB cap)
-    S->>DB: ensure company master, read all names
+  alt first page, and newest row older than 30 min or no rows
+    S->>DB: ensure company master
+    S->>R: fetch 4 broad and 3 regulator feeds together (6 s each, 2 MB cap)
+    S->>DB: read all names
     S->>S: VADER tone, tag symbols by name match
     S->>S: Gemini tones for new URLs (only if key and switch allow)
-    S->>DB: insert items and tags (on conflict do nothing)
+    S->>DB: insert new items and tags (already stored ones are skipped)
     S->>S: rows past retention pruned
-    S->>R: fetch regulator feeds (httpx, timeout set)
-    S->>DB: insert notices, prune
+    S->>DB: insert new notices, prune
   end
   S->>DB: select newest 51 rows, join tags, cursor on (published_at, id)
   DB-->>S: rows
@@ -238,7 +238,7 @@ flowchart LR
 
 Each feed is parsed on its own. A failing feed is logged and skipped (`news.py`, `fetch_broad_items`). Google News is fetched only for the company being read.
 
-**Dedup.** Dedup is on the full link (`url`, up to 1024 characters). The same story from two outlets with two links is stored twice. Titles are not compared.
+**Dedup.** Dedup is on the full link (`url`, up to 1024 characters). An item already stored with its symbols is not written again (#942). The same story from two outlets with two links is stored twice. Titles are not compared.
 
 **Symbol tagging.**
 - Broad items: a company's name, with corporate suffixes stripped, must appear as a whole phrase in the title or summary. Names shorter than 10 characters or with a single word are never matched, so tickers such as ITC or LT are not matched as words (`matcher_name`). The index is built from the company master for every refresh (`_build_name_index`).
@@ -257,7 +257,20 @@ Each feed is parsed on its own. A failing feed is logged and skipped (`news.py`,
 
 **Hero.** The newest loaded story (`pickHero`). The data has no importance score.
 
-**Stale-read rule.** `_is_stale` returns true when there is no row for the scope or when the newest row is older than the TTL: 30 minutes for the broad stream (`NEWS_BROAD_CACHE_TTL_MINUTES`) and 60 minutes per symbol (`NEWS_SYMBOL_CACHE_TTL_MINUTES`). Reads of a symbol with no stored stories are therefore always stale (section 12).
+**Stale-read rule.** `_is_stale` returns true when there is no row for the scope or when the newest row is older than the TTL: 30 minutes for the broad stream (`NEWS_BROAD_CACHE_TTL_MINUTES`) and 60 minutes per symbol (`NEWS_SYMBOL_CACHE_TTL_MINUTES`). Reads of a symbol with no stored stories are therefore always stale (section 12). Only a first page refreshes: a read with a cursor asks for older news (#942).
+
+**Refresh time budget (#942).** The refresh runs inside the read, and the app waits 15 s. Constants, not settings:
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| One feed download, start to finish | 6 s | `news.py`, `FEED_DEADLINE_SECONDS` |
+| Market and regulator feeds | all seven at once | `news_service._refresh_broad` |
+| Company feeds in flight | 4 | `SYMBOL_FETCH_CONCURRENCY` |
+| All company feeds of one read | 7 s | `SYMBOL_FETCH_BUDGET_SECONDS` |
+| No further company is stored after | 9 s | `SYMBOL_REFRESH_BUDGET_SECONDS` |
+| Tone scoring requests (per socket operation) | 5 s | `news_decision.py`, `TIMEOUT_SECONDS` |
+
+A company whose feed times out, that misses the budget, or that is left unprocessed by an error is forgotten from the attempt memory, so the next read tries it. An empty answer or a refusal (such as a 429) is remembered for the TTL. The budget does not cover container start-up: a read that lands on a new Cloud Run instance also waits for that.
 
 **Cursor.** Keyset pagination on `(published_at, id)`, base64 JSON, newest first. Page size 1 to 50, default 20 (`news_service.py`, `_encode_cursor`). A malformed cursor is ignored and the first page is returned.
 
@@ -363,9 +376,9 @@ Names only. Values are never documented here. Service settings are named as the 
 | --- | --- | --- |
 | Feed or service down | The server page still renders an empty feed (`getNews`), but `/api/news` now answers 502 and the client shows "Could not load the news" with Try again, keeping its cursor (#701). The first server render still reads as "No news right now" (#705). | Errors are swallowed in `newsApi.ts` (the empty state is honest but gives no reason). |
 | Broad refresh fails everywhere | Stale rows keep being served. | *Fixed in #701:* a refresh is attempted at most once per TTL per key in a process (`_should_refresh`), and the broad freshness check looks only at the broad feeds. A cold instance still retries (#702). |
-| A symbol has no Google News hits | Stock block shows nothing. | *Fixed in #701:* the empty result is remembered for one TTL per process (`_attempts`), so it is not re-queried on every read; a persisted state is in #702. |
-| Serial per-symbol refresh | A read with many symbols waits for each stale fetch in turn. | `news_service.py:180-185`. The per-symbol cap is 25. |
-| Slow or blocking feed host | One feed is skipped and logged; the others still load. | *Fixed in #701:* feeds are downloaded with httpx (20 s timeout, honest User-Agent, 2 MB cap, status check) and parsed from the bytes. Feeds are still fetched one after another (#702). |
+| A symbol has no Google News hits | Stock block shows nothing. | *Fixed in #701:* the empty result is remembered for one TTL per process (`_attempts`), so it is not re-queried on every read; a timeout is not remembered (#942). A persisted state is in #702. |
+| A read with many stale symbols | Some companies' newest stories appear only on a later read. | *Changed in #942:* fetched four at a time inside a budget (section 5). The per-symbol cap is 25. |
+| Slow or blocking feed host | One feed is skipped and logged; the others still load. | *Fixed in #701:* feeds are downloaded with httpx (honest User-Agent, 2 MB cap, status check) and parsed from the bytes. *Changed in #942:* the broad and regulator feeds are downloaded together, each with a 6 s deadline. |
 | Gemini Decision ingestion fails | Items keep VADER tone; no error shown. | Batch failures lose only that batch (`score_items`). |
 | Tone key missing | Badges show VADER; the page's note says Gemini needs a key. | `/api/insights/news-tone` returns 422 `no_gemini_key`, shown as a message. |
 | Tone re-read fails | A specific message for `rate_limited`, `invalid_key` or `unavailable`; a generic message otherwise. | `NewsFeedClient.tsx`, `RESCORE_ERRORS`. |
@@ -396,6 +409,8 @@ Tests exist; none were run for this page (the brief did not allow it).
 | Feed helpers (tone copy, excerpt, hero, trending, topic filter, rescored tones) | `src/lib/news/news.test.ts` | Vitest, node environment, about 16 cases by a grep of `it(` and `test(`. |
 | News-tone route | `src/app/api/insights/news-tone/route.test.ts` | Route-level test. |
 | Ingestion (RSS, VADER, tagging) | `services/fundamentals-api/tests/test_news.py` | pytest. |
+| Refresh deadlines, concurrency and budget | `services/fundamentals-api/tests/test_news_refresh_time.py` | pytest, offline. |
+| Storing, and storing during a prune | `services/fundamentals-api/tests/test_news_store_db.py` | pytest, needs a throwaway Postgres (`NEWS_TEST_DATABASE_URL`). |
 | Gemini Decision at ingestion | `services/fundamentals-api/tests/test_news_decision.py` | pytest. |
 | Regulator notices and DB behaviour | `services/fundamentals-api/tests/test_news_regulatory_db.py` | pytest, touches the database; not run. |
 | Corpus indexer | `src/lib/rag/indexer.test.ts` | Vitest; not read for this page. |
@@ -441,6 +456,8 @@ the store, staleness queries and pruning were not run against a database, and no
 the data service stopped briefly, the page shows "Could not load the news" and Try again, not an empty feed; (3) the
 next `index-corpus` run is much faster (check its logs for `changed` close to 0 on a quiet run); (4) the portfolio
 news filters read Positive tone and Negative tone.
+
+**Update, 2026-12-30 (#942):** reads that refreshed took up to 40 s against the app's 15 s. Cloud Run logs showed, on a warm instance, about 5.5 s between the last market feed and the next call (name tagging ran about 2,300 regexes per headline on the event loop, plus the parse, one query and the cost switch), about 4 to 5 s of regulator feeds fetched in turn, one company fetched and stored at a time, and a full refresh on "Load more" reads. All four were changed (sections 5 and 12). Checked with the offline tests, the real-SQL store tests and one timed local run against real feeds; **not** checked on Cloud Run. Container start-up (3 to 20 s in the same logs) is unchanged.
 
 ### Later fixes (from the PR log, checked in code on 2026-12-25)
 

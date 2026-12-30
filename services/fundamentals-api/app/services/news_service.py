@@ -5,6 +5,7 @@ newest relevant row is older than the TTL.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -31,6 +32,12 @@ TRACKED_SYMBOLS: tuple[str, ...] = (
 )
 
 _MAX_SYMBOLS_PER_READ = 25
+
+# A read refreshes inline and the app gives it 15 s (#942). Google News answers 429 to bursts, so only a few at once.
+SYMBOL_FETCH_CONCURRENCY = 4
+SYMBOL_FETCH_BUDGET_SECONDS = 7.0
+# No further symbol is stored after this long; it is picked up by the next read.
+SYMBOL_REFRESH_BUDGET_SECONDS = 9.0
 
 
 # --- cursor ------------------------------------------------------------------
@@ -115,18 +122,37 @@ async def _upsert_item(session: AsyncSession, row: dict) -> int:
             return item_id
 
 
+async def _already_linked(session: AsyncSession, urls: list[str]) -> dict[str, set[str]]:
+    """url -> linked symbols, for the urls that are stored."""
+    rows = await session.execute(
+        select(NewsItemORM.url, NewsItemSymbolORM.symbol)
+        .outerjoin(NewsItemSymbolORM)
+        .where(NewsItemORM.url.in_(urls))
+    )
+    linked: dict[str, set[str]] = {}
+    for url, symbol in rows.all():
+        linked.setdefault(url, set()).update([symbol] if symbol else [])
+    return linked
+
+
 async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -> None:
     """Upsert items (dedup on url) and attach `symbols` to each. Broad items
     pass their own matched symbols; per-symbol fetches pass [that symbol].
-    Each item is its own transaction, so only one row is ever locked and a
+    Items already stored with their symbols are not written again (most of a
+    refresh, and each cost several round trips, #942). Each other item is its
+    own transaction, so only one row is ever locked and a
     concurrent prune cannot deadlock with it. All of them run on one held
     connection: under NullPool a commit would otherwise close it, and every
     item would connect again."""
     await session.commit()  # give back the caller's connection while we hold our own
     async with session.bind.connect() as connection, AsyncSession(bind=connection) as writer:
+        linked = await _already_linked(writer, [item["url"] for item in items])
+        await writer.commit()
         for item in items:
             row = {k: v for k, v in item.items() if not k.startswith("_")}
             tags = item.get("_symbols", symbols)
+            if item["url"] in linked and set(tags) <= linked[item["url"]]:
+                continue
             item_id = await _upsert_item(writer, row)
             for sym in tags:
                 await writer.execute(
@@ -175,7 +201,7 @@ async def _with_decision_tones(session: AsyncSession, items: list[dict]) -> list
 
 async def _refresh_broad(session: AsyncSession) -> None:
     await ensure_company_master_populated(session)
-    items = await ingest.fetch_broad_items()
+    items, notices = await asyncio.gather(ingest.fetch_broad_items(), regulators.fetch_regulator_items())
     if items:
         name_index = await _build_name_index(session)
         for item in items:
@@ -184,23 +210,58 @@ async def _refresh_broad(session: AsyncSession) -> None:
         items = await _with_decision_tones(session, items)
         await _store(session, items, symbols=[])
     # Regulator notices (#365) are sector-wide, so they are not tagged to companies.
-    notices = await regulators.fetch_regulator_items()
     if notices:
         await _store(session, notices, symbols=[])
     if items or notices:
         await _prune(session)
 
 
-async def _refresh_symbol(session: AsyncSession, symbol: str) -> None:
-    name = await session.scalar(
-        select(CompanyMasterORM.name).where(CompanyMasterORM.symbol == symbol)
-    )
-    if not name:
-        return
-    items = _within_retention(await ingest.fetch_symbol_items(name), datetime.now(UTC), _settings.news_retention_days)
-    if items:
-        items = await _with_decision_tones(session, items)
-        await _store(session, items, symbols=[symbol])
+async def _fetch_within_budget(names: dict[str, str]) -> dict[str, list[dict]]:
+    """symbol -> Google News items, for the fetches that answered inside their deadline and the budget."""
+    slots = asyncio.Semaphore(SYMBOL_FETCH_CONCURRENCY)
+
+    async def fetch(name: str) -> list[dict] | None:
+        async with slots:
+            try:
+                return await ingest.fetch_symbol_items(name)
+            except TimeoutError:
+                return None
+
+    tasks = {symbol: asyncio.create_task(fetch(name)) for symbol, name in names.items()}
+    if not tasks:
+        return {}
+    _, pending = await asyncio.wait(tasks.values(), timeout=SYMBOL_FETCH_BUDGET_SECONDS)
+    for task in pending:
+        task.cancel()
+    done = {symbol: task.result() for symbol, task in tasks.items() if task not in pending}
+    return {symbol: items for symbol, items in done.items() if items is not None}
+
+
+async def _refresh_symbols(session: AsyncSession, symbols: list[str]) -> None:
+    """Fetch and store news for `symbols` within the refresh budget. The caller has recorded them all in `_attempts`;
+    one that was not processed (timed out, over budget, or an error on the way) is forgotten, so the next read tries it
+    instead of waiting out the TTL."""
+    deadline = asyncio.get_running_loop().time() + SYMBOL_REFRESH_BUDGET_SECONDS
+    unprocessed = set(symbols)
+    try:
+        rows = await session.execute(
+            select(CompanyMasterORM.symbol, CompanyMasterORM.name).where(CompanyMasterORM.symbol.in_(symbols))
+        )
+        found = dict(rows.all())
+        names = {symbol: found[symbol] for symbol in symbols if found.get(symbol)}
+        unprocessed = set(names)  # one with no company name has nothing to fetch, now or on the next read
+        fetched = await _fetch_within_budget(names)
+        for symbol in names:
+            if symbol not in fetched or asyncio.get_running_loop().time() > deadline:
+                continue
+            items = _within_retention(fetched[symbol], datetime.now(UTC), _settings.news_retention_days)
+            if items:
+                items = await _with_decision_tones(session, items)
+                await _store(session, items, symbols=[symbol])
+            unprocessed.discard(symbol)
+    finally:
+        for symbol in unprocessed:
+            _attempts.pop(f"sym:{symbol}", None)
 
 
 # --- public read -----------------------------------------------------------
@@ -212,21 +273,27 @@ async def get_news(
     cursor: str | None = None,
     include_regulatory: bool = False,
 ) -> dict:
-    """Newest-first news, optionally filtered to `symbols`. Refreshes stale
-    data first (lazy TTL). Returns {items: [...], next_cursor: str | None}.
+    """Newest-first news, optionally filtered to `symbols`. A first page refreshes
+    stale data first (lazy TTL); a later page holds older news, so it does not.
+    Returns {items: [...], next_cursor: str | None}.
     Regulator notices (RBI, TRAI, SEBI; #365) are left out unless `include_regulatory`: they are retrieval
     material for the research report, not headlines for the news page."""
     limit = max(1, min(limit, 50))
 
-    if symbols:
-        wanted = [s.strip().upper() for s in symbols if s.strip()][:_MAX_SYMBOLS_PER_READ]
-        for sym in wanted:
+    wanted = [s.strip().upper() for s in symbols if s.strip()][:_MAX_SYMBOLS_PER_READ] if symbols else None
+    decoded = _decode_cursor(cursor)
+
+    if not decoded and symbols:
+        stale = [
+            sym
+            for sym in wanted
             if _should_refresh(
                 f"sym:{sym}", await _newest_published(session, sym), _settings.news_symbol_cache_ttl_minutes
-            ):
-                await _refresh_symbol(session, sym)
-    else:
-        wanted = None
+            )
+        ]
+        if stale:
+            await _refresh_symbols(session, stale)
+    elif not decoded:
         if _should_refresh(
             "broad", await _newest_published(session, None), _settings.news_broad_cache_ttl_minutes
         ):
@@ -238,7 +305,6 @@ async def get_news(
     if wanted:
         stmt = stmt.join(NewsItemSymbolORM).where(NewsItemSymbolORM.symbol.in_(wanted)).distinct()
 
-    decoded = _decode_cursor(cursor)
     if decoded:
         cur_pub, cur_id = decoded
         stmt = stmt.where(
@@ -292,7 +358,7 @@ async def refresh_all(session: AsyncSession) -> dict:
     """Force a full refresh — broad feeds + every tracked symbol. For an
     optional warm-up cron; reads don't need it."""
     await _refresh_broad(session)
-    for sym in TRACKED_SYMBOLS:
-        await _refresh_symbol(session, sym)
+    for sym in TRACKED_SYMBOLS:  # one at a time: a warm-up is not inside a read, so no symbol should miss the budget
+        await _refresh_symbols(session, [sym])
     total = await session.scalar(select(func.count()).select_from(NewsItemORM))
     return {"refreshed": True, "news_items": int(total or 0)}

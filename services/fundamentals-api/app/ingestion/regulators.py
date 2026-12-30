@@ -14,6 +14,7 @@ Checked 2026-11-25 and not used: PIB and DoT answer 403 to non-browser clients (
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from typing import Final
@@ -63,21 +64,24 @@ async def _get_entries(url: str) -> list:
     async with httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=_TIMEOUT_SECONDS, follow_redirects=True) as client:
         response = await client.get(url)
         response.raise_for_status()
-    return list(feedparser.parse(response.text).entries)
+    return list((await asyncio.to_thread(feedparser.parse, response.text)).entries)
+
+
+async def _feed_items(source: str, url: str) -> list[dict]:
+    try:
+        entries = await asyncio.wait_for(_get_entries(url), news.FEED_DEADLINE_SECONDS)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("regulator feed %s failed: %s %s", source, type(exc).__name__, exc)
+        return []
+    out: list[dict] = []
+    for entry in entries:
+        item = news.entry_to_item(entry, source)
+        if item is not None and is_policy_item(source, item["title"]):
+            out.append({**item, "sentiment": "neutral", "sentiment_score": 0.0})
+    return out
 
 
 async def fetch_regulator_items() -> list[dict]:
     """Policy items from every regulator feed, shaped like news items. A failing feed is skipped, not fatal."""
-    out: list[dict] = []
-    for source, url in REGULATOR_FEEDS:
-        try:
-            entries = await _get_entries(url)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("regulator feed %s failed: %s", source, exc)
-            continue
-        for entry in entries:
-            item = news.entry_to_item(entry, source)
-            if item is None or not is_policy_item(source, item["title"]):
-                continue
-            out.append({**item, "sentiment": "neutral", "sentiment_score": 0.0})
-    return out
+    feeds = await asyncio.gather(*(_feed_items(source, url) for source, url in REGULATOR_FEEDS))
+    return [item for items in feeds for item in items]
