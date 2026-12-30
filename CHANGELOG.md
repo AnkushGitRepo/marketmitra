@@ -85,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Old market news and regulator notices still listed in a feed are no longer stored, deleted and stored again on every news refresh. (#943)
 - A six or nine month cash flow from an exchange filing is now read and marked as not a full year, instead of being skipped or labelled as a quarter. (#985)
 - The data service starts a little sooner when a new instance is needed, because its Python code is now compiled when the image is built rather than at every start. (#942)
+- Excluded sectors whose name contains a comma, such as Oil, Gas & Consumable Fuels, are no longer cut in two, and policies already saved that way now exclude them. (#989)
 - Newly filed fourth-quarter cash flow and balance sheets are kept as the year's figures, not a quarter's. (#988)
 - Figures read from a results filing now come from the period filed, so a year-to-date, prior-year or segment figure is no longer shown as the latest quarter. (#970)
 - A company's half-year balance sheet is no longer stored as a full year, so the screener's debt to equity is taken from the last year end; half-year rows already saved are not changed. (#976)
