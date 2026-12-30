@@ -20,6 +20,8 @@ import {
   type StockSipPage,
   type StockSipRow,
 } from '@/lib/screener/sipSchema';
+import { sipNoMatchMessage } from '@/lib/screener/sipEmptyState';
+import { isHosted } from '@/lib/deployment-mode';
 import type { ScreenerFacets } from '@/lib/dashboard/screenerSchema';
 import { BoardTabs } from './BoardTabs';
 import styles from './ScreenerSipView.module.css';
@@ -336,9 +338,11 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
         <div className={styles.empty}>
           <h2 className={styles.emptyTitle}>No Stock SIP records match right now</h2>
           <p className={styles.emptyBody}>
-            {applyQualityFloor
-              ? 'Try raising the max share price cap or turning off the quality floor. If you are running MarketMitra locally for the first time, run scripts/refresh_stock_sips.py to populate precomputed SIP metrics.'
-              : 'No stocks matched your current filters. Reset filters or populate stock_sip_metrics via scripts/refresh_stock_sips.py.'}
+            {sipNoMatchMessage({
+              hosted: isHosted(),
+              narrowed: Boolean(sector || tier || maxPrice || searchQuery),
+              qualityFloor: applyQualityFloor,
+            })}
           </p>
           <button type="button" className={styles.resetBtn} onClick={resetFilters}>
             Reset filters
