@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getSystemStatus, logEvent } = vi.hoisted(() => ({
+const { getSystemStatus, logEvent, hostedMark } = vi.hoisted(() => ({
   getSystemStatus: vi.fn(),
   logEvent: vi.fn(async () => undefined),
+  hostedMark: vi.fn<() => Promise<unknown>>(async () => null),
 }));
+vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ findOne: hostedMark }) }) }));
 
 vi.mock('@/lib/system/health', () => ({ getSystemStatus }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
@@ -120,5 +122,53 @@ describe('/api/cron/status-check', () => {
     const body = await res.json();
     expect(body.success).toBe(false);
     expect(body.data.overall).toBe('down');
+  });
+});
+
+describe('/api/cron/status-check run history (#921)', () => {
+  const run = () => {
+    vi.stubEnv('CRON_SECRET', 'top-secret');
+    return POST(new Request('http://localhost/api/cron/status-check', { method: 'POST', headers: { authorization: 'Bearer top-secret' } }));
+  };
+  const deployment = (mode: string, nodeEnv: string, vercelEnv: string | undefined) => {
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', mode);
+    vi.stubEnv('NODE_ENV', nodeEnv);
+    vi.stubEnv('VERCEL_ENV', vercelEnv);
+  };
+
+  it.each([
+    ['next dev', 'self', 'development', undefined],
+    ['a preview', 'hosted', 'production', 'preview'],
+    ['a local build in hosted mode', 'hosted', 'production', undefined],
+  ])('answers but logs nothing from %s', async (_name, mode, nodeEnv, vercelEnv) => {
+    deployment(mode, nodeEnv, vercelEnv);
+    expect((await run()).status).toBe(200);
+    expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it('logs from the Vercel production deployment', async () => {
+    deployment('hosted', 'production', 'production');
+    await run();
+    expect(logEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs from a self-hosted install with its own database', async () => {
+    deployment('self', 'production', undefined);
+    await run();
+    expect(logEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs nothing from a local install on the database the public site records in', async () => {
+    deployment('self', 'production', undefined);
+    hostedMark.mockResolvedValueOnce({ _id: 'x' });
+    await run();
+    expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing when that cannot be checked', async () => {
+    deployment('self', 'production', undefined);
+    hostedMark.mockRejectedValueOnce(new Error('mongo down'));
+    expect((await run()).status).toBe(200);
+    expect(logEvent).not.toHaveBeenCalled();
   });
 });

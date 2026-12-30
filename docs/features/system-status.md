@@ -241,7 +241,7 @@ sequenceDiagram
     R->>H: getSystemStatus()
     H->>S: snapshot for this half-hour slot (production only)
     H-->>R: components, overall
-    R->>E: logEvent source cron:status-check, level error, warn or info
+    R->>E: logEvent source cron:status-check, level error, warn or info (only where the history may be written)
     R-->>G: 200 with overall and components, even when overall is down
   end
   Note over G,R: curl exits 0 for any 2xx, so an outage reported in the body keeps the workflow green
@@ -331,7 +331,7 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Cron history** (`uptime.ts:236`). Three sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing) (`health.ts:146-150`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
 
-**Recording gate** (`sharedData.ts` `statusHistoryWriter`, `uptimeStore.ts`). `next dev` and Vercel previews never write. In hosted mode only the Vercel production deployment (`VERCEL_ENV=production`) writes, and it marks the day documents `writtenBy: 'hosted'`. A self-hosted install writes without any Vercel variable, unless the database holds a marked document: then it is the public site's database and the install writes nothing (#895). The mark expires with the 30-day TTL, and history written before #895 has none, so both start to protect from the first hosted probe after it.
+**Recording gate** (`sharedData.ts` `statusHistoryWriter`, `uptimeStore.ts`). `next dev` and Vercel previews never write. In hosted mode only the Vercel production deployment (`VERCEL_ENV=production`) writes, and it marks the day documents `writtenBy: 'hosted'`. A self-hosted install writes without any Vercel variable, unless the database holds a marked document: then it is the public site's database and the install writes nothing (#895). The mark expires with the 30-day TTL, and history written before #895 has none, so both start to protect from the first hosted probe after it. The probe's run event, which feeds the public cron history, is logged under the same rule (#921); elsewhere the route still answers with the check results.
 
 **Event levels.** The probe writes `error` when overall is `down`, `warn` when `degraded`, `info` otherwise (`status-check/route.ts:24-26`). The message lists the failing component ids. Skipped jobs write `warn`. Control changes write `warn`.
 
