@@ -108,3 +108,12 @@ describe('pivotFinancials with a period that is not 12 months', () => {
     expect(cols[2]).toMatch(/24 \(not 12m\)$/);
   });
 });
+
+describe('pivotFinancials with a quarter filed on the year end (#965)', () => {
+  const item = (period_type: string, value: string): LineItemOut => ({ label: 'Sales', period_end: '2026-03-31', period_type, value }) as LineItemOut;
+
+  it('shows the annual figure whichever row comes first', () => {
+    expect(pivotFinancials([item('quarterly', '250'), item('annual', '1000')]).rows[0].cells).toEqual(['1,000']);
+    expect(pivotFinancials([item('annual', '1000'), item('quarterly', '250')]).rows[0].cells).toEqual(['1,000']);
+  });
+});

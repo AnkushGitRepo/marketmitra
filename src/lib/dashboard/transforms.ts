@@ -39,7 +39,10 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
   const labelOrder: string[] = [];
   const byLabel = new Map<string, Map<string, string>>();
 
-  for (const item of items) {
+  // A filed quarter can end on the same date as a year (#965): annual rows are placed last, so theirs is the figure shown.
+  const annualLast = [...items].sort((a, b) => Number(a.period_type === 'annual') - Number(b.period_type === 'annual'));
+
+  for (const item of annualLast) {
     if (!byLabel.has(item.label)) {
       byLabel.set(item.label, new Map());
       labelOrder.push(item.label);

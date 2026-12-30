@@ -79,6 +79,16 @@ class FilingRef:
     xbrl_url: str | None
     pdf_url: str | None
     filed_at: date | None
+    # For cash flow and balance sheet, where it differs from the P&L's `period_type`.
+    cumulative_period_type: PeriodType | None = None
+
+    def period_type_of(self, statement_type: StatementType) -> PeriodType:
+        if statement_type is StatementType.PROFIT_AND_LOSS:
+            return self.period_type
+        cumulative = self.cumulative_period_type or self.period_type
+        if statement_type is StatementType.BALANCE_SHEET and cumulative is PeriodType.IRREGULAR:
+            return PeriodType.QUARTERLY  # a balance on a date has no length; an interim one is not a year end
+        return cumulative
 
 
 # --- date helpers -----------------------------------------------------------
@@ -127,14 +137,34 @@ def _period_end_from_text(text: str | None) -> date | None:
     return None
 
 
+# Matched in this order: what the figures cover, not merely which words appear (#965).
+_QUARTER = re.compile(r"quarter")
+_PART_YEAR = re.compile(r"half[\s-]*year|(?:six|nine)[\s-]+months")
+_FULL_YEAR = re.compile(r"\bannual\b|\byearly\b|\byear\s+ended\b")
+
+
 def _period_type_for(period_end: date, relating_to: str | None) -> PeriodType:
+    """What the filing's first (current) column covers, which is the P&L figure we read. A results table leads
+    with the quarter, so "quarter and year ended" is quarterly; a half year or nine months alone is irregular."""
     text = (relating_to or "").lower()
-    if "annual" in text or "year" in text:
-        return PeriodType.ANNUAL
-    if "quarter" in text or "half" in text:
+    if _QUARTER.search(text):
         return PeriodType.QUARTERLY
+    if _PART_YEAR.search(text):
+        return PeriodType.IRREGULAR
+    if _FULL_YEAR.search(text):
+        return PeriodType.ANNUAL
     # Fall back on the month: March-end filings are usually the annual one.
     return PeriodType.ANNUAL if period_end.month == 3 else PeriodType.QUARTERLY
+
+
+def _cumulative_period_type_for(period_end: date, relating_to: str | None) -> PeriodType:
+    """What the filing's cash flow and balance sheet cover: they run from the start of the financial year."""
+    text = (relating_to or "").lower()
+    if _PART_YEAR.search(text):
+        return PeriodType.IRREGULAR
+    if _FULL_YEAR.search(text):
+        return PeriodType.ANNUAL
+    return _period_type_for(period_end, relating_to)
 
 
 # --- pure parsers ---------------------------------------------------------
@@ -172,6 +202,7 @@ def parse_nse_financial_results(payload: object) -> list[FilingRef]:
                 exchange="NSE",
                 period_end=period_end,
                 period_type=_period_type_for(period_end, relating),
+                cumulative_period_type=_cumulative_period_type_for(period_end, relating),
                 is_consolidated=consolidated,
                 xbrl_url=xbrl_url,
                 pdf_url=pdf_url,
@@ -209,7 +240,8 @@ def parse_bse_annget_data(payload: object) -> list[FilingRef]:
         if not attachment or not str(attachment).lower().endswith((".pdf", ".xml")):
             continue
         subject = row.get("NEWSSUB") or row.get("HEADLINE") or row.get("News_submission")
-        period_end = _period_end_from_text(subject if isinstance(subject, str) else None)
+        subject = subject if isinstance(subject, str) else None
+        period_end = _period_end_from_text(subject)
         if period_end is None:
             continue
         url = _BSE_ATTACH_BASE + str(attachment).lstrip("/")
@@ -218,7 +250,8 @@ def parse_bse_annget_data(payload: object) -> list[FilingRef]:
             FilingRef(
                 exchange="BSE",
                 period_end=period_end,
-                period_type=_period_type_for(period_end, subject if isinstance(subject, str) else None),
+                period_type=_period_type_for(period_end, subject),
+                cumulative_period_type=_cumulative_period_type_for(period_end, subject),
                 is_consolidated="consolidated" in str(subject).lower(),
                 xbrl_url=url if is_xml else None,
                 pdf_url=None if is_xml else url,
@@ -350,7 +383,7 @@ async def extract_tier1_line_items(
             "label": it["label"],
             "value": it["value"],
             "period_end": filing.period_end,
-            "period_type": filing.period_type,
+            "period_type": filing.period_type_of(statement_type),
         }
         for it in raw_items
     ]
