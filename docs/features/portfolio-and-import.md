@@ -312,7 +312,7 @@ functions do not re-check them.
 | Day change, portfolio | `portfolioTotals().todayChange` | Sum of quantity times `dayChange` over priced holdings | `dayChange` null counts as 0 | n/a | n/a |
 | Day change, per holding | `getEnrichedHoldings` (`dashboard/enrichedHoldings.ts`) | ltp minus previous close | null if either is missing | n/a | n/a |
 | Day change %, per holding | `getEnrichedHoldings` | The upstream quote's `change_pct`, passed through, not recomputed | null | n/a | n/a |
-| Sector weight | `sectorWeights` | Priced value per sector divided by priced total, times 100. Sectors beyond 6 fold into "Other". No sector means "Other". Empty when the total is 0 | Excluded | n/a | Not included |
+| Sector weight | `sectorWeights` | Priced value per sector divided by priced total, times 100. A sector is counted once whichever name is stored (note below). Sectors beyond 6 fold into "Other". No sector means "Other". Empty when the total is 0 | Excluded | n/a | Not included |
 | Holding allocation (table) | `HoldingRow` | value divided by portfolio `totalValue`, times 100 | Shown as 0 | n/a | Not included |
 | Concentration | `concentration` | Top 3 priced values divided by priced total, times 100; largest holding as a share | Excluded | n/a | Not included |
 | Risk card severity | `buildRiskCards` | Top 3 share: high at 50 or more, medium at 35 or more. Top sector: high at 40, medium at 30. A holding above the risk profile's single-stock limit (ADR 0075) names it, and a "low" concentration becomes "medium" | No cards when nothing is priced | n/a | n/a |
@@ -326,6 +326,8 @@ functions do not re-check them.
 | Range fan | `volatilityFan` | Needs at least 8 points, all above 0. Sigma is the sample standard deviation of log returns. Band is last value times exp(minus or plus sigma times the square root of k), for k = 1 to max(2, round(0.3 times n)). No drift. A statistical range, not a forecast | No fan drawn | n/a | n/a |
 | Benchmark alignment | `alignToDates` | Nifty close on or before each date; null before its first close | null | n/a | n/a |
 | Allocation with metals | `AllocationCard` with `withSlice` | Adds a "Precious metals" slice at the estimated value, and the other slices are rescaled. The card says the value and return cover stocks only | Metals without a price are left out of the total | n/a | Cash slice only when `includeCash` is set (cash page) |
+
+**Sector names (#964).** A stored sector may be a Yahoo sector, an NSE sector or a Screener industry, so `canonicalSector` (`src/lib/funds/sectorNames.ts`) puts equivalent names under one before adding them up: Banks, Finance and Financial Services are one slice, as are IT - Software and Technology. The allocation card, risk card, what-if, advisor audit, gaps, fit and stress checks, the portfolio brief and the research report all use it; each holding still shows its own stored name. Wider roll-ups (Consumer Cyclical, Basic Materials, Industrials) are not applied, so such a sector and its industries stay apart.
 
 **Rebalance what-if** (`simulateWhatIf`, `lib/portfolio/rebalance.ts`):
 
