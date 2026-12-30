@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 
 const searchSymbols = vi.fn<(q: string) => Promise<SearchResultOut[]>>();
-vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ searchSymbols: (q: string) => searchSymbols(q) }));
+vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ searchSymbolsStrict: (q: string) => searchSymbols(q) }));
 
 const { matchHolding } = await import('./match');
+const { DataServiceUnavailableError } = await import('@/lib/dashboard/dataServiceError');
 
 beforeEach(() => {
   searchSymbols.mockReset();
@@ -97,5 +98,29 @@ describe('matchHolding', () => {
     ]);
     const result = await matchHolding({ rawSymbol: 'itc', rawName: 'ITC Hotels', quantity: 1, avgPrice: 1 });
     expect(result).toMatchObject({ matchStatus: 'matched', matchedSymbol: 'ITC' });
+  });
+
+  const down = () => Promise.reject(new DataServiceUnavailableError('/search'));
+  const unavailable = { matchStatus: 'unavailable', matchedSymbol: null, matchedName: null, candidates: [] };
+
+  it('is unavailable, not unmatched, when the search cannot be asked', async () => {
+    searchSymbols.mockImplementation(down);
+    expect(await matchHolding({ rawSymbol: 'TCS', rawName: null, quantity: 1, avgPrice: 1 })).toEqual(unavailable);
+  });
+
+  it('does not guess from the answers it did get when another lookup failed', async () => {
+    searchSymbols.mockImplementation((q) => (q === 'Infosys Limited' ? down() : Promise.resolve([{ type: 'company', symbol: 'INFY', name: 'Infosys Limited' }])));
+    expect(await matchHolding({ rawSymbol: null, rawName: 'Infosys Limited', quantity: 1, avgPrice: 1 })).toEqual(unavailable);
+  });
+
+  it('still matches an exact ticker when another lookup failed', async () => {
+    searchSymbols.mockImplementation((q) => (q === 'TCS' ? Promise.resolve([{ type: 'company', symbol: 'TCS', name: 'Tata Consultancy Services' }]) : down()));
+    const result = await matchHolding({ rawSymbol: 'TCS', rawName: 'Tata Consultancy', quantity: 1, avgPrice: 1 });
+    expect(result).toMatchObject({ matchStatus: 'matched', matchedSymbol: 'TCS' });
+  });
+
+  it('does not swallow other errors', async () => {
+    searchSymbols.mockRejectedValue(new TypeError('bug'));
+    await expect(matchHolding({ rawSymbol: 'TCS', rawName: null, quantity: 1, avgPrice: 1 })).rejects.toThrow('bug');
   });
 });

@@ -291,7 +291,3 @@ export async function searchSymbolsStrict(query: string): Promise<SearchResultOu
   }
   throw new DataServiceUnavailableError(path);
 }
-
-export async function searchSymbols(query: string): Promise<SearchResultOut[]> {
-  return searchSymbolsStrict(query).catch(() => []);
-}

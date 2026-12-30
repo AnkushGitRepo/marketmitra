@@ -184,6 +184,11 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
 
               {!row.resolvedSymbol && (
                 <div className={styles.resolve}>
+                  {change.matchStatus === 'unavailable' && (
+                    <p className={styles.formError} role="status">
+                      Could not check this stock because search is unavailable. Search for it below, or import the file again later.
+                    </p>
+                  )}
                   {change.candidates.length > 0 && !row.searching && (
                     <div className={styles.candidatePills}>
                       {change.candidates.map((candidate) => (
