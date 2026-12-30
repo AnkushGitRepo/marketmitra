@@ -105,4 +105,50 @@ describe('buildProposedChanges', () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ action: 'update', after: { quantity: 4, avgPrice: 175 } });
   });
+
+  it('looks up only a few rows at a time, keeping their order (#916)', async () => {
+    listHoldings.mockResolvedValue([]);
+    let running = 0;
+    let peak = 0;
+    matchHolding.mockImplementation(async (e) => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running -= 1;
+      return { matchStatus: 'matched', matchedSymbol: e.rawSymbol, matchedName: e.rawSymbol, candidates: [] };
+    });
+    const rows = Array.from({ length: 23 }, (_, i) => extracted({ rawSymbol: `S${i}` }));
+
+    const changes = await buildProposedChanges('u1', rows);
+
+    expect(peak).toBe(3);
+    expect(changes.map((c) => c.matchedSymbol)).toEqual(rows.map((r) => r.rawSymbol));
+  });
+
+  it('stops looking up once the time budget is spent, so an outage cannot outlast the request', async () => {
+    listHoldings.mockResolvedValue([]);
+    let now = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    matchHolding.mockImplementation(async () => {
+      now += 15_000;
+      return { matchStatus: 'unavailable', matchedSymbol: null, matchedName: null, candidates: [] };
+    });
+    const rows = Array.from({ length: 50 }, (_, i) => extracted({ rawSymbol: `S${i}` }));
+
+    const changes = await buildProposedChanges('u1', rows);
+    clock.mockRestore();
+
+    expect(matchHolding.mock.calls.length).toBeLessThan(6);
+    expect(changes).toHaveLength(50);
+    expect(changes.every((c) => c.matchStatus === 'unavailable')).toBe(true);
+  });
+
+  it('counts time already spent reading the file against the lookup budget (#916)', async () => {
+    listHoldings.mockResolvedValue([]);
+
+    const changes = await buildProposedChanges('u1', [extracted({ rawSymbol: 'S1' })], Date.now() - 36_000);
+
+    expect(matchHolding).not.toHaveBeenCalled();
+    expect(changes[0].matchStatus).toBe('unavailable');
+  });
 });

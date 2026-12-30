@@ -602,7 +602,7 @@ The tax view says it is an estimate and not tax advice.
 | Import: a row the user picked by hand for a stock already held | The preview loads the holdings and shows **Update** with the current figures. Until they load it shows no tag and the add is not allowed, so nothing is replaced unseen (#771) | `resolve.ts` (`resolveChange`), `ImportPreviewCard.tsx` |
 | Import: a long PDF or DOCX | Silently cut at 20,000 characters, so later holdings are lost | `extractUnstructured.ts` |
 | Import: fundamentals-api search fails | The row is `unavailable`, not `unmatched`, unless an exact ticker was found by a lookup that did answer. The card says the stock could not be checked; the user searches for it or imports again. The extract request does not fail for this reason (#907) | `match.ts`, `ImportPreviewCard.tsx` |
-| Import: many rows | One lookup per row and fragment, all started at once, with no concurrency cap | `diff.ts`, `match.ts` |
+| Import: many rows | Three rows are looked up at a time, each with up to four searches. No new row is looked up after 30 s; the rest show as `unavailable` (#916) | `diff.ts`, `match.ts` |
 | What-if: unpriced holding | Not in the what-if. Trimming it reports "you do not hold this" | `simulateWhatIf` |
 | What-if: trim of a symbol added earlier in the same run | Uses 0 shares and reports it | `simulateWhatIf` |
 | Rate limiter store fails | Requests pass unlimited; one warning is logged per process | `rateLimit.ts` |
