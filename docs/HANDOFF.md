@@ -17,8 +17,8 @@
 
 | What | State |
 |---|---|
-| `main` | `42ad2a7` (#928). Open from side findings: `#884` (only the old records are left), `#890`, `#896`, `#903`, `#905`, `#906`, `#911`, `#913`, `#915`, `#916`, `#921`–`#923`. No open pull requests of ours |
-| Production app | `4d8e7e8` (v0.7.0), deployed 2026-12-29 with data service `00018-8d5` (rollback `00017-cds`). Awaiting deploy (app only): `#917`–`#920`, `#924`–`#928` |
+| `main` | `312c3f5` (#938). Open from side findings: `#884` (only the old records are left), `#890`, `#903`, `#905`, `#906`, `#911`, `#913`, `#915`, `#916`, `#921`, `#929`–`#934`, `#936`. No open pull requests of ours |
+| Production app | `4d8e7e8` (v0.7.0), deployed 2026-12-29 with data service `00018-8d5` (rollback `00017-cds`). Awaiting deploy: `#917`–`#920`, `#924`–`#928`, `#935`, `#937`, `#938` (`#935` needs the data service too) |
 | Data service | Cloud Run `marketmitra-fundamentals-00018-8d5`, deployed 2026-12-29 (rollback `00017-cds`). The fund refresh script runs from `main`: watch its next daily run |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
