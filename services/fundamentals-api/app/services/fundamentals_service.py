@@ -486,6 +486,35 @@ def price_period_cutoff(period: str, today: date) -> date:
     return today - _PRICE_PERIOD_LOOKBACK.get(period, _PRICE_PERIOD_LOOKBACK["1y"])
 
 
+async def _upsert_price_points(session: AsyncSession, company: CompanyORM, points: list[dict]) -> None:
+    """Writes a whole history in one statement. One per bar was ~1,240 round trips per symbol, which took
+    requests past the app's 15 s limit (#944). Five years is far below asyncpg's 32,767-parameter limit."""
+    # Postgres rejects a statement that touches a row twice, so the last bar of a repeated day wins.
+    by_day = {point["trade_date"]: point for point in points}
+    if not by_day:
+        return
+    exchange = "NSE" if company.nse_symbol else "BSE"
+    # Date order, so two requests writing the same company take row locks in the same order.
+    rows = [
+        {
+            "company_id": company.id,
+            "exchange": exchange,
+            **by_day[day],
+            "source_tier": SourceTier.TIER2_YFINANCE.value,
+        }
+        for day in sorted(by_day)
+    ]
+    stmt = insert(PriceHistoryPointORM).values(rows)
+    # The whole bar: Yahoo re-adjusts past prices after splits and dividends.
+    replaced = ("open", "high", "low", "close", "volume", "source_tier")
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["company_id", "exchange", "trade_date"],
+            set_={**{column: stmt.excluded[column] for column in replaced}, "fetched_at": func.now()},
+        )
+    )
+
+
 async def get_price_history(
     session: AsyncSession, company: CompanyORM, period: str = "1y"
 ) -> list[PriceHistoryPointORM]:
@@ -501,32 +530,7 @@ async def get_price_history(
         points = await tier2_yfinance.get_price_history(
             company.nse_symbol, company.bse_code, _PRICE_INGEST_PERIOD
         )
-        exchange = "NSE" if company.nse_symbol else "BSE"
-        for point in points:
-            stmt = (
-                insert(PriceHistoryPointORM)
-                .values(
-                    company_id=company.id,
-                    exchange=exchange,
-                    trade_date=point["trade_date"],
-                    open=point["open"],
-                    high=point["high"],
-                    low=point["low"],
-                    close=point["close"],
-                    volume=point["volume"],
-                    source_tier=SourceTier.TIER2_YFINANCE.value,
-                )
-                .on_conflict_do_update(
-                    index_elements=["company_id", "exchange", "trade_date"],
-                    # The whole bar: Yahoo re-adjusts past prices after splits and dividends.
-                    set_={
-                        **{key: point[key] for key in ("open", "high", "low", "close", "volume")},
-                        "source_tier": SourceTier.TIER2_YFINANCE.value,
-                        "fetched_at": func.now(),
-                    },
-                )
-            )
-            await session.execute(stmt)
+        await _upsert_price_points(session, company, points)
         await session.commit()
 
     cutoff = price_period_cutoff(period, datetime.now(UTC).date())
