@@ -149,6 +149,12 @@ def _is_stale(fetched_at: datetime | None, ttl_hours: int) -> bool:
     return datetime.now(UTC) - fetched_at > timedelta(hours=ttl_hours)
 
 
+def _reread(stmt: Select) -> Select:
+    """For the read that follows a write. The staleness check has already loaded these rows into the session, and
+    without this the session hands back its own copies with the values from before the upsert (#950)."""
+    return stmt.execution_options(populate_existing=True)
+
+
 async def _latest_snapshot(session: AsyncSession, model: type, company_id: int, *order_by):
     """Ratios and peer comparisons are re-scraped daily, keyed into their
     upsert conflict target by (..., as_of) — so every calendar day this ran
@@ -298,7 +304,7 @@ async def get_shareholding(session: AsyncSession, company: CompanyORM) -> list[S
         .where(ShareholdingEntryORM.company_id == company.id)
         .order_by(ShareholdingEntryORM.quarter_end.desc())
     )
-    return list((await session.execute(stmt)).scalars())
+    return list((await session.execute(_reread(stmt))).scalars())
 
 
 async def _nse_shareholding_as_field_dict(nse_symbol: str) -> dict:
@@ -393,7 +399,7 @@ async def _read_statement(
         )
         .order_by(FinancialLineItemORM.period_end.desc())
     )
-    return list((await session.execute(stmt)).scalars())
+    return list((await session.execute(_reread(stmt))).scalars())
 
 
 async def _get_financial_statement_base(
@@ -450,16 +456,7 @@ async def _get_financial_statement_base(
             session, company, statement_type, scraped, SourceTier.TIER3_SCREENER
         )
     await session.commit()
-
-    stmt = (
-        select(FinancialLineItemORM)
-        .where(
-            FinancialLineItemORM.company_id == company.id,
-            FinancialLineItemORM.statement_type == statement_type.value,
-        )
-        .order_by(FinancialLineItemORM.period_end.desc())
-    )
-    return list((await session.execute(stmt)).scalars())
+    return await _read_statement(session, company, statement_type)
 
 
 _PRICE_PERIOD_LOOKBACK: dict[str, timedelta] = {
@@ -542,7 +539,7 @@ async def get_price_history(
         )
         .order_by(PriceHistoryPointORM.trade_date.desc())
     )
-    return list((await session.execute(stmt)).scalars())
+    return list((await session.execute(_reread(stmt))).scalars())
 
 
 async def get_about(session: AsyncSession, company: CompanyORM) -> str | None:
@@ -669,7 +666,7 @@ async def _announcements_for(
         )
         .limit(limit)
     )
-    return list((await session.execute(stmt)).scalars())
+    return list((await session.execute(_reread(stmt))).scalars())
 
 
 async def get_announcements(
