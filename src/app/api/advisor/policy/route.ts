@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { advisorGate } from '@/lib/advisor/guard';
 import { getPolicy, savePolicy } from '@/lib/advisor/policy/store';
 import { policySchema } from '@/lib/advisor/policy/schema';
+import { sectorWarnings } from '@/lib/funds/sectorNames';
 import { exportPolicy } from '@/lib/advisor/policy/io';
 import { PolicyUnreadableError, policyReadFailure } from '@/lib/advisor/policy/readError';
 
@@ -60,5 +61,5 @@ export async function PUT(request: Request) {
     if (!replacing) return policyReadFailure(error);
   }
   await savePolicy(gate.userId, parsed.data);
-  return NextResponse.json({ success: true, data: { policy: parsed.data } });
+  return NextResponse.json({ success: true, data: { policy: parsed.data, warnings: sectorWarnings(parsed.data.excludedSectors) } });
 }

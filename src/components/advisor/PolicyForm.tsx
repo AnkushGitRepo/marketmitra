@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { importPolicy } from '@/lib/advisor/policy/io';
 import { PROFILES, PROFILE_IDS, policyFromProfile } from '@/lib/advisor/diagnostics/profiles';
 import { REBALANCE_CADENCES, type InvestmentPolicy } from '@/lib/advisor/policy/schema';
-import { parseSectorList } from '@/lib/funds/sectorNames';
+import { parseSectorList, sectorWarnings } from '@/lib/funds/sectorNames';
 import styles from './advisor.module.css';
 
 interface Props {
@@ -31,6 +31,8 @@ export function PolicyForm({ initial, hasSaved, replaceUnreadable = false }: Pro
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+
+  const unknownSectors = sectorWarnings(parseSectorList(sectors));
 
   const set = <K extends keyof InvestmentPolicy>(key: K, value: InvestmentPolicy[K]) => {
     setSaved(false);
@@ -228,7 +230,20 @@ export function PolicyForm({ initial, hasSaved, replaceUnreadable = false }: Pro
           <label className={styles.fieldLabel} htmlFor="xs">
             Excluded sectors (comma-separated)
           </label>
-          <input id="xs" className={styles.input} value={sectors} onChange={(e) => { setSaved(false); setSectors(e.target.value); }} />
+          <input
+            id="xs"
+            className={styles.input}
+            aria-describedby="xs-warnings"
+            value={sectors}
+            onChange={(e) => { setSaved(false); setSectors(e.target.value); }}
+          />
+          <div id="xs-warnings" role="status">
+            {unknownSectors.map((w) => (
+              <p key={w} className={styles.fieldWarning}>
+                Warning: {w}
+              </p>
+            ))}
+          </div>
         </div>
         <div className={styles.field}>
           <label className={styles.fieldLabel} htmlFor="xt">

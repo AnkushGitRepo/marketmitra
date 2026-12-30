@@ -142,6 +142,46 @@ export function parseSectorList(text: string): string[] {
   });
 }
 
+// Sectors and industries holdings can be stored under that have no other name in the lists above.
+const PLAIN_NAMES = [
+  'Communication Services',
+  'Telecommunication',
+  'Telecom - Services',
+  'Telecom - Equipment & Accessories',
+  'Media, Entertainment & Publication',
+  'Media',
+  'Entertainment',
+  'Printing & Publication',
+  'Services',
+  'Commercial Services & Supplies',
+  'Engineering Services',
+  'Transport Services',
+  'Transport Infrastructure',
+  'Diversified',
+] as const;
+
+const KNOWN_NAMES: ReadonlySet<string> = new Set(
+  [
+    ...[OTHER_NAMES, SAME_SECTOR].flatMap((lists) => Object.entries(lists).flatMap(([name, names]) => [name, ...names])),
+    ...SYNONYMS.flat(),
+    ...COMMA_NAMES,
+    ...PLAIN_NAMES,
+  ].map(key)
+);
+
+/** The entries that match no sector name the app knows, so excluding them may exclude nothing (#987). */
+export function unrecognisedSectors(excluded: readonly string[]): string[] {
+  const halves = new Set(splitNames(excluded).flatMap((f) => Array.from({ length: f.length }, (_, i) => f.start + i)));
+  return excluded.filter((sector, i) => !halves.has(i) && !KNOWN_NAMES.has(key(sector)));
+}
+
+/** What to tell the user about each unrecognised name. */
+export function sectorWarnings(excluded: readonly string[]): string[] {
+  return unrecognisedSectors(excluded).map(
+    (name) => `“${name}” is not a sector name the app recognises, so it may exclude nothing. Check the spelling, for example Financial Services, Healthcare or Banks.`
+  );
+}
+
 /**
  * Whether a stored sector falls under one of the sectors the user excluded: the same name, a synonym of it, or a name
  * filed inside it. It works downwards only, so excluding Banks does not exclude Insurance or all Financial Services.
