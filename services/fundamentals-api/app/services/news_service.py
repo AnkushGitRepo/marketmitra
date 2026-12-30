@@ -122,18 +122,37 @@ async def _upsert_item(session: AsyncSession, row: dict) -> int:
             return item_id
 
 
+async def _already_linked(session: AsyncSession, urls: list[str]) -> dict[str, set[str]]:
+    """url -> linked symbols, for the urls that are stored."""
+    rows = await session.execute(
+        select(NewsItemORM.url, NewsItemSymbolORM.symbol)
+        .outerjoin(NewsItemSymbolORM)
+        .where(NewsItemORM.url.in_(urls))
+    )
+    linked: dict[str, set[str]] = {}
+    for url, symbol in rows.all():
+        linked.setdefault(url, set()).update([symbol] if symbol else [])
+    return linked
+
+
 async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -> None:
     """Upsert items (dedup on url) and attach `symbols` to each. Broad items
     pass their own matched symbols; per-symbol fetches pass [that symbol].
-    Each item is its own transaction, so only one row is ever locked and a
+    Items already stored with their symbols are not written again (most of a
+    refresh, and each cost several round trips, #942). Each other item is its
+    own transaction, so only one row is ever locked and a
     concurrent prune cannot deadlock with it. All of them run on one held
     connection: under NullPool a commit would otherwise close it, and every
     item would connect again."""
     await session.commit()  # give back the caller's connection while we hold our own
     async with session.bind.connect() as connection, AsyncSession(bind=connection) as writer:
+        linked = await _already_linked(writer, [item["url"] for item in items])
+        await writer.commit()
         for item in items:
             row = {k: v for k, v in item.items() if not k.startswith("_")}
             tags = item.get("_symbols", symbols)
+            if item["url"] in linked and set(tags) <= linked[item["url"]]:
+                continue
             item_id = await _upsert_item(writer, row)
             for sym in tags:
                 await writer.execute(
