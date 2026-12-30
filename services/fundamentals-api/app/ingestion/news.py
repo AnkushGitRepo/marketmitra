@@ -211,9 +211,13 @@ async def fetch_broad_items() -> list[dict]:
 
 
 async def fetch_symbol_items(company_name: str) -> list[dict]:
-    """Google-News-RSS items for one company name."""
+    """Google-News-RSS items for one company name. Any failure gives an empty list, except a timeout: it raises
+    TimeoutError, so the caller can tell "try again" from "nothing there"."""
     try:
         entries = await _entries(google_news_rss_url(company_name))
+    except (TimeoutError, httpx.TimeoutException) as exc:
+        logger.warning("google news feed for %r timed out: %s", company_name, type(exc).__name__)
+        raise TimeoutError(f"google news feed for {company_name!r} timed out") from exc
     except Exception as exc:  # noqa: BLE001
         logger.warning("google news feed for %r failed: %s %s", company_name, type(exc).__name__, exc)
         return []

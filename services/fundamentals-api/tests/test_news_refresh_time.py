@@ -223,3 +223,43 @@ async def test_storing_stops_when_the_refresh_budget_is_spent(monkeypatch):
     await svc._refresh_symbols(_ReadSession({"A": "A Limited", "B": "B Limited"}), ["A", "B"])
     assert stored == ["A"]
     assert set(svc._attempts) == {"sym:A"}
+
+
+def _attempted(*symbols: str) -> None:
+    svc._attempts.update({f"sym:{s}": svc.datetime.now(svc.UTC) for s in symbols})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["hangs past the deadline", "httpx read timeout"])
+async def test_a_company_feed_that_times_out_is_left_for_the_next_read(monkeypatch, failure):
+    release = threading.Event()
+
+    def parse(_url):
+        if failure == "httpx read timeout":
+            raise httpx.ReadTimeout("slow")
+        release.wait(2)
+        return []
+
+    monkeypatch.setattr(news, "_parse", parse)
+    monkeypatch.setattr(news, "FEED_DEADLINE_SECONDS", 0.1)
+    _attempted("SLOW")
+    try:
+        await svc._refresh_symbols(_ReadSession({"SLOW": "Slow Limited"}), ["SLOW"])
+    finally:
+        release.set()
+    assert svc._attempts == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [200, 429])
+async def test_a_company_feed_that_answers_with_nothing_is_still_remembered(monkeypatch, status):
+    """Asking again on every read would not help, and after a 429 would make it worse."""
+
+    def parse(url):
+        httpx.Response(status, request=httpx.Request("GET", url)).raise_for_status()
+        return []
+
+    monkeypatch.setattr(news, "_parse", parse)
+    _attempted("QUIET")
+    await svc._refresh_symbols(_ReadSession({"QUIET": "Quiet Limited"}), ["QUIET"])
+    assert set(svc._attempts) == {"sym:QUIET"}

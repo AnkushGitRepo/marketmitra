@@ -217,12 +217,15 @@ async def _refresh_broad(session: AsyncSession) -> None:
 
 
 async def _fetch_within_budget(names: dict[str, str]) -> dict[str, list[dict]]:
-    """symbol -> Google News items, for the fetches that finished inside the budget."""
+    """symbol -> Google News items, for the fetches that answered inside their deadline and the budget."""
     slots = asyncio.Semaphore(SYMBOL_FETCH_CONCURRENCY)
 
-    async def fetch(name: str) -> list[dict]:
+    async def fetch(name: str) -> list[dict] | None:
         async with slots:
-            return await ingest.fetch_symbol_items(name)
+            try:
+                return await ingest.fetch_symbol_items(name)
+            except TimeoutError:
+                return None
 
     tasks = {symbol: asyncio.create_task(fetch(name)) for symbol, name in names.items()}
     if not tasks:
@@ -230,7 +233,8 @@ async def _fetch_within_budget(names: dict[str, str]) -> dict[str, list[dict]]:
     _, pending = await asyncio.wait(tasks.values(), timeout=SYMBOL_FETCH_BUDGET_SECONDS)
     for task in pending:
         task.cancel()
-    return {symbol: task.result() for symbol, task in tasks.items() if task not in pending}
+    done = {symbol: task.result() for symbol, task in tasks.items() if task not in pending}
+    return {symbol: items for symbol, items in done.items() if items is not None}
 
 
 async def _refresh_symbols(session: AsyncSession, symbols: list[str]) -> None:
