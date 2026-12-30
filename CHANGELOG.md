@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Companies that publish only standalone results (several small finance and private banks among them) now show their ratios, sector, industry, financial statements and pros and cons, taken from their standalone figures. (#940)
+- News pages no longer come up empty because the headlines took too long to refresh: the feeds are read together, each with a time limit, a long list of holdings is refreshed within a budget (any company left over is picked up on the next visit), and Load more no longer triggers a refresh. (#942)
 - Peer comparison on a stock page no longer drops some companies (sometimes including the company itself), and is no longer empty for companies that publish only standalone results, such as Bandhan Bank. (#934)
 - Loading news for your holdings no longer fails when old headlines are being cleared at the same moment, and a database connection that stalls is retried instead of holding the page for a minute and then failing. (#896)
 - The Mitra Advisor no longer judges banks and NBFCs on a return on capital that leaves out deposits: the screen shows the check as skipped, and the journal says which kill rules it did not check. (#922)
