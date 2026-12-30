@@ -45,7 +45,7 @@ Goals (as implemented):
 Non-goals (as implemented today):
 
 - No investment advice. The X-Ray findings are described as "descriptive, never advice: no buy/avoid verdicts" (`xray.ts:3`).
-- No stock-level look-through. Fund holdings are not loaded (`XRAY_SCOPE_NOTE`, `xray.ts:21`).
+- No stock-level look-through. Fund holdings are not loaded (`XRAY_SCOPE_NOTE`, `xray.ts:22`).
 - No transactions, no SIP execution, no per-user fund data. The API has no per-user rows.
 - No intraday NAVs. NAV is once a day (AMFI's file).
 - Not a live price feed. The newest NAV can be a day old or more.
@@ -216,7 +216,9 @@ Windows: 1M, 3M, 6M, 1Y, 3Y, 5Y and 10Y (`RETURN_PERIODS_MONTHS`, `:21-24`).
 
 **Peers.** `get_peers` (`mf_query.py:223-245`). The same family of sub-categories, the same plan and option. Each sub-category is read up to 200 funds, best 3-year return first, and then narrowed to the same peer group. The list is sorted by 3-year return (nulls last) and capped at 8 by default. A fund with no sub-category has no peers.
 
-**Medians for the X-Ray.** The peers list is the top eight of the group by 3-year return (`get_peers`), so the figure is the median of the best-performing peers, and the finding text says so (#689; a group median is #690). At least three peers with a figure are needed, otherwise the median is null (`MIN_PEERS_FOR_MEDIAN`, `xray.ts:13`, `:90-92`). "Dearer" or "more volatile" means more than 1.2× the median (`WORSE_THAN_MEDIAN_RATIO`, `:15`). "Clearly cheaper" means below 0.9× (`CLEARLY_CHEAPER_RATIO`, `:17`). A sector is flagged heavy at 30% of priced holdings (`SECTOR_WATCH_PCT`, `:11`, `:171`).
+**Medians for the X-Ray.** The peers list is the top eight of the group by 3-year return (`get_peers`), so the figure is the median of the best-performing peers, and the finding text says so (#689; a group median is #690). At least three peers with a figure are needed, otherwise the median is null (`MIN_PEERS_FOR_MEDIAN`, `xray.ts:14`, `:92-96`). "Dearer" or "more volatile" means more than 1.2× the median (`WORSE_THAN_MEDIAN_RATIO`, `:16`). "Clearly cheaper" means below 0.9× (`CLEARLY_CHEAPER_RATIO`, `:18`). A sector is flagged heavy at 30% of priced holdings (`SECTOR_WATCH_PCT`, `:12`, `:173`).
+
+**Sector matching.** A holding's stored sector may be a Yahoo sector, an NSE sector or an NSE broad industry ("Banks", "IT - Software"), so each theme sector also matches the names listed for it in `lib/funds/sectorNames.ts` (#954). The finding names only the theme's sectors.
 
 **Expense ratio.** Taken from the factsheet. It comes from the community TER tracker (`mf_ingest.ingest_ter`). Matching is by normalised base name. A name shared by two fund houses is ambiguous and nothing is filled. An ETF with no direct figure uses the regular column (`mf_ter.py`, `match_ter`). Stale TER values from this source are cleared when a scheme no longer matches. A file that matches no scheme, or fills 30% fewer schemes than currently hold a ratio from this source (once at least 100 do), is refused and nothing is written (`MAX_TER_DROP_SHARE`, #691).
 
@@ -226,7 +228,7 @@ Windows: 1M, 3M, 6M, 1Y, 3Y, 5Y and 10Y (`RETURN_PERIODS_MONTHS`, `:21-24`).
 - API: every metric is `null` for "not enough history" or "not disclosed" (`types.ts` header).
 - Formatting: `formatPercent` and the other formatters return the dash `—` for null (`format.ts:3`, `:13`).
 - Metrics strip: `metrics.ts` header says a figure we do not have "is left out, never shown as a dash". The strip omits tiles, so the two rules coexist (a formatter dash inside a tile that is present, and no tile for a missing headline figure). This is a stated rule, not a guard in code.
-- X-Ray: a missing figure is named in the text, for example "Expense ratio and worst fall are not stored for this fund yet." (`xray.ts:187`).
+- X-Ray: a missing figure is named in the text, for example "Expense ratio and worst fall are not stored for this fund yet." (`xray.ts:189`).
 
 **Export.** `fundsToCsv` (`csv.ts`). Blank for null. Raw numbers, no % sign. Text is passed through `csvCell`, which is the screener's formula-injection guard (`csv.ts` imports `csvCell` from `lib/screener/csv`).
 
@@ -285,7 +287,7 @@ Index notes (from the model):
 | AMFI `NAVAll.txt` (`mf_amfi.py:26`) | One GET to `https://portal.amfiindia.com/spages/NAVAll.txt`. A descriptive User-Agent (`mf_amfi.py:27`). No cookie, no browser headers. Timeout 60 s, at most 20 MB, redirects not followed (`capped_fetch.py`). | GitHub Actions job (`refresh_funds.py`). | none |
 | mfapi.in (`mf_mfapi.py:16`) | One GET per scheme with no user data: `https://api.mfapi.in/mf/{scheme_code}`, timeout 30 s, at most 5 MB, redirects not followed. Paced at 0.4 s per scheme (`refresh_funds.py:53`). | GitHub Actions job, `backfill` and `seed` only. | none |
 | TER tracker (`mf_ter.py:28-30`) | GET of `data.csv` (at most 5 MB, redirects not followed) from the community GitHub repo, and GET of the commits API for its date. Only an Accept header on the commits call (`mf_ter.py:159`); no token. | GitHub Actions job, daily. | none |
-| AI provider (user's own key) | When the user presses "Write this up": the fund's name (from AMFI), the findings text, and the user's holdings in summary. The findings are built in `xray.ts` and wrapped as untrusted text in `fundXrayPrompt.ts:11-15`. The findings state the share of priced holdings in the fund's sectors and name up to four of the user's holdings (`overlapItem`, `xray.ts:143-182`; `MAX_HOLDINGS_NAMED = 4`, `xray.ts:18`). | `api/insights/fund-xray` route, using the user's stored key. | **Yes**: the user's holding symbols and sector weights go to their AI provider. This is not "no user data". It only happens on the user's request, and the page says so ("Write this up"). |
+| AI provider (user's own key) | When the user presses "Write this up": the fund's name (from AMFI), the findings text, and the user's holdings in summary. The findings are built in `xray.ts` and wrapped as untrusted text in `fundXrayPrompt.ts:11-15`. The findings state the share of priced holdings in the fund's sectors and name up to four of the user's holdings (`overlapItem`, `xray.ts:145-183`; `MAX_HOLDINGS_NAMED = 4`, `xray.ts:19`). | `api/insights/fund-xray` route, using the user's stored key. | **Yes**: the user's holding symbols and sector weights go to their AI provider. This is not "no user data". It only happens on the user's request, and the page says so ("Write this up"). |
 | Browser | Requests to the app's own `/api/funds/*` and `/api/insights/fund-xray`. No third-party script was found in the fund components. | client | the user's own query text (search) and, on X-Ray, a scheme code |
 
 **Internal channels.** Next to fundamentals-api over HTTP (`FUNDAMENTALS_API_URL`). `getJson` in `src/lib/dashboard/fundamentalsApi.ts:127-135` sends no auth header. It returns `null` on any non-2xx answer or a network error. The read routes are therefore unauthenticated at the service (open question in section 12).

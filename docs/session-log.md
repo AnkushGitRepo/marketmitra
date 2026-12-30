@@ -76,3 +76,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00021-jkd`, rollback `00020-wgg`) and then the app (`8e357d8`, v0.7.0, no version bump).
 **Verified:** deploy smoke checks; price, statement, ratio and news requests on the data service; error log of the new revision (see the report).
 **Not verified:** signed-in pages; price history refill time under the app's 14 parallel requests; irregular periods on a stock page.
+
+## 2026-12-30 — Stale refresh values, lender figures and multi-year growth
+
+**What changed:** Merged `#961` (`#950`), `#962` (`#953`) and `#963` (`#955`). Filed `#959` and `#960`.
+**Verified:** tests first; a reviewer found no blocking problems; CI.
+**Not verified:** none of the three is deployed; no browser check of the growth figures.

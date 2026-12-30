@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The fund X-Ray's sector overlap now counts holdings stored under an industry name, such as Banks, Finance or IT - Software, which were left out before. (#954)
 - A stock page request that refreshed stored data now answers with the new figures instead of the ones it had before the refresh, which affected the newest price bar, shareholding and financial statements. (#950)
 - Banks, NBFCs and other lenders listed under a sector such as "Banks" or "Finance" no longer show EV/EBITDA, net debt or the related debt and cash figures, including figures already stored for them. (#953)
 - Multi-year and year-on-year growth on the stock page and in research reports is no longer worked out across a missing or irregular year or a changed year end, which could overstate it. (#955)

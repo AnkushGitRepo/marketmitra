@@ -5,6 +5,7 @@
 
 import type { Tone } from '@/lib/ai/briefSpecs';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
+import { storedSectorNames } from './sectorNames';
 import type { FundDetail, FundSummary } from './types';
 
 /** The sector weight at which the portfolio risk card also starts to call a sector heavy. */
@@ -25,7 +26,7 @@ function kindOf(label: string): string {
   return label.replace(/\s+funds?$/i, '') || label;
 }
 
-/** Sector names as holdings carry them (company profile sectors) for each fund theme that points at sectors. */
+/** The sectors each fund theme points at, as the findings name them; `sectorNames.ts` lists the other names holdings carry. */
 const THEME_SECTORS: Readonly<Record<string, readonly string[]>> = {
   'Financial services': ['Financial Services'],
   Healthcare: ['Healthcare'],
@@ -57,10 +58,11 @@ const valueOf = (h: HoldingLike): number | null => (h.ltp === null ? null : h.qu
 
 /**
  * Weight of the named sectors in the priced portfolio, or null when nothing is priced (no weight can be stated).
- * Sector names match whatever their case; holdings with no price or no sector are counted, not guessed at.
+ * A holding matches under the sector's own name or a stored industry name, whatever its case; holdings with no price
+ * or no sector are counted, not guessed at.
  */
 export function sectorExposure(holdings: readonly HoldingLike[], sectors: readonly string[]): SectorExposure | null {
-  const wanted = new Set(sectors.map((name) => name.toLowerCase()));
+  const wanted = storedSectorNames(sectors);
   const priced = holdings.flatMap((h) => {
     const value = valueOf(h);
     return value !== null && value > 0 ? [{ h, value }] : [];
