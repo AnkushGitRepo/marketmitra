@@ -229,6 +229,36 @@ describe('evaluateKill', () => {
   });
 });
 
+describe('a missing fiscal year (#923)', () => {
+  /** Rows for the given years back from FY2026, newest first; a skipped number is a missing year. */
+  const company = (backs: number[], over: Partial<AnnualYear> = {}) =>
+    healthy({ annual: backs.map((b) => year(b, over)) });
+
+  it('is not a consecutive breach', () => {
+    const r = evaluateKill(rule(), company([0, 2, 3, 4], { profitBeforeTax: 40 }));
+    expect(r.status).toBe('unknown');
+    expect(r.detail).toMatch(/fiscal year is missing/i);
+  });
+  it('gives no growth across the gap', () => {
+    const d = healthy({ annual: [year(0, { sales: 500, netProfit: -200 }), year(2, { netProfit: -100 }), year(3)] });
+    for (const metric of ['revenue_growth_pct', 'net_profit_growth_pct'] as const) {
+      expect(seriesFor(metric, d).values).toEqual([]);
+      expect(evaluateKill(rule({ metric, threshold: 0, consecutivePeriods: 1 }), d).status).toBe('unknown');
+    }
+  });
+  it('needs one more unbroken row than periods for growth', () => {
+    const d = company([0, 1, 3, 4], { sales: 1000 });
+    const growth = (consecutivePeriods: number) =>
+      evaluateKill(rule({ metric: 'revenue_growth_pct', threshold: 5, consecutivePeriods }), d);
+    expect(growth(1).status).toBe('fired');
+    expect(growth(2).status).toBe('unknown');
+  });
+  it('still judges the unbroken years newer than the gap', () => {
+    const d = company([0, 1, 3], { profitBeforeTax: 40 });
+    expect(evaluateKill(rule(), d).status).toBe('fired');
+  });
+});
+
 describe('killKey', () => {
   it('is stable and distinguishes criteria', () => {
     expect(killKey(rule())).toBe(killKey(rule()));
