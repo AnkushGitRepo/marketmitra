@@ -85,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Negative net worth is now handled in three more places: the sector report and Mitra's screen results no longer show a debt-to-equity figure for such a company and say why, and the portfolio report lists it as a critical risk that lowers the health score. (#914)
 - Mitra Advisor ROCE and net profit growth kill criteria can now fire in clear worst cases, such as a widening loss or an operating loss with no capital employed, instead of reading as unknown. (#900)
 - A very long search text ending in an emoji no longer causes a server error. (#907)
+- The dashboard's Stock SIP card now says no stocks match when a sector filter comes back empty, instead of saying the figures are still to come. (#899)
 - When the data service is down, the Stock SIP screener and dashboard card now say the figures are unavailable and let you try again, instead of showing no results, and that answer is no longer cached. (#888)
 - When the market data service is down, search boxes now say search is unavailable and portfolio import marks the rows it could not check, instead of showing no match; `GET /api/search` answers 503 rather than an empty list. (#907)
 - When a company's net worth is zero or negative, the stock page, stock brief, analyst thesis criteria and the portfolio and compare reports now say so instead of showing a blank or misleading debt-to-equity figure. (#893)
