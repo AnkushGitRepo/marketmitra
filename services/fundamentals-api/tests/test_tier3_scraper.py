@@ -58,6 +58,19 @@ def test_parse_ratios_all_values_are_positive_decimals(newgen_page):
         assert isinstance(ratio["value"], Decimal)
 
 
+def test_parse_ratios_leaves_out_a_return_screener_leaves_blank():
+    # Screener prints "ROE %" with no figure when net worth is negative, so no positive ROE from a loss
+    # over negative equity can reach the app (#914).
+    page = Selector(
+        '<ul id="top-ratios">'
+        '<li><span class="name">Book Value</span><span class="nowrap value">₹ <span class="number">-384</span></span></li>'
+        '<li><span class="name">ROE</span><span class="nowrap value"><span class="number"></span> %</span></li>'
+        "</ul>"
+    )
+
+    assert [r["name"] for r in _parse_ratios(page)] == ["Book Value"]
+
+
 def test_parse_profit_and_loss_has_sales_row_across_years(newgen_page):
     line_items = _parse_financial_statement(newgen_page, StatementType.PROFIT_AND_LOSS)
     sales_rows = [i for i in line_items if i["label"] == "Sales"]
