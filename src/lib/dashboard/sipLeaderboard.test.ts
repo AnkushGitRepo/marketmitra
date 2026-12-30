@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { StockSipRow } from '@/lib/screener/sipSchema';
-import { fetchSipLeaderboard, loadingSipView, settledSipView } from './sipLeaderboard';
+import { fetchSipLeaderboard, loadingSipView, settledSipView, sipEmptyMessage } from './sipLeaderboard';
 
 const rows = [{ symbol: 'TCS' }] as unknown as StockSipRow[];
 const signal = new AbortController().signal;
@@ -41,5 +41,17 @@ describe('sip leaderboard view', () => {
 
   it('shows the new rows when the load succeeds', () => {
     expect(settledSipView(rows)).toEqual({ status: 'ready', rows });
+  });
+});
+
+describe('sipEmptyMessage', () => {
+  it('says nothing matches when a sector filter gives no rows', () => {
+    const message = sipEmptyMessage('Banks');
+    expect(message).toContain('No stocks in this sector match');
+    expect(message).not.toContain('post-close batch sync');
+  });
+
+  it('keeps the post-close note when no sector filter is set', () => {
+    expect(sipEmptyMessage('')).toContain('post-close batch sync');
   });
 });
