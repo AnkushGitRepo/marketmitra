@@ -33,6 +33,16 @@ export function lenderStatus(company: Pick<ScreenData, 'sector' | 'industry'>, c
   return cfg.debtToEquityExemptSectors.includes(sector) ? 'unknown' : 'not_lender';
 }
 
+/** The newest rows up to the first missing or irregular fiscal year (newest first). */
+export function unbrokenYears(annual: AnnualYear[]): AnnualYear[] {
+  const end = annual.findIndex((y, i) => {
+    if (i === 0) return false;
+    const gap = monthsBetween(y.periodEnd, annual[i - 1].periodEnd);
+    return gap < 10 || gap > 14;
+  });
+  return end === -1 ? annual : annual.slice(0, end);
+}
+
 /** ROCE = EBIT ÷ capital employed, with EBIT = PBT + interest and capital
  * employed = equity + reserves + borrowings. An approximation (the sources give
  * no current-liabilities line), cross-checked against the reported ROCE. */
@@ -80,11 +90,9 @@ function completenessGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   if (years.length < need) {
     return gate(base, 'fail', `${years.length} years`, `Only ${years.length} fiscal years available.`);
   }
-  for (let i = 0; i < years.length - 1; i += 1) {
-    const gap = monthsBetween(years[i + 1].periodEnd, years[i].periodEnd);
-    if (gap < 10 || gap > 14) {
-      return gate(base, 'fail', `gap before ${years[i].periodEnd}`, 'Missing or irregular fiscal year in the series.');
-    }
+  const run = unbrokenYears(years);
+  if (run.length < years.length) {
+    return gate(base, 'fail', `gap before ${run[run.length - 1].periodEnd}`, 'Missing or irregular fiscal year in the series.');
   }
   return gate(base, 'pass', `${years.length} years`, 'No missing years in the window.');
 }

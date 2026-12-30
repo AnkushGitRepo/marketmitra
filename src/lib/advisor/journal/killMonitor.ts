@@ -1,4 +1,4 @@
-import { deriveRoce, lenderStatus } from '../screen/rules';
+import { deriveRoce, lenderStatus, unbrokenYears } from '../screen/rules';
 import type { AnnualYear, ScreenData } from '../screen/types';
 import type { KillMetric } from '../memo/types';
 import { DEFAULT_SCREEN_CONFIG } from '../screen/config';
@@ -75,8 +75,8 @@ function profitGrowth(latest: number | null, prior: number | null): KillObservat
   return prior === 0 ? 'loss after break-even' : 'loss widened';
 }
 
-function netProfitSeries(data: ScreenData): Series {
-  const profits = data.annual.map((y) => y.netProfit);
+function netProfitSeries(annual: AnnualYear[]): Series {
+  const profits = annual.map((y) => y.netProfit);
   const values = profits.slice(0, -1).map((v, i) => profitGrowth(v, profits[i + 1]));
   const lossChangePct = values.map((v, i) => {
     if (v !== 'loss widened') return null;
@@ -97,13 +97,15 @@ function growth(values: Array<number | null>): Array<number | null> {
 export function seriesFor(metric: KillMetric, data: ScreenData): Series {
   const exempt = lenderExemption(metric, data);
   if (exempt) return exempt;
+  // Rows beyond a missing fiscal year are dropped, so they are never read as consecutive.
+  const annual = unbrokenYears(data.annual);
   switch (metric) {
     case 'roce_pct':
-      return { unit: 'year', values: data.annual.map(roce) };
+      return { unit: 'year', values: annual.map(roce) };
     case 'debt_to_equity':
       return {
         unit: 'year',
-        values: data.annual.map((y): KillObservation => {
+        values: annual.map((y): KillObservation => {
           if (y.equityCapital === null || y.reserves === null) return null;
           const equity = y.equityCapital + y.reserves;
           if (equity < 0) return 'negative net worth';
@@ -112,11 +114,11 @@ export function seriesFor(metric: KillMetric, data: ScreenData): Series {
         }),
       };
     case 'free_cash_flow_cr':
-      return { unit: 'year', values: data.annual.map((y) => y.freeCashFlow) };
+      return { unit: 'year', values: annual.map((y) => y.freeCashFlow) };
     case 'revenue_growth_pct':
-      return { unit: 'year', values: growth(data.annual.map((y) => y.sales)) };
+      return { unit: 'year', values: growth(annual.map((y) => y.sales)) };
     case 'net_profit_growth_pct':
-      return netProfitSeries(data);
+      return netProfitSeries(annual);
     case 'promoter_holding_pct':
       return { unit: 'quarter', values: data.promoter.map((p) => p.pct) };
     case 'promoter_pledge_pct':
@@ -135,7 +137,11 @@ export function evaluateKill(rule: KillRule, data: ScreenData): KillCheck {
   }
   const window = series.values.slice(0, rule.consecutivePeriods);
   if (window.length < rule.consecutivePeriods || window.some((v) => v === null)) {
-    return { status: 'unknown', observed: window, detail: series.unreadable ?? 'Not enough data to evaluate this criterion.' };
+    const gap = series.unit === 'year' && window.length < rule.consecutivePeriods && unbrokenYears(data.annual).length < data.annual.length;
+    const detail = gap
+      ? 'A fiscal year is missing, so the years either side of it are not treated as consecutive.'
+      : (series.unreadable ?? 'Not enough data to evaluate this criterion.');
+    return { status: 'unknown', observed: window, detail };
   }
   const readings = window as Reading[];
   const verdicts = readings.map((v, i) => breaches(rule, v, series.lossChangePct?.[i] ?? null));

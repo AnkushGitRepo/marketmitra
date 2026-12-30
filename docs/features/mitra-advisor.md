@@ -274,6 +274,7 @@ flowchart TD
 ```
 
 - **Criterion evaluation** is a number and a comparison, with no model (`src/lib/advisor/journal/killMonitor.ts:109-126`). A criterion fires when every value in its window breaches the threshold. A missing value makes the criterion `unknown`, which never alerts (`killMonitor.ts:115-117`).
+- **Missing fiscal years** (#923): annual rows count only up to the first missing or irregular year (period ends not 10 to 14 months apart, the same check as the screen's completeness gate, `unbrokenYears` in `screen/rules.ts`). A window or a growth figure that would cross the gap is `unknown`. Quarterly promoter figures have no such check.
 - **Net worth at or below zero** (#892): for debt to equity, such a year has no meaningful ratio. It breaches any ceiling (`>`) and never breaches a floor (`<`), even if borrowings are missing. In a multi-year criterion every other year must still breach. The alert shows "negative net worth" (or "zero net worth") in place of a number. Lenders are not judged (see below).
 - **ROCE without capital employed** (#900): when equity, reserves and borrowings add up to zero or less there is no ratio. With an operating loss (profit before tax plus interest below zero) the year breaches any floor and never breaches a ceiling. With an operating profit or break-even it stays `unknown`, because an asset-light business can look the same as a distressed one.
 - **Lenders** (#922): ROCE criteria, standing or from the memo, are not applied to lenders (as told apart in section 5.5) and debt-to-equity criteria are not applied to the Financial Services sector. A Financial Services company with no industry has ROCE criteria `unknown`. "Check theses now" lists the rules not applied under "Not checked" with the reason, says how many criteria were evaluated, and does not report that none fired when none was evaluated. The scheduled review does not show this.
@@ -590,6 +591,7 @@ Reviewed on 2026-12-25 under issue #757 by five read-only agents (code, security
 - **#892:** the debt-to-equity kill criterion read a year with negative net worth as missing data, so it could not fire in the worst case (section 5.7).
 - **#900:** ROCE with no capital employed and net profit growth from a loss or break-even read as missing data, so a widening loss could not fire a kill criterion (section 5.7).
 - **#922:** banks and NBFCs were judged on a ROCE that leaves out deposits, in the screen gate and in the kill criteria (sections 5.5 and 5.7).
+- **#923:** kill criteria read the rows either side of a missing fiscal year as consecutive (section 5.7).
 - **Still open:** the server-side dedupe of journal records (finding 5, #758), and the rest of finding 8.
 
 **Update, 2026-12-25 (#665):** row 9 is closed: a token can no longer call the chat routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
