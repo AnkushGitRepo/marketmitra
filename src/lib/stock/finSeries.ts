@@ -264,10 +264,14 @@ function profitStatus(net: Values, periods: readonly string[]): string | null {
   return net[start - 1] === null ? 'Profitable' : `Profitable since ${periods[start]}`;
 }
 
-function salesCagr(sales: Values): string | null {
+/** Given only when the column CAGR_YEARS back is that many financial years before the latest; a missing or irregular year means it is not (#955). The columns are one year-end month each, named from their period end. */
+function salesCagr(sales: Values, periods: readonly string[]): string | null {
   const last = sales.length - 1;
   const first = sales[last - CAGR_YEARS] ?? null;
   const end = sales[last] ?? null;
+  const from = yearOf(periods[last - CAGR_YEARS] ?? '');
+  const to = yearOf(periods[last] ?? '');
+  if (from === null || to === null || to - from !== CAGR_YEARS) return null;
   if (first === null || end === null || first <= 0 || end <= 0) return null;
   return `${((Math.pow(end / first, 1 / CAGR_YEARS) - 1) * 100).toFixed(1)}%`;
 }
@@ -280,7 +284,7 @@ export function statementStrip(statement: StatementKind, table: FinTable): Strip
   const items: StripItem[] = [];
   if (statement === 'profit_and_loss') {
     const sales = rowValues(annual, 'Sales');
-    const cagr = sales ? salesCagr(sales) : null;
+    const cagr = sales ? salesCagr(sales, periods) : null;
     if (cagr) items.push({ label: '5-year sales growth (CAGR)', value: cagr });
     const opm = lastOf(rowValues(annual, 'OPM %'));
     if (opm !== null) items.push({ label: 'Latest operating margin', value: `${opm.toFixed(1)}%` });

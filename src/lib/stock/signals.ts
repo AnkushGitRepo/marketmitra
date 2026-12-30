@@ -4,6 +4,7 @@
 import type { Bar } from '@/lib/chart/bars';
 import type { LineItemOut, PeerOut, RatioOut, ShareholdingOut } from '@/lib/dashboard/fundamentalsApi';
 import type { NewsSentiment } from '@/lib/dashboard/newsApi';
+import { spansYears } from '@/lib/periodSpan';
 import { medianPeerPe } from './keyRatios';
 import { peFromRatios } from './pe';
 
@@ -56,8 +57,8 @@ export interface StockSignals {
 }
 
 const DMA_DAYS = 200;
-const CAGR_POINTS = 4;
-const MS_PER_YEAR = 365.25 * 86_400_000;
+const CAGR_YEARS = 3;
+const CAGR_POINTS = CAGR_YEARS + 1;
 const SALES_LABELS = ['Sales', 'Revenue from Operations', 'Revenue'] as const;
 
 const num = (s: string | null | undefined): number | null => {
@@ -85,15 +86,14 @@ function latestOf(items: readonly LineItemOut[], label: string): { period: strin
   return series(items, [label]).at(-1) ?? null;
 }
 
-/** Compound annual growth, in percent, across the last four points. Null unless they span about three years (it is shown as "3y") and the base is positive. */
+/** Compound annual growth, in percent, across the last four points. Null unless they span exactly three years on the same year end (it is shown as "3y") and the base is positive. */
 function cagr(points: Array<{ period: string; value: number }>): number | null {
   if (points.length < CAGR_POINTS) return null;
   const window = points.slice(-CAGR_POINTS);
   const start = window[0];
   const end = window[window.length - 1];
-  const years = (new Date(end.period).getTime() - new Date(start.period).getTime()) / MS_PER_YEAR;
-  if (Math.round(years) !== 3 || start.value <= 0 || end.value <= 0) return null;
-  return (Math.pow(end.value / start.value, 1 / years) - 1) * 100;
+  if (!spansYears(start.period, end.period, CAGR_YEARS) || start.value <= 0 || end.value <= 0) return null;
+  return (Math.pow(end.value / start.value, 1 / CAGR_YEARS) - 1) * 100;
 }
 
 function holding(rows: readonly ShareholdingOut[], category: string): { latest: Holding; all: Array<{ q: string; v: number }> } | null {

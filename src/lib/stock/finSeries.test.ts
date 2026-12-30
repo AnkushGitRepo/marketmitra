@@ -254,3 +254,18 @@ describe('a column marked as not 12 months', () => {
     expect(buildCharts('profit_and_loss', pl, 'all').note).not.toContain('No figures for');
   });
 });
+
+describe('5-year sales growth needs a true five-year span (#955)', () => {
+  const cagrOf = (cols: string[]) =>
+    statementStrip('profit_and_loss', table(cols, { Sales: cols.map((_, i) => String(100 + i * 10)) })).find((i) => i.label.startsWith('5-year'))?.value;
+
+  it('is given when the first and last columns are five years apart', () => {
+    expect(cagrOf(['Mar 20', 'Mar 21', 'Mar 22', 'Mar 23', 'Mar 24', 'Mar 25'])).toBe('8.4%');
+  });
+  it('is left out when a year is missing, so the columns span six years', () => {
+    expect(cagrOf(['Mar 19', 'Mar 20', 'Mar 22', 'Mar 23', 'Mar 24', 'Mar 25'])).toBeUndefined();
+  });
+  it('is left out when an irregular year leaves a hole', () => {
+    expect(cagrOf(['Mar 19', 'Mar 20', 'Mar 21 (not 12m)', 'Mar 22', 'Mar 23', 'Mar 24', 'Mar 25'])).toBeUndefined();
+  });
+});
