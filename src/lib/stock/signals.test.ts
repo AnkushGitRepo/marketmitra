@@ -207,3 +207,14 @@ describe('growth labelled 3y (#709)', () => {
     expect(growth(['2019-03-31', '2020-03-31', '2021-03-31', '2025-03-31'])).toBeNull();
   });
 });
+
+describe('3y growth needs exactly three years on the same year end (#955)', () => {
+  const growth = (ends: string[]) => buildSignals({ ...base, profitAndLoss: ends.map((end, i) => line('Sales', end, String(100 + i * 10))) }).growth.salesCagr3y;
+  it('is left out when a changed year end makes the span 2.75 or 3.25 years', () => {
+    expect(growth(['2022-06-30', '2023-03-31', '2024-03-31', '2025-03-31'])).toBeNull();
+    expect(growth(['2021-12-31', '2023-03-31', '2024-03-31', '2025-03-31'])).toBeNull();
+  });
+  it('compounds over exactly three years', () => {
+    expect(growth(['2022-03-31', '2023-03-31', '2024-03-31', '2025-03-31'])).toBeCloseTo((Math.pow(1.3, 1 / 3) - 1) * 100, 10);
+  });
+});
