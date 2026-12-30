@@ -117,3 +117,35 @@ describe('pivotFinancials with a quarter filed on the year end (#965)', () => {
     expect(pivotFinancials([item('annual', '1000'), item('quarterly', '250')]).rows[0].cells).toEqual(['1,000']);
   });
 });
+
+describe('pivotFinancials with a date that has only part-year filings (#972)', () => {
+  const item = (label: string, period_end: string, period_type: string): LineItemOut => ({ label, period_end, period_type, value: '100' }) as LineItemOut;
+  const headers = (...items: LineItemOut[]) => pivotFinancials(items).cols.slice(1);
+
+  it('marks a quarterly-only column, also when it ends in March', () => {
+    const cols = headers(item('Sales', '2025-03-31', 'annual'), item('Sales', '2025-09-30', 'quarterly'), item('Sales', '2026-03-31', 'quarterly'));
+    expect(cols[0]).not.toContain('(');
+    expect(cols[1]).toMatch(/25 \(quarter\)$/);
+    expect(cols[2]).toMatch(/26 \(quarter\)$/);
+  });
+  it('leaves a date with an annual row unmarked', () => {
+    expect(headers(item('Sales', '2026-03-31', 'quarterly'), item('Net Profit', '2026-03-31', 'annual'))[0]).not.toContain('(');
+  });
+  it('marks a mix of quarterly and irregular rows as not 12 months', () => {
+    expect(headers(item('Sales', '2025-09-30', 'quarterly'), item('Net Profit', '2025-09-30', 'irregular'))[0]).toMatch(/\(not 12m\)$/);
+  });
+});
+
+describe('pivotFinancials year-end columns filed as quarterly (#972)', () => {
+  const item = (period_end: string) => ({ label: 'Free Cash Flow', period_end, value: '10', period_type: 'quarterly' }) as LineItemOut;
+
+  it('keeps a March cash flow or balance sheet as a year end, and marks other months', () => {
+    for (const key of ['cash_flow', 'balance_sheet']) {
+      expect(pivotFinancials([item('2025-09-30'), item('2026-03-31')], key).cols).toEqual(['', expect.stringContaining('(quarter)'), expect.not.stringContaining('(')]);
+    }
+  });
+
+  it('still marks a March quarter of profit and loss', () => {
+    expect(pivotFinancials([item('2026-03-31')], 'profit_and_loss').cols[1]).toContain('(quarter)');
+  });
+});

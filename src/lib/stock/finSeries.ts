@@ -2,7 +2,7 @@
 // Pure: no clock, no network.
 
 import { formatChartValue, type Better } from './chartScale';
-import { IRREGULAR_PERIOD_SUFFIX, type FinTable } from '@/lib/dashboard/transforms';
+import { isPartPeriodHeader, type FinTable } from '@/lib/dashboard/transforms';
 
 export type StatementKind = 'profit_and_loss' | 'balance_sheet' | 'cash_flow';
 export type ChartUnit = 'cr' | 'pct';
@@ -71,20 +71,21 @@ export function yoyPct(current: number | null, previous: number | null): number 
 
 const monthOf = (label: string): string => label.trim().split(/\s+/)[0].slice(0, 3).toLowerCase();
 
-/** The columns that are full financial years: those ending in the month most columns end in, unless marked as not 12 months. The rest (a half year, a nine-month stub, a 15-month year) are named, not plotted. */
+/** The columns that are full financial years: those ending in the month most columns end in, unless marked as a quarter or not 12 months. The rest (a half year, a nine-month stub, a 15-month year) are named, not plotted. */
 export function annualColumns(periodLabels: readonly string[]): { keep: number[]; dropped: string[] } {
   const counts = new Map<string, number>();
-  periodLabels.forEach((l) => counts.set(monthOf(l), (counts.get(monthOf(l)) ?? 0) + 1));
+  const whole = periodLabels.filter((l) => !isPartPeriodHeader(l));
+  whole.forEach((l) => counts.set(monthOf(l), (counts.get(monthOf(l)) ?? 0) + 1));
   let modal = '';
   let best = 0;
-  periodLabels.forEach((l) => {
+  whole.forEach((l) => {
     const c = counts.get(monthOf(l)) ?? 0;
     if (c >= best) {
       best = c;
       modal = monthOf(l);
     }
   });
-  const keep = periodLabels.flatMap((l, i) => (monthOf(l) === modal && !l.endsWith(IRREGULAR_PERIOD_SUFFIX) ? [i] : []));
+  const keep = periodLabels.flatMap((l, i) => (monthOf(l) === modal && !isPartPeriodHeader(l) ? [i] : []));
   return { keep, dropped: periodLabels.filter((_, i) => !keep.includes(i)) };
 }
 
@@ -228,8 +229,8 @@ export function buildCharts(statement: StatementKind, table: FinTable, window: C
   if (periodsOf(annual).length === 0) return { charts: [], note: null };
   const build = statement === 'profit_and_loss' ? profitAndLoss : statement === 'balance_sheet' ? balanceSheet : cashFlow;
   const shown = build(annual).map((c) => windowed(c, window));
-  // A year shown as irregular has figures, so it is named once, under "left out".
-  const skipped = missingYears(shown[0]?.periods ?? []).filter((y) => !dropped.includes(`${y}${IRREGULAR_PERIOD_SUFFIX}`));
+  // A year shown as a part period has figures, so it is named once, under "left out".
+  const skipped = missingYears(shown[0]?.periods ?? []).filter((y) => !dropped.some((label) => isPartPeriodHeader(label) && label.startsWith(`${y} `)));
   const notes = [
     dropped.length > 0 ? `Left out of the charts because they are not full financial years: ${dropped.join(', ')}. The table has them.` : null,
     skipped.length > 0 ? `No figures for ${skipped.join(', ')} in the data, so the charts jump over ${skipped.length === 1 ? 'that year' : 'those years'}.` : null,

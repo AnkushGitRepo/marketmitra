@@ -3,6 +3,11 @@ import type { CandlePoint, RangeSeries } from './chartMath';
 
 /** Ends the header of a column that does not cover 12 months (e.g. a 15-month year), so no chart reads it as a full year. */
 export const IRREGULAR_PERIOD_SUFFIX = ' (not 12m)';
+/** Ends the header of a column that only has filed quarterly figures, so it is not read as a year (#972). */
+export const QUARTER_PERIOD_SUFFIX = ' (quarter)';
+
+export const isPartPeriodHeader = (header: string): boolean =>
+  header.endsWith(IRREGULAR_PERIOD_SUFFIX) || header.endsWith(QUARTER_PERIOD_SUFFIX);
 
 export interface FinTable {
   cols: string[];
@@ -58,10 +63,7 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
     labelOrder.sort((a, b) => (rank.get(a) ?? canonical.length) - (rank.get(b) ?? canonical.length));
   }
 
-  const header = (p: string): string => {
-    const irregular = items.filter((i) => i.period_end === p).every((i) => i.period_type === 'irregular');
-    return `${formatPeriodHeader(p)}${irregular ? IRREGULAR_PERIOD_SUFFIX : ''}`;
-  };
+  const header = (p: string): string => `${formatPeriodHeader(p)}${periodSuffix(items.filter((i) => i.period_end === p), statementKey)}`;
 
   return {
     cols: ['', ...periods.map(header)],
@@ -70,6 +72,16 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
       cells: periods.map((p) => byLabel.get(label)?.get(p) ?? '—'),
     })),
   };
+}
+
+/** Nothing for a date with an annual figure; otherwise what the date's figures cover. A March cash flow or balance sheet
+ * filed as a fourth quarter is the year's (it runs from April), so it is not marked either (#988). */
+function periodSuffix(items: readonly LineItemOut[], statementKey?: string): string {
+  if (items.some((i) => i.period_type === 'annual')) return '';
+  const yearToDate = statementKey === 'cash_flow' || statementKey === 'balance_sheet';
+  if (yearToDate && items.every((i) => i.period_end.slice(5, 7) === '03' && i.period_type === 'quarterly')) return '';
+  if (items.every((i) => i.period_type === 'quarterly')) return QUARTER_PERIOD_SUFFIX;
+  return items.some((i) => i.period_type === 'irregular') ? IRREGULAR_PERIOD_SUFFIX : '';
 }
 
 /** Formats a ratio's raw {value, unit} into display text, e.g.
