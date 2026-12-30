@@ -284,6 +284,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The "Strong risk-adjusted returns" fund lens finds funds again, with a Sharpe ratio above 0.8 and a 3-year return above 15%. (#571)
 - The screener and SIP sector filter fills again: Screener stopped showing a sector, so its broad industry is used. (#570)
 - Price, stop-loss, drawdown, big-move and 52-week alert emails now use the designed alert email instead of a plain one.
+- The Financials table now marks a column that only has filed quarterly figures as "(quarter)" and leaves it out of the charts, and the portfolio sector chart no longer shows two "Other" slices. (#972)
 
 ### Security
 
