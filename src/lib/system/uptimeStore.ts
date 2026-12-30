@@ -69,6 +69,13 @@ function rankForDayStatus(status: 'up' | 'degraded' | 'down'): 1 | 2 | 3 {
   return 1;
 }
 
+/** An `own` writer records nothing in a database the hosted site records in (#895). Throws when that cannot be read. */
+export async function mayRecordStatus(writer: StatusHistoryWriter): Promise<boolean> {
+  if (writer !== 'own') return writer === 'hosted';
+  const col = await collection();
+  return !(await col.findOne({ writtenBy: 'hosted' }, { projection: { _id: 1 } }));
+}
+
 /**
  * Atomically records sanitized daily check counts and worst status per configured component.
  * Skips `not_configured` components and swallows DB errors so health checks never fail.
@@ -83,7 +90,7 @@ export async function recordComponentSnapshots(
   try {
     await ensureUptimeIndexes();
     const col = await collection();
-    if (writer === 'own' && (await col.findOne({ writtenBy: 'hosted' }, { projection: { _id: 1 } }))) return false;
+    if (!(await mayRecordStatus(writer))) return false;
     const day = utcDayKey(now);
     const slot = utcHalfHourSlot(now);
     const time = utcTimeLabel(now);
