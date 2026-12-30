@@ -4,36 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-28 — Phase 2 alert budget & payloads, llms.txt, Mitra after(), paper perf, /ipos skeleton (#854 to #858)
-
-**What changed:** Shipped 5 PRs (all passing 9/9 CI checks) on `main` (`784e881`): `#854` (`143ce5d`, `#659`/`#726` partial — 45s default alert cycle time budget with `summary.deferred`, updated `public/llms.txt` to list all 10 MCP tools, `/openapi.json`, and read-only PATs), `#855` (`5235834`, `#659` partial — extracted `buildIpoWatchPayload`, `buildIpoAlertPayload`, `buildNavPayload`, `buildAlertPayload` to `src/lib/alerts/payloads.ts` with tests), `#856` (`c1ccbe8`, `#755` partial — switched Mitra chat post-turn tasks to Next.js `after()`), `#857` (`a391e23`, `#760` partial — pre-parsed `xirr` dates and hoisted benchmark lookup in `paper.ts`), and `#858` (`784e881`, `#698` partial — added accessible `/ipos/loading.tsx` skeleton).
-**Verified:** Targeted Vitest suites (`evaluate.test.ts` 33/33, `payloads.test.ts` 4/4, `src/app/api/mitra/` 40/40, `paper.test.ts` 11/11, `styleGuard.test.ts` 3/3), `eslint`, and all 9 CI checks on every PR.
-**Not verified:** Production still runs `31afe79` (v0.7.0) — none of `#854`–`#858` is deployed yet. Real phone and screen reader checks remain unverified.
-
-## 2026-12-28 — Phase 2 dynamic imports and closing #659 (#860 to #863)
-
-**What changed:** Shipped 4 `next/dynamic` (`ssr: false`) lazy-loading PRs (all passing 9/9 CI checks) on `main` (`2277870`) and closed **#659** (open issues: **38**, down from 66): `#860` (`b66bfc6`, `#710`/`#692` partial — stock & mutual-fund SIP simulators), `#861` (`95170c1`, `#680` partial — portfolio `HoldingDrawer`), `#862` (`ac1440e`, `#698` partial — `IpoDetails` on first expand), and `#863` (`2277870`, `#659` closed — `AlertForm`, `EmailAlertsCard`, `MailingPrefsCard`, and `NotificationChannelsCard`, mounting drawer contents only when opened).
-**Verified:** `eslint` on every changed component and all 9 CI checks on every PR.
-**Not verified:** Production still runs `31afe79` (v0.7.0) — none of `#854`–`#858` or `#860`–`#863` is deployed yet. Real phone and screen reader checks remain unverified.
-
-## 2026-12-28 — Deploy and live verification of 0c8ab90
-
-**What changed:** Deployed `main` at `0c8ab90` (v0.7.0, no version bump per ADR 0059) via `npm run deploy:prod`, shipping `#854`–`#864` (including `#659` closed). Cloud Run data service unchanged (`marketmitra-fundamentals-00015-25w`).
-**Verified:** 6/6 deploy smoke checks; `/api/version` → `0.7.0` / `0c8ab90`; `/llms.txt` serves all 10 MCP tools + `/openapi.json` + read-only PAT note; anon auth gates (`logs`, `alerts` → `401`). Signed-in browser checks at `1280×800` (0 console errors, 0 4xx/5xx) verified every lazy-loaded chunk on demand: `/status` (`Version 0.7.0 (0c8ab90)`), `/alerts` (`Alert settings` drawer → `EmailAlertsCard`, `MailingPrefsCard`, `NotificationChannelsCard`), `/ipos` (`Details & alerts` → `IpoDetails`), `/portfolio` (`ACC Limited` → `HoldingDrawer`), `/stock/TCS` (`SIP simulator` → `StockSipSimulator`).
-**Not verified:** `/funds/[code]` SIP tab, mutations/AI briefs, next scheduled `evaluate-alerts` cron run with 45s budget, real phone and screen reader checks.
-
-## 2026-12-28 — Phase 2 API explorer hardening and #703 news safety (#865 to #870)
-
-**What changed:** Shipped 6 PRs (all passing 9/9 CI checks) on `main` (`d447565`): `#865` (`c4ab277`, `#726` partial — declared `AI insights`, `Mitra`, `Cron` tags in `public/openapi.json` + contract test), `#866` (`86a129a`, `#726` partial — POSIX `shellQuote` escaping in generated `curl` commands), `#867` (`1ef6389`, `#726` partial — `ConfirmDialog` before real `DELETE` or AI-spending `POST` requests in API explorer), `#868` (`4da7bf5`, `#726` partial — OpenAPI `bearerAuth` ↔ `patPolicy.ts` contract test), `#869` (`3ce3f9c`, `#703` partial — collapsed newlines/whitespace in Gemini Decision 2 news tone prompts in both Python `news_decision.py` and TS `tasks.ts`), and `#870` (`d447565`, `#703` partial — clamped `cron/index-corpus` `newsLimit` to `1..500`). Archived the 5 oldest session-log entries verbatim to `docs/archive/session-log/2026-12.md` (12 remain).
-**Verified:** Targeted Vitest suites (`openapi.test.ts` 7/7, `restDocs.test.ts` 15/15, `tasks.test.ts` 9/9, `index-corpus/route.test.ts` 2/2), `pytest tests/test_news_decision.py` (30/30), `eslint`, and all 9 CI checks on every PR.
-**Not verified:** Production still runs `0c8ab90` (v0.7.0) — none of `#865`–`#870` is deployed yet. Cloud Run needs a redeploy (on maintainer go-ahead) to pick up the Python side of `#869`.
-
-## 2026-12-29 — Phase 2 portfolio, Mitra chat and Analyst desk integrity (#874 to #876)
-
-**What changed:** Three implementers in separate worktrees, each reviewed by a separate read-only reviewer (no critical, high or medium findings), merged one at a time: `#874` (`#679` partial — holding side effects in `after()` from one commands module, purchase date removed on delete, stale lots shown and never deleted), `#875` (`#753` partial — failed memory and model reads reported as such, `remember`/Undo never overwrite or delete user memories, chat delete removes ledger rows), `#876` (`#748` partial — edits no longer overwritten by a running check, no event journaled or paid for twice, deploy rate limit).
-**Verified:** lint, typecheck, Vitest (5,190 passed, 22 skipped on the last branch) and CI on each PR.
-**Not verified:** Nothing deployed. No browser check of the new notices; `after()` not checked on Vercel; new analyst MongoDB writes tested against mocks only.
-
 ## 2026-12-29 — Phase 2 dashboard outages, research hardening and screener ingest (#877, #878, #685)
 
 **What changed:** Same method as the entry above. `#877` (`#715` partial — outages no longer shown as empty data, data-service records validated), `#878` (`#744` partial — abort reaches web calls, note sync in `after()`, exports strip images and HTML, 503 on outages) and the `#685` PR (ingest rows validated, batched upserts, token checked before validation, impossible filters refused).
@@ -95,3 +65,16 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Merged `#935` (`#896`), `#937` (`#922`) and `#938` (`#923`). Filed `#929`–`#934` and `#936`.
 **Verified:** tests first; a reviewer found a blocker in `#896` (a reconnect per news item) and in `#922` (all Financial Services exempted), both fixed before merge; typecheck, tests and CI.
 **Not verified:** nothing from this batch is deployed; no timing against Neon; lender industry names come from the taxonomy, not live data. The two blocker fixes were not reviewed again.
+
+## 2026-12-30 — Peer table layout and NSE blocking
+
+**What changed:** Merged `#941` (`#934`). `#933` left unchanged: NSE blocks automated requests; a maintainer decision is noted on the issue. Filed `#939` and `#940`.
+**Verified:** tests first, a reviewer that parsed 16 live Screener pages, CI.
+**Not verified:** not deployed; stored peer rows refresh only after their TTL.
+
+## 2026-12-30 — Deploy of bcf9ba7 and data service 00019-4bk
+
+**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00019-4bk`, rollback `00018-8d5`) and then the app (`bcf9ba7`, v0.7.0, no version bump).
+**Verified:** deploy smoke checks; `/api/status` components operational; search, SIP, news, IPO and peer requests answered 200 (NEWGEN 5 peers, EQUITASBNK 7); no errors yet on the new revision.
+**Not verified:** signed-in pages, the new unavailable states, Advisor and analyst changes in use. After the next `status-check`, today's `systemUptimeDays` documents should carry `writtenBy: 'hosted'`. Existing analysts and kill rules may alert at their next check.
+**Noticed:** refreshing `/news` requests often exceed 15 s, also before this deploy (`#942`).
