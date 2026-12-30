@@ -279,6 +279,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Updated `minimatch` so a crafted file pattern can no longer stall the server (GHSA-p9q2-3w37-w9wr).
 - Mutual fund data downloads and uploads are now size-limited, downloads no longer follow redirects, and the refresh job will not send its token over plain HTTP to another machine. (#691)
 - Cache clears, announcement sends and user-list downloads now record which operator did them. (#733)
 - The public status page no longer names which service credentials are missing or how many tools are registered. (#733)
