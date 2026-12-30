@@ -8,9 +8,10 @@ import os
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.db.models import NewsItemORM, NewsItemSymbolORM
 from app.services import news_service as svc
@@ -61,17 +62,18 @@ async def _store_with_delete_before(factory, monkeypatch, table: str, verb: str)
         done: list[bool] = []
 
         def wrap(real):
-            async def run(stmt, *args, **kwargs):
+            async def run(self, stmt, *args, **kwargs):
                 sql = str(stmt)
                 if not done and sql.startswith(verb) and table in sql:
                     done.append(True)
                     await _delete_item(factory)
-                return await real(stmt, *args, **kwargs)
+                return await real(self, stmt, *args, **kwargs)
 
             return run
 
-        monkeypatch.setattr(s, "execute", wrap(s.execute))
-        monkeypatch.setattr(s, "scalar", wrap(s.scalar))
+        # On the class: _store writes through a session of its own.
+        monkeypatch.setattr(AsyncSession, "execute", wrap(AsyncSession.execute))
+        monkeypatch.setattr(AsyncSession, "scalar", wrap(AsyncSession.scalar))
         await svc._store(s, [dict(ITEM)], symbols=["PNB"])
         assert done
 
@@ -90,3 +92,22 @@ async def test_a_prune_cannot_remove_an_item_between_finding_it_and_linking_it(s
 async def test_an_item_pruned_before_it_is_looked_up_is_stored_again(sessions, monkeypatch):
     linked = await _store_with_delete_before(sessions, monkeypatch, "news_items", "SELECT")
     assert linked == ["PNB"]
+
+
+async def test_storing_many_items_opens_one_connection():
+    """Production uses NullPool, where every commit hands the connection back and the next item would reconnect."""
+    engine = create_async_engine(URL, poolclass=NullPool)
+    connects: list[bool] = []
+    event.listen(engine.sync_engine, "connect", lambda *_: connects.append(True))
+    items = [{**ITEM, "url": f"https://zz.race/many-{n}"} for n in range(5)]
+    try:
+        async with async_sessionmaker(engine, expire_on_commit=False)() as s:
+            await s.execute(text("SELECT 1"))  # the caller has already read, as get_news has
+            connects.clear()
+            await svc._store(s, items, symbols=["PNB"])
+            assert len(connects) == 1
+    finally:
+        async with async_sessionmaker(engine)() as s:
+            await s.execute(text("DELETE FROM news_items WHERE url LIKE 'https://zz.race/%'"))
+            await s.commit()
+        await engine.dispose()

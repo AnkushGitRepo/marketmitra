@@ -119,18 +119,22 @@ async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -
     """Upsert items (dedup on url) and attach `symbols` to each. Broad items
     pass their own matched symbols; per-symbol fetches pass [that symbol].
     Each item is its own transaction, so only one row is ever locked and a
-    concurrent prune cannot deadlock with it."""
-    for item in items:
-        row = {k: v for k, v in item.items() if not k.startswith("_")}
-        tags = item.get("_symbols", symbols)
-        item_id = await _upsert_item(session, row)
-        for sym in tags:
-            await session.execute(
-                insert(NewsItemSymbolORM)
-                .values(news_item_id=item_id, symbol=sym)
-                .on_conflict_do_nothing(index_elements=["news_item_id", "symbol"])
-            )
-        await session.commit()
+    concurrent prune cannot deadlock with it. All of them run on one held
+    connection: under NullPool a commit would otherwise close it, and every
+    item would connect again."""
+    await session.commit()  # give back the caller's connection while we hold our own
+    async with session.bind.connect() as connection, AsyncSession(bind=connection) as writer:
+        for item in items:
+            row = {k: v for k, v in item.items() if not k.startswith("_")}
+            tags = item.get("_symbols", symbols)
+            item_id = await _upsert_item(writer, row)
+            for sym in tags:
+                await writer.execute(
+                    insert(NewsItemSymbolORM)
+                    .values(news_item_id=item_id, symbol=sym)
+                    .on_conflict_do_nothing(index_elements=["news_item_id", "symbol"])
+                )
+            await writer.commit()
 
 
 async def _prune(session: AsyncSession) -> None:
