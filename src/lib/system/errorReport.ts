@@ -21,29 +21,48 @@ export interface ErrorReport {
 }
 
 const MAX_MESSAGE_CHARS = 200;
-/** New, different errors kept per source in one hour; repeats of a known one are only counted. */
-const MAX_DISTINCT_PER_HOUR = 40;
+/** New, different errors kept per source in one hour; repeats of a known one are only counted. Browser reports are input any
+ * signed-in person can send, so they get far less room and cannot push the scheduled jobs' entries off the System page. */
+const MAX_DISTINCT_PER_HOUR: Readonly<Record<ErrorSource, number>> = { 'error:server': 40, 'error:client': 10 };
 /** One instance writes the same error at most this often, so a crash loop does not become a write loop. */
 const REPEAT_QUIET_MS = 10_000;
 const MAX_REMEMBERED = 200;
 const GATE_TIMEOUT_MS = 3000;
 
-/** Applied in order: whole addresses first, then anything quoted or braced, then identifiers and figures. */
+/** Applied in order: whole addresses first, then anything quoted or braced, then names, identifiers and figures. */
 const SCRUBS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[url]'],
   [/\?[^\s"')]*=[^\s"')]*/g, ''],
   [/[^\s"'<>():]+@[^\s"'<>():]+\.[a-z]{2,}/gi, '[email]'],
-  [/\{.*\}/g, '{…}'],
-  // A property name after "reading" or "setting" is code, and is what makes a TypeError findable.
-  [/(?<!(?:reading|setting) )(["'`])(?:(?!\1).)*\1(?![a-z])/gi, '[value]'],
+  [/\{.*\}/g, '[object]'],
+  [/(["`])(?:(?!\1).)*\1/g, '[value]'],
+  // An apostrophe between two letters is part of a word, inside quotes or out.
+  [/(?<![a-z])'(?:[^']|(?<=[a-z])'(?=[a-z]))*'(?![a-z])/gi, '[value]'],
+  // Whatever is still open was cut off or never closed, so what follows it cannot be told apart from content.
+  [/(?:[{"`]|(?<![a-z])'|'(?![a-z])).*/i, '[cut]'],
+  [/\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH) (?!\[)\S+/g, '$1 [host]'],
+  [/\b(?:[\w-]+\.){2,}[a-z]{2,}\b(?::\d+)?/gi, '[host]'],
+  [/\b[\w-]+\.(?:com|net|org|io|in|tech|dev|app|ai|co|cloud|internal|local|run|sh)\b(?::\d+)?/gi, '[host]'],
+  [/\b\d{1,3}(?:\.\d{1,3}){3}\b(?::\d+)?/g, '[host]'],
+  [/\b(user(?:name)?|role)(\s*[=:]\s*|\s+)(?!(?:is|was|not|has|does|cannot|agent|id)\b)[^\s,;)[]+/gi, '$1$2[name]'],
   [/\b(?:user|org|sess)_\w+|\bmm_pat_\S+/g, '[id]'],
+  // Lower-case words joined by underscores are how database users and roles are named.
+  [/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, '[name]'],
   [/\b(?=[\w+/=-]*\d)[\w+/=-]{16,}/g, '[id]'],
   [/\d[\d,.]{2,}\d/g, '[number]'],
 ];
 
+/** A property name after "reading" or "setting" is code, and is what makes a TypeError findable. */
+const PROPERTY = /(?<=\b(?:reading|setting) )'[\w$]{1,40}'/g;
+
 export function sanitizeErrorMessage(message: string): string {
-  const oneLine = message.slice(0, 2000).replace(/\s+/g, ' ');
-  return SCRUBS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), oneLine).slice(0, MAX_MESSAGE_CHARS);
+  // Control characters go first: they mark where a kept property name is put back.
+  const oneLine = message.slice(0, 2000).replace(/[\s\u0000-\u001f]+/g, ' ');
+  const kept = oneLine.match(PROPERTY) ?? [];
+  let next = 0;
+  const masked = oneLine.replace(PROPERTY, () => `\u0001${next++}\u0001`);
+  const scrubbed = SCRUBS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), masked);
+  return scrubbed.replace(/\u0001(\d+)\u0001/g, (_, i: string) => kept[Number(i)] ?? '').slice(0, MAX_MESSAGE_CHARS);
 }
 
 const KNOWN_SEGMENTS: ReadonlySet<string> = new Set([...APP_PAGE_SEGMENTS, 'dashboard', 'onboarding', API_DOCS_PATH.slice(1)]);
@@ -105,7 +124,7 @@ export async function recordError({ source, error, route, meta }: ErrorReport): 
       message: `${name}: ${message} (${route})`,
       meta: { route, ...meta, ...(digest ? { digest } : {}) },
       key,
-      maxPerHour: MAX_DISTINCT_PER_HOUR,
+      maxPerHour: MAX_DISTINCT_PER_HOUR[source],
     });
   } catch (err) {
     console.error('[errorReport] could not record an error', err instanceof Error ? err.name : 'unknown error');
