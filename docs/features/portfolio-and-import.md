@@ -318,7 +318,7 @@ functions do not re-check them.
 | Risk card severity | `buildRiskCards` | Top 3 share: high at 50 or more, medium at 35 or more. Top sector: high at 40, medium at 30. A holding above the risk profile's single-stock limit (ADR 0075) names it, and a "low" concentration becomes "medium" | No cards when nothing is priced | n/a | n/a |
 | Return ranking | `returnRanking` | Gainers have return above 0, sorted high to low; losers below 0, sorted low to high | Neither list | Return of exactly 0 appears in neither list | n/a |
 | Filters | `filterHoldings` | "In profit" means P&L above 0; "In loss" means below 0 | Only under All | n/a | n/a |
-| Peak since purchase | `peakSincePurchase` (`portfolio/peak.ts`) | Highest daily close on or after the purchase date. The live price counts as a close. Below-peak % is (peak minus ltp) divided by peak, times 100, never negative | null: no label shown | n/a | n/a |
+| Peak since purchase | `peakSincePurchase` (`portfolio/peak.ts`) | Highest daily close on or after the purchase date. The live price counts as a close. Below-peak % is (peak minus ltp) divided by peak, times 100, never negative | null: no label shown, also when the holding's history is not current (#1069) | n/a | n/a |
 | 52-week position | `yearRange` (`portfolio/yearRange.ts`) | (ltp minus low) divided by (high minus low), clamped to 0 to 1. "Near high" at 0.95 or more; "near low" at 0.05 or less | null if any input is missing or high is not above low | n/a | n/a |
 | Value over time | `buildPortfolioSeries` (`dashboard/portfolioSeries.ts`) | Sum of current quantity times close, per day, only on days where every priced holding has a close | A holding with no price history is left out and named in `gaps` | n/a | n/a |
 | Return over the range | `returnPct` (`portfolio/compare.ts`) | (value divided by first non-zero value, minus 1) times 100 | null points | n/a | n/a |
@@ -491,7 +491,7 @@ is no foreign-key enforcement.
 | --- | --- | --- |
 | MongoDB | All collections in section 7 | Every store module (`getDb`) |
 | fundamentals-api `/search` | Symbol and name candidates for imports | `match.ts` through `searchSymbolsStrict` |
-| fundamentals-api company, ratios, prices | Company name and sector, P/E and ROCE for journal snapshots, five-year closes for the value chart and peak | `enrichedHoldings.ts`, `tradeJournal/record.ts`, `portfolioHistory.ts`, `portfolio/page.tsx` |
+| fundamentals-api company, ratios, prices | Company name and sector, P/E and ROCE for journal snapshots, five-year closes for the value chart and peak | `enrichedHoldings.ts`, `tradeJournal/record.ts`, `portfolioHistory.ts`, `readerPrices.ts`, `portfolio/page.tsx` |
 | Yahoo quotes, then fundamentals-api quotes | Live price, previous close, 52-week range | `getQuotes` in `dashboard/fundamentalsApi.ts` (Yahoo first, per ADR 0024) |
 | User's AI provider (through the Vercel AI SDK `generateObject`) | Reading images, PDFs and DOCX files only | `extractUnstructured.ts` |
 | Commodity prices | Estimated value of physical metals | `commodities/getCommodities` |
@@ -588,7 +588,7 @@ The tax view says it is an estimate and not tax advice.
 | Headline total return with an unpriced holding | Return is measured over the priced holdings only (fixed in #676; before, the unpriced cost showed as a loss). The row shows "Price unavailable"; the hero does not yet say how many are unpriced (#681) | `computeHero` in `heroMetrics.ts` |
 | Default guardrail alerts fail | The holding is saved and returned. No alerts are created. The failure is swallowed | `guardrails.ts` |
 | Journal snapshot fails | The holding is saved. The journal entry is missing. The failure is logged on each occurrence; the user is not told | `record.ts` |
-| Portfolio page load fan-out | One five-year price request per held symbol for the value chart, one more per holding with a purchase date for peak, a company lookup per holding, plus the Nifty series, metals, news and purchase dates. Caching depends on the fetch layer (not verified here) | `portfolio/page.tsx`, `getEnrichedHoldings` |
+| Portfolio page load fan-out | One five-year price request per held symbol for the value chart, one more per holding with a purchase date for peak, a company lookup per holding, plus the Nifty series, metals, news and purchase dates. Stored rows come back at once and stale ones are refreshed afterwards, at most 20 a minute per instance (#1069, see `dashboard-home.md`) | `portfolio/page.tsx`, `getEnrichedHoldings` |
 | Side effects after the response | Guardrails, journal, RAG resync and analyst spawn run in `after()`, so the platform waits for them up to the route's time limit. Not retried: a failed or timed-out one is lost | `holdingCommands.ts` |
 | A holding is edited so its lots no longer add up | The portfolio row, import result or Mitra confirmation says so (the onboarding list does not); the tax view uses one lot and the Tax page names the holding. Lots are kept | `lotsStaleMessage`, `taxLotsFor` |
 | Onboarding quick add while search cannot be run | No popup: a line under the row says search is unavailable, and the typed NSE symbol is sent as written (checked for ticker format, not that it is listed, as on the Portfolio page). The results list also closes on Escape or when focus leaves it (#1047) | `HoldingsStep.tsx`, `quickAddSymbol` |

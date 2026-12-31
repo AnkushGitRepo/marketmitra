@@ -80,18 +80,29 @@ const noteDate = (iso: string): string =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** A plain sentence or two for under the chart; null when the series is complete. */
+const OUTDATED_ENDINGS: Record<NonNullable<SeriesGaps['outdated']>['state'], string> = {
+  updating: ' and is being updated: reload in a minute to see the latest.',
+  waiting: ': newer prices have not been fetched yet. Open this page again later.',
+  'not-updated': ': newer prices could not be fetched just now.',
+};
+
 export function historyGapNote(gaps: SeriesGaps | undefined): string | null {
   if (!gaps) return null;
+  const notLoaded = gaps.notLoaded ?? [];
+  const without = gaps.missing.filter((symbol) => !notLoaded.includes(symbol));
   const parts = [
-    gaps.missing.length > 0
-      ? `Chart leaves out ${gaps.missing.join(', ')}: no price history was returned for this range.`
+    without.length > 0
+      ? `Chart leaves out ${without.join(', ')}: no price history was returned for this range.`
       : null,
+    notLoaded.length > 0 ? `Chart leaves out ${notLoaded.join(', ')}: price history could not be loaded just now.` : null,
     gaps.since && gaps.limitedBy?.length
       ? `Chart starts ${noteDate(gaps.since)}: there are no earlier prices for ${gaps.limitedBy.join(', ')}.`
       : null,
-    gaps.until && gaps.stoppedBy?.length
+    // When the history is outdated there may well be later prices: they have not been fetched.
+    gaps.until && gaps.stoppedBy?.length && !gaps.outdated
       ? `Chart ends ${noteDate(gaps.until)}: there are no later prices for ${gaps.stoppedBy.join(', ')}.`
       : null,
+    gaps.outdated ? `Price history runs to ${noteDate(gaps.outdated.until)}${OUTDATED_ENDINGS[gaps.outdated.state]}` : null,
   ].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(' ') : null;
 }

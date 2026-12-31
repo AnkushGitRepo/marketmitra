@@ -191,7 +191,7 @@ sequenceDiagram
     P->>F: /quote for symbols Yahoo missed
   end
   par Second round (awaited together, Promise.all of 9)
-    P->>F: getPrices 5y per holding (cached 15 min)
+    P->>F: 5y prices per holding, stored rows first (#1069)
     P->>F: /indices (cached 5 min)
     P->>F: one batched quote call for the WATCHLIST (since #714)
     P->>F: /ipos open
@@ -252,6 +252,8 @@ Page read of the stored brief (no POST): `getCachedInsight` returns the row with
 
 **Value chart (`portfolioHistory.ts`, `portfolioSeries.ts`).** The series applies today's quantity of each holding to its past daily closes. It is not a transaction history; the code comment says so, and the card does not (section 12, item 6). A day is plotted only if every holding that has any price history has a close that day, so a missing day cannot draw a false dip (#441). A holding with no history at all is left out and named in `gaps.missing`. The series is built from one five-year fetch per holding, then sliced for 1M, 6M, 1Y and 5Y (`pricePeriods.ts`).
 
+**Stored history first (#1069).** The dashboard and portfolio pages read prices through `readerPrices.ts`, not `getPrices`. When the service's stored rows are older than 4 hours it returns them at once (`defer_refresh=true`, header `X-History-State: refresh-due`) and the app makes a second, ordinary read after the response to refresh them; a symbol with nothing stored, or whose newest row is more than 10 days old, still waits. The read is `no-store`; answers are held per app instance for 5 minutes when current, 1 minute when not and 30 seconds when the read failed. Price requests for one view of N holdings with nothing held: N reads, plus one refresh for each stale one, with at most 20 refreshes started per minute per instance and 10 running at once (14 holdings: 14 to 28 requests; 30: 30 to 50; 150: 150 to 170, more than the service's 120 a minute for one address). These are price requests from one instance only: the page's company, quote and news reads, other visitors and other instances count against the same limit. A holding whose read failed (429 included) is named as not loaded. While a holding with history is not current the chart note gives the date the history runs to (`gaps.outdated`), promises an update only when each such holding's refresh has been started, and that holding's peak since purchase is left out. Alerts, AI, reports, MCP and `/api/stock/{ticker}/prices` use `getPrices` and wait for the refresh as before (`readerPrices.callers.test.ts`).
+
 **Hero ranges (`heroRanges.ts`).** 1W is the last six points of the one-month series, not a separate fetch. There is no 1D tab because there is no intraday data.
 
 **Movers (`quotes.ts`, `watchlist.ts`).** Gainers are the top five with a positive change percentage; losers are the bottom five with a negative one, reversed. Both come from the fixed 11-symbol `WATCHLIST` of large caps. SME stocks can never appear (ADR 0066, locked by `movers.test.ts`). The panel titles say "large caps" since #714 (they used to say "(watchlist)", which read as the user's own).
@@ -297,7 +299,7 @@ Internal fundamentals-api routes read by this page. Not in the public spec; the 
 | Method and path | Used by | Next-side cache (seconds) |
 | --- | --- | --- |
 | GET `/companies/{symbol}` | `getCompany` (holdings names, movers, brief helpers) | 3600 |
-| GET `/companies/{symbol}/prices?period=5y` | `getPrices` (value chart), 1mo, 6mo, 1y, 5y periods | 900 |
+| GET `/companies/{symbol}/prices?period=5y&defer_refresh=true` | `getPricesForReader` (value chart, sliced to 1mo, 6mo, 1y, 5y) | no-store |
 | GET `/indices` | `getIndices` (index strip) | 300 |
 | GET `/quote?symbols=` | `fetchFundamentalsApiQuotes` (fallback for quotes Yahoo missed) | no-store |
 | GET `/ipos?status=open` (via `iposApi`) | IPO card | not read in full |

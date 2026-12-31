@@ -165,3 +165,8 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 **What changed:** on the maintainer's "deploy": data service `00030-9rr`. App unchanged (`da97440`).
 **Verified:** smoke checks; three live requests with different made-up IP headers counted against one limit (119, 118, 117), so `#1063` holds in production. Upstash limiting is configured.
+
+## 2026-12-31 — IPv6 rate limit and the duplicate price requests
+
+**What changed:** `#1066` (`#1068`): the data service keys IPv6 callers per /64. `#952`: nothing changed, the cause is still unproven (needs Cloud Run and Vercel logs for one occurrence).
+**Verified:** tests first; CI. **Not verified:** not deployed (data service).

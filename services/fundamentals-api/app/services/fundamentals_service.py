@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, date, datetime, timedelta
+from typing import Literal, NamedTuple
 
 from sqlalchemy import Select, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -571,20 +572,42 @@ def _missed_recently(company_id: int) -> bool:
     return missed is not None and datetime.now(UTC) - missed < _PRICE_MISS_RETRY
 
 
+# The newest stored bar a deferred read will show first. Older rows would leave the short ranges empty, so those
+# reads wait. Ten days covers a weekend with market holidays.
+_DEFERRABLE_AGE = timedelta(days=10)
+
+HistoryState = Literal["refresh-due", "not-updated"]
+
+
+class PriceHistory(NamedTuple):
+    """`state` is None when the rows are current: otherwise whether another read would refresh them."""
+
+    points: list[PriceHistoryPointORM]
+    state: HistoryState | None
+
+
 async def get_price_history(
-    session: AsyncSession, company: CompanyORM, period: str = "1y"
-) -> list[PriceHistoryPointORM]:
+    session: AsyncSession, company: CompanyORM, period: str = "1y", defer_refresh: bool = False
+) -> PriceHistory:
+    """Stale rows are refreshed from Yahoo inside this read. `defer_refresh` is for a page a person is reading
+    (#1069): recently stored rows are returned at once, marked `refresh-due`, and the caller
+    makes an ordinary read to refresh them."""
+    company_id = company.id
     latest_stmt = (
         select(PriceHistoryPointORM)
-        .where(PriceHistoryPointORM.company_id == company.id)
+        .where(PriceHistoryPointORM.company_id == company_id)
         .order_by(PriceHistoryPointORM.trade_date.desc())
         .limit(1)
     )
     latest = (await session.execute(latest_stmt)).scalar_one_or_none()
+    today = datetime.now(UTC).date()
+    cutoff = price_period_cutoff(period, today)
 
     stale = latest is None or _is_stale(latest.fetched_at, _settings.prices_cache_ttl_hours)
-    if stale and not _missed_recently(company.id):
-        company_id, stored_day = company.id, latest.trade_date if latest else None
+    due = stale and not _missed_recently(company_id)
+    deferred = due and defer_refresh and latest is not None and latest.trade_date >= today - _DEFERRABLE_AGE
+    if due and not deferred:
+        stored_day = latest.trade_date if latest else None
         points = await tier2_yfinance.get_price_history(
             company.nse_symbol, company.bse_code, _PRICE_INGEST_PERIOD
         )
@@ -596,16 +619,18 @@ async def get_price_history(
         else:
             _price_misses.pop(company_id, None)
 
-    cutoff = price_period_cutoff(period, datetime.now(UTC).date())
     stmt = (
         select(PriceHistoryPointORM)
         .where(
-            PriceHistoryPointORM.company_id == company.id,
+            PriceHistoryPointORM.company_id == company_id,
             PriceHistoryPointORM.trade_date >= cutoff,
         )
         .order_by(PriceHistoryPointORM.trade_date.desc())
     )
-    return list((await session.execute(_reread(stmt))).scalars())
+    rows = list((await session.execute(_reread(stmt))).scalars())
+    if deferred:
+        return PriceHistory(rows, "refresh-due")
+    return PriceHistory(rows, "not-updated" if stale and _missed_recently(company_id) else None)
 
 
 async def get_about(session: AsyncSession, company: CompanyORM) -> str | None:
