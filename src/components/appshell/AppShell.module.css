@@ -34,6 +34,7 @@
 .main {
   max-width: 1240px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
   padding: 32px 24px 0;
 }
