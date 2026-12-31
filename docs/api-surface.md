@@ -149,7 +149,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Purpose:** List the current user's alerts (all statuses), newest first. See [ADR 0014](./decisions/0014-alerts-engine-scope.md).
 - **Auth:** required — Clerk session in hosted mode, fixed `"local"` user in self-host (`src/lib/currentUserId.ts`).
 - **Request:** none.
-- **Response:** `data`: `Alert[]` — `{ id, userId, type, symbol, params, note, status, rearm, cooldownMinutes, armed, cooldownUntil, lastEvaluatedAt, triggeredAt, lastObservedValue, peakPrice, source, createdAt, updatedAt }`. `type` ∈ `price_threshold | percent_move | week52_breach | portfolio_pnl | trailing_stop | cumulative_drawdown`; `params` shape depends on `type`. `peakPrice` is only meaningful for `trailing_stop` (null otherwise). `source` ∈ `user | auto_guardrail | mitra` (ADR 0030) — who created the alert.
+- **Response:** `data`: `Alert[]` — `{ id, userId, type, symbol, params, note, status, rearm, cooldownMinutes, armed, cooldownUntil, lastEvaluatedAt, triggeredAt, lastObservedValue, peakPrice, source, createdAt, updatedAt, paramsChangedAt? }`. `type` ∈ `price_threshold | percent_move | week52_breach | portfolio_pnl | trailing_stop | cumulative_drawdown`; `params` shape depends on `type`. `peakPrice` is only meaningful for `trailing_stop` (null otherwise). `source` ∈ `user | auto_guardrail | mitra` (ADR 0030) — who created the alert.
 - **Errors:** `401` if not authenticated.
 
 ### `POST /api/alerts`

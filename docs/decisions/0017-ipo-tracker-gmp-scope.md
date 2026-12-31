@@ -218,6 +218,9 @@ Two clarifications from the user, applied:
 
 - `opens` follows section 3 above: it fires while `open_date <= today < close_date` (and always on the open date). A watch created
   during the bidding window is therefore told about issues already open.
-- `allotment_listing` also fires the day after the event when that day was missed, but only for an alert created before the event,
-  so a new alert is never told about the past. The text then gives the date instead of saying "today".
+- `allotment_listing` also fires the day after the event when that day was missed, but only when the alert's settings were last
+  changed before the event (the optional `paramsChangedAt`, else `createdAt`) and it has not fired since, so a new or newly edited
+  alert is not told about the past. The text then gives the date instead of saying "today".
+- Saving the IPO watch keeps its `sentKeys`, so an edit does not send an event again. Only the `:gmp` keys are dropped, when the
+  grey-market level changes.
 - `last_day` still fires only on the closing date: after it there is nothing left to apply for.

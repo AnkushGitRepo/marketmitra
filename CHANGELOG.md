@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - IPO alerts and the IPO watch no longer miss an opening, allotment or listing when a day's check is missed, and the grey-market alert now says the premium is "at or above" your level. (#696)
+- Saving changes to your IPO watch no longer sends again the events you were already told about. (#696)
 - IPOs are no longer marked listed before trading starts on listing day, the timeline no longer shows bidding as next on a listed issue, the "Source" link on an IPO works, and grey-market premium now shows for an upcoming issue that has no price yet. (#696)
 - One headline the database refuses no longer stops the rest of a news refresh from being stored; Mitra can find RBI, SEBI and TRAI notices for 180 days instead of 45; and a corpus run now reports an unreachable news service instead of "0 seen". (#703)
 - Refused API requests (an unknown token, a token on a route it cannot read, a cross-site write) now leave a sampled line in the server log, and the refusals made before a route runs include `data: null` like other errors. (#671)
