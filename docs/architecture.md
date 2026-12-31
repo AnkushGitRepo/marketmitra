@@ -354,7 +354,7 @@ itself.
 - **File-based portfolio import** — attaching a file in the chat widget hits
   `POST /api/portfolio-import/extract` directly (not a chat tool call): CSV/XLSX are
   parsed deterministically (`src/lib/portfolio-import/extractStructured.ts`, `exceljs` +
-  `csv-parse`, header row detected by keyword); images/PDF/DOCX go through the user's own
+  `csv-parse`, header row detected by keyword; XLSX is read in a separate, limited process, ADR 0127); images/PDF/DOCX go through the user's own
   AI key via `generateObject` (`extractUnstructured.ts` — vision for images, `unpdf`/
   `mammoth` text extraction first for PDF/DOCX). `match.ts` resolves each extraction
   against the fundamentals-api company database (`/search` is substring-only — queries a

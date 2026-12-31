@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - IPOs are no longer marked listed before trading starts on listing day, the timeline no longer shows bidding as next on a listed issue, the "Source" link on an IPO works, and grey-market premium now shows for an upcoming issue that has no price yet. (#696)
 - A share that has not traded for over a week is no longer stamped with a fresh Screener price date, and a price update that misses a large part of the main board is reported as failed instead of passing quietly. (#684)
 - The Screener now shows which column it is sorted by when you open it without choosing one, shows the last page instead of an empty table for an old link past the end, and lists sectors and industries for the board you picked. (#686)
+- An XLSX file whose header row has an empty column, such as a sheet that starts in column B, can now be imported. (#1096)
 - One headline the database refuses no longer stops the rest of a news refresh from being stored; Mitra can find RBI, SEBI and TRAI notices for 180 days instead of 45; and a corpus run now reports an unreachable news service instead of "0 seen". (#703)
 - Refused API requests (an unknown token, a token on a route it cannot read, a cross-site write) now leave a sampled line in the server log, and the refusals made before a route runs include `data: null` like other errors. (#671)
 - The System log now gets a warning when the rate-limit store is too slow to answer and requests pass unlimited, as it already did when the store failed. (#726)
@@ -358,6 +359,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Spreadsheet import now limits the time and memory one workbook can take, and says so when a file is too complex to read. (#1096)
 - Portfolio import now checks what an uploaded file really contains and how large it is once unpacked, treats a document's text as data rather than instructions to the AI, and says when a long document was not read to the end. (#678)
 - The data service's rate limit now counts an IPv6 caller by its /64 network, as the app does, so changing address within one network no longer starts a new budget. (#1066)
 - The data service's request limit can no longer be dodged by calling it directly with a made-up client address header. (#1063)

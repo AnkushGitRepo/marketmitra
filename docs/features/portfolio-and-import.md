@@ -384,7 +384,7 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Rule | Value | Source |
 | --- | --- | --- |
 | Maximum file size | 10 MB; an empty file is refused | `extract/route.ts` (`MAX_FILE_BYTES`) |
-| Content check | The content must match the kind: a zip for XLSX and DOCX (at most 2,000 directory records and 30 MB unpacked, measured by unpacking every entry the parsers' own zip reader lists; an entry with a wrong declared size is refused), `%PDF-` for PDF, no NUL bytes in CSV (#678) | `fileChecks.ts` |
+| Content check | The content must match the kind: a zip for XLSX and DOCX (at most 2,000 directory records and 30 MB unpacked, measured by unpacking every entry the parsers' own zip reader lists; an entry with a wrong declared size is refused), `%PDF-` for PDF, no NUL bytes in CSV (#678). Entries may not share their packed bytes (#1096) | `fileChecks.ts` |
 | Request length | A declared length over 10 MB (plus 64 KB for multipart) is refused before the body is read | `extract/route.ts` |
 | Sheet rows | More than 5,000 rows below the first is refused | `extractStructured.ts` |
 | PDF pages | More than 50 is refused | `extractUnstructured.ts` |
@@ -392,7 +392,8 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Old `.xls` | Refused; the user is asked to save as `.xlsx` or `.csv` | `extract/route.ts` |
 | Accepted kinds | `text/csv` or `.csv`; spreadsheetml or `.xlsx`; wordprocessingml or `.docx`; PDF; an image whose content is PNG, JPEG, WebP, GIF or HEIC (the type sent to the provider comes from the content) | `extract/route.ts` (`detectKind`), `fileChecks.ts` |
 | CSV delimiters | Comma, semicolon or tab, chosen by the most occurrences in the first non-empty line. A byte order mark is removed | `extractStructured.ts` |
-| XLSX | First worksheet only | `extractStructured.ts` (`parseXlsxBuffer`) |
+| XLSX | First worksheet only; the first 256 columns, and 500 characters of a cell | `xlsxRowsChild.cjs` |
+| XLSX reading limits | Read in a separate process with 10 seconds and a 256 MB heap; column settings, validation lists and conditional formats are skipped (#1096) | `readXlsxRows.ts`, `xlsxRowsChild.cjs` |
 | Header row | Searched in the first 5 rows. It must contain a Symbol, a Quantity and an Avg Price alias | `extractStructured.ts` |
 | Symbol aliases | symbol, ticker, scrip, instrument, security, stock, company | `extractStructured.ts` |
 | Quantity aliases | net qty, quantity, qty, no of shares, shares, units, holding qty | `extractStructured.ts` |
@@ -602,6 +603,7 @@ The tax view says it is an estimate and not tax advice.
 | Two holdings of one symbol exist | Both are listed. Import's diff keeps only the last one for `update`. The what-if and allocation add them as separate positions | `diff.ts` (`Map` by symbol), `portfolioMetrics.ts` |
 | Import: row has zero or negative quantity or price | The row is skipped. The skipped rows and merge notes are computed but not returned by the extract route, so the user is not told | `extractStructured.ts`, `extract/route.ts` |
 | Import: a file with no recognisable header | 422 with the missing column names | `extractStructured.ts` |
+| Import: an XLSX that needs more time or memory than allowed | 422 saying the workbook is too complex, and to export only holdings or save as CSV (#1096) | `readXlsxRows.ts` |
 | Import: image, PDF or DOCX with no AI key | 400 `no_ai_key`, with a hint to add a key in Settings | `extract/route.ts` |
 | Import: AI provider error | 422 with a normalised message | `extractUnstructured.ts` |
 | Import: scanned PDF | 422 saying there is no extractable text | `extractUnstructured.ts` |
@@ -656,6 +658,7 @@ Gaps found by file name (not by running coverage):
 - No test file for `POST /api/portfolio-import/extract`, or for `extractUnstructured.ts` (the AI path).
 - No test file for `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`; `lib/cash/store.ts` and `tradeJournal/store.ts` are tested for their indexes only.
 - `POST /api/portfolio-import/extract` is tested in `extract.route.test.ts`, the AI path (with the model mocked) in `extractUnstructured.test.ts`, the content checks in `fileChecks.test.ts`.
+- `POST /api/portfolio-import/extract` is tested in `extract.route.test.ts`, the AI path (with the model mocked) in `extractUnstructured.test.ts`, the content checks in `fileChecks.test.ts`, the XLSX reading limits in `xlsxLimits.test.ts`.
 - No test file for `src/lib/tradeJournal/store.ts`, `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`.
 - No component test for the Portfolio page was found in `src/`.
 - End to end: `e2e/portfolio.spec.ts` covers a cash entry, a journal snapshot on add, a what-if on a mutual fund and the tax page load. Nothing covers the import or lot editing.
@@ -722,3 +725,4 @@ run locally: `npm run build` (CI). **Not verified:** the live page, and whether 
 - **#677:** the script, the index it creates and the 409 for a race are written ([runbook](../runbooks/677-duplicate-holdings.md)). Not yet run on production.
 - **#907:** a search outage no longer reads as `unmatched`: the row is `unavailable` and says so. Fragments longer than the service's 64-character limit are cut, so a long company name is not taken for an outage. Verified by unit tests only; the card was not checked in a browser.
 - **#1073 (2026-12-31):** daily price history refresh for held stocks (section 12). Unit tests only; not run against a data service or in production, and not reviewed.
+- **#1096:** XLSX is read in a separate process with time and memory limits; shared zip entries are refused. Verified by tests, a production build and running the reader from only the files the build traced for the route. Not checked on Vercel: after a deploy, import a real XLSX once.
