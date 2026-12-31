@@ -1,5 +1,6 @@
 // What the Alerts page shows and how it groups, filters and words each alert. Pure: "now" is passed in.
 
+import type { GuardrailDefaults } from '@/lib/onboarding/profiles';
 import type { Alert } from '@/lib/alerts/types';
 import { TARGET_ALERT_NOTE_PREFIX } from '@/lib/conviction/targetAlert';
 import { formatInr } from '@/lib/dashboard/format';
@@ -159,9 +160,23 @@ export function alertFacts(alert: Alert): AlertFact[] {
   return facts;
 }
 
+/** What a new holding's default pair is for this user (the risk profile sets the percentages). */
+export interface GuardrailFigures extends GuardrailDefaults {
+  readonly windowSessions: number;
+}
+
 /** The one-line banner under the header. */
-export function guardrailBanner(enabled: boolean): { readonly text: string; readonly on: boolean } {
+export function guardrailBanner(enabled: boolean, { trailPct, drawdownPct }: GuardrailFigures): { readonly text: string; readonly on: boolean } {
   return enabled
-    ? { on: true, text: 'Auto-guardrails active: 10% trailing stop and 15% drawdown watch on new holdings.' }
+    ? { on: true, text: `Auto-guardrails active: ${trailPct}% trailing stop and ${drawdownPct}% drawdown watch on new holdings.` }
     : { on: false, text: 'Auto-guardrails are off: new holdings get no default stop or drawdown alert.' };
+}
+
+/** The explanation beside the setting. */
+export function guardrailHint({ trailPct, drawdownPct, windowSessions }: GuardrailFigures): string {
+  return (
+    `When on, every new holding automatically gets a ${trailPct}% trailing stop and a drawdown watch ` +
+    `(${drawdownPct}% over ${windowSessions} sessions). Mitra tells you when it sets one up, and you can edit or remove ` +
+    'either alert anytime.'
+  );
 }

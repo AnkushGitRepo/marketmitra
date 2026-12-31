@@ -1,4 +1,5 @@
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { DEFAULT_DRAWDOWN_WINDOW_SESSIONS, guardrailDefaultsForUser } from '@/lib/alerts/guardrails';
 import { listAlerts } from '@/lib/alerts/store';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { getAutoGuardrailsEnabled, getNotificationChannelSettingsView } from '@/lib/userSettings';
@@ -24,6 +25,8 @@ export default async function AlertsPage({
   }
 
   const { new: newParam, symbol, settings } = await searchParams;
+  // The percentages follow the risk profile; reading it never throws.
+  const guardrailDefaults = guardrailDefaultsForUser(userId);
   // Load all four independent reads together; a failure in any single source degrades only that card rather than returning 500.
   const [alertsResult, channelsResult, guardrailsResult, emailStatusResult] = await Promise.allSettled([
     listAlerts(userId),
@@ -50,6 +53,7 @@ export default async function AlertsPage({
       channelsView={channelsView}
       encConfigured={isEncKeyConfigured()}
       autoGuardrailsEnabled={autoGuardrailsEnabled}
+      guardrailFigures={{ ...(await guardrailDefaults), windowSessions: DEFAULT_DRAWDOWN_WINDOW_SESSIONS }}
       emailStatus={emailStatus}
       nowIso={new Date().toISOString()}
     />

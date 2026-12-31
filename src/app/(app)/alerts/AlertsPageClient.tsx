@@ -20,6 +20,7 @@ import {
   defaultTab,
   filterAlerts,
   guardrailBanner,
+  type GuardrailFigures,
   splitSections,
   tabCounts,
   visibleTabs,
@@ -48,6 +49,7 @@ interface AlertsPageClientProps {
   channelsView: NotificationChannelSettingsView | null;
   encConfigured: boolean;
   autoGuardrailsEnabled: boolean;
+  guardrailFigures: GuardrailFigures;
   emailStatus: EmailAlertStatus | null;
   /** The server's clock, so "triggered this week" is the same on the server and the client. */
   nowIso: string;
@@ -55,7 +57,7 @@ interface AlertsPageClientProps {
 
 const SECTION_TITLE = { attention: 'Needs attention', monitoring: 'Active monitoring', paused: 'Paused', resolved: 'Earlier triggers' } as const;
 
-export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings = false, prefillSymbol, channelsView, encConfigured, autoGuardrailsEnabled, emailStatus, nowIso }: AlertsPageClientProps) {
+export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings = false, prefillSymbol, channelsView, encConfigured, autoGuardrailsEnabled, guardrailFigures, emailStatus, nowIso }: AlertsPageClientProps) {
   const router = useRouter();
   const now = useMemo(() => new Date(nowIso), [nowIso]);
   const counts = useMemo(() => tabCounts(alerts), [alerts]);
@@ -72,7 +74,7 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
   const groupsPresent = useMemo(() => GROUP_ORDER.filter((g) => alerts.some((a) => alertGroup(a) === g)), [alerts]);
   const filtered = useMemo(() => filterAlerts(alerts, { tab, group, text }), [alerts, tab, group, text]);
   const sections = useMemo(() => splitSections(filtered, now), [filtered, now]);
-  const banner = guardrailBanner(autoGuardrailsEnabled);
+  const banner = guardrailBanner(autoGuardrailsEnabled, guardrailFigures);
   const filtersActive = group !== 'all' || text.trim() !== '';
 
   const mutate = async (id: string, init: RequestInit, failure: string) => {
@@ -231,7 +233,7 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
           <>
             <EmailAlertsCard initial={emailStatus} />
             <MailingPrefsCard />
-            <GuardrailsToggle initialEnabled={autoGuardrailsEnabled} />
+            <GuardrailsToggle initialEnabled={autoGuardrailsEnabled} figures={guardrailFigures} />
             <NotificationChannelsCard initialView={channelsView} encConfigured={encConfigured} />
           </>
         )}

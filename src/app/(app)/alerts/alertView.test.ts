@@ -7,6 +7,7 @@ import {
   defaultTab,
   filterAlerts,
   guardrailBanner,
+  guardrailHint,
   isRecentlyTriggered,
   splitSections,
   tabCounts,
@@ -133,9 +134,15 @@ describe('alertTitle / alertFacts', () => {
   });
 });
 
-describe('guardrailBanner', () => {
-  it('states the defaults when on and the consequence when off', () => {
-    expect(guardrailBanner(true)).toMatchObject({ on: true, text: expect.stringContaining('10% trailing stop') });
-    expect(guardrailBanner(false)).toMatchObject({ on: false, text: expect.stringMatching(/off/i) });
+describe('guardrail wording', () => {
+  const defaults = { trailPct: 15, drawdownPct: 30, windowSessions: 4 };
+
+  it('states the chosen percentages when on and the consequence when off', () => {
+    expect(guardrailBanner(true, defaults).text).toBe('Auto-guardrails active: 15% trailing stop and 30% drawdown watch on new holdings.');
+    expect(guardrailBanner(false, defaults)).toMatchObject({ on: false, text: expect.stringMatching(/off/i) });
+  });
+
+  it('says in the setting what a new holding gets', () => {
+    expect(guardrailHint(defaults)).toContain('a 15% trailing stop and a drawdown watch (30% over 4 sessions)');
   });
 });

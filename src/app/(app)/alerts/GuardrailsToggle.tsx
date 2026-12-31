@@ -1,16 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { guardrailHint, type GuardrailFigures } from './alertView';
 import styles from './GuardrailsToggle.module.css';
 
 interface Props {
   initialEnabled: boolean;
+  figures: GuardrailFigures;
 }
 
 /** Toggle for the default trailing-stop + drawdown-watch pair auto-created
  * on every new holding (ADR 0030). Lives next to the notification-channel
  * settings since it's the same "what happens automatically" surface. */
-export function GuardrailsToggle({ initialEnabled }: Props) {
+export function GuardrailsToggle({ initialEnabled, figures }: Props) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +43,7 @@ export function GuardrailsToggle({ initialEnabled }: Props) {
     <div className={styles.card}>
       <div>
         <h3 className={styles.title}>Default guardrail alerts</h3>
-        <p className={styles.hint}>
-          When on, every new holding automatically gets a 10% trailing stop and a drawdown watch
-          (15% over 4 sessions) — Mitra tells you when it sets one up, and you can edit or remove
-          either alert anytime below.
-        </p>
+        <p className={styles.hint}>{guardrailHint(figures)}</p>
         {error && <p className={styles.error}>{error}</p>}
       </div>
       <label data-touch="halo" className={styles.switchLabel}>
