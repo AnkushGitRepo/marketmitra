@@ -10,6 +10,8 @@ export interface SeriesGaps {
   until?: string;
   /** The holdings whose prices stopped early. */
   stoppedBy?: string[];
+  /** Set when some history is not current: the date it runs to, and whether a refresh is on its way. */
+  outdated?: { until: string; updating: boolean };
 }
 
 export interface RangeSeries {

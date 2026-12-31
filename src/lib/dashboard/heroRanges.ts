@@ -1,4 +1,4 @@
-import type { RangeSeries } from './chartMath';
+import type { RangeSeries, SeriesGaps } from './chartMath';
 import type { PricePeriod } from './fundamentalsApi';
 
 // Timeframes offered on the hero chart. There is no intraday price data, so there is deliberately no 1D tab:
@@ -14,16 +14,20 @@ export const HERO_RANGE_LABELS: Record<HeroRange, string> = { '1w': '1W', '1mo':
 export const WEEK_POINTS = 6;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** What still applies to a short slice: a late start or early end of the longer range says nothing about it. */
+function carriedGaps(gaps: SeriesGaps | undefined): { gaps?: SeriesGaps } {
+  if (!gaps || (gaps.missing.length === 0 && !gaps.outdated)) return {};
+  return { gaps: { missing: gaps.missing, ...(gaps.outdated ? { outdated: gaps.outdated } : {}) } };
+}
+
 export function lastPoints(series: RangeSeries, count: number): RangeSeries {
   if (count <= 0) return { v: [], l: [] };
-  // A late start in the longer range says nothing about the last few days; a left-out holding still does.
-  const missing = series.gaps?.missing ?? [];
   const d = series.d ? series.d.slice(-count) : undefined;
   return {
     v: series.v.slice(-count),
     l: series.l.slice(-count),
     ...(d ? { d } : {}),
-    ...(missing.length > 0 ? { gaps: { missing } } : {}),
+    ...carriedGaps(series.gaps),
   };
 }
 
@@ -38,12 +42,11 @@ export function lastWeekByDate(series: RangeSeries): RangeSeries {
   const cutoffMs = endMs - WEEK_MS;
   const start = dates.findIndex((iso) => Date.parse(iso) >= cutoffMs);
   if (start <= 0) return series;
-  const missing = series.gaps?.missing ?? [];
   return {
     v: series.v.slice(start),
     l: series.l.slice(start),
     d: dates.slice(start),
-    ...(missing.length > 0 ? { gaps: { missing } } : {}),
+    ...carriedGaps(series.gaps),
   };
 }
 

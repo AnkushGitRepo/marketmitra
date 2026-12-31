@@ -89,8 +89,14 @@ export function historyGapNote(gaps: SeriesGaps | undefined): string | null {
     gaps.since && gaps.limitedBy?.length
       ? `Chart starts ${noteDate(gaps.since)}: there are no earlier prices for ${gaps.limitedBy.join(', ')}.`
       : null,
-    gaps.until && gaps.stoppedBy?.length
+    // When the history is outdated there may well be later prices: they have not been fetched.
+    gaps.until && gaps.stoppedBy?.length && !gaps.outdated
       ? `Chart ends ${noteDate(gaps.until)}: there are no later prices for ${gaps.stoppedBy.join(', ')}.`
+      : null,
+    gaps.outdated
+      ? `Price history runs to ${noteDate(gaps.outdated.until)}${
+          gaps.outdated.updating ? ' and is being updated: reload in a minute to see the latest.' : ': newer prices could not be fetched just now.'
+        }`
       : null,
   ].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(' ') : null;

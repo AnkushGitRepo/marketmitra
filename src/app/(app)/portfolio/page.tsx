@@ -12,7 +12,7 @@ import { getCommodities } from '@/lib/commodities/getCommodities';
 
 import { listHoldings } from '@/lib/holdings';
 import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
-import { getPrices } from '@/lib/dashboard/fundamentalsApi';
+import { getPricesForReader } from '@/lib/dashboard/readerPrices';
 import { listPurchaseDates } from '@/lib/tax/dates';
 import { peakSincePurchase, type PeakSincePurchase } from '@/lib/portfolio/peak';
 import { getNews } from '@/lib/dashboard/newsApi';
@@ -74,11 +74,13 @@ export default async function PortfolioPage() {
   const metalsValue = bullionEntries.length > 0 ? valueBullion(bullionEntries, commodities).totalValue : 0;
 
   // Peak since purchase: only for holdings with a purchase date, from real daily closes. The value history above already
-  // read the same 5-year prices, so these are shared with it. A failed lookup just leaves that holding without a peak.
+  // read the same 5-year prices, so these are shared with it. A failed lookup just leaves that holding without a peak,
+  // and so does a history that is not current: a later, higher close would be missing from it (#1069).
   const peakEntries = await mapWithConcurrency(holdings, DATA_SERVICE_CONCURRENCY, async (h) => {
     const date = purchaseDates[h.id];
     if (!date) return null;
-    return [h.id, peakSincePurchase(await getPrices(h.symbol, '5y'), date, h.ltp)] as const;
+    const { rows, state } = await getPricesForReader(h.symbol, '5y');
+    return [h.id, state === 'current' ? peakSincePurchase(rows, date, h.ltp) : null] as const;
   });
   const peaks = Object.fromEntries(peakEntries.filter((e): e is readonly [string, PeakSincePurchase] => e !== null && e[1] !== null));
 

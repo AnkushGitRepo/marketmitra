@@ -97,6 +97,16 @@ describe('historyGapNote', () => {
     );
   });
 
+  it('says what date outdated history runs to, instead of claiming there are no later prices (#1069)', () => {
+    const gaps = { missing: [], until: '2026-01-05', stoppedBy: ['BBB'] };
+    expect(historyGapNote({ ...gaps, outdated: { until: '2026-01-05', updating: true } })).toBe(
+      'Price history runs to 5 Jan 2026 and is being updated: reload in a minute to see the latest.'
+    );
+    expect(historyGapNote({ missing: [], outdated: { until: '2026-01-05', updating: false } })).toBe(
+      'Price history runs to 5 Jan 2026: newer prices could not be fetched just now.'
+    );
+  });
+
   it('explains a late start', () => {
     expect(historyGapNote({ missing: [], since: '2026-01-05', limitedBy: ['BBB'] })).toBe(
       'Chart starts 5 Jan 2026: there are no earlier prices for BBB.'
