@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { ensureChunksIndexes } from '@/lib/rag/chunks';
 import { indexCorpus } from '@/lib/rag/indexer';
-import { logEvent } from '@/lib/system/eventLog';
+import { logPublicRunEvent } from '@/lib/system/runHistory';
 
 const SOURCE = 'cron:index-corpus';
 
@@ -42,14 +42,14 @@ async function handle(request: Request) {
   try {
     const result = await indexCorpus({ newsLimit });
     const ms = Date.now() - started;
-    await logEvent({ level: 'info', source: SOURCE, message: 'Corpus index run completed', durationMs: ms, meta: { ...result } });
+    await logPublicRunEvent({ level: 'info', source: SOURCE, message: 'Corpus index run completed', durationMs: ms, meta: { ...result } });
     return NextResponse.json({
       success: true,
       data: { ...result, ms },
     });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'indexing failed';
-    await logEvent({
+    await logPublicRunEvent({
       level: 'error',
       source: SOURCE,
       message: `Corpus index run failed: ${errorMessage}`,

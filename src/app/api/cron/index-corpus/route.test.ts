@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const indexCorpus = vi.fn(async () => ({ indexed: 0, pruned: 0 }));
 const ensureChunksIndexes = vi.fn(async () => ({ ok: true }));
@@ -9,6 +9,7 @@ vi.mock('@/lib/rag/indexer', () => ({ indexCorpus }));
 vi.mock('@/lib/rag/chunks', () => ({ ensureChunksIndexes }));
 vi.mock('@/lib/costs/pausedJob', () => ({ pausedJob }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
+vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ findOne: async () => null }) }) }));
 
 const { POST } = await import('./route');
 
@@ -58,5 +59,30 @@ describe('cron run record (#733)', () => {
     });
     await POST(new Request('http://localhost/api/cron/index-corpus', { method: 'POST', headers: { authorization: 'Bearer top-secret' } }));
     expect(written).toBe(true);
+  });
+});
+
+describe('cron run history (#998)', () => {
+  const run = () => POST(new Request('http://localhost/api/cron/index-corpus', { method: 'POST', headers: { authorization: 'Bearer top-secret' } }));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('indexes but logs nothing, success or failure, from a local build in hosted mode', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'hosted');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    expect((await run()).status).toBe(200);
+    indexCorpus.mockRejectedValueOnce(new Error('boom'));
+    expect((await run()).status).toBe(500);
+    expect(indexCorpus).toHaveBeenCalledTimes(2);
+    expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it('logs from the Vercel production deployment', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'hosted');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    await run();
+    expect(logEvent).toHaveBeenCalledTimes(1);
   });
 });

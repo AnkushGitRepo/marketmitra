@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { evaluateAlerts, isNseSession, logEvent } = vi.hoisted(() => ({
+const { evaluateAlerts, isNseSession, logEvent, hostedMark } = vi.hoisted(() => ({
+  hostedMark: vi.fn<() => Promise<unknown>>(async () => null),
   logEvent: vi.fn(async () => undefined),
   evaluateAlerts: vi.fn(),
   isNseSession: vi.fn(),
@@ -8,6 +9,8 @@ const { evaluateAlerts, isNseSession, logEvent } = vi.hoisted(() => ({
 vi.mock('@/lib/alerts/evaluate', () => ({ evaluateAlerts }));
 vi.mock('@/lib/alerts/marketHours', () => ({ isNseSession }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
+vi.mock('@/lib/costs/pausedJob', () => ({ pausedJob: async () => null }));
+vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ findOne: hostedMark }) }) }));
 
 import { GET } from './route';
 
@@ -101,5 +104,34 @@ describe('cron run record (#733)', () => {
     evaluateAlerts.mockRejectedValueOnce(new Error('boom'));
     await call('http://localhost/api/cron/evaluate-alerts?force=1', auth);
     expect(written).toBe(2);
+  });
+});
+
+describe('cron run history (#998)', () => {
+  const run = async (mode: string, nodeEnv: string, vercelEnv: string | undefined) => {
+    vi.stubEnv('CRON_SECRET', 's3cret');
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', mode);
+    vi.stubEnv('NODE_ENV', nodeEnv);
+    vi.stubEnv('VERCEL_ENV', vercelEnv);
+    return call('http://localhost/api/cron/evaluate-alerts?force=1', { authorization: 'Bearer s3cret' });
+  };
+
+  it('runs but logs nothing, success or failure, from a local build in hosted mode', async () => {
+    expect((await run('hosted', 'production', undefined)).status).toBe(200);
+    evaluateAlerts.mockRejectedValueOnce(new Error('boom'));
+    expect((await run('hosted', 'production', undefined)).status).toBe(500);
+    expect(evaluateAlerts).toHaveBeenCalledTimes(2);
+    expect(logEvent).not.toHaveBeenCalled();
+  });
+
+  it('logs from the Vercel production deployment', async () => {
+    await run('hosted', 'production', 'production');
+    expect(logEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs nothing from a local install on the database the public site records in', async () => {
+    hostedMark.mockResolvedValueOnce({ _id: 'x' });
+    await run('self', 'production', undefined);
+    expect(logEvent).not.toHaveBeenCalled();
   });
 });

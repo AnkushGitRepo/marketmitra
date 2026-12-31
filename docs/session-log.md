@@ -4,31 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-30 — Status history gate, remaining negative net worth gaps, kill rules
-
-**What changed:** Merged `#924` (`#895`), `#925` (`#914`), `#926` (`#900`), `#927` (`#899`) and `#928` (`#912`). Filed `#921`–`#923`.
-**Verified:** tests first, a reviewer over the first three, typecheck, tests and CI.
-**Not verified:** nothing from this batch is deployed. `#927` and `#928` had no separate reviewer and no browser check. After deploy, today's `systemUptimeDays` documents should carry `writtenBy: 'hosted'`.
-
-## 2026-12-30 — Data service 5xx causes and Advisor lender and year-gap fixes
-
-**What changed:** Merged `#935` (`#896`), `#937` (`#922`) and `#938` (`#923`). Filed `#929`–`#934` and `#936`.
-**Verified:** tests first; a reviewer found a blocker in `#896` (a reconnect per news item) and in `#922` (all Financial Services exempted), both fixed before merge; typecheck, tests and CI.
-**Not verified:** nothing from this batch is deployed; no timing against Neon; lender industry names come from the taxonomy, not live data. The two blocker fixes were not reviewed again.
-
-## 2026-12-30 — Peer table layout and NSE blocking
-
-**What changed:** Merged `#941` (`#934`). `#933` left unchanged: NSE blocks automated requests; a maintainer decision is noted on the issue. Filed `#939` and `#940`.
-**Verified:** tests first, a reviewer that parsed 16 live Screener pages, CI.
-**Not verified:** not deployed; stored peer rows refresh only after their TTL.
-
-## 2026-12-30 — Deploy of bcf9ba7 and data service 00019-4bk
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00019-4bk`, rollback `00018-8d5`) and then the app (`bcf9ba7`, v0.7.0, no version bump).
-**Verified:** deploy smoke checks; `/api/status` components operational; search, SIP, news, IPO and peer requests answered 200 (NEWGEN 5 peers, EQUITASBNK 7); no errors yet on the new revision.
-**Not verified:** signed-in pages, the new unavailable states, Advisor and analyst changes in use. After the next `status-check`, today's `systemUptimeDays` documents should carry `writtenBy: 'hosted'`. Existing analysts and kill rules may alert at their next check.
-**Noticed:** refreshing `/news` requests often exceed 15 s, also before this deploy (`#942`).
-
 ## 2026-12-30 — Standalone-only companies and slow news refresh
 
 **What changed:** Merged `#948` (`#940`: about 624 of 3,196 Screener rows had no ratios or sector) and `#949` (part of `#942`). Filed `#943`–`#947`.
@@ -94,3 +69,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00024-lh4`, rollback `00023-25w`) and then the app (`211659a`, v0.7.0).
 **Verified:** deploy smoke checks; balance sheet, cash flow, ratio, price and screener requests; no errors on the new revision at check time.
 **Not verified:** signed-in pages and the new column marks in a browser; the `#976` cleanup SQL has not been run.
+
+## 2026-12-31 — Lender sector, expired news, cash flow, cold start, sector names
+
+**What changed:** Merged `#999` (`#959`), `#1000` (`#943`), `#1001` (`#903`), `#1002` (`#985`), `#1003` (part of `#942`), `#1004` (`#989`), `#1005` (part of `#987`) and `#1006` (`#921`). Filed `#995`–`#998`. Left `#947`, `#952` open with reasons; `#973` held for the maintainer.
+**Verified:** tests first; two reviewers; the statement freshness fix on a local Postgres; CI.
+**Not verified:** not deployed; the data service image with `compileall` not built locally; no browser check; `#985` not checked against a real filing.
+
+## 2026-12-31 — Deploy of edcdb43 and data service 00025-fhj
+
+**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00025-fhj`, rollback `00024-lh4`; the image with compiled Python built) and then the app (`edcdb43`, v0.7.0). `#973` not merged.
+**Verified:** deploy smoke checks; cash flow, ratio, price, news and screener requests; no errors on the new revision at check time.
+**Not verified:** cold start times; signed-in pages and the Advisor warning in a browser.

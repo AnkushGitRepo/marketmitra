@@ -14,7 +14,10 @@ export async function pausedJob(source: string): Promise<NextResponse | null> {
     }
     return null;
   }
-  const { logEvent } = await import('@/lib/system/eventLog');
-  await logEvent({ level: 'warn', source, message: 'Skipped: scheduled jobs are stopped by their kill switch' });
+  // Imported here so a job that is allowed to run does not load them.
+  const { isPublicRunSource, logPublicRunEvent } = await import('@/lib/system/runHistory');
+  const entry = { level: 'warn', message: 'Skipped: scheduled jobs are stopped by their kill switch' } as const;
+  if (isPublicRunSource(source)) await logPublicRunEvent({ ...entry, source });
+  else await (await import('@/lib/system/eventLog')).logEvent({ ...entry, source });
   return NextResponse.json({ success: true, data: { skipped: 'Scheduled jobs are stopped by their kill switch.' } });
 }

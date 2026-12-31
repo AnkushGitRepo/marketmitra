@@ -8,6 +8,7 @@ import { isHosted } from '@/lib/deployment-mode';
 import { getVersionInfo, type VersionInfo } from '@/lib/version';
 import { tools } from '@/lib/mcp/tools';
 import { latestEventPerSource, listEventsForSourcesSince, type SystemEvent } from './eventLog';
+import type { PublicRunSource } from './runHistory';
 import {
   aggregateComponentHistory,
   aggregateCronHistory,
@@ -176,7 +177,8 @@ function checkAuth(): ComponentHealth {
     : { id, label, status: 'down', detail: 'Not configured' };
 }
 
-const CRON_SOURCES: Array<{ id: string; label: string }> = [
+// A job listed here is public: its run events go through `logPublicRunEvent` (#998).
+const CRON_SOURCES: Array<{ id: PublicRunSource; label: string }> = [
   { id: 'cron:status-check', label: 'Infrastructure probe' },
   { id: 'cron:evaluate-alerts', label: 'Alert evaluation' },
   { id: 'cron:index-corpus', label: 'Corpus indexing' },

@@ -17,9 +17,9 @@
 
 | What | State |
 |---|---|
-| `main` | `211659a` (#994). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946` (bank borrowings), `#965`/`#976` (cleanup of old rows). See `gh issue list` for the rest |
-| Production app | `211659a` (v0.7.0), deployed 2026-12-30. Nothing on `main` awaits deploy |
-| Data service | Cloud Run `marketmitra-fundamentals-00024-lh4` (`211659a`), deployed 2026-12-30 (rollback `00023-25w`). The fund refresh script runs from `main`: watch its next daily run |
+| `main` | `edcdb43` (#1006). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946`, `#965`/`#976` (old rows), `#973` (import cap; branch `fix/973-import-row-cap` local, unmerged). See `gh issue list` |
+| Production app | `edcdb43` (v0.7.0), deployed 2026-12-31. Nothing on `main` awaits deploy |
+| Data service | Cloud Run `marketmitra-fundamentals-00025-fhj` (`edcdb43`), deployed 2026-12-31 (rollback `00024-lh4`). The fund refresh script runs from `main`: watch its next daily run. Compare cold start p50 9.4 s / p25 5.4 s after a day of starts (`#942`) |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
 **Last deploy (2026-12-29):** shipped `#872`, `#873` (MongoDB driver 8) and `#880`–`#882`. Details in the session log.

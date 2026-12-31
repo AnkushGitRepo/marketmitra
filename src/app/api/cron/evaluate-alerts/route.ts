@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
 import { evaluateAlerts } from '@/lib/alerts/evaluate';
 import { isNseSession } from '@/lib/alerts/marketHours';
-import { logEvent } from '@/lib/system/eventLog';
+import { logPublicRunEvent } from '@/lib/system/runHistory';
 
 const SOURCE = 'cron:evaluate-alerts';
 
@@ -37,7 +37,7 @@ async function handle(request: Request) {
   const started = Date.now();
   try {
     const summary = await evaluateAlerts(now);
-    await logEvent({
+    await logPublicRunEvent({
       level: 'info',
       source: SOURCE,
       message: 'Alert evaluation completed',
@@ -47,7 +47,7 @@ async function handle(request: Request) {
     return NextResponse.json({ success: true, data: { ran: true, at: now.toISOString(), ...summary } });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'evaluation failed';
-    await logEvent({
+    await logPublicRunEvent({
       level: 'error',
       source: SOURCE,
       message: `Alert evaluation failed: ${errorMessage}`,
