@@ -33,7 +33,7 @@ def _parse(raw: str) -> SplitResult | None:
     """The parts of a Postgres URL with a host and a database, pointed at the direct endpoint; otherwise None."""
     try:
         parts = urlsplit(raw.strip())
-        if parts.scheme not in SCHEMES or not parts.hostname or not parts.path.strip("/"):
+        if parts.scheme not in SCHEMES or not parts.hostname or not parts.path.strip("/") or "@" in parts.path:
             return None
     except ValueError:
         return None

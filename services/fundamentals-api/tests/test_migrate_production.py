@@ -110,3 +110,8 @@ def test_a_typed_url_replaces_the_secret_read(capsys):
 
     assert [command[0] for command, _ in runner.calls if command[0] == "gcloud"] == []
     assert "s3cr3t-pw" not in capsys.readouterr().out
+
+
+def test_a_password_with_a_bare_slash_is_not_read_as_part_of_the_address():
+    """urlsplit would take part of the password for the path and print it on the database line."""
+    assert migrate._parse("postgresql://u:ab/cd@ep-x.neon.tech/db") is None
