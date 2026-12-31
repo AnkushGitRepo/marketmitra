@@ -1,6 +1,6 @@
 // Loads what the head-to-head report needs (#394): for each company its profile, ratios, annual sales and operating profit, and its
 // row in the data service (growth, debt, price to book). The data service is passed in so this tests without a network. A figure
-// the data lacks stays null, and a company that cannot be found is reported by name, never silently dropped.
+// the data lacks stays null, and a company that cannot be found is reported by name, never silently dropped. A read the service did not answer throws.
 
 import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import type { CompanyOut, LineItemOut, RatioOut } from '@/lib/dashboard/fundamentalsApi';
@@ -22,25 +22,15 @@ export const MAX_COMPANIES = 4;
 
 export type GatherResult = { readonly companies: readonly CompareCompany[] } | { readonly unknown: readonly string[] };
 
-const orNull = async <T>(read: Promise<T | null>): Promise<T | null> => {
-  try {
-    return await read;
-  } catch {
-    return null;
-  }
-};
-
+/** The company's screener row, or null when it has none. An unanswered lookup throws: it is not a company without figures. */
 const rowFor = async (g: CompareGetters, symbol: string): Promise<ScreenerResultRow | null> => {
-  try {
-    const page = await g.page({ q: symbol, board: 'all', limit: 10 });
-    return page.rows.find((r) => r.symbol.toUpperCase() === symbol.toUpperCase()) ?? null;
-  } catch {
-    return null;
-  }
+  const page = await g.page({ q: symbol, board: 'all', limit: 10 });
+  if (page.unavailable) throw new DataServiceUnavailableError('/screener');
+  return page.rows.find((r) => r.symbol.toUpperCase() === symbol.toUpperCase()) ?? null;
 };
 
 async function load(g: CompareGetters, resolved: ResolvedSymbol): Promise<CompareCompany> {
-  const [company, ratios, pl, row] = await Promise.all([orNull(g.company(resolved.symbol)), orNull(g.ratios(resolved.symbol)), orNull(g.profitAndLoss(resolved.symbol)), rowFor(g, resolved.symbol)]);
+  const [company, ratios, pl, row] = await Promise.all([g.company(resolved.symbol), g.ratios(resolved.symbol), g.profitAndLoss(resolved.symbol), rowFor(g, resolved.symbol)]);
   const data = buildCompanyData({ symbol: resolved.symbol, name: resolved.name, ratios, profitAndLoss: pl, shareholding: null });
   const r = data.ratios;
   return {

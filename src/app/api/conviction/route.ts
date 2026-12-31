@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getFund } from '@/lib/funds/api';
+import { getFundStrict } from '@/lib/funds/api';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { getIposOrNull } from '@/lib/dashboard/iposApi';
 import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { isPriceableSymbol } from '@/lib/alerts/symbolCheck';
@@ -41,11 +42,20 @@ export async function PUT(request: Request) {
       }
     } else if (parsed.data.kind === 'fund') {
       // The name is looked up, never taken from the request: it goes into the alert's text.
-      const fund = await getFund(Number(parsed.data.symbol));
-      if (!fund) {
-        return NextResponse.json({ success: false, data: null, error: 'That fund could not be found.' }, { status: 404 });
+      try {
+        const fund = await getFundStrict(Number(parsed.data.symbol));
+        if (!fund) {
+          return NextResponse.json({ success: false, data: null, error: 'That fund could not be found.' }, { status: 404 });
+        }
+        input = { ...parsed.data, name: fund.base_name };
+      } catch (err) {
+        if (!(err instanceof DataServiceUnavailableError)) throw err;
+        // No answer is not "no such fund" (#1054). An entry already on the board keeps its stored name and can still be edited.
+        const onBoard = (await listEntries(userId)).some((e) => e.kind === 'fund' && e.symbol === parsed.data.symbol);
+        if (!onBoard) {
+          return NextResponse.json({ success: false, data: null, error: 'The data service did not answer. Try again shortly.' }, { status: 502 });
+        }
       }
-      input = { ...parsed.data, name: fund.base_name };
     } else if (parsed.data.kind === 'ipo') {
       // Same rule for an IPO: its name and the alert that still makes sense come from the data service, not the request.
       const ipos = await getIposOrNull();

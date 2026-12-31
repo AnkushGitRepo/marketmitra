@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { gatherCompareInputs, type CompareGetters } from './gather';
 
 const row = (symbol: string, over: Partial<ScreenerResultRow> = {}): ScreenerResultRow =>
@@ -33,8 +34,18 @@ describe('gatherCompareInputs', () => {
     expect('companies' in r && r.companies.map((c) => c.symbol)).toEqual(['JPL', 'IDEA']);
   });
 
+  it.each(['company', 'ratios', 'profitAndLoss'] as const)('does not report blank figures when the %s read gets no answer (#1054)', async (read) => {
+    const down = vi.fn().mockRejectedValue(new DataServiceUnavailableError('/companies/A'));
+    await expect(gatherCompareInputs(['a', 'b'], getters({ [read]: down }))).rejects.toThrow(DataServiceUnavailableError);
+  });
+
+  it('does the same when the screener row cannot be read (#1054)', async () => {
+    const g = getters({ page: async () => ({ rows: [], total: 0, unavailable: true }) });
+    await expect(gatherCompareInputs(['a', 'b'], g)).rejects.toThrow(DataServiceUnavailableError);
+  });
+
   it('falls back to the ratios when there is no screener row, and leaves the rest null', async () => {
-    const r = await gatherCompareInputs(['a', 'b'], getters({ page: vi.fn().mockRejectedValue(new Error('down')) }));
+    const r = await gatherCompareInputs(['a', 'b'], getters({ page: async () => ({ rows: [], total: 0 }) }));
     if (!('companies' in r)) throw new Error('unexpected');
     expect(r.companies[0].marketCap).toBe(500);
     expect(r.companies[0].debtToEquity).toBeNull();

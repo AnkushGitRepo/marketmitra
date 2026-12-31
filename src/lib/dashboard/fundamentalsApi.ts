@@ -129,7 +129,7 @@ export type StatementType = 'profit_and_loss' | 'balance_sheet' | 'cash_flow' | 
 export type PricePeriod = '1mo' | '6mo' | '1y' | '5y';
 
 /** Like `getJson`, but throws when the service cannot be asked; null then means only "not found". */
-async function getJsonOrThrow<T>(path: string, revalidateSeconds: number): Promise<T | null> {
+export async function getJsonOrThrow<T>(path: string, revalidateSeconds: number): Promise<T | null> {
   let response: Response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {

@@ -15,7 +15,11 @@ vi.mock('@/lib/conviction/store', () => ({ listEntries, upsertEntry, deleteEntry
 const getIpos = vi.fn(async (): Promise<{ slug: string; name: string; status: string }[] | null> => [{ slug: 'acme-ipo', name: 'Acme Ltd', status: 'upcoming' }]);
 vi.mock('@/lib/dashboard/iposApi', () => ({ getIposOrNull: getIpos }));
 
+const getFundStrict = vi.fn(async (code: number): Promise<{ base_name: string } | null> => (code === 122639 ? { base_name: 'Acme Flexi Cap' } : null));
+vi.mock('@/lib/funds/api', () => ({ getFundStrict }));
+
 const { GET, PUT } = await import('./route');
+const { DataServiceUnavailableError } = await import('@/lib/dashboard/dataServiceError');
 const { DELETE } = await import('./[symbol]/route');
 
 const put = (body: unknown) => PUT(new Request('http://x', { method: 'PUT', body: JSON.stringify(body) }));
@@ -77,6 +81,35 @@ describe('/api/conviction', () => {
     deleteEntry.mockResolvedValueOnce(false);
     expect((await del('NOPE')).status).toBe(404);
     expect((await del('TCS')).status).toBe(200);
+  });
+
+  describe('a fund', () => {
+    const outage = () => getFundStrict.mockRejectedValueOnce(new DataServiceUnavailableError('/funds/122639'));
+
+    it('takes its name from the data service', async () => {
+      expect((await put({ kind: 'fund', symbol: '122639' })).status).toBe(200);
+      expect(upsertEntry).toHaveBeenCalledWith('u1', expect.objectContaining({ kind: 'fund', name: 'Acme Flexi Cap' }));
+    });
+
+    it('answers 404 for an unknown scheme', async () => {
+      expect((await put({ kind: 'fund', symbol: '999999' })).status).toBe(404);
+      expect(upsertEntry).not.toHaveBeenCalled();
+    });
+
+    it('answers 502, not 404, when the data service did not answer (#1054)', async () => {
+      outage();
+      const res = await put({ kind: 'fund', symbol: '122639' });
+      expect(res.status).toBe(502);
+      expect((await res.json()).error).toBe('The data service did not answer. Try again shortly.');
+      expect(upsertEntry).not.toHaveBeenCalled();
+    });
+
+    it('still edits a fund already on the board during an outage (#1054)', async () => {
+      outage();
+      listEntries.mockResolvedValueOnce([{ ...entry, kind: 'fund', symbol: '122639' }]);
+      expect((await put({ kind: 'fund', symbol: '122639', tag: 'high' })).status).toBe(200);
+      expect(upsertEntry).toHaveBeenCalledWith('u1', expect.objectContaining({ kind: 'fund', symbol: '122639', tag: 'high' }));
+    });
   });
 
   describe('an IPO', () => {
