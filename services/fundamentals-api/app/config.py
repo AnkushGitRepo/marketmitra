@@ -30,7 +30,6 @@ class Settings(BaseSettings):
     @classmethod
     def _validate_database_url(cls, value: str) -> str:
         return _normalize_database_url(value)
-    nse_requests_per_second: float = 3.0
     tier3_enabled: bool = True
     # Tier 1 filing-URL discovery for financial statements (ADR 0011, Phase 4
     # follow-up): try the actual NSE/BSE results filing before the Screener

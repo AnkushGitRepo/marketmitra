@@ -57,7 +57,6 @@ def _no_network(monkeypatch):
     async def empty_quote(*_a, **_k):
         return {}
 
-    monkeypatch.setattr(svc.tier1_nse_bse, "get_nse_quote", empty_quote)
     monkeypatch.setattr(svc.tier1_nse_bse, "get_bse_quote", empty_quote)
     monkeypatch.setattr(svc.tier2_yfinance, "get_quote_gap_fill", empty_quote)
 

@@ -5,19 +5,10 @@ primary source (see ADR 0024). Distinct from `app/api/routes/prices.py`
 three-tier fallback chain: this is a lightweight "what's the price *right
 now*, for these N symbols" call.
 
-**ADR 0024 reordering**: this used to be yfinance-only, on the stated (but
-unqualified) belief that NSE/BSE are blocked from this environment. ADR 0011
-is explicit that NSE's blocking during development was specific to that
-dev/CI environment (Akamai edge blocking non-Indian-residential/non-browser
-traffic), not necessarily true of wherever this service is actually deployed
-— so NSE is tried first here too, same as everywhere else in the three-tier
-chain. BSE is second (needs a `bse_code`, looked up in Postgres — a real gap:
-nothing in this codebase populates `bse_code` yet, so this stub currently
-never fires; see ADR 0024). yfinance has been removed from this path
-entirely, per an explicit product decision (ADR 0024) — a caller either gets
-a real exchange-sourced price or none at all, never a `fast_info` fallback.
-Results are held in a short in-process TTL cache so the 10-minute alert cron
-and any dashboard caller share one upstream hit.
+**BSE only (ADR 0024, amended by ADR 0126).** NSE refuses this service, so it is not asked. BSE needs a
+`bse_code`, looked up in Postgres, and nothing in this codebase populates one yet: until it does, this returns no
+quotes and Yahoo, asked by the main app first, is the only live source. No yfinance fallback here (ADR 0024): a
+caller gets an exchange-sourced price or none at all. Results are held in a short in-process TTL cache.
 """
 
 from __future__ import annotations
@@ -96,8 +87,8 @@ async def _get_bse_code(symbol: str, session: AsyncSession | None) -> str | None
 
 
 async def get_quote(symbol: str, session: AsyncSession | None = None) -> dict | None:
-    """One symbol. Returns None (never a fabricated price) when NSE and BSE
-    both come up short — callers must skip it."""
+    """One symbol. Returns None (never a fabricated price) when BSE has nothing
+    — callers must skip it."""
     key = symbol.strip().upper()
     is_index = key in TRACKED_INDICES
     ttl = get_settings().quote_cache_ttl_seconds
@@ -106,30 +97,17 @@ async def get_quote(symbol: str, session: AsyncSession | None = None) -> dict | 
     if cached is not None and (time.monotonic() - cached[0]) < ttl:
         return {**cached[1], "symbol": key}
 
-    raw: dict = {}
-    if not is_index:
-        try:
-            nse = await tier1_nse_bse.get_nse_quote(key)
-        except Exception as exc:  # noqa: BLE001 — get_nse_quote already catches internally; belt-and-braces
-            logger.warning("get_nse_quote(%s) raised: %s", log_safe(key), log_safe(exc))
-            nse = {}
-        if nse.get("last_price") is not None:
-            raw = nse
-        else:
-            bse_code = await _get_bse_code(key, session)
-            if bse_code:
-                try:
-                    bse = await tier1_nse_bse.get_bse_quote(bse_code)
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("get_bse_quote(%s) raised: %s", bse_code, exc)
-                    bse = {}
-                if bse.get("last_price") is not None:
-                    raw = bse
-
-    if not raw:
-        # Indices aren't NSE-equity symbols nse_eq() can resolve, and there's
-        # no index-quote fallback in this module (see app/ingestion/indices.py
-        # for the dedicated /indices path) — either way, nothing more to try.
+    if is_index:  # no index quote here: see app/ingestion/indices.py for the /indices path
+        return None
+    bse_code = await _get_bse_code(key, session)
+    if not bse_code:
+        return None
+    try:
+        raw = await tier1_nse_bse.get_bse_quote(bse_code)
+    except Exception as exc:  # noqa: BLE001 — get_bse_quote already catches internally; belt-and-braces
+        logger.warning("get_bse_quote(%s) raised: %s", log_safe(bse_code), log_safe(exc))
+        return None
+    if raw.get("last_price") is None:
         return None
 
     quote = _build_quote(key, raw)
