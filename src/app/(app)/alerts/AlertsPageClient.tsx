@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AlertRow, type RowKind } from '@/components/alerts/AlertRow';
 import { AlertSettingsDrawer } from '@/components/alerts/AlertSettingsDrawer';
+import { UncoveredHoldings } from '@/components/alerts/UncoveredHoldings';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import type { Alert, PortfolioRulesParams } from '@/lib/alerts/types';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
@@ -158,6 +159,8 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
           <AlertForm initialSymbol={prefillSymbol} onClose={() => setCreating(false)} />
         </div>
       )}
+
+      <UncoveredHoldings spaced refreshKey={JSON.stringify([portfolioRules, alerts.map((a) => [a.id, a.status])])} />
 
       <PortfolioRulesCard saved={portfolioRules} />
 

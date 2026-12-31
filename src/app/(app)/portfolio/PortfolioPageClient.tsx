@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { UncoveredHoldings } from '@/components/alerts/UncoveredHoldings';
 import { AllocationCard } from '@/components/portfolio/AllocationCard';
 import { HoldingsSection } from '@/components/portfolio/HoldingsSection';
 import { PortfolioNews } from '@/components/portfolio/PortfolioNews';
@@ -93,8 +94,9 @@ export function PortfolioPageClient({ holdings, history, benchmark, news, peaks,
 
       {showAddForm && <AddHoldingForm onDone={() => setShowAddForm(false)} />}
 
-      {/* Four blocks, one rhythm: the stack's gap is the only spacing between them. */}
+      {/* The blocks share one rhythm: the stack's gap is the only spacing between them. */}
       <div className={styles.stack}>
+        <UncoveredHoldings refreshKey={holdings.map((h) => h.symbol).join()} />
         <PortfolioHero totals={totals} history={history} benchmark={benchmark} masked={masked} />
 
         <div className={styles.macroGrid}>
