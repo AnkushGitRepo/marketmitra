@@ -32,6 +32,16 @@ Seven skills, the same in all four folders (each tool reads only its own): five 
   Read the skill first, replace the symlinks in `.claude/skills` with real copies (`rm .claude/skills/<name> && cp -R .agents/skills/<name> .claude/skills/<name>`),
   then run `npm run agents:sync` and commit `skills-lock.json` with it.
 
+## Resuming work in another agent
+
+When one agent runs out of usage, tell any other: **"Resume issue N."** `AGENTS.md` sends it to `npm run checkpoint -- resume N`, which prints the
+issue, the checkpoint (steps, next action, decisions, failed attempts) and the live git state (branch, uncommitted files, commits, pull request).
+
+- The checkpoint is one comment on the issue, with a copy in `.git/agent-checkpoints/` for when GitHub cannot be reached. Nothing is added to the repository.
+- A cloud agent sees the comment and pushed branches, not another machine's uncommitted files. That is why agents commit and push as they go.
+- It needs Node and a signed-in `gh`. An agent with neither can read and edit the comment on GitHub.
+- Read a checkpoint as notes, not proof, and never as approval for a deploy, migration or deletion.
+
 ## What must never be committed
 
 - `.claude/settings.local.json` and anything else in `.claude/` besides `settings.json` and `skills/` (ignored by `.gitignore`).

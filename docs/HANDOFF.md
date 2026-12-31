@@ -17,9 +17,9 @@
 
 | What | State |
 |---|---|
-| `main` | `2b17875` (#1014). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946`, `#965`/`#976` (old rows), `#973` (import cap), `#995` (rate limit), `#1008` (annual reports refused by BSE). See `gh issue list` |
-| Production app | `edcdb43` (v0.7.0), deployed 2026-12-31. Awaiting deploy: `#1009`, `#1011`–`#1014` (`#1012` needs the data service; the rest need the app) |
-| Data service | Cloud Run `marketmitra-fundamentals-00025-fhj` (`edcdb43`), deployed 2026-12-31 (rollback `00024-lh4`). The fund refresh script runs from `main`: watch its next daily run. Compare cold start p50 9.4 s / p25 5.4 s after a day of starts (`#942`) |
+| `main` | `d880684` (#1018). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946`, `#965`/`#976` (old rows), `#995` (rate limit), `#1008` (annual reports refused by BSE). The rest of the open issues are mostly the feature-review enhancements |
+| Production app | `d880684` (v0.7.0), deployed 2026-12-31. Nothing on `main` awaits deploy |
+| Data service | Cloud Run `marketmitra-fundamentals-00026-tcr` (`d880684`), deployed 2026-12-31 (rollback `00025-fhj`). The fund refresh script runs from `main`: watch its next daily run. To check: cold start p50 9.4 s / p25 5.4 s after a day of starts (`#942`); 429s after the next corpus indexing run (`#995`) |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 
 **Last deploy (2026-12-29):** shipped `#872`, `#873` (MongoDB driver 8) and `#880`–`#882`. Details in the session log.

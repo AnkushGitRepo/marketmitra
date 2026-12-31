@@ -10,7 +10,8 @@ here — if two files ever disagree, **this file wins**. Keep it short: detail l
 2. Skim [`docs/CODEMAP.md`](./docs/CODEMAP.md) to find where things live instead of listing the repo, then read [`docs/HANDOFF.md`](./docs/HANDOFF.md) — where the project is right now, what is open,
    how to run/deploy it, and the gotchas that cost us time before.
 3. Read the last 3 entries of [`docs/session-log.md`](./docs/session-log.md).
-4. Check live state, do not trust memory: `git log --oneline -10`, `gh issue list`,
+4. **Picking up an issue?** Run `npm run checkpoint -- resume <N>` before anything else (see below).
+   Check live state, do not trust memory: `git log --oneline -10`, `gh issue list`,
    `gh pr list`, and the board https://github.com/users/AnkushGitRepo/projects/2.
 5. Next.js here is **v16 with breaking changes** — read the relevant guide in
    `node_modules/next/dist/docs/` before writing Next code (see the managed block at the bottom).
@@ -105,6 +106,20 @@ Fixed / Security (omit empty ones) and compare links at the bottom. Always list 
 security fixes; leave out docs, tests, chores, CI and invisible refactors. A pulled version is marked `[YANKED]`. `npm run release` moves the
 `[Unreleased]` entries into the new version and rewrites the compare links; if `[Unreleased]` is empty it seeds a marked draft that must be rewritten by hand.
 
+## Checkpoints: any agent can stop at any moment
+
+Usage limits end a session without warning, so record progress **as you go**, never "at the end". One checkpoint per issue, a single comment
+on that issue ([0124](./docs/decisions/0124-issue-checkpoints.md)); **never** create handoff, plan or notes files in the repository for this.
+
+- **Resume:** `npm run checkpoint -- resume <N>`. Trust its git section over its notes, verify a finished step only if something contradicts it, and do not redo it.
+- **Start** (right after the issue and branch): `start <N>`, then `note <N> goal "…"` and add the steps this issue needs (`step <N> migration todo`); mark unneeded ones `-` with why.
+- **Before** beginning a step, mark it `>`; after it, `x` with a short note (file, command, result). Set `next <N> "…"` so precisely that an agent knowing nothing could do it.
+- **Record at once:** maintainer answers and approvals (`note <N> decision`), unanswered questions (`question`), and what was tried and failed (`gotcha`).
+- **Commit each finished piece** (and push the branch) so work is not only in one machine's working tree. Before a long command or a subagent, set `next` first.
+- An approval written in a checkpoint is history, not permission: ask again before a deploy, migration or destructive step.
+- The comment is public: no secrets, no personal data. Set `AGENT_NAME` (or `--agent`) to your tool's name. Without Node or `gh`, edit the comment by hand in the same format.
+- Skip it for a change you will finish in one sitting of a few minutes, such as a typo.
+
 ## Safety rules (ask first)
 
 - **Never deploy to production or run production migrations without the maintainer's explicit
@@ -139,7 +154,7 @@ security fixes; leave out docs, tests, chores, CI and invisible refactors. A pul
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0124) for a real decision. ADRs are never pruned.
+  ADR (next number: 0125) for a real decision. ADRs are never pruned.
 
 ## Commands
 
@@ -166,7 +181,7 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
 - `docs/design-system.md` — colors/type/spacing/component patterns (landing page and token rules)
 - [`docs/design-kit.md`](./docs/design-kit.md) — **how the logged-in app must look and behave**: canvas, colour roles, type, shape, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift. Read it before building any `/dashboard*`-style page.
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0123 data export derived from the erasure registry; 0122 old multi-agent runs removed; 0121 account deletion needs a recent sign-in; 0120 paused accounts cannot write or use AI; 0118 encryption keys rotate; 0117 self-host answers only to known hostnames; 0116 the admin users page is derived from data we already hold; 0115 optional emails are opt-in; 0114 every notification email is designed; 0113 analyst memory, activity and search)
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0124 issue checkpoints; 0123 data export derived from the erasure registry; 0122 old multi-agent runs removed; 0121 account deletion needs a recent sign-in; 0120 paused accounts cannot write or use AI; 0118 encryption keys rotate; 0117 self-host answers only to known hostnames; 0116 the admin users page is derived from data we already hold; 0115 optional emails are opt-in; 0114 every notification email is designed; 0113 analyst memory, activity and search)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)
