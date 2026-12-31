@@ -3,6 +3,7 @@ import { heartbeat, initiate } from '@/lib/analysts/engine';
 import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { isHeartbeatDue } from '@/lib/analysts/caps';
 import { countDueForHeartbeat, deferAnalyst, ensureAnalystIndexes, getAnalyst, listDueForHeartbeat, listInitializing, listMissingHoldingAnalysts, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
+import { withSweepCache } from '@/lib/analysts/sweepCache';
 import { MAX_HEARTBEATS, MAX_INITIATIONS, SWEEP_CHECK_DEADLINE_MS } from '@/lib/analysts/sweepLimits';
 import { readPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
@@ -35,7 +36,7 @@ export interface SweepOutcome {
  */
 export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome> {
   const started = Date.now();
-  const deps = realDeps();
+  const deps = withSweepCache(realDeps());
   const now = deps.now();
 
   try {
