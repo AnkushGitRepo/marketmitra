@@ -74,6 +74,8 @@ export interface FundFacets {
 
 export const NAV_RANGES = ['1m', '6m', '1y', '3y', '5y', '10y', 'max'] as const;
 export type NavRange = (typeof NAV_RANGES)[number];
+/** Enough for the SIP simulator's longest period; the app trims it from a longer range, so it is not a chart button. */
+export const SIP_NAV_RANGE = '6y';
 
 export const MIN_SCHEME_CODE = 1;
 export const MAX_SCHEME_CODE = 2_147_483_647;

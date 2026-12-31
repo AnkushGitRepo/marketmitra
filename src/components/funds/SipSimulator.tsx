@@ -5,7 +5,7 @@ import { areaPath, parseNavSeries } from '@/lib/funds/chart';
 import { DASH, formatDate, formatPercent, returnTone } from '@/lib/funds/format';
 import { parseCustomAmount, SIP_AMOUNTS, SIP_YEARS, simulateSip } from '@/lib/funds/sip';
 import { buildSipChart, type SipMark } from '@/lib/funds/sipChart';
-import type { NavPoint } from '@/lib/funds/types';
+import { SIP_NAV_RANGE, type NavPoint } from '@/lib/funds/types';
 import { ChartArea, ChartReveal } from './ChartMotion';
 import styles from './SipSimulator.module.css';
 import { useCountUp } from './useCountUp';
@@ -19,8 +19,16 @@ const PAD_LEFT = 104;
 /** A typed amount is applied this long after the last keystroke. */
 const CUSTOM_DEBOUNCE_MS = 250;
 
-export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: number; /** The chart-mode toggle, shown at the top of the card. */ readonly leading?: ReactNode }) {
-  const [series, setSeries] = useState<readonly NavPoint[] | null>(null);
+interface SipSimulatorProps {
+  readonly schemeCode: number;
+  /** The NAV history, or null until it is fetched. The parent keeps it, so switching charts does not fetch it again. */
+  readonly series: readonly NavPoint[] | null;
+  readonly onSeries: (series: readonly NavPoint[]) => void;
+  /** The chart-mode toggle, shown at the top of the card. */
+  readonly leading?: ReactNode;
+}
+
+export function SipSimulator({ schemeCode, series, onSeries, leading }: SipSimulatorProps) {
   const [failed, setFailed] = useState(false);
   const [preset, setPreset] = useState<number>(10_000);
   const [customText, setCustomText] = useState('');
@@ -30,20 +38,21 @@ export function SipSimulator({ schemeCode, leading }: { readonly schemeCode: num
   const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
+    if (series) return;
     const controller = new AbortController();
     (async () => {
       try {
-        const response = await fetch(`/api/funds/${schemeCode}/nav?range=max`, { signal: controller.signal });
+        const response = await fetch(`/api/funds/${schemeCode}/nav?range=${SIP_NAV_RANGE}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const parsed = parseNavSeries(await response.json());
         if (!parsed) throw new Error('unexpected NAV response');
-        setSeries(parsed);
+        onSeries(parsed);
       } catch {
         if (!controller.signal.aborted) setFailed(true);
       }
     })();
     return () => controller.abort();
-  }, [schemeCode]);
+  }, [schemeCode, series, onSeries]);
 
   // A typed amount is applied after a short pause; one that is out of range, or not a number, leaves the last valid result in place.
   const typed = useMemo(() => parseCustomAmount(customText), [customText]);
