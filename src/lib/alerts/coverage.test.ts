@@ -28,12 +28,26 @@ const alert = (over: Partial<Alert>): Alert => ({
 const rules = (params: Record<string, unknown>): Alert => alert({ type: 'portfolio_rules', symbol: null, params: params as Alert['params'] });
 
 describe('watchesPrice', () => {
-  it.each(['price_threshold', 'percent_move', 'week52_breach', 'trailing_stop', 'cumulative_drawdown', 'portfolio_pnl'] as const)(
-    'counts an active %s on the holding, in any letter case',
-    (type) => {
-      expect(watchesPrice(alert({ type, symbol: 'tcs' }), 'TCS')).toBe(true);
-    }
-  );
+  it.each([
+    ['price_threshold', { direction: 'below', threshold: 100 }],
+    ['percent_move', { direction: 'down', pct: 5 }],
+    ['percent_move', { direction: 'either', pct: 5 }],
+    ['week52_breach', { edge: 'low' }],
+    ['portfolio_pnl', { direction: 'below', metric: 'unrealized_pnl_pct', threshold: -10 }],
+    ['trailing_stop', { trailPct: 10 }],
+    ['cumulative_drawdown', { windowSessions: 4, pct: 15 }],
+  ] as const)('counts an active %s that can fire on a fall (%j), in any letter case', (type, params) => {
+    expect(watchesPrice(alert({ type, symbol: 'tcs', params: params as Alert['params'] }), 'TCS')).toBe(true);
+  });
+
+  it.each([
+    ['price_threshold', { direction: 'above', threshold: 100 }],
+    ['percent_move', { direction: 'up', pct: 5 }],
+    ['week52_breach', { edge: 'high' }],
+    ['portfolio_pnl', { direction: 'above', metric: 'unrealized_pnl_pct', threshold: 10 }],
+  ] as const)('does not count a %s that only fires on a rise (%j)', (type, params) => {
+    expect(watchesPrice(alert({ type, params: params as Alert['params'] }), 'TCS')).toBe(false);
+  });
 
   it.each(['valuation_pe', 'ipo', 'ipo_watch', 'nav_threshold'] as const)('does not count %s', (type) => {
     expect(watchesPrice(alert({ type }), 'TCS')).toBe(false);

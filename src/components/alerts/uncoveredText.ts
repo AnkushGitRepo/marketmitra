@@ -1,9 +1,9 @@
-// The words for holdings with no active price alert (#1075). Facts only: no advice and no promise of protection.
+// The words for holdings with no active alert for a price fall (#1075). Facts only: no advice and no promise of protection.
 
 import type { Coverage, CoverOutcome } from '@/lib/alerts/coverHoldings';
 
 export function headline(count: number): string {
-  return count === 1 ? '1 holding has no active price alert' : `${count} holdings have no active price alert`;
+  return count === 1 ? '1 holding has no alert for a price fall' : `${count} holdings have no alert for a price fall`;
 }
 
 export function explanation({ trailPct, drawdownPct, windowSessions }: Coverage): string {
@@ -42,5 +42,5 @@ export function resultLines({ added, partial, failed, overLimit, unpriceable }: 
     line(overLimit, (s) => `Nothing was added for ${s}: you have reached the limit on alerts.`),
     unpriceableNote(unpriceable),
   ].filter((l): l is string => l !== null);
-  return lines.length > 0 ? lines : ['Nothing was added. Those holdings already have a price alert.'];
+  return lines.length > 0 ? lines : ['Nothing was added. Those holdings already have an alert for a price fall.'];
 }

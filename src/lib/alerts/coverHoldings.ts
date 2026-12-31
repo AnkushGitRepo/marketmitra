@@ -1,4 +1,4 @@
-// Holdings with no active price alert, and adding the default pair to them when the user asks (#1075). The press is
+// Holdings with no active alert for a price fall, and adding the default pair to them when the user asks (#1075). The press is
 // the consent, so the auto-guardrails setting is neither read nor changed. Nothing is sent outside the app.
 
 import { listHoldings } from '@/lib/holdings';
@@ -11,7 +11,7 @@ import { DEFAULT_DRAWDOWN_WINDOW_SESSIONS, defaultAlertInputs, guardrailDefaults
 import { MAX_ALERTS_PER_USER, createAlert, listAlerts } from './store';
 import { isPriceableSymbol } from './symbolCheck';
 
-const NOTE = 'Default alert for a holding that had none. You added it; edit or remove it anytime.';
+const NOTE = 'Default alert for a holding with none for a price fall. You added it; edit or remove it anytime.';
 
 export interface Coverage {
   /** Uncovered holdings that alerts can be added for. */

@@ -23,7 +23,7 @@ async function request<T>(init: RequestInit | undefined, failure: string): Promi
   return body.data;
 }
 
-/** Says which holdings have no active price alert and adds the default pair on a press (#1075). */
+/** Says which holdings have no alert for a price fall and adds the default pair on a press (#1075). */
 export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldingsProps) {
   const router = useRouter();
   const [coverage, setCoverage] = useState<Coverage | null>(null);
@@ -35,7 +35,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
 
   useEffect(() => {
     let current = true;
-    request<Coverage>(undefined, 'Could not check your holdings for price alerts.')
+    request<Coverage>(undefined, 'Could not check your holdings for price-fall alerts.')
       .then((data) => {
         if (!current) return;
         setCoverage(data);
@@ -86,7 +86,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
   if (!coverage) {
     return (
       <p className={`${styles.checking} ${spaced ? styles.spaced : ''}`} role="status">
-        Checking your holdings for price alerts…
+        Checking your holdings for price-fall alerts…
       </p>
     );
   }
@@ -99,7 +99,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
   const noPrice = unpriceableNote(unpriceable);
 
   return (
-    <section className={className} aria-label="Holdings without a price alert">
+    <section className={className} aria-label="Holdings with no alert for a price fall">
       {done && (
         <div role="status">
           {resultLines(done).map((line) => (

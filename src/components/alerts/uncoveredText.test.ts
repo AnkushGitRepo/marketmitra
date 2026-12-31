@@ -6,8 +6,8 @@ const result = { added: [], partial: [], failed: [], overLimit: [], unpriceable:
 
 describe('uncovered holdings wording', () => {
   it('counts holdings', () => {
-    expect(headline(1)).toBe('1 holding has no active price alert');
-    expect(headline(3)).toBe('3 holdings have no active price alert');
+    expect(headline(1)).toBe('1 holding has no alert for a price fall');
+    expect(headline(3)).toBe('3 holdings have no alert for a price fall');
   });
 
   it('says what will be created, and that it can notify again', () => {
@@ -35,7 +35,7 @@ describe('uncovered holdings wording', () => {
   });
 
   it('reports every outcome', () => {
-    expect(resultLines(result)).toEqual(['Nothing was added. Those holdings already have a price alert.']);
+    expect(resultLines(result)).toEqual(['Nothing was added. Those holdings already have an alert for a price fall.']);
     const lines = resultLines({ added: ['A'], partial: ['B'], failed: ['C'], overLimit: ['D'], unpriceable: ['E'], alertsCreated: 3 });
     expect(lines).toHaveLength(5);
     expect(lines[0]).toBe('Added 2 alerts each for A.');

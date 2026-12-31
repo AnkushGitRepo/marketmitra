@@ -21,7 +21,7 @@ export async function GET() {
   try {
     return NextResponse.json({ success: true, data: await getCoverage(userId), error: null });
   } catch (error) {
-    return failed('coverage check', error, 'Could not check your holdings for price alerts.');
+    return failed('coverage check', error, 'Could not check your holdings for price-fall alerts.');
   }
 }
 

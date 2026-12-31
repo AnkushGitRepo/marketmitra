@@ -1505,8 +1505,8 @@
         "tags": [
           "Alerts"
         ],
-        "summary": "Holdings with no active price alert",
-        "description": "Creates nothing. An active price alert is one on the holding's symbol of type price_threshold, percent_move, week52_breach, trailing_stop, cumulative_drawdown or portfolio_pnl, or active portfolio_rules with a below-average-cost line (which covers every holding). Paused and already-triggered alerts do not count. `data` has `symbols`, `unpriceable` (no price, so no alert can be added), the percentages the default pair would use (`trailPct`, `drawdownPct`, `windowSessions`), `roomFor` (holdings whose pair still fits under the alert limit) and `maxAlerts`.",
+        "summary": "Holdings with no active alert for a price fall",
+        "description": "Creates nothing. A holding is covered by an active alert on its symbol that can fire on a fall (price_threshold `below`, percent_move `down` or `either`, week52_breach `low`, portfolio_pnl `below`, trailing_stop, cumulative_drawdown), or by active portfolio_rules with a below-average-cost line (which covers every holding). Paused and already-triggered alerts do not count. `data` has `symbols`, `unpriceable` (no price, so no alert can be added), the percentages the default pair would use (`trailPct`, `drawdownPct`, `windowSessions`), `roomFor` (holdings whose pair still fits under the alert limit) and `maxAlerts`.",
         "security": [
           {
             "cookieAuth": []
