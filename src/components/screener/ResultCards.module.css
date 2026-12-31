@@ -123,3 +123,9 @@
 .hl dt {
   color: var(--app-teal-strong);
 }
+
+.priceDate {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--app-text-muted);
+}

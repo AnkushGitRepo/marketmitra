@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SmeBadge } from '@/components/common/SmeBadge';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
+import { priceDateNote } from '@/lib/screener/freshness';
 import { columnByKey } from '@/lib/screener/columns';
 import type { RangeFieldKey } from '@/lib/dashboard/screenerSchema';
 import { BoardToggle } from './BoardToggle';
@@ -14,10 +15,11 @@ interface ResultCardsProps {
   readonly highlighted: ReadonlySet<string>;
   readonly loading: boolean;
   readonly board: Board;
+  readonly pricesAsOf: string | null;
 }
 
 /** Phone results: one compact card per company, with the screened values visible instead of a clipped table. */
-export function ResultCards({ rows, metrics, highlighted, loading, board }: ResultCardsProps) {
+export function ResultCards({ rows, metrics, highlighted, loading, board, pricesAsOf }: ResultCardsProps) {
   return (
     <ul className={`${styles.list} ${loading ? styles.loading : ''}`} aria-busy={loading}>
       {rows.map((row) => (
@@ -34,6 +36,7 @@ export function ResultCards({ rows, metrics, highlighted, loading, board }: Resu
             </div>
             <p className={styles.price}>
               {row.current_price === null ? '—' : `₹${row.current_price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`}
+              {priceDateNote(row, pricesAsOf) && <span className={styles.priceDate}> {priceDateNote(row, pricesAsOf)}</span>}
             </p>
             <dl className={styles.metrics}>
               {metrics.map((key) => {

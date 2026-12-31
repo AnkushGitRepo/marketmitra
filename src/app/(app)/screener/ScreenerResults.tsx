@@ -19,6 +19,7 @@ interface ScreenerResultsProps {
   cardMetrics: readonly RangeFieldKey[];
   loading: boolean;
   csvHref: string;
+  pricesAsOf: string | null;
   onSort: (key: RangeFieldKey) => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
@@ -35,6 +36,7 @@ export function ScreenerResults({
   cardMetrics,
   loading,
   csvHref,
+  pricesAsOf,
   onSort,
   onPageChange,
   onPageSizeChange,
@@ -69,8 +71,8 @@ export function ScreenerResults({
       </div>
 
       {board.error ? <p className={styles.emptyText} role="alert">{board.error}</p> : null}
-      <ResultsTable rows={rows} sort={sort} highlighted={highlighted} loading={loading} onSort={onSort} board={board} />
-      <ResultCards rows={rows} metrics={cardMetrics} highlighted={highlighted} loading={loading} board={board} />
+      <ResultsTable rows={rows} sort={sort} highlighted={highlighted} loading={loading} onSort={onSort} board={board} pricesAsOf={pricesAsOf} />
+      <ResultCards rows={rows} metrics={cardMetrics} highlighted={highlighted} loading={loading} board={board} pricesAsOf={pricesAsOf} />
 
       <Pagination
         page={page}

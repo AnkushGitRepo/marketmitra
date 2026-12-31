@@ -30,6 +30,8 @@ interface ScreenerPageClientProps {
   facets: ScreenerFacets;
   boardCounts?: { mainboard: number; sme: number };
   fundamentalsReady: boolean;
+  /** When the latest price run happened; rows older than it show their own date. */
+  pricesAsOf: string | null;
 }
 
 const PAGE_PATH = '/screener';
@@ -52,6 +54,7 @@ export function ScreenerPageClient({
   facets,
   boardCounts,
   fundamentalsReady,
+  pricesAsOf,
 }: ScreenerPageClientProps) {
   const [draft, setDraft] = useState<Draft>(() => draftFromFilters(initialFilters));
   const [applied, setApplied] = useState<ScreenerFilters>(initialFilters);
@@ -242,6 +245,7 @@ export function ScreenerPageClient({
         cardMetrics={cardMetricKeys(applied)}
         loading={loading}
         csvHref={csvHref}
+        pricesAsOf={pricesAsOf}
         onSort={handleSort}
         onPageChange={(next) => void load(applied, next, pageSize)}
         onPageSizeChange={(size) => void load(applied, 0, size)}

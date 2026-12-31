@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { RangeFieldKey, ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import { SmeBadge } from '@/components/common/SmeBadge';
+import { priceDateNote } from '@/lib/screener/freshness';
 import { RESULT_COLUMNS, SORTABLE_KEYS } from '@/lib/screener/columns';
 import { orderColumns } from '@/lib/screener/view';
 import { BoardToggle } from './BoardToggle';
@@ -22,10 +23,11 @@ interface ResultsTableProps {
   readonly loading: boolean;
   readonly onSort: (key: RangeFieldKey) => void;
   readonly board: Board;
+  readonly pricesAsOf: string | null;
 }
 
 /** Desktop results: sticky header and company column, right-aligned numbers, sort arrows. */
-export function ResultsTable({ rows, sort, highlighted, loading, onSort, board }: ResultsTableProps) {
+export function ResultsTable({ rows, sort, highlighted, loading, onSort, board, pricesAsOf }: ResultsTableProps) {
   const columns = orderColumns(RESULT_COLUMNS, highlighted);
 
   return (
@@ -88,6 +90,9 @@ export function ResultsTable({ rows, sort, highlighted, loading, onSort, board }
                   className={`${styles.td} ${col.key === 'sector' ? styles.sector : styles.num} ${highlighted.has(col.key) ? styles.hl : ''}`}
                 >
                   {col.format(row)}
+                  {col.key === 'current_price' && priceDateNote(row, pricesAsOf) && (
+                    <span className={styles.priceDate}>{priceDateNote(row, pricesAsOf)}</span>
+                  )}
                 </td>
               ))}
             </tr>

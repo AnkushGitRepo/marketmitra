@@ -6,7 +6,7 @@ const yahoo = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/dashboard/yahooQuote', () => ({ fetchYahooQuoteChunk: yahoo.plain, fetchYahooTickerQuotes: yahoo.tickers }));
 
-const { chunk, fetchScreenerQuoteRows, refreshScreenerQuotes, seriesTicker, toScreenerQuoteRow } = await import('./bulkQuotes');
+const { chunk, fetchScreenerQuoteRows, LowQuoteCoverageError, refreshScreenerQuotes, seriesTicker, toScreenerQuoteRow } = await import('./bulkQuotes');
 
 describe('toScreenerQuoteRow', () => {
   it('converts market cap to rupees crore and strips the exchange suffix', () => {
@@ -114,6 +114,15 @@ describe('fetchScreenerQuoteRows with SME', () => {
     expect((await fetchScreenerQuoteRows(universe, NOW)).map((r) => r.symbol)).toEqual(['AAKAAR']);
   });
 
+  it('drops a main-board quote that has not traded for over a week, so a suspended share is not stamped fresh', async () => {
+    yahoo.plain.mockResolvedValue([
+      { symbol: 'TCS.NS', regularMarketPrice: 3500, regularMarketTime: FRESH },
+      { symbol: 'HALTED.NS', regularMarketPrice: 12, regularMarketTime: DEAD },
+    ]);
+    const main = [universe[0]!, { symbol: 'HALTED', series: 'EQ', is_sme: false }];
+    expect((await fetchScreenerQuoteRows(main, NOW)).map((r) => r.symbol)).toEqual(['TCS']);
+  });
+
   it('skips the second call when there is no SME symbol', async () => {
     yahoo.plain.mockResolvedValue([{ symbol: 'TCS.NS', regularMarketPrice: 3500 }]);
     await fetchScreenerQuoteRows([universe[0]!], NOW);
@@ -148,6 +157,30 @@ describe('refreshScreenerQuotes', () => {
     const result = await refreshScreenerQuotes(env);
     expect(result).toEqual({ universe: 1, quoted: 1, ingested: 1, skipped: 0 });
     expect(calls.some((u) => u.endsWith('/screener/quotes'))).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('still ingests, then fails, when under 80% of the main board was quoted', async () => {
+    const master = ['A', 'B', 'C', 'D', 'E'].map((symbol) => ({ symbol, is_sme: false }));
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.includes('/companies/master')) return new Response(JSON.stringify(master));
+      return new Response(JSON.stringify({ ingested: 3, skipped: 0 }));
+    }));
+    yahoo.plain.mockResolvedValue(['A', 'B', 'C'].map((s) => ({ symbol: `${s}.NS`, regularMarketPrice: 1 })));
+    await expect(refreshScreenerQuotes(env)).rejects.toThrow(LowQuoteCoverageError);
+    await expect(refreshScreenerQuotes(env)).rejects.toThrow(/3 of 5/);
+    expect(calls.some((u) => u.endsWith('/screener/quotes'))).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('does not count SME shares against the coverage gate', async () => {
+    const master = [{ symbol: 'A', is_sme: false }, { symbol: 'S1', series: 'SM', is_sme: true }, { symbol: 'S2', series: 'SM', is_sme: true }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      new Response(JSON.stringify(url.includes('/companies/master') ? master : { ingested: 1, skipped: 0 }))));
+    yahoo.plain.mockResolvedValue([{ symbol: 'A.NS', regularMarketPrice: 1 }]);
+    await expect(refreshScreenerQuotes(env)).resolves.toMatchObject({ universe: 3, quoted: 1 });
     vi.unstubAllGlobals();
   });
 });
