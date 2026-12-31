@@ -8,7 +8,7 @@ A row is deleted only when all of these hold:
   - it is an `annual` `tier3_screener` balance sheet row,
   - the same company, date and label now has a `quarterly` `tier3_screener` row, read later than it,
   - no stored P&L year (annual or irregular) ended on that date,
-  - a P&L year did end earlier, in a different month (so it cannot be a year end the P&L has not caught up with).
+  - a Screener P&L year did end earlier, in a different month (so it cannot be a year end the P&L has not caught up with).
 Everything else is kept and counted.
 
 It reads DATABASE_URL from the environment only, never from a .env file. Without --apply it changes nothing.
@@ -60,6 +60,7 @@ WITH facts AS (
                       AND p.period_type IN ('annual', 'irregular') AND p.period_end = b.period_end) AS year_ended,
            (SELECT EXTRACT(MONTH FROM max(p.period_end)) FROM financial_line_items p
              WHERE p.company_id = b.company_id AND p.statement_type = 'profit_and_loss'
+               AND p.source_tier = 'tier3_screener'
                AND p.period_type IN ('annual', 'irregular') AND p.period_end < b.period_end) AS year_end_month
       FROM financial_line_items b
       LEFT JOIN financial_line_items q

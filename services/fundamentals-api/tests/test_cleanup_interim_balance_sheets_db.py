@@ -123,6 +123,17 @@ async def test_real_year_ends_and_unconfirmed_rows_are_kept(conn, tmp_path):
     }
 
 
+async def test_a_part_year_from_a_filing_does_not_move_the_year_end(conn, tmp_path):
+    company = await _company(conn, "AAA")
+    await _item(conn, company, "profit_and_loss", "annual", date(2025, 3, 31), "Sales")
+    await _item(conn, company, "profit_and_loss", "irregular", date(2025, 9, 30), "Sales", tier="tier1_nse_bse")
+    # A real year end the stored P&L has not reached yet.
+    await _item(conn, company, "balance_sheet", "annual", MAR)
+    await _item(conn, company, "balance_sheet", "quarterly", MAR, fetched=NEW)
+    result = await cleanup.run_cleanup(conn, apply=False, backup_dir=tmp_path)
+    assert (result.counts["delete"], result.counts["kept_year_end"]) == (0, 1)
+
+
 async def test_apply_refuses_when_the_fixed_parser_has_written_nothing(conn, tmp_path):
     company = await _company(conn, "AAA")
     await _item(conn, company, "balance_sheet", "annual", SEP)
