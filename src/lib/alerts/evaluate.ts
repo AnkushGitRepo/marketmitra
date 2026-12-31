@@ -186,12 +186,14 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
 
   // cumulative_drawdown needs EOD history (not just today's quote) to look
   // back N sessions — one /prices fetch per distinct symbol that needs it,
-  // shared across every alert on that symbol this cycle.
+  // shared across every alert on that symbol this cycle. A symbol without a
+  // quote cannot be judged, so its history is not asked for (#996).
   const drawdownSymbols = [
     ...new Set(
       alerts
         .filter((a) => a.type === 'cumulative_drawdown' && a.symbol)
         .map((a) => a.symbol!.toUpperCase())
+        .filter((sym) => quoteBySymbol.has(sym))
     ),
   ];
   const drawdownHistoryBySymbol = new Map<string, PricePointOut[] | null>();
