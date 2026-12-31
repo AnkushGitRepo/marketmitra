@@ -314,7 +314,7 @@ Key modules and their roles:
 
 The window is a 60-second sliding window (Upstash `slidingWindow`). The key is the user id when signed in, else the client IP. Headers are `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (seconds) and, on 429, `Retry-After`.
 
-**Client IP.** The trusted headers are `x-vercel-forwarded-for` and `x-real-ip`, which the platform sets. `x-forwarded-for` is a last resort and only its first hop is used (`rateLimit.ts:89-103`). When no header is present the key is the shared bucket `unknown-ip`.
+**Client IP.** On Vercel the trusted headers are `x-vercel-forwarded-for` and `x-real-ip`, which the platform sets. Elsewhere, and when neither is present, the last `x-forwarded-for` hop is used. With no usable header the key is the shared bucket `unknown-ip`. IPv6 callers share a budget per /64 (`ipKey` and `clientIp` in `rateLimit.ts`).
 
 **PAT per-token key.** A token request gets the `default` tier keyed `pat:<first 16 hex chars of SHA-256>`. Before that, the proxy checks the IP at the signed-in rate (`pip:<ip>`), so that random token strings cannot each get a fresh bucket (`proxy.ts:55-59`, ADR 0053).
 
