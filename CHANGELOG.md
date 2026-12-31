@@ -86,6 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - One headline the database refuses no longer stops the rest of a news refresh from being stored; Mitra can find RBI, SEBI and TRAI notices for 180 days instead of 45; and a corpus run now reports an unreachable news service instead of "0 seen". (#703)
+- Refused API requests (an unknown token, a token on a route it cannot read, a cross-site write) now leave a sampled line in the server log, and the refusals made before a route runs include `data: null` like other errors. (#671)
 - Adding a holding with no daily price history (many ETFs) no longer creates a drawdown alert that could never fire, the Alerts page names existing ones that cannot be checked, and Settings shows the percentages of your risk profile. (#1076)
 - A research report that is cut off before it finishes can now be saved to Notes and exported with the chapters that arrived, marked as incomplete. (#745)
 - One entry the model words or sizes wrongly no longer turns the whole risk register into raw text, or drops all of a sector or comparison report's extra tables and cards. (#745)
