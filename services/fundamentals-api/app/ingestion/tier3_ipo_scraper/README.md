@@ -7,8 +7,8 @@ official or free-API source, comes from `ipomarket.in/gmp` (`gmp.py`, #599,
 below. Rows are joined on company name and upper price; a miss or a failed fetch leaves the stored GMP alone.
 
 **Category-wise subscription (#285, [ADR 0074](../../../../../docs/decisions/0074-ipo-category-subscription-and-odds.md)):** each dashboard row
-links to `/gmp/<slug>/<id>/`; the same slug and id under `/subscription/` is the subscription page, whose `bid-table` has one row per bidding
-day (QIB, NII, small NII, big NII, retail, total). `subscription.py` turns that link into the page URL (only an `investorgain.com/gmp/...`
+links to `/ipo/<slug>/<id>/` (`/gmp/` before #1111); the same slug and id under `/subscription/` is the subscription page, whose `bid-table` has one row per bidding
+day (QIB, NII, small NII, big NII, retail, total). `subscription.py` turns that link into the page URL (only an `investorgain.com/ipo/...` or `/gmp/...`
 link is accepted) and parses the latest row; `scripts/refresh_ipos.py` fetches those pages after the dashboard with a plain GET, paced and capped
 (the table is in the page's server payload, read when the DOM has none, #296), and a page that fails is skipped. Fixture: `tests/fixtures/investorgain_subscription_sme.html`. Same source, same ToS position as below.
 

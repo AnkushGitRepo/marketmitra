@@ -83,7 +83,8 @@ def _cell_text(row: Selector, label: str) -> str:
 def _slug_from_href(href: str | None) -> str | None:
     if not href:
         return None
-    m = re.search(r"/gmp/([a-z0-9\-]+)/\d+/?", href)
+    # `/ipo/` since #1111; `/gmp/` before it, which saved pages and stored rows still use.
+    m = re.search(r"/(?:ipo|gmp)/([a-z0-9\-]+)/\d+/?", href)
     return m.group(1) if m else None
 
 

@@ -71,6 +71,19 @@ class TestCategory:
         assert (vedant["price"], vedant["lot_size"], vedant["ipo_size_cr"]) == (94.0, 1200, 56.68)
 
 
+class TestIpoPageLinks:
+    """The report moved its row links from `/gmp/` to `/ipo/` (#1111), and every row was dropped."""
+
+    def test_rows_linking_to_the_ipo_page_are_parsed(self):
+        html = (FIXTURE.parent / "investorgain_ipo_links.html").read_text(encoding="utf-8")
+        parsed = _parse_ipo_rows(html, ref=date(2026, 12, 31))
+
+        assert [(r["slug"], r["category"], r["source_url"]) for r in parsed] == [
+            ("nexa-defence-ipo", "sme", "/ipo/nexa-defence-ipo/2439/"),
+            ("oswal-cables-ipo", "mainboard", "/ipo/oswal-cables-ipo/1942/"),
+        ]
+
+
 class TestParser:
     def test_row_count_and_uniqueness(self, rows):
         assert len(rows) >= 20
