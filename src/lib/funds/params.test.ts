@@ -21,7 +21,7 @@ describe('parseFundParams', () => {
 
   it.each([
     ['min_ret_3y=abc'], ['min_ret_3y=Infinity'], ['plan=bogus'], ['option=x'], ['order=up'],
-    ['sort=name;drop'], ['limit=0'], ['limit=-1'], ['offset=-5'], ['limit=1.5'],
+    ['sort=name;drop'], ['limit=0'], ['limit=-1'], ['offset=-5'], ['limit=1.5'], ['limit=0x10'], ['limit=1e2'], ['offset=1e3'], ['offset=%2B5'],
   ])('rejects %s', (qs) => {
     expect(parse(qs).ok).toBe(false);
   });

@@ -52,7 +52,7 @@ Non-goals (as implemented today):
 
 ## 3. User flows
 
-**Browse the list (`/funds`).** `FundsPageClient.tsx` starts from the default view: Direct plan, Growth option, thematic funds excluded, sorted by Sharpe 3Y (`defaultView.ts:10`, `defaultView.ts:12`). A filter change waits 300 ms (`FundsPageClient.tsx:45`), then calls `/api/funds?...` (`:101`). A `requestId` drops stale responses (`:63-64`, `:102`, `:105`). Lenses (`lenses.ts`) are named presets over the same filters (four lenses: `core`, `quality`, `steady`, `tax`). Each lens is a shareable URL, and "Clear all" returns to the default view (`defaultView.ts:14-15`).
+**Browse the list (`/funds`).** `FundsPageClient.tsx` starts from the default view: Direct plan, Growth option, thematic funds excluded, sorted by Sharpe 3Y (`defaultView.ts:10`, `defaultView.ts:12`). A filter change waits 300 ms (`FundsPageClient.tsx:45`), then calls `/api/funds?...` (`:101`). A `requestId` drops stale responses (`:63-64`, `:102`, `:105`). Lenses (`lenses.ts`) are named presets over the same filters (four lenses: `core`, `quality`, `steady`, `tax`). Each lens is a shareable URL, lit again when the link is opened (lenses are compared as what the data service is asked, #691), and "Clear all" returns to the default view (`defaultView.ts:14-15`).
 
 **Open a fund (`/funds/[code]`).** `page.tsx` loads in parallel: the fund, its 1-year NAV, its peers, and, for a signed-in user, the holdings (4-second timeout, `xrayServer.ts`), whether an AI key exists, and any cached write-up. The metrics strip and the peers list follow. A fund with `is_active = false` gets a note that it has not reported a recent NAV. If the fund cannot be read, the page says its data did not load and offers Try again (re-checking twice by itself); "not found" is shown only when the data service says there is no such scheme (#1059).
 
@@ -232,7 +232,7 @@ Windows: 1M, 3M, 6M, 1Y, 3Y, 5Y and 10Y (`RETURN_PERIODS_MONTHS`, `:21-24`).
 
 **Export.** `fundsToCsv` (`csv.ts`). Blank for null. Raw numbers, no % sign. Text is passed through `csvCell`, which is the screener's formula-injection guard (`csv.ts` imports `csvCell` from `lib/screener/csv`).
 
-**Compare limits.** Two to three distinct codes (`MAX_COMPARE = 3`, `compare.ts:5`). `parseCompareCodes` keeps the first three valid, distinct codes and drops the rest silently (`compare.ts`, `parseCompareCodes`). The route answers 400 for fewer than two (`compare/route.ts:13`) and 404 when a code is unknown (`compare/route.ts:24`).
+**Compare limits.** Two to three distinct codes (`MAX_COMPARE = 3`, `compare.ts:5`). `parseCompareCodes` keeps the first three valid, distinct codes. The route answers 400 for fewer than two or more than three; the page, which a shared link reaches, compares the first three and says so (#691). The route answers 404 when a code is unknown (`compare/route.ts:24`).
 
 **Filter bounds.** Enforced by `parseFundParams` (`params.ts`) and by FastAPI (`funds.py:113-121`): returns from −100 to 1,000; expense ratio from 0 to 10; volatility up to 500; worst fall up to 100; Sharpe from −20 to 20. The sort is a whitelist of 17 keys (`FUND_SORT_KEYS`, `params.ts:6-10`, `SORT_COLUMNS`, `mf_query.py:28-35`).
 
@@ -329,6 +329,8 @@ No other fund-specific variables were found in the files in scope.
 - **SQL.** SQLAlchemy only. The `q` search escapes `%`, `_` and `\` before a parameterised `ILIKE` (`mf_query.py:84-86`). The sort is a whitelist (`SORT_COLUMNS`), so a user value never reaches SQL as a column name (`mf_query.py:139`).
 - **Ingest authentication.** `require_bearer` (`security.py:19-32`) uses a constant-time comparison (`hmac.compare_digest`) and fails closed with 503 when the token is unset.
 - **Ingest gate.** `funds_ingest_gate_middleware` (`main.py`) runs `ingest_gate` (`funds.py`) before the body is parsed. It checks the bearer, then the size against a 2 MiB limit: the `Content-Length` header first, then the bytes as they arrive, so a chunked upload is capped too (#691).
+- **Read shapes.** `lib/funds/apiSchema.ts` checks the fields a page cannot do without; an answer of another shape counts as no answer, so pages offer a retry and routes answer 503 (#691).
+- **Refresh job dependencies.** `refresh-funds.yml` installs from `services/fundamentals-api/requirements-refresh.txt` with `--require-hashes` (#691).
 - **Write limits.** Per-request caps: 2,000 scheme rows, 20,000 NAV points per scheme, 200 scheme codes per metrics call, 5,000 TER rows (`funds.py:28-29`, `:214`, `:218`, `:267`).
 - **Prompt injection.** Fund names and findings are fenced with `wrapUntrusted` before they reach the model (`fundXrayPrompt.ts:11-15`).
 - **CSV.** Text cells pass through `csvCell`, which prefixes formula-leading values with an apostrophe (screener `csv.ts:35-40`). The fund names come from AMFI.
@@ -348,7 +350,7 @@ Problems found in the code, with their location. Items marked *fixed in #689* we
 7. **A refused write (fixed, #691).** `refresh_funds.py` records a refused `POST` and carries on; three in a row end that stage. Every stage is wrapped, so a failed download or stage does not stop the later ones, and the run exits 1 so the Action goes red. A scheme whose NAV post was refused stays queued.
 8. **Workflow and script stage mismatch.** The workflow default stages exclude `backfill`, and `factsheet` is accepted as a stage name (`refresh-funds.yml:26`, `:68`), but the workflow passes no `--factsheet-file`, so a `factsheet` run exits with "factsheet stage needs --factsheet-file" (`refresh_funds.py:227-228`). This is a dispatch mistake, not a daily-run failure.
 9. **Peer group regex.** `mf_peer_group.py:37` matches the standalone word `comma` for "Energy and resources". It looks like an abbreviation or a typo for `commodit…` (which the same pattern already covers). Not verified against real fund names, so the intent is unclear.
-10. **Compare silently drops codes.** `parseCompareCodes` keeps the first three valid, distinct codes and ignores the rest, and the compare route answers only for fewer than two (`compare/route.ts:13-15`). A URL with four codes shows three funds without a note.
+10. **Compare silently dropped codes (fixed, #691).** The route answers 400 for more than three; the page says only the first three are compared.
 11. **TER date fell back to today (fixed, #690).** `fetch_ter_as_of` now answers `None` when the commits API fails. An unchanged ratio keeps its stored date and a new figure is stored with none.
 12. **Default sort is not indexed.** See section 7. The most common list request sorts on `sharpe_3y`, which the model does not index. Not measured.
 13. **Open questions.** (a) Whether fundamentals-api is reachable from the public internet, which decides whether the unauthenticated read routes are exposed. (b) Whether AMFI's terms of use cover storing NAVAll (section 8). (c) Whether the per-NAV `ON CONFLICT` upserts (`mf_ingest.py:118-122`) are fast enough for full backfills (not measured). (d) Next's caching of `GET` route handlers without a request read (`/api/funds/facets`) was not verified against the installed Next version.
@@ -358,15 +360,14 @@ Problems found in the code, with their location. Items marked *fixed in #689* we
 Tests exist but were not run for this page, per the brief. Files found by listing:
 
 - Next.js, `src/lib/funds/`: `chart.test.ts`, `columns.test.ts`, `compare.test.ts`, `compareFit.test.ts`, `compareSummary.test.ts`, `countUp.test.ts`, `csv.test.ts`, `defaultView.test.ts`, `draft.test.ts`, `format.test.ts`, `growthRace.test.ts`, `lenses.test.ts`, `metrics.test.ts`, `params.test.ts`, `sip.test.ts`, `sipChart.test.ts`, `types.test.ts`, `xray.test.ts`, `xrayCache.test.ts`, `xrayServer.test.ts`.
-- Next.js routes: `src/app/api/funds/compare/route.test.ts`, `src/app/api/funds/export/route.test.ts`, `src/app/api/funds/[code]/xray/route.test.ts`, `src/app/api/insights/fund-xray/route.test.ts`.
+- Next.js routes: `src/app/api/funds/route.test.ts` (list, facets, NAV, peers), `src/app/api/funds/[code]/route.test.ts`, `src/app/api/funds/compare/route.test.ts`, `src/app/api/funds/export/route.test.ts`, `src/app/api/funds/[code]/xray/route.test.ts`, `src/app/api/insights/fund-xray/route.test.ts`.
 - fundamentals-api, `services/fundamentals-api/tests/`: `test_funds.py`, `test_mf_amfi.py`, `test_mf_db.py`, `test_mf_metrics.py`, `test_mf_peer_group.py`, `test_mf_seed.py`, `test_mf_ter.py`, `test_mf_ingest_guards.py`, `test_mf_source_rows.py`, `test_mf_fetch.py`, `test_refresh_funds_script.py`. The real-SQL `test_mf_db.py` needs `MF_TEST_DATABASE_URL` and runs in CI against a Postgres service (#691).
 
 Gaps visible from the file list:
-- No test file for `src/app/api/funds/route.ts`, `facets`, `[code]`, `nav` or `peers` route handlers (the four compare, export, xray and insights routes are covered).
 - No test file in `src/components/funds/`. Component behaviour (the list race, the compare add flow, the X-Ray write-up states) has no test here.
 - `mf_ingest.py` is covered by `test_mf_ingest_guards.py` (recording session) and `test_mf_db.py` (real SQL).
 - No test for `mf_query.py` peer fan-out at scale (item 5 in section 12).
-- No Playwright spec for `/funds` was searched for.
+- `e2e/funds.spec.ts` walks the list and a lens, the detail page's SIP simulator and the comparison against the stub data service (#691).
 
 ## 14. Related ADRs and archive
 
@@ -423,3 +424,5 @@ whose latest AMFI line is "N.A." keeps its previous NAV on its page; (4) a negat
 **Update, 2026-12-29 (#691, partial):** ingest resilience (bad figures dropped before posting, refused batches no longer end the run, https-only token), size caps and no redirects on the three downloads, the TER drop guard, the chunked-body cap, the real-SQL tests in CI and SHA-pinned actions in `refresh-funds.yml`. Checked with `pytest`, including the real-SQL suites against a local throwaway Postgres; the download changes were tested with a mock transport only. Still open on #691: Playwright and route tests for the funds pages and API, a hashed requirements file for the workflow, pinning the TER CSV to a commit, the 503/401 difference, the client IP headers on Cloud Run, `getJson` results and the parameter edge cases.
 
 **Check after deploy:** the next scheduled `refresh-funds` run is green (AMFI, the tracker and GitHub served their files without a redirect).
+
+**Update, 2026-12-31 (#691, partial):** route and Playwright tests for the fund pages and API, a hashed requirements file for the refresh job, shape checks on fund reads, plain-digit `limit`/`offset`, lenses kept across a reload and no silently dropped compare code. Still open: the back button does not undo filters (the filters replace the history entry, as on the Screener; which changes should make one is a product choice), an ingest route answers 503 when unconfigured and 401 for a wrong token (kept: it tells the operator which it is), and a `limit` above 200 is still reduced to 200. The client IP headers were fixed in #1067 and #1068.

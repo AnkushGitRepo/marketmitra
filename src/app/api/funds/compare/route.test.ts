@@ -59,6 +59,13 @@ describe('GET /api/funds/compare', () => {
     expect(getFund).not.toHaveBeenCalled();
   });
 
+  it('answers 400 rather than dropping a fourth fund silently', async () => {
+    const response = await call('?codes=1,2,3,4');
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('invalid_codes');
+    expect(getFund).not.toHaveBeenCalled();
+  });
+
   it('answers 404 naming the code when one is unknown and the service is up', async () => {
     getFund.mockImplementation(async (code: number) => (code === 2 ? null : detail(code)));
     const response = await call('?codes=1,2');

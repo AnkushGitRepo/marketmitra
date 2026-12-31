@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { bestByRow, MAX_COMPARE, parseCompareCodes } from '@/lib/funds/compare';
+import { bestByRow, hasExtraCompareCodes, MAX_COMPARE, parseCompareCodes } from '@/lib/funds/compare';
 import { compareSummary } from '@/lib/funds/compareSummary';
 import { badRequest, FUND_CACHE_HEADERS, unavailable } from '@/lib/funds/http';
 import { getFundOrUnavailable } from '@/lib/funds/readFund';
@@ -10,8 +10,9 @@ import type { FundDetail } from '@/lib/funds/types';
 // summary. This endpoint is public, so the summary never uses anyone's portfolio; the portfolio fit is
 // GET /api/funds/{code}/xray, per fund, for the signed-in user.
 export async function GET(request: Request) {
-  const codes = parseCompareCodes(new URL(request.url).searchParams.get('codes'));
-  if (codes.length < 2) {
+  const raw = new URL(request.url).searchParams.get('codes');
+  const codes = parseCompareCodes(raw);
+  if (codes.length < 2 || hasExtraCompareCodes(raw)) {
     return badRequest('invalid_codes', `codes must list 2 to ${MAX_COMPARE} different scheme codes, like codes=122639,149329`);
   }
 

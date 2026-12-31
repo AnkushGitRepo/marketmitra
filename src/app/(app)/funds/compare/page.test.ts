@@ -17,7 +17,7 @@ function service(status: number) {
   );
 }
 
-const open = () => CompareFundsPage({ searchParams: Promise.resolve({ codes: '1,2' }) });
+const open = (codes = '1,2') => CompareFundsPage({ searchParams: Promise.resolve({ codes }) });
 
 function contains(node: ReactNode, type: unknown): boolean {
   if (Array.isArray(node)) return node.some((child) => contains(child, type));
@@ -46,5 +46,13 @@ describe('the compare page when a fund cannot be read (#1059)', () => {
     const page = await open();
     expect(contains(page, DataUnavailable)).toBe(false);
     expect(text(page)).toContain('No mutual fund with scheme code 1, 2');
+  });
+});
+
+describe('the compare page with more codes than it can show', () => {
+  it('says that only the first three are compared', async () => {
+    service(404);
+    expect(text(await open('1,2,3,4'))).toContain('Only the first 3 funds in this link are compared.');
+    expect(text(await open('1,2,3'))).not.toContain('Only the first');
   });
 });

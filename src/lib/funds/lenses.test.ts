@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveFilters } from './defaultView';
 import { activeLens, lensFilters, LENSES } from './lenses';
 import { buildFundsQuery, parseFundParams } from './params';
 
@@ -60,6 +61,10 @@ describe('lensFilters', () => {
 describe('activeLens', () => {
   it('recognises a lens whatever the plan and paging', () => {
     expect(activeLens({ ...lensFilters(byId('steady'), {}), plan: 'regular', limit: 25, offset: 50 })).toBe('steady');
+  });
+
+  it.each(LENSES.map((l) => [l.id, l] as const))('keeps %s active when its link is opened on top of the opening view', (id, lens) => {
+    expect(activeLens(resolveFilters(lensFilters(lens, {})))).toBe(id);
   });
 
   it('is null once the screen is changed', () => {

@@ -7,7 +7,7 @@ import { CompareSync } from '@/components/funds/CompareSync';
 import { CompareTable } from '@/components/funds/CompareTable';
 import { GrowthRace } from '@/components/funds/GrowthRace';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { MAX_COMPARE, parseCompareCodes } from '@/lib/funds/compare';
+import { hasExtraCompareCodes, MAX_COMPARE, parseCompareCodes } from '@/lib/funds/compare';
 import { portfolioFits } from '@/lib/funds/compareFit';
 import { compareSummary } from '@/lib/funds/compareSummary';
 import { getFundOrUnavailable } from '@/lib/funds/readFund';
@@ -22,7 +22,8 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 export default async function CompareFundsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const raw = (await searchParams).codes;
-  const codes = parseCompareCodes(Array.isArray(raw) ? (raw[0] ?? null) : (raw ?? null));
+  const list = Array.isArray(raw) ? (raw[0] ?? null) : (raw ?? null);
+  const codes = parseCompareCodes(list);
 
   const userId = await getCurrentUserId();
   const [found, holdings] = await Promise.all([
@@ -54,6 +55,12 @@ export default async function CompareFundsPage({ searchParams }: { searchParams:
         </div>
         {add}
       </div>
+
+      {hasExtraCompareCodes(list) && (
+        <p className={styles.intro} role="status">
+          Only the first {MAX_COMPARE} funds in this link are compared.
+        </p>
+      )}
 
       {codes.length < 2 ? (
         <p className={styles.empty}>
