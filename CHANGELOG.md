@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The News, stock, index and portfolio pages now show the headlines already saved, each with its age, without waiting for newer ones; those are fetched afterwards and appear when the page is opened again. (#942)
+- A research brief from the API now names the figures that could not be loaded, and is not written at all when none of a company's figures can be read. (#1059)
 - Comparing funds, the Fund X-Ray and the fund API now say the data did not load during a data outage, instead of that the scheme does not exist. (#1059)
 - A mutual fund page now says its data did not load, with Try again, during a data outage instead of "not found". (#1059)
 - When Yahoo gives no time for a price, MarketMitra no longer stamps it with the current time: the price is still shown, the index page says its time is not known, the digest email names no clock time, and alerts that say "today" wait for a dated price. (#1053)

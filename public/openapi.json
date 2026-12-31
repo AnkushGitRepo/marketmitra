@@ -2096,7 +2096,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ content (markdown, includes the tables), summary (markdown prose), blocks (kpi_grid | bar_chart | donut_chart | data_table | thesis_bento, figures computed from stored data), model, generatedAt }, meta: { grounded, facts, structured }."
+            "description": "{ content (markdown, includes the tables), summary (markdown prose), blocks (kpi_grid | bar_chart | donut_chart | data_table | thesis_bento, figures computed from stored data), model, generatedAt }, meta: { grounded, facts, structured, missing }. `missing` names the figures the data service did not answer for; they are also named at the top of `summary`."
           },
           "400": {
             "description": "no_ai_key or no holdings."
@@ -2117,7 +2117,7 @@
             "description": "Generation failed."
           },
           "503": {
-            "description": "The market data service is not answering, or the holdings could not be read."
+            "description": "The market data service is not answering (for a company or comparison, also when none of a company's figures could be read; no model call is made), or the holdings could not be read."
           }
         }
       }
