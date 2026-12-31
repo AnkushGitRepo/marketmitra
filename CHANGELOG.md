@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- You are now emailed when your account is scheduled for deletion, when that is cancelled, about 7 days before the date, and once it has been deleted. (#738)
 - Price history for stocks you hold is now refreshed once a day, so opening your portfolio after a long gap shows recent history without waiting. (#1073)
 - The Screener says how many companies the latest price update covered and how old the oldest fundamentals are, warns when prices have not been refreshed for several days, and dates any price older than the rest. (#684)
 - The Alerts and Portfolio pages now say which of your holdings have no alert for a price fall, and one button adds the two default alerts to them; nothing is added until you press it. (#1075)
