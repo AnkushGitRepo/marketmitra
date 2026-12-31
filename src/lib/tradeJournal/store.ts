@@ -44,9 +44,17 @@ function toSnapshot(doc: JournalDoc): JournalSnapshot {
   };
 }
 
+let indexPromise: Promise<unknown> | undefined;
+
+/** Entries are listed newest-first per user; non-unique index built once per process (#680). */
 async function collection() {
   const db = await getDb();
-  return db.collection<JournalDoc>('tradeJournal');
+  const col = db.collection<JournalDoc>('tradeJournal');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, at: -1 }, name: 'user_at' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 export async function insertSnapshot(userId: string, snapshot: NewSnapshot, now: Date): Promise<JournalSnapshot> {

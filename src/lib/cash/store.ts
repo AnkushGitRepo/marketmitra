@@ -13,8 +13,16 @@ interface CashDoc {
 
 const toEntry = (doc: CashDoc): CashEntry => ({ id: doc._id.toString(), label: doc.label, amount: doc.amount });
 
+let indexPromise: Promise<unknown> | undefined;
+
+/** Entries are listed oldest-first per user; non-unique index built once per process (#680). */
 async function collection() {
-  return (await getDb()).collection<CashDoc>('cashEntries');
+  const col = (await getDb()).collection<CashDoc>('cashEntries');
+  indexPromise ??= col.createIndexes([{ key: { userId: 1, createdAt: 1 }, name: 'user_created' }]).catch(() => {
+    indexPromise = undefined;
+  });
+  await indexPromise;
+  return col;
 }
 
 export async function listCash(userId: string): Promise<CashEntry[]> {

@@ -472,9 +472,9 @@ indexes that exist would be in the database, which was not checked.
 | `holdingLots` | `lib/tax/lotStore.ts` | `userId`, `holdingId`, `lots` (array of `quantity`, `price`, `purchaseDate`), `updatedAt` | One document per holding, upserted. Removed when a holding is deleted, never by an edit |
 | `holdingPurchaseDates` | `lib/tax/dates.ts` | `userId`, `holdingId`, `purchaseDate` (`YYYY-MM-DD`), `updatedAt` | One per holding. Removed when a holding is deleted |
 | `bookedGains` | `lib/tax/bookedStore.ts` | `userId`, `financialYear` (for example "FY 2026-27"), `short`, `long`, `updatedAt` | One per user per financial year |
-| `cashEntries` | `lib/cash/store.ts` | `_id`, `userId`, `label` (up to 60), `amount`, `createdAt`, `updatedAt` | Up to 20 per user |
+| `cashEntries` | `lib/cash/store.ts` | `_id`, `userId`, `label` (up to 60), `amount`, `createdAt`, `updatedAt` | Up to 20 per user. Indexed on `userId`, `createdAt` (#680) |
 | `bullionEntries` | `lib/bullion/store.ts` | `_id`, `userId`, `metal` (gold, silver, platinum), `purity` (24k or 22k, gold only), `grams`, `buyPricePerGram` (or null), `note` (up to 60), `createdAt`, `updatedAt` | Up to 30 per user |
-| `tradeJournal` | `lib/tradeJournal/store.ts` | `_id`, `userId`, `symbol`, `event`, `at`, `before`, `after`, `marketPrice`, `salePrice` (optional), `pe`, `roce`, `thesis` (noteId, title, body), `reason`, `guardrails` (array), `postMortem` | Insert-only, except `reason` and `postMortem`. Listed newest first, limit 500 |
+| `tradeJournal` | `lib/tradeJournal/store.ts` | `_id`, `userId`, `symbol`, `event`, `at`, `before`, `after`, `marketPrice`, `salePrice` (optional), `pe`, `roce`, `thesis` (noteId, title, body), `reason`, `guardrails` (array), `postMortem` | Insert-only, except `reason` and `postMortem`. Listed newest first, limit 500. Indexed on `userId`, `at` (#680) |
 | `whatIfScenarios` | `lib/portfolio/scenarioStore.ts` | `_id`, `userId`, `name`, `legs`, `createdAt`, `updatedAt` | Upsert by name. Up to 10 per user |
 | `convictionEntries` | `lib/conviction/store.ts` | `_id`, `userId`, `kind` (stock, fund, ipo; absent means stock), `name`, `symbol`, `tag`, `waitFor`, `targetPrice`, `targetDirection`, `noteId`, `alertId`, `maxPe`, `valuationAlertId`, `createdAt`, `updatedAt` | Up to 200 per user |
 
@@ -649,7 +649,7 @@ Gaps found by file name (not by running coverage):
 - `src/lib/holdings.ts` (store) and `holdingCommands.ts` (side effects) are tested in `holdings.test.ts` and `holdingCommands.test.ts`.
 - `POST /api/holdings` is tested in `holdings.route.test.ts`; `GET` is not. PATCH and DELETE are in `holdings/[id]/route.test.ts`.
 - No test file for `POST /api/portfolio-import/extract`, or for `extractUnstructured.ts` (the AI path).
-- No test file for `src/lib/tradeJournal/store.ts`, `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`.
+- No test file for `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`; `lib/cash/store.ts` and `tradeJournal/store.ts` are tested for their indexes only.
 - No component test for the Portfolio page was found in `src/`.
 - End to end: `e2e/portfolio.spec.ts` covers a cash entry, a journal snapshot on add, a what-if on a mutual fund and the tax page load. Nothing covers the import or lot editing.
 
