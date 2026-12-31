@@ -12,4 +12,5 @@ guess, and a first-time-user pass after building. The issue form, PR template, f
 
 ## Consequences
 Some features will wait for an answer. A brief and an agent's walk-through do not replace watching real people: until that happens most
-answers are honestly marked as guesses. Who MarketMitra is mainly for is not yet decided.
+answers are honestly marked as guesses. The maintainer has since said who it is for (2026-12-31); `AGENTS.md`
+records it.
