@@ -8,7 +8,7 @@ function service(fundStatus: number | 'unreachable') {
     vi.fn(async (input: string) => {
       if (input.endsWith('/funds/facets')) return new Response(JSON.stringify({ categories: ['Equity'] }));
       if (fundStatus === 'unreachable') throw new TypeError('fetch failed');
-      return new Response(JSON.stringify({ scheme_code: 120503 }), { status: fundStatus });
+      return new Response(JSON.stringify({ scheme_code: 120503, base_name: 'A Fund', fund_house: 'A Mutual Fund', category: 'Equity' }), { status: fundStatus });
     })
   );
 }
