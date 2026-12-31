@@ -1383,14 +1383,26 @@
                 ],
                 "properties": {
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 140
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 100000,
+                    "description": "Up to the note's own limit: 4,000 characters for a note you wrote, 100,000 for a saved research report."
                   },
                   "symbol": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 30
+                  },
+                  "tickers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "description": "Other symbols the note covers. Leaving it out clears them."
                   }
                 }
               }
@@ -1406,6 +1418,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "422": {
+            "description": "Invalid input, or a body longer than this note's limit."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -2330,7 +2345,7 @@
                 }
               },
               "example": {
-                "symbol": "BHARTIARTL"
+                "theme": "Defence & Aerospace"
               }
             }
           }
@@ -2360,9 +2375,6 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
-          },
-          "502": {
-            "description": "The company's data could not be loaded."
           },
           "503": {
             "description": "The market data service is not answering."

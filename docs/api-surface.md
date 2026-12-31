@@ -462,8 +462,21 @@ Admin only. Sends an announcement to users who opted in, once per `campaign`; 40
   - `portfolio` → `{ type }` (400 if no holdings)
   - `comparison` → `{ type, symbols: string[2..4] }`
 - **Not cached** — each call is one generation (`ai` rate-limit tier). `generateInsightText` at ~3.5k output tokens.
-- **Response:** `data` = `{ content (markdown), model, generatedAt }`; `meta` = `{ grounded, facts }`.
+- **Response:** `data` = `{ content (markdown), summary, blocks, model, generatedAt, note }`; `meta` = `{ grounded, facts, structured, missing }`. The Research page uses the streamed routes below, not this one.
 - **Errors:** `422` invalid subject, `400` `no_ai_key` / no holdings, `404` a symbol or name that matches no listed company, `502` a generation failure, `503` when the data service or the holdings cannot be read (a theme brief with retrieved passages is still written without the sector figures). Degrades to structured-data-only (still 200) when retrieval is unavailable. The streamed report routes (`/api/research/{report,sector-report,compare-report,portfolio-report}`) and `GET /api/research/themes` answer `503` the same way.
+
+### The streamed research reports  _(#360, #380, #390, #394; ADR 0081)_
+- **Routes:** `POST /api/research/report` `{ symbol }` (1–40), `POST /api/research/sector-report` `{ theme }` (2–80), `POST /api/research/portfolio-report` (no body: the caller's holdings), `POST /api/research/compare-report` `{ symbols: string[2..4] }`.
+- **Auth:** session required, with the caller's own AI key (`400 no_ai_key`). `ai` rate-limit tier.
+- **Response:** `application/x-ndjson`, one event per line: `start` `{ symbol, name, chapters }`, `chapter` `{ chapter }` (sent with its figures as `pending`, then `ready` or `failed`), then `done` `{ model, generatedAt, content, note }` or `error` `{ message }`. The stream has no version field; ignore event types you do not know. A stream that ends with neither `done` nor `error` was cut off.
+- **Errors before the stream starts:** `401`, `404` (no such company or theme, or no holdings), `422`, `503` (data service or holdings unreadable); the company report also `502`.
+
+### `GET /api/research/themes`
+- **Purpose:** Theme, sector and industry suggestions for the Theme report.
+- **Auth:** public.
+- **Request:** `q` (optional, cut to 80 characters).
+- **Response:** `data`: `{ kind: 'theme'|'sector'|'industry', label, count, topTickers }[]`.
+- **Errors:** `503` data service not answering, `502` any other failure.
 
 ### `POST /api/ai/chat`
 - **Purpose:** The "Mitra" widget's streamed chat (ADR 0018 pt.5). Agentic tool-calling loop (`stopWhen: stepCountIs(5)`): the model has `search_context` (vector search over the retrieval corpus), the 10 read-only market-data tools from the MCP layer, and — **as of ADR 0022** — 4 navigation tools (`navigate_to_dashboard`, `navigate_to_portfolio`, `navigate_to_markets`, `open_stock`). These, plus the two groups above, are the *entire* ToolSet — no settings/security/billing/destructive-action tool exists, by construction. A portfolio-context block and a page-context line (`{ page, ticker, range }`, ADR 0022) are seeded into the system prompt. Guardrail (`CHAT_SYSTEM_AGENTIC`) unchanged — no buy/sell/hold, same "not investment advice" ending. Completed turns are persisted (`chatMessages`, 100/user rolling cap); the caller's recent questions are re-embedded as `chat:<userId>`. Everything degrades to prompt-stuffing when vector search is unavailable.
