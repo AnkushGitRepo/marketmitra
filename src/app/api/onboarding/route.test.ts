@@ -7,8 +7,8 @@ const updatePreferences = vi.hoisted(() => vi.fn(async (_u: string, patch: { onb
 vi.mock('@/lib/preferences/store', () => ({ getPreferences: async () => prefs, updatePreferences }));
 const listHoldings = vi.hoisted(() => vi.fn(async () => [{ symbol: 'TCS' }, { symbol: 'INFY' }]));
 vi.mock('@/lib/holdings', () => ({ listHoldings }));
-const listUserAiKeys = vi.hoisted(() => vi.fn(async () => [{ id: 'k1', provider: 'gemini', isEnabled: true }] as unknown[]));
-vi.mock('@/lib/ai/keyVault', () => ({ listUserAiKeys }));
+const getUserAiConfig = vi.hoisted(() => vi.fn(async (): Promise<object | null> => ({ provider: 'gemini' })));
+vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig }));
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
 
 const { POST } = await import('./route');
@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   userId.value = 'u1';
   prefs.agents.auto = true;
-  listUserAiKeys.mockResolvedValue([{ id: 'k1', provider: 'gemini', isEnabled: true }]);
+  getUserAiConfig.mockResolvedValue({ provider: 'gemini' });
 });
 
 describe('POST /api/onboarding', () => {
@@ -48,12 +48,12 @@ describe('POST /api/onboarding', () => {
     expect(body.data).toMatchObject({ holdings: 2, analystsQueued: 2, completed: true });
   });
 
-  it('reports no analysts without an enabled key, or when automatic analysts are off', async () => {
-    listUserAiKeys.mockResolvedValue([]);
+  it('reports no analysts without a usable key, or when automatic analysts are off', async () => {
+    getUserAiConfig.mockResolvedValue(null);
     expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0, hasAiKey: false });
-    listUserAiKeys.mockResolvedValue([{ id: 'k1', provider: 'gemini', isEnabled: false }]);
+    getUserAiConfig.mockRejectedValueOnce(new Error('db'));
     expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0, hasAiKey: false });
-    listUserAiKeys.mockResolvedValue([{ id: 'k1', provider: 'gemini', isEnabled: true }]);
+    getUserAiConfig.mockResolvedValue({ provider: 'gemini' });
     prefs.agents.auto = false;
     expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0 });
   });

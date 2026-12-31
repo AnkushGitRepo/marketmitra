@@ -9,7 +9,10 @@ describe('completionMessage', () => {
     expect(completionMessage({ ...queued, analystsQueued: 1 })).toMatch(/^1 analyst will/);
   });
   it('explains why none are queued', () => {
-    expect(completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: false })).toMatch(/Add an AI key/);
+    const noKey = completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: false });
+    expect(noKey).toMatch(/No analyst is watching your holdings/);
+    expect(noKey).toMatch(/price alerts, the screener and stock pages/);
+    expect(noKey).toMatch(/in Settings/);
     expect(completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: true })).toMatch(/switched off/);
     expect(completionMessage({ holdings: 0, analystsQueued: 0, hasAiKey: false })).toMatch(/Add holdings/);
   });
@@ -18,6 +21,7 @@ describe('completionMessage', () => {
 describe('completionHeadline', () => {
   it('depends on whether there are holdings', () => {
     expect(completionHeadline(queued)).toBe('Your desk is ready');
+    expect(completionHeadline({ holdings: 3, analystsQueued: 0, hasAiKey: false })).toBe('Your holdings are saved');
     expect(completionHeadline({ holdings: 0, analystsQueued: 0, hasAiKey: false })).toBe('Your setup is saved');
   });
 });
@@ -37,6 +41,14 @@ describe('completionRecap', () => {
     expect(risk.value).toBe('Not chosen');
     expect(analysts.value).toBe('No holdings yet');
     expect(ai.value).toBe('No key yet');
+  });
+  it('says analysts are not watching when there is no key', () => {
+    const [, analysts] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, 'balanced', null);
+    expect(analysts.value).toBe('Not watching yet');
+  });
+  it('does not claim there is no key when a self-hosted server provides one', () => {
+    const [, , ai] = completionRecap(queued, 'balanced', null);
+    expect(ai.value).toBe('Server key');
   });
   it('does not promise a morning brief when no analysts are queued', () => {
     const [, analysts] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, 'balanced', null);

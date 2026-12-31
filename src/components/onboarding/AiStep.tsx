@@ -162,8 +162,9 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiS
       <p className={styles.lead}>
         Connect one or more BYOK provider keys (e.g. a primary Gemini key plus a backup or Claude key). Mitra Chat&apos;s{' '}
         <strong>Auto</strong> router picks the best model per task and automatically fails over on <code>429</code> rate limits.
-        {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''} Without a key, portfolio risk
-        cards, screener, and alerts still work.
+        {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''} Without a key, no analyst
+        watches your holdings. Your portfolio, risk cards, price alerts, screener and stock pages still work, and you can add a
+        key later in Settings.
       </p>
 
       {!encConfigured && (

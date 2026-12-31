@@ -22,6 +22,8 @@ export interface OnboardingWizardProps {
   readonly encConfigured?: boolean;
   readonly savedProvider: AiProvider | null;
   readonly analystsActive: boolean;
+  /** A key the analysts can use when the page opened: a saved one, or the server's on a self-host. */
+  readonly initialHasAiKey: boolean;
   readonly hosted: boolean;
 }
 
@@ -51,6 +53,7 @@ export function OnboardingWizard({
   encConfigured = true,
   savedProvider,
   analystsActive,
+  initialHasAiKey,
   hosted,
 }: OnboardingWizardProps) {
   const router = useRouter();
@@ -63,6 +66,8 @@ export function OnboardingWizard({
   const [holdings, setHoldings] = useState<readonly HoldingRow[]>(initialHoldings);
   const [keys, setKeys] = useState<readonly UserAiKeyView[]>(initialKeys);
   const provider: AiProvider | null = (keys.find((k) => k.isEnabled) ?? keys[0])?.provider ?? (keys.length === 0 && initialKeys.length === 0 ? savedProvider : null);
+  // Keys added on the last step count at once; a server key counts only when the vault had none to begin with.
+  const hasAiKey = keys.some((k) => k.isEnabled) || (initialHasAiKey && initialKeys.length === 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -132,7 +137,7 @@ export function OnboardingWizard({
           </p>
         )}
         {step === 0 && <RiskStep value={risk} onChange={(id) => { setRisk(id); setConfirmingRisk(false); }} current={savedRisk} />}
-        {step === 1 && <HoldingsStep holdings={holdings} onChanged={refreshHoldings} analystsActive={analystsActive} activeIds={activeIds} />}
+        {step === 1 && <HoldingsStep holdings={holdings} onChanged={refreshHoldings} analystsActive={analystsActive} hasAiKey={hasAiKey} activeIds={activeIds} />}
         {step === 2 && <AiStep initialKeys={keys} encConfigured={encConfigured} onKeysChange={setKeys} hosted={hosted} />}
 
         {confirmingRisk && savedRisk && (
@@ -173,7 +178,7 @@ export function OnboardingWizard({
             )}
             {step === 2 && (
               <button type="button" className={styles.primary} onClick={() => void launch()} disabled={busy}>
-                {provider ? 'Launch my analyst desk' : 'Finish without AI'}
+                {hasAiKey ? 'Launch my analyst desk' : 'Finish without AI'}
               </button>
             )}
           </div>

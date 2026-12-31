@@ -73,6 +73,7 @@ export function CompletionScreen({ summary, risk, provider, symbols, onNavigate 
 
         <div className={styles.launchBar}>
           {go('/dashboard', 'Go to Dashboard', true)}
+          {!summary.hasAiKey && go('/settings?tab=ai', 'Add an AI key', false)}
           {go('/portfolio', 'View Portfolio', false)}
           {hasHoldings && go('/agents', 'Open Analyst Desk', false)}
         </div>

@@ -16,6 +16,7 @@ interface HoldingsStepProps {
   /** Re-reads the saved holdings from the server (after a quick add or a confirmed import). */
   readonly onChanged: () => Promise<void>;
   readonly analystsActive: boolean;
+  readonly hasAiKey: boolean;
   readonly activeIds: ReadonlySet<string>;
 }
 
@@ -23,7 +24,7 @@ const POPULAR = ['RELIANCE', 'HDFCBANK', 'TCS', 'NIFTYBEES'] as const;
 const FILE_TYPES = /\.(csv|xlsx)$/i;
 
 /** Step 2. Saves holdings through the same endpoints the Portfolio page uses, so guardrails and analysts follow the usual rules. */
-export function HoldingsStep({ holdings, onChanged, analystsActive, activeIds }: HoldingsStepProps) {
+export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, activeIds }: HoldingsStepProps) {
   const [query, setQuery] = useState('');
   const [symbol, setSymbol] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -92,7 +93,7 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, activeIds }:
       <p className={styles.eyebrow}>Step 2 of 3</p>
       <h1 className={styles.title}>Add your holdings</h1>
       <p className={styles.lead}>
-        Each holding gets its own AI analyst that tracks filings and price moves. Skip this and add holdings later from the Portfolio page.
+        With your own AI key (the next step), each holding gets an analyst that tracks its filings and price moves. Without a key your holdings are saved, but no analyst watches them. Skip this and add holdings later from the Portfolio page.
       </p>
 
       {changes ? (
@@ -185,7 +186,7 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, activeIds }:
         </p>
       )}
 
-      <HoldingsList holdings={holdings} analystsActive={analystsActive} activeIds={activeIds} onChanged={onChanged} />
+      <HoldingsList holdings={holdings} analystsActive={analystsActive} hasAiKey={hasAiKey} activeIds={activeIds} onChanged={onChanged} />
     </>
   );
 }
