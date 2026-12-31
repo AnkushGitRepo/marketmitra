@@ -13,6 +13,7 @@ import {
 } from '@/lib/ai/keyVault';
 import { AI_PROVIDER_IDS } from '@/lib/ai/providerCatalog';
 import { MAX_MODEL_ID_LENGTH, isValidModelId } from '@/lib/ai/providers';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -53,7 +54,7 @@ async function handlePOST(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, data: null, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, data: null, error: validationMessage(parsed.error) }, { status: 422 });
   }
   const { provider, label, apiKey, model } = parsed.data;
 
@@ -82,7 +83,7 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = reorderSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, data: null, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, data: null, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const reordered = await reorderUserAiKeys(userId, parsed.data.orderedIds);

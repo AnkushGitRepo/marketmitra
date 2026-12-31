@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { validationMessage } from '@/lib/validation/message';
 import { isReservedName } from '@/lib/wishlists/view';
 import { createWishlist, listWishlists, MAX_NAME } from '@/lib/wishlists/userWishlists';
 
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
 
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const wishlist = await createWishlist(userId, parsed.data.name);

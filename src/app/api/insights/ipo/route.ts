@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { withRateLimit } from '@/lib/rateLimit';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { validationMessage } from '@/lib/validation/message';
 import { getAiConfig } from '@/lib/ai/userAiConfig';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { hasEnoughIpoData } from '@/lib/ai/briefPrompts';
@@ -20,7 +21,7 @@ async function handlePOST(request: Request) {
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   const { slug, force } = parsed.data;
 
   // IPO briefs are shared reference content — the deployment's key is

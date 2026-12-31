@@ -13,6 +13,7 @@ import {
 import { AI_PROVIDER_IDS } from '@/lib/ai/providerCatalog';
 import { MAX_MODEL_ID_LENGTH, isValidModelId } from '@/lib/ai/providers';
 import { getAiSettingsView, type AiSettingsView } from '@/lib/userSettings';
+import { validationMessage } from '@/lib/validation/message';
 
 const putSchema = z.object({
   provider: z.enum(AI_PROVIDER_IDS),
@@ -51,7 +52,7 @@ export async function PUT(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = putSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
   const { provider, apiKey, model } = parsed.data;
 

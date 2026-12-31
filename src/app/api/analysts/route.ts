@@ -6,6 +6,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { getCompanyStrict } from '@/lib/dashboard/fundamentalsApi';
 import { withRateLimit } from '@/lib/rateLimit';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,7 @@ async function handlePOST(request: Request) {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
   const parsed = deploySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   const symbol = parsed.data.symbol.toUpperCase();
 
   let company;

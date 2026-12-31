@@ -3,6 +3,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { deleteNote, NoteTooLongError, updateNote } from '@/lib/notes/userNotes';
 import { updateNoteSchema } from '@/lib/notes/schema';
 import { removeUserNote, syncUserNote } from '@/lib/rag/userSync';
+import { validationMessage } from '@/lib/validation/message';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getCurrentUserId();
@@ -11,7 +12,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const parsed = updateNoteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   let note;

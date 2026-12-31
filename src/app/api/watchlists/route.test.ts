@@ -31,6 +31,11 @@ describe('watchlist names: Holdings is reserved', () => {
     expect(createWishlist).not.toHaveBeenCalled();
     expect(renameWishlist).not.toHaveBeenCalled();
   });
+  it('refuses with one readable line naming the field, not the validation dump', async () => {
+    for (const res of [await post(''), await patch('')]) {
+      expect((await res.json()).error).toMatch(/^name: [^\n{[]+$/);
+    }
+  });
   it('still allows names that merely contain the word', async () => {
     expect((await post('My holdings')).status).toBe(201);
   });

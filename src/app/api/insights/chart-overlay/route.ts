@@ -14,6 +14,7 @@ import { runForMode } from '@/lib/chart/overlayRuns';
 import { listRuns, saveRun } from '@/lib/chart/overlayRunsStore';
 import { withRateLimit } from '@/lib/rateLimit';
 import { logEvent } from '@/lib/system/eventLog';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -83,7 +84,7 @@ async function handlePOST(request: Request) {
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   const symbol = parsed.data.symbol.toUpperCase();
 
   const aiConfig = await getUserAiConfig(userId);

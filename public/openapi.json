@@ -2791,7 +2791,7 @@
             "description": "Bad / missing bearer."
           },
           "503": {
-            "description": "CRON_SECRET not set (production)."
+            "description": "CRON_SECRET not set (anywhere but a self-hosted development run)."
           }
         }
       },
@@ -2801,7 +2801,7 @@
           "System"
         ],
         "summary": "Rebuild the shared retrieval corpus",
-        "description": "Machine-to-machine (Phase 10 / ADR 0020). Bearer CRON_SECRET (dev-open, prod-503 when unset). Pulls recent news, chunks + embeds it locally, upserts into the `chunks` collection with userId=null, prunes stale news. GET and POST both accepted. `?indexesOnly=1` just ensures the collection + Atlas Vector Search indexes and returns.",
+        "description": "Machine-to-machine (Phase 10 / ADR 0020). Bearer CRON_SECRET. Without one configured it answers 503, except on a self-hosted development run, which needs none. Pulls recent news, chunks + embeds it locally, upserts into the `chunks` collection with userId=null, prunes stale news. GET and POST both accepted. `?indexesOnly=1` just ensures the collection + Atlas Vector Search indexes and returns.",
         "security": [
           {
             "cronBearer": []
@@ -2839,7 +2839,7 @@
             "description": "Bad / missing bearer."
           },
           "503": {
-            "description": "CRON_SECRET not set (production)."
+            "description": "CRON_SECRET not set (anywhere but a self-hosted development run)."
           }
         }
       }

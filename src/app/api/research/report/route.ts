@@ -10,6 +10,7 @@ import { gatherReportInputs } from '@/lib/research/report/gather';
 import { liveRunDeps } from '@/lib/research/report/liveDeps';
 import { runReport } from '@/lib/research/report/run';
 import { resolveSymbol } from '@/lib/research/resolveSymbol';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 // Several model calls, some of which search the web, so a report takes minutes (the other AI routes allow the same).
@@ -25,7 +26,7 @@ async function handlePOST(request: Request): Promise<Response> {
   if (!userId) return fail('Not authenticated', 401);
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return fail(parsed.error.message, 422);
+  if (!parsed.success) return fail(validationMessage(parsed.error), 422);
 
   const aiConfig = await getUserAiConfig(userId);
   if (!aiConfig) return fail('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });

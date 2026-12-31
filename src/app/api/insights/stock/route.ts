@@ -16,6 +16,7 @@ import { getOrGenerate, hashInput } from '@/lib/insights';
 import { gatherStockInput } from '@/lib/ai/stockInput';
 import { promptForMode } from '@/lib/ai/promptMode';
 import { resolvePromptMode } from '@/lib/ai/promptModeStore';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 // A thinking model can take 35 to 100 s for one brief; 300 s is this plan's maximum, so a slow generation still finishes and is cached (#162).
@@ -29,7 +30,7 @@ async function handlePOST(request: Request) {
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   const symbol = parsed.data.symbol.toUpperCase();
 
   const aiConfig = await getUserAiConfig(userId);

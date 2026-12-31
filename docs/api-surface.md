@@ -333,7 +333,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Auth:** **not** a session — a `CRON_SECRET` bearer token. When `CRON_SECRET` is set, requires `Authorization: Bearer <CRON_SECRET>` (Vercel Cron adds this automatically). When unset: allowed in dev, refused (`503`) in production.
 - **Request:** optional `?force=1` bypasses the NSE-trading-hours gate (for manual testing); still requires the token.
 - **Response:** `data`: `{ ran: boolean, reason?, at, activeAlerts, symbolsQuoted, notified, skippedNoData, errors }`. `ran: false` when outside the trading session and not forced.
-- **Errors:** `401` bad/missing token, `503` `CRON_SECRET` unconfigured in production, `500` if the cycle throws.
+- **Errors:** `401` bad/missing token, `503` `CRON_SECRET` unconfigured (not a self-hosted development run), `500` if the cycle throws.
 - **Note:** the handler degrades gracefully — a symbol with no live quote is skipped (counted in `skippedNoData`), never fired or auto-resolved on stale data.
 
 ### `GET /api/markets/overview`
@@ -523,10 +523,10 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 
 ### `GET|POST /api/cron/index-corpus`  _(Phase 10a — on `phase-10-rag`, not yet in prod)_
 - **Purpose:** Rebuild the shared retrieval corpus (ADR 0020): pull recent news + configured annual-report filings, chunk + locally embed, upsert into the `chunks` collection under `userId: null`, prune news past a retention window. Runs from `.github/workflows/index-corpus.yml` (every 2 h) and self-hosters' own schedulers.
-- **Auth:** `CRON_SECRET` bearer, same contract as `/api/cron/evaluate-alerts` (dev-open, prod-`503` when unset).
+- **Auth:** `CRON_SECRET` bearer (`authorizeCronOrSelfHost`). Without a secret it answers `503`, except on a self-hosted development run, which needs none.
 - **Request:** `?indexesOnly=1` ensures the collection + Atlas Vector Search index and returns (self-host one-time setup); `?newsLimit=<n>` overrides how many recent news items are reconsidered.
 - **Response:** `data`: `{ vectorIndex: 'created'|'exists'|'unavailable', news: { seen, changed, pruned }, filings: { seen, indexed, skipped }, errors: string[], ms }`.
-- **Errors:** `401` bad token, `503` `CRON_SECRET` unconfigured in production, `500` if the run throws.
+- **Errors:** `401` bad token, `503` `CRON_SECRET` unconfigured (not a self-hosted development run), `500` if the run throws.
 - **Note:** `vectorIndex: 'unavailable'` (non-Atlas MongoDB) is reported as a non-fatal error — writes still succeed; retrieval simply falls back until an Atlas cluster is used.
 
 ### `GET|POST /api/cron/status-check`  _(system status probe — machine-to-machine)_
