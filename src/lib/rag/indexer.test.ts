@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { DocumentOut } from '@/lib/dashboard/fundamentalsApi';
 
-const getNews = vi.fn<(opts?: { includeRegulatory?: boolean }) => Promise<{ items: NewsItem[]; next_cursor: string | null }>>();
-vi.mock('@/lib/dashboard/newsApi', () => ({ getNews: (opts?: { includeRegulatory?: boolean }) => getNews(opts) }));
+const getNews = vi.fn<(opts?: { includeRegulatory?: boolean }) => Promise<{ items: NewsItem[]; next_cursor: string | null } | null>>();
+vi.mock('@/lib/dashboard/newsApi', () => ({ getNewsOrNull: (opts?: { includeRegulatory?: boolean }) => getNews(opts) }));
 
 const getDocuments = vi.fn<(s: string) => Promise<DocumentOut[] | null>>();
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getDocuments: (s: string) => getDocuments(s) }));
@@ -182,12 +182,46 @@ describe('indexCorpus', () => {
 
   it('prunes news chunks older than the retention window', async () => {
     getNews.mockResolvedValue({ items: [], next_cursor: null });
-    deleteMany.mockResolvedValue({ deletedCount: 7 });
+    deleteMany.mockResolvedValueOnce({ deletedCount: 7 });
     const res = await indexCorpus({ now: new Date('2026-09-06T00:00:00Z'), newsRetentionDays: 30 });
     expect(res.news.pruned).toBe(7);
     const filter = deleteMany.mock.calls[0][0] as { docType: string; publishedAt: { $lt: Date } };
     expect(filter.docType).toBe('news');
     expect(filter.publishedAt.$lt.toISOString()).toBe('2026-08-07T00:00:00.000Z');
+  });
+
+  it('keeps regulator notices for 180 days, as long as the data service stores them (#703)', async () => {
+    const old = { published_at: '2026-06-01T00:00:00.000Z', symbols: [] };
+    getNews.mockResolvedValue({
+      items: [
+        item({ ...old, url: 'https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=1' }),
+        item({ ...old, url: 'https://www.sebi.gov.in/legal/circulars/a.html' }),
+        item({ ...old, url: 'https://trai.gov.in/release/b' }),
+        item({ ...old, url: 'https://ex.com/rbi.org.in/old-news' }),
+      ],
+      next_cursor: null,
+    });
+
+    await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
+
+    expect(replaceSourceChunks.mock.calls.map(([source]) => new URL(source).hostname)).toEqual([
+      'www.rbi.org.in',
+      'www.sebi.gov.in',
+      'trai.gov.in',
+    ]);
+    const [news, notices] = deleteMany.mock.calls.map(
+      ([filter]) => filter as { publishedAt: { $lt: Date }; sourceUrl: RegExp | { $not: RegExp } }
+    );
+    expect(news.publishedAt.$lt.toISOString()).toBe('2026-07-23T00:00:00.000Z');
+    expect(notices.publishedAt.$lt.toISOString()).toBe('2026-03-10T00:00:00.000Z');
+    expect((news.sourceUrl as { $not: RegExp }).$not).toBe(notices.sourceUrl);
+  });
+
+  it('reports an unreachable data service instead of a run that saw no news (#703)', async () => {
+    getNews.mockResolvedValue(null);
+    const res = await indexCorpus();
+    expect(res.news.seen).toBe(0);
+    expect(res.errors).toEqual([expect.stringContaining('data service')]);
   });
 
   it('surfaces an unavailable vector index as a non-fatal error', async () => {

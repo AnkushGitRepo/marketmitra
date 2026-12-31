@@ -6,7 +6,7 @@
 // is layered on separately; it reuses `indexTextDocument` here.
 
 import { getDocuments } from '@/lib/dashboard/fundamentalsApi';
-import { getNews, type NewsItem } from '@/lib/dashboard/newsApi';
+import { getNewsOrNull, type NewsItem } from '@/lib/dashboard/newsApi';
 import { chunkText, type Chunk } from './chunk';
 import {
   chunksCollection,
@@ -23,6 +23,17 @@ import { fetchPdfText } from './pdfTextClient';
  *  a single cron run's time budget. */
 const MAX_WINDOWS_PER_DOC = 400;
 const EMBED_BATCH = 32;
+
+/** Regulator notices stay retrievable as long as the data service keeps them (`REGULATOR_RETENTION_DAYS`). */
+const REGULATOR_RETENTION_DAYS = 180;
+/** A link on the site of one of the data service's regulator feeds (`app/ingestion/regulators.py`). Their chunks are
+ *  `news` like any other, so the link is what tells them apart, for stored chunks too. */
+const REGULATOR_URL = /^https?:\/\/([a-z0-9-]+\.)*(rbi\.org\.in|trai\.gov\.in|sebi\.gov\.in)(:\d+)?\//i;
+
+interface NewsCutoffs {
+  news: Date;
+  regulator: Date;
+}
 
 /** After this many PDFs from one host fail in a row, the run stops asking that
  *  host. BSE refuses the data service's downloads, so every filing there fails (#996). */
@@ -156,7 +167,7 @@ function errorText(err: unknown): string {
 }
 
 /** Index news with as few `/embed` requests as possible: one per item ran into the data service's rate limit (#995). */
-async function indexNews(items: NewsItem[], cutoff: Date): Promise<{ changed: number; errors: string[] }> {
+async function indexNews(items: NewsItem[], cutoffs: NewsCutoffs): Promise<{ changed: number; errors: string[] }> {
   const errors: string[] = [];
   const pending: PendingDocument[] = [];
   let changed = 0;
@@ -165,6 +176,7 @@ async function indexNews(items: NewsItem[], cutoff: Date): Promise<{ changed: nu
     if (!item.url || !newsText(item)) continue;
     const meta = newsMeta(item);
     // Older than retention: this run's prune would delete it, and the next run would embed it again.
+    const cutoff = REGULATOR_URL.test(item.url) ? cutoffs.regulator : cutoffs.news;
     if (meta.publishedAt && meta.publishedAt < cutoff) continue;
     try {
       const prepared = await prepareDocument(item.url, meta, newsText(item));
@@ -213,24 +225,26 @@ function newsMeta(item: NewsItem): ChunkMeta {
 }
 
 /** The fundamentals-api `/news` route caps `limit` at 50, so pull in
- *  pages and follow `next_cursor` up to `total`. */
-async function fetchRecentNews(total: number): Promise<NewsItem[]> {
+ *  pages and follow `next_cursor` up to `total`. `unreachable` when a page could not be read: that is not "no news". */
+async function fetchRecentNews(total: number): Promise<{ items: NewsItem[]; unreachable: boolean }> {
   const PAGE = 50;
   const items: NewsItem[] = [];
   let cursor: string | null | undefined;
   while (items.length < total) {
-    const page = await getNews({ limit: Math.min(PAGE, total - items.length), cursor, includeRegulatory: true });
+    const page = await getNewsOrNull({ limit: Math.min(PAGE, total - items.length), cursor, includeRegulatory: true });
+    if (!page) return { items, unreachable: true };
     items.push(...page.items);
     cursor = page.next_cursor;
     if (!cursor || page.items.length === 0) break;
   }
-  return items;
+  return { items, unreachable: false };
 }
 
-async function pruneOldNews(cutoff: Date): Promise<number> {
+async function pruneOldNews(cutoffs: NewsCutoffs): Promise<number> {
   const col = await chunksCollection();
-  const res = await col.deleteMany({ docType: 'news', publishedAt: { $lt: cutoff } });
-  return res.deletedCount ?? 0;
+  const news = await col.deleteMany({ docType: 'news', publishedAt: { $lt: cutoffs.news }, sourceUrl: { $not: REGULATOR_URL } });
+  const notices = await col.deleteMany({ docType: 'news', publishedAt: { $lt: cutoffs.regulator }, sourceUrl: REGULATOR_URL });
+  return (news.deletedCount ?? 0) + (notices.deletedCount ?? 0);
 }
 
 /** An annual-report filing already indexed at this exact period_end needs
@@ -341,14 +355,16 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
     errors.push(`vector index unavailable: ${indexes.detail}`);
   }
 
-  const newsItems = await fetchRecentNews(newsLimit);
-  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
-  const news = await indexNews(newsItems, cutoff);
+  const { items: newsItems, unreachable } = await fetchRecentNews(newsLimit);
+  if (unreachable) errors.push('news: the data service did not answer');
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const cutoffs = { news: daysAgo(retentionDays), regulator: daysAgo(REGULATOR_RETENTION_DAYS) };
+  const news = await indexNews(newsItems, cutoffs);
   errors.push(...news.errors);
 
   let pruned = 0;
   try {
-    pruned = await pruneOldNews(cutoff);
+    pruned = await pruneOldNews(cutoffs);
   } catch (err) {
     errors.push(`prune: ${err instanceof Error ? err.message : 'failed'}`);
   }
