@@ -37,11 +37,12 @@ export const accountMailer: AccountMail = {
     });
     try {
       const result = await withTimeout(sendHtmlEmail({ to: to.email, ...mail }), TIMEOUT_MS);
-      if (!result.ok) await warn(`Account email (${notice.kind}) to ${maskEmail(to.email)} failed: ${result.error}`);
+      if (!result.ok) await warn(`Account email (${notice.kind}) to ${maskEmail(to.email)} failed: ${String(result.error).replace(/[^\s<>]+@[^\s<>]+/g, '[address]')}`);
       return result.ok;
     } catch {
+      // The send is not cancelled and may still arrive, so it is not reported as failed: that would repeat a reminder.
       await warn(`Account email (${notice.kind}) to ${maskEmail(to.email)} timed out`);
-      return false;
+      return true;
     }
   },
 };

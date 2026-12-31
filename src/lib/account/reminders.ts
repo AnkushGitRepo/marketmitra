@@ -17,7 +17,7 @@ export async function sendDeletionReminders(deps: AccountDeps, limit: number, st
   for (const { userId, deleteAfter } of due) {
     if (deps.now().getTime() - startedAt.getTime() >= REMINDER_BUDGET_MS) break;
     const to = await deps.mail.recipient(userId).catch(() => null);
-    if (!to || !deleteAfter || !(await deps.store.claimReminder(userId))) continue;
+    if (!to || !deleteAfter || !(await deps.store.claimReminder(userId, deleteAfter))) continue;
     if (await sendNotice(deps, userId, to, { kind: 'deletion_reminder', deleteAfter })) sent += 1;
     else await deps.store.releaseReminder(userId);
   }

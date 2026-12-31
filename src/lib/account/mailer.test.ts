@@ -42,6 +42,21 @@ describe('accountMailer', () => {
     expect(entry).not.toContain('u1');
   });
 
+  it('treats a send that timed out as possibly delivered, so a reminder is not repeated daily', async () => {
+    vi.useFakeTimers();
+    sendHtmlEmail.mockReturnValue(new Promise(() => undefined));
+    const sending = accountMailer.send('u1', to, { kind: 'deleted' });
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await sending).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('removes an address the provider repeats in its error', async () => {
+    sendHtmlEmail.mockResolvedValue({ ok: false, error: 'Invalid recipient a@example.com' });
+    await accountMailer.send('u1', to, { kind: 'deleted' });
+    expect(JSON.stringify(logEvent.mock.calls)).not.toContain('a@example.com');
+  });
+
   it('stops one account from using up the daily email allowance', async () => {
     checkRateLimit.mockResolvedValue({ ok: false });
     expect(await accountMailer.send('u1', to, { kind: 'deletion_cancelled' })).toBe(false);

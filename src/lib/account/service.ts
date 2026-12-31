@@ -40,7 +40,7 @@ export interface LifecycleStore {
   /** Cancellable pending deletions dated after `now`, up to `until`, not yet reminded; soonest first. */
   listReminderDue(now: Date, until: Date, limit: number): Promise<AccountLifecycle[]>;
   /** Atomically marks the reminder as sent. False when it already was, or the deletion was cancelled or has started. */
-  claimReminder(userId: string): Promise<boolean>;
+  claimReminder(userId: string, deleteAfter: Date): Promise<boolean>;
   /** Gives a claim back when the reminder could not be sent, so the next run tries again. */
   releaseReminder(userId: string): Promise<void>;
 }
@@ -49,7 +49,7 @@ export interface LifecycleStore {
 export interface AccountMail {
   /** The verified address on the sign-in account; null when there is none or it cannot be read. */
   recipient(userId: string): Promise<Recipient | null>;
-  /** True when the mail provider accepted it. */
+  /** False only when it certainly did not go out; a timeout counts as sent. */
   send(userId: string, to: Recipient, notice: AccountNotice): Promise<boolean>;
 }
 

@@ -93,9 +93,9 @@ export const mongoLifecycleStore: LifecycleStore = {
       .toArray();
     return docs.map(toState);
   },
-  async claimReminder(userId) {
+  async claimReminder(userId, deleteAfter) {
     const res = await (await collection()).updateOne(
-      { _id: userId, status: 'pending_deletion', forced: { $ne: true }, reminderSentAt: { $exists: false } },
+      { _id: userId, status: 'pending_deletion', deleteAfter, forced: { $ne: true }, reminderSentAt: { $exists: false } },
       { $set: { reminderSentAt: new Date() } }
     );
     return res.matchedCount > 0;
