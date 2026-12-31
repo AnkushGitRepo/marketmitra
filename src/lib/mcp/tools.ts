@@ -284,13 +284,14 @@ const getScreenerOptionsTool = defineTool({
   config: {
     title: 'List valid screener sectors and industries',
     description:
-      'The exact sector and industry names the screener accepts (a misspelled or invented name silently matches nothing), with how many companies each holds. With no `sector`, returns every sector with its company count. With a `sector`, returns the industries inside it. Call this before filtering by sector/industry unless you already have the exact name. Sectors appear as company fundamentals are scraped, so counts can be partial.',
+      'The exact sector and industry names the screener accepts (a misspelled or invented name silently matches nothing), with how many companies each holds. `board` picks whose companies are counted, as in `run_screener` (main board when left out). With no `sector`, returns every sector with its company count. With a `sector`, returns the industries inside it. Call this before filtering by sector/industry unless you already have the exact name. Sectors appear as company fundamentals are scraped, so counts can be partial.',
     inputSchema: z.object({
       sector: z.string().trim().min(1).max(128).optional().describe('Exact sector name, to list its industries.'),
+      board: screenerFiltersSchema.shape.board.describe('Listing board to count, matching the screen you will run.'),
     }),
   },
-  run: async ({ sector }) => {
-    const facets = await getScreenerFacetsOrNull(sector);
+  run: async ({ sector, board }) => {
+    const facets = await getScreenerFacetsOrNull(sector, board);
     if (!facets) throw new DataServiceUnavailableError('/screener/facets');
     const counts = sector ? facets.industry_counts : facets.sector_counts;
     const names = sector ? facets.industries : facets.sectors;
