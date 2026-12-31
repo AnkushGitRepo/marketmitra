@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderDesignedAlert } from './alertEmail';
+
+// The renderer records failures in the event log, which needs a database.
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => {}) }));
 
 const brief = { dateLabel: '21 Dec 2026', summary: 'One needs a look.', attention: [{ symbol: 'PNB', kind: 'Price move', headline: 'Drops 4.5% to ₹142', narrative: 'Closed at ₹142.', weight: '10.1% of your portfolio', position: 'average cost ₹120.5, 17.8% above it', question: 'Was it news?', sourceUrl: 'https://example.com/a' }], catalysts: [], quiet: ['IGL', 'JPL'] };
 

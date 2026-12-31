@@ -546,6 +546,24 @@ describe('cycle resilience and error reporting', () => {
   });
 });
 
+describe('cycle summary (#661)', () => {
+  it('adds up every alert: sent, skipped for no data and failed to deliver', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({ id: 'sent' }),
+      alert({ id: 'no-data', symbol: 'UNKNOWN' }),
+      alert({ id: 'fails' }),
+      alert({ id: 'quiet', params: { direction: 'above', threshold: 9999 } }),
+      alert({ id: 'trailing-no-data', type: 'trailing_stop', symbol: 'UNKNOWN', params: { trailPct: 10 } }),
+    ]);
+    getQuotes.mockResolvedValue([quote('RELIANCE', 1200)]);
+    deliverNotification.mockRejectedValueOnce(new Error('down'));
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary).toEqual({ activeAlerts: 5, symbolsQuoted: 1, iposFetched: 0, notified: 1, skippedNoData: 2, errors: 1 });
+  });
+});
+
 describe('cycle scaling and memoization (#659)', () => {
   it('loads holdings once per user and company once per symbol across multiple fired alerts', async () => {
     listActiveAlerts.mockResolvedValue([

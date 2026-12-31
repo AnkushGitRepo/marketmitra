@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { createAlertSchema, validationMessage } from '@/lib/alerts/schemas';
+import { createAlertSchema } from '@/lib/alerts/schemas';
 import { isPriceableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
 import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { MAX_ALERTS_PER_USER, countAlerts, createAlert, listAlerts, upsertIpoWatch, upsertPortfolioRules } from '@/lib/alerts/store';
 import type { AlertParams, IpoWatchParams, PortfolioRulesParams } from '@/lib/alerts/types';
+import { validationMessage } from '@/lib/validation/message';
 
 export async function GET() {
   const userId = await getCurrentUserId({ allowPat: true });

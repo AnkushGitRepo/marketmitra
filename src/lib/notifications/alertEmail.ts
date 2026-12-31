@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import { buildAlertEmail, buildMorningBriefEmail, buildNoticeEmail, normaliseAppUrl, type RenderedEmail } from '@/emails/emails';
+import { logEvent } from '@/lib/system/eventLog';
 import type { NotificationPayload } from './types';
 
 const emailDataSchema = z.object({
@@ -35,6 +36,11 @@ const briefItemSchema = z.object({
 
 const briefSchema = z.object({ dateLabel: z.string().min(1), summary: z.string(), attention: z.array(briefItemSchema), catalysts: z.array(briefItemSchema), quiet: z.array(z.string()) });
 
+/** Not awaited: rendering is synchronous and `logEvent` never throws. */
+function logRenderFailure(what: string, error: unknown): void {
+  void logEvent({ level: 'error', source: 'alerts:email', message: `could not render the ${what} email: ${error instanceof Error ? error.message : 'unknown error'}` });
+}
+
 /** The morning brief as the designed email, from `meta.morningBrief`. Null (so the plain email is sent) when the data does not parse. */
 function renderDesignedBrief(payload: NotificationPayload, appUrl: string, contactLine: string | undefined): RenderedEmail | null {
   const parsed = briefSchema.safeParse(payload.meta?.morningBrief);
@@ -42,7 +48,7 @@ function renderDesignedBrief(payload: NotificationPayload, appUrl: string, conta
   try {
     return buildMorningBriefEmail({ ...parsed.data, appUrl: normaliseAppUrl(appUrl), contactLine });
   } catch (err) {
-    console.error('[brief-email] could not render the designed email', err);
+    logRenderFailure('morning brief', err);
     return null;
   }
 }
@@ -78,7 +84,7 @@ export function renderDesignedAlert(payload: NotificationPayload, appUrl: string
     }
     return renderStockAlert(payload, appUrl, contactLine) ?? renderNotice(payload, appUrl, contactLine, now);
   } catch (err) {
-    console.error('[notification-email] could not render the designed email', err);
+    logRenderFailure('notification', err);
     return null;
   }
 }

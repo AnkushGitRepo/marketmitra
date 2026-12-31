@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MAILING_INFO } from '@/lib/mailings/categories';
-import { unsubscribeSecret, verifyUnsubscribeToken } from '@/lib/mailings/token';
+import { unsubscribeVerifySecrets, verifyUnsubscribeToken } from '@/lib/mailings/token';
 import { applyUnsubscribe } from '@/lib/mailings/unsubscribe';
 import { setMailingPref } from '@/lib/userSettings';
 import styles from './page.module.css';
@@ -20,13 +20,13 @@ async function unsubscribe(formData: FormData) {
   'use server';
   const { redirect } = await import('next/navigation');
   const token = String(formData.get('t') ?? '');
-  const result = await applyUnsubscribe(token, unsubscribeSecret(), setMailingPref);
+  const result = await applyUnsubscribe(token, unsubscribeVerifySecrets(), setMailingPref);
   redirect(result.ok ? `/unsubscribe?done=${result.category}` : `/unsubscribe?t=${encodeURIComponent(token)}&done=failed`);
 }
 
 export default async function UnsubscribePage({ searchParams }: Props) {
   const { t = '', done } = await searchParams;
-  const claims = verifyUnsubscribeToken(t, unsubscribeSecret());
+  const claims = verifyUnsubscribeToken(t, unsubscribeVerifySecrets());
   const doneInfo = done && done in MAILING_INFO ? MAILING_INFO[done as keyof typeof MAILING_INFO] : null;
 
   return (

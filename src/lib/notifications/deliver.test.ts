@@ -127,5 +127,6 @@ describe('deliverNotification after the in-app record is written (#657)', () => 
 
     expect(results).toEqual(expect.arrayContaining([expect.objectContaining({ channel: 'slack', status: 'error' })]));
     expect(m.logEvent).toHaveBeenCalledWith(expect.objectContaining({ source: 'alerts:delivery' }));
+    expect(m.logEvent).toHaveBeenCalledWith({ level: 'error', source: 'alerts:delivery', message: 'could not record a delivery outcome: db blip' });
   });
 });

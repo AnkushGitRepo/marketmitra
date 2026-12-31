@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signUnsubscribeToken, unsubscribeHeaders, unsubscribeUrlFor, verifyUnsubscribeToken } from './token';
+import { signUnsubscribeToken, unsubscribeHeaders, unsubscribeSecret, unsubscribeUrlFor, unsubscribeVerifySecrets, verifyUnsubscribeToken } from './token';
 
 const SECRET = 'test-secret-value';
 
@@ -29,6 +29,27 @@ describe('unsubscribe token', () => {
     const unknown = signUnsubscribeToken('u', 'nope' as never, SECRET);
     expect(verifyUnsubscribeToken(unknown, SECRET)).toBeNull();
     expect(verifyUnsubscribeToken(signUnsubscribeToken('u', 'digest', SECRET), '')).toBeNull();
+  });
+});
+
+describe('unsubscribe keys (#661)', () => {
+  const env = { EMAIL_UNSUBSCRIBE_SECRET: 'own-key', CRON_SECRET: 'cron-key' };
+
+  it('signs with the dedicated key, or CRON_SECRET while it is unset', () => {
+    expect(unsubscribeSecret(env)).toBe('own-key');
+    expect(unsubscribeSecret({ CRON_SECRET: 'cron-key' })).toBe('cron-key');
+    expect(unsubscribeSecret({})).toBe('');
+  });
+
+  it('keeps links already sent with CRON_SECRET working once the dedicated key is set', () => {
+    const sentBefore = signUnsubscribeToken('user_1', 'digest', 'cron-key');
+    expect(verifyUnsubscribeToken(sentBefore, unsubscribeVerifySecrets(env))).toEqual({ userId: 'user_1', category: 'digest' });
+  });
+
+  it('refuses a token signed with any other key, and everything when no key is set', () => {
+    const forged = signUnsubscribeToken('user_1', 'digest', 'other');
+    expect(verifyUnsubscribeToken(forged, unsubscribeVerifySecrets(env))).toBeNull();
+    expect(verifyUnsubscribeToken(forged, unsubscribeVerifySecrets({}))).toBeNull();
   });
 });
 

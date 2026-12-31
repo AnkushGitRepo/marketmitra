@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { markRead } from '@/lib/notifications/store';
+import { validationMessage } from '@/lib/validation/message';
 
 // Body: `{}` or `{ all: true }` marks every unread notification read;
 // `{ id: "<notificationId>" }` marks just that one.
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const parsed = readSchema.safeParse(body ?? {});
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const id = 'id' in parsed.data ? parsed.data.id : undefined;

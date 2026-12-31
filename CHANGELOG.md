@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A refused alert setting now says which field is wrong in one line, and unsubscribe links already sent keep working when the operator sets a separate unsubscribe key. (#661)
 - The mutual fund pages no longer throw a browser error when the fund data does not load. (#1026)
 - ETFs can now be added to watchlists and the conviction board, a drawdown alert on an index can fire, and alerts that could never fire (a P/E alert on an index, or guardrails on a symbol nothing can price) are no longer created. (#1016)
 - A new alert on a symbol that does not exist is now refused with a message, instead of being saved and never firing. (#1010)

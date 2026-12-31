@@ -332,7 +332,7 @@ Names only. Values are never recorded in this document.
 | --- | --- | --- |
 | `CRON_SECRET` | server env; GitHub repo secret | Bearer token for cron routes. Required in production |
 | `CRON_TARGET_URL` | GitHub repo variable | Overrides the URL the manual workflow calls |
-| `NODE_ENV` | server env | When `production` and `CRON_SECRET` is unset, the cron route returns `503` |
+| `NODE_ENV` | server env | When `CRON_SECRET` is unset the cron route returns `503`, except on a self-host install in development (not hosted, not Vercel, not `production`) |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | server env | `hosted` turns on hosted behaviour (`isHosted`) |
 | `NEXT_PUBLIC_APP_URL` | server env | Base of links in notifications and emails |
 | `RESEND_API_KEY` | server env | Enables email. Without it, email is skipped |
@@ -369,7 +369,7 @@ Schedules (for operators):
 
 What the code does today:
 
-- Cron routes compare the bearer token in constant time (`bearerMatches` and `secretsEqual` in `src/lib/security/secrets.ts`). Without `CRON_SECRET`, the route returns `503` in production and runs in other environments.
+- Cron routes compare the bearer token in constant time (`bearerMatches` and `secretsEqual` in `src/lib/security/secrets.ts`). Without `CRON_SECRET`, the route returns `503`; only a self-host install in development (not hosted, not Vercel, not a production build) runs without one (`authorizeCronOrSelfHost`).
 - A kill switch (`pausedJob`) and the email switch and daily limit (`claimEmail`) can stop the cycle or email without a deploy.
 - Webhook URLs are validated when saved and again before each send (`validateOutboundUrl`). Responses from user URLs are never returned to the client.
 - Channel secrets are stored encrypted with `SETTINGS_ENC_KEY`. The save route refuses to store them without it.
@@ -377,6 +377,7 @@ What the code does today:
 - Fallback HTML escapes its values. Telegram text escapes Markdown special characters. Slack text escapes `&`, `<` and `>` so titles cannot form links or mentions (#772).
 - Provider error text is not stored or shown: a failed email shows a fixed status, and the detail goes to the event log with addresses removed (#772).
 - Log lines mask the address (`maskEmail`).
+- A refused request answers with one line naming the first bad field (`validationMessage`), not the raw Zod output. A failure to render a designed email or to record a delivery outcome is written to the event log (#661).
 - Every email and message carries the "Not investment advice" line. Alert copy quotes the user's threshold and the observed number only.
 - Personal access tokens can read alerts and notifications only. Settings routes and every write refuse them.
 
@@ -491,7 +492,7 @@ Reviewed 2026-12-24 by five read-only reviewers (code, security, design, senior 
 | 12 | Hosted `ALERT_WEBHOOK_URL` receives every user's alerts (found while writing this page) | Yes | **Fixed** with tests | alerts review PR of 2026-12-24 |
 | 13 | Evaluation loop is sequential, per-fire lookups, unbounded quote fan-out, no time budget (optimizer, senior dev) | Yes | New issue (larger refactor) | [#659](https://github.com/AnkushGitRepo/marketmitra/issues/659) |
 | 14 | Notification retention and heavy `meta` in the bell list (optimizer, senior dev) | Yes | New issue (needs a retention decision) | [#660](https://github.com/AnkushGitRepo/marketmitra/issues/660) |
-| 15 | Cron route has its own dev-open `authorize()`; unsubscribe key falls back to `CRON_SECRET`; Slack not escaped; raw provider error shown; symbol pattern; Zod dump; `new Date()` vs `now` (security, code, senior dev) | Yes | **Partly fixed** in #772: Slack escaping, provider error text, symbol shape and the Zod dump. Still open in #661: the dev-open cron `authorize()`, the unsubscribe key fallback (needs a maintainer decision and a variable) and `new Date()` vs `now` | #772, [#661](https://github.com/AnkushGitRepo/marketmitra/issues/661) |
+| 15 | Cron route has its own dev-open `authorize()`; unsubscribe key falls back to `CRON_SECRET`; Slack not escaped; raw provider error shown; symbol pattern; Zod dump; `new Date()` vs `now` (security, code, senior dev) | Yes | **Fixed** except the key requirement: cron auth in #762; Slack escaping, provider error text, symbol shape, the Zod dump on `/api/alerts` and `now` in the cycle in #772; the remaining settings routes, event-log logging, the summary and old unsubscribe links in #661. Open: whether hosted must require `EMAIL_UNSUBSCRIBE_SECRET` (maintainer decision) | #762, #772, [#661](https://github.com/AnkushGitRepo/marketmitra/issues/661) |
 | 16 | Bell menu semantics, touch targets, tokens, glyph icons, confirmations, validation on blur (design) | Yes | New issue | [#662](https://github.com/AnkushGitRepo/marketmitra/issues/662); bell semantics and touch targets fixed |
 | 17 | Webhook and WhatsApp relay receive the full `meta`, including holding detail (page author) | Yes | Accepted as is: the user chose that endpoint; documented in section 11 | n/a |
 | 18 | `getQuotes` per-symbol Yahoo calls without a timeout (senior dev) | Yes | **Partly fixed** in #776 (Yahoo requests time out after 10 s); the sequential loop and fan-out remain in #659 | #776, [#659](https://github.com/AnkushGitRepo/marketmitra/issues/659) |

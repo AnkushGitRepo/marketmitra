@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getEmailAlertStatus } from '@/lib/notifications/emailStatus';
 import { setEmailAlertsEnabled } from '@/lib/userSettings';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export async function PUT(request: Request) {
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
   const parsed = putSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
 
   await setEmailAlertsEnabled(userId, parsed.data.enabled);
   return NextResponse.json({ success: true, data: await getEmailAlertStatus(userId) });
