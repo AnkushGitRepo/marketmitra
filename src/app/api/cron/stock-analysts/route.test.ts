@@ -31,7 +31,8 @@ vi.mock('@/lib/analysts/store', () => ({
   // The record read under the claim: waiting for a dossier, or active and due.
   getAnalyst: async (userId: string, symbol: string) => ({ userId, symbol, dossier: null, lastCheckedAt: null, status: state.due.some((a) => a.userId === userId && a.symbol === symbol) ? 'active' : 'initializing' }),
   ensureAnalystIndexes: async () => undefined,
-  listHoldingPairs: async (_n: number, only?: string) => (state.scopes.push(only), state.holdings.filter((h) => !only || h.userId === only)),
+  countDueForHeartbeat: async () => 0,
+  listMissingHoldingAnalysts: async (only?: string) => (state.scopes.push(only), state.holdings.filter((h) => !only || h.userId === only)),
   spawnAnalyst: async (u: string, s: string) => (state.spawned.push(`${u}:${s}`), null),
   listInitializing: async (_n: number, only?: string) => (state.scopes.push(only), state.pending.filter((a) => !only || a.userId === only)),
   listDueForHeartbeat: async (_n: Date, _l: number, only?: string) => (state.scopes.push(only), state.due.filter((a) => !only || a.userId === only)),
@@ -105,7 +106,8 @@ describe('POST /api/cron/stock-analysts', () => {
     const body = await (await call('Bearer topsecret')).json();
     expect(state.failed).toEqual(['ACC']);
     expect(state.initiated).toEqual(['PNB']);
-    expect(body.data.errors).toEqual(['ACC: decrypt failed']);
+    expect(body.data.errors).toBe(1);
+    expect(body.data.failures).toEqual(['ACC: decrypt failed']);
   });
   it('re-queues analysts stalled by an earlier unexpected error, only for the users this deployment serves', async () => {
     state.requeued = 4;
@@ -123,6 +125,6 @@ describe('POST /api/cron/stock-analysts', () => {
     const body = await (await call('Bearer topsecret')).json();
     expect(state.initiated).toEqual(['ACC']);
     expect(state.checked).toEqual(['INFY']);
-    expect(body.data).toMatchObject({ initiated: 1, checked: 1, quiet: 1, skippedOff: 2, errors: [] });
+    expect(body.data).toMatchObject({ initiated: 1, checked: 1, quiet: 1, skippedOff: 2, errors: 0, failures: [] });
   });
 });

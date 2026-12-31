@@ -22,7 +22,7 @@ async function handle(request: Request) {
   // pointed at a database that also holds other users' data, so it must never touch anyone else's records or keys.
   const only = isHosted() ? undefined : 'local';
   const { counts, failures } = await runStockAnalystSweep(only);
-  return NextResponse.json({ success: true, data: { ...counts, errors: failures } });
+  return NextResponse.json({ success: true, data: { ...counts, failures } });
 }
 
 export function GET(request: Request) {

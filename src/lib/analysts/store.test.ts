@@ -4,6 +4,9 @@ type Doc = Record<string, unknown> & { _id: { toString: () => string } };
 const tables: Record<string, Doc[]> = {};
 const matchValue = (actual: unknown, v: unknown): boolean => {
   if (v === null) return actual === null || actual === undefined;
+  if (v && typeof v === 'object' && '$in' in v) return (v.$in as unknown[]).includes(actual);
+  if (v && typeof v === 'object' && '$nin' in v) return !(v.$nin as unknown[]).includes(actual);
+  if (v && typeof v === 'object' && '$lt' in v) return actual instanceof Date && actual.getTime() < (v.$lt as Date).getTime();
   if (v && typeof v === 'object' && '$lte' in v) return actual instanceof Date && actual.getTime() <= (v.$lte as Date).getTime();
   return actual instanceof Date && v instanceof Date ? actual.getTime() === v.getTime() : actual === v;
 };
@@ -71,11 +74,33 @@ const col = (name: string) => ({
 });
 vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: (n: string) => col(n) }) }));
 
+const paused: string[] = [];
+vi.mock('@/lib/account/lifecycleStore', () => ({ pausedUsersExcluded: async () => (paused.length ? { userId: { $nin: [...paused] } } : {}) }));
+
 const store = await import('./store');
 const NOW = new Date('2026-11-11T11:00:00Z');
 
 beforeEach(() => {
   for (const k of Object.keys(tables)) delete tables[k];
+  paused.length = 0;
+});
+
+describe('holdings that still need an analyst', () => {
+  const holding = (userId: string, symbol: string) => ({ _id: { toString: () => `${userId}${symbol}` }, userId, symbol }) as Doc;
+  it('skips those that have one, those the user removed and repeat lots, however many holdings come before (#750)', async () => {
+    tables.holdings = [...Array.from({ length: 600 }, () => holding('u1', 'HAS')), holding('u1', 'GONE'), holding('u1', 'new'), holding('u1', 'NEW'), holding('u2', 'HAS')];
+    await store.spawnAnalyst('u1', 'HAS', 'holding', NOW);
+    tables.analystRemovals = [holding('u1', 'GONE')];
+    expect(await store.listMissingHoldingAnalysts()).toEqual([{ userId: 'u1', symbol: 'NEW' }, { userId: 'u2', symbol: 'HAS' }]);
+  });
+  it('leaves out paused accounts (#748) and users with no room for another', async () => {
+    tables.holdings = [holding('gone', 'ACC'), holding('full', 'ACC'), holding('u1', 'ACC'), holding('u1', 'TCS')];
+    paused.push('gone');
+    for (let i = 0; i < store.MAX_ANALYSTS_PER_USER; i++) await store.spawnAnalyst('full', `S${i}`, 'watcher', NOW);
+    for (let i = 0; i < store.MAX_ANALYSTS_PER_USER - 1; i++) await store.spawnAnalyst('u1', `S${i}`, 'watcher', NOW);
+    expect(await store.listMissingHoldingAnalysts()).toEqual([{ userId: 'u1', symbol: 'ACC' }]);
+    expect(await store.listMissingHoldingAnalysts('full')).toEqual([]);
+  });
 });
 
 describe('spawnAnalyst', () => {
@@ -205,6 +230,21 @@ describe('what the cron picks up', () => {
     await store.saveDossier('u1', 'DONE', dossier, watch, new Date('2026-11-11T10:45:00Z'));
     expect((await store.listInitializing(10)).map((a) => a.symbol)).toEqual(['NEW']);
     expect((await store.listDueForHeartbeat(NOW, 10)).map((a) => a.symbol)).toEqual(['DUE']);
+    expect(await store.countDueForHeartbeat(NOW)).toBe(1);
+  });
+  it('finds a due analyst behind any number that are already done, and none before 16:00 IST (#750)', async () => {
+    const watch = { seenNewsUrls: [], seenDocUrls: [], resultsKey: null, atRangeHigh: false, atRangeLow: false };
+    const dossier = { summary: 's', business: 'b', strengths: [], vulnerabilities: [], notAvailable: [], generatedAt: '', model: '' };
+    for (let i = 0; i < 9; i++) {
+      await store.spawnAnalyst('u1', `DONE${i}`, 'holding', NOW);
+      await store.saveDossier('u1', `DONE${i}`, dossier, watch, new Date('2026-11-11T10:45:00Z'));
+    }
+    await store.spawnAnalyst('u1', 'DUE', 'holding', NOW);
+    await store.saveDossier('u1', 'DUE', dossier, watch, new Date('2026-11-10T11:00:00Z'));
+    await store.markAttempt('u1', 'DUE', new Date('2026-11-11T10:50:00Z'));
+    expect((await store.listDueForHeartbeat(NOW, 1)).map((a) => a.symbol)).toEqual(['DUE']);
+    expect(await store.listDueForHeartbeat(new Date('2026-11-11T08:00:00Z'), 1)).toEqual([]);
+    expect(await store.countDueForHeartbeat(new Date('2026-11-11T08:00:00Z'))).toBe(0);
   });
 });
 

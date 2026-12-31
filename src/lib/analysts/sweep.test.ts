@@ -23,7 +23,8 @@ vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ fin
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn() }));
 vi.mock('@/lib/analysts/store', () => ({
   ensureAnalystIndexes: vi.fn(async () => undefined),
-  listHoldingPairs: vi.fn(async () => []),
+  listMissingHoldingAnalysts: vi.fn(async () => []),
+  countDueForHeartbeat: vi.fn(async () => 3),
   requeueRetryable: vi.fn(async () => 0),
   listInitializing: h.listInitializing,
   listDueForHeartbeat: h.listDueForHeartbeat,
@@ -51,6 +52,10 @@ beforeEach(() => {
 });
 
 describe('runStockAnalystSweep', () => {
+  it('reports how many checks it left due (#750)', async () => {
+    expect((await runStockAnalystSweep()).counts.stillDue).toBe(3);
+  });
+
   it('sends a deferred analyst to the back of the queue', async () => {
     h.listInitializing.mockResolvedValue([rec('u1', 'ACC')]);
     h.initiate.mockResolvedValue('deferred');
