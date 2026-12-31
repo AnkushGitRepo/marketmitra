@@ -10,10 +10,10 @@ const UNKNOWN = 'could not be checked';
 
 const listed = (items) => (items === null ? UNKNOWN : items.length ? items.map((i) => `\n  #${i.number} ${i.title}`).join('') : 'none');
 
-export function renderState({ main, local, production, undeployed, prs, decisions }) {
-  const behind = undeployed ? `, ${undeployed} commits on main are not deployed` : '';
+export function renderState({ main, local, fetched = true, production, undeployed, prs, decisions }) {
+  const behind = undeployed === null ? `, whether main is deployed ${UNKNOWN}` : undeployed ? `, ${undeployed} commits on main are not deployed` : '';
   return [
-    `main: ${main ?? UNKNOWN}${local && main && local !== main ? ` (your checkout is at ${local})` : ''}`,
+    `main: ${main ?? UNKNOWN}${local && main && local !== main ? ` (your checkout is at ${local})` : ''}${fetched ? '' : ' (fetch failed, main may be out of date)'}`,
     `production: ${production ? `${production.commit} (v${production.version})${behind}` : UNKNOWN}`,
     `open pull requests: ${listed(prs)}`,
     `waiting on the maintainer (label needs-decision): ${listed(decisions)}`,
@@ -43,13 +43,14 @@ async function productionVersion() {
 }
 
 async function main() {
-  attempt('git', ['fetch', '-q', 'origin']);
+  const fetched = attempt('git', ['fetch', '-q', 'origin']) !== null;
   const production = await productionVersion();
   const count = production ? attempt('git', ['rev-list', '--count', `${production.commit}..origin/main`]) : null;
   console.log(
     renderState({
       main: attempt('git', ['rev-parse', '--short', 'origin/main']),
       local: attempt('git', ['rev-parse', '--short', 'HEAD']),
+      fetched,
       production,
       undeployed: count === null ? null : Number(count),
       prs: json('gh', ['pr', 'list', '--json', 'number,title']),

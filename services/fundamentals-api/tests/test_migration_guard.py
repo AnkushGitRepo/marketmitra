@@ -6,17 +6,22 @@ LOCAL = [
     "postgresql+asyncpg://localhost/marketmitra_fundamentals",
     "postgresql+asyncpg://postgres:pw@127.0.0.1:5432/tests",
     "postgresql+asyncpg://postgres@[::1]:5432/tests",
-    "postgresql+asyncpg:///tests?host=/tmp",
+    "postgresql+asyncpg:/tests",
 ]
 REMOTE = [
     "postgresql+asyncpg://user:secret@ep-cool-1.us-east-1.aws.neon.tech/db",
-    "postgresql+asyncpg:///db?host=db.example.com",
 ]
 
 
 @pytest.mark.parametrize("url", LOCAL)
 def test_a_local_database_migrates_without_a_flag(url: str) -> None:
     require_local_or_allowed(url, {})
+
+
+def test_a_url_without_a_host_goes_where_pghost_says() -> None:
+    with pytest.raises(SystemExit):
+        require_local_or_allowed("postgresql+asyncpg:/db", {"PGHOST": "db.example.com"})
+    require_local_or_allowed("postgresql+asyncpg:/db", {"PGHOST": "localhost"})
 
 
 @pytest.mark.parametrize("url", REMOTE)
