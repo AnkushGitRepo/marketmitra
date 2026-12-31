@@ -146,7 +146,7 @@ async def list_funds(session: AsyncSession, f: FundFilters, *, with_total: bool 
         )
     ).all()
     return {
-        "total": int(total or 0),
+        "total": int(total or 0) if with_total else None,
         "limit": limit,
         "offset": max(0, f.offset),
         "items": [_summary(s, m, fa) for s, m, fa in rows],
@@ -264,7 +264,13 @@ async def get_facets(session: AsyncSession) -> dict:
     for category, sub in pairs:
         sub_categories.setdefault(category, []).append(sub)
     newest: date | None = await session.scalar(select(func.max(MfSchemeORM.latest_nav_date)))
+    # For the "figures are calculated for N of M funds" line: counted over what the screener lists by default.
+    listed = _apply_filters(_base_query(), FundFilters()).subquery()
+    total, with_returns = (
+        await session.execute(select(func.count(), func.count(listed.c.ret_1y)).select_from(listed))
+    ).one()
     return {
+        "coverage": {"total": total, "with_returns": with_returns},
         "categories": await distinct(MfSchemeORM.category),
         "sub_categories": sub_categories,
         "fund_houses": await distinct(MfSchemeORM.fund_house),

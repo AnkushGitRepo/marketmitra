@@ -225,6 +225,14 @@ async def test_backfill_queue_filters_by_category_and_resumes_after_a_cursor(ses
     assert await mf_ingest.backfill_queue(session, 10, after=122638) == [122639]
 
 
+async def test_facets_count_the_direct_growth_funds_with_returns(session: AsyncSession):
+    fx = await mf_query.get_facets(session)
+    every = await mf_query.list_funds(session, FundFilters(limit=1))
+    with_returns = await mf_query.list_funds(session, FundFilters(min_ret_1y=-100, limit=1))
+    assert fx["coverage"] == {"total": every["total"], "with_returns": with_returns["total"]}
+    assert 0 < fx["coverage"]["with_returns"] <= fx["coverage"]["total"]
+
+
 async def test_an_unchanged_scheme_is_not_rewritten(session: AsyncSession):
     row = next(r for r in _rows() if r["scheme_code"] == 122639)
     await mf_ingest.ingest_schemes(session, [row], as_of=END)

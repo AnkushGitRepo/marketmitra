@@ -58,7 +58,8 @@ class FundSummary(BaseModel):
 
 
 class FundListOut(BaseModel):
-    total: int
+    # Null when the caller asked for the page without a count (`with_total=false`).
+    total: int | None
     limit: int
     offset: int
     items: list[FundSummary]
@@ -90,7 +91,15 @@ class NavPoint(BaseModel):
     nav: float
 
 
+class CoverageOut(BaseModel):
+    """Direct-Growth funds listed, and how many of them have a 1-year return."""
+
+    total: int
+    with_returns: int
+
+
 class FacetsOut(BaseModel):
+    coverage: CoverageOut | None = None
     categories: list[str]
     sub_categories: dict[str, list[str]]
     fund_houses: list[str]
@@ -123,6 +132,7 @@ async def list_funds(
     order: Literal["asc", "desc"] = "desc",
     limit: int = Query(default=50, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0, le=100_000),
+    with_total: bool = True,
     session: AsyncSession = Depends(get_db),
 ) -> FundListOut:
     if sort not in SORT_COLUMNS:
@@ -134,7 +144,7 @@ async def list_funds(
         max_std_dev_3y=max_std_dev_3y, max_fall_3y=max_fall_3y, exclude_thematic=exclude_thematic, min_sharpe_3y=min_sharpe_3y,
         sort=sort, order=order, limit=limit, offset=offset,
     )
-    return FundListOut(**await mf_query.list_funds(session, filters))
+    return FundListOut(**await mf_query.list_funds(session, filters, with_total=with_total))
 
 
 @router.get("/{scheme_code}", response_model=FundDetailOut)
