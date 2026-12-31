@@ -7,10 +7,10 @@ import { CompareSync } from '@/components/funds/CompareSync';
 import { CompareTable } from '@/components/funds/CompareTable';
 import { GrowthRace } from '@/components/funds/GrowthRace';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getFund, getFundFacets } from '@/lib/funds/api';
 import { MAX_COMPARE, parseCompareCodes } from '@/lib/funds/compare';
 import { portfolioFits } from '@/lib/funds/compareFit';
 import { compareSummary } from '@/lib/funds/compareSummary';
+import { getFundOrUnavailable } from '@/lib/funds/readFund';
 import type { FundDetail } from '@/lib/funds/types';
 import { loadHoldings } from '@/lib/funds/xrayServer';
 import styles from './page.module.css';
@@ -26,14 +26,14 @@ export default async function CompareFundsPage({ searchParams }: { searchParams:
 
   const userId = await getCurrentUserId();
   const [found, holdings] = await Promise.all([
-    codes.length >= 1 ? Promise.all(codes.map((code) => getFund(code))) : Promise.resolve([]),
+    codes.length >= 1 ? Promise.all(codes.map((code) => getFundOrUnavailable(code))) : Promise.resolve([]),
     // The fit reads the signed-in user's holdings; if they are slow or cannot be read, the rest of the page still renders.
     userId && codes.length >= 2 ? loadHoldings(userId).catch(() => null) : Promise.resolve(null),
   ]);
-  const funds = found.flatMap((fund): FundDetail[] => (fund ? [fund] : []));
+  const funds = found.flatMap((fund): FundDetail[] => (fund && fund !== 'unavailable' ? [fund] : []));
+  // null is "no such scheme"; 'unavailable' is "could not ask", which is never reported as a wrong link (#1059).
   const missing = codes.filter((_, i) => found[i] === null);
-  // The data service answers 404 for an unknown code and nothing at all when it is down; tell them apart.
-  const serviceDown = missing.length > 0 && (await getFundFacets()).categories.length === 0;
+  const serviceDown = found.includes('unavailable');
   const ready = codes.length >= 2 && !serviceDown && missing.length === 0;
 
   const fits = ready ? portfolioFits(funds, holdings) : null;

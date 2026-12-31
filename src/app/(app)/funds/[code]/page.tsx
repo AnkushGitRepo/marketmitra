@@ -10,14 +10,14 @@ import { MetricsStrip } from '@/components/funds/MetricsStrip';
 import { FundXRay } from '@/components/funds/FundXRay';
 import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
-import { getFund, getFundNav, getFundPeers, getFundStrict } from '@/lib/funds/api';
+import { getFund, getFundNav, getFundPeers } from '@/lib/funds/api';
+import { getFundOrUnavailable } from '@/lib/funds/readFund';
 import { buildXray } from '@/lib/funds/xray';
 import { currentWriteUp } from '@/lib/funds/xrayCache';
 import { loadHoldings, xrayInputHash } from '@/lib/funds/xrayServer';
 import { getCachedInsight } from '@/lib/insights';
 import { formatDate, formatNav } from '@/lib/funds/format';
-import { parseSchemeCode, type FundDetail } from '@/lib/funds/types';
+import { parseSchemeCode } from '@/lib/funds/types';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -32,21 +32,13 @@ export async function generateMetadata({ params }: FundPageProps): Promise<Metad
   return { title: fund ? `${fund.base_name} · Funds` : 'Fund' };
 }
 
-/** 'unavailable' is "could not ask", which must not read as null, "no such scheme" (#1059). */
-function readFund(code: number): Promise<FundDetail | null | 'unavailable'> {
-  return getFundStrict(code).catch((error: unknown) => {
-    if (error instanceof DataServiceUnavailableError) return 'unavailable';
-    throw error;
-  });
-}
-
 export default async function FundPage({ params }: FundPageProps) {
   const code = parseSchemeCode((await params).code);
   if (code === null) notFound();
 
   const userId = await getCurrentUserId();
   const [fund, navSeries, peerList, holdings, hasKey, cachedXray] = await Promise.all([
-    readFund(code),
+    getFundOrUnavailable(code),
     getFundNav(code, '1y'),
     getFundPeers(code),
     // The X-Ray reads the signed-in user's holdings; if they are slow or cannot be read, the rest of the page still renders.
