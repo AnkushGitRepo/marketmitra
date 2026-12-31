@@ -92,6 +92,7 @@ jobs:
       - name: Unit and SQL tests
         env:
           ANNOUNCEMENTS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
+          CLEANUP_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
           ENTERPRISE_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
           MF_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
           NEWS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:throwaway@localhost:5432/tests
