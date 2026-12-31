@@ -33,6 +33,8 @@ export interface RosterAnalyst {
 export interface DeskData {
   auto: boolean;
   usage: { used: number; cap: number };
+  /** False when there is no key the analysts could use: none saved, and no server key on a self-host. */
+  hasAiKey: boolean;
   analysts: RosterAnalyst[];
   /** What the analysts recorded doing in the last 24 hours (searches, memory updates, quiet checks). */
   activity: ActivityEntry[];
@@ -111,7 +113,7 @@ export function queueLabel(q: QueueState): string | null {
   if (!q) return null;
   switch (q.kind) {
     case 'needs_key':
-      return 'Waiting for an AI key';
+      return 'Not watched: no AI key';
     case 'cap_reached':
       return 'Daily AI cap reached, resumes tomorrow';
     case 'tomorrow':

@@ -5,6 +5,8 @@ import { realDeps } from '@/lib/analysts/deps';
 import { breachEvidence } from '@/lib/analysts/evidence';
 import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { initiate } from '@/lib/analysts/engine';
+import { keyAwareNote } from '@/lib/analysts/keyNote';
+import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
 import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { applyMemoryAction } from '@/lib/analysts/memory';
 import { deleteAnalyst, getAnalyst, getMemory, listJournal, setStatus, updateCriterion, updateMemory } from '@/lib/analysts/store';
@@ -48,13 +50,16 @@ export async function GET(_request: Request, { params }: Ctx) {
   const breached = (analyst.criteria ?? []).filter((c) => c.enabled && c.breached);
   const bundle = breached.length > 0 ? await loadSignalBundle(analyst.symbol).catch(() => null) : null;
   const evidence = bundle ? Object.fromEntries(breached.map((c) => [c.metric, breachEvidence(c, bundle.signals, bundle.raw.news)])) : {};
+  // Only a waiting analyst's note depends on the key (#1044).
+  const waiting = analyst.status === 'initializing' && analyst.dossier === null;
+  const hasAiKey = waiting ? await resolveHasAiKey(getUserAiConfig(userId)) : true;
   return NextResponse.json({
     success: true,
     data: {
       symbol: analyst.symbol,
       source: analyst.source,
       status: analyst.status,
-      statusNote: analyst.statusNote,
+      statusNote: keyAwareNote({ status: analyst.status, hasDossier: analyst.dossier !== null, statusNote: analyst.statusNote }, hasAiKey),
       dossier: analyst.dossier,
       criteria: analyst.criteria,
       lastCheckedAt: analyst.lastCheckedAt?.toISOString() ?? null,

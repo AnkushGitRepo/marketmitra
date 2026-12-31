@@ -1,5 +1,6 @@
 // Builds the Analyst Desk roster for the /agents page and GET /api/analysts (#133), so the two cannot drift apart.
 
+import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
 import { getQuotes } from '@/lib/dashboard/quotes';
 import { getPreferences } from '@/lib/preferences/store';
 import { dailyAiCap } from './capConfig';
@@ -8,6 +9,7 @@ import { listHoldings } from '@/lib/holdings';
 import { describeCriterion } from './criteria';
 import { DISPATCH_WINDOW_MS, portfolioWeights } from './dispatch';
 import type { JournalEntry } from './types';
+import { keyAwareNote } from './keyNote';
 import { countEvents, getUsage, latestEntries, listAnalysts, recentActivity, recentEntries } from './store';
 
 /** Live prices are a nicety: if the quote source is down the cards simply show no price. */
@@ -35,13 +37,14 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
   const records = await listAnalysts(userId);
   const symbols = records.map((r) => r.symbol);
   const now = new Date();
-  const [latest, counts, usage, prefs, quotes, entries] = await Promise.all([
+  const [latest, counts, usage, prefs, quotes, entries, hasAiKey] = await Promise.all([
     latestEntries(userId, symbols),
     countEvents(userId, symbols),
     getUsage(userId),
     getPreferences(userId),
     quotesBySymbol(symbols),
     recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)),
+    resolveHasAiKey(getUserAiConfig(userId)),
   ]);
   const activity = await recentActivity(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)).catch(() => []);
   const weights = await weightsOf(userId, quotes);
@@ -52,11 +55,12 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
     auto: prefs.agents.auto,
     usage: { used: usage.count, cap: dailyAiCap() },
     activity,
+    hasAiKey,
     analysts: records.map((r) => ({
       symbol: r.symbol,
       source: r.source,
       status: r.status,
-      statusNote: r.statusNote,
+      statusNote: keyAwareNote({ status: r.status, hasDossier: r.dossier !== null, statusNote: r.statusNote }, hasAiKey),
       hasDossier: r.dossier !== null,
       summary: r.dossier?.summary ?? null,
       createdAt: r.createdAt.toISOString(),
