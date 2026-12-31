@@ -8576,7 +8576,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success, data: { auto, usage: { used, cap }, analysts: [{ symbol, source, status, statusNote, hasDossier, summary, createdAt, lastCheckedAt, latest, eventCount, quote: { price, changePct } | null, recent: journal entries of the last 24 hours (the morning brief's window), weightPct: share of the portfolio or null }], hasAiKey: false when there is no working AI key (no usable saved key and, on a self-host, none in the server settings), null when that could not be checked } }",
+            "description": "{ success, data: { auto, usage: { used, cap }, analysts: [{ symbol, source, status, statusNote, hasDossier, summary, createdAt, lastCheckedAt, latest, eventCount, quote: { price, changePct } | null, recent: journal entries of the last 24 hours (the morning brief's window), weightPct: share of the portfolio or null, breaches: the breached thesis criteria in words }], activity: what the analysts recorded in the last 24 hours, hasAiKey: false when there is no working AI key (no usable saved key and, on a self-host, none in the server settings), null when that could not be checked } }",
             "content": {
               "application/json": {
                 "schema": {
@@ -8633,6 +8633,56 @@
                                   "null"
                                 ],
                                 "format": "date-time"
+                              },
+                              "breaches": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "usage": {
+                          "type": "object",
+                          "properties": {
+                            "used": {
+                              "type": "integer"
+                            },
+                            "cap": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "activity": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "symbol": {
+                                "type": "string"
+                              },
+                              "ts": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "action": {
+                                "type": "string",
+                                "enum": [
+                                  "web_search",
+                                  "filing_check",
+                                  "memory_updated",
+                                  "no_change"
+                                ]
+                              },
+                              "summary": {
+                                "type": "string"
+                              },
+                              "callsUsed": {
+                                "type": "integer"
                               }
                             }
                           }
@@ -8649,6 +8699,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not load your analysts."
           }
         }
       },
@@ -8703,6 +8756,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not deploy the analyst."
           },
           "502": {
             "description": "The data service did not answer."
@@ -8996,6 +9052,9 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
+          "500": {
+            "description": "Could not build the dossier."
+          },
           "502": {
             "description": "The build failed; error carries the reason"
           }
@@ -9015,7 +9074,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ considered, written, skipped, error, pruned, errors }"
+            "description": "{ success, data: { initiated, deferred, needsKey, errors, checked, journaled, quiet, skippedOff, requeued, stillDue: checks still due when the run ended, including ones passed over because automatic analysts are off, failures: [\"SYMBOL: message\"] } }"
           },
           "401": {
             "description": "Bad / missing bearer."
@@ -9039,7 +9098,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ considered, written, skipped, error, pruned, errors }"
+            "description": "{ success, data: { initiated, deferred, needsKey, errors, checked, journaled, quiet, skippedOff, requeued, stillDue: checks still due when the run ended, including ones passed over because automatic analysts are off, failures: [\"SYMBOL: message\"] } }"
           },
           "401": {
             "description": "Bad / missing bearer."
@@ -9113,6 +9172,9 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
+          "500": {
+            "description": "The analyst context could not be loaded."
+          },
           "502": {
             "description": "The AI request failed."
           }
@@ -9132,10 +9194,13 @@
         ],
         "responses": {
           "200": {
-            "description": "{ considered, written, skipped, error, pruned, errors }"
+            "description": "{ success, data: { users, sent, nothing, already, skippedOff, errors } }"
           },
           "401": {
             "description": "Bad / missing bearer."
+          },
+          "500": {
+            "description": "The run could not list the users."
           },
           "503": {
             "description": "CRON_SECRET not set (production)."
@@ -9156,10 +9221,13 @@
         ],
         "responses": {
           "200": {
-            "description": "{ considered, written, skipped, error, pruned, errors }"
+            "description": "{ success, data: { users, sent, nothing, already, skippedOff, errors } }"
           },
           "401": {
             "description": "Bad / missing bearer."
+          },
+          "500": {
+            "description": "The run could not list the users."
           },
           "503": {
             "description": "CRON_SECRET not set (production)."
@@ -9191,6 +9259,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not load the morning brief."
           }
         }
       },
@@ -9239,6 +9310,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not send the test."
           }
         }
       }
@@ -9265,6 +9339,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not re-queue the stalled analysts."
           }
         }
       }
