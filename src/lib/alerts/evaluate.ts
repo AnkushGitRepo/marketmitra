@@ -115,6 +115,12 @@ function getCachedHoldings(cache: CycleEmailCache, userId: string): Promise<Hold
   return promise;
 }
 
+/** Whether the quote's `as_of` falls on `today` (IST). On a holiday or before the first trade it is the last session's. */
+function isTodayQuote(asOf: string, today: string): boolean {
+  const at = new Date(asOf);
+  return !Number.isNaN(at.getTime()) && istToday(at) === today;
+}
+
 /** Runs `fn` over the items, `limit` at a time; the results are in the items' order. */
 async function mapWithConcurrency<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);
@@ -192,11 +198,14 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
     }
   };
 
+  const today = istToday(now);
   const quotes = await guarded('quote lookup', [] as Awaited<ReturnType<typeof getQuotes>>, () => getQuotes([...symbols]));
   const prices: PriceLookup = new Map(
     quotes.map((q) => [q.symbol.toUpperCase(), { price: q.price === null ? null : Number(q.price) }])
   );
   const quoteBySymbol = new Map(quotes.map((q) => [q.symbol.toUpperCase(), q]));
+  // The price alerts on one symbol say "today" in their message, so they are judged only on a quote that traded today (#1046).
+  const todayQuoteBySymbol = new Map([...quoteBySymbol].filter(([, q]) => isTodayQuote(q.as_of, today)));
 
   // IPO alerts (ADR 0017) — one shared /ipos fetch per cycle.
   const hasIpoAlerts = alerts.some((a) => a.type === 'ipo' || a.type === 'ipo_watch');
@@ -205,7 +214,6 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
   const iposUnavailable = fetchedIpos === null;
   const ipos: Ipo[] = fetchedIpos ?? [];
   const ipoBySlug = new Map(ipos.map((i) => [i.slug, i]));
-  const today = istToday(now);
 
   // cumulative_drawdown needs EOD history (not just today's quote) to look
   // back N sessions — one /prices fetch per distinct symbol that needs it,
@@ -272,7 +280,7 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
       }
 
       if (alert.type === 'trailing_stop') {
-        return await evaluateTrailingStopAlert(alert, quoteBySymbol, emailCache, now, commit);
+        return await evaluateTrailingStopAlert(alert, todayQuoteBySymbol, emailCache, now, commit);
       }
       if (alert.type === 'cumulative_drawdown') {
         return await evaluateCumulativeDrawdownAlert(alert, quoteBySymbol, drawdownHistoryBySymbol, emailCache, now, commit);
@@ -294,7 +302,7 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
       const result =
         alert.type === 'valuation_pe'
           ? evaluateValuationPe(alert.params as ValuationPeParams, peBySymbol.get(alert.symbol?.toUpperCase() ?? '') ?? null)
-          : evaluateOne(alert, quoteBySymbol, prices, holdingsByUser);
+          : evaluateOne(alert, todayQuoteBySymbol, prices, holdingsByUser);
       const { notify, patch } = decideAlertTransition(alert, result, now);
       const payloads = notify && result ? [await withEmailData(buildAlertPayload(alert, result), alert, result, quoteBySymbol, emailCache, now)] : [];
       return withSkip(await commit(alert, patch, payloads), result === null);

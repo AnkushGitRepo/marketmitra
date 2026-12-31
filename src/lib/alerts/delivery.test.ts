@@ -113,7 +113,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.docs.length = 0;
   m.docs.push(oneShot());
-  m.getQuotes.mockResolvedValue([{ symbol: 'RELIANCE', price: '1200', prev_close: '1200', change_pct: '0', week52_high: null, week52_low: null }]);
+  m.getQuotes.mockResolvedValue([{ symbol: 'RELIANCE', price: '1200', prev_close: '1200', change_pct: '0', week52_high: null, week52_low: null, as_of: NOW.toISOString() }]);
   m.deliverNotification.mockResolvedValue({});
 });
 
