@@ -328,7 +328,7 @@
           "Market data"
         ],
         "summary": "Get everything about a ticker",
-        "description": "Screener.in-style aggregate for one NSE company in a single call: company profile, a live quote (ADR 0024: yahoo-finance2, falling back to NSE/BSE), ratios, shareholding pattern, peer comparison, document links, and financial statements. Pick `sections` to narrow the response. Returns the object directly (not the standard envelope) — same deliberate exception as GET /api/search and GET /api/news. Shares its aggregation logic with the MCP `get_company_fundamentals` tool.",
+        "description": "Screener.in-style aggregate for one NSE company in a single call: company profile, a live quote (ADR 0024: yahoo-finance2, falling back to NSE/BSE; its `as_of` is null when the source gave no time), ratios, shareholding pattern, peer comparison, document links, and financial statements. Pick `sections` to narrow the response. Returns the object directly (not the standard envelope) — same deliberate exception as GET /api/search and GET /api/news. Shares its aggregation logic with the MCP `get_company_fundamentals` tool.",
         "security": [],
         "parameters": [
           {
@@ -6766,7 +6766,7 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "{ success, data: { metals[{ id, label, unit, priceInr, changePct, week52HighInr, week52LowInr, estimate, note }], goldSilverRatio, etfs[{ symbol, name, metal, price, changePct, week52High, week52Low }], assumptions{ usdInr, importDutyPct, dutyEffectiveFrom, dutyCheckedOn, dutyStale, gstPct }, asOf } }. A figure is null when its source is down."
+            "description": "{ success, data: { metals[{ id, label, unit, priceInr, changePct, week52HighInr, week52LowInr, estimate, note }], goldSilverRatio, etfs[{ symbol, name, metal, price, changePct, week52High, week52Low }], assumptions{ usdInr, importDutyPct, dutyEffectiveFrom, dutyCheckedOn, dutyStale, gstPct }, asOf } }. A figure is null when its source is down; `asOf` is also null when any price used came without a time."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -9491,7 +9491,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success, data: { symbol, price, prevClose, changePct, asOf, pollMs, marketOpen }, error }"
+            "description": "{ success, data: { symbol, price, prevClose, changePct, asOf, pollMs, marketOpen }, error }. `asOf` is null when the source gave no time for the price."
           },
           "400": {
             "description": "invalid_ticker."
