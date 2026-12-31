@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Server errors and page crashes are now recorded in the operator's System log, scrubbed of addresses, quoted values and identifiers, with repeats counted instead of listed again; the privacy page says what is kept. (#1026)
 - The IPO tracker page now shows a loading skeleton while the IPO list and cached briefs load. (#698)
 - You can add a free AI key from the card that asks for one: on the dashboard, Markets, News, IPO and fund pages, the stock page brief, the Research page and the Mitra widget, a short guide (open Google AI Studio, copy the key, paste it) and a "Save and test" button replace the link to Settings, and the card is ready as soon as the key checks out. Other providers are still added in Settings. (#654)
 - An admin Users page (Settings → Users, admin only) showing how many people have joined (today, 7 and 30 days, in India days), how many are active, who has added an AI key and with which provider, what people use, which optional emails they chose, and a searchable, sortable table of everyone with a CSV download. It shows counts and dates only, never what anyone wrote or holds. (#652)
@@ -81,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The mutual fund pages no longer throw a browser error when the fund data does not load. (#1026)
 - ETFs can now be added to watchlists and the conviction board, a drawdown alert on an index can fire, and alerts that could never fire (a P/E alert on an index, or guardrails on a symbol nothing can price) are no longer created. (#1016)
 - A new alert on a symbol that does not exist is now refused with a message, instead of being saved and never firing. (#1010)
 - Running the alert check or corpus indexing from a local copy no longer adds to the public status page's run history. (#998)
