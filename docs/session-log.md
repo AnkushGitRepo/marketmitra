@@ -89,3 +89,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1042`: `AGENTS.md` requires a user brief before building and a first-time-user check after (ADR 0125); issue, PR and feature page templates and the new-issue skill ask for it.
 **Verified:** agent-folder and docs tests; the issue form parses; CI.
 **Not verified:** no feature has been built under the rule yet. Who the product is mainly for is still undecided, and no real user has been observed.
+
+## 2026-12-31 — Who MarketMitra is for
+
+**What changed:** recorded the maintainer's audience statement in `AGENTS.md`. Filed `#1044` (needs a decision): without an AI key, holdings get price alerts but no company news.
+**Verified:** read the code and feature pages for the gap.
+**Not verified:** the gap has not been tried with a real hosted account.
+

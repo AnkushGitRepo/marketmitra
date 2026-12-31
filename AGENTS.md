@@ -50,6 +50,11 @@ issue already exists, work from it — never create a duplicate. Trivial doc typ
 
 **Side findings get an issue too.** If you notice something wrong while doing other work, do not ignore it: check for an existing issue, create one as above (say what was and was not investigated) and tell the maintainer. Filing it is not permission to fix it in the current branch. Ask subagents to report such findings back.
 
+**Who it is for** (maintainer, from their own experience): people in India who invest but have no time to follow the market, such as
+someone with a job, who may add their holdings and not look for months. They want to be told what is happening to what they own, in one
+place instead of many sites. Everything is free; AI features need the user's own API key, so say what a feature does without one. Never
+promise protection or imply advice. Test a design against this person first: what reaches them if they never open the app?
+
 **Start from the user** ([0125](./docs/decisions/0125-start-from-the-user.md)). Working code nobody needs, or that confuses, is not done.
 
 - **Before building** a feature, page or visible change, write a **user brief** in the issue: who it is for and in what situation; what
