@@ -2578,7 +2578,7 @@
           "Market data"
         ],
         "summary": "MCP server (JSON-RPC over Streamable HTTP)",
-        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools (all read-only): search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices, run_screener, get_screener_options, validate_ipo_metrics. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier).",
+        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools (all read-only): search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices, run_screener, get_screener_options, validate_ipo_metrics. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier). A tool that could not reach its data answers with `isError: true`, not an empty result.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -2599,6 +2599,12 @@
         "responses": {
           "200": {
             "description": "A JSON-RPC result (as an SSE `message` event or JSON, per the client's Accept header)."
+          },
+          "400": {
+            "description": "A JSON-RPC batch: send one message per request (a JSON-RPC error body, code -32600)."
+          },
+          "403": {
+            "description": "Hosted site only: an access token was sent. This endpoint takes none, so drop the Authorization header (body: { success: false, error })."
           },
           "429": {
             "$ref": "#/components/responses/McpRateLimited"

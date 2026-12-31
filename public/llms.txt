@@ -29,7 +29,8 @@ Tools (all read-only, no auth; rate-limited):
 - `get_market_indices` — NIFTY 50, SENSEX, NIFTY BANK, INDIA VIX
 - `run_screener` — filter listed companies by valuation, growth, profitability
   and market cap
-- `get_screener_options` — available screener sectors and filter ranges
+- `get_screener_options` — the exact sector and industry names `run_screener`
+  accepts, with company counts
 
 Resolve company names with `search_symbols` before calling the others.
 

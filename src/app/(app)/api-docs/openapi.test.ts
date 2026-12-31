@@ -193,6 +193,10 @@ describe('rate limit responses', () => {
     expect(Object.keys(limited?.headers ?? {})).toEqual(Object.keys(spec.components?.responses?.RateLimited.headers ?? {}));
     expect(JSON.stringify(limited?.content)).toContain('"jsonrpc"');
   });
+
+  it('describes the refusals the MCP endpoint answers with', () => {
+    expect(Object.keys((spec.paths['/api/mcp'].post as SpecOperation).responses)).toEqual(['200', '400', '403', '429']);
+  });
 });
 
 describe('route handlers ↔ openapi.json', () => {
