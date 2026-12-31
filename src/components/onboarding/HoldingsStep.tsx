@@ -5,6 +5,7 @@ import { ImportPreviewCard } from '@/components/appshell/ImportPreviewCard';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import { parseHoldingInput, quickAddSymbol, TYPE_THE_SYMBOL_MESSAGE } from '@/lib/onboarding/holdingInput';
+import type { SkippedRow } from '@/lib/portfolio-import/extractStructured';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
 import { HoldingsList, type HoldingRow } from './HoldingsList';
 import { FileSpreadsheetIcon, UploadIcon } from './icons';
@@ -32,7 +33,7 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [changes, setChanges] = useState<ProposedChange[] | null>(null);
+  const [preview, setPreview] = useState<{ changes: ProposedChange[]; warnings?: string[]; skippedRows?: SkippedRow[] } | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { results, loading, unavailable } = useTickerSearch(symbol ? '' : query);
@@ -72,9 +73,9 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
       const form = new FormData();
       form.append('file', file);
       const res = await fetch('/api/portfolio-import/extract', { method: 'POST', body: form });
-      const body = (await res.json().catch(() => null)) as { data?: ProposedChange[]; message?: string } | null;
+      const body = (await res.json().catch(() => null)) as { data?: ProposedChange[]; warnings?: string[]; skippedRows?: SkippedRow[]; message?: string } | null;
       if (!res.ok || !body?.data) return setError(body?.message ?? 'Could not read that file.');
-      setChanges(body.data);
+      setPreview({ changes: body.data, warnings: body.warnings, skippedRows: body.skippedRows });
     } catch {
       setError('Could not reach the server. Try again.');
     } finally {
@@ -99,11 +100,11 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
         Skip this and add holdings later from the Portfolio page.
       </p>
 
-      {changes ? (
+      {preview ? (
         <ImportPreviewCard
-          changes={changes}
+          {...preview}
           onDone={() => {
-            setChanges(null);
+            setPreview(null);
             void onChanged();
           }}
         />

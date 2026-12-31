@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { withRateLimit } from '@/lib/rateLimit';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
-import { parseCsvText, parseXlsxBuffer } from '@/lib/portfolio-import/extractStructured';
+import { parseCsvText, parseXlsxBuffer, type SkippedRow } from '@/lib/portfolio-import/extractStructured';
 import { extractFromDocx, extractFromImage, extractFromPdf } from '@/lib/portfolio-import/extractUnstructured';
 import { buildProposedChanges } from '@/lib/portfolio-import/diff';
 import { checkFileContent, sniffImageType, type FileKind } from '@/lib/portfolio-import/fileChecks';
@@ -62,16 +62,18 @@ async function handlePOST(request: Request) {
   if (rejected) return unreadable(rejected);
   let holdings: ExtractedHolding[] | null;
   let warnings: readonly string[] = [];
+  // Rows of a spreadsheet that were left out, so the user can be told which (#1082).
+  let skippedRows: readonly SkippedRow[] = [];
 
   if (kind === 'csv') {
     const outcome = parseCsvText(buffer.toString('utf-8'));
     if (outcome.error) return unreadable(outcome.error);
-    holdings = outcome.holdings;
+    ({ holdings, warnings, skippedRows } = outcome);
   } else if (kind === 'xlsx') {
     try {
       const outcome = await parseXlsxBuffer(buffer);
       if (outcome.error) return unreadable(outcome.error);
-      holdings = outcome.holdings;
+      ({ holdings, warnings, skippedRows } = outcome);
     } catch {
       return unreadable('Could not read that XLSX file — it may be corrupted.');
     }
@@ -102,7 +104,7 @@ async function handlePOST(request: Request) {
   }
 
   const changes = await buildProposedChanges(userId, holdings, startedAt);
-  return NextResponse.json({ success: true, data: changes, warnings, error: null });
+  return NextResponse.json({ success: true, data: changes, warnings, skippedRows, error: null });
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

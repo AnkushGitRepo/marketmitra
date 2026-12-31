@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Importing a spreadsheet now says which rows were left out and why, and which stocks were combined from several rows, before you add anything. (#1082)
 - The IPO list, subscription figures and source links update again after the source site moved its IPO pages; they had not refreshed reliably since 29 December. (#1111)
 - A filing that gives no text is no longer requested again on every indexing run; it is tried again after a week, so other filings from the same site get their turn. (#996)
 - Adding a stock again no longer creates a second default alert of a type you already have for it, so one price fall does not notify you twice. (#1093)

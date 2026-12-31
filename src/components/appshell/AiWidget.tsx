@@ -12,6 +12,7 @@ import { isCardToolPart } from '@/lib/ai/a2uiToolTypes';
 import { stageOf } from '@/lib/mitra-chat/toolActivity';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ImportPreviewCard } from './ImportPreviewCard';
+import type { SkippedRow } from '@/lib/portfolio-import/extractStructured';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
 import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './AiWidget.module.css';
@@ -121,7 +122,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
   // File-based portfolio import (ADR 0022, part D). This is a separate
   // upload -> extract -> preview pipeline, not part of the chat turn or
   // the model's tool-calling loop — see ImportPreviewCard for why.
-  const [importPreviews, setImportPreviews] = useState<Array<{ id: string; changes: ProposedChange[]; warnings: string[] }>>([]);
+  const [importPreviews, setImportPreviews] = useState<Array<{ id: string; changes: ProposedChange[]; warnings: string[]; skippedRows: SkippedRow[] }>>([]);
   const [importReading, setImportReading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -233,7 +234,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
         setImportError(body?.message ?? body?.hint ?? "Couldn't read that file. Try again.");
         return;
       }
-      setImportPreviews((prev) => [...prev, { id: crypto.randomUUID(), changes: body.data, warnings: body.warnings ?? [] }]);
+      setImportPreviews((prev) => [...prev, { id: crypto.randomUUID(), changes: body.data, warnings: body.warnings ?? [], skippedRows: body.skippedRows ?? [] }]);
     } catch {
       setImportError("Couldn't read that file. Try again.");
     } finally {
@@ -328,6 +329,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
             key={preview.id}
             changes={preview.changes}
             warnings={preview.warnings}
+            skippedRows={preview.skippedRows}
             onDone={() => setImportPreviews((prev) => prev.filter((p) => p.id !== preview.id))}
           />
         ))}

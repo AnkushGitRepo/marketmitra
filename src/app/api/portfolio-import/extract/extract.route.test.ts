@@ -65,3 +65,25 @@ describe('/api/portfolio-import/extract file checks (#678)', () => {
     expect((await res.json()).message).toContain('PNG');
   });
 });
+
+describe('/api/portfolio-import/extract skipped and combined rows (#1082)', () => {
+  const csv = (lines: string[]) => new File([lines.join('\n')], 'holdings.csv', { type: 'text/csv' });
+
+  it('returns the rows it left out, with their line in the file, and the stocks it combined', async () => {
+    const res = await send(csv(['Symbol,Quantity,Avg Price', '', 'TCS,1,10', 'TCS,3,20', 'INFY,,100', 'Total,4,']));
+
+    expect(await res.json()).toMatchObject({
+      success: true,
+      skippedRows: [
+        { row: 5, reason: 'INFY: quantity is zero, negative or missing.' },
+        { row: 6, reason: 'Summary row ("Total").' },
+      ],
+      warnings: ['TCS appeared 2 times; combined into one holding at the weighted average price.'],
+    });
+  });
+
+  it('returns empty lists when every row was read', async () => {
+    const res = await send(csv(['Symbol,Quantity,Avg Price', 'TCS,1,10']));
+    expect(await res.json()).toMatchObject({ skippedRows: [], warnings: [] });
+  });
+});
