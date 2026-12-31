@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -98,16 +99,28 @@ def _name_key(name: str) -> str:
 
 
 def merge_gmp(rows: list[dict], entries: list[dict]) -> list[dict]:
-    """Calendar rows with GMP added where the company name and upper price both match. An unmatched row gets no GMP keys at all,
-    so the upsert keeps whatever is stored (a closed issue keeps its last figure, a failed fetch erases nothing)."""
+    """Calendar rows with GMP added where the company name and upper price both match. A live row with no price yet matches on the
+    name alone, if that name is unique on both sides (#696). An unmatched row gets no GMP keys at all, so the upsert keeps
+    whatever is stored (a closed issue keeps its last figure, a failed fetch erases nothing)."""
     by_key: dict[tuple[str, float], dict] = {}
     for entry in entries:
         key = (_name_key(entry["name"]), entry["price"])
         if key not in by_key or by_key[key]["gmp"] is None:
             by_key[key] = entry
 
+    row_names = Counter(_name_key(r["name"]) for r in rows)
+    entries_by_name: dict[str, list[dict]] = {}
+    for (name, _price), entry in by_key.items():
+        entries_by_name.setdefault(name, []).append(entry)
+
+    def by_name_only(row: dict, name: str) -> dict | None:
+        candidates = entries_by_name.get(name, [])
+        unpriced_and_live = not row.get("price") and row.get("status") in ("upcoming", "open")
+        return candidates[0] if unpriced_and_live and row_names[name] == 1 and len(candidates) == 1 else None
+
     def merged(row: dict) -> dict:
-        entry = by_key.get((_name_key(row["name"]), row.get("price")))
+        name = _name_key(row["name"])
+        entry = by_key.get((name, row.get("price"))) or by_name_only(row, name)
         if entry is None:
             return row
         # The source publishes no day range; clear any stored one so it cannot sit beside a newer figure.

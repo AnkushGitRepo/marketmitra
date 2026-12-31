@@ -137,3 +137,23 @@ def test_a_row_without_gmp_leaves_the_stored_columns_alone():
     values = _row_to_values({"slug": "a", "name": "A", "price": 10.0})
     assert values is not None
     assert not any(k.startswith("gmp") for k in values)
+
+
+def _entry_(name: str, price: float, value: float) -> dict:
+    return {"name": name, "price": price, "gmp": value, "gmp_pct": 5.0, "gmp_updated_at": None}
+
+
+@pytest.mark.parametrize("price", [None, 0.0])
+def test_an_unpriced_live_issue_matches_on_a_unique_name(price):
+    rows = [{"name": "Acme IPO", "price": price, "status": "upcoming"}]
+    assert gmp.merge_gmp(rows, [_entry_("Acme Ltd", 100.0, 7.0)])[0]["gmp"] == 7.0
+
+
+def test_the_name_only_match_refuses_anything_ambiguous():
+    entries = [_entry_("Acme", 100.0, 7.0)]
+    closed = [{"name": "Acme", "price": None, "status": "closed"}]
+    twice = [{"name": "Acme", "price": None, "status": "upcoming"}, {"name": "Acme SME", "price": 40.0, "status": "open"}]
+    assert gmp.merge_gmp(closed, entries) == closed
+    assert gmp.merge_gmp(twice, entries) == twice
+    row = [{"name": "Acme", "price": None, "status": "upcoming"}]
+    assert gmp.merge_gmp(row, [*entries, _entry_("Acme", 200.0, 9.0)]) == row
