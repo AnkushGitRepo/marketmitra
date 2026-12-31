@@ -134,7 +134,7 @@ async def test_get_price_history_skips_ingest_when_cache_is_warm(monkeypatch):
     result = await svc.get_price_history(session, company, period="1y")
 
     assert calls == []
-    assert result == [recent_point]
+    assert result == ([recent_point], None)
 
 
 @pytest.mark.asyncio
@@ -246,7 +246,7 @@ async def test_a_stale_history_is_still_served_and_not_refetched_after_an_empty_
 
     for _ in range(2):
         result = await svc.get_price_history(_FakeSession([_Scalar(stored), _Scalars([stored])]), company)
-        assert result == [stored]
+        assert result == ([stored], "not-updated")
 
     assert len(calls) == 1
 
@@ -276,3 +276,104 @@ async def test_a_good_answer_leaves_no_miss_behind(monkeypatch):
 
     assert len(calls) == 2
     assert svc._price_misses == {}
+
+
+@pytest.mark.asyncio
+async def test_a_deferred_read_serves_stored_rows_at_once_and_leaves_the_refresh_to_the_next_call(monkeypatch):
+    """A rarely opened portfolio paid for Yahoo inside the page's 15 s read (#1069)."""
+    calls = _counting_history(monkeypatch, [_bar(date.today(), 10.0)])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+    stored = _stale_point(date.today() - timedelta(days=3))
+
+    result = await svc.get_price_history(
+        _FakeSession([_Scalar(stored), _Scalars([stored])]), company, defer_refresh=True
+    )
+    assert result == ([stored], "refresh-due")
+    assert calls == [] and svc._price_misses == {}
+
+    follow_up = await svc.get_price_history(_FakeSession([_Scalar(stored), None, _Scalars([])]), company)
+    assert len(calls) == 1
+    assert follow_up.state is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stored_age_days", [None, 90])
+async def test_a_deferred_read_still_fetches_when_nothing_stored_covers_the_period(monkeypatch, stored_age_days):
+    """An empty chart would read as "no history" when it only means "not fetched yet"."""
+    calls = _counting_history(monkeypatch, [_bar(date.today(), 10.0)])
+    stored = None if stored_age_days is None else _stale_point(date.today() - timedelta(days=stored_age_days))
+
+    result = await svc.get_price_history(
+        _FakeSession([_Scalar(stored), None, _Scalars([])]),
+        CompanyORM(id=1, nse_symbol="ACME"),
+        period="1mo",
+        defer_refresh=True,
+    )
+
+    assert len(calls) == 1
+    assert result.state is None
+
+
+@pytest.mark.asyncio
+async def test_a_deferred_read_after_an_empty_answer_says_the_rows_are_not_current_and_asks_for_nothing(monkeypatch):
+    calls = _counting_history(monkeypatch, [])
+    company = CompanyORM(id=1, nse_symbol="ACME")
+    stored = _stale_point(date.today() - timedelta(days=3))
+    svc._price_misses[1] = datetime.now(UTC)
+
+    result = await svc.get_price_history(
+        _FakeSession([_Scalar(stored), _Scalars([stored])]), company, defer_refresh=True
+    )
+
+    assert result == ([stored], "not-updated")
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_current_rows_are_not_flagged_because_of_an_old_miss(monkeypatch):
+    """Another instance may have refreshed the rows since this one's miss."""
+    _counting_history(monkeypatch, [])
+    fresh = PriceHistoryPointORM(
+        id=1, company_id=1, exchange="NSE", trade_date=date.today(), fetched_at=datetime.now(UTC)
+    )
+    svc._price_misses[1] = datetime.now(UTC)
+
+    result = await svc.get_price_history(
+        _FakeSession([_Scalar(fresh), _Scalars([fresh])]), CompanyORM(id=1, nse_symbol="ACME"), defer_refresh=True
+    )
+
+    assert result.state is None
+
+
+@pytest.mark.parametrize(
+    ("query", "state", "deferred"),
+    [("", None, False), ("?defer_refresh=true", "refresh-due", True)],
+)
+def test_the_route_defers_only_when_asked_and_reports_the_state_in_a_header(monkeypatch, query, state, deferred):
+    """The body stays a plain list: API callers see no change."""
+    from fastapi.testclient import TestClient
+
+    from app.api import deps
+    from app.api.routes import prices as route
+    from app.main import app
+
+    asked: list[bool] = []
+
+    async def company(_symbol, _session):
+        return CompanyORM(id=1, nse_symbol="ACME")
+
+    async def history(_session, _company, period, defer_refresh):
+        asked.append(defer_refresh)
+        return svc.PriceHistory([], state)
+
+    monkeypatch.setattr(route, "resolve_company", company)
+    monkeypatch.setattr(svc, "get_price_history", history)
+    app.dependency_overrides[deps.get_db] = lambda: None
+    try:
+        response = TestClient(app).get(f"/companies/ACME/prices{query}")
+    finally:
+        app.dependency_overrides.pop(deps.get_db)
+
+    assert response.json() == []
+    assert response.headers.get("x-history-state") == state
+    assert asked == [deferred]

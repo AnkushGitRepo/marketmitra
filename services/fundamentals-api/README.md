@@ -108,6 +108,12 @@ the refresh (#942). Companies with nothing stored are still fetched first.
 
 `refresh_all()` exists for an optional warm-up cron; reads don't need it.
 
+`GET /companies/{symbol}/prices` takes the same `defer_refresh=true` (#1069). The
+body is unchanged; the `X-History-State` response header says `refresh-due` (read
+again without the flag to refresh) or `not-updated` (the last refresh found
+nothing newer), and is absent when the rows are current. Without stored rows in
+the asked period the read still waits for Yahoo.
+
 ## IPO tracker (`GET /ipos`)
 
 `app/ingestion/tier3_ipo_scraper/` + `app/services/ipo_service.py` +
