@@ -164,3 +164,12 @@ async def test_stats_count_what_the_latest_price_run_covered_and_date_the_oldest
     stats = await svc.get_screener_stats(session, "all")
     assert (stats["with_quotes"], stats["quotes_current"]) == (2, 1)
     assert (stats["fundamentals_updated_at"] - stats["fundamentals_oldest_at"]).days >= 29
+
+
+async def test_a_price_from_yesterdays_run_is_not_counted_as_current(session):
+    await svc.ingest_quotes(session, [{"symbol": s, "current_price": 1} for s in ("BIG", "MID")])
+    await session.execute(text("UPDATE screener_metrics SET quote_updated_at = now() - interval '24 hours' WHERE symbol = 'MID'"))
+    await session.commit()
+
+    stats = await svc.get_screener_stats(session, "all")
+    assert (stats["with_quotes"], stats["quotes_current"]) == (2, 1)

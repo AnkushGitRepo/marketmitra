@@ -45,8 +45,9 @@ _QUOTE_OWNED_FIELDS = ("market_cap", "current_price", "pe", "pb", "dividend_yiel
 # universe cannot starve the main-board refresh (ADR 0066).
 _SME_STALE_SHARE = 0.25
 
-# A quote this close to the newest one belongs to the same daily run (its batches are stamped minutes apart).
-_QUOTE_RUN_WINDOW = timedelta(hours=36)
+# A quote this close to the newest one belongs to the same daily run: its batches are stamped minutes apart (the job is
+# capped at 10 minutes) and scheduled runs are a day apart. A few hours also keeps a same-day re-run together.
+_QUOTE_RUN_WINDOW = timedelta(hours=6)
 
 
 def _row_to_values(row: dict) -> dict | None:

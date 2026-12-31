@@ -4,9 +4,13 @@ import { coverageText, priceDateNote, staleFeedMessage } from './freshness';
 const LATEST = '2026-12-30T11:00:00Z';
 
 describe('priceDateNote', () => {
-  it('is empty for a price from the latest run, including one written minutes or a day earlier', () => {
+  it('is empty for a price from the latest run, including one written minutes earlier', () => {
     expect(priceDateNote({ current_price: 10, quote_updated_at: LATEST }, LATEST)).toBeNull();
-    expect(priceDateNote({ current_price: 10, quote_updated_at: '2026-12-29T11:00:00Z' }, LATEST)).toBeNull();
+    expect(priceDateNote({ current_price: 10, quote_updated_at: '2026-12-30T10:55:00Z' }, LATEST)).toBeNull();
+  });
+
+  it("dates a price the latest run missed, even when yesterday's run set it", () => {
+    expect(priceDateNote({ current_price: 10, quote_updated_at: '2026-12-29T11:00:00Z' }, LATEST)).toBe('as of 29 Dec 2026');
   });
 
   it('dates an older price', () => {

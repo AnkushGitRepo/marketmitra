@@ -4,8 +4,8 @@
 import type { ScreenerResultRow, ScreenerStats } from '@/lib/dashboard/screenerSchema';
 
 const HOUR_MS = 60 * 60 * 1000;
-// Matches the data service's window: batches of one daily run are stamped minutes apart.
-const SAME_RUN_MS = 36 * HOUR_MS;
+// Matches the data service's window: batches of one run are stamped minutes apart and runs are a day apart.
+const SAME_RUN_MS = 6 * HOUR_MS;
 // The job runs Monday to Friday, so three days is normal; the fourth is slack.
 const STALE_FEED_MS = 4 * 24 * HOUR_MS;
 

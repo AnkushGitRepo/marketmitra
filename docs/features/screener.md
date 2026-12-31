@@ -209,13 +209,13 @@ stateDiagram-v2
 
 **Stale-first scrape.** `stale_symbols` returns companies with the oldest or missing fundamentals first, with bigger companies first inside a tier. SME gets at most 25% of a run (`_SME_STALE_SHARE`, `screener_service.py:45`, `blend_stale`).
 
-**Freshness (#684).** A quote older than 7 days is not stored on either board, so a suspended share keeps its old price and old date. After a successful or low-coverage run the cron route expires the app's `screener` cache tag. The page says how many companies the latest price run covered and how old the oldest fundamentals are (`lib/screener/freshness.ts`), shows a warning instead when no price run has stored anything for more than four days, and writes "as of <date>" beside a price that is more than 36 hours older than the newest one.
+**Freshness (#684).** A quote older than 7 days is not stored on either board, so a suspended share keeps its old price and old date. After a successful or low-coverage run the cron route expires the app's `screener` cache tag. The page says how many companies the latest price run covered and how old the oldest fundamentals are (`lib/screener/freshness.ts`), shows a warning instead when no price run has stored anything for more than four days, and writes "as of <date>" beside a price that is more than 6 hours older than the newest one.
 
 **Health check.** `refresh_screener_universe.py` exits non-zero when the main-board failure rate is above 20% (`_FAILURE_RATE_THRESHOLD`, line 57; line 167). SME failures do not count toward it.
 
 **Facets.** `sector_counts` and `industry_counts` count companies from `screener_metrics`. `industries` narrows to the chosen sector when one is given (`screener_service.py:316-317`).
 
-**Stats.** `GET /screener/stats` returns `universe` (from `company_master`), `by_board`, `with_quotes`, `with_fundamentals`, `quotes_current` (priced within 36 hours of the newest quote), `fundamentals_oldest_at` and the two freshness timestamps. The page uses these for the coverage line.
+**Stats.** `GET /screener/stats` returns `universe` (from `company_master`), `by_board`, `with_quotes`, `with_fundamentals`, `quotes_current` (priced within 6 hours of the newest quote, so a company the latest run missed is not counted), `fundamentals_oldest_at` and the two freshness timestamps. The page uses these for the coverage line.
 
 **Stock SIP defaults.** `sipSchema.ts:33-37` and `withStockSipDefaults` (lines 118-134). Tenure 5Y, sort by the matching XIRR, minimum market cap ₹1,000 Cr, minimum average volume 50,000, limit 50, board main. The fixed disclaimer is `SEBI_SIP_DISCLAIMER` (lines 39-40). It says the figure is historical and not a forecast.
 
