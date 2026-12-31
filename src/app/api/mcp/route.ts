@@ -11,6 +11,7 @@
 import { createMcpHandler } from 'mcp-handler';
 import { registerMarketMitraTools, MCP_SERVER_INFO } from '@/lib/mcp/server';
 import { withoutBatches } from '@/lib/mcp/batchGuard';
+import { withJsonRpcRateLimitError } from '@/lib/mcp/rateLimitError';
 import { withRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,6 @@ const handler = createMcpHandler(registerMarketMitraTools, {
 // Public (no auth), but fair-use rate limited (ADR 0019 Part 2). No-op when
 // the Upstash env vars are absent — i.e. self-host, and hosted before the
 // integration is provisioned.
-const limited = withRateLimit(withoutBatches(handler), 'mcp');
+const limited = withJsonRpcRateLimitError(withRateLimit(withoutBatches(handler), 'mcp'));
 
 export { limited as GET, limited as POST };

@@ -142,7 +142,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Auth:** public — no session required (same as `GET /api/search`/`GET /api/news`).
 - **Request:** path param `ticker` (NSE symbol, case-insensitive). Optional query param `sections` — comma-separated subset of `company,quote,ratios,shareholding,peers,documents,financials`; omit for all.
 - **Response:** `data`-less shape (bare JSON, same deliberate exception as `GET /api/search`/`GET /api/news`): `{ symbol, found: true, company?, quote?, ratios?, shareholding?, peers?, documents?, financials? }` — only the requested `sections` are present. `quote` is `{ symbol, price, prev_close, change_pct, week52_high, week52_low, as_of, source_tier }` or `null` if a live price wasn't available; `source_tier` is `"yahoo_finance2"` or `"tier1_nse_bse"` (see ADR 0024 — yfinance is no longer part of this path at all).
-- **Errors:** `400` on an unrecognized `sections` value; `404` with `{ symbol, found: false, message }` when the symbol isn't recognized or every source came up short.
+- **Errors:** `400` on an unrecognized `sections` value; `404` with `{ symbol, found: false, message }` when the symbol isn't recognized; `502` `{ error: "data_unavailable", message }` when the data service does not answer. If only some sections could not be read, the reply is `200` with their names in `unavailable` and those keys left out (#726).
 - **Note:** shares its aggregation logic (`src/lib/dashboard/stockAggregate.ts`) with the MCP `get_company_fundamentals` tool below, so a plain `curl`/browser call and an MCP client get the identical picture.
 
 ### `GET /api/alerts`
@@ -585,6 +585,7 @@ stateless Streamable HTTP MCP server mounted in the Next app
 
 - **Endpoint:** `POST /api/mcp` (`GET` answers 405: the server is stateless and opens no stream) — client config `{ "url": "https://<host>/api/mcp" }`. Streamable HTTP (2025-era clients get the SDK's stateless fallback). No SSE, no sessions.
 - **Auth:** none in v1 — all tools are read-only public data. Rate-limited (Phase 9 Part 2). Per-user tools (portfolio / alerts / settings) are explicitly deferred pending an MCP auth design.
+- **Errors:** a tool that cannot reach its data answers with `isError: true`, never an empty result; `get_quote` and `get_company_fundamentals` name what they could not read in `unavailable`. A rate-limited request answers HTTP `429` with a JSON-RPC error (`code: -32000`, the request's `id`) and the usual `Retry-After` / `RateLimit-*` headers. A batch answers `400` (`-32600`).
 - **Guardrail:** every tool result that touches market data carries a "public reference data, not investment advice" note; news carries "headline tone, not a signal"; IPO GMP carries "unofficial grey-market estimate".
 - **Discovery:** `/llms.txt` (static, `public/llms.txt`) points agents here.
 
@@ -594,7 +595,7 @@ stateless Streamable HTTP MCP server mounted in the Next app
 | --- | --- | --- |
 | `search_symbols` | `{ query: string }` | `{ query, count, results: [{type,symbol,name}] }` — ≤15 matches across ~2,570 NSE equities + indices |
 | `get_quote` | `{ symbols: string[1..25] }` | `{ count, quotes: QuoteOut[], missing: string[], note }` — unknown symbols reported in `missing`, never faked |
-| `get_company_fundamentals` | `{ symbol: string, sections?: ("company"\|"quote"\|"ratios"\|"shareholding"\|"peers"\|"documents"\|"financials")[] }` | `{ symbol, found, company?, quote?, ratios?, shareholding?, peers?, documents?, financials?: {profit_and_loss,balance_sheet,cash_flow} }` — `found:false` with a hint when the symbol is unknown. As of ADR 0024 this also includes a live `quote`, and the same aggregation backs the plain REST `GET /api/stock/{ticker}` above |
+| `get_company_fundamentals` | `{ symbol: string, sections?: ("company"\|"quote"\|"ratios"\|"shareholding"\|"peers"\|"documents"\|"financials")[] }` | `{ symbol, found, company?, quote?, ratios?, shareholding?, peers?, documents?, financials?: {profit_and_loss,balance_sheet,cash_flow}, unavailable? }` — `found:false` with a hint when the symbol is unknown. As of ADR 0024 this also includes a live `quote`, and the same aggregation backs the plain REST `GET /api/stock/{ticker}` above |
 | `get_price_history` | `{ symbol: string, period?: "1mo"\|"6mo"\|"1y"\|"5y" }` (default `1y`) | `{ symbol, period, count, points: PricePointOut[] }` — newest first |
 | `get_news` | `{ symbols?: string[≤10], limit?: 1..50, cursor?: string }` (default limit 20) | `{ count, items: NewsItem[], next_cursor, note }` — omit `symbols` for the broad stream; `sentiment` = headline tone only |
 | `list_ipos` | `{ status?: "upcoming"\|"open"\|"closed"\|"listed" }` | `{ count, ipos: Ipo[], note }` — GMP fields are an unofficial third-party estimate; `sub_qib` / `sub_nii` / `sub_snii` / `sub_bnii` / `sub_retail` are the latest category-wise subscription multiples (null when unknown) with `sub_as_of` |

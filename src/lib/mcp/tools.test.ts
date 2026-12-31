@@ -13,6 +13,11 @@ const fApi = {
   searchSymbolsStrict: vi.fn(),
   getQuotesWithStatus: vi.fn(),
   getCompanyStrict: vi.fn(),
+  getRatiosStrict: vi.fn(),
+  getShareholdingStrict: vi.fn(),
+  getPeersStrict: vi.fn(),
+  getDocumentsStrict: vi.fn(),
+  getFinancialsStrict: vi.fn(),
   getPricesStrict: vi.fn(),
   getIndicesStrict: vi.fn(),
 };
@@ -120,26 +125,27 @@ describe('get_quote', () => {
 
 describe('get_company_fundamentals', () => {
   it('short-circuits with found:false when the company is unknown', async () => {
-    fApi.getCompany.mockResolvedValue(null);
+    fApi.getCompanyStrict.mockResolvedValue(null);
     const out = (await tool('get_company_fundamentals').run({ symbol: 'ZZZZ' })) as {
       found: boolean;
       message: string;
     };
     expect(out.found).toBe(false);
     expect(out.message).toMatch(/search_symbols/);
-    expect(fApi.getRatios).not.toHaveBeenCalled();
+    expect(fApi.getRatiosStrict).not.toHaveBeenCalled();
   });
 
   it('fetches all sections by default (including a live quote) and coalesces nulls to []', async () => {
-    fApi.getCompany.mockResolvedValue({ symbol: 'RELIANCE', name: 'Reliance', about: 'oil' });
-    fApi.getQuotes.mockResolvedValue([
-      { symbol: 'RELIANCE', price: '1400', source_tier: 'yahoo_finance2' },
-    ]);
-    fApi.getRatios.mockResolvedValue(null);
-    fApi.getShareholding.mockResolvedValue([{ category: 'Promoters', percentage: '50' }]);
-    fApi.getPeers.mockResolvedValue(null);
-    fApi.getDocuments.mockResolvedValue(null);
-    fApi.getFinancials.mockResolvedValue(null);
+    fApi.getCompanyStrict.mockResolvedValue({ symbol: 'RELIANCE', name: 'Reliance', about: 'oil' });
+    fApi.getQuotesWithStatus.mockResolvedValue({
+      quotes: [{ symbol: 'RELIANCE', price: '1400', source_tier: 'yahoo_finance2' }],
+      fallbackFailed: false,
+    });
+    fApi.getRatiosStrict.mockResolvedValue(null);
+    fApi.getShareholdingStrict.mockResolvedValue([{ category: 'Promoters', percentage: '50' }]);
+    fApi.getPeersStrict.mockResolvedValue(null);
+    fApi.getDocumentsStrict.mockResolvedValue(null);
+    fApi.getFinancialsStrict.mockResolvedValue(null);
     const out = (await tool('get_company_fundamentals').run({ symbol: 'reliance' })) as {
       found: boolean;
       quote: { price: string } | null;
@@ -152,20 +158,20 @@ describe('get_company_fundamentals', () => {
     expect(out.ratios).toEqual([]);
     expect(out.shareholding).toHaveLength(1);
     expect(out.financials.profit_and_loss).toEqual([]);
-    expect(fApi.getFinancials).toHaveBeenCalledTimes(3);
+    expect(fApi.getFinancialsStrict).toHaveBeenCalledTimes(3);
   });
 
   it('honours a narrowed sections list', async () => {
-    fApi.getCompany.mockResolvedValue({ symbol: 'TCS', name: 'TCS' });
-    fApi.getRatios.mockResolvedValue([]);
+    fApi.getCompanyStrict.mockResolvedValue({ symbol: 'TCS', name: 'TCS' });
+    fApi.getRatiosStrict.mockResolvedValue([]);
     const out = (await tool('get_company_fundamentals').run({
       symbol: 'TCS',
       sections: ['company', 'ratios'],
     })) as Record<string, unknown>;
-    expect(fApi.getRatios).toHaveBeenCalled();
-    expect(fApi.getQuotes).not.toHaveBeenCalled();
-    expect(fApi.getShareholding).not.toHaveBeenCalled();
-    expect(fApi.getFinancials).not.toHaveBeenCalled();
+    expect(fApi.getRatiosStrict).toHaveBeenCalled();
+    expect(fApi.getQuotesWithStatus).not.toHaveBeenCalled();
+    expect(fApi.getShareholdingStrict).not.toHaveBeenCalled();
+    expect(fApi.getFinancialsStrict).not.toHaveBeenCalled();
     expect(out.quote).toBeUndefined();
     expect(out.shareholding).toBeUndefined();
     expect(out.financials).toBeUndefined();
@@ -454,7 +460,6 @@ describe('a data service that does not answer is an error, not an empty result (
     fApi.searchSymbolsStrict.mockImplementation(down);
     fApi.getPricesStrict.mockImplementation(down);
     fApi.getIndicesStrict.mockImplementation(down);
-    fApi.getCompany.mockResolvedValue(null);
     fApi.getCompanyStrict.mockImplementation(down);
     fApi.getQuotesWithStatus.mockResolvedValue({ quotes: [], fallbackFailed: true });
     newsApi.getNewsOrNull.mockResolvedValue(null);
@@ -491,5 +496,31 @@ describe('MCP server info', () => {
     const { MCP_SERVER_INFO } = await import('./server');
     const { APP_VERSION } = await import('@/lib/version');
     expect(MCP_SERVER_INFO).toEqual({ name: 'marketmitra', version: APP_VERSION });
+  });
+});
+
+describe('partial and screener outages over MCP (#726)', () => {
+  const handlers = async () => {
+    const { registerMarketMitraTools } = await import('./server');
+    const out: Record<string, (a: unknown) => Promise<{ isError?: boolean; content: Array<{ text: string }> }>> = {};
+    registerMarketMitraTools({ registerTool: (n: string, _c: unknown, h: never) => { out[n] = h; } } as never);
+    return out;
+  };
+
+  it('run_screener is an error, not a successful zero matches', async () => {
+    screenerApi.runScreenerPage.mockResolvedValue({ rows: [], total: 0, unavailable: true });
+    const res = await (await handlers()).run_screener({});
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toMatch(/does not mean there is no data/i);
+  });
+
+  it('get_company_fundamentals keeps what it read and names what it could not', async () => {
+    fApi.getCompanyStrict.mockResolvedValue({ symbol: 'TCS', name: 'TCS' });
+    fApi.getRatiosStrict.mockRejectedValue(new DataServiceUnavailableError('/ratios'));
+    const res = await (await handlers()).get_company_fundamentals({ symbol: 'TCS', sections: ['company', 'ratios'] });
+    expect(res.isError).toBeUndefined();
+    const body = JSON.parse(res.content[0].text) as Record<string, unknown>;
+    expect(body.unavailable).toEqual(['ratios']);
+    expect(body).not.toHaveProperty('ratios');
   });
 });

@@ -143,6 +143,78 @@
             }
           }
         }
+      },
+      "McpRateLimited": {
+        "description": "Rate limit exceeded on the MCP endpoint: the same limit headers as elsewhere, with a JSON-RPC error body carrying the request's id (null when there is none).",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before the next request.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Limit": {
+            "description": "Requests allowed per window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Remaining": {
+            "description": "Requests left in the window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Reset": {
+            "description": "Seconds until the window resets.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "jsonrpc",
+                "id",
+                "error"
+              ],
+              "properties": {
+                "jsonrpc": {
+                  "const": "2.0"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "number",
+                    "null"
+                  ]
+                },
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "example": {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "error": {
+                "code": -32000,
+                "message": "Rate limit exceeded. Slow down and try again shortly."
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -281,16 +353,19 @@
         ],
         "responses": {
           "200": {
-            "description": "{ symbol, found: true, company?, quote?, ratios?, shareholding?, peers?, documents?, financials? } — fields present per `sections`."
+            "description": "{ symbol, found: true, company?, quote?, ratios?, shareholding?, peers?, documents?, financials?, unavailable? }: fields present per `sections`. `unavailable` names the sections that could not be read just now; they are left out, which does not mean there is no data."
           },
           "400": {
             "description": "Unknown value in `sections`."
           },
           "404": {
-            "description": "{ symbol, found: false, message } — not a symbol the fundamentals service recognises, or every source came up short."
+            "description": "{ symbol, found: false, message }: not a symbol the fundamentals service recognises."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer: { error: \"data_unavailable\", message }. This does not mean there is no data; try again."
           }
         }
       }
@@ -2493,7 +2568,7 @@
             "description": "Method not allowed (a JSON-RPC error body)."
           },
           "429": {
-            "$ref": "#/components/responses/RateLimited"
+            "$ref": "#/components/responses/McpRateLimited"
           }
         }
       },
@@ -2503,7 +2578,7 @@
           "Market data"
         ],
         "summary": "MCP server (JSON-RPC over Streamable HTTP)",
-        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools (all read-only): search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices, run_screener, get_screener_options, validate_ipo_metrics. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier).",
+        "description": "The Model Context Protocol endpoint. Client config: { \"url\": \"https://<host>/api/mcp\" }. Requires header `Accept: application/json, text/event-stream`. Tools (all read-only): search_symbols, get_quote, get_company_fundamentals, get_price_history, get_news, list_ipos, get_market_indices, run_screener, get_screener_options, validate_ipo_metrics. Send `initialize`, then `tools/list` / `tools/call`. Public, rate limited (mcp tier). A tool that could not reach its data answers with `isError: true`, not an empty result.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -2525,8 +2600,14 @@
           "200": {
             "description": "A JSON-RPC result (as an SSE `message` event or JSON, per the client's Accept header)."
           },
+          "400": {
+            "description": "A JSON-RPC batch: send one message per request (a JSON-RPC error body, code -32600)."
+          },
+          "403": {
+            "description": "Hosted site only: an access token was sent. This endpoint takes none, so drop the Authorization header (body: { success: false, error })."
+          },
           "429": {
-            "$ref": "#/components/responses/RateLimited"
+            "$ref": "#/components/responses/McpRateLimited"
           }
         }
       }

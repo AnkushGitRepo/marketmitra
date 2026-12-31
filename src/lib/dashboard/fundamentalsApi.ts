@@ -160,16 +160,28 @@ export function getCompanyStrict(symbol: string): Promise<CompanyOut | null> {
   return getJsonOrThrow<CompanyOut>(`/companies/${encodeURIComponent(symbol)}`, 3600);
 }
 
+export function getRatiosStrict(symbol: string): Promise<RatioOut[] | null> {
+  return getJsonOrThrow<RatioOut[]>(`/companies/${encodeURIComponent(symbol)}/ratios`, 3600);
+}
+
 export function getRatios(symbol: string): Promise<RatioOut[] | null> {
-  return getJson<RatioOut[]>(`/companies/${encodeURIComponent(symbol)}/ratios`, 3600);
+  return getRatiosStrict(symbol).catch(() => null);
+}
+
+export function getShareholdingStrict(symbol: string): Promise<ShareholdingOut[] | null> {
+  return getJsonOrThrow<ShareholdingOut[]>(`/companies/${encodeURIComponent(symbol)}/shareholding`, 3600);
 }
 
 export function getShareholding(symbol: string): Promise<ShareholdingOut[] | null> {
-  return getJson<ShareholdingOut[]>(`/companies/${encodeURIComponent(symbol)}/shareholding`, 3600);
+  return getShareholdingStrict(symbol).catch(() => null);
+}
+
+export function getPeersStrict(symbol: string): Promise<PeerOut[] | null> {
+  return getJsonOrThrow<PeerOut[]>(`/companies/${encodeURIComponent(symbol)}/peers`, 3600);
 }
 
 export function getPeers(symbol: string): Promise<PeerOut[] | null> {
-  return getJson<PeerOut[]>(`/companies/${encodeURIComponent(symbol)}/peers`, 3600);
+  return getPeersStrict(symbol).catch(() => null);
 }
 
 /** Recent exchange announcements and credit-rating links, newest first; `category` narrows them (#365). */
@@ -183,12 +195,20 @@ export function getInsights(symbol: string): Promise<InsightOut[] | null> {
   return getJson<InsightOut[]>(`/companies/${encodeURIComponent(symbol)}/insights`, 3600 * 24);
 }
 
+export function getDocumentsStrict(symbol: string): Promise<DocumentOut[] | null> {
+  return getJsonOrThrow<DocumentOut[]>(`/companies/${encodeURIComponent(symbol)}/documents`, 3600 * 24);
+}
+
 export function getDocuments(symbol: string): Promise<DocumentOut[] | null> {
-  return getJson<DocumentOut[]>(`/companies/${encodeURIComponent(symbol)}/documents`, 3600 * 24);
+  return getDocumentsStrict(symbol).catch(() => null);
+}
+
+export function getFinancialsStrict(symbol: string, statementType: StatementType): Promise<LineItemOut[] | null> {
+  return getJsonOrThrow<LineItemOut[]>(`/companies/${encodeURIComponent(symbol)}/financials/${statementType}`, 3600 * 6);
 }
 
 export function getFinancials(symbol: string, statementType: StatementType): Promise<LineItemOut[] | null> {
-  return getJson<LineItemOut[]>(`/companies/${encodeURIComponent(symbol)}/financials/${statementType}`, 3600 * 6);
+  return getFinancialsStrict(symbol, statementType).catch(() => null);
 }
 
 export const getPrices = cache((symbol: string, period: PricePeriod): Promise<PricePointOut[] | null> =>

@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A refused alert setting now says which field is wrong in one line, and unsubscribe links already sent keep working when the operator sets a separate unsubscribe key. (#661)
+- When the data service is down, company data (`/api/stock/{ticker}` and MCP) and the MCP screener now say it could not be read instead of answering empty or "not found", and a rate-limited MCP request gets a proper JSON-RPC error. (#726)
 - The mutual fund pages no longer throw a browser error when the fund data does not load. (#1026)
 - ETFs can now be added to watchlists and the conviction board, a drawdown alert on an index can fire, and alerts that could never fire (a P/E alert on an index, or guardrails on a symbol nothing can price) are no longer created. (#1016)
 - A new alert on a symbol that does not exist is now refused with a message, instead of being saved and never firing. (#1010)

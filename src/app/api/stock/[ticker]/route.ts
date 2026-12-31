@@ -5,6 +5,7 @@ import {
   STOCK_AGGREGATE_SECTIONS,
   type StockAggregateSection,
 } from '@/lib/dashboard/stockAggregate';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 
 // Public, read-only market data — no auth, same deliberate exception as
 // GET /api/search and GET /api/news (ADR 0012/0024): a bare JSON body, not
@@ -47,6 +48,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ tick
     sections = requested as StockAggregateSection[];
   }
 
-  const result = await getStockAggregate(ticker, sections);
-  return NextResponse.json(result, { status: result.found ? 200 : 404 });
+  try {
+    const result = await getStockAggregate(ticker, sections);
+    return NextResponse.json(result, { status: result.found ? 200 : 404 });
+  } catch (error) {
+    if (!(error instanceof DataServiceUnavailableError)) throw error;
+    return NextResponse.json(
+      { error: 'data_unavailable', message: 'The data service did not answer. Try again shortly.' },
+      { status: 502 },
+    );
+  }
 }
