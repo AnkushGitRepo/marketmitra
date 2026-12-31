@@ -55,6 +55,11 @@ describe('applyFindings', () => {
 
 describe('editing by the user', () => {
   const base = applyFindings(emptyMemory(), findings({ openQuestions: ['Did the buyer disclose a price?'], delta: { was: 'a', now: 'b', source: 'https://news.example/b' } }), allowed, NOW);
+  it('drops the old citation when the text is rewritten, and keeps it when it is not (#748)', () => {
+    const cited = { ...base, facts: [{ ...base.facts[0], source: 'https://x.example/a' }] };
+    expect(editFact(cited, cited.facts[0].id, 'Something else.', NOW).facts[0].source).toBeNull();
+    expect(editFact(cited, cited.facts[0].id, cited.facts[0].fact, NOW).facts[0].source).toBe('https://x.example/a');
+  });
   it('edits a fact and marks it as the user’s, so the analyst will not overwrite it silently', () => {
     const m = editFact(base, base.facts[0].id, 'Promoter sold 1.0%.', new Date('2026-12-22T00:00:00Z'));
     expect(m.facts[0]).toMatchObject({ fact: 'Promoter sold 1.0%.', origin: 'user', updatedAt: '2026-12-22T00:00:00.000Z' });
