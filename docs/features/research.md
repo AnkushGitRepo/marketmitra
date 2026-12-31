@@ -295,7 +295,7 @@ Two aliases need a check against the data service before the next release (findi
 
 No code checks the model's prose for numbers that are absent from the facts. This is a limit of the design, and the page should not be read as a verified report.
 
-**Risk register.** The model returns JSON. `parseRisks` reads it through a recovery parser (`tasks.ts:153-155`). If the register does not parse, its prose is shown instead (`run.ts:94`).
+**Risk register.** The model returns JSON. `parseRisks` reads it through a recovery parser (`tasks.ts:153-155`). Each row is checked on its own (#745): long text is cut, a category or level is read in any letter case or from its first letters, a row that still does not fit is dropped, and the first 12 are kept. The sector and comparison extras are read the same way. Only a reply with no usable row is shown as prose (`run.ts:94`).
 
 **Negative net worth.** Debt to equity is not worked out when equity capital plus reserves is zero or negative (`statements.ts`, `hasNoNetWorth`). The risk indicators then carry a net worth line of their own, whatever the borrowings are (`riskSeeds.ts`), and the borrowings card and the yearly leverage table say why the ratio is blank (`statementBlocks.ts`). The portfolio report leaves such a holding out of the weighted debt to equity, leaves its debt cell blank with a note naming it, and tells the model the ratio has no meaning (`portfolio/blocks.ts`, `tasks.ts`; #885, #893). The compare report does the same for a company, showing "Negative net worth" in the head-to-head row (`compare/blocks.ts`, `tasks.ts`). Both read it from a negative debt to equity, P/B or book value, because the stored ratio can be zero or blank. In the portfolio report it is also a critical risk register item, so the health score drops by 15 points. The sector report leaves such a company's debt cell blank with a note naming it, and keeps it out of the leaders (#914).
 
@@ -323,13 +323,13 @@ Checked against `public/openapi.json`. All research POST routes require a sessio
 | --- | --- | --- | --- | --- | --- | --- |
 | `POST /api/research` | session | `{ subject }`, subject one of company (symbol), theme (text 2 to 200), portfolio, comparison (symbols 2 to 4) | 200 JSON `{ success, data: { content, summary, blocks, model, generatedAt, note }, meta }` | 400 `no_ai_key`, 401, 404 unknown company or comparison symbol (a theme is never checked here), 422, 502 model failure. Portfolio with no holdings returns 400; 503 when the data service or the holdings cannot be read. | 200, 400, 401, 404, 422, 429, 502, 503 | Matches the status codes. The page does not call it (R16). |
 | `POST /api/research/report` | session | `{ symbol }`, 1 to 40 characters | `application/x-ndjson` stream of `start`, `chapter`, `done` or `error` | 400 `no_ai_key`, 401, 404 unknown, 422, 502 when the company data is unreadable, 503 when the data service does not answer | 200, 400, 401, 404, 422, 429, 502, 503 | Matches. |
-| `POST /api/research/sector-report` | session | `{ theme }`, 2 to 80 characters | NDJSON as above | 400, 401, 404 no theme matches, 422, 503 data service | 200, 400, 401, 404, 422, 429, 502, 503 | Openapi lists **502**, but this handler never returns 502 (`sector-report/route.ts:31-32`). A thrown error would be a 500. |
+| `POST /api/research/sector-report` | session | `{ theme }`, 2 to 80 characters | NDJSON as above | 400, 401, 404 no theme matches, 422, 503 data service | 200, 400, 401, 404, 422, 429, 503 | Matches since #745. |
 | `POST /api/research/portfolio-report` | session | none (the holdings) | NDJSON | 400 `no_ai_key`, 401, 404 no holdings, 503 holdings unreadable | 200, 400, 401, 404, 429, 503 | Matches. The openapi says "No request body", and the handler takes none. |
 | `POST /api/research/compare-report` | session | `{ symbols }`, 2 to 4 strings | NDJSON | 400, 401, 404 unknown names, 422 wrong count or all the same company, 503 data service | 200, 400, 401, 404, 422, 429, 503 | Matches. |
 | `GET /api/research/themes?q=` | none (public) | query `q`, up to 80 characters | 200 `{ success, data }` | 503 when the data service does not answer, 502 on any other failure | 200, 502, 503 | Matches. The route reads only the screener. It is not in the protected-route list (`src/proxy.ts`), and it appears not to be in the proxy's rate-limit exempt list, so the default API tier applies (the exempt list was read in part only). |
-| `GET /api/notes` | session | none | 200 `{ success, data: notes }` | 401 | 200, 401 | Matches. |
+| `GET /api/notes` | session or read-only token | optional query `symbol`, `source` (#745) | 200 `{ success, data: notes }` | 401, 422 bad filter | 200, 401, 422 | Matches. |
 | `POST /api/notes` | session | `{ title, body, symbol, tickers, source }` | 201 note | 401, 409 at 200 notes, 422 | 201, 401, 409, 422 | Matches. |
-| `PATCH /api/notes/{id}` | session | `{ title, body, symbol }` in openapi | 200 note | 401, 404 not found or not yours, 422 | 200, 401, 404 | **Disagreement.** Code also accepts `tickers` (`schema.ts:25`) and returns **422** (`[id]/route.ts:14`). Openapi lists neither. |
+| `PATCH /api/notes/{id}` | session | `{ title, body, symbol, tickers }` | 200 note | 401, 404 not found or not yours, 422 | 200, 401, 404, 422 | Matches since #745. |
 | `DELETE /api/notes/{id}` | session | none | 200 `{ id }` | 401, 404 | 200, 401, 404 | Matches. |
 
 The themes route's query behaviour for an empty `q` was not traced (the function in `src/lib/research/themeSuggestions.ts` was not read in full).
@@ -402,7 +402,7 @@ The "Save to Notes" and export features are the same in both modes.
 
 **Prompt injection.** Text from outside (company description, exchange announcements, Screener's pros and cons, search snippets and page text) is sanitised and fenced in `<untrusted>` blocks (`untrusted.ts`, `facts.ts:22-43`, `webTools.ts:42-48`, `:78-114`). The search system rules tell the model to ignore instructions inside results (`generateWithSearch.ts:17`), and `UNTRUSTED_NOTICE` is appended to search calls (`generateWithSearch.ts:82`).
 
-Finding R3 (partly fixed in #742): retrieved passages are now fenced through `fencedPassages` (`src/lib/research/grounding.ts`), so the non-search calls no longer receive raw passages. The `RESEARCH_*` system prompts still do not carry `UNTRUSTED_NOTICE` (`prompts.ts:180-305`); only the search path adds it (#745).
+Finding R3 (fixed): retrieved passages are fenced through `fencedPassages` (`src/lib/research/grounding.ts`, #742), and every `RESEARCH_*` system prompt carries `UNTRUSTED_NOTICE` (#745), so calls without web tools are told what the fence means.
 
 **Search queries leave the app.** Queries go to DuckDuckGo, Google News, the provider services or the provider's own search. The rules say to use public names only and never amounts, holdings or notes (`generateWithSearch.ts:18`). This is a prompt rule, not code. Portfolio search tasks include holding names such as "Search these holdings" (`portfolio/tasks.ts:89`), which are public names.
 
@@ -413,7 +413,7 @@ Finding R3 (partly fixed in #742): retrieved passages are now fenced through `fe
 - The static check refuses non-https, credentials, private and local hosts, and unusual ports (`src/lib/security/outbound.ts`, `validateOutboundUrl`).
 - The socket check refuses any hostname that resolves to a non-public address at connection time, which closes the DNS rebinding gap (`outbound.ts`, `guardedLookup`).
 - A plain `http:` redirect on the same host is rewritten to `https:` and a different host is left alone (`fetchDocument.ts:85`).
-- Size cap 6 MB, timeout 10 seconds, PDFs at most 25 pages, text at most 12,000 characters (`fetchDocument.ts:11-13`, `webTools.ts:36-38`).
+- Size cap 6 MB, timeout 10 seconds per hop and 25 seconds for all hops and the body together (#745), PDFs at most 25 pages (only those are extracted), text at most 12,000 characters. A keyless search page is capped at 3 MB (`fetchDocument.ts`, `webTools.ts`).
 - Only HTML, plain text and PDF are read (`fetchDocument.ts:96`).
 - Sites that block automated readers (BSE and NSE) are not retried through a provider (`providers/hosts.ts:5`, `index.ts:124`). The user is asked to paste the filing instead, as AGENTS.md requires.
 - A provider is asked for a page only after our own check accepted the address. A refusal from our check is not retried by a provider (`index.ts:83-86`).
@@ -450,6 +450,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | Model replies without the markers | Single-chapter reply is used whole. Multi-chapter reply with no marker: each chapter "did not write this chapter" | `tasks.ts:128-150`, `run.ts:62`. |
 | Risk register not valid JSON | Its prose is shown under Risks | `run.ts:94`. |
 | Brief reply not the JSON | Summary is salvaged or the whole reply is shown as markdown, `meta.structured` false | `route.ts:283-285`. |
+| Report cut off before it finished (time limit, lost connection) | "The report was cut off", and Save to Notes and Export work on what arrived, marked incomplete | `report/partial.ts` builds it on the page (#745). Offered once at least one chapter was written. |
 | Stream cut by a crash | An `error` event "The report stopped unexpectedly" | `ndjsonResponse.ts:10-12`. |
 | Line in the stream is not JSON | The line is dropped, not fatal | `stream.ts:57-71`. |
 | Client closes the tab | Stream stops on the client, the server stops the generator (#742) and aborts running model calls, searches and page reads (#775, #744). | Finding R2 fixed. |
@@ -468,7 +469,7 @@ Open questions (not answered by the code read):
 Not run for this page. Files found in scope (names only):
 
 - Route tests: `src/app/api/research/research.route.test.ts` (brief), `report/report.route.test.ts`, `sector-report/route.test.ts`, `portfolio-report/route.test.ts`, `compare-report/route.test.ts`.
-- Missing route tests: `src/app/api/research/themes/route.ts`. The notes routes are covered by `src/app/api/notes/[id]/notes.route.test.ts`.
+- Notes and theme route tests: `src/app/api/notes/notes.route.test.ts`, `src/app/api/notes/[id]/notes.route.test.ts`, `src/app/api/research/themes/themes.route.test.ts`.
 - Company report: `src/lib/research/report/*.test.ts` (run, gather, tasks, stream, computed, statements, valuation, working capital, risk blocks, governance blocks, sources, plain text, chapters, nav).
 - Sector, portfolio, comparison: `src/lib/research/sector/*.test.ts`, `portfolio/*.test.ts`, `compare/*.test.ts` (run, gather, tasks, blocks, structure, analysis).
 - Export: `src/lib/research/report/export/*.test.ts` (docx, formats, printDoc, sector, compare).
@@ -526,5 +527,6 @@ Reviewed on 2026-12-25 under issue #742 by five read-only agents (code, security
 - **#744 (hardening):** `request.signal` and the web tools are wired to the abort; the notes index runs in `after()` and never re-adds a deleted note; Markdown exports strip images and HTML; unreadable data answers 503.
 - **#885 (2026-12-29):** zero or negative net worth raises its own risk indicator, the report tables say why debt to equity is blank, and the portfolio's weighted debt to equity no longer averages in negative ratios.
 - **#914 (2026-12-30):** the portfolio risk register and health score count negative net worth, and the sector report no longer shows a debt ratio for such a company.
-- **Still open:** the rest of finding 7 (concurrency cap, the portfolio report's search of holdings, model-written tables), and findings 9 and 10 (#745).
-
+- **#745 (2026-12-31):** fixed: row-by-row reading of model JSON; `UNTRUSTED_NOTICE` on every research prompt; the comparison chart names the companies whose non-March years it omits; a cut-off report can be saved and exported; `GET /api/notes` takes `symbol` and `source` so the stock page's thesis card no longer downloads every saved report; fetch deadline, PDF page and search size limits; the Word export must name every block type; API docs, openapi, ADR 0081 and ADR numbers in data-sources corrected; notes and themes route tests. The missing-latest-year projection was already fixed (#960).
+- **#745, not done:** one shared pipeline for the four reports (no behaviour change; the one reported drift, numbered lists, only matters to reports with a checklist, which the company report lacks); more than two model calls at once (changes the load on the user's provider and search limits); the risk call runs last because it reads the other chapters; a server deadline and keepalive lines (the page detects a cut stream); shorter search prompts (would change answer quality, not measured); a notes list without bodies, with server search (changes the Notes page and the API reply, needs a design); lazy export builders and tabs (not measured; the large Word library is already lazy); a stream version field (no reader needs one); debt to equity averaging banks with industrials (a choice about what the figure should mean).
+- **Still open:** the rest of finding 7 (concurrency cap, the portfolio report's search of holdings, model-written tables) and finding 10.
