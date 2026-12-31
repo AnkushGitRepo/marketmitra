@@ -64,4 +64,16 @@ describe('GET /api/screener/export', () => {
     const res = await exportCsv(req('/api/screener/export'));
     expect(res.status).toBe(502);
   });
+
+  it('marks a file cut at 5,000 rows, and only that one (#686)', async () => {
+    runScreenerPage.mockImplementation(async ({ offset }: { offset: number }) => ({
+      rows: Array.from({ length: 500 }, (_, i) => row(`S${offset + i}`)),
+      total: 6000,
+    }));
+    const cut = await exportCsv(req('/api/screener/export'));
+    expect(cut.headers.get('x-truncated')).toBe('true');
+    runScreenerPage.mockReset();
+    runScreenerPage.mockResolvedValue({ rows: [row('TCS')], total: 1 });
+    expect((await exportCsv(req('/api/screener/export'))).headers.get('x-truncated')).toBeNull();
+  });
 });
