@@ -10,13 +10,14 @@ import { MetricsStrip } from '@/components/funds/MetricsStrip';
 import { FundXRay } from '@/components/funds/FundXRay';
 import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getFund, getFundFacets, getFundNav, getFundPeers } from '@/lib/funds/api';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
+import { getFund, getFundNav, getFundPeers, getFundStrict } from '@/lib/funds/api';
 import { buildXray } from '@/lib/funds/xray';
 import { currentWriteUp } from '@/lib/funds/xrayCache';
 import { loadHoldings, xrayInputHash } from '@/lib/funds/xrayServer';
 import { getCachedInsight } from '@/lib/insights';
 import { formatDate, formatNav } from '@/lib/funds/format';
-import { parseSchemeCode } from '@/lib/funds/types';
+import { parseSchemeCode, type FundDetail } from '@/lib/funds/types';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -31,13 +32,21 @@ export async function generateMetadata({ params }: FundPageProps): Promise<Metad
   return { title: fund ? `${fund.base_name} · Funds` : 'Fund' };
 }
 
+/** 'unavailable' is "could not ask", which must not read as null, "no such scheme" (#1059). */
+function readFund(code: number): Promise<FundDetail | null | 'unavailable'> {
+  return getFundStrict(code).catch((error: unknown) => {
+    if (error instanceof DataServiceUnavailableError) return 'unavailable';
+    throw error;
+  });
+}
+
 export default async function FundPage({ params }: FundPageProps) {
   const code = parseSchemeCode((await params).code);
   if (code === null) notFound();
 
   const userId = await getCurrentUserId();
   const [fund, navSeries, peerList, holdings, hasKey, cachedXray] = await Promise.all([
-    getFund(code),
+    readFund(code),
     getFundNav(code, '1y'),
     getFundPeers(code),
     // The X-Ray reads the signed-in user's holdings; if they are slow or cannot be read, the rest of the page still renders.
@@ -48,9 +57,8 @@ export default async function FundPage({ params }: FundPageProps) {
   // A failed side request just leaves that block empty; the fund itself decides whether the page works.
   const nav = navSeries ?? [];
   const peers = peerList ?? [];
-  if (!fund) {
-    // The data service answers 404 for an unknown code and nothing at all when it is down; tell them apart.
-    if ((await getFundFacets()).categories.length > 0) notFound();
+  if (fund === null) notFound();
+  if (fund === 'unavailable') {
     return (
       <div className={styles.pageRoot}>
         <Link href="/funds" className={styles.back}>← All funds</Link>
