@@ -3667,6 +3667,89 @@
         }
       }
     },
+    "/api/system/client-errors": {
+      "post": {
+        "operationId": "postSystemClientErrors",
+        "tags": [
+          "System"
+        ],
+        "summary": "Report an error caught in the browser",
+        "description": "Called by the app's error screens. Signed-in browser session only (access tokens are refused; the single local user on self-host). The text is scrubbed of addresses, quoted values, identifiers and figures, the path is reduced to its route pattern, and identical errors are counted in one System log entry per hour.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "message",
+                  "path",
+                  "boundary"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The page path, starting with /, without the query."
+                  },
+                  "boundary": {
+                    "type": "string",
+                    "enum": [
+                      "app",
+                      "root"
+                    ]
+                  },
+                  "digest": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted."
+          },
+          "400": {
+            "description": "The report is not valid."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "403": {
+            "description": "Refused: cross-site request or access token."
+          },
+          "423": {
+            "description": "The account is paused or being deleted."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "The account could not be checked."
+          }
+        }
+      }
+    },
     "/api/system/logs": {
       "get": {
         "operationId": "getSystemLogs",

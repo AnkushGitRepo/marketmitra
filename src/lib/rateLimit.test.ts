@@ -158,3 +158,14 @@ describe('rateLimit — enabled', () => {
     clock.mockRestore();
   });
 });
+
+describe('rateLimit — browser error reports', () => {
+  it('allows one signed-in caller only a few an hour, so one person cannot fill the log', async () => {
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://fake.upstash.io');
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'tok');
+    limitFn.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: 0 });
+    const rl = await import('./rateLimit');
+    await rl.checkRateLimit(req(), 'clientError', { userId: 'user_a' });
+    expect(FakeRatelimit.slidingWindow).toHaveBeenLastCalledWith(5, '60 m');
+  });
+});

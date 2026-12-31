@@ -11,8 +11,8 @@ they go stale within hours. Picking up an issue: `npm run checkpoint -- resume N
 
 - **Now:** Phase 2, the follow-ups from the 17 feature reviews ([`features/`](./features/README.md), milestone
   [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27)). Most open ones are larger refactors, speed and migrations.
-- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00026-tcr`,
-  rollback `00025-fhj`.
+- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00027-nm2`,
+  rollback `00026-tcr`.
 - **Watch after deploys:** cold start against p50 9.4 s / p25 5.4 s (`#942`); 429s after a corpus indexing run (`#995`); the fund refresh's daily run.
 - **Leave alone:** untracked `agent-bootstrap/` (never commit it); two old `git stash` entries.
 
@@ -74,7 +74,8 @@ The production site rate-limits bursts (about 30 quick requests). Details: ADR 0
 1. Next.js is v16: the middleware file is `src/proxy.ts`; read `node_modules/next/dist/docs/` first. A new top-level page is registered in
    `src/lib/routes.ts` and `src/proxy.ts`.
 2. macOS is case-insensitive: `Pagination.tsx` and `pagination.ts` clash.
-3. Gitignored `name 2.ext` copies appear (likely iCloud on `~/Desktop`) and break `tsc`, Alembic and deploys. **List and count before deleting,
+3. iCloud syncs `~/Desktop` and made gitignored `name 2.ext` copies that broke `tsc`, Alembic and deploys. The checkout is excluded with
+   `xattr -w 'com.apple.fileprovider.ignore#P' 1 <folder>` (undocumented; set it again after re-cloning or moving). If copies still appear: **List and count before deleting,
    and only under `src docs public`:** a repo-wide delete once removed 25,329 files. A corrupt `.next` cache is fixed by `rm -rf .next`.
 4. Never run `next build` beside `next dev` in the same folder; build in a copy.
 5. Anything a serverless request must remember for the next one cannot live in process memory; use Upstash (`src/lib/ai/modelAvailability.ts`).

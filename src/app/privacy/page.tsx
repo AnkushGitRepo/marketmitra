@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPageLayout eyebrow="Legal" title="Privacy Policy" updated="12 September 2026">
+    <LegalPageLayout eyebrow="Legal" title="Privacy Policy" updated="31 December 2026">
       <p className={styles.notice}>
         MarketMitra runs two different ways — <strong>hosted</strong> (our deployment) and{' '}
         <strong>self-hosted</strong> (your own deployment, on your own infrastructure) — and what
@@ -74,8 +74,13 @@ export default function PrivacyPage() {
       30-day grace period (you can cancel any time before then), or delete it immediately, all in
       Settings &gt; Data &amp; Privacy. Deleting permanently erases your holdings, notes, alerts,
       analysts, Mitra conversations and memory, saved AI keys, access tokens and settings, and
-      your sign-in account. It cannot be undone. Operational logs record only counts, never your
-      content.</p>
+      your sign-in account. It cannot be undone. Operational logs record counts and error
+      reports, not your content.</p>
+      <p><strong>Error reports.</strong> When something fails, we keep the kind of error, its
+      message, a reference number and which kind of page or route it happened on, in our own
+      database for 30 days. An automatic filter first removes web, email and server addresses, user
+      names, quoted text, identifiers and long numbers from the message. Your account, IP address,
+      the address you visited and anything you sent are not stored with it.</p>
 
       <h2>2. If you self-host MarketMitra</h2>
       <p>

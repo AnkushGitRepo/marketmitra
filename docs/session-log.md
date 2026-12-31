@@ -75,3 +75,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1024`: HANDOFF cut from 77 KB to 8 KB (old text archived, size test), `npm run state`, `needs-decision` label, migration guard for remote databases, stricter permission list, small-change and review rules. Outside the PR: merged local branches deleted, stale memory notes corrected, `#1025` and `#1026` filed. Findings about the global `~/.claude` setup were left out, as the maintainer asked.
 **Verified:** tests first for the guard, size cap and state command; a read-only review, its findings fixed; CI.
 **Not verified:** the review fixes were not reviewed again; the guard was not run against a real remote database; no other provider's agent has started from the new handoff.
+
+## 2026-12-31 — Branch protection, iCloud exclusion and maintainer decisions
+
+**What changed:** On the maintainer's yes: admin enforcement on and `e2e` required (`#1028`). Excluded the checkout from iCloud sync, tested first on throwaway folders. Separate dev databases declined (`#1025`). Neon rotation decided, not yet done (`#180`).
+**Verified:** protection read back; iCloud reports the folder excluded and a new file untracked; file count and `git fsck` unchanged.
+**Not verified:** whether the exclusion survives a restart or macOS update (the attribute is undocumented).
+
+## 2026-12-31 — Neon password rotated
+
+**What changed:** The maintainer reset the Neon password and stored it as secret version 2 (`#180`). Their redeploy failed on the system Python 3.9; redeployed as `00027-nm2` with the service's Python. The deploy script now picks that Python itself.
+**Verified:** data, IPO, screener and news requests answered; no errors or password failures on the new revision; smoke test passed.
+**Not verified:** the old Vercel data-service project's variables (paused project).

@@ -18,6 +18,10 @@
   color: var(--app-text-muted);
 }
 
+.text > p {
+  margin: 0;
+}
+
 .row {
   display: flex;
   align-items: center;

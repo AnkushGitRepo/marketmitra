@@ -234,7 +234,10 @@ export function SystemPageClient({ initialStatus, initialEvents, initialLogsUnav
                       </span>
                     </td>
                     <td className={styles.mono}>{e.source}</td>
-                    <td>{e.message}</td>
+                    <td>
+                      {e.message}
+                      {typeof e.meta?.count === 'number' && e.meta.count > 1 && ` (${e.meta.count} times this hour)`}
+                    </td>
                     <td>{e.durationMs != null ? `${e.durationMs} ms` : '—'}</td>
                   </tr>
                 ))}

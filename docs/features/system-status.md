@@ -71,6 +71,8 @@ Non-goals (as implemented today):
 
 **Operator checks email health.** `GET /api/system/emails/status` returns the email diagnosis from `getEmailDiagnosis()` (`src/lib/email/status.ts`, not read). Which page calls it was not traced.
 
+**Operator sees a failure** (#1026). Errors arrive in the same log without anyone reporting them: `error:server` (any uncaught server error, from `onRequestError` in `src/instrumentation.ts`) and `error:client` (what an error screen caught, sent to `POST /api/system/client-errors` by `src/app/(app)/error.tsx` and `global-error.tsx`). A repeat within the hour shows as a count on the same row.
+
 ## 4. Architecture
 
 Component view. Solid arrows are code calls. Dotted arrows are calls made by the browser or by GitHub Actions.
@@ -318,6 +320,8 @@ The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only 
 
 **Event entries are bounded** (`eventLog.ts`). Messages are one line of at most 1000 characters; meta over 4000 characters, or not serialisable, is trimmed (lists to 5 items with a `<key>Count`, strings to 200 characters, then numbers and booleans only) and marked `truncated`. A write is given up after 5 s; a lost write goes to the server log.
 
+**Error tracking** (`errorReport.ts`, #1026). Kept: error name, scrubbed message (200 characters), route pattern (`/stock/[ticker]`, never the address), method, digest, and for the browser which boundary. Never kept: user id, IP, headers, query strings, bodies, stack traces. The scrub removes URLs, query strings, email addresses, braced objects, quoted text (except a property name after "reading" or "setting"), server names and addresses, the word after "user", "username" or "role", lower-case underscore names, ids, tokens and long figures. A brace or quote still open after that (a message cut at its length limit) takes everything after it. A value written into a message without any of those marks would stay, so would a single-word host name in an unfamiliar message. Identical errors share one document per clock hour (`_id` of source, hash and hour, so it holds across serverless instances), with `meta.count`; one instance also writes the same error at most every 10 seconds, so the count is a floor. At most 40 distinct server errors and 10 distinct browser errors are kept per hour (approximate under concurrency). One signed-in caller can send 5 browser reports an hour where Upstash is set up (none of them is stored with a user id); without it only the hourly cap applies. Writes follow the recording gate below, so `next dev` and previews record nothing. They never throw. In a render the write runs after the response (`after`). Next calls `onRequestError` for a route handler outside its request scope, so there the write is handed to the platform's `waitUntil`; on Vercel without one the failing response is held for at most 4 seconds, and a long-running server does not wait. Not recorded: errors a route catches and answers itself (it logs those only if it calls `logEvent`), crashes outside an error boundary (event handlers, unhandled promise rejections), and errors in edge code.
+
 **Daily snapshots** (`uptimeStore.ts`). One document per UTC day and component. Each call increments `checksCount` and one of `okCount`, `degradedCount` or `downCount`. `worstRank` is the day's worst status. `slotRanks` keeps the worst status per UTC half-hour slot (48 slots). `updates` keeps the last six incident entries (`$slice: -6`) with the time and a safe note.
 
 **Safe incident notes** (`uptime.ts`). `down` becomes `Not responding`. `degraded` shows `HTTP nnn` only when the detail matches that pattern; anything else becomes `Degraded response`.
@@ -363,6 +367,7 @@ Checked against `public/openapi.json`. The table lists every route in scope. Sta
 | GET `/api/system/logs` | session, `allowPat: false` | `cookieAuth` | Event log feed | 200, 401, 403, 503 in both | match |
 | GET `/api/system/users` | session, operator | `cookieAuth` | User figures and CSV | 200, 401, 403, 404, 503 in both | match |
 | GET, PATCH `/api/system/costs` | session, operator | `cookieAuth` | Read or patch controls | GET: 200, 401, 403, 503 in both. PATCH: 200, 401, 403, 422, 503 in both. | match |
+| POST `/api/system/client-errors` | session (any signed-in user), `allowPat: false` | `cookieAuth` | Error screen report; strict Zod body up to 4 KB, rate limit tier `clientError` (5 an hour) | 202, 400, 401, 429; 403, 423, 503 from the proxy | match |
 | POST `/api/system/revalidate` | session, operator, or `CRON_SECRET` | `cookieAuth` and `cronBearer` | Expire a symbol or tag | 200, 400, 401, 403, 503 in spec. Code shows 400, 401, 403 (`revalidate/route.ts`). 503 not traced. | match on the codes traced; the spec's 503 is unverified |
 | GET `/api/system/emails/status` | session, operator | `cookieAuth` | Email diagnosis | 200, 401, 403 in both | Agrees since ADR 0119 removed `bearerAuth`. |
 | POST `/api/system/emails/test` | session, operator, `allowPat: false` (since #730) | `cookieAuth` | One or all test emails | Code: 401, 403, 422, 409, 429. Spec: 200, 401, 403, 409, 422, 429. | match |
@@ -492,6 +497,8 @@ Open questions (not resolved in code, not verified here):
 
 ## 13. Testing
 
+Error tracking: `errorReport.test.ts` (scrubbing, route patterns, throttle), `eventLog.test.ts` (one entry per hour, hourly cap), `instrumentation.test.ts`, `client-errors/route.test.ts`, `reportClientError.test.ts`. `e2e/signed-in-pages.spec.ts` opens every signed-in page (sections from `src/lib/routes.ts`, pages from their folders) in self-host mode with the data service stubbed, and fails on a page 5xx, an API 500, an error or not-found screen, a skeleton or empty page, or an uncaught page error. The database is empty and the data service is a stub, so many pages are checked only in their empty or data-unavailable state: it shows that pages open, not that they are right with real data. It does not sign in through Clerk and does not check production.
+
 Tests exist beside the code. None were run for this page (the brief forbids it).
 
 - Probe and status route: `src/app/api/cron/status-check/cron.route.test.ts`, `src/app/api/status/status.route.test.ts`.
@@ -574,3 +581,5 @@ Still open on #733: an independent record of probe outcomes and counting missed 
 **2026-12-30, #895:** a production build run on a local machine no longer adds to the public history: the gate now depends on the deployment mode, and hosted day documents are marked so a self-hosted-mode build on the same database stays out. Stored history is unchanged. **Production check after deploy:** after the next `status-check` run, today's `systemUptimeDays` documents have `writtenBy: 'hosted'`.
 
 **2026-12-31, #906:** corrected statements that predated #730 (page loads writing snapshots, the probe answering 200 when down, the read-merge-write of controls, spec mismatches, test gaps) and replaced line-number references with file and function names. Documentation only; checked by reading the code.
+
+2026-12-31 (#1026): error tracking added (server and browser errors into the System log) and an e2e check over every signed-in page. Checked with unit tests and a local self-host run; hosted sign-in and production were not checked.
