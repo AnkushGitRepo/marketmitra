@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOLDINGS } from './fixtures';
-import { checkFit } from './fit';
+import { checkFit, fitVerdict } from './fit';
 
 const base = { holdings: HOLDINGS, limits: { maxStockPct: 25, maxSectorPct: 50 }, excludedSectors: [], excludedTickers: [] };
 const status = (r: ReturnType<typeof checkFit>, id: string) => r.checks.find((c) => c.id === id)?.status;
@@ -59,7 +59,43 @@ describe('checkFit', () => {
     ['Consumer Cyclical', 'Automobiles'],
     ['Healthcare', 'Technology'],
   ])('does not exclude %s when only %s is excluded (#971)', (sector, excluded) => {
-    expect(status(checkFit({ ...base, symbol: 'ZZZ', sector, amountINR: 100, excludedSectors: [excluded] }), 'exclusion')).toBe('pass');
+    // Financial Services with Banks excluded is warned about (#987), but still not excluded.
+    expect(status(checkFit({ ...base, symbol: 'ZZZ', sector, amountINR: 100, excludedSectors: [excluded] }), 'exclusion')).not.toBe('fail');
+  });
+
+  const exclusion = (sector: string, industry: string | null, excludedSectors: string[]) =>
+    checkFit({ ...base, symbol: 'ZZZ', sector, industry, amountINR: 100, excludedSectors }).checks[0];
+
+  it.each([
+    [null, ['Banks']],
+    ['Financial Services', ['Insurance']],
+    ['Banks', ['Banks']],
+    ['Banks - Regional', ['Banks']],
+  ])('warns, without excluding, a Financial Services company with industry %s when %s is excluded (#987)', (industry, excluded) => {
+    const check = exclusion('Financial Services', industry, excluded);
+    expect(check).toMatchObject({ status: 'unknown', chip: 'Exclusions ?' });
+    expect(check.detail).toContain(`may be in ${excluded[0]}`);
+  });
+
+  it('names every excluded part it may be in (#987)', () => {
+    expect(exclusion('financial services', null, ['Banks', 'Tobacco', 'insurance']).detail).toContain('may be in Banks or insurance');
+  });
+
+  it('does not warn when the industry says it is something else (#987)', () => {
+    expect(exclusion('Financial Services', 'Insurance', ['Banks']).status).toBe('pass');
+  });
+
+  it('does not warn when nothing inside Financial Services is excluded, or for another sector (#987)', () => {
+    expect(exclusion('Financial Services', null, ['Technology']).status).toBe('pass');
+    expect(exclusion('Healthcare', null, ['Banks']).status).toBe('pass');
+  });
+
+  it('still fails outright when Financial Services itself is excluded (#987)', () => {
+    expect(exclusion('Financial Services', null, ['Banks', 'Financial Services']).status).toBe('fail');
+  });
+
+  it('counts a warning as no breach', () => {
+    expect(checkFit({ ...base, symbol: 'ZZZ', sector: 'Financial Services', amountINR: 100, excludedSectors: ['Banks'] }).breaches).toBe(0);
   });
 
   it('reports the sector check as unknown when the sector is not known', () => {
@@ -75,5 +111,17 @@ describe('checkFit', () => {
   it('mentions overlap with sectors already held', () => {
     const r = checkFit({ ...base, symbol: 'ZZZ', sector: 'Financials', amountINR: 10 });
     expect(r.checks.find((c) => c.id === 'overlap')?.detail).toContain('2 holdings');
+  });
+});
+
+describe('fitVerdict', () => {
+  const fit = (sector: string | null, excludedSectors: string[] = []) =>
+    fitVerdict(checkFit({ ...base, symbol: 'ZZZ', sector, amountINR: 1, excludedSectors }).checks);
+
+  it('does not say a stock passes when a rule could not be checked (#987)', () => {
+    expect(fit('Energy')).toBe('Passes all 4 rules');
+    expect(fit('Financial Services', ['Banks'])).not.toMatch(/passes/i);
+    expect(fit(null)).not.toMatch(/passes/i);
+    expect(fit('Energy', ['Energy'])).toBe('Over one rule');
   });
 });

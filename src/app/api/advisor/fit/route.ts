@@ -34,6 +34,7 @@ export async function GET(request: Request) {
       holdings: overview.holdings,
       symbol: q.data.symbol,
       sector: company?.sector ?? null,
+      industry: company?.industry ?? null,
       amountINR: q.data.amount,
       limits: overview.rules.limits,
       excludedSectors: overview.rules.excludedSectors,
