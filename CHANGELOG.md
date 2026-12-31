@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Running the alert check or corpus indexing from a local copy no longer adds to the public status page's run history. (#998)
 - The Financials table takes a company's year end from its annual periods, so a December year-end company now has its March quarter of cash flow and balance sheet marked "(quarter)" and its December column left unmarked. (#1007)
+- A company whose latest results filing could be read now also gets its earlier years and quarters in the Financials tab, not just that one period. (#997)
 - A bank or lender whose sector and industry were not found when it was first added is now recognised as a lender, so enterprise value and net debt are no longer shown for it. (#959)
 - Old market news and regulator notices still listed in a feed are no longer stored, deleted and stored again on every news refresh. (#943)
 - A six or nine month cash flow from an exchange filing is now read and marked as not a full year, instead of being skipped or labelled as a quarter. (#985)
