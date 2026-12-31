@@ -13,6 +13,9 @@ const state = {
   quotesDown: false,
   delivered: [] as Array<{ title: string; body: string; channels: unknown }>,
   outcomes: [] as Array<[string, string | null]>,
+  failedToday: null as null | { title: string; body: string; dispatch: unknown },
+  emailOnly: [] as Array<{ to: string; title: string }>,
+  deliveryThrows: false,
 };
 
 vi.mock('@/lib/holdings', () => ({ listHoldings: async () => state.holdings }));
@@ -25,11 +28,18 @@ vi.mock('@/lib/dashboard/quotes', () => ({
 vi.mock('./store', () => ({ listAnalysts: async () => state.analysts, recentEntries: async () => state.entries }));
 vi.mock('./dispatchStore', () => ({
   saveDispatch: async () => state.claimed,
+  claimRetry: async () => {
+    const row = state.failedToday;
+    state.failedToday = null;
+    return row;
+  },
   setDispatchOutcome: async (_u: string, _d: string, email: string, detail: string | null) => void state.outcomes.push([email, detail]),
 }));
 vi.mock('@/lib/notifications/deliver', () => ({
   resolveEmailRoute: async () => state.route,
+  deliverEmail: async (_u: string, p: { title: string }, to: string) => (state.emailOnly.push({ to, title: p.title }), { channel: 'email', status: state.emailStatus }),
   deliverNotification: async (_u: string, p: { title: string; body: string }, channels: { email?: string | false }) => (
+    state.deliveryThrows && (() => { throw new Error('db down'); })(),
     state.delivered.push({ title: p.title, body: p.body, channels }),
     { notification: {}, results: channels.email ? [{ channel: 'email', status: state.emailStatus, detail: state.emailStatus === 'error' ? 'boom' : undefined }] : [] }
   ),
@@ -48,6 +58,9 @@ beforeEach(() => {
   state.claimed = true;
   state.delivered = [];
   state.outcomes = [];
+  state.failedToday = null;
+  state.emailOnly = [];
+  state.deliveryThrows = false;
 });
 
 describe('runDispatch', () => {
@@ -71,6 +84,26 @@ describe('runDispatch', () => {
     const r = await runDispatch('u1', NOW);
     expect(r).toEqual({ kind: 'sent', report: { email: 'skipped', detail: 'disabled' } });
     expect(state.delivered[0].channels).toEqual({ email: false, emailSkipped: 'disabled' });
+  });
+  it('sends a failed email once more, without a second in-app record (#748)', async () => {
+    state.failedToday = { title: 'Morning brief', body: 'Saved body.', dispatch: { day: '2026-11-12', title: 'Morning brief', pulse: 'p', attention: [], catalysts: [], quiet: [], analystCount: 1 } };
+    state.entries = [];
+    expect(await runDispatch('u1', NOW)).toEqual({ kind: 'sent', report: { email: 'sent', detail: null } });
+    expect(state.emailOnly).toEqual([{ to: 'me@example.com', title: 'Morning brief' }]);
+    expect(state.delivered).toHaveLength(0);
+    expect(state.outcomes).toEqual([['sent', null]]);
+    expect(await runDispatch('u1', NOW)).toEqual({ kind: 'nothing' });
+  });
+  it('does not retry to a user who has since switched email off (#748)', async () => {
+    state.failedToday = { title: 'Morning brief', body: 'Saved body.', dispatch: { day: '2026-11-12', title: 'Morning brief', pulse: 'p', attention: [], catalysts: [], quiet: [], analystCount: 1 } };
+    state.route = { kind: 'skip', reason: 'disabled' };
+    expect(await runDispatch('u1', NOW)).toEqual({ kind: 'sent', report: { email: 'skipped', detail: 'disabled' } });
+    expect(state.emailOnly).toHaveLength(0);
+  });
+  it('marks the day failed, so it is retried, when delivery throws (#748)', async () => {
+    state.deliveryThrows = true;
+    await expect(runDispatch('u1', NOW)).rejects.toThrow('db down');
+    expect(state.outcomes).toEqual([['failed', 'delivery failed']]);
   });
   it('reports a failed email without losing the brief', async () => {
     state.emailStatus = 'error';

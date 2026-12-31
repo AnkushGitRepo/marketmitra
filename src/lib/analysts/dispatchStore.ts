@@ -21,6 +21,8 @@ interface DispatchDoc extends Omit<StoredDispatch, 'createdAt'> {
   _id: ObjectId;
   userId: string;
   createdAt: Date;
+  /** Set when the one retry of a failed email was taken. */
+  retriedAt?: Date | null;
 }
 
 const col = async () => (await getDb()).collection<DispatchDoc>('analystDispatches');
@@ -53,4 +55,10 @@ export async function latestDispatch(userId: string): Promise<StoredDispatch | n
 
 export async function setDispatchOutcome(userId: string, day: string, email: DispatchEmail, detail: string | null): Promise<void> {
   await (await col()).updateOne({ userId, day }, { $set: { email, emailDetail: detail } });
+}
+
+/** Claims the one retry of today's failed email, in one atomic update. Null when the email did not fail or was already retried. */
+export async function claimRetry(userId: string, day: string, now: Date): Promise<StoredDispatch | null> {
+  const d = await (await col()).findOneAndUpdate({ userId, day, email: 'failed', retriedAt: null }, { $set: { retriedAt: now } }, { returnDocument: 'after' });
+  return d ? toStored(d) : null;
 }

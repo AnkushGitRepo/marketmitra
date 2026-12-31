@@ -70,6 +70,16 @@ export async function deliverNotification(
   return { notification, results };
 }
 
+/**
+ * Email alone, for a second try of a send that failed: the in-app record and the chat channels already had their turn. Records the
+ * outcome like the fan-out does, and never throws for a failed send.
+ */
+export async function deliverEmail(userId: string, payload: NotificationPayload, to: string): Promise<ChannelResult> {
+  const result = await sendEmail(to, payload).catch((): ChannelResult => ({ channel: 'email', status: 'error', detail: 'delivery failed' }));
+  await bestEffort(() => recordEmailOutcome(userId, to, result));
+  return result;
+}
+
 /** Bookkeeping after a send: its failure must not make the caller send again. */
 async function bestEffort(run: () => Promise<unknown>): Promise<void> {
   try {
