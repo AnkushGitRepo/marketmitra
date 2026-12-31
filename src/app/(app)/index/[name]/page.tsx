@@ -43,7 +43,7 @@ export default async function IndexPage({ params }: { params: Promise<{ name: st
   // One 5-year fetch, sliced per range tab, instead of four Yahoo calls.
   const [quotes, news, fiveYear] = await Promise.all([
     getQuotes([name]),
-    getNews({ limit: 6 }),
+    getNews({ limit: 6, deferRefresh: true }),
     fetchIndexHistory(name, '5y'),
   ]);
   const priceSets = PRICE_PERIODS.map((p) => slicePricesByPeriod(fiveYear, p));

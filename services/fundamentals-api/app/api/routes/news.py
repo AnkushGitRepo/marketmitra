@@ -26,6 +26,8 @@ class NewsItemOut(BaseModel):
 class NewsPageOut(BaseModel):
     items: list[NewsItemOut]
     next_cursor: str | None
+    # A deferred read served stored items that are due a refresh: ask again without `defer_refresh` to run it.
+    refresh_due: bool = False
 
 
 @router.get("", response_model=NewsPageOut)
@@ -39,13 +41,20 @@ async def get_news(
         default=False,
         description="Also return regulator notices (RBI, TRAI, SEBI); the news page leaves them out",
     ),
+    defer_refresh: bool = Query(
+        default=False,
+        description="Answer from stored items without refreshing them first; `refresh_due` says one is needed",
+    ),
     session: AsyncSession = Depends(get_db),
 ) -> NewsPageOut:
     symbol_list = [s for s in (symbols or "").split(",") if s.strip()] or None
     page = await svc.get_news(
-        session, symbols=symbol_list, limit=limit, cursor=cursor, include_regulatory=include_regulatory
+        session, symbols=symbol_list, limit=limit, cursor=cursor,
+        include_regulatory=include_regulatory,
+        defer_refresh=defer_refresh,
     )
     return NewsPageOut(
         items=[NewsItemOut(**item) for item in page["items"]],
         next_cursor=page["next_cursor"],
+        refresh_due=page.get("refresh_due", False),
     )

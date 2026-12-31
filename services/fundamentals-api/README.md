@@ -102,6 +102,10 @@ published_at, sentiment, sentiment_score, symbols[] }], next_cursor }`,
 newest first, keyset-paginated. `GET /news?symbols=A,B,C` filters to items
 tagged with any of those symbols.
 
+`defer_refresh=true` answers from stored items without refreshing them first
+and returns `refresh_due: true` when a second read without the flag should run
+the refresh (#942). Companies with nothing stored are still fetched first.
+
 `refresh_all()` exists for an optional warm-up cron; reads don't need it.
 
 ## IPO tracker (`GET /ipos`)

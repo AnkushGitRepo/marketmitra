@@ -8,7 +8,7 @@ Headlines come from free RSS feeds: four Indian business-desk feeds for the mark
 
 A headline's tone is a word-list score (VADER) at ingestion. The operator may set an optional Gemini Decision 2 key, in which case each new headline is re-read once at ingestion and the tone it gets is recorded as `sentiment_source = gemini` (ADR 0105). A signed-in user can also re-read the tones of the headlines on screen with their own Gemini key. The tone is a read of the wording of a headline. It is not an analyst rating, not a price signal and not advice, and every surface says so.
 
-The feed is lazy. There is no scheduled ingestion in this repository. A read of `GET /news` in `services/fundamentals-api` refreshes the rows inline when the newest row is older than a TTL (a first page only, inside a time budget: section 5).
+The feed is lazy. There is no scheduled ingestion in this repository. A read of `GET /news` in `services/fundamentals-api` refreshes the rows inline when the newest row is older than a TTL (a first page only, inside a time budget: section 5). A page a person reads (News, stock, index, portfolio) does not wait for that: it gets the stored rows and the refresh runs in a follow-up request (section 5, "Stored first"). Every other reader waits.
 
 | Item | Value |
 | --- | --- |
@@ -164,11 +164,11 @@ sequenceDiagram
   participant DB as Postgres
   participant R as RSS and Google News
   U->>P: open /news
-  P->>N: getNews({ limit: 50 })
-  N->>F: GET /news?limit=50 (Next fetch cache 300 s)
-  F->>S: get_news(symbols=None)
+  P->>N: getNews({ limit: 50, deferRefresh: true })
+  N->>F: GET /news?limit=50&defer_refresh=true (not in Next's data cache, one per minute per query)
+  F->>S: get_news(symbols=None, defer_refresh=True)
   S->>DB: MAX(published_at) over all rows
-  alt first page, and newest row older than 30 min or no rows
+  alt nothing stored yet (a follow-up request runs the same steps after the response)
     S->>DB: ensure company master
     S->>R: fetch 4 broad and 3 regulator feeds together (6 s each, 2 MB cap)
     S->>DB: read all names
@@ -180,11 +180,15 @@ sequenceDiagram
   end
   S->>DB: select newest 51 rows, join tags, cursor on (published_at, id)
   DB-->>S: rows
-  S-->>F: { items, next_cursor }
+  S-->>F: { items, next_cursor, refresh_due }
   F-->>N: JSON
   N-->>P: page
   P->>P: hero = newest, trending top 5 over 24 h of the 50 loaded
   P-->>U: feed (client reveals 20 at a time)
+  opt refresh_due (rows older than 30 min)
+    N->>F: after the response, GET /news?limit=50 (not cached, nobody waits)
+    F->>R: the refresh above
+  end
 ```
 
 Ingestion and tone flow: how a headline becomes a stored row.
@@ -259,7 +263,27 @@ Each feed is parsed on its own. A failing feed is logged and skipped (`news.py`,
 
 **Stale-read rule.** `_is_stale` returns true when there is no row for the scope or when the newest row is older than the TTL: 30 minutes for the broad stream (`NEWS_BROAD_CACHE_TTL_MINUTES`) and 60 minutes per symbol (`NEWS_SYMBOL_CACHE_TTL_MINUTES`). Reads of a symbol with no stored stories are therefore always stale (section 12). Only a first page refreshes: a read with a cursor asks for older news (#942).
 
-**Refresh time budget (#942).** The refresh runs inside the read, and the app waits 15 s. Constants, not settings:
+**Stored first (#942).** Only the page renders of News, a stock, an index and the portfolio pass `deferRefresh`, which sends `defer_refresh=true` (a test keeps that list). Anything with stored rows is answered from them at once, and `refresh_due: true` makes `newsApi.ts` repeat the read without the flag through `after()` (60 s limit). It is a second request and not a background task in the service because Cloud Run gives CPU only while a request is being answered. `refresh_due` is never returned to browsers or agents.
+
+Everything else waits for the refresh as before, because it reasons from the headlines or hands them on: the AI market and news briefs, the chat's portfolio context, stock signals and the analyst agents, the MCP news tool, `GET /api/news` (which the News page's "My holdings" filter and "Load more" call) and the retrieval indexer. These keep the 300 s Next data cache.
+
+A deferred answer is **not** in Next's data cache: an expired entry there is served once more while it is refetched, so new headlines would take several visits to show. `newsApi.ts` holds the answer itself for 60 s per query and per app instance, and replaces it with what the follow-up returns. A failed read is not held. An admin clear of the `news` tag does not reach this hold, which lapses within a minute anyway.
+
+| Requests to the data service, per query and app instance, while pages are being opened | Before | Now (deferred pages) |
+| --- | --- | --- |
+| Reads | at most 1 per 300 s | at most 1 per 60 s |
+| Follow-up refresh | none | at most 1 per 60 s, only when the service says one is due |
+
+So the pages can ask up to about five times as often as before for reads that only look up stored rows. This counts against the service's limit of 120 requests a minute per IP (where the limiter is configured), and the app reaches it from few IPs. Each company's stock page and each distinct set of holdings is its own query. The limit is unchanged.
+
+| Case | What the reader sees |
+| --- | --- |
+| Fresh rows | The stored headlines. |
+| Stale rows | The stored headlines, each with its age. Once the refresh has finished, opening the page again shows the newer ones (up to about a minute later on another app instance). |
+| Stale rows and the follow-up fails or is lost | The same stored headlines. A failure, including 429 or 5xx, is logged as `[news] follow-up refresh failed`, without the query. |
+| Nothing stored (first read of a company, or an empty table) | Waits for the refresh as before, inside the budget below; if that exceeds the app's 15 s, "Could not load" or the empty state. |
+
+**Refresh time budget (#942).** When a refresh runs inside a read that someone waits on, the app gives it 15 s. Constants, not settings:
 
 | Limit | Value | Where |
 | --- | --- | --- |
@@ -458,6 +482,8 @@ next `index-corpus` run is much faster (check its logs for `changed` close to 0 
 news filters read Positive tone and Negative tone.
 
 **Update, 2026-12-30 (#942):** reads that refreshed took up to 40 s against the app's 15 s. Cloud Run logs showed, on a warm instance, about 5.5 s between the last market feed and the next call (name tagging ran about 2,300 regexes per headline on the event loop, plus the parse, one query and the cost switch), about 4 to 5 s of regulator feeds fetched in turn, one company fetched and stored at a time, and a full refresh on "Load more" reads. All four were changed (sections 5 and 12). Checked with the offline tests, the real-SQL store tests and one timed local run against real feeds; **not** checked on Cloud Run. Container start-up (3 to 20 s in the same logs) is unchanged.
+
+**Update, 2026-12-31 (#942):** the News, stock, index and portfolio pages now get stored rows first and the refresh follows (section 5). Checked with offline tests only; **not** run against Cloud Run. Needs a data service deploy; an app deployed ahead of it behaves as before.
 
 ### Later fixes (from the PR log, checked in code on 2026-12-25)
 

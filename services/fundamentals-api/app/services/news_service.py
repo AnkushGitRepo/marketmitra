@@ -33,7 +33,7 @@ TRACKED_SYMBOLS: tuple[str, ...] = (
 
 _MAX_SYMBOLS_PER_READ = 25
 
-# A read refreshes inline and the app gives it 15 s (#942). Google News answers 429 to bursts, so only a few at once.
+# A read that refreshes inline is one the app gives 15 s (#942). Google News answers 429 to bursts, so only a few at once.
 SYMBOL_FETCH_CONCURRENCY = 4
 SYMBOL_FETCH_BUDGET_SECONDS = 7.0
 # No further symbol is stored after this long; it is picked up by the next read.
@@ -73,13 +73,19 @@ async def _newest_published(session: AsyncSession, symbol: str | None) -> dateti
 _attempts: dict[str, datetime] = {}
 
 
-def _should_refresh(key: str, newest: datetime | None, ttl_minutes: int, now: datetime | None = None) -> bool:
-    """True when `key` is stale and has not been tried within the TTL; records the attempt."""
+def _refresh_is_due(key: str, newest: datetime | None, ttl_minutes: int, now: datetime | None = None) -> bool:
+    """True when `key` is stale and has not been tried within the TTL."""
     now = now or datetime.now(UTC)
     if not _is_stale(newest, ttl_minutes, now):
         return False
     last = _attempts.get(key)
-    if last is not None and now - last < timedelta(minutes=ttl_minutes):
+    return last is None or now - last >= timedelta(minutes=ttl_minutes)
+
+
+def _should_refresh(key: str, newest: datetime | None, ttl_minutes: int, now: datetime | None = None) -> bool:
+    """`_refresh_is_due`, recording the attempt."""
+    now = now or datetime.now(UTC)
+    if not _refresh_is_due(key, newest, ttl_minutes, now):
         return False
     _attempts[key] = now
     return True
@@ -277,10 +283,14 @@ async def get_news(
     limit: int = 20,
     cursor: str | None = None,
     include_regulatory: bool = False,
+    defer_refresh: bool = False,
 ) -> dict:
     """Newest-first news, optionally filtered to `symbols`. A first page refreshes
     stale data first (lazy TTL); a later page holds older news, so it does not.
-    Returns {items: [...], next_cursor: str | None}.
+    With `defer_refresh`, whatever already has stored items is answered from them and `refresh_due` asks the caller
+    for a second, ordinary read that nobody waits on (#942). It is a second request, not a background task: Cloud Run
+    gives this service CPU only while it is answering one. What has nothing stored is still fetched first.
+    Returns {items: [...], next_cursor: str | None, refresh_due: bool}.
     Regulator notices (RBI, TRAI, SEBI; #365) are left out unless `include_regulatory`: they are retrieval
     material for the research report, not headlines for the news page."""
     limit = max(1, min(limit, 50))
@@ -288,20 +298,24 @@ async def get_news(
     wanted = [s.strip().upper() for s in symbols if s.strip()][:_MAX_SYMBOLS_PER_READ] if symbols else None
     decoded = _decode_cursor(cursor)
 
+    refresh_due = False
     if not decoded and symbols:
-        stale = [
-            sym
-            for sym in wanted
-            if _should_refresh(
-                f"sym:{sym}", await _newest_published(session, sym), _settings.news_symbol_cache_ttl_minutes
-            )
-        ]
+        ttl = _settings.news_symbol_cache_ttl_minutes
+        stale = []
+        for sym in wanted:
+            newest = await _newest_published(session, sym)
+            if defer_refresh and newest is not None:
+                refresh_due = _refresh_is_due(f"sym:{sym}", newest, ttl) or refresh_due
+            elif _should_refresh(f"sym:{sym}", newest, ttl):
+                stale.append(sym)
         if stale:
             await _refresh_symbols(session, stale)
     elif not decoded:
-        if _should_refresh(
-            "broad", await _newest_published(session, None), _settings.news_broad_cache_ttl_minutes
-        ):
+        ttl = _settings.news_broad_cache_ttl_minutes
+        newest = await _newest_published(session, None)
+        if defer_refresh and newest is not None:
+            refresh_due = _refresh_is_due("broad", newest, ttl)
+        elif _should_refresh("broad", newest, ttl):
             await _refresh_broad(session)
 
     stmt = select(NewsItemORM)
@@ -340,7 +354,7 @@ async def get_news(
     next_cursor = (
         _encode_cursor(rows[-1].published_at, rows[-1].id) if has_more and rows else None
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {"items": items, "next_cursor": next_cursor, "refresh_due": refresh_due}
 
 
 async def _symbols_for(session: AsyncSession, item_ids: list[int]) -> dict[int, list[str]]:

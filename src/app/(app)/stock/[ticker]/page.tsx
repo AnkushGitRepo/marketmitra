@@ -73,7 +73,7 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       getShareholding(symbol),
       getPeers(symbol),
       getDocuments(symbol),
-      getNews({ symbols: [symbol], limit: 6 }),
+      getNews({ symbols: [symbol], limit: 6, deferRefresh: true }),
       getFinancials(symbol, 'profit_and_loss'),
       getFinancials(symbol, 'balance_sheet'),
       getFinancials(symbol, 'cash_flow'),
