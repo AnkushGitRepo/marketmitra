@@ -54,6 +54,12 @@ const col = (name: string) => ({
     return { deletedCount: i >= 0 ? 1 : 0 };
   }),
   deleteMany: vi.fn(async () => undefined),
+  aggregate: vi.fn((stages: Array<{ $match?: Record<string, unknown> }>) => ({
+    toArray: async () => {
+      const rows = (tables[name] ?? []).filter((d) => match(d, stages[0].$match ?? {})).sort((a, b) => (b.ts as Date).getTime() - (a.ts as Date).getTime());
+      return [...new Set(rows.map((r) => r.symbol))].map((s) => ({ _id: s, doc: rows.find((r) => r.symbol === s) }));
+    },
+  })),
   find: vi.fn((f: Record<string, unknown>) => {
     let rows = (tables[name] ?? []).filter((d) => match(d, f));
     const chain = {
@@ -200,6 +206,10 @@ describe('journal', () => {
     const list = await store.listJournal('u1', 'acc');
     expect(list.map((e) => e.title)).toEqual(['t2', 't1', 't0']);
     expect((await store.latestEntries('u1', ['ACC']))['ACC'].title).toBe('t2');
+    await store.appendJournal({ userId: 'u2', symbol: 'ACC', ts: new Date(NOW.getTime() + 9000).toISOString(), kind: 'price', title: 'other user', body: null, impact: null, alert: 'low' });
+    expect(Object.keys(await store.latestEntries('u1', ['ACC', 'NONE']))).toEqual(['ACC']);
+    expect((await store.latestEntries('u1', ['ACC'])).ACC.title).toBe('t2');
+    expect(await store.latestEntries('u1', [])).toEqual({});
   });
 });
 

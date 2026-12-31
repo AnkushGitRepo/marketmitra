@@ -294,14 +294,13 @@ export async function listJournal(userId: string, symbol: string, limit = MAX_JO
   return docs.map(toEntry);
 }
 
-/** The newest journal entry for each of the user's analysts, for the roster. */
+/** The newest journal entry for each of the user's analysts, for the roster. One query, served by `user_symbol_ts`. */
 export async function latestEntries(userId: string, symbols: readonly string[]): Promise<Record<string, JournalEntry>> {
-  const out: Record<string, JournalEntry> = {};
-  for (const s of symbols) {
-    const [first] = await listJournal(userId, s, 1);
-    if (first) out[s] = first;
-  }
-  return out;
+  if (symbols.length === 0) return {};
+  const rows = await (await journal())
+    .aggregate<{ _id: string; doc: JournalDoc }>([{ $match: { userId, symbol: { $in: symbols.map((s) => s.toUpperCase()) } } }, { $sort: { symbol: 1, ts: -1 } }, { $group: { _id: '$symbol', doc: { $first: '$$ROOT' } } }])
+    .toArray();
+  return Object.fromEntries(rows.map((r) => [r._id, toEntry(r.doc)]));
 }
 
 /** How many events each analyst has logged (the initiation entry is not an event), for the roster. */
