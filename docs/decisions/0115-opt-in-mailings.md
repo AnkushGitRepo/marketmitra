@@ -14,7 +14,8 @@ opt-in, a schedule and one-click unsubscribe. ADR 0114 linked every template to 
 - **Unsubscribe:** every one of these emails carries a signed link (`/unsubscribe?t=…`, HMAC-SHA256 over user and category, domain-
   separated, no expiry) and the `List-Unsubscribe` / `List-Unsubscribe-Post` headers (RFC 8058, `POST /api/email/unsubscribe?t=…`). The
   page confirms with a form POST, so a mail scanner that only fetches the link cannot unsubscribe anyone. The key is
-  `EMAIL_UNSUBSCRIBE_SECRET`, or `CRON_SECRET` when unset; with neither, nothing is sent.
+  `EMAIL_UNSUBSCRIBE_SECRET`, or `CRON_SECRET` when unset; with neither, nothing is sent. A link signed with either key is accepted,
+  so setting the dedicated key later does not break emails already sent (#661).
 - **Sent once:** a ledger (`mailingLog`, unique on user, category, key) is claimed before sending and given back if the send fails. The
   key is the day (digest), the week (summary), the version (what's new) or the admin's campaign slug (promo), so any run can repeat safely.
   The runner (`runMailing`) takes every I/O step as a parameter and is tested without a database. `mailingLog` is in the account-erasure list.

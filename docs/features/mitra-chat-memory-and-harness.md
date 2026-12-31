@@ -572,8 +572,8 @@ Settings export includes memories, learned habits, skills, feedback, turn ledger
 
 | Name | Where read | Effect |
 | --- | --- | --- |
-| `CRON_SECRET` | `send-mitra-summary/route.ts:17`, `job.ts:40`, `.github/workflows/send-mitra-summary.yml:31` | Authenticates the summary cron. Also used as the unsubscribe secret if the next name is unset. |
-| `EMAIL_UNSUBSCRIBE_SECRET` | `job.ts:40` | Signs unsubscribe links. Required; without it the job throws `MailingNotConfigured` and the route returns 503. |
+| `CRON_SECRET` | `send-mitra-summary/route.ts:17`, `job.ts:40`, `.github/workflows/send-mitra-summary.yml:31` | Authenticates the summary cron. Signs unsubscribe links if the next name is unset, and links signed with it are still accepted after that name is set. |
+| `EMAIL_UNSUBSCRIBE_SECRET` | `job.ts:40` | Signs unsubscribe links; `CRON_SECRET` is used while it is unset. With neither, the job throws `MailingNotConfigured` and the route returns 503. |
 | `NEXT_PUBLIC_APP_URL` | `job.ts:41` | Base URL for links in the summary email. |
 | `EMAIL_CONTACT_LINE` | `job.ts:42` | Optional line in the email footer. |
 | `ALERT_EMAIL_TO` | `job.ts:34` | Self-host only. The one recipient address for the local user. |

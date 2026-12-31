@@ -2616,7 +2616,7 @@
             "description": "Bad / missing bearer."
           },
           "503": {
-            "description": "CRON_SECRET not set (production)."
+            "description": "CRON_SECRET not set (hosted, Vercel or a production build)."
           }
         }
       },
@@ -2626,7 +2626,7 @@
           "System"
         ],
         "summary": "Run one alert-evaluation cycle",
-        "description": "Machine-to-machine. Bearer CRON_SECRET (dev-open, prod-503 when unset). No-ops outside NSE session hours unless ?force=1. Vercel Cron / GitHub Actions issue GET; both are accepted.",
+        "description": "Machine-to-machine. Bearer CRON_SECRET; 503 when unset, except a self-host install in development, which may run it without one. No-ops outside NSE session hours unless ?force=1. Vercel Cron / GitHub Actions issue GET; both are accepted.",
         "security": [
           {
             "cronBearer": []
@@ -2654,7 +2654,7 @@
             "description": "Bad / missing bearer."
           },
           "503": {
-            "description": "CRON_SECRET not set (production)."
+            "description": "CRON_SECRET not set (hosted, Vercel or a production build)."
           }
         }
       }
