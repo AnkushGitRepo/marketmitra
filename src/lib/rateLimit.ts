@@ -25,7 +25,7 @@ const REST_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_RE
 /** True when a limiter store is configured. When false, everything passes. */
 export const rateLimitEnabled = Boolean(REST_URL && REST_TOKEN);
 
-export type RateLimitTier = 'default' | 'ai' | 'mcp' | 'testEmail' | 'export' | 'clientError';
+export type RateLimitTier = 'default' | 'ai' | 'mcp' | 'testEmail' | 'export' | 'clientError' | 'accountEmail';
 
 interface TierConfig {
   /** requests per window for a signed-in caller */
@@ -47,6 +47,8 @@ const TIERS: Record<RateLimitTier, TierConfig> = {
   export: { authed: 5, anon: 1, window: '60 m' },
   // Error reports from the browser (#1026): a broken page sends one or two, and each can add a row to the System log.
   clientError: { authed: 5, anon: 2, window: '60 m' },
+  // Account emails (#738): scheduling and cancelling in a loop must not use up the day's email allowance for everyone.
+  accountEmail: { authed: 6, anon: 1, window: '60 m' },
 };
 
 export interface RateLimitResult {

@@ -10,7 +10,7 @@ export const COPY = {
     label: 'Delete my account in 30 days',
     button: 'Delete in 30 days',
     title: 'Delete your account in 30 days?',
-    hint: 'Pauses your account now and permanently erases it after 30 days. Sign in and press Reactivate at any time before then to cancel.',
+    hint: 'Pauses your account now and permanently erases it after 30 days. Sign in and press Reactivate at any time before then to cancel. We email you when you schedule it and again about 7 days before.',
     body: 'Your account is paused now. After 30 days your data and your sign-in are permanently erased, unless you sign in and cancel first.',
   },
   now: {

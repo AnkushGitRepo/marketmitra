@@ -16,6 +16,8 @@ interface LifecycleDoc {
   forced?: boolean;
   attempts?: number;
   nextAttemptAt?: Date;
+  /** Set when the reminder email was sent; a cancelled and rescheduled deletion starts a new record without it. */
+  reminderSentAt?: Date;
 }
 
 const toState = (doc: LifecycleDoc): AccountLifecycle => ({
@@ -82,6 +84,24 @@ export const mongoLifecycleStore: LifecycleStore = {
       { $set: { forced: true } }
     );
     return res.matchedCount > 0;
+  },
+  async listReminderDue(now, until, limit) {
+    const docs = await (await collection())
+      .find({ status: 'pending_deletion', deleteAfter: { $gt: now, $lte: until }, forced: { $ne: true }, reminderSentAt: { $exists: false } })
+      .sort({ deleteAfter: 1 })
+      .limit(limit)
+      .toArray();
+    return docs.map(toState);
+  },
+  async claimReminder(userId, deleteAfter) {
+    const res = await (await collection()).updateOne(
+      { _id: userId, status: 'pending_deletion', deleteAfter, forced: { $ne: true }, reminderSentAt: { $exists: false } },
+      { $set: { reminderSentAt: new Date() } }
+    );
+    return res.matchedCount > 0;
+  },
+  async releaseReminder(userId) {
+    await (await collection()).updateOne({ _id: userId }, { $unset: { reminderSentAt: '' } });
   },
   async listPurgeDue(now, limit) {
     // A record that has never failed has no `nextAttemptAt`, and MongoDB sorts a missing field first.

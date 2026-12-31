@@ -112,6 +112,7 @@ describe.skipIf(!URI)('account lifecycle against a real MongoDB', () => {
       now: () => now,
       erase: (id: string) => m.erasure.eraseUserData(db, id),
       deleteSignIn: async (id: string) => void signIns.push(id),
+      mail: { recipient: async () => null, send: async () => false },
       log: async () => undefined,
     };
 
@@ -142,6 +143,7 @@ describe.skipIf(!URI)('account lifecycle against a real MongoDB', () => {
       deleteSignIn: async () => {
         if (failSignIn) throw new Error('clerk down');
       },
+      mail: { recipient: async () => null, send: async () => false },
       log: async () => undefined,
     };
 
@@ -165,6 +167,7 @@ describe.skipIf(!URI)('account lifecycle against a real MongoDB', () => {
       now: () => now,
       erase: (id: string) => m.erasure.eraseUserData(db, id),
       deleteSignIn: async () => undefined,
+      mail: { recipient: async () => null, send: async () => false },
       log: async () => undefined,
     };
 

@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { purgeDueAccounts, realAccountDeps } = vi.hoisted(() => ({ purgeDueAccounts: vi.fn(), realAccountDeps: vi.fn() }));
+const { purgeDueAccounts, realAccountDeps, sendDeletionReminders, log } = vi.hoisted(() => ({
+  purgeDueAccounts: vi.fn(),
+  realAccountDeps: vi.fn(),
+  sendDeletionReminders: vi.fn(),
+  log: vi.fn(),
+}));
+vi.mock('@/lib/account/reminders', () => ({ sendDeletionReminders }));
 vi.mock('@/lib/account/service', () => ({ purgeDueAccounts }));
 vi.mock('@/lib/account/deps', () => ({ realAccountDeps }));
 
@@ -12,7 +18,8 @@ const req = (headers: Record<string, string> = {}) => new Request('http://localh
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('CRON_SECRET', SECRET);
-  realAccountDeps.mockReturnValue({ hosted: true });
+  realAccountDeps.mockReturnValue({ hosted: true, now: () => new Date(0), log });
+  sendDeletionReminders.mockResolvedValue(1);
   purgeDueAccounts.mockResolvedValue({ due: 2, purged: 2, failed: 0 });
 });
 
@@ -32,8 +39,16 @@ describe('POST /api/cron/account-purge', () => {
   it('runs the purge with the bearer and returns counts only', async () => {
     const res = await POST(req({ authorization: `Bearer ${SECRET}` }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true, data: { due: 2, purged: 2, failed: 0 } });
-    expect(purgeDueAccounts).toHaveBeenCalledWith({ hosted: true }, expect.any(Number));
+    expect(await res.json()).toEqual({ success: true, data: { due: 2, purged: 2, failed: 0, reminded: 1 } });
+    expect(purgeDueAccounts).toHaveBeenCalledWith(expect.objectContaining({ hosted: true }), expect.any(Number));
+  });
+
+  it('still reports the purge when the reminders fail', async () => {
+    sendDeletionReminders.mockRejectedValue(new Error('down'));
+    const res = await POST(req({ authorization: `Bearer ${SECRET}` }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ data: { purged: 2, reminded: 0 } });
+    expect(log).toHaveBeenCalled();
   });
 
   it('does not accept GET as a way around the bearer check', async () => {

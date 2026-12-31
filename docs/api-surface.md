@@ -585,7 +585,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Errors:** `400` invalid body, wrong or missing confirmation, or an action not offered when self-hosted; `401` not signed in; `409` the change does not apply; `500` the deletion could not be completed (a retry is queued automatically).
 
 ### `POST /api/cron/account-purge`
-- **Purpose:** Erase accounts whose 30-day deletion grace period has passed. Called daily by `.github/workflows/account-purge.yml`; returns counts `{ due, purged, failed }`.
+- **Purpose:** Erase accounts whose 30-day deletion grace period has passed. Called daily by `.github/workflows/account-purge.yml`; emails the owner of each completed erasure and sends one reminder to accounts due within 7 days (ADR 0128); returns counts `{ due, purged, failed, reminded }`.
 - **Auth:** bearer `CRON_SECRET` (`503` if unset, `401` on a bad bearer). GET and POST both accepted.
 
 ### `POST /api/cron/refresh-price-history`

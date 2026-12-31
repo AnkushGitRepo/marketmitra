@@ -38,12 +38,16 @@ function setup(hosted = true) {
       recordPurgeFailure: async () => undefined,
       listPurgeDue: async () => [],
       claimForPurge: async () => false,
+      listReminderDue: async () => [],
+      claimReminder: async () => false,
+      releaseReminder: async () => undefined,
     },
     erase: async (id) => {
       erased.push(`data:${id}`);
       return { collections: {}, total: 5 };
     },
     deleteSignIn: async (id) => void erased.push(`signin:${id}`),
+    mail: { recipient: async () => null, send: async () => false },
     log: async () => undefined,
   };
   realAccountDeps.mockReturnValue(deps);

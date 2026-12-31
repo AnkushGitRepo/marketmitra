@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ErasureIncompleteError } from './erasure';
 import type { AccountLifecycle } from './lifecycle';
+import type { AccountNotice } from './notices';
+import { sendDeletionReminders } from './reminders';
 import { applyAccountAction, getAccountStatus, purgeDueAccounts, type AccountDeps, type LifecycleStore } from './service';
 
 const NOW = new Date('2026-12-12T10:00:00.000Z');
@@ -8,6 +10,7 @@ const DAY = 86_400_000;
 
 function memoryStore(initial: AccountLifecycle[] = []): LifecycleStore & { records: Map<string, AccountLifecycle> } {
   const records = new Map(initial.map((r) => [r.userId, r]));
+  const reminded = new Set<string>();
   return {
     records,
     get: async (id) => records.get(id) ?? null,
@@ -29,6 +32,17 @@ function memoryStore(initial: AccountLifecycle[] = []): LifecycleStore & { recor
       const r = records.get(id);
       if (r) records.set(id, { ...r, ...failure });
     },
+    listReminderDue: async (now, until, limit) =>
+      [...records.values()]
+        .filter((r) => r.status === 'pending_deletion' && !r.forced && !reminded.has(r.userId))
+        .filter((r) => r.deleteAfter!.getTime() > now.getTime() && r.deleteAfter!.getTime() <= until.getTime())
+        .slice(0, limit),
+    claimReminder: async (id) => {
+      if (reminded.has(id) || !records.has(id)) return false;
+      reminded.add(id);
+      return true;
+    },
+    releaseReminder: async (id) => void reminded.delete(id),
     claimForPurge: async (id, now) => {
       const r = records.get(id);
       if (!r || r.status !== 'pending_deletion' || r.deleteAfter!.getTime() > now.getTime()) return false;
@@ -44,7 +58,8 @@ function memoryStore(initial: AccountLifecycle[] = []): LifecycleStore & { recor
   };
 }
 
-function setup(opts: { hosted?: boolean; records?: AccountLifecycle[]; eraseFails?: boolean; signInFails?: boolean } = {}) {
+function setup(opts: { hosted?: boolean; records?: AccountLifecycle[]; eraseFails?: boolean; signInFails?: boolean; noAddress?: boolean; mailFails?: boolean } = {}) {
+  const mails: Array<{ to: string; notice: AccountNotice }> = [];
   const order: string[] = [];
   const store = memoryStore(opts.records);
   const deps: AccountDeps = {
@@ -61,8 +76,20 @@ function setup(opts: { hosted?: boolean; records?: AccountLifecycle[]; eraseFail
       if (opts.signInFails) throw new Error('clerk down');
     }),
     log: vi.fn(async () => undefined),
+    mail: {
+      recipient: vi.fn(async (userId: string) => {
+        order.push(`address:${userId}`);
+        return opts.noAddress ? null : { email: `${userId}@example.com`, name: null };
+      }),
+      send: vi.fn(async (_userId: string, to: { email: string }, notice: AccountNotice) => {
+        order.push(`mail:${notice.kind}`);
+        if (opts.mailFails) throw new Error('mail down');
+        mails.push({ to: to.email, notice });
+        return true;
+      }),
+    },
   };
-  return { deps, store, order };
+  return { deps, store, order, mails };
 }
 
 const pending = (userId: string, deleteAfter: Date): AccountLifecycle => ({ userId, status: 'pending_deletion', requestedAt: new Date(NOW.getTime() - 31 * DAY), deleteAfter });
@@ -109,7 +136,7 @@ describe('applyAccountAction: delete now', () => {
     const { deps, store, order } = setup({ records: [{ userId: 'u1', status: 'deactivated', requestedAt: NOW, deleteAfter: null }] });
     const r = await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
     expect(r).toEqual({ ok: true, status: 'deleted', erased: 3 });
-    expect(order).toEqual(['erase:u1', 'signin:u1']);
+    expect(order).toEqual(['address:u1', 'erase:u1', 'signin:u1', 'mail:deleted']);
     // A session token can outlive the sign-in for about a minute; the marker keeps the app closed to it and is swept later.
     expect(store.records.get('u1')).toMatchObject({ status: 'pending_deletion', forced: true, deleteAfter: new Date(NOW.getTime() + 60 * 60 * 1000) });
     expect(deps.log).toHaveBeenCalledTimes(1);
@@ -163,7 +190,7 @@ describe('applyAccountAction: delete now', () => {
   it('erases only the signed-in user, whatever else is in the store', async () => {
     const { deps, order } = setup({ records: [pending('someone-else', NOW)] });
     await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
-    expect(order).toEqual(['erase:u1', 'signin:u1']);
+    expect(order).toEqual(['address:u1', 'erase:u1', 'signin:u1', 'mail:deleted']);
   });
 });
 
@@ -183,7 +210,7 @@ describe('purgeDueAccounts', () => {
     const { deps, store, order } = setup({ records: [pending('due', new Date(NOW.getTime() - 1000)), pending('later', new Date(NOW.getTime() + 5 * DAY)), { userId: 'paused', status: 'deactivated', requestedAt: NOW, deleteAfter: null }] });
     const summary = await purgeDueAccounts(deps, 50);
     expect(summary).toEqual({ due: 1, purged: 1, failed: 0 });
-    expect(order).toEqual(['erase:due', 'signin:due']);
+    expect(order).toEqual(['address:due', 'erase:due', 'signin:due', 'mail:deleted']);
     // The erased account leaves the one-hour "being deleted" marker; the others are untouched.
     expect([...store.records.keys()].sort()).toEqual(['due', 'later', 'paused']);
     expect(store.records.get('due')?.forced).toBe(true);
@@ -315,5 +342,82 @@ describe('purge of accounts that keep failing', () => {
     });
     await purgeDueAccounts({ ...deps, now: () => new Date(clock) }, 5);
     expect(deps.erase).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('account emails (#738)', () => {
+  const soon = new Date(NOW.getTime() + 5 * DAY);
+  const later = new Date(NOW.getTime() + 20 * DAY);
+
+  it('emails the date when a deletion is scheduled, and again when it is cancelled', async () => {
+    const { deps, mails } = setup();
+    await applyAccountAction(deps, 'u1', { action: 'schedule_deletion', confirm: 'DELETE' });
+    await applyAccountAction(deps, 'u1', { action: 'reactivate' });
+    expect(mails).toEqual([
+      { to: 'u1@example.com', notice: { kind: 'deletion_scheduled', deleteAfter: new Date(NOW.getTime() + 30 * DAY) } },
+      { to: 'u1@example.com', notice: { kind: 'deletion_cancelled' } },
+    ]);
+  });
+
+  it('says nothing for a deactivation or for reactivating one', async () => {
+    const { deps, mails } = setup();
+    await applyAccountAction(deps, 'u1', { action: 'deactivate' });
+    await applyAccountAction(deps, 'u1', { action: 'reactivate' });
+    expect(mails).toEqual([]);
+  });
+
+  it('reads the address before the sign-in is deleted and confirms only after it', async () => {
+    const { deps, order, mails } = setup();
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(order).toEqual(['address:u1', 'erase:u1', 'signin:u1', 'mail:deleted']);
+    expect(mails).toEqual([{ to: 'u1@example.com', notice: { kind: 'deleted' } }]);
+  });
+
+  it('does not confirm a deletion that did not finish', async () => {
+    const { deps, mails } = setup({ signInFails: true });
+    await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' });
+    expect(mails).toEqual([]);
+  });
+
+  it('confirms a deletion completed by the purge job', async () => {
+    const { deps, mails } = setup({ records: [pending('u1', new Date(NOW.getTime() - DAY))] });
+    await purgeDueAccounts(deps, 10);
+    expect(mails).toEqual([{ to: 'u1@example.com', notice: { kind: 'deleted' } }]);
+  });
+
+  it.each([
+    ['there is no verified address', { noAddress: true }],
+    ['the mail provider throws', { mailFails: true }],
+  ])('still completes the action when %s', async (_name, opts) => {
+    const { deps, store } = setup(opts);
+    expect(await applyAccountAction(deps, 'u1', { action: 'schedule_deletion', confirm: 'DELETE' })).toMatchObject({ ok: true });
+    expect(store.records.has('u1')).toBe(true);
+    expect(await applyAccountAction(deps, 'u1', { action: 'delete_now', confirm: 'DELETE' })).toMatchObject({ ok: true, status: 'deleted' });
+  });
+
+  it('sends nothing on a self-hosted install', async () => {
+    const { deps, order } = setup({ hosted: false });
+    await applyAccountAction(deps, 'local', { action: 'delete_now', confirm: 'DELETE' });
+    expect(order).toEqual(['erase:local']);
+  });
+
+  it('reminds once, only within 7 days of the date', async () => {
+    const { deps, mails } = setup({ records: [pending('u1', soon), pending('u2', later), { ...pending('u3', soon), forced: true }] });
+    expect(await sendDeletionReminders(deps, 10, NOW)).toBe(1);
+    expect(await sendDeletionReminders(deps, 10, NOW)).toBe(0);
+    expect(mails).toEqual([{ to: 'u1@example.com', notice: { kind: 'deletion_reminder', deleteAfter: soon } }]);
+  });
+
+  it('tries a reminder again next run when it could not be sent', async () => {
+    const { deps } = setup({ records: [pending('u1', soon)], mailFails: true });
+    expect(await sendDeletionReminders(deps, 10, NOW)).toBe(0);
+    expect(await sendDeletionReminders(deps, 10, NOW)).toBe(0);
+    expect(deps.mail.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts no reminder once the run is out of time', async () => {
+    const { deps, mails } = setup({ records: [pending('u1', soon)] });
+    expect(await sendDeletionReminders(deps, 10, new Date(NOW.getTime() - 100_000))).toBe(0);
+    expect(mails).toEqual([]);
   });
 });

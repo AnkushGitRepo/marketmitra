@@ -31,6 +31,7 @@ Status of the parts covered here:
 | Pause for background jobs (alerts, analysts, agents, advisor journal, tokens) | Built. |
 | Pause for scheduled email digests and mailings | **Not built.** Paused users still receive them (section 12). |
 | Pause for API calls from a live browser session | **Not built** (by design, ADR 0097 consequences). Only personal access tokens are refused. |
+| Deletion emails (hosted): scheduled, cancelled, reminder, completed | Built (ADR 0128). |
 | Audit record of who deleted what and when | **Not built.** Only counts go to the operator event log (section 11). |
 | Data export of every user collection | Built. Secrets, the derived search index and bookkeeping are left out by design (section 13). |
 
@@ -47,7 +48,7 @@ Goals (as implemented):
 Non-goals (as implemented today):
 
 - No export or erase of backups held outside the app (ADR 0097).
-- No email confirmation of a deletion, and no notice that a deletion is scheduled.
+- No email for deactivating or for reactivating a deactivated account.
 - No restore after a completed erasure.
 - No per-user audit log (section 11).
 - No removal of shared rows: the shared insight cache (`userId: null`), the system event log and uptime history (ADR 0097 consequences).
@@ -262,6 +263,8 @@ stateDiagram-v2
   Active --> Erased : delete_now completes (self-host, record cleared)
 ```
 
+**Emails (ADR 0128, hosted only).** Scheduling and cancelling a deletion email the user from the request (`service.ts`). The daily job sends one reminder 7 days or fewer before the date (`reminders.ts`). After an erasure and sign-in removal complete, one confirmation goes to the address read beforehand. Wording is in `notices.ts`, delivery in `mailer.ts`. A failed send never changes the outcome of the action.
+
 ## 5. Domain rules
 
 Constants (`src/lib/account/lifecycle.ts`):
@@ -271,6 +274,8 @@ Constants (`src/lib/account/lifecycle.ts`):
 | `GRACE_PERIOD_DAYS` | 30 | Days between `schedule_deletion` and the purge being due (`:9`). |
 | `TOMBSTONE_MS` | 1 hour | How long the forced marker outlives a completed hosted deletion (`:14`). |
 | `CONFIRM_PHRASE` | `DELETE` | Imported from `src/lib/settings/confirm.ts:3`. Same word as the other Danger Zone actions. |
+| Reminder | 7 days or fewer before the date, once; up to 100 per run; none started after 90 seconds | `src/lib/account/reminders.ts` |
+| Account email limit | 6 per user per hour (`accountEmail`); the completion email is exempt | `src/lib/rateLimit.ts`, `mailer.ts` |
 | Purge batch | 25 accounts per run | `src/app/api/cron/account-purge/route.ts:13`. |
 | Purge retry | First retry after one hour, doubling per failure, at most one day (`retryDelayMs`). Never-tried accounts run first (#771) | `src/lib/account/lifecycle.ts`, `lifecycleStore.ts` |
 | Purge time budget | No new erasure starts after 80 seconds of the 120-second route limit (`PURGE_BUDGET_MS`) | `src/lib/account/service.ts` |
@@ -345,6 +350,7 @@ sequenceDiagram
 | `requestedAt` | Date | Set on every write, including forced retries and tombstones. |
 | `deleteAfter` | Date or null | Null for a deactivation. Set for a pending deletion and a tombstone. |
 | `forced` | boolean | Written as `true` or `false`. Read back as `forced: true` only when true. |
+| `reminderSentAt` | Date, optional | Set when the reminder is claimed; removed if the send fails. |
 
 Queries in code: lookup by `_id` (`get`, `isUserPaused`), `find({ status: 'pending_deletion', deleteAfter: { $lte: now }, nextAttemptAt not set or at or before now })`, sorted by `nextAttemptAt` then `deleteAfter`, with a limit (`listPurgeDue`, `lifecycleStore.ts`; changed in #771), and a projection of every `_id` for the paused-user list (`listPausedUserIds`, `:58-61`). **Indexes are not declared in these files. Whether a `status` and `deleteAfter` index exists was not verified.**
 
@@ -353,6 +359,7 @@ Queries in code: lookup by `_id` (`get`, `isUserPaused`), `find({ status: 'pendi
 ## 8. External dependencies and channels
 
 - **Clerk** (hosted only). `deleteClerkUser` loads `@clerk/nextjs/server` and calls `users.deleteUser`. A 404 counts as done (`deps.ts:10-20`). The Clerk secret key is read by the Clerk SDK; its variable name is not in the files read for this page.
+- **Resend**, through `sendHtmlEmail`: the account emails, subject to the email kill switch and daily cap. The address comes from Clerk (`lookupClerkRecipient`).
 - **MongoDB** (`getDb`). Every erasure, record write and pause query. Names: `MONGODB_URI`, `MONGODB_DB`.
 - **System event log** (`logEvent`, source `account`). Best effort; a failure is swallowed so it cannot turn a finished deletion into an error (`deps.ts:30-36`).
 - **GitHub Actions** (`account-purge.yml`). Daily at 02:17 UTC, and by hand. It calls the purge endpoint over HTTPS with a bearer token and does not touch the repository (`permissions: {}`).
@@ -447,6 +454,7 @@ Not checked: `services/fundamentals-api` (Postgres, out of scope for this page).
 
 - [0097 account deactivation and deletion](../decisions/0097-account-deactivation-and-deletion.md): the decisions on this page.
 - [0121 deleting needs a recent sign-in](../decisions/0121-deleting-an-account-needs-a-recent-sign-in.md): Clerk reverification on both deletions.
+- [0128 account deletion emails](../decisions/0128-account-deletion-emails.md): which emails, and when.
 - [0010 deployment mode gate](../decisions/0010-deployment-mode-gate.md): self-host `local` user and `isHosted()`.
 - [0053 personal access tokens](../decisions/0053-personal-access-tokens.md): why a paused user's tokens stop resolving.
 - [0115 opt-in mailings](../decisions/0115-opt-in-mailings.md): the mailing audience (section 12).
@@ -493,3 +501,7 @@ Reviewed on 2026-12-25 under issue #737 by five read-only agents (code, security
 **Update, 2026-12-25 (#738):** the re-authentication part of row 7 is built ([ADR 0121](../decisions/0121-deleting-an-account-needs-a-recent-sign-in.md)); emails are not. Route tests cover the refusal; the Clerk modal has not been exercised against a real instance.
 
 **Update, 2026-12-27 (#740, design & a11y pass):** focused the `AccountGate` `<h1>` on mount (`tabIndex={-1}`), replaced `(0 days left)` when `daysLeft` is unknown with honest `"on or after <date>"` copy noting that backups expire on their own schedule, clarified which background features are paused, added a `"Download my data"` link to `/api/settings/export` while unlocked, added `100dvh` on `AccountGate`, switched buttons on `AccountGate` and `AccountPanel` to pill radius with `44px` coarse-pointer targets, and replaced hardcoded hex values with defined theme tokens.
+
+**Update, 2026-12-31 (#738):** the emails and the reminder of row 7 are built ([ADR 0128](../decisions/0128-account-deletion-emails.md)). Verified with lint, typecheck and Vitest using fake storage and mail. Not verified: a real Resend send, a real MongoDB, anything in production. Still open: the Clerk `user.deleted` webhook (needs a signing secret), an erasure receipt (needs a retention decision), self-host exposure and the GitHub-cron-only schedule.
+
+**Production check:** with a test account, schedule a deletion and confirm the email arrives, press Reactivate and confirm the second one.
