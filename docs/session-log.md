@@ -4,30 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-30 — Stale refresh values, lender figures and multi-year growth
-
-**What changed:** Merged `#961` (`#950`), `#962` (`#953`) and `#963` (`#955`). Filed `#959` and `#960`.
-**Verified:** tests first; a reviewer found no blocking problems; CI.
-**Not verified:** none of the three is deployed; no browser check of the growth figures.
-
-## 2026-12-30 — Fund overlap, watchlist errors, debt highlighting and period gaps
-
-**What changed:** Merged `#966` (`#954`), `#967` (`#915`), `#968` (`#905`) and `#969` (`#929`, `#930`). Filed `#964` and `#965`.
-**Verified:** tests first; a reviewer found that half-yearly SME filings would have silenced promoter alerts, fixed before merge; CI.
-**Not verified:** not deployed; no browser check; the half-yearly rule was not reviewed by the reviewer again or checked against real SME data.
-
-## 2026-12-30 — Deploy of c2b35d9 and data service 00022-f64
-
-**What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00022-f64`, rollback `00021-jkd`) and then the app (`c2b35d9`, v0.7.0).
-**Verified:** deploy smoke checks; price, ratio, balance sheet, shareholding and news requests on the data service; no errors on the new revision at check time.
-**Not verified:** signed-in pages; watchlist errors, growth figures and Advisor wording in a browser.
-
-## 2026-12-30 — Small fixes and the minimatch alert
-
-**What changed:** Merged `#974` (`#913`), `#977` (`#916`), `#978` (`#890`), `#979` (`#975`, Dependabot alert 13), `#980` (`#964`), `#981` (`#965`), `#982` (`#951`), `#983` (`#932`), `#984` (`#911`). Filed `#970`–`#973`, `#976`. Left `#945` unchanged with the reason on the issue.
-**Verified:** tests first; two reviewers; the new screener SQL run on a real local Postgres; CI; alert 13 reads `fixed`.
-**Not verified:** nothing deployed; no browser check; the data service image (`#932`) not built locally. Rows already stored with a wrong `annual` label (`#965`) are not rewritten.
-
 ## 2026-12-30 — Deploy of 767c04b and data service 00023-25w
 
 **What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00023-25w`, rollback `00022-f64`) and then the app (`767c04b`, v0.7.0).
@@ -81,3 +57,21 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1019`: `npm run checkpoint` keeps one comment per issue (steps, next action, decisions, failed attempts) and `resume N` adds the live git state. Rule in `AGENTS.md`, ADR 0124. Say "Resume issue N" to any agent.
 **Verified:** unit tests; tried on `#1019` itself; a reviewer found 7 problems (worst: a failed read could overwrite the shared checkpoint), fixed with tests; CI.
 **Not verified:** not yet resumed by a different provider's agent; the offline path only through its pure function; fixes not reviewed again.
+
+## 2026-12-31 — Symbol checks and checkpoint step marks
+
+**What changed:** Merged `#1022` (`#1021`, the checkpoint command takes the marks as well as the words) and `#1023` (`#1016`, one symbol check for alerts, watchlists, conviction board and guardrails).
+**Verified:** tests first; read-only review of `#1016` found nothing blocking; CI. `#987`'s warning was already merged in `#1005`.
+**Not verified:** not deployed; no live check against Yahoo or the data service; the guardrail lookup burst on large imports is noted on `#995`, unmeasured.
+
+## 2026-12-31 — Deploy of 8ece248
+
+**What changed:** On the maintainer's "deploy", deployed the app (`8ece248`, v0.7.0). The data service is unchanged (`00026-tcr`).
+**Verified:** the deploy smoke checks.
+**Not verified:** signed-in pages, watchlist and alert writes in production.
+
+## 2026-12-31 — Acted on the two workflow audits
+
+**What changed:** `#1024`: HANDOFF cut from 77 KB to 8 KB (old text archived, size test), `npm run state`, `needs-decision` label, migration guard for remote databases, stricter permission list, small-change and review rules. Outside the PR: merged local branches deleted, stale memory notes corrected, `#1025` and `#1026` filed. Findings about the global `~/.claude` setup were left out, as the maintainer asked.
+**Verified:** tests first for the guard, size cap and state command; a read-only review, its findings fixed; CI.
+**Not verified:** the review fixes were not reviewed again; the guard was not run against a real remote database; no other provider's agent has started from the new handoff.
