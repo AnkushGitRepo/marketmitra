@@ -6,6 +6,7 @@
 // user's configured notification channels, with the reason stated plainly.
 
 import { createAlert } from './store';
+import { isPriceableSymbol } from './symbolCheck';
 import { getAutoGuardrailsEnabled } from '@/lib/userSettings';
 import { getPreferences } from '@/lib/preferences/store';
 import { guardrailDefaultsFor } from '@/lib/onboarding/profiles';
@@ -37,7 +38,8 @@ export async function createGuardrailAlertsForHolding(
     if (!enabled) return [];
 
     const sym = symbol.trim().toUpperCase();
-    if (!sym) return [];
+    // A guardrail on a symbol nothing can price never fires, and announcing it would claim cover that is not there (#1016).
+    if (!sym || !(await isPriceableSymbol(sym))) return [];
 
     // The first-run risk profile (ADR 0075) sets the percentages; with none chosen the original defaults stand.
     const profile = (await getPreferences(userId)).onboarding.riskProfile;

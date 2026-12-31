@@ -12,6 +12,8 @@ const { createAlert, getAutoGuardrailsEnabled, logMitraAction, deliverNotificati
 
 const getPreferences = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({ onboarding: { riskProfile: null } })));
 vi.mock('@/lib/preferences/store', () => ({ getPreferences }));
+const isPriceableSymbol = vi.hoisted(() => vi.fn<(symbol: string) => Promise<boolean>>());
+vi.mock('./symbolCheck', () => ({ isPriceableSymbol }));
 vi.mock('./store', () => ({ createAlert }));
 vi.mock('@/lib/userSettings', () => ({ getAutoGuardrailsEnabled }));
 vi.mock('@/lib/mitra/activityLog', () => ({ logMitraAction }));
@@ -49,6 +51,7 @@ function fakeAlert(over: Partial<Alert>): Alert {
 beforeEach(() => {
   vi.clearAllMocks();
   getAutoGuardrailsEnabled.mockResolvedValue(true);
+  isPriceableSymbol.mockResolvedValue(true);
   createAlert.mockImplementation(async (...args: unknown[]) => {
     const input = args[1] as { type: Alert['type'] };
     return fakeAlert({ id: input.type === 'trailing_stop' ? 'ts1' : 'cd1', type: input.type });
@@ -56,6 +59,14 @@ beforeEach(() => {
 });
 
 describe('createGuardrailAlertsForHolding', () => {
+  it('creates and announces nothing for a symbol that can never be priced (#1016)', async () => {
+    isPriceableSymbol.mockResolvedValue(false);
+    expect(await createGuardrailAlertsForHolding('u1', 'nosuch')).toEqual([]);
+    expect(isPriceableSymbol).toHaveBeenCalledWith('NOSUCH');
+    expect(createAlert).not.toHaveBeenCalled();
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
   it('creates a trailing_stop + cumulative_drawdown pair, logs both, and notifies once', async () => {
     const created = await createGuardrailAlertsForHolding('u1', 'reliance');
 
