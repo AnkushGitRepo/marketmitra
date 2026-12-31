@@ -384,7 +384,7 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Rule | Value | Source |
 | --- | --- | --- |
 | Maximum file size | 10 MB; an empty file is refused | `extract/route.ts` (`MAX_FILE_BYTES`) |
-| Content check | The content must match the kind: a zip for XLSX and DOCX (unpacked size at most 30 MB and 2,000 entries, measured by unpacking), `%PDF-` for PDF, no NUL bytes in CSV (#678) | `fileChecks.ts` |
+| Content check | The content must match the kind: a zip for XLSX and DOCX (at most 2,000 directory records and 30 MB unpacked, measured by unpacking every entry the parsers' own zip reader lists; an entry with a wrong declared size is refused), `%PDF-` for PDF, no NUL bytes in CSV (#678) | `fileChecks.ts` |
 | Request length | A declared length over 10 MB (plus 64 KB for multipart) is refused before the body is read | `extract/route.ts` |
 | Sheet rows | More than 5,000 rows below the first is refused | `extractStructured.ts` |
 | PDF pages | More than 50 is refused | `extractUnstructured.ts` |

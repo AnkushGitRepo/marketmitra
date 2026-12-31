@@ -58,7 +58,7 @@ async function handlePOST(request: Request) {
   if (!kind) return unreadable('Unsupported file type. Use an image, CSV, XLSX, DOCX, or PDF.');
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const rejected = checkFileContent(kind, buffer);
+  const rejected = await checkFileContent(kind, buffer);
   if (rejected) return unreadable(rejected);
   let holdings: ExtractedHolding[] | null;
   let warnings: readonly string[] = [];

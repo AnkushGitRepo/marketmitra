@@ -2,6 +2,7 @@
 // type are only claims, and the 10 MB upload limit says nothing about what a zipped file (XLSX, DOCX) unpacks to.
 
 import { inflateRawSync } from 'node:zlib';
+import JSZip from 'jszip';
 
 export type FileKind = 'csv' | 'xlsx' | 'docx' | 'pdf' | 'image';
 
@@ -10,8 +11,10 @@ export const MAX_UNZIPPED_BYTES = 30 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 2000;
 
 const LOCAL_HEADER = 0x04034b50;
-const CENTRAL_HEADER = 0x02014b50;
-const END_OF_DIRECTORY = 0x06054b50;
+const CENTRAL_HEADER = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+/** The two ways an entry may be packed, as JSZip names them. */
+const STORED = '\x00\x00';
+const DEFLATED = '\x08\x00';
 const HEIF_BRANDS = ['heic', 'heix', 'mif1', 'heif'];
 
 const startsWith = (buffer: Buffer, signature: readonly number[]): boolean => signature.every((byte, i) => buffer[i] === byte);
@@ -29,30 +32,46 @@ export function sniffImageType(buffer: Buffer): string | null {
 
 type ZipVerdict = 'ok' | 'too_large' | 'unreadable';
 
-/** Unpacks every entry against one shared budget: the sizes a zip declares can be forged, the output cannot. */
-function inspectZip(buffer: Buffer): ZipVerdict {
-  try {
-    const end = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-    if (end < 0 || buffer.readUInt32LE(end) !== END_OF_DIRECTORY) return 'unreadable';
-    const entries = buffer.readUInt16LE(end + 10);
-    if (entries > MAX_ZIP_ENTRIES) return 'too_large';
+/** What JSZip holds for an entry before unpacking it. Not in its types; an empty entry or folder holds a promise of ''. */
+interface PackedEntry {
+  compressedContent: Uint8Array;
+  uncompressedSize: number;
+  compression: { magic: string };
+}
 
-    let at = buffer.readUInt32LE(end + 16);
+/** Whether the directory has more records than any real document, whatever count the zip claims. */
+function hasTooManyRecords(buffer: Buffer): boolean {
+  let at = -1;
+  for (let seen = 0; seen <= MAX_ZIP_ENTRIES; seen++) {
+    at = buffer.indexOf(CENTRAL_HEADER, at + 1);
+    if (at < 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Unpacks every entry against one shared budget. The entries come from the call the XLSX and DOCX parsers make
+ * (`JSZip.loadAsync`), so this measures what they would unpack, whatever the zip's own counts and offsets claim.
+ */
+async function inspectZip(buffer: Buffer): Promise<ZipVerdict> {
+  // Every record JSZip reads starts with the signature, so this bounds its own work too.
+  if (hasTooManyRecords(buffer)) return 'too_large';
+  try {
+    const { files } = await JSZip.loadAsync(buffer);
     let remaining = MAX_UNZIPPED_BYTES;
-    for (let i = 0; i < entries; i++) {
-      if (buffer.readUInt32LE(at) !== CENTRAL_HEADER) return 'unreadable';
-      const method = buffer.readUInt16LE(at + 10);
-      const packed = buffer.readUInt32LE(at + 20);
-      const local = buffer.readUInt32LE(at + 42);
-      if (buffer.readUInt32LE(local) !== LOCAL_HEADER) return 'unreadable';
-      const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
-      if (start + packed > buffer.length) return 'unreadable';
-      const data = buffer.subarray(start, start + packed);
-      if (method !== 0 && method !== 8) return 'unreadable';
-      const size = method === 0 ? data.length : inflateRawSync(data, { maxOutputLength: remaining + 1 }).length;
+    for (const file of Object.values(files)) {
+      const packed = (file as unknown as { _data: PackedEntry | PromiseLike<unknown> })._data;
+      if ('then' in packed) continue;
+      const { compressedContent, uncompressedSize, compression } = packed;
+      if (compression.magic !== STORED && compression.magic !== DEFLATED) return 'unreadable';
+      const size =
+        compression.magic === STORED
+          ? compressedContent.length
+          : inflateRawSync(compressedContent, { maxOutputLength: remaining + 1 }).length;
       remaining -= size;
       if (remaining < 0) return 'too_large';
-      at += 46 + buffer.readUInt16LE(at + 28) + buffer.readUInt16LE(at + 30) + buffer.readUInt16LE(at + 32);
+      // JSZip throws on a wrong size from a timer, where the parser's caller cannot catch it.
+      if (size !== uncompressedSize) return 'unreadable';
     }
     return 'ok';
   } catch (err) {
@@ -61,7 +80,7 @@ function inspectZip(buffer: Buffer): ZipVerdict {
 }
 
 /** A plain-language reason to refuse the file, or null when its content fits its kind. */
-export function checkFileContent(kind: FileKind, buffer: Buffer): string | null {
+export async function checkFileContent(kind: FileKind, buffer: Buffer): Promise<string | null> {
   if (kind === 'csv') {
     return buffer.includes(0) ? "That file doesn't look like a CSV. Export your holdings as CSV or XLSX from your broker." : null;
   }
@@ -72,7 +91,7 @@ export function checkFileContent(kind: FileKind, buffer: Buffer): string | null 
   const label = kind.toUpperCase();
   const corrupt = `Could not read that ${label} file. It may be corrupted or not a real .${kind} file.`;
   if (buffer.length < 4 || buffer.readUInt32LE(0) !== LOCAL_HEADER) return corrupt;
-  const verdict = inspectZip(buffer);
+  const verdict = await inspectZip(buffer);
   if (verdict === 'too_large') return `That ${label} file is too large once unpacked. Export only your holdings and upload that.`;
   return verdict === 'ok' ? null : corrupt;
 }

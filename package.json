@@ -71,6 +71,7 @@
     "fastest-levenshtein": "^1.0.16",
     "framer-motion": "^15.0.3",
     "handlebars": "^4.7.10",
+    "jszip": "^3.10.1",
     "lightweight-charts": "^5.4.0",
     "mammoth": "^1.13.1",
     "mcp-handler": "^2.6.0",
