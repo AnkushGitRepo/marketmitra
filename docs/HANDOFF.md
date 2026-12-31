@@ -52,11 +52,18 @@ cd ../.. && npm run deploy:prod    # main as it is; verifies /api/version by com
 - Roll the data service back: `gcloud run services update-traffic marketmitra-fundamentals --to-revisions <revision>=100 --project marketmitra-data-6292 --region us-east4`.
   A rollback past ADR 0118 cannot read secrets saved since.
 - A deploy is not a release ([ADR 0059](./decisions/0059-deploys-do-not-imply-a-version.md)). Release only when asked: `npm run release`.
+- **Warning (#1095):** `vercel env run` lets local env files and shell variables override production values; check the database host before using the command below.
 - **Production migrations** (maintainer only), before the code that needs them. A non-local database is refused without the flag:
 
 ```bash
 cd services/fundamentals-api && ALLOW_REMOTE_MIGRATION=1 vercel env run -e production -- sh -c 'DATABASE_URL="$DATABASE_URL_UNPOOLED" .venv/bin/alembic upgrade head'
 ```
+
+### Waiting on the next deploy (merged 2026-12-31)
+
+- Deploy the data service, then the app. Then run `gh workflow run refresh-price-history` (that job fails daily until deployed).
+- Check: one real XLSX import (it now parses in a child process, untested on Vercel); data service logs for `EQUITY_L.csv: live copy unusable`; the next IPO and screener quote jobs.
+- After the deploy, and at night: `docs/runbooks/677-duplicate-holdings.md` and `docs/runbooks/976-interim-balance-sheets.md` (dry run first).
 
 ## Checking a data fix without waiting for the cache
 

@@ -84,12 +84,17 @@ const nextConfig: NextConfig = {
   // statically requires @aws-sdk/client-s3. Turbopack follows that require
   // while bundling exceljs, and the app never opens a zip from S3. Leaving
   // unzipper as a Node external keeps the patched package and skips the SDK.
-  serverExternalPackages: ['unzipper'],
+  // exceljs is external too because the XLSX reader runs as its own process and requires it from node_modules (#1096).
+  serverExternalPackages: ['unzipper', 'exceljs'],
   // Stamped into the bundle so the running version can say which commit it was built from (src/lib/version.ts).
   env: { NEXT_PUBLIC_APP_COMMIT: buildCommit() },
   // The designed email templates and CHANGELOG.md are read from disk at runtime, so they must be
   // bundled into every serverless function that reads them.
-  outputFileTracingIncludes: { '/**': ['./src/emails/templates/**/*.html', './CHANGELOG.md', './skills/**/*.md'] },
+  outputFileTracingIncludes: {
+    '/**': ['./src/emails/templates/**/*.html', './CHANGELOG.md', './skills/**/*.md'],
+    // Run as its own process (#1096), so no import points at it.
+    '/api/portfolio-import/extract': ['./src/lib/portfolio-import/xlsxRowsChild.cjs'],
+  },
   // Dev-only route indicator badge — not part of the brand, off entirely.
   devIndicators: false,
   // Don't advertise the framework.
