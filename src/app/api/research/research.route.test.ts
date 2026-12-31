@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   generateInsightText: vi.fn(),
   retrieveInsightGrounding: vi.fn(),
   getCompany: vi.fn(),
+  getCompanyStrict: vi.fn(),
   getRatios: vi.fn(),
   getFinancials: vi.fn(),
   getShareholding: vi.fn(),
@@ -28,7 +29,7 @@ vi.mock('@/lib/dashboard/fundamentalsApi', () => ({
   getPrices: h.getPrices,
   getPeers: h.getPeers,
   searchSymbols: h.searchSymbols,
-  getCompanyStrict: h.getCompany,
+  getCompanyStrict: h.getCompanyStrict,
   searchSymbolsStrict: h.searchSymbols,
 }));
 vi.mock('@/lib/research/themeFacts', () => ({ themeFacts: h.themeFacts }));
@@ -54,6 +55,8 @@ beforeEach(() => {
   h.generateInsightText.mockResolvedValue({ ok: true, text: THESIS_JSON, model: 'gemini' });
   h.retrieveInsightGrounding.mockResolvedValue({ passages: [], text: '' });
   h.getCompany.mockResolvedValue({ name: 'Reliance Industries', sector: 'Energy', industry: 'Refining', about: null });
+  // The strict read answers as the lenient one does, unless a test makes the service fail between them.
+  h.getCompanyStrict.mockImplementation((symbol: string) => h.getCompany(symbol));
   h.getRatios.mockResolvedValue([]);
   h.getFinancials.mockResolvedValue([]);
   h.getShareholding.mockResolvedValue([]);
@@ -97,6 +100,20 @@ describe('POST /api/research', () => {
     const res = await call({ subject: { type: 'company', symbol: 'NOPE' } });
     expect(res.status).toBe(404);
     expect((await res.json()).error).toContain('"NOPE"');
+  });
+
+  it.each([
+    { type: 'company', symbol: 'RELIANCE' },
+    { type: 'comparison', symbols: ['TCS', 'INFY'] },
+  ])('503s a $type brief when the service stops answering after the symbol was found (#1039)', async (subject) => {
+    const known = { name: 'Known', sector: null, industry: null, about: null };
+    const lookups = subject.symbols?.length ?? 1;
+    h.getCompany.mockResolvedValue(null); // what the lenient read says during an outage
+    h.getCompanyStrict.mockRejectedValue(new DataServiceUnavailableError('/companies'));
+    for (let i = 0; i < lookups; i += 1) h.getCompanyStrict.mockResolvedValueOnce(known);
+    const res = await call({ subject });
+    expect(res.status).toBe(503);
+    expect(h.generateInsightText).not.toHaveBeenCalled();
   });
 
   it('resolves an alias to the NSE symbol before researching', async () => {

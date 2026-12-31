@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getFund } from '@/lib/funds/api';
-import { getIpos } from '@/lib/dashboard/iposApi';
+import { getIposOrNull } from '@/lib/dashboard/iposApi';
 import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { isPriceableSymbol } from '@/lib/alerts/symbolCheck';
 import { ipoBoardTrigger } from '@/lib/conviction/ipoEntry';
@@ -48,13 +48,18 @@ export async function PUT(request: Request) {
       input = { ...parsed.data, name: fund.base_name };
     } else if (parsed.data.kind === 'ipo') {
       // Same rule for an IPO: its name and the alert that still makes sense come from the data service, not the request.
-      const ipo = (await getIpos()).find((i) => i.slug === parsed.data.symbol);
+      const ipos = await getIposOrNull();
+      const ipo = ipos?.find((i) => i.slug === parsed.data.symbol);
       if (ipo) {
         input = { ...parsed.data, name: ipo.name, ipoTrigger: ipoBoardTrigger(ipo.status) };
       } else {
         // An IPO that has dropped off the list can still be edited if it is already on the board, but not added.
         const onBoard = (await listEntries(userId)).some((e) => e.kind === 'ipo' && e.symbol === parsed.data.symbol);
         if (!onBoard) {
+          // No list is not "no such IPO" (#1039).
+          if (!ipos) {
+            return NextResponse.json({ success: false, data: null, error: 'The data service did not answer. Try again shortly.' }, { status: 502 });
+          }
           return NextResponse.json({ success: false, data: null, error: 'That IPO could not be found.' }, { status: 404 });
         }
       }
