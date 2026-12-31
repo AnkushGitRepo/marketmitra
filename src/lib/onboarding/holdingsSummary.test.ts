@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSummary, summarizeHoldings } from './holdingsSummary';
+import { formatSummary, summarizeHoldings, withStaleLots } from './holdingsSummary';
 
 describe('summarizeHoldings', () => {
   it('counts rows and sums quantity times average price', () => {
@@ -16,5 +16,15 @@ describe('formatSummary', () => {
   });
   it('pluralises', () => {
     expect(formatSummary([{ quantity: 1, avgPrice: 10 }, { quantity: 1, avgPrice: 10 }])).toBe('2 holdings · ₹20 invested');
+  });
+});
+
+describe('withStaleLots (#679)', () => {
+  it('adds a stock whose lots no longer add up, once', () => {
+    expect(withStaleLots(['TCS'], 'INFY', true)).toEqual(['TCS', 'INFY']);
+    expect(withStaleLots(['TCS'], 'TCS', true)).toEqual(['TCS']);
+  });
+  it('drops a stock whose lots add up again, or that was removed', () => {
+    expect(withStaleLots(['TCS', 'INFY'], 'TCS', false)).toEqual(['INFY']);
   });
 });

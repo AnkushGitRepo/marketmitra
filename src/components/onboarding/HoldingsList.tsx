@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { formatSummary } from '@/lib/onboarding/holdingsSummary';
+import { LiveStatus } from '@/components/common/LiveStatus';
+import { LotsStaleNote } from '@/components/portfolio/LotsStaleNote';
+import { formatSummary, withStaleLots } from '@/lib/onboarding/holdingsSummary';
 import { parseHoldingInput } from '@/lib/onboarding/holdingInput';
+import { lotsStaleMessage } from '@/lib/tax/lots';
 import { CheckIcon, PencilIcon, TrashIcon, XIcon } from './icons';
 import styles from './Onboarding.module.css';
 
@@ -44,6 +47,8 @@ export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, on
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [staleSymbols, setStaleSymbols] = useState<readonly string[]>([]);
+  const markStale = (symbol: string, stale: boolean) => setStaleSymbols((current) => withStaleLots(current, symbol, stale));
 
   const run = async (action: () => Promise<string | null>) => {
     setBusy(true);
@@ -66,6 +71,8 @@ export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, on
       if (!parsed.ok) return parsed.error;
       const res = await fetch(`/api/holdings/${h.id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ quantity: parsed.value.quantity, avgPrice: parsed.value.avgPrice }) });
       if (!res.ok) return `Could not update ${h.symbol}. Try again.`;
+      const saved = (await res.json().catch(() => null)) as { data?: { lotsStale?: boolean } } | null;
+      markStale(h.symbol, saved?.data?.lotsStale === true);
       setDraft(null);
       return null;
     });
@@ -74,7 +81,9 @@ export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, on
     run(async () => {
       setConfirmRemoveId(null);
       const res = await fetch(`/api/holdings/${h.id}`, { method: 'DELETE' });
-      return res.ok ? null : `Could not remove ${h.symbol}. Try again.`;
+      if (!res.ok) return `Could not remove ${h.symbol}. Try again.`;
+      markStale(h.symbol, false);
+      return null;
     });
 
   const clearAll = () =>
@@ -82,6 +91,9 @@ export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, on
       const results = await Promise.all(holdings.map((h) => fetch(`/api/holdings/${h.id}`, { method: 'DELETE' }).then((r) => r.ok, () => false)));
       setConfirmClear(false);
       setDraft(null);
+      holdings.forEach((h, i) => {
+        if (results[i]) markStale(h.symbol, false);
+      });
       return results.every(Boolean) ? null : 'Some holdings could not be removed. Try again.';
     });
 
@@ -168,6 +180,13 @@ export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, on
           );
         })}
       </ul>
+
+      <LiveStatus>{staleSymbols.length > 0 ? lotsStaleMessage(staleSymbols) : null}</LiveStatus>
+      {staleSymbols.length > 0 ? (
+        <div aria-hidden="true">
+          <LotsStaleNote symbols={staleSymbols} linked={false} />
+        </div>
+      ) : null}
 
       {error && (
         <p className={styles.error} role="alert">

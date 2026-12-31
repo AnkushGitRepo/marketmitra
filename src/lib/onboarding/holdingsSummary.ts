@@ -17,3 +17,9 @@ export function formatSummary(rows: readonly SummaryRow[]): string {
   const rupees = Math.round(invested).toLocaleString('en-IN');
   return `${count} ${count === 1 ? 'holding' : 'holdings'} · ₹${rupees} invested`;
 }
+
+/** The stocks whose saved purchase lots need a look after an edit or removal (#679). */
+export function withStaleLots(symbols: readonly string[], symbol: string, stale: boolean): readonly string[] {
+  const others = symbols.filter((s) => s !== symbol);
+  return stale ? [...others, symbol] : others;
+}
