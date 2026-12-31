@@ -13,6 +13,9 @@ vi.mock('@/lib/rateLimit', () => ({
   rateLimitHeaders: () => ({}),
 }));
 
+const authLog = vi.hoisted(() => ({ log: vi.fn() }));
+vi.mock('@/lib/security/authFailureLog', () => ({ logAuthFailure: authLog.log }));
+
 import proxy from '@/proxy';
 
 const TOKEN = `mm_pat_r_${'a'.repeat(43)}`;
@@ -41,5 +44,20 @@ describe('token requests to routes outside the allow-list', () => {
   it('leaves a request without a token to the route’s own limiter', async () => {
     await call('/api/mcp');
     expect(limit.check).not.toHaveBeenCalled();
+  });
+});
+
+describe('refusals made by the proxy (#671)', () => {
+  beforeEach(() => authLog.log.mockClear());
+
+  it.each([
+    ['a token on a route it cannot read', 'token-route', 'GET', '/api/mitra/memories', { authorization: `Bearer ${TOKEN}` }],
+    ['a cross-site write', 'cross-site', 'POST', '/api/holdings', { origin: 'https://evil.example', host: 'localhost:3000' }],
+  ])('logs %s and answers in the standard error envelope', async (_, reason, method, path, headers) => {
+    const req = new NextRequest(`http://localhost:3000${path}`, { method, headers: headers as Record<string, string> });
+    const res = (await proxy(req, {} as NextFetchEvent)) as Response;
+    expect(res.status).toBe(403);
+    await expect(res.json()).resolves.toEqual({ success: false, data: null, error: expect.any(String) });
+    expect(authLog.log).toHaveBeenCalledWith(reason, { method, path });
   });
 });

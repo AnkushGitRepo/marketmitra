@@ -3,6 +3,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { isHosted } from '@/lib/deployment-mode';
 import { refusePaused } from '@/lib/account/pausedGate';
 import { apiError } from '@/lib/http/apiError';
+import { logAuthFailure } from '@/lib/security/authFailureLog';
 import { isCrossSiteWrite } from '@/lib/security/csrf';
 import { isAllowedSelfHostName } from '@/lib/security/hostGuard';
 import { checkPatRequest } from '@/lib/tokens/pat';
@@ -122,6 +123,7 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
       secFetchSite: req.headers.get('sec-fetch-site'),
     })
   ) {
+    logAuthFailure('cross-site', { method: req.method, path: req.nextUrl.pathname });
     return apiError(403, 'Cross-site request blocked');
   }
 
@@ -131,6 +133,7 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
   // Personal access tokens (ADR 0119): default deny by method and path here; the database check is in getCurrentUserId.
   const pat = patDecision(req);
   if (pat.kind === 'deny') {
+    logAuthFailure('token-route', { method: req.method, path: req.nextUrl.pathname });
     return apiError(pat.status, pat.error);
   }
   return hostedProxy(req, event);

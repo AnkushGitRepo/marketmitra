@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { isHosted } from '@/lib/deployment-mode';
+import { logAuthFailure } from '@/lib/security/authFailureLog';
 import { parseBearer } from '@/lib/tokens/pat';
 
 async function readAuthorization(): Promise<string | null> {
@@ -26,10 +27,12 @@ const resolveCurrentUserId = cache(async (allowPat: boolean): Promise<string | n
     // handler stays closed to tokens even if the proxy gate changes or is not run.
     if (!allowPat) return null;
     const token = parseBearer(authorization);
-    if (!token) return null;
     const { resolveToken } = await import('@/lib/tokens/store');
-    const userId = (await resolveToken(token))?.userId ?? null;
-    if (!userId) return null;
+    const userId = token ? ((await resolveToken(token))?.userId ?? null) : null;
+    if (!userId) {
+      logAuthFailure('token-invalid');
+      return null;
+    }
     // A deactivated or pending-deletion account is paused (#535): its tokens stop working until it is reactivated.
     const { isUserPaused } = await import('@/lib/account/lifecycleStore');
     return (await isUserPaused(userId)) ? null : userId;
