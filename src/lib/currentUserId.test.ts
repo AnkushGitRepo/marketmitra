@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { isHosted, resolveToken, isUserPaused, headers, clerkAuth } = vi.hoisted(() => ({
+const { isHosted, resolveToken, isUserPaused, headers, clerkAuth, logAuthFailure } = vi.hoisted(() => ({
+  logAuthFailure: vi.fn(),
   isHosted: vi.fn<() => boolean>(),
   resolveToken: vi.fn(),
   isUserPaused: vi.fn<(id: string) => Promise<boolean>>(),
@@ -8,6 +9,7 @@ const { isHosted, resolveToken, isUserPaused, headers, clerkAuth } = vi.hoisted(
   clerkAuth: vi.fn(),
 }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted }));
+vi.mock('@/lib/security/authFailureLog', () => ({ logAuthFailure }));
 vi.mock('@/lib/tokens/store', () => ({ resolveToken }));
 vi.mock('@/lib/account/lifecycleStore', () => ({ isUserPaused }));
 vi.mock('next/headers', () => ({ headers }));
@@ -53,6 +55,18 @@ describe('getCurrentUserId', () => {
     withHeader(`Bearer ${PAT}`);
     expect(await getCurrentUserId({ allowPat: false })).toBeNull();
     expect(resolveToken).not.toHaveBeenCalled();
+  });
+
+  it('logs a token that is unknown, revoked or expired, and not one that works', async () => {
+    withHeader(`Bearer ${PAT}`);
+    await getCurrentUserId({ allowPat: true });
+    expect(logAuthFailure).not.toHaveBeenCalled();
+
+    resolveToken.mockResolvedValue(null);
+    await getCurrentUserId({ allowPat: true });
+    withHeader('Bearer mm_pat_nonsense');
+    await getCurrentUserId({ allowPat: true });
+    expect(logAuthFailure.mock.calls).toEqual([['token-invalid'], ['token-invalid']]);
   });
 
   it('refuses an unknown token and never falls through to the browser session', async () => {

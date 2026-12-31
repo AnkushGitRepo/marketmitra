@@ -1,6 +1,8 @@
 // A deactivated or pending-deletion account is paused for its signed-in browser too (#738, ADR 0120). Personal access
 // tokens are refused separately in `getCurrentUserId`. The session and the lookup are passed in, so this stays testable.
 
+import { apiError } from '@/lib/http/apiError';
+
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** These spend the user's AI key or generate stored text even on a GET. */
@@ -27,8 +29,6 @@ export function blockedWhilePaused(method: string, path: string): boolean {
   return !READ_METHODS.has(method.toUpperCase()) || AI_PREFIXES.some((p) => under(path, p));
 }
 
-const refusal = (status: 423 | 503, error: string): Response => Response.json({ success: false, data: null, error }, { status });
-
 /**
  * The response to send instead of running the route, or null to carry on. The session is read only for a request the
  * rule covers. If the account state cannot be read the request is refused: a write during an erasure cannot be undone.
@@ -42,8 +42,8 @@ export async function refusePaused(
   const userId = await sessionUserId();
   if (!userId) return null;
   try {
-    return (await isPaused(userId)) ? refusal(423, PAUSED_MESSAGE) : null;
+    return (await isPaused(userId)) ? apiError(423, PAUSED_MESSAGE) : null;
   } catch {
-    return refusal(503, UNKNOWN_MESSAGE);
+    return apiError(503, UNKNOWN_MESSAGE);
   }
 }
