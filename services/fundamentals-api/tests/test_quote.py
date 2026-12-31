@@ -5,11 +5,16 @@ from this path entirely (ADR 0024); these tests assert NSE-first, BSE-second
 never a yfinance call.
 """
 
+import asyncio
+import sys
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app.api import deps
-from app.ingestion import quotes
+from app.ingestion import quotes, tier1_nse_bse
 from app.main import app
 
 
@@ -67,7 +72,7 @@ def test_quote_batch_shapes_and_change_pct(client, monkeypatch):
     assert first["week52_high"] == "1600.0"
     assert first["week52_low"] == "1100.0"
     assert first["source_tier"] == "tier1_nse_bse"
-    assert first["as_of"].endswith("+00:00")
+    assert first["as_of"] is None
 
 
 def test_quote_falls_back_to_bse_when_nse_empty_and_code_known(client, monkeypatch):
@@ -176,3 +181,53 @@ def test_quote_missing_prev_close_gives_null_change_pct(client, monkeypatch):
 def test_quote_requires_symbols_param(client):
     assert client.get("/quote").status_code == 422
     assert client.get("/quote", params={"symbols": " , "}).json() == []
+
+
+def test_quote_as_of_is_the_exchange_time_not_the_fetch_time(client, monkeypatch):
+    async def fake_nse(symbol: str) -> dict:
+        return _fake_nse_quote(traded_at=datetime(2026, 9, 7, 10, 0, tzinfo=UTC))
+
+    monkeypatch.setattr(quotes.tier1_nse_bse, "get_nse_quote", fake_nse)
+
+    body = client.get("/quote", params={"symbols": "RELIANCE"}).json()
+    assert body[0]["as_of"] == "2026-09-07T10:00:00+00:00"
+
+
+def test_quote_without_a_source_time_keeps_the_price_and_says_no_time(client, monkeypatch):
+    async def fake_nse(symbol: str) -> dict:
+        return _fake_nse_quote()
+
+    monkeypatch.setattr(quotes.tier1_nse_bse, "get_nse_quote", fake_nse)
+
+    body = client.get("/quote", params={"symbols": "RELIANCE"}).json()
+    assert body[0]["price"] == "1400.0"
+    assert body[0]["as_of"] is None
+
+
+@pytest.mark.parametrize(
+    ("stamp", "expected"),
+    [
+        ("07-Sep-2026 15:30:00", "2026-09-07T10:00:00+00:00"),
+        ("-", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_nse_quote_reads_the_exchange_timestamp_as_ist(monkeypatch, stamp, expected):
+    payload = {"priceInfo": {"lastPrice": 1400}, "metadata": {"lastUpdateTime": stamp}}
+    monkeypatch.setitem(sys.modules, "nsepython", SimpleNamespace(nse_eq=lambda _: payload))
+
+    got = asyncio.run(tier1_nse_bse.get_nse_quote("RELIANCE"))["traded_at"]
+    assert (got.astimezone(UTC).isoformat() if got else None) == expected
+
+
+@pytest.mark.parametrize(
+    ("stamp", "expected"),
+    [("07 Sep 26 | 03:30 PM", "2026-09-07T10:00:00+00:00"), ("soon", None), (None, None)],
+)
+def test_bse_quote_reads_the_exchange_timestamp_as_ist(monkeypatch, stamp, expected):
+    client_stub = SimpleNamespace(getQuote=lambda _: {"currentValue": "999", "updatedOn": stamp})
+    monkeypatch.setattr(tier1_nse_bse, "_get_bse_client", lambda: client_stub)
+
+    got = asyncio.run(tier1_nse_bse.get_bse_quote("500325"))["traded_at"]
+    assert (got.astimezone(UTC).isoformat() if got else None) == expected

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 import httpx
@@ -66,6 +66,21 @@ def _to_decimal(value: object) -> Decimal | None:
 
 # --- Quotes ------------------------------------------------------------
 
+_IST = timezone(timedelta(hours=5, minutes=30))
+# NSE's `metadata.lastUpdateTime`, then BSE's "As on" stamp as `bsedata` cuts it.
+_NSE_TIME_FORMAT = "%d-%b-%Y %H:%M:%S"
+_BSE_TIME_FORMAT = "%d %b %y | %I:%M %p"
+
+
+def _exchange_time(value: object, fmt: str, symbol: str) -> datetime | None:
+    """The exchange's own "last updated" stamp (IST), or None when it cannot be read. Never the fetch time:
+    on a holiday that would pass the last session's price off as today's (#1052)."""
+    try:
+        return datetime.strptime(str(value).strip(), fmt).replace(tzinfo=_IST)
+    except ValueError:
+        logger.warning("no readable quote time for %s", log_safe(symbol))
+        return None
+
 
 async def get_nse_quote(symbol: str) -> dict:
     """Live quote from NSE via nsepython. Returns {} if NSE blocks/rejects
@@ -96,6 +111,7 @@ async def get_nse_quote(symbol: str) -> dict:
         "day_low": _to_decimal(price_info.get("intraDayHighLow", {}).get("min")),
         "week52_high": _to_decimal(week_range.get("max")),
         "week52_low": _to_decimal(week_range.get("min")),
+        "traded_at": _exchange_time(data.get("metadata", {}).get("lastUpdateTime"), _NSE_TIME_FORMAT, symbol),
     }
 
 
@@ -117,6 +133,7 @@ async def get_bse_quote(bse_code: str) -> dict:
         "week52_high": _to_decimal(data.get("52weekHigh")),
         "week52_low": _to_decimal(data.get("52weekLow")),
         "industry": data.get("industry"),
+        "traded_at": _exchange_time(data.get("updatedOn"), _BSE_TIME_FORMAT, bse_code),
     }
 
 
