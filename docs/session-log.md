@@ -154,3 +154,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 **What changed:** on the maintainer's "deploy", deployed the app (`da97440`, v0.7.0). Data service unchanged.
 **Verified:** deploy smoke checks. **Not verified:** the new research and screener wording on the signed-in site.
+
+## 2026-12-31 — Rate limit client IP
+
+**What changed:** `#1063` (`#1067`): on Cloud Run only the last `x-forwarded-for` hop identifies the caller. Limits unchanged. Filed `#1066` (IPv6 /64).
+**Verified:** tests first; CI; diff read by the lead agent.
+**Not verified:** not reviewed separately, not tried against the live service, not deployed.
+
+## 2026-12-31 — Data service deploy, rate limit fix
+
+**What changed:** on the maintainer's "deploy": data service `00030-9rr`. App unchanged (`da97440`).
+**Verified:** smoke checks; three live requests with different made-up IP headers counted against one limit (119, 118, 117), so `#1063` holds in production. Upstash limiting is configured.
