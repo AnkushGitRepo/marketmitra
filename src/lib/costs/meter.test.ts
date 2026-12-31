@@ -99,4 +99,56 @@ describe('usageMiddleware', () => {
       outputTokens: 8,
     });
   });
+
+  const wrap = async (owner: string, source: ReadableStream) => {
+    const mw = usageMiddleware(owner);
+    const res = await mw.wrapStream!({ doStream: vi.fn().mockResolvedValue({ stream: source }) } as never);
+    return res.stream.getReader();
+  };
+  const drain = async (reader: ReadableStreamDefaultReader<unknown>) => {
+    while (!(await reader.read()).done);
+  };
+  const countedOnce = { calls: 1, inputTokens: 0, outputTokens: 0 };
+
+  it('counts a streamed call that ends without a finish part', async () => {
+    const source = new ReadableStream({
+      start(controller) {
+        controller.enqueue({ type: 'error', error: 'provider failed' });
+        controller.close();
+      },
+    });
+
+    await drain(await wrap('user_abc', source));
+    expect(mockAddUsage).toHaveBeenCalledTimes(1);
+    expect(mockAddUsage).toHaveBeenCalledWith('user_abc', 'aiCall', countedOnce);
+  });
+
+  it('counts a streamed call that breaks part way, and still passes the failure on', async () => {
+    const source = new ReadableStream({
+      pull(controller) {
+        controller.error(new Error('connection reset'));
+      },
+    });
+
+    await expect(drain(await wrap('user_abc', source))).rejects.toThrow('connection reset');
+    expect(mockAddUsage).toHaveBeenCalledTimes(1);
+    expect(mockAddUsage).toHaveBeenCalledWith('user_abc', 'aiCall', countedOnce);
+  });
+
+  it('counts a streamed call the reader gave up on, and cancels the provider stream', async () => {
+    const cancelled = vi.fn();
+    const source = new ReadableStream({
+      start(controller) {
+        controller.enqueue({ type: 'text-delta', delta: 'hi' });
+      },
+      cancel: cancelled,
+    });
+    const reader = await wrap('user_abc', source);
+
+    await reader.read();
+    await reader.cancel('stopped');
+    expect(cancelled).toHaveBeenCalledWith('stopped');
+    expect(mockAddUsage).toHaveBeenCalledTimes(1);
+    expect(mockAddUsage).toHaveBeenCalledWith('user_abc', 'aiCall', countedOnce);
+  });
 });

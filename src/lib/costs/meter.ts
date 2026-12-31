@@ -35,6 +35,46 @@ async function admit(owner: string): Promise<void> {
   if (!gate.ok) throw new SpendBlockedError(gate.reason);
 }
 
+interface StreamPart {
+  readonly type: string;
+  readonly usage?: Usage;
+}
+
+/** The same parts, with the call recorded once however the stream ends. A stream that fails or is stopped has no finish
+ * part and so no token figures, but the call was still made (#733). */
+function countedStream<T extends StreamPart>(source: ReadableStream<T>, owner: string): ReadableStream<T> {
+  const reader = source.getReader();
+  let recorded = false;
+  const recordOnce = async (usage?: Usage): Promise<void> => {
+    if (recorded) return;
+    recorded = true;
+    await record(owner, usage);
+  };
+  return new ReadableStream<T>({
+    async pull(controller) {
+      let next: ReadableStreamReadResult<T>;
+      try {
+        next = await reader.read();
+      } catch (err) {
+        await recordOnce();
+        controller.error(err);
+        return;
+      }
+      if (next.done) {
+        await recordOnce();
+        controller.close();
+        return;
+      }
+      if (next.value.type === 'finish') await recordOnce(next.value.usage);
+      controller.enqueue(next.value);
+    },
+    async cancel(reason) {
+      await recordOnce();
+      await reader.cancel(reason);
+    },
+  });
+}
+
 export function usageMiddleware(owner: string): LanguageModelMiddleware {
   return {
     specificationVersion: 'v4',
@@ -47,15 +87,7 @@ export function usageMiddleware(owner: string): LanguageModelMiddleware {
     wrapStream: async ({ doStream }) => {
       await admit(owner);
       const result = await doStream();
-      const counted = result.stream.pipeThrough(
-        new TransformStream({
-          async transform(part, controller) {
-            if (part.type === 'finish') await record(owner, part.usage);
-            controller.enqueue(part);
-          },
-        })
-      );
-      return { ...result, stream: counted };
+      return { ...result, stream: countedStream(result.stream, owner) };
     },
   };
 }
