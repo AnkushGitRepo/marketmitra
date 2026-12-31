@@ -249,6 +249,6 @@ Production runs as a container on Google Cloud Run.
   them. Get the file with `vercel env pull .env.cloudrun --environment production` (gitignored; delete it afterwards). Variables of Vercel's "Secret" type
   are not pulled; for those the script generates a new token and stores it in Secret Manager only. At cutover run it again with `SET_GITHUB_SECRETS=yes`
   to also set the GitHub repo secret of the same name to the same value.
-- On Cloud Run (`K_SERVICE` is set) the rate limiter trusts the **last** `X-Forwarded-For` hop (Google appends the real client IP there); elsewhere it keeps the
-  first hop as before.
+- On Cloud Run (`K_SERVICE` is set) the rate limiter trusts only the **last** `X-Forwarded-For` hop (Google appends the real client IP there) and ignores
+  `x-vercel-forwarded-for` / `x-real-ip`, which a direct caller can set to anything. Elsewhere those two still come first, then the first hop.
 - Environment variables: see `.env.example`. Database migrations are unchanged: the maintainer runs Alembic against Neon.
