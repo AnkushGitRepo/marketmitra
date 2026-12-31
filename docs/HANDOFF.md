@@ -17,8 +17,8 @@
 
 | What | State |
 |---|---|
-| `main` | `edcdb43` (#1006). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946`, `#965`/`#976` (old rows), `#973` (import cap; branch `fix/973-import-row-cap` local, unmerged). See `gh issue list` |
-| Production app | `edcdb43` (v0.7.0), deployed 2026-12-31. Nothing on `main` awaits deploy |
+| `main` | `2b17875` (#1014). Maintainer decisions open: `#884`, `#931`, `#933`/`#939` (NSE), `#945`, `#946`, `#965`/`#976` (old rows), `#973` (import cap), `#995` (rate limit), `#1008` (annual reports refused by BSE). See `gh issue list` |
+| Production app | `edcdb43` (v0.7.0), deployed 2026-12-31. Awaiting deploy: `#1009`, `#1011`–`#1014` (`#1012` needs the data service; the rest need the app) |
 | Data service | Cloud Run `marketmitra-fundamentals-00025-fhj` (`edcdb43`), deployed 2026-12-31 (rollback `00024-lh4`). The fund refresh script runs from `main`: watch its next daily run. Compare cold start p50 9.4 s / p25 5.4 s after a day of starts (`#942`) |
 | Leave alone | untracked `agent-bootstrap/` (never commit it); two old `git stash` entries |
 

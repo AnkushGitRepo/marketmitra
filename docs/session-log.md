@@ -81,3 +81,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00025-fhj`, rollback `00024-lh4`; the image with compiled Python built) and then the app (`edcdb43`, v0.7.0). `#973` not merged.
 **Verified:** deploy smoke checks; cash flow, ratio, price, news and screener requests; no errors on the new revision at check time.
 **Not verified:** cold start times; signed-in pages and the Advisor warning in a browser.
+
+## 2026-12-31 — Cron history, quarter marks, statement history and indexing
+
+**What changed:** Merged `#1009` (`#998`), `#1011` (`#1007`), `#1012` (`#997`), `#1013` (part of `#995`) and `#1014` (part of `#996`). Filed `#1008` and `#1010`. No rate limit changed.
+**Verified:** tests first; two reviewers found three problems (lost self-hosted job history, a year end after a transition year, three bad reports blocking a whole host), all fixed before merge; CI.
+**Not verified:** not deployed; whether batching stops the 429s; those three review fixes were not reviewed again.

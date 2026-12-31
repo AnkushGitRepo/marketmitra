@@ -2552,7 +2552,7 @@
             "description": "Bad / missing bearer."
           },
           "503": {
-            "description": "CRON_SECRET not set."
+            "description": "CRON_SECRET not set, or the probe found the system down (the body then carries { checkedAt, overall, components })."
           }
         }
       },
@@ -2576,7 +2576,7 @@
             "description": "Bad / missing bearer."
           },
           "503": {
-            "description": "CRON_SECRET not set."
+            "description": "CRON_SECRET not set, or the probe found the system down (the body then carries { checkedAt, overall, components })."
           }
         }
       }
@@ -3674,7 +3674,7 @@
           "System"
         ],
         "summary": "List recent system event-log entries",
-        "description": "Operator session only (ADMIN_USER_IDS on hosted; access tokens are refused). Reads the systemEvents collection (30-day TTL), currently populated by the 3 cron routes (status-check, evaluate-alerts, index-corpus).",
+        "description": "Operator session only (ADMIN_USER_IDS on hosted; access tokens are refused). Reads the systemEvents collection (30-day TTL), written by the scheduled jobs (status-check, evaluate-alerts, index-corpus and others) and by operator actions such as cost control changes.",
         "security": [
           {
             "cookieAuth": []

@@ -15,7 +15,7 @@ Code is read-only here. The page runs no database or network calls of its own: a
 | Owner area | Public page: `src/app/status/` (`page.tsx`, `StatusPageClient.tsx`, `page.module.css`). Public route: `src/app/api/status/route.ts`. Operator console: `src/app/(app)/system/` (`page.tsx`, `SystemPageClient.tsx`, `CacheControl.tsx`, `costs/`, `emails/`, `users/`). Operator routes: `src/app/api/system/` (logs, users, costs, emails status, emails test, emails promo, revalidate). Health and history: `src/lib/system/` (`health.ts`, `eventLog.ts`, `uptime.ts`, `uptimeStore.ts`, `sharedData.ts`). Card: `src/components/status/UptimeCard.tsx`. Probe route: `src/app/api/cron/status-check/route.ts`. Probe workflow: `.github/workflows/status-check.yml`. Cost code: `src/lib/costs/` (`controls.ts`, `gate.ts`, `ledger.ts`, `meter.ts`, `pausedJob.ts`, `report.ts`). Operator gate: `src/lib/auth/admin.ts`. Cron auth: `src/lib/security/cronAuth.ts`. |
 | ADRs | [0029](../decisions/0029-system-status-and-event-log.md) (status page and event log), [0106](../decisions/0106-cost-dashboard-and-kill-switches.md) (cost dashboard, kill switches, limits). ADR 0040 is about email design and is only indirectly related (the email test and promo routes). Full list in section 14. |
 | Issue | [#730](https://github.com/AnkushGitRepo/marketmitra/issues/730) |
-| Last reviewed | 2026-12-25, read from code. No database, network, test or environment calls were made. No `.env` file was read. `public/openapi.json` was compared by path, method, security scheme and response codes. Production data, the live status page, the GitHub Actions run history and the Atlas indexes were not inspected. |
+| Last reviewed | 2026-12-25, read from code. No database, network, test or environment calls were made. No `.env` file was read. Claims about history writes, the probe and code locations were re-checked against the code on 2026-12-31 (#906). `public/openapi.json` was compared by path, method, security scheme and response codes. Production data, the live status page, the GitHub Actions run history and the Atlas indexes were not inspected. |
 
 Status of the parts covered here:
 
@@ -39,33 +39,33 @@ Status of the parts covered here:
 Goals (as implemented):
 
 - A visitor can see whether the product is up, how fast its dependencies answer, and what the recent history looks like, without signing in.
-- The public surface reveals no secrets, hostnames, driver errors or per-user data. Failure detail is replaced by the fixed text `Not responding` (`health.ts:62`).
-- A status check that fails never breaks the page. Each check returns a status instead of throwing, and history writes are best-effort (`uptimeStore.ts:120`, `eventLog.ts:76`).
-- The operator can see and change spend without a redeploy. Controls are stored in MongoDB and read where the money is spent (`controls.ts:1-3`).
+- The public surface reveals no secrets, hostnames, driver errors or per-user data. Failure detail is replaced by the fixed text `Not responding` (`PUBLIC_FAILURE_DETAIL` in `health.ts`).
+- A status check that fails never breaks the page. Each check returns a status instead of throwing, and history writes are best-effort (`uptimeStore.ts`, `eventLog.ts`).
+- The operator can see and change spend without a redeploy. Controls are stored in MongoDB and read where the money is spent (`controls.ts`).
 - Operator-only data is reachable only by an operator: a hosted user needs their id in `ADMIN_USER_IDS`, and non-operators get 404 on pages and 403 on routes.
 
 Non-goals (as implemented today):
 
 - No alerting or paging on failure. The probe records an event and answers 503 when the overall state is down (since #730), so the workflow run fails, but nobody is notified beyond GitHub's own failed-run mail (#733).
 - No incident management. The history shows incident notes from the snapshot, not a ticket.
-- No history older than 30 days. Retention is stated as 30 days on the page (`StatusPageClient.tsx`, footnote) and set in `RETENTION_DAYS` (`eventLog.ts:34`).
+- No history older than 30 days. Retention is stated as 30 days on the page (`StatusPageClient.tsx`, footnote) and set in `RETENTION_DAYS` (`eventLog.ts`).
 - No cost hard-stop for the provider itself. The app stops its own calls. The Cloud Run and Vercel spend are not measured (`report.ts`, the "unmeasured" rows).
 
 ## 3. User flows
 
-**Visitor reads the status page.** `/status` renders on the server with the current status (`page.tsx:20`). The page shows an overall line, the five components with status, detail and latency, a 24-hour or 30-day view (`resolution` state), and two history tabs: Components and Scheduled jobs. Each cron row shows the last run time, its level and its duration. The page links to `/changelog` through the version string and to `/api/status` (`StatusPageClient.tsx:149`).
+**Visitor reads the status page.** `/status` renders on the server with the current status (`page.tsx`). The page shows an overall line, the five components with status, detail and latency, a 24-hour or 30-day view (`resolution` state), and two history tabs: Components and Scheduled jobs. Each cron row shows the last run time, its level and its duration. The page links to `/changelog` through the version string and to `/api/status` (`StatusPageClient.tsx`).
 
-**Visitor refreshes.** `StatusPageClient` calls `fetch('/api/status', { cache: 'no-store' })` (`StatusPageClient.tsx:75`). The file has no timer; the trigger for this call was not traced.
+**Visitor refreshes.** `StatusPageClient` calls `fetch('/api/status', { cache: 'no-store' })` (`StatusPageClient.tsx`). The file has no timer; the call is made by the refresh button.
 
-**Operator opens the console.** `/system` is a server page that answers 404 to anyone who is not an operator (`system/page.tsx:14`). `SystemPageClient` shows the status summary and scheduled jobs, and it reads `GET /api/status` (`SystemPageClient.tsx:54`) and the event log `GET /api/system/logs` (`SystemPageClient.tsx:72`), with level and source filters. Pagination uses the `before` cursor (documented in `openapi.json`, not traced in the client).
+**Operator opens the console.** `/system` is a server page that answers 404 to anyone who is not an operator (`system/page.tsx`). `SystemPageClient` shows the status summary and scheduled jobs, and it reads `GET /api/status` (`SystemPageClient.tsx`) and the event log `GET /api/system/logs` (`SystemPageClient.tsx`), with level and source filters. Pagination uses the `before` cursor (documented in `openapi.json`, not traced in the client).
 
-**Operator revalidates cache** (`CacheControl.tsx`, Sections "Symbol" and "Tag"). `POST /api/system/revalidate` with `{"symbol":"TCS"}` or `{"tag":"ipos"}` (`CacheControl.tsx:49`). The route expires the tag and logs `system:revalidate`. It also accepts the cron bearer, so a script can call it.
+**Operator revalidates cache** (`CacheControl.tsx`, Sections "Symbol" and "Tag"). `POST /api/system/revalidate` with `{"symbol":"TCS"}` or `{"tag":"ipos"}` (`CacheControl.tsx`). The route expires the tag and logs `system:revalidate`. It also accepts the cron bearer, so a script can call it.
 
-**Operator changes spend controls** (`system/costs/CostsClient.tsx`). Sections: Kill switches, Daily limits and token rates, Free-tier room, By day. A change is sent as a partial `PATCH /api/system/costs` (`CostsClient.tsx:47`), then the page re-reads `GET /api/system/costs` (`CostsClient.tsx:49`). Each change is logged as `costs` with the new values in `meta` (`costs/route.ts:38`).
+**Operator changes spend controls** (`system/costs/CostsClient.tsx`). Sections: Kill switches, Daily limits and token rates, Free-tier room, By day. A change is sent as a partial `PATCH /api/system/costs` (`CostsClient.tsx`), then the page re-reads `GET /api/system/costs` (`CostsClient.tsx`). Each change is logged as `costs` with the new values in `meta` (`costs/route.ts`).
 
-**Operator sends a test email** (`system/emails/EmailTestControls.tsx:27`). `POST /api/system/emails/test` sends one or all test messages and lists the results. Test sends are rate-limited per user: 10 for `all`, 1 otherwise (`emails/test/route.ts:44`).
+**Operator sends a test email** (`system/emails/EmailTestControls.tsx`). `POST /api/system/emails/test` sends one or all test messages and lists the results. Test sends are rate-limited per user: 10 for `all`, 1 otherwise (`emails/test/route.ts`).
 
-**Operator views users** (`system/users/`). `GET /api/system/users?refresh=1` (`UsersClient.tsx:26`). Hosted only; self-host answers 404. `?format=csv` downloads the same people table as CSV (`users/route.ts:24-31`). Sections: Growth, Activity, AI keys (counts only, key text is never read), What people use, Milestones reached, Preferences and accounts.
+**Operator views users** (`system/users/`). `GET /api/system/users?refresh=1` (`UsersClient.tsx`). Hosted only; self-host answers 404. `?format=csv` downloads the same people table as CSV (`users/route.ts`). Sections: Growth, Activity, AI keys (counts only, key text is never read), What people use, Milestones reached, Preferences and accounts.
 
 **Operator sends an announcement.** `POST /api/system/emails/promo` (route exists, `openapi.json` lists it with cookie auth). Which page calls it was not traced.
 
@@ -177,7 +177,7 @@ flowchart LR
   PausedJob --> Events
 ```
 
-Flow 1: the public status page load. Each visitor render runs the full check set but writes nothing to the uptime history (since #730; only the scheduled probe persists).
+Flow 1: the public status page load. Each visitor render runs the full check set and reads the history. It writes nothing: only the scheduled probe calls `getSystemStatus({ persist: true })` (#730).
 
 ```mermaid
 sequenceDiagram
@@ -196,13 +196,11 @@ sequenceDiagram
   P->>H: getSystemStatus()
   par five checks in parallel
     H->>M: ping (getDb, command ping)
-    H->>F: GET /health (15 s box, scheduled probe retries once after a timeout, 6 s)
+    H->>F: GET /health (15 s box)
     H->>R: GET mm:health:ping (only if Upstash set)
     H->>H: MCP tool count, Clerk key presence (no I/O)
   end
   alt MongoDB operational
-    H->>S: recordComponentSnapshots (production only)
-    S->>M: upsert systemUptimeDays per component
     H->>E: latestEventPerSource (3 cron sources)
     H->>E: listEventsForSourcesSince (30 days, no message)
     H->>S: listComponentSnapshotsSince (30 days)
@@ -239,12 +237,13 @@ sequenceDiagram
     R-->>G: 401, curl fails the job
   else bearer matches
     R->>H: getSystemStatus()
-    H->>S: snapshot for this half-hour slot (production only)
+    H->>H: fundamentals check, retried once (6 s) after a timeout
+    H->>S: snapshot for this half-hour slot (only where the history may be written)
     H-->>R: components, overall
     R->>E: logEvent source cron:status-check, level error, warn or info (only where the history may be written)
-    R-->>G: 200 with overall and components, even when overall is down
+    R-->>G: 200 with overall and components, or 503 with the same body when overall is down
   end
-  Note over G,R: curl exits 0 for any 2xx, so an outage reported in the body keeps the workflow green
+  Note over G,R: curl --fail-with-body exits non-zero on 503, so an outage fails the workflow run
 ```
 
 Flow 3: kill switches and cost gates. Stored controls are read where spend happens. Nothing is cached in memory.
@@ -253,7 +252,7 @@ Flow 3: kill switches and cost gates. Stored controls are read where spend happe
 flowchart TD
   Op["Operator PATCH /api/system/costs (partial, strict schema)"]
   Ctl[("costControls doc _id controls")]
-  Op -->|"mergeControls, updatedAt"| Ctl
+  Op -->|"$set of the patched fields, updatedAt"| Ctl
 
   subgraph AI["Operator-paid AI call (meter.ts)"]
     A1["meteredModel wraps the model, owner operator"]
@@ -301,7 +300,7 @@ Snapshots and the event log are written with best-effort catch blocks. A write e
 
 ## 5. Domain rules
 
-**Component checks** (`health.ts:75-144`). Each returns `operational`, `degraded`, `down` or `not_configured`.
+**Component checks** (the `check*` functions in `health.ts`). Each returns `operational`, `degraded`, `down` or `not_configured`.
 
 | Id | Label | What it does | Degraded or down when |
 | --- | --- | --- | --- |
@@ -311,47 +310,47 @@ Snapshots and the event log are written with best-effort catch blocks. A write e
 | `rate-limit` | Rate limiting (Upstash) | Redis `GET mm:health:ping` | No Upstash variables: `not_configured` on self-host, `degraded` on hosted. Error or 5 s: `down`. |
 | `auth` | Authentication (Clerk) | Environment presence only, no call to Clerk | Self-host: `not_configured`. Hosted with a missing key: `down`. |
 
-The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only (`health.ts:243`). Rate limiting and auth do not move the overall status. A hosted site with missing Clerk keys or an unreachable Redis still reads "All systems operational".
+The overall status is the worst of `mongodb`, `fundamentals-api` and `mcp` only (`worstOf` in `getSystemStatus`). Rate limiting and auth do not move the overall status. A hosted site with missing Clerk keys or an unreachable Redis still reads "All systems operational".
 
-**Public detail text.** A failed check shows `Not responding`. The real error goes to `console.error` on the server (`health.ts:64-67`). Other detail is fixed text (section 11).
+**Public detail text.** A failed check shows `Not responding`. The real error goes to `console.error` on the server (`failureDetail` in `health.ts`). Other detail is fixed text (section 11).
 
 **Unavailable is not empty.** `getSystemStatus()` returns `availability: { history, jobs }`. `history` is false when the snapshot read failed or MongoDB is down; `jobs` is false when either cron event read did. `/status` then replaces the affected history card with a note (no uptime figure), shows a dash for the job count, and both `/status` and `/system` say the last run is unavailable instead of "No runs recorded yet". Each of the three reads and the probe's snapshot write is limited to 5 s (on the probe, less if a retry has used up its 23 s budget, never under 1 s). A failed write is logged to the server log.
 
 **Event entries are bounded** (`eventLog.ts`). Messages are one line of at most 1000 characters; meta over 4000 characters, or not serialisable, is trimmed (lists to 5 items with a `<key>Count`, strings to 200 characters, then numbers and booleans only) and marked `truncated`. A write is given up after 5 s; a lost write goes to the server log.
 
-**Daily snapshots** (`uptimeStore.ts:74-124`). One document per UTC day and component. Each call increments `checksCount` and one of `okCount`, `degradedCount` or `downCount`. `worstRank` is the day's worst status. `slotRanks` keeps the worst status per UTC half-hour slot (48 slots). `updates` keeps the last six incident entries (`$slice: -6`) with the time and a safe note.
+**Daily snapshots** (`uptimeStore.ts`). One document per UTC day and component. Each call increments `checksCount` and one of `okCount`, `degradedCount` or `downCount`. `worstRank` is the day's worst status. `slotRanks` keeps the worst status per UTC half-hour slot (48 slots). `updates` keeps the last six incident entries (`$slice: -6`) with the time and a safe note.
 
-**Safe incident notes** (`uptime.ts:221-229`). `down` becomes `Not responding`. `degraded` shows `HTTP nnn` only when the detail matches that pattern; anything else becomes `Degraded response`.
+**Safe incident notes** (`uptime.ts`). `down` becomes `Not responding`. `degraded` shows `HTTP nnn` only when the detail matches that pattern; anything else becomes `Degraded response`.
 
-**Uptime percentage** (`uptime.ts:169-187`). For each monitored day (status other than `none`), the score is `(okCount + 0.5 * degradedCount) / checksCount`. When there are no counts for a day, `up` scores 1 and `degraded` scores 0.5. The result is the average over monitored days, times 100. Days with no data are excluded, not counted as 100%. `null` means no monitored day exists.
+**Uptime percentage** (`uptime.ts`). For each monitored day (status other than `none`), the score is `(okCount + 0.5 * degradedCount) / checksCount`. When there are no counts for a day, `up` scores 1 and `degraded` scores 0.5. The result is the average over monitored days, times 100. Days with no data are excluded, not counted as 100%. `null` means no monitored day exists.
 
 **Counts are per probe.** The score weights each persisted probe equally. Since #730 only the scheduled probe (`getSystemStatus({ persist: true })`) writes the history, so a visit to `/status` or `GET /api/status` no longer adds a check and the 48-checks-a-day claim holds when the workflow runs. Slots the probe missed are still dropped from the percentage (#733).
 
 **Half-hour slots.** `utcHalfHourSlot` maps a time to one of 48 slots per UTC day. The 24-hour view uses these slots (`recent24h`).
 
-**Cron history** (`uptime.ts:236`). Three sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing) (`health.ts:146-150`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts:126`), and the public projection excludes them too (`health.ts:159`). Up to 2000 events per source are read.
+**Cron history** (`uptime.ts`). Three sources are shown: `cron:status-check` (Infrastructure probe), `cron:evaluate-alerts` (Alert evaluation), `cron:index-corpus` (Corpus indexing) (`CRON_SOURCES` in `health.ts`). Other cron routes are not on the public list. Events are read without `message` and `meta` (`eventLog.ts`), and the public projection excludes them too (`toPublicCronRun`). Up to 2000 events per source are read.
 
 **Recording gate** (`sharedData.ts` `statusHistoryWriter`, `uptimeStore.ts`). `next dev` and Vercel previews never write. In hosted mode only the Vercel production deployment (`VERCEL_ENV=production`) writes, and it marks the day documents `writtenBy: 'hosted'`. A self-hosted install writes without any Vercel variable, unless the database holds a marked document: then it is the public site's database and the install writes nothing (#895). The mark expires with the 30-day TTL, and history written before #895 has none, so both start to protect from the first hosted probe after it. The run events that feed the public cron history (the probe, alert evaluation and corpus indexing, including a run skipped by the kill switch) are logged under the same rule (`runHistory.ts`, #921, #998); elsewhere the routes still do their work and answer as usual.
 
-**Event levels.** The probe writes `error` when overall is `down`, `warn` when `degraded`, `info` otherwise (`status-check/route.ts:24-26`). The message lists the failing component ids. Skipped jobs write `warn`. Control changes write `warn`.
+**Event levels.** The probe writes `error` when overall is `down`, `warn` when `degraded`, `info` otherwise (`status-check/route.ts`). The message lists the failing component ids. Skipped jobs write `warn`. Control changes write `warn`.
 
-**Operator gate** (`admin.ts:14-25`). Self-host: any non-null user id is an operator (the single `local` user). Hosted: only ids listed in `ADMIN_USER_IDS`, comma-separated and trimmed. An empty list means nobody.
+**Operator gate** (`admin.ts`). Self-host: any non-null user id is an operator (the single `local` user). Hosted: only ids listed in `ADMIN_USER_IDS`, comma-separated and trimmed. An empty list means nobody.
 
 **Cost controls** (`controls.ts`). Three switches (`operatorAi`, `emails`, `scheduledJobs`), two daily limits (`operatorAiCalls`, `emails`, per UTC day, `null` means no limit), and two token rates (rupees per million input or output tokens, typed by the operator, `null` means no estimate). Limits are capped at 1,000,000. Defaults: nothing stopped, no limits, no rates.
 
-**Limit counting** (`ledger.ts:42-60`). With a limit, the increment is a conditional upsert: it matches only while `calls` is below the limit. At the limit the upsert collides on `_id` and the call is refused (error 11000). A limit of 0 refuses everything.
+**Limit counting** (`ledger.ts`). With a limit, the increment is a conditional upsert: it matches only while `calls` is below the limit. At the limit the upsert collides on `_id` and the call is refused (error 11000). A limit of 0 refuses everything.
 
 **Fail direction** (`gate.ts`):
 
 - Operator AI: unreadable controls, a stop, a limit or a counter error all refuse the call. Fail closed.
-- Email: a stop or a limit refuses. An unreadable control set means no stop and no limit. A counter error sends anyway. Fail open, by design (`gate.ts:2-3`).
+- Email: a stop or a limit refuses. An unreadable control set means no stop and no limit. A counter error sends anyway. Fail open, by design (`gate.ts`).
 - Scheduled jobs: an unreadable control set means not stopped, so the job runs. Fail open, by design.
 
-**Metering** (`meter.ts`). Operator calls are counted when claimed, so the token record adds `calls: 0`. A user's own calls add one call each and are not gated. Token counts are recorded on the stream's `finish` part (`meter.ts:50-53`); a stream that ends early records no tokens.
+**Metering** (`meter.ts`). Operator calls are counted when claimed, so the token record adds `calls: 0`. A user's own calls add one call each and are not gated. Token counts are recorded on the stream's `finish` part (`meter.ts`); a stream that ends early records no tokens.
 
-**Estimate** (`report.ts:41`). Rupee estimate = input tokens times input rate, plus output tokens times output rate, per million. Shown only when a rate is set.
+**Estimate** (`report.ts`). Rupee estimate = input tokens times input rate, plus output tokens times output rate, per million. Shown only when a rate is set.
 
-**Headroom panel** (`report.ts:59-92`). Resend: 100 emails per day and 3,000 per month, both hard-coded free-plan figures, with a note to confirm them. Atlas storage: 512 MB, hard-coded, measured through `mongoStorageMb()`. Vercel, Neon, Upstash and Cloud Run are marked not measured. Upstash and Cloud Run have no measurement at all.
+**Headroom panel** (`report.ts`). Resend: 100 emails per day and 3,000 per month, both hard-coded free-plan figures, with a note to confirm them. Atlas storage: 512 MB, hard-coded, measured through `mongoStorageMb()`. Vercel, Neon, Upstash and Cloud Run are marked not measured. Upstash and Cloud Run have no measurement at all.
 
 ## 6. API reference
 
@@ -360,13 +359,13 @@ Checked against `public/openapi.json`. The table lists every route in scope. Sta
 | Method and path | Auth (code) | Auth (spec) | Purpose | Response codes (code vs spec) | Status |
 | --- | --- | --- | --- | --- | --- |
 | GET `/api/status` | none | none | Public status snapshot (`SystemStatus`) | 200 in both | match |
-| GET, POST `/api/cron/status-check` | Bearer `CRON_SECRET` (`cronAuth.ts`) | `cronBearer` | Probe, snapshot, event | 200, 401, 503 in both. **GET is in code but not in the spec.** | mismatch (GET undocumented) |
-| GET `/api/system/logs` | session, `allowPat: false` | `cookieAuth` | Event log feed | 200, 401, 403, 503 in both | match. The spec description still names only three cron routes as writers; other sources write too. |
+| GET, POST `/api/cron/status-check` | Bearer `CRON_SECRET` (`cronAuth.ts`) | `cronBearer` | Probe, snapshot, event | 200, 401, 503 in both. 503 means `CRON_SECRET` is unset, or the probe found the system down. | match |
+| GET `/api/system/logs` | session, `allowPat: false` | `cookieAuth` | Event log feed | 200, 401, 403, 503 in both | match |
 | GET `/api/system/users` | session, operator | `cookieAuth` | User figures and CSV | 200, 401, 403, 404, 503 in both | match |
 | GET, PATCH `/api/system/costs` | session, operator | `cookieAuth` | Read or patch controls | GET: 200, 401, 403, 503 in both. PATCH: 200, 401, 403, 422, 503 in both. | match |
-| POST `/api/system/revalidate` | session, operator, or `CRON_SECRET` | `cookieAuth` and `cronBearer` | Expire a symbol or tag | 200, 400, 401, 403, 503 in spec. Code shows 400, 401, 403 (`revalidate/route.ts:46-67`). 503 not traced. | match on the codes traced; the spec's 503 is unverified |
+| POST `/api/system/revalidate` | session, operator, or `CRON_SECRET` | `cookieAuth` and `cronBearer` | Expire a symbol or tag | 200, 400, 401, 403, 503 in spec. Code shows 400, 401, 403 (`revalidate/route.ts`). 503 not traced. | match on the codes traced; the spec's 503 is unverified |
 | GET `/api/system/emails/status` | session, operator | `cookieAuth` | Email diagnosis | 200, 401, 403 in both | Agrees since ADR 0119 removed `bearerAuth`. |
-| POST `/api/system/emails/test` | session, operator, `allowPat: false` (since #730) | `cookieAuth` **and `bearerAuth`** | One or all test emails | Code: 401, 403, 422, 409, 429. Spec: 200, 401, 403, 409, 422, 429. | **mismatch**: spec allows bearer (blocked by `patPolicy.ts:9`), tracked in #735. |
+| POST `/api/system/emails/test` | session, operator, `allowPat: false` (since #730) | `cookieAuth` | One or all test emails | Code: 401, 403, 422, 409, 429. Spec: 200, 401, 403, 409, 422, 429. | match |
 | POST `/api/system/emails/promo` | session, operator | `cookieAuth` | Announcement emails | Not traced beyond the auth lines | match on auth; codes unverified |
 
 The spec's `/api/status` description, "Live system health snapshot and 30-day history", matches the code. Where the spec lists a code the code does not return, the cause was not found in the paths read.
@@ -378,21 +377,21 @@ Collections are named as in code. Nothing here is copied from a live database.
 | Collection | Key | Fields | Indexes in code | Retention in code |
 | --- | --- | --- | --- | --- |
 | `systemEvents` | `_id` (ObjectId), `ts` | `level`, `source`, `message` (not public), `durationMs`, `meta` (not public) | `ensureEventLogIndexes` (`ts` desc, `source` and `ts`, TTL on `ts` at 30 days), run once per process on first use since #730. | 30 days once the TTL exists. |
-| `systemUptimeDays` | `day` and `componentId` (unique) | `checksCount`, `okCount`, `degradedCount`, `downCount`, `worstRank`, `issueCount`, `slotRanks`, `updates` (max 6), `updatedAt`, `writtenBy` (hosted only) | Unique `day_component`, TTL on `updatedAt` at 30 days. Created on first write (`uptimeStore.ts:41-55`). | 30 days after the last write. |
+| `systemUptimeDays` | `day` and `componentId` (unique) | `checksCount`, `okCount`, `degradedCount`, `downCount`, `worstRank`, `issueCount`, `slotRanks`, `updates` (max 6), `updatedAt`, `writtenBy` (hosted only) | Unique `day_component`, TTL on `updatedAt` at 30 days. Created on first write (`uptimeStore.ts`). | 30 days after the last write. |
 | `costControls` | `_id: 'controls'` | `stopped`, `limits`, `rates`, `updatedAt` | None traced (single document). | Permanent (one document). |
 | `costDaily` | `_id` = `day|userId|metric` | `day`, `userId` (`operator` or a user id), `metric` (`aiCall`, `email`, `jobRun`), `calls`, `inputTokens`, `outputTokens` | None traced (the `_id` is the key). | **No TTL and no pruning in code.** The row count grows with users and days (F7). |
 
 Schema notes:
 
 - `systemEvents` holds no user content by design (`erasure.ts`, `NOT_PER_USER_COLLECTIONS`); operator actions record the operator's user id in `meta.by`. The `costs` and `revalidate` routes put operator input into `meta` or `message`.
-- `systemUptimeDays` holds only counts and sanitised notes, never raw errors (`uptimeStore.ts:1-3`).
-- `costDaily` rows for a user (not `operator`) exist only when a user's own AI call is metered. The operator report reads `operator` rows only (`report.ts:59`).
+- `systemUptimeDays` holds only counts and sanitised notes, never raw errors (`uptimeStore.ts`).
+- `costDaily` rows for a user (not `operator`) exist only when a user's own AI call is metered. The operator report reads `operator` rows only (`report.ts`).
 
 ## 8. External dependencies and channels
 
 | Dependency | Used for | When | Notes |
 | --- | --- | --- | --- |
-| MongoDB Atlas (native driver, `getDb`) | Ping, snapshots, events, controls, usage | Every status render and every write | The ping has no time limit in this code (F2). |
+| MongoDB Atlas (native driver, `getDb`) | Ping, snapshots, events, controls, usage | Every status render and every write | The ping is limited to 5 s. |
 | fundamentals-api (`/health`) | Component check | Every status render | Default base URL is `http://localhost:8420` if the variable is unset. |
 | Upstash Redis (REST) | Rate-limit check (`GET`) and limiter counters | Every status render when configured | Limiter behaviour on error is in `rateLimit.ts` (not traced here). |
 | Clerk | Presence check only, no network call | Hosted status renders | No Clerk call is made by the status code. |
@@ -410,13 +409,13 @@ Variable names only. No values are recorded here.
 | --- | --- | --- |
 | `CRON_SECRET` | `cronAuth.ts`, `api/system/revalidate/route.ts`, GitHub repo secret | Bearer for the probe and for revalidate. Missing on the server: 503. Missing in the workflow: the job fails at once. |
 | `STATUS_CHECK_URL` | `status-check.yml` (GitHub repo variable) | Overrides the probe target. A built-in default URL is used when unset. |
-| `FUNDAMENTALS_API_URL` | `health.ts:92` | Base URL for the fundamentals check. Defaults to a local address (F3). |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | `rateLimit.ts:21-22` | Redis for the rate-limit check. Absent means `not_configured`. |
-| `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `health.ts:140` | Presence checked on hosted. Missing: `down`. |
+| `FUNDAMENTALS_API_URL` | `health.ts` (`checkFundamentalsApi`) | Base URL for the fundamentals check. Defaults to a local address (F3). |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | `rateLimit.ts` | Redis for the rate-limit check. Absent means `not_configured`. |
+| `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `health.ts` (`checkAuth`) | Presence checked on hosted. Missing: `down`. |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | `isHosted()` in `deployment-mode.ts` | `hosted` on production. Controls the auth check, the admin gate and the users route. |
-| `ADMIN_USER_IDS` | `auth/admin.ts:16` | Hosted operator ids. Empty means nobody. |
+| `ADMIN_USER_IDS` | `auth/admin.ts` | Hosted operator ids. Empty means nobody. |
 | `VERCEL_ENV`, `NODE_ENV`, `NEXT_PUBLIC_DEPLOYMENT_MODE` | `sharedData.ts` | Whether snapshots are written (section 5). |
-| `NEXT_PUBLIC_APP_COMMIT` | `version.ts:9` | Build commit shown in the version info. Default `dev`. |
+| `NEXT_PUBLIC_APP_COMMIT` | `version.ts` | Build commit shown in the version info. Default `dev`. |
 | `MONGODB_URI` | `getDb()` via `@/lib/mongodb` | Database for every check and write. |
 
 `.env.local.example` documents these names for developers. It was not read for this page.
@@ -425,7 +424,7 @@ Variable names only. No values are recorded here.
 
 | Concern | Self-host | Hosted |
 | --- | --- | --- |
-| Operator | The single `local` user, any signed-in local request (`admin.ts:19`). | Only ids in `ADMIN_USER_IDS`. |
+| Operator | The single `local` user, any signed-in local request (`admin.ts`). | Only ids in `ADMIN_USER_IDS`. |
 | Auth check | `not_configured`, "no login required". | Presence of Clerk keys (`down` if missing). |
 | Rate-limit check | `not_configured` unless Upstash variables are set. Self-host runs unthrottled. | Expected to be configured. |
 | Snapshot writes | Written by any build other than `next dev` or a preview, into its own database. Nothing is written to a database the hosted site records in (#895). | Written only on Vercel production. |
@@ -438,7 +437,7 @@ Variable names only. No values are recorded here.
 **What the public page and `/api/status` show.** The status is returned to any visitor (`StatusPageClient.tsx`, `route.ts`). Visible by design:
 
 - The five component labels and statuses, latencies in milliseconds, and the per-day history with sanitised incident notes.
-- The cron labels, last run time, level and duration. Cron `message` and `meta` are not sent (`health.ts:159-166`).
+- The cron labels, last run time, level and duration. Cron `message` and `meta` are not sent (`toPublicCronRun` in `health.ts`).
 - The version string, the build commit (`version.ts`) and a link to `/changelog`.
 
 Visible static detail (not error text, but more than "Not responding"):
@@ -448,17 +447,17 @@ Visible static detail (not error text, but more than "Not responding"):
 - Self-host auth note, "Self-host mode — no login required".
 - On hosted with Clerk keys missing, the auth detail says only "Not configured".
 
-Hidden: driver and network error text, hostnames, addresses and `message`/`meta` from events. The `console.error` line in `health.ts:65` writes the driver message to the server log only.
+Hidden: driver and network error text, hostnames, addresses and `message`/`meta` from events. The `console.error` line in `failureDetail` (`health.ts`) writes the driver message to the server log only.
 
-**Probe authentication.** `authorizeCron` requires `CRON_SECRET`. There is no development bypass (`cronAuth.ts:2-3`). The probe response includes component details and is returned only to the bearer holder.
+**Probe authentication.** `authorizeCron` requires `CRON_SECRET`. There is no development bypass (`cronAuth.ts`). The probe response includes component details and is returned only to the bearer holder.
 
-**Operator routes.** Every route calls `getCurrentUserId({ allowPat: false })` (the test-email route joined them in #730), so a personal access token never works. The proxy also refuses tokens there: neither is on the allow-list (`patPolicy.ts`). Pages answer 404 to non-operators, which hides that the console exists (`system/page.tsx:12`).
+**Operator routes.** Every route calls `getCurrentUserId({ allowPat: false })` (the test-email route joined them in #730), so a personal access token never works. The proxy also refuses tokens there: neither is on the allow-list (`patPolicy.ts`). Pages answer 404 to non-operators, which hides that the console exists (`system/page.tsx`).
 
 **Mutations.** Cost control changes go through a strict Zod schema (`controlsPatchSchema` is `.strict()`). Revalidate uses a strict request schema (`revalidateRequestSchema`). Cross-site writes to `/api/*` are refused at the proxy (section 4 of the settings page covers this).
 
-**Abuse.** `/status` is a page, not under `/api`, so the proxy rate limit does not cover it (F8). Each render runs the full check set and writes a snapshot. On hosted, `GET /api/status` is covered by the default `/api` rate limit (`proxy.ts:60`).
+**Abuse.** `/status` is a page, not under `/api`, so the proxy rate limit does not cover it (F8). Each render runs the full check set but writes nothing. On hosted, `GET /api/status` is covered by the default `/api` rate limit (`proxy.ts`), and its response may be cached for 30 s.
 
-**Privacy.** The user figures route and the CSV contain per-person data for operators only. The AI keys section reports counts and never reads key text (`Sections.tsx:118`). Event `meta` on cost changes contains only control values.
+**Privacy.** The user figures route and the CSV contain per-person data for operators only. The AI keys section reports counts and never reads key text (`Sections.tsx`). Event `meta` on cost changes contains only control values.
 
 **Secrets in the repo.** The workflow file contains no secret values; it reads `CRON_SECRET` from the repo secret store and uses `permissions: {}`.
 
@@ -466,31 +465,30 @@ Hidden: driver and network error text, hostnames, addresses and `message`/`meta`
 
 | Situation | What happens | Where |
 | --- | --- | --- |
-| MongoDB ping fails | `mongodb` is `down`, overall is `down`. Snapshots, cron events and history are not read or written. The crons list is empty. The page still renders. | `health.ts:75-87`, `:191-204` |
+| MongoDB ping fails | `mongodb` is `down`, overall is `down`. Snapshots, cron events and history are not read or written. The crons list is empty. The page still renders. | `checkMongo`, `getSystemStatus` |
 | MongoDB hangs (no error) | The ping gives up after 5 s and reports `down`. A hung history read or snapshot write also gives up after 5 s; the history shows as unavailable. | `health.ts` `withTimeout` |
-| Whole deployment down | The probe gets no 2xx and the workflow fails. No snapshot is written, so the history has a gap that is not shown as an outage. | `status-check.yml:46` |
+| Whole deployment down | The probe gets no 2xx and the workflow fails. No snapshot is written, so the history has a gap that is not shown as an outage. | `status-check.yml` |
 | MongoDB down during a probe | The probe answers 503 with `overall` `down` (so the workflow run fails), but the event is not written (the insert fails silently) and no snapshot is stored, so the outage leaves no mark in the history (#733). | `eventLog.ts`, `status-check/route.ts` |
-| Snapshot write fails | Returns `false` silently. The live status still merges into today's history (`todayAlreadyPersisted` is false). | `uptimeStore.ts:120-122`, `uptime.ts` |
-| Missed half-hour slots | Stored as no data (`none`), not as down. They are excluded from the uptime average, so the percentage overstates availability (F9). | `uptime.ts:169-187` |
+| Snapshot write fails | Returns `false` silently. The live status still merges into today's history (`todayAlreadyPersisted` is false). | `uptimeStore.ts`, `uptime.ts` |
+| Missed half-hour slots | Stored as no data (`none`), not as down. They are excluded from the uptime average, so the percentage overstates availability (F9). | `uptime.ts` |
 | fundamentals API slow | Page views: `down` after 15 seconds (#790). Scheduled probe: one more 6 s attempt, recorded as `degraded` if it answers, so the run stays green and the check counts as half in the uptime figure; `down` if both time out (#884). | `health.ts` |
-| fundamentals API variable unset on hosted | The default `localhost` address is used. Shows `down` (F3). | `health.ts:92` |
-| Redis down or not configured | Rate limit `down` or `not_configured`. The overall status does not change. | `health.ts:116-128` |
-| Clerk keys missing on hosted | `down` for auth. The overall status does not change. | `health.ts:134-144` |
+| fundamentals API variable unset on hosted | The default `localhost` address is used. Shows `down` (F3). | `checkFundamentalsApi` |
+| Redis down or not configured | Rate limit `down` or `not_configured`. The overall status does not change. | `checkRateLimiter` |
+| Clerk keys missing on hosted | `down` for auth. The overall status does not change. | `checkAuth` |
 | Event log insert fails | Dropped, with a line in the server log. The caller is not affected. | `eventLog.ts` |
 | Event or snapshot read fails | The status still renders; `availability` marks the data unavailable. On `/system`, a failed log read answers 503 and the table says it is unavailable. | `health.ts`, `api/system/logs/route.ts` |
-| Cost controls cannot be read | AI off, email on with no limit, jobs run. | `gate.ts:9-45` |
-| Cost controls stored document is invalid | `getControls` throws, which is caught as "unreadable" (see the row above). | `controls.ts:57-58` |
-| Counter write fails (AI) | AI refused. | `gate.ts:25-28` |
-| Counter write fails (email) | Email sent with no count (fail open). | `gate.ts:37-40` |
-| Concurrent control changes | Read-merge-write, not atomic. Last write wins for a field changed at the same moment (F10). | `controls.ts:62-65` |
-| Operator page refresh | The console re-reads `/api/status` and `/api/system/logs`. No live push. | `SystemPageClient.tsx:54,72` |
+| Cost controls cannot be read | AI off, email on with no limit, jobs run. | `gate.ts` |
+| Cost controls stored document is invalid | `getControls` throws, which is caught as "unreadable" (see the row above). | `controls.ts` |
+| Counter write fails (AI) | AI refused. | `gate.ts` |
+| Counter write fails (email) | Email sent with no count (fail open). | `gate.ts` |
+| Concurrent control changes | Only the patched fields are written (`$set` on dotted paths, #730), so saves to different fields do not undo each other. For the same field the last write wins. | `updateControls` in `controls.ts` |
+| Operator page refresh | The console re-reads `/api/status` and `/api/system/logs`. No live push. | `SystemPageClient.tsx` |
 
 Open questions (not resolved in code, not verified here):
 
 - Whether the production `systemEvents` already had a TTL index before #730 (created by hand or elsewhere).
 - Whether the GitHub schedule for `status-check.yml` is enabled and succeeding on the repository.
 - Whether the status page or the console is ever cached by the CDN. Both are `force-dynamic`; response headers were not checked.
-- What triggers the client `/api/status` fetch on the public page (no timer in the file).
 
 ## 13. Testing
 
@@ -498,16 +496,16 @@ Tests exist beside the code. None were run for this page (the brief forbids it).
 
 - Probe and status route: `src/app/api/cron/status-check/cron.route.test.ts`, `src/app/api/status/status.route.test.ts`.
 - Health and history: `src/lib/system/health.test.ts`, `uptime.test.ts`, `uptimeStore.test.ts`, `eventLog.test.ts`, `sharedData.test.ts`.
-- Cost gate and report: `src/lib/costs/gate.test.ts`, `report.test.ts`.
+- Costs: `src/lib/costs/controls.test.ts`, `gate.test.ts`, `meter.test.ts`, `pausedJob.test.ts`, `report.test.ts`.
 - Operator routes: `src/app/api/system/costs/route.test.ts`, `logs/logs.route.test.ts`, `users/route.test.ts`, `revalidate/revalidate.route.test.ts`.
 - Operator gate: `src/lib/auth/admin.test.ts`.
 
 Gaps visible from the file list (not measured):
 
-- No test for the email routes (`emails/status`, `emails/test`, `emails/promo`) (#735).
-- `controls.ts` has tests since #730. No test for `ledger.ts`, `meter.ts` or `pausedJob.ts`; the conditional limit upsert (`ledger.ts:42-60`) and the stream token recording (`meter.ts:50-53`) are not covered (#735).
+- No test for the `emails/status` and `emails/test` routes (`emails/promo` has one) (#735).
+- `controls.ts`, `gate.ts`, `meter.ts`, `pausedJob.ts` and `report.ts` have tests. No test for `ledger.ts`, so the conditional limit upsert is not covered (#735).
 - No test for the components (`StatusPageClient`, `UptimeCard`, `SystemPageClient`, `CostsClient`, `UsersClient`).
-- No end-to-end spec: `e2e/` contains only conviction, portfolio, database and global setup.
+- No end-to-end spec in `e2e/` covers the status page or the console.
 - The spec and route mismatches in section 6 are not caught by any test found.
 - `eventLog.test.ts` now checks that the indexes are created once.
 
@@ -574,3 +572,5 @@ Still open on #733: an independent record of probe outcomes and counting missed 
 **2026-12-29, #884:** a Cloud Run cold start of 19.9 s outlasted the 15 s health check. The scheduled probe now retries once after a timeout (6 s) and records `degraded` if the service then answers. The history note reads `Degraded response`. Page views and `GET /api/status` do not retry, so they can still show `Not responding` during a long cold start. To stay under the route's `maxDuration = 30`, the probe's history write and reads share a 23 s budget. Stored history is unchanged. **Production check after deploy:** watch scheduled `status-check` runs for a day.
 
 **2026-12-30, #895:** a production build run on a local machine no longer adds to the public history: the gate now depends on the deployment mode, and hosted day documents are marked so a self-hosted-mode build on the same database stays out. Stored history is unchanged. **Production check after deploy:** after the next `status-check` run, today's `systemUptimeDays` documents have `writtenBy: 'hosted'`.
+
+**2026-12-31, #906:** corrected statements that predated #730 (page loads writing snapshots, the probe answering 200 when down, the read-merge-write of controls, spec mismatches, test gaps) and replaced line-number references with file and function names. Documentation only; checked by reading the code.
