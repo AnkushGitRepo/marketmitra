@@ -1,7 +1,7 @@
 import { runDispatch } from '@/lib/analysts/dispatchRun';
 import { ensureDispatchIndexes } from '@/lib/analysts/dispatchStore';
 import { listUsersWithActiveAnalysts } from '@/lib/analysts/store';
-import { getPreferences } from '@/lib/preferences/store';
+import { readPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
 
 const SOURCE = 'cron:analyst-dispatch';
@@ -31,7 +31,7 @@ export async function runAnalystDispatch(only?: string): Promise<DispatchOutcome
     for (const userId of await listUsersWithActiveAnalysts(only)) {
       data.users += 1;
       try {
-        if (!(await getPreferences(userId).then((p) => p.agents.auto).catch(() => true))) {
+        if (!(await readPreferences(userId).then((p) => p.agents.auto).catch(() => false))) {
           data.skippedOff += 1;
           continue;
         }

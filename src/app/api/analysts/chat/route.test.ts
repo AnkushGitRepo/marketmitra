@@ -111,3 +111,12 @@ describe('POST /api/analysts/chat', () => {
     });
   });
 });
+
+describe('POST /api/analysts/chat - error envelope (#748)', () => {
+  it('answers errors as { success: false, error }, like the other analyst routes', async () => {
+    state.userId = null;
+    expect(await (await call({ messages: [msg] })).json()).toEqual({ success: false, error: 'Not authenticated' });
+    state.userId = 'u1';
+    expect(await (await call({})).json()).toEqual({ success: false, error: 'Invalid request' });
+  });
+});

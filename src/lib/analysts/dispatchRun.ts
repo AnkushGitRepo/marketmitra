@@ -1,16 +1,22 @@
 // Builds and delivers one user's morning dispatch (#129): in-app notification plus email, through the same fan-out the alerts use.
 // Only the in-app record and email: no Slack, Telegram, WhatsApp or webhook in this phase.
 
+import { createHash } from 'node:crypto';
 import { getQuotes } from '@/lib/dashboard/quotes';
 import { listHoldings } from '@/lib/holdings';
-import { deliverNotification, resolveEmailRoute } from '@/lib/notifications/deliver';
+import { deliverEmail, deliverNotification, resolveEmailRoute } from '@/lib/notifications/deliver';
 import { dispatchToEmailData } from './briefEmail';
-import { buildDispatch, DISPATCH_WINDOW_MS, portfolioPositions, portfolioWeights, renderDispatchText, type Dispatch, type PositionsBySymbol } from './dispatch';
-import { saveDispatch, setDispatchOutcome, type DispatchEmail } from './dispatchStore';
+import { buildDispatch, DISPATCH_WINDOW_MS, portfolioPositions, portfolioWeights, renderDispatchText, upgradeDispatch, type Dispatch, type PositionsBySymbol } from './dispatch';
+import { claimRetry, saveDispatch, setDispatchOutcome, type DispatchEmail, type StoredDispatch } from './dispatchStore';
 import { istDay } from './caps';
 import { getMemories, listAnalysts, recentEntries } from './store';
 
 export const DISPATCH_HREF = '/agents';
+/** Stored when delivery threw, which happens only before the in-app record is written: the retry then does the whole delivery. */
+const NOT_DELIVERED = 'not delivered';
+
+/** One key per user and India day, so a send that failed only on our side is not delivered twice. The user id is not sent as is. */
+const emailKeyFor = (userId: string, day: string): string => `morning-brief/${day}/${createHash('sha256').update(userId).digest('hex')}`;
 
 interface PortfolioFigures {
   weights: Record<string, number>;
@@ -53,9 +59,11 @@ export interface DeliveryReport {
   detail: string | null;
 }
 
-async function deliver(userId: string, title: string, body: string, brief?: Dispatch): Promise<DeliveryReport> {
+const payloadFor = (title: string, body: string, brief?: Dispatch) => ({ kind: 'insight' as const, title, body, href: DISPATCH_HREF, meta: { source: 'morning-dispatch', ...(brief ? { morningBrief: dispatchToEmailData(brief) } : {}) } });
+
+async function deliver(userId: string, title: string, body: string, brief?: Dispatch, emailKey?: string): Promise<DeliveryReport> {
   const route = await resolveEmailRoute(userId);
-  const { results } = await deliverNotification(userId, { kind: 'insight', title, body, href: DISPATCH_HREF, meta: { source: 'morning-dispatch', ...(brief ? { morningBrief: dispatchToEmailData(brief) } : {}) } }, route.kind === 'send' ? { email: route.to } : { email: false, emailSkipped: route.reason });
+  const { results } = await deliverNotification(userId, payloadFor(title, body, brief), route.kind === 'send' ? { email: route.to, emailKey } : { email: false, emailSkipped: route.reason });
   const email = results.find((r) => r.channel === 'email');
   if (!email) return { email: 'skipped', detail: route.kind === 'skip' ? route.reason : null };
   return { email: email.status === 'sent' ? 'sent' : email.status === 'skipped' ? 'skipped' : 'failed', detail: email.detail ?? null };
@@ -63,15 +71,35 @@ async function deliver(userId: string, title: string, body: string, brief?: Disp
 
 export type RunResult = { kind: 'sent'; report: DeliveryReport } | { kind: 'nothing' } | { kind: 'already' };
 
-/** The scheduled path: saves the brief once per India day, then delivers it. */
+/** The second try of a saved brief: the email alone when the in-app record was written, everything when nothing was. */
+async function retry(userId: string, saved: StoredDispatch): Promise<DeliveryReport> {
+  const brief = upgradeDispatch(saved.dispatch);
+  const key = emailKeyFor(userId, saved.day);
+  if (saved.emailDetail === NOT_DELIVERED) return deliver(userId, saved.title, saved.body, brief, key);
+  const route = await resolveEmailRoute(userId);
+  if (route.kind === 'skip') return { email: 'skipped', detail: route.reason };
+  const result = await deliverEmail(userId, payloadFor(saved.title, saved.body, brief), route.to, key);
+  return { email: result.status === 'sent' ? 'sent' : result.status === 'skipped' ? 'skipped' : 'failed', detail: result.detail ?? null };
+}
+
+/** The scheduled path: saves the brief once per India day, then delivers it. A later run of the same day retries a failed email once. */
 export async function runDispatch(userId: string, now: Date): Promise<RunResult> {
+  const failed = await claimRetry(userId, istDay(now), now);
+  if (failed) {
+    const report = await retry(userId, failed);
+    await setDispatchOutcome(userId, istDay(now), report.email, report.detail);
+    return { kind: 'sent', report };
+  }
   const d = await previewDispatch(userId, now);
   if (!d) return { kind: 'nothing' };
   const body = renderDispatchText(d);
   // Claim the day first, so two overlapping runs cannot both send.
   const claimed = await saveDispatch(userId, { day: istDay(now), title: d.title, body, dispatch: d, email: 'skipped', emailDetail: 'pending' }, now);
   if (!claimed) return { kind: 'already' };
-  const report = await deliver(userId, d.title, body, d);
+  const report = await deliver(userId, d.title, body, d, emailKeyFor(userId, istDay(now))).catch(async (err) => {
+    await setDispatchOutcome(userId, istDay(now), 'failed', NOT_DELIVERED).catch(() => undefined);
+    throw err;
+  });
   await setDispatchOutcome(userId, istDay(now), report.email, report.detail);
   return { kind: 'sent', report };
 }

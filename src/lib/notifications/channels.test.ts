@@ -65,6 +65,15 @@ describe('sendEmail', () => {
     expect(arg.html).not.toContain('Open MarketMitra</a></p>\n  <p style="font-size:11.5px');
   });
 
+  it('passes an idempotency key to the provider only when given one (#748)', async () => {
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    send.mockResolvedValue({ data: { id: 'e_3' }, error: null });
+    await sendEmail('u@example.com', payload, { idempotencyKey: 'brief/1' });
+    await sendEmail('u@example.com', payload);
+    expect(send.mock.calls[0][1]).toEqual({ idempotencyKey: 'brief/1' });
+    expect(send.mock.calls[1]).toHaveLength(1);
+  });
+
   it('honours ALERT_EMAIL_FROM', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_test');
     vi.stubEnv('ALERT_EMAIL_FROM', 'MarketMitra <alerts@marketmitra.app>');

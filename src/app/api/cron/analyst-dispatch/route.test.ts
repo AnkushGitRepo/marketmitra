@@ -6,7 +6,7 @@ vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => state.hosted }));
 vi.mock('@/lib/analysts/dispatchStore', () => ({ ensureDispatchIndexes: async () => undefined }));
 vi.mock('@/lib/analysts/store', () => ({ listUsersWithActiveAnalysts: async (only?: string) => (state.scopes.push(only), state.users.filter((u) => !only || u === only)) }));
 vi.mock('@/lib/analysts/dispatchRun', () => ({ runDispatch: async (u: string) => (state.ran.push(u), { kind: state.result }) }));
-vi.mock('@/lib/preferences/store', () => ({ getPreferences: async (u: string) => ({ agents: { auto: state.auto[u] ?? true } }) }));
+vi.mock('@/lib/preferences/store', () => ({ readPreferences: async (u: string) => ({ agents: { auto: state.auto[u] ?? true } }) }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: async () => undefined }));
 
 const { POST } = await import('./route');

@@ -203,7 +203,7 @@ class EmailSendError extends Error {
 export async function sendEmail(
   to: string,
   payload: NotificationPayload,
-  options: { sleep?: (ms: number) => Promise<void> } = {}
+  options: { sleep?: (ms: number) => Promise<void>; /** The provider sends one message per key (kept 24 hours). */ idempotencyKey?: string } = {}
 ): Promise<ChannelResult> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -214,17 +214,11 @@ export async function sendEmail(
   const gate = await claimEmail();
   if (!gate.ok) return { channel: 'email', status: 'error', detail: gate.reason };
   const resend = new Resend(apiKey);
+  const message = { from: process.env.ALERT_EMAIL_FROM || DEFAULT_FROM, to, subject, html, text, replyTo: replyToFromEnv() };
   try {
     await retryWithBackoff(
       async () => {
-        const { error } = await resend.emails.send({
-          from: process.env.ALERT_EMAIL_FROM || DEFAULT_FROM,
-          to,
-          subject,
-          html,
-          text,
-          replyTo: replyToFromEnv(),
-        });
+        const { error } = options.idempotencyKey ? await resend.emails.send(message, { idempotencyKey: options.idempotencyKey }) : await resend.emails.send(message);
         if (error) {
           const e = error as { message?: string; name?: string; statusCode?: number | null };
           throw new EmailSendError(e.message || 'resend error', e.statusCode ?? undefined, e.name);

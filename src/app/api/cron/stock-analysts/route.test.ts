@@ -40,7 +40,7 @@ vi.mock('@/lib/analysts/store', () => ({
   markFailure: async (_u: string, symbol: string) => (state.failed.push(symbol), 'initializing'),
   requeueRetryable: async (only?: string) => (state.requeueScopes.push(only), state.requeued),
 }));
-vi.mock('@/lib/preferences/store', () => ({ getPreferences: async (u: string) => ({ agents: { auto: state.auto[u] ?? true } }) }));
+vi.mock('@/lib/preferences/store', () => ({ readPreferences: async (u: string) => ({ agents: { auto: state.auto[u] ?? true } }) }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: async () => undefined }));
 
 const { POST } = await import('./route');

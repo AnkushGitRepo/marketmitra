@@ -1,4 +1,4 @@
-import { getPreferences } from '@/lib/preferences/store';
+import { readPreferences } from '@/lib/preferences/store';
 import { ensureAnalystIndexes, forgetRemoval, spawnAnalyst } from './store';
 
 /** A new holding gets an analyst unless the user turned automatic analysts off. Best effort: it must never fail adding a holding. */
@@ -6,7 +6,7 @@ export async function autoSpawnForHolding(userId: string, symbol: string): Promi
   try {
     // Newly added, so an earlier removal no longer applies, whether or not an analyst is created for it now.
     await forgetRemoval(userId, symbol);
-    const prefs = await getPreferences(userId);
+    const prefs = await readPreferences(userId);
     if (!prefs.agents.auto) return;
     await ensureAnalystIndexes().catch(() => undefined);
     await spawnAnalyst(userId, symbol, 'holding');

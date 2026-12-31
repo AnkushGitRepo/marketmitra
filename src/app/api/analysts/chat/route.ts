@@ -86,15 +86,15 @@ async function cardTools(userId: string, symbol: string | undefined) {
 async function handlePOST(request: Request) {
   // Session only: this spends the user's own AI key, like the other analyst endpoints.
   const userId = await getCurrentUserId({ allowPat: false });
-  if (!userId) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: 'Invalid request' }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 422 });
   const validated = await safeValidateUIMessages({ messages: parsed.data.messages });
-  if (!validated.success) return NextResponse.json({ error: 'Invalid request' }, { status: 422 });
+  if (!validated.success) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 422 });
 
   const aiConfig = await getUserAiConfig(userId);
-  if (!aiConfig) return NextResponse.json({ error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' }, { status: 400 });
+  if (!aiConfig) return NextResponse.json({ success: false, error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' }, { status: 400 });
 
   // Guarded unless a local user or a hosted admin opted in (ADR 0054, 0070).
   const mode = await resolvePromptMode(userId);
@@ -105,9 +105,9 @@ async function handlePOST(request: Request) {
   try {
     system = await buildSystem(userId, parsed.data.symbol, mode, web);
   } catch {
-    return NextResponse.json({ error: 'Could not load the analyst. Try again.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Could not load the analyst. Try again.' }, { status: 500 });
   }
-  if (system === null) return NextResponse.json({ error: 'No analyst for this stock' }, { status: 404 });
+  if (system === null) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });
 
   const cards = prefs.chat.richReplies ? await cardTools(userId, parsed.data.symbol) : null;
   const finalSystem = cards ? `${system}\n\n${ANALYST_CARDS_PROMPT(cards.name)}` : system;
@@ -128,7 +128,7 @@ async function handlePOST(request: Request) {
       },
     });
   } catch {
-    return NextResponse.json({ error: 'The AI request failed. Please try again.' }, { status: 502 });
+    return NextResponse.json({ success: false, error: 'The AI request failed. Please try again.' }, { status: 502 });
   }
 }
 

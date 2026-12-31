@@ -112,7 +112,9 @@ export function addUserFact(memory: AnalystMemory, text: string, now: Date): Ana
 export function editFact(memory: AnalystMemory, id: string, text: string, now: Date): AnalystMemory {
   const fact = clean(text, FACT_CHARS);
   if (!fact || !memory.facts.some((f) => f.id === id)) return memory;
-  return { ...memory, facts: memory.facts.map((f) => (f.id === id ? { ...f, fact, origin: 'user' as const, updatedAt: now.toISOString() } : f)), updatedAt: now.toISOString() };
+  // Rewritten text is no longer what the cited page said, so the citation goes with the old words.
+  const edit = (f: MemoryFact): MemoryFact => ({ ...f, fact, source: fact === f.fact ? f.source : null, origin: 'user', updatedAt: now.toISOString() });
+  return { ...memory, facts: memory.facts.map((f) => (f.id === id ? edit(f) : f)), updatedAt: now.toISOString() };
 }
 
 export const removeFact = (memory: AnalystMemory, id: string): AnalystMemory => (memory.facts.some((f) => f.id === id) ? { ...memory, facts: memory.facts.filter((f) => f.id !== id) } : memory);

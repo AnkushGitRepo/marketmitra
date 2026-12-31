@@ -7,7 +7,7 @@ import type { SignalBundle } from '@/lib/ai/stockSignalsServer';
 import type { AiConfig } from '@/lib/ai/providers';
 import type { z } from 'zod';
 import { ANALYST_JOURNAL_SYSTEM, ANALYST_MEMO_SYSTEM, ANALYST_RESEARCH_SYSTEM } from '@/lib/ai/prompts';
-import { canSpend, type Usage } from './caps';
+import { canSpend, istDay, type Usage } from './caps';
 import { detectEvents } from './events';
 import { NO_KEY_NOTE } from './keyNote';
 import { applyFindings, parseFindings } from './memory';
@@ -136,23 +136,31 @@ export async function initiate(a: AnalystRecord, deps: EngineDeps): Promise<Init
   return 'initiated';
 }
 
+/** One breach of one criterion per India day, so a check run again after a failed write does not report it twice (#748). */
+const breachKey = (metric: string, now: Date): string => `thesis:${metric}:${istDay(now)}`;
+
 /**
  * The thesis criteria, checked with no AI: seeds defaults for a dossier that has none, writes a high-alert journal entry for each new
- * breach and tells the user. Returns the number of new breaches. A failed notification never loses the journal entry.
+ * breach and tells the user. Returns the number of new breaches. The entry and notification come before the breach flag is saved, so a
+ * failed write is tried again at the next check instead of losing the breach. A failed notification never loses the journal entry.
  */
 async function checkCriteria(a: AnalystRecord, bundle: SignalBundle, now: Date, deps: EngineDeps): Promise<number> {
   const current = a.criteria ?? defaultCriteria(bundle.signals);
   const { criteria, breaches } = evaluateCriteria(current, bundle.signals);
+  const keys = breaches.map((b) => breachKey(b.criterion.metric, now));
+  const journaled = new Set(keys.length > 0 ? await deps.journaledKeys(a.userId, a.symbol, keys) : []);
+  for (const b of breaches) {
+    const key = breachKey(b.criterion.metric, now);
+    if (journaled.has(key)) continue;
+    const entry = breachEntry(b, a.symbol, now);
+    await deps.appendJournal({ ...entry, userId: a.userId, eventKeys: [key] });
+    await deps.notify(a.userId, { title: `${a.symbol}: ${entry.title}`, body: entry.body ?? entry.title, href: `/stock/${a.symbol}`, meta: { symbol: a.symbol, criterion: b.criterion.metric, source: 'thesis-criterion' } }).catch(() => undefined);
+  }
   if (a.criteria === null) await deps.seedCriteria(a.userId, a.symbol, criteria);
   else {
     // Evaluation keeps the list's order and changes nothing but the breach flag.
     const flags = criteria.filter((c, i) => c.breached !== current[i].breached).map(({ id, breached }) => ({ id, breached }));
     if (flags.length > 0) await deps.saveBreaches(a.userId, a.symbol, flags);
-  }
-  for (const b of breaches) {
-    const entry = breachEntry(b, a.symbol, now);
-    await deps.appendJournal({ ...entry, userId: a.userId });
-    await deps.notify(a.userId, { title: `${a.symbol}: ${entry.title}`, body: entry.body ?? entry.title, href: `/stock/${a.symbol}`, meta: { symbol: a.symbol, criterion: b.criterion.metric, source: 'thesis-criterion' } }).catch(() => undefined);
   }
   return breaches.length;
 }
@@ -194,8 +202,10 @@ async function researchEvents(a: AnalystRecord, events: readonly MaterialEvent[]
   const findings = parseFindings(run.text);
   const { before, after: next } = await deps.updateMemory(a.userId, a.symbol, (current) => applyFindings(current, findings, allowed, now));
   const memoryChanged = next !== before;
-  const firstSource = next.deltas[0]?.source ?? next.facts.filter((f) => f.origin === 'agent').at(-1)?.source ?? null;
-  return { entry: { ...entry, sourceUrl: memoryChanged ? firstSource : null }, memoryChanged, searches: run.searches, facts: next.facts.length - before.facts.length };
+  // Only what this run added may be cited: an older change or fact came from a page this check did not read.
+  const oldIds = new Set([...before.deltas, ...before.facts].map((x) => x.id));
+  const sourceUrl = next.deltas.find((d) => !oldIds.has(d.id))?.source ?? next.facts.filter((f) => !oldIds.has(f.id)).at(-1)?.source ?? null;
+  return { entry: { ...entry, sourceUrl }, memoryChanged, searches: run.searches, facts: next.facts.length - before.facts.length };
 }
 
 export async function heartbeat(a: AnalystRecord, deps: EngineDeps): Promise<HeartbeatResult> {
