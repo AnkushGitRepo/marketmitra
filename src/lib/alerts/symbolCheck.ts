@@ -7,6 +7,9 @@ import { isListedSymbol } from '@/lib/security/listedSymbol';
 /** What can name a listed security (`services/fundamentals-api/app/api/deps.py`). */
 const LISTED_SYMBOL = /^[A-Za-z0-9&._-]{1,30}$/;
 
+/** A company that is always quoted, asked for alongside to tell an unknown symbol from a silent price source. */
+const REFERENCE_SYMBOL = 'RELIANCE';
+
 export function unknownSymbolMessage(symbol: string): string {
   return `No NSE stock or tracked index has the symbol ${symbol}. Check the spelling.`;
 }
@@ -18,8 +21,10 @@ export async function isAlertableSymbol(symbol: string): Promise<boolean> {
   if (!LISTED_SYMBOL.test(symbol)) return false;
   if (await isListedSymbol(symbol)) return true;
   try {
-    const { quotes, fallbackFailed } = await getQuotesWithStatus([symbol]);
-    return quotes.length > 0 || fallbackFailed;
+    const { quotes, fallbackFailed } = await getQuotesWithStatus([symbol, REFERENCE_SYMBOL]);
+    if (fallbackFailed || quotes.some((q) => q.symbol === symbol)) return true;
+    // A Yahoo outage is swallowed and looks like "no such symbol": refuse only if Yahoo priced a certain one just now.
+    return !quotes.some((q) => q.symbol === REFERENCE_SYMBOL && q.source_tier === 'yahoo_finance2');
   } catch {
     return true;
   }

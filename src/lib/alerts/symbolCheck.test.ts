@@ -7,11 +7,12 @@ vi.mock('@/lib/dashboard/yahooQuote', () => ({ TRACKED_INDEX_NAMES: ['NIFTY 50']
 
 const { isAlertableSymbol } = await import('./symbolCheck');
 
-const quotes = (symbols: string[], fallbackFailed = false) => ({ quotes: symbols.map((symbol) => ({ symbol })), fallbackFailed });
+const quotes = (symbols: string[], fallbackFailed = false) => ({ quotes: symbols.map((symbol) => ({ symbol, source_tier: 'yahoo_finance2' })), fallbackFailed });
+const REFERENCE = 'RELIANCE';
 
 beforeEach(() => {
   h.isListedSymbol.mockReset().mockResolvedValue(false);
-  h.getQuotesWithStatus.mockReset().mockResolvedValue(quotes([]));
+  h.getQuotesWithStatus.mockReset().mockResolvedValue(quotes([REFERENCE]));
 });
 
 describe('isAlertableSymbol (#1010)', () => {
@@ -27,7 +28,7 @@ describe('isAlertableSymbol (#1010)', () => {
   });
 
   it('accepts a symbol outside the company list that has a live price, such as an ETF', async () => {
-    h.getQuotesWithStatus.mockResolvedValue(quotes(['NIFTYBEES']));
+    h.getQuotesWithStatus.mockResolvedValue(quotes(['NIFTYBEES', REFERENCE]));
     expect(await isAlertableSymbol('NIFTYBEES')).toBe(true);
   });
 
@@ -40,6 +41,13 @@ describe('isAlertableSymbol (#1010)', () => {
     expect(await isAlertableSymbol('NSE')).toBe(true);
     h.getQuotesWithStatus.mockRejectedValue(new Error('down'));
     expect(await isAlertableSymbol('NSE')).toBe(true);
+  });
+
+  it('accepts while Yahoo is down, though the data service answers with nothing', async () => {
+    h.getQuotesWithStatus.mockResolvedValue(quotes([]));
+    expect(await isAlertableSymbol('NIFTYBEES')).toBe(true);
+    h.getQuotesWithStatus.mockResolvedValue({ quotes: [{ symbol: REFERENCE, source_tier: 'tier1_nse_bse' }], fallbackFailed: false });
+    expect(await isAlertableSymbol('NIFTYBEES')).toBe(true);
   });
 
   it('refuses text that cannot be a symbol: an unknown name with spaces, or a Yahoo ticker', async () => {
