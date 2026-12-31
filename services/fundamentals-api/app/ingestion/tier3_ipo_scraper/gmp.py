@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -19,9 +20,10 @@ from app.ingestion.client_name import USER_AGENT
 logger = logging.getLogger("fundamentals.tier3_ipo_gmp")
 
 GMP_URL = "https://www.ipomarket.in/gmp"
-_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
+# One set of request headers and month names for every page this directory reads.
+REQUEST_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 _IST = ZoneInfo("Asia/Kolkata")
-_MONTHS = {
+MONTHS = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
     "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
 }
@@ -48,9 +50,9 @@ def _upper_price(band: str) -> float | None:
 def _updated_at(text: str, ref: date) -> datetime | None:
     """'17 Dec, 15:32' in IST; the year is the one that puts the date closest to `ref`."""
     m = _UPDATED_RE.search(text)
-    if not m or m.group(2) not in _MONTHS:
+    if not m or m.group(2) not in MONTHS:
         return None
-    day, month, hour, minute = int(m.group(1)), _MONTHS[m.group(2)], int(m.group(3)), int(m.group(4))
+    day, month, hour, minute = int(m.group(1)), MONTHS[m.group(2)], int(m.group(3)), int(m.group(4))
     try:
         candidates = [datetime(year, month, day, hour, minute, tzinfo=_IST) for year in (ref.year - 1, ref.year, ref.year + 1)]
     except ValueError:
@@ -97,16 +99,28 @@ def _name_key(name: str) -> str:
 
 
 def merge_gmp(rows: list[dict], entries: list[dict]) -> list[dict]:
-    """Calendar rows with GMP added where the company name and upper price both match. An unmatched row gets no GMP keys at all,
-    so the upsert keeps whatever is stored (a closed issue keeps its last figure, a failed fetch erases nothing)."""
+    """Calendar rows with GMP added where the company name and upper price both match. A live row with no price yet matches on the
+    name alone, if that name is unique on both sides (#696). An unmatched row gets no GMP keys at all, so the upsert keeps
+    whatever is stored (a closed issue keeps its last figure, a failed fetch erases nothing)."""
     by_key: dict[tuple[str, float], dict] = {}
     for entry in entries:
         key = (_name_key(entry["name"]), entry["price"])
         if key not in by_key or by_key[key]["gmp"] is None:
             by_key[key] = entry
 
+    row_names = Counter(_name_key(r["name"]) for r in rows)
+    entries_by_name: dict[str, list[dict]] = {}
+    for (name, _price), entry in by_key.items():
+        entries_by_name.setdefault(name, []).append(entry)
+
+    def by_name_only(row: dict, name: str) -> dict | None:
+        candidates = entries_by_name.get(name, [])
+        unpriced_and_live = not row.get("price") and row.get("status") in ("upcoming", "open")
+        return candidates[0] if unpriced_and_live and row_names[name] == 1 and len(candidates) == 1 else None
+
     def merged(row: dict) -> dict:
-        entry = by_key.get((_name_key(row["name"]), row.get("price")))
+        name = _name_key(row["name"])
+        entry = by_key.get((name, row.get("price"))) or by_name_only(row, name)
         if entry is None:
             return row
         # The source publishes no day range; clear any stored one so it cannot sit beside a newer figure.
@@ -125,7 +139,7 @@ def merge_gmp(rows: list[dict], entries: list[dict]) -> list[dict]:
 async def fetch_gmp_entries() -> list[dict]:
     """The GMP page's rows, or [] on any failure; never raises."""
     try:
-        async with httpx.AsyncClient(headers=_HEADERS, timeout=20.0) as client:
+        async with httpx.AsyncClient(headers=REQUEST_HEADERS, timeout=20.0) as client:
             response = await client.get(GMP_URL, follow_redirects=True)
         response.raise_for_status()
         entries = parse_gmp_page(response.text, ref=datetime.now(tz=_IST).date())

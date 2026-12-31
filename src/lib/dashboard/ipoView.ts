@@ -1,4 +1,5 @@
 import type { Ipo } from './iposApi';
+import { safeHref } from '@/lib/security/safeHref';
 import { ipoPhase } from './ipoFilters';
 
 // What an IPO card shows: status pill, GMP pill, subscription, minimum investment and the timeline. Pure and clock-free
@@ -159,8 +160,9 @@ export function timeline(ipo: Pick<Ipo, 'open_date' | 'close_date' | 'allotment_
     { id: 'listing', label: 'Listing', text: fmtDay(ipo.listing_date), end: ipo.listing_date },
   ] as const;
   let nextAssigned = false;
-  return steps.map(({ end, ...step }) => {
-    const done = end !== null && end < today;
+  return steps.map(({ end, ...step }, i) => {
+    // A later step that has been reached means this one is over, even if its own date is missing.
+    const done = (end !== null && end < today) || steps.slice(i + 1).some((later) => later.end !== null && later.end <= today);
     if (done) return { ...step, state: 'done' as const };
     if (!nextAssigned) {
       nextAssigned = true;
@@ -168,4 +170,13 @@ export function timeline(ipo: Pick<Ipo, 'open_date' | 'close_date' | 'allotment_
     }
     return { ...step, state: 'later' as const };
   });
+}
+
+const SOURCE_ORIGIN = 'https://www.investorgain.com';
+
+/** The report gives its own pages as site-relative paths; anything else must pass the usual link check. */
+export function sourceHref(url: string | null): string | undefined {
+  if (!url) return undefined;
+  const href = safeHref(url.startsWith('/gmp/') ? `${SOURCE_ORIGIN}${url}` : url);
+  return href === '#' ? undefined : href;
 }

@@ -12,15 +12,14 @@ import { hasEnoughIpoData } from '@/lib/ai/briefPrompts';
 import type { IpoTrigger } from '@/lib/alerts/types';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import { ipoCategoryView } from '@/lib/dashboard/ipoCategoryView';
-import { fmtDay } from '@/lib/dashboard/ipoView';
-import { safeHref } from '@/lib/security/safeHref';
+import { fmtDay, sourceHref } from '@/lib/dashboard/ipoView';
 import styles from './IpoDetails.module.css';
 
 const TRIGGER_LABELS: Record<IpoTrigger, string> = {
   opens: 'When it opens',
   last_day: 'Last day to apply',
   allotment_listing: 'Allotment / listing day',
-  gmp_threshold: 'GMP crosses a level',
+  gmp_threshold: 'GMP premium at or above a level',
 };
 
 /** The extra detail behind a card: GMP range, anchor, rating, the AI brief and a per-IPO alert. */
@@ -83,10 +82,10 @@ export function IpoDetails({ ipo, aiKeyAvailable, brief = null }: { readonly ipo
       <p className={styles.caveat}>
         GMP is an unofficial grey-market estimate compiled by a third-party tracker, not from any exchange, and not a
         prediction.
-        {ipo.source_url && (
+        {sourceHref(ipo.source_url) && (
           <>
             {' '}
-            <a href={safeHref(ipo.source_url)} target="_blank" rel="noopener noreferrer">
+            <a href={sourceHref(ipo.source_url)} target="_blank" rel="noopener noreferrer">
               Source ↗
             </a>
           </>
@@ -132,7 +131,7 @@ export function IpoDetails({ ipo, aiKeyAvailable, brief = null }: { readonly ipo
             min="1"
             value={gmpPct}
             onChange={(e) => setGmpPct(e.target.value)}
-            aria-label="GMP % threshold"
+            aria-label="GMP premium at or above, in percent"
           />
         )}
         <button type="button" className={styles.button} onClick={setAlert} disabled={saving}>

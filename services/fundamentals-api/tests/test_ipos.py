@@ -4,17 +4,22 @@ fixture, plus the /ipos route shape (service monkeypatched). No network, no DB.
 
 from datetime import UTC, date, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.api import deps
+from app.db.models import IpoORM
+from app.ingestion.tier3_ipo_scraper import scraper
 from app.ingestion.tier3_ipo_scraper.scraper import (
     _category_from_badges,
     _parse_dmon,
     _parse_ipo_rows,
 )
 from app.main import app
+from app.services import ipo_service
 
 FIXTURE = Path(__file__).parent / "fixtures" / "investorgain_ipo_gmp.html"
 REF = date(2026, 9, 6)  # the day the fixture was saved
@@ -295,3 +300,37 @@ async def test_a_failed_scrape_is_not_repeated_by_every_reader(monkeypatch):
     for _ in range(5):
         await ipo_service._refresh_if_stale(_Session())
     assert calls["n"] == 1
+
+
+@pytest.mark.parametrize(("hour", "expected"), [(8, "closed"), (10, "listed")])
+def test_listing_day_is_listed_only_once_trading_has_started(hour, expected):
+    now = datetime(2026, 11, 10, hour, 30, tzinfo=ZoneInfo("Asia/Kolkata"))
+    day = date(2026, 11, 10)
+    status = scraper._derive_status(date(2026, 11, 1), date(2026, 11, 3), day, day, "Acme", scraper.listed_through(now))
+    assert status == expected
+
+
+@pytest.mark.parametrize(
+    ("stored", "open_d", "close_d", "listing_d", "expected"),
+    [
+        ("open", date(2000, 1, 1), date(2000, 1, 3), None, "closed"),
+        ("upcoming", date(2000, 1, 1), date(2999, 1, 1), None, "open"),
+        ("closed", None, None, date(2000, 1, 9), "listed"),
+        ("closed", None, None, None, "closed"),
+        ("listed", None, None, None, "listed"),
+    ],
+)
+async def test_the_read_derives_status_from_the_dates(monkeypatch, stored, open_d, close_d, listing_d, expected):
+    row = IpoORM(slug="a", name="A", status=stored, open_date=open_d, close_date=close_d, listing_date=listing_d)
+
+    class Session:
+        async def execute(self, _stmt):
+            return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: [row]))
+
+    async def no_refresh(_session):
+        return None
+
+    monkeypatch.setattr(ipo_service, "_refresh_if_stale", no_refresh)
+    assert [r["status"] for r in await ipo_service.get_ipos(Session())] == [expected]
+    assert len(await ipo_service.get_ipos(Session(), status=expected)) == 1
+    assert row.status == stored

@@ -71,7 +71,7 @@ describe('alert payload builders (#659)', () => {
 
   it('formats ipo_watch and ipo payloads with unofficial GMP caveat', () => {
     const ipo = { slug: 'acme', name: 'Acme Ltd', gmp_pct: 12 } as Ipo;
-    const watch = buildIpoWatchPayload({ key: 'acme:opens', ipo, kind: 'opens' });
+    const watch = buildIpoWatchPayload({ key: 'acme:opens', ipo, kind: 'opens', late: false });
     expect(watch.href).toBe('/ipos');
     expect(watch.body).toContain('unofficial');
 

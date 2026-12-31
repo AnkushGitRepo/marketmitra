@@ -2098,7 +2098,7 @@
           "AI"
         ],
         "summary": "IPO brief",
-        "description": "Four items: `listing` (GMP, GMP % and the implied listing price from the price band, the GMP being an unofficial estimate), `offer` (fresh issue versus offer for sale, use of proceeds, size, dates), `business` and `risk`. The model researches the company from retrieved filings and news and, with a Gemini key, Google Search; a fact no source gives is stated as not disclosed, never invented. For a local install with Unrestricted Mitra on, or a hosted admin, two more items, `listingcall` and `longterm`, are added; that brief is cached per user and never shared. Reply `content` is JSON, `{ items: [{ key, tone, text }] }` (tone: positive | neutral | warning). Uses the caller's own AI key (BYOK). Cached per user (shared for IPOs); briefs cached before v0.4.0 were prose and are regenerated. Body `{ force? }` (`{ slug, force? }` for an IPO).",
+        "description": "Four items: `listing` (GMP, GMP % and the implied listing price from the price band, the GMP being an unofficial estimate), `offer` (fresh issue versus offer for sale, use of proceeds, size, dates), `business` and `risk`. The model researches the company from retrieved filings and news and, with a Gemini key, Google Search; a fact no source gives is stated as not disclosed, never invented. For a local install with Unrestricted Mitra on, or a hosted admin, two more items, `listingcall` and `longterm`, are added; that brief is cached per user and never shared. Reply `content` is JSON, `{ items: [{ key, tone, text }] }` (tone: positive | neutral | warning). Uses the caller's own AI key (BYOK). Cached per user (shared for IPOs); briefs cached before v0.4.0 were prose and are regenerated. Body `{ slug, force? }`.",
         "security": [
           {
             "cookieAuth": []
@@ -11602,7 +11602,7 @@
                   "symbol": {
                     "type": "string",
                     "maxLength": 160,
-                    "description": "NSE symbol (at most 30 characters), the AMFI scheme code when kind is fund, or the IPO slug (lower case, as listed on GET /api/ipos) when kind is ipo. A fund takes a NAV target and no maxPe. An IPO takes neither: it keeps one IPO alert for its next date (opens, last day to apply, or allotment and listing) and sets none once listed."
+                    "description": "NSE symbol (at most 30 characters), the AMFI scheme code when kind is fund, or the IPO slug (lower case, as listed on the IPO page) when kind is ipo. A fund takes a NAV target and no maxPe. An IPO takes neither: it keeps one IPO alert for its next date (opens, last day to apply, or allotment and listing) and sets none once listed."
                   },
                   "tag": {
                     "type": "string",

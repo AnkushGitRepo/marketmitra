@@ -160,3 +160,11 @@ describe('istToday', () => {
     expect(istToday(new Date('2026-11-10T10:00:00Z'))).toBe('2026-11-10');
   });
 });
+
+describe('a closed issue past its listing date (#696)', () => {
+  it('is listed even when the stored status lags, but not on the listing day itself', () => {
+    const row = { status: 'closed' as const, allotment_date: '2026-11-05', open_date: '2026-11-01', close_date: '2026-11-03' };
+    expect(ipoPhase({ ...row, listing_date: '2026-11-09' }, '2026-11-10')).toBe('listed');
+    expect(ipoPhase({ ...row, listing_date: '2026-11-10' }, '2026-11-10')).toBe('allotted');
+  });
+});

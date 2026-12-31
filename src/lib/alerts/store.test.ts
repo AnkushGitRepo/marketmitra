@@ -6,11 +6,15 @@ const createIndexes = vi.fn(async () => []);
 const pausedUsersExcluded = vi.fn<() => Promise<{ userId?: { $nin: string[] } }>>(async () => ({}));
 const isHosted = vi.fn(() => true);
 
-vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ find, createIndexes }) }) }));
+const findOne = vi.fn();
+const findOneAndUpdate = vi.fn();
+vi.mock('@/lib/mongodb', () => ({
+  getDb: async () => ({ collection: () => ({ find, findOne, findOneAndUpdate, createIndexes }) }),
+}));
 vi.mock('@/lib/account/lifecycleStore', () => ({ pausedUsersExcluded }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted }));
 
-const { activeAlertsFilter, listActiveAlerts, listPendingDeliveries } = await import('./store');
+const { activeAlertsFilter, listActiveAlerts, listPendingDeliveries, updateAlert, upsertIpoWatch } = await import('./store');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -71,5 +75,63 @@ describe('listPendingDeliveries on a shared database (#1046)', () => {
     const due = await listPendingDeliveries(new Date(1000));
 
     expect(due.map((d) => d.userId)).toEqual(['local']);
+  });
+});
+
+describe('editing an IPO alert (#696)', () => {
+  const params = {
+    triggers: { opens: true, lastDay: true, allotmentListing: false },
+    gmpThresholdPct: 20,
+    ipoType: 'all' as const,
+  };
+  const stored = { _id: { toString: () => 'a'.repeat(24) }, type: 'ipo_watch', status: 'active', params };
+  const update = () => findOneAndUpdate.mock.calls[0][1];
+  const dropGmpKeys = { sentKeys: /:gmp$/ };
+
+  beforeEach(() => {
+    findOne.mockResolvedValue(stored);
+    findOneAndUpdate.mockResolvedValue(stored);
+  });
+
+  it('keeps sentKeys on a save, so an edit does not re-announce', async () => {
+    await upsertIpoWatch('u1', { ...params, triggers: { ...params.triggers, allotmentListing: true } });
+
+    expect(update().$set).not.toHaveProperty('sentKeys');
+    expect(update().$setOnInsert).not.toHaveProperty('sentKeys');
+    expect(update()).not.toHaveProperty('$pull');
+    expect(update().$set.paramsChangedAt).toBeInstanceOf(Date);
+  });
+
+  it('starts a new watch with no sentKeys', async () => {
+    findOne.mockResolvedValue(null);
+
+    await upsertIpoWatch('u1', params);
+
+    expect(update().$setOnInsert.sentKeys).toEqual([]);
+    expect(update().$set.paramsChangedAt).toBeInstanceOf(Date);
+  });
+
+  it('forgets only the grey-market keys when the threshold changes', async () => {
+    await upsertIpoWatch('u1', { ...params, gmpThresholdPct: 40 });
+
+    expect(update().$pull).toEqual(dropGmpKeys);
+  });
+
+  it('does not move paramsChangedAt when nothing changed', async () => {
+    await upsertIpoWatch('u1', { ...params });
+
+    expect(update().$set).not.toHaveProperty('paramsChangedAt');
+  });
+
+  it('applies the same rules to an edit by id', async () => {
+    await updateAlert('u1', 'a'.repeat(24), { params: { ...params, gmpThresholdPct: undefined } });
+
+    expect(update().$pull).toEqual(dropGmpKeys);
+    expect(update().$set.paramsChangedAt).toBeInstanceOf(Date);
+
+    findOneAndUpdate.mockClear();
+    await updateAlert('u1', 'a'.repeat(24), { note: 'x' });
+    expect(update()).not.toHaveProperty('$pull');
+    expect(update().$set).not.toHaveProperty('paramsChangedAt');
   });
 });

@@ -294,6 +294,7 @@ Collections are named in code. Indexes are created lazily, once per process, by 
 | `peakPrice` | `trailing_stop` only |
 | `source` | `user`, `auto_guardrail` or `mitra`. Missing values are read as `user` |
 | `createdAt`, `updatedAt` | Timestamps |
+| `paramsChangedAt` | Optional. Set when an edit changes `params`; the IPO date catch-up counts from it, else from `createdAt` |
 
 **`notifications`** (`NotificationDocument` in `src/lib/notifications/store.ts`): `_id`, `userId`, `kind` (`alert`, `ipo`, `insight`, `system`), `title`, `body`, `href`, `meta` (free-form; stock alerts also carry the `email` data object), `read`, `createdAt`.
 

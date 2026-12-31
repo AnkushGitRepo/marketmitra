@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, fmtDay, gmpView, ipoBadge, issueSizeText, lotText, minInvestment, priceText, subscriptionBreakdown, subscriptionView, timeline } from './ipoView';
+import { daysBetween, fmtDay, gmpView, ipoBadge, issueSizeText, lotText, minInvestment, priceText, sourceHref, subscriptionBreakdown, subscriptionView, timeline } from './ipoView';
 import type { Ipo } from './iposApi';
 
 const TODAY = '2026-11-10';
@@ -132,5 +132,22 @@ describe('subscriptionBreakdown (#302)', () => {
 
   it('formats large multiples with Indian grouping', () => {
     expect(subscriptionBreakdown({ sub_retail: 1234.5 })).toEqual([{ label: 'Retail', text: '1,234.50x' }]);
+  });
+});
+
+describe('timeline with a missing earlier date (#696)', () => {
+  it('does not show bidding as next once a later step has been reached', () => {
+    const t = timeline({ open_date: '2026-11-01', close_date: null, allotment_date: null, listing_date: '2026-11-10' }, '2026-11-10');
+    expect(t.map((m) => m.state)).toEqual(['done', 'done', 'next']);
+  });
+});
+
+describe('sourceHref (#696)', () => {
+  it('resolves the relative link the report gives, and refuses anything else unsafe', () => {
+    expect(sourceHref('/gmp/acme-ipo/123/')).toBe('https://www.investorgain.com/gmp/acme-ipo/123/');
+    expect(sourceHref('https://example.com/x')).toBe('https://example.com/x');
+    expect(sourceHref('//evil.test/x')).toBeUndefined();
+    expect(sourceHref('javascript:alert(1)')).toBeUndefined();
+    expect(sourceHref(null)).toBeUndefined();
   });
 });
