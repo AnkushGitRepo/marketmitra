@@ -58,7 +58,7 @@ Non-goals (as implemented today):
 
 **Export CSV.** The "export" link points at `/api/screener/export?<current filters>`. The file has every matching row, up to 5,000 (section 6).
 
-**Switch to Stock SIP.** `ScreenerTabsShell` sets `?tab=sip` with `replaceState` and renders `ScreenerSipView`, which fetches `/api/screener/sip` on each filter change. Defaults: 5Y tenure, main board, minimum market cap ₹1,000 Cr, minimum average volume 50,000 shares per day.
+**Switch to Stock SIP.** `ScreenerTabsShell` sets `?tab=sip` with `replaceState` and renders `ScreenerSipView`. The fundamentals view, once shown, stays mounted and hidden, so its filters and results are unchanged on the way back and match the URL; a screen that finishes meanwhile keeps `tab=sip` in the URL (#1091, `e2e/screener.spec.ts`). `ScreenerSipView` fetches `/api/screener/sip` on each filter change. Defaults: 5Y tenure, main board, minimum market cap ₹1,000 Cr, minimum average volume 50,000 shares per day.
 
 **Ask Mitra.** A user asks a screening question in chat. Mitra calls `get_screener_options` to get exact sector names, runs `run_screener` a few times to tune the bounds, then calls `open_screener` once. That last call returns a `to` URL and the matches, and `AiWidget` navigates the page there (`AiWidget.tsx:185-187`).
 
