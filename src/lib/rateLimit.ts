@@ -45,8 +45,8 @@ const TIERS: Record<RateLimitTier, TierConfig> = {
   testEmail: { authed: 3, anon: 1, window: '60 m' },
   // A data export reads every collection the user owns (#739).
   export: { authed: 5, anon: 1, window: '60 m' },
-  // Error reports from the browser (#1026): a broken page sends one or two, not a stream.
-  clientError: { authed: 10, anon: 3, window: '60 s' },
+  // Error reports from the browser (#1026): a broken page sends one or two, and each can add a row to the System log.
+  clientError: { authed: 5, anon: 2, window: '60 m' },
 };
 
 export interface RateLimitResult {
