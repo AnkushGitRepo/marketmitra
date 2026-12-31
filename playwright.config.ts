@@ -34,7 +34,7 @@ export default defineConfig({
       url: `http://localhost:${PORT}/portfolio/cash`,
       reuseExistingServer: false,
       timeout: 300_000,
-      env: { ...blanked, MONGODB_URI: E2E_MONGODB_URI, MONGODB_DB: E2E_DB, FUNDAMENTALS_API_URL: `http://127.0.0.1:${STUB_PORT}` },
+      env: { ...blanked, MONGODB_URI: E2E_MONGODB_URI, MONGODB_DB: E2E_DB, FUNDAMENTALS_API_URL: `http://127.0.0.1:${STUB_PORT}`, ADVISOR_MODE: 'enabled' },
     },
   ],
 });
