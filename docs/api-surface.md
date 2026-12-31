@@ -588,6 +588,12 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Purpose:** Erase accounts whose 30-day deletion grace period has passed. Called daily by `.github/workflows/account-purge.yml`; returns counts `{ due, purged, failed }`.
 - **Auth:** bearer `CRON_SECRET` (`503` if unset, `401` on a bad bearer). GET and POST both accepted.
 
+### `POST /api/cron/refresh-price-history`
+- **Purpose:** Refresh stored price history for the stocks people hold, so a first view after a long gap shows recent history (#1073). Called daily by `.github/workflows/refresh-price-history.yml`.
+- **Auth:** bearer `CRON_SECRET` (`503` if unset, except a self-host development run; `401` on a bad bearer). GET and POST both accepted.
+- **Behaviour:** one data-service request per distinct held symbol, paused accounts left out (self-host: the local user only). Starts are 2 s apart (at most 30 a minute), none after 220 s, so up to 110 symbols a run; the next run carries on where this one stopped. Stops early on a `429`. Only the symbol is sent.
+- **Response:** `{ held, refreshed, notUpdated, unknown, failed, remaining, rateLimited }`; `502` when attempts failed and none succeeded.
+
 ### `POST /api/system/client-errors`
 - **Purpose:** An error screen reports what it caught, for the System log (#1026).
 - **Auth:** any signed-in browser session (self-host: the local user). Personal access tokens are refused. Rate limited to 5 an hour per user where Upstash is set up, and at most 10 distinct browser errors are kept per hour.
