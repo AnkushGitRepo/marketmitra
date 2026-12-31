@@ -257,7 +257,7 @@ describe('indexCorpus — filings', () => {
     fetchPdfText.mockImplementation(async (url) =>
       url.endsWith('/C.pdf') || url.includes('ok.test') ? { text: 'Body.', pageCount: 1, bytes: 1 } : null
     );
-    await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E', 'F'], maxFilings: 6 });
+    await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E', 'F'], maxFilings: 6, now: new Date(0) });
     expect(fetchPdfText).toHaveBeenCalledTimes(6);
 
     fetchPdfText.mockClear();
@@ -265,8 +265,16 @@ describe('indexCorpus — filings', () => {
     fetchPdfText.mockImplementation(async (url) =>
       url.endsWith('/C.pdf') ? { text: 'Body.', pageCount: 1, bytes: 1 } : null
     );
-    await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E', 'F'], maxFilings: 6 });
+    await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E', 'F'], maxFilings: 6, now: new Date(0) });
     expect(fetchPdfText).toHaveBeenCalledTimes(6);
+  });
+
+  it('starts each day at a different company, so reports that always fail cannot block the rest (#996)', async () => {
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://one.test/${s}.pdf` })]);
+    fetchPdfText.mockResolvedValue(null);
+    const filingSymbols = ['A', 'B', 'C', 'D', 'E'];
+    await indexCorpus({ filingSymbols, now: new Date(3 * 86_400_000) });
+    expect(fetchPdfText.mock.calls.map(([url]) => url)).toEqual(['D', 'E', 'A'].map((s) => `https://one.test/${s}.pdf`));
   });
 
   it('treats no extractable text as skipped', async () => {

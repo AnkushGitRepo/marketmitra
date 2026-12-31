@@ -248,6 +248,13 @@ interface FilingsRun {
   errors: string[];
 }
 
+/** The same list begun one place further on each day: reports that can never be read would otherwise hold the same
+ * places at the front for good, and after three in a row their host is not asked again that run (#996). */
+function startingAtToday(symbols: readonly string[], now: Date): string[] {
+  const start = symbols.length > 0 ? Math.floor(now.getTime() / 86_400_000) % symbols.length : 0;
+  return [...symbols.slice(start), ...symbols.slice(0, start)];
+}
+
 async function indexFilings(
   symbols: string[],
   maxFilings: number,
@@ -347,7 +354,7 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
   }
 
   const filings = await indexFilings(
-    filingSymbols(options.filingSymbols),
+    startingAtToday(filingSymbols(options.filingSymbols), now),
     options.maxFilings ?? 3,
     options.filingMaxPages ?? 120
   );
