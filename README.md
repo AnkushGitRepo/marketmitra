@@ -42,8 +42,8 @@ MarketMitra is an Indian stock market portfolio tracker, stock screener, IPO tra
 - **AI insights + Mitra chat** — bring your own key (Gemini, Anthropic, or OpenRouter),
   retrieval-grounded over a live corpus of news and filings, encrypted at rest. Always a
   neutral synthesis, never investment advice.
-- **Analyst Desk** — every holding gets an analyst that keeps a dossier and a journal and sends
-  a morning brief.
+- **Analyst Desk** — with your own AI key, every holding gets an analyst that keeps a dossier and a
+  journal and sends a morning brief. Without a key no analyst watches your holdings.
 - **Research briefs** — a faster, structured report on a company, theme, portfolio, or
   comparison, grounded in the same retrieval corpus.
 - **An API surface for agents, not just humans** — every feature above is also a documented,
