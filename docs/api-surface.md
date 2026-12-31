@@ -560,7 +560,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 
 ### `POST /api/system/client-errors`
 - **Purpose:** An error screen reports what it caught, for the System log (#1026).
-- **Auth:** any signed-in browser session (self-host: the local user). Personal access tokens are refused. Rate limited to 10 a minute per user.
+- **Auth:** any signed-in browser session (self-host: the local user). Personal access tokens are refused. Rate limited to 5 an hour per user where Upstash is set up, and at most 10 distinct browser errors are kept per hour.
 - **Request:** strict JSON up to 4 KB: `{ name, message, path, boundary: 'app'|'root', digest? }`.
 - **Behaviour:** the message is scrubbed and the path reduced to its route pattern before storing; repeats are counted in one entry per hour.
 - **Response:** `202 { success: true, data: null }`. **Errors:** `400` invalid body, `401` not signed in, `429` rate limited.
