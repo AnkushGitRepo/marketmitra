@@ -143,3 +143,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** on the maintainer's "deploy": data service `00029-5xc`, then the app (`145ba2a`, v0.7.0).
 **Verified:** smoke checks; a deferred news read answers quickly and says a refresh is due, and after an ordinary read it no longer is; no 429 or errors logged just after.
 **Not verified:** the signed-in News page and the app's own follow-up refresh; request-limit behaviour under real traffic.
+
+## 2026-12-31 — Outage gaps in research, funds and the screener
+
+**What changed:** part of `#1059` (`#1065`): research brief and portfolio report name what could not be read and make no model call when nothing can; fund lookups no longer read an outage as missing; the screener says "Prices refreshed". A real trade date needs a migration (left open).
+**Verified:** tests first; CI.
+**Not verified:** not reviewed separately, not viewed in a browser, not deployed.
+
+## 2026-12-31 — Deploy of da97440
+
+**What changed:** on the maintainer's "deploy", deployed the app (`da97440`, v0.7.0). Data service unchanged.
+**Verified:** deploy smoke checks. **Not verified:** the new research and screener wording on the signed-in site.
