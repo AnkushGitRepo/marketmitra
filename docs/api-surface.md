@@ -186,9 +186,9 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Errors:** `401` unauthenticated, `404` if not found/not owned.
 
 ### `GET /api/alerts/uncovered`
-- **Purpose:** Held symbols with no active price alert (#1075). Creates nothing.
+- **Purpose:** Held symbols with no active alert for a price fall (#1075). Creates nothing.
 - **Auth:** session only (access tokens are not accepted).
-- **Response:** `data`: `{ symbols, unpriceable, trailPct, drawdownPct, windowSessions, roomFor, maxAlerts }`. An active price alert is a `price_threshold`, `percent_move`, `week52_breach`, `trailing_stop`, `cumulative_drawdown` or `portfolio_pnl` alert on the symbol with status `active`, or active `portfolio_rules` with a below-cost line (covers every holding). `roomFor` is how many holdings' pairs still fit under the alert limit.
+- **Response:** `data`: `{ symbols, unpriceable, trailPct, drawdownPct, windowSessions, roomFor, maxAlerts }`. A holding is covered by an alert on the symbol with status `active` that can fire on a fall (`price_threshold` below, `percent_move` down or either, `week52_breach` low, `portfolio_pnl` below, `trailing_stop`, `cumulative_drawdown`), or by active `portfolio_rules` with a below-cost line (covers every holding). `roomFor` is how many holdings' pairs still fit under the alert limit.
 - **Errors:** `401` not authenticated, `500` holdings or alerts could not be read.
 
 ### `POST /api/alerts/uncovered`
