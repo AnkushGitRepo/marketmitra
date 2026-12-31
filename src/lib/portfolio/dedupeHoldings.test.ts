@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateGroups, planGroup, type DuplicateRow } from './dedupeHoldings';
+import { duplicateGroups, formatGap, likeness, parseGroupChoices, planGroup, type DuplicateRow } from './dedupeHoldings';
 
 const row = (id: string, quantity: number, avgPrice: number, over: Partial<DuplicateRow> = {}): DuplicateRow => ({
   id,
@@ -76,6 +76,34 @@ describe('planGroup', () => {
     expect(planGroup([row('a1', 3, 100, { lots }), row('a2', 1, 100)])).toEqual({ kind: 'skip', reason: 'lots_unclear' });
   });
 
+  it('will not silently add up a group where only some rows are alike', () => {
+    const rows = [row('a1', 5, 100), row('a2', 5, 100), row('a3', 3, 120)];
+    expect(likeness(rows)).toBe('partly_identical');
+    expect(planGroup(rows)).toEqual({ kind: 'skip', reason: 'identical_rows' });
+    expect(planGroup(rows, 'sum')).toMatchObject({ quantity: 13, removeIds: ['a2', 'a3'] });
+    expect(planGroup(rows, 'keep-one')).toMatchObject({ kind: 'merge', keeperId: 'a1', removeIds: ['a2', 'a3'], quantity: 8, avgPrice: 107.5 });
+  });
+
+  it('counts each alike subset once when keeping one', () => {
+    const rows = [row('a1', 5, 100), row('a2', 3, 120), row('a3', 5, 100), row('a4', 3, 120)];
+    expect(planGroup(rows, 'keep-one')).toMatchObject({ quantity: 8, avgPrice: 107.5, removeIds: ['a2', 'a3', 'a4'] });
+  });
+
+  it('keeps the date of an alike row when collapsing a subset', () => {
+    const rows = [row('a1', 5, 100), row('a2', 5, 100, { purchaseDate: '2025-01-01' }), row('a3', 3, 120, { purchaseDate: '2025-02-01' })];
+    expect(planGroup(rows, 'keep-one')).toMatchObject({ quantity: 8, lots: [lot(5, 100, '2025-01-01'), lot(3, 120, '2025-02-01')], purchaseDate: null });
+  });
+
+  it('will not guess which of two different purchases an undated row repeats', () => {
+    const rows = [row('a1', 5, 100, { purchaseDate: '2025-01-01' }), row('a2', 5, 100, { purchaseDate: '2025-06-01' }), row('a3', 5, 100)];
+    expect(planGroup(rows, 'keep-one')).toEqual({ kind: 'skip', reason: 'repeat_unclear' });
+    expect(planGroup(rows, 'sum')).toMatchObject({ quantity: 15 });
+  });
+
+  it('leaves a group that was chosen to be skipped, alike or not', () => {
+    expect(planGroup([row('a1', 4, 1000), row('a2', 12, 2000)], 'skip')).toEqual({ kind: 'skip', reason: 'chosen' });
+  });
+
   it('leaves a group with an unusable figure', () => {
     expect(planGroup([row('a1', 0, 100), row('a2', 1, 100)])).toEqual({ kind: 'skip', reason: 'bad_amounts' });
     expect(planGroup([row('a1', Number.NaN, 100), row('a2', 1, 100)])).toEqual({ kind: 'skip', reason: 'bad_amounts' });
@@ -86,5 +114,22 @@ describe('planGroup', () => {
     const copy = structuredClone(rows);
     planGroup(rows);
     expect(rows).toEqual(copy);
+  });
+});
+
+describe('parseGroupChoices', () => {
+  const id = 'a'.repeat(24);
+  it('reads one choice per group id', () => {
+    expect([...parseGroupChoices([`${id}=keep-one`, `${'b'.repeat(24)}=skip`])]).toEqual([[id, 'keep-one'], ['b'.repeat(24), 'skip']]);
+  });
+
+  it('refuses a malformed or repeated choice', () => {
+    for (const bad of [[id], [`${id}=both`], ['xyz=sum'], [`${id}=sum`, `${id}=skip`]]) expect(() => parseGroupChoices(bad)).toThrow();
+  });
+});
+
+describe('formatGap', () => {
+  it('says how far apart two rows were created', () => {
+    expect([formatGap(2500), formatGap(5 * 60_000), formatGap(3 * 3_600_000), formatGap(40 * 86_400_000), formatGap(Number.NaN)]).toEqual(['3s', '5m', '3h', '40d', 'unknown']);
   });
 });

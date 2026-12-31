@@ -2,10 +2,11 @@
 // One-off cleanup for #677: merges holdings held twice for one user and symbol, then creates the unique index that stops
 // it happening again. Needs MONGODB_URI and MONGODB_DB in the environment; it reads no .env file.
 //
-//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dedupe-holdings.mjs                          dry run: counts only, writes nothing
-//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dedupe-holdings.mjs --apply                  back up, merge, verify, create the index
-//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dedupe-holdings.mjs --apply --identical=sum|keep-one      what to do with rows that are exactly alike
-//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dedupe-holdings.mjs --restore=FILE [--apply] put the rows back (dry run without --apply)
+//   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dedupe-holdings.mjs          dry run: lists every group, writes nothing
+//   ... --apply --confirm-host=HOST                  back up, merge, verify, create the index. HOST is the one the dry run prints
+//   ... --identical=sum|keep-one                     what to do with every group that has rows exactly alike
+//   ... --group=ID=sum|keep-one|skip                 the same for one group (repeatable; overrides --identical)
+//   ... --restore=FILE [--apply --confirm-host=HOST] put the rows back (dry run without --apply)
 //
 // Prints counts and record ids only: never a user id, a symbol or an amount. The backup file does hold them.
 // Runbook: docs/runbooks/677-duplicate-holdings.md
@@ -28,12 +29,11 @@ registerHooks({
     return nextResolve(target.endsWith('.ts') ? target : `${target}.ts`, context);
   },
 });
-const { duplicateGroups, isIdentical, planGroup, symbolKey } = await import('../src/lib/portfolio/dedupeHoldings.ts');
+const { duplicateGroups, formatGap, likeness, parseGroupChoices, planGroup, symbolKey } = await import('../src/lib/portfolio/dedupeHoldings.ts');
+const { describeError, hostProblem, sourceProblem } = await import('../src/lib/portfolio/dedupeGuards.ts');
 
 const INDEX = 'user_symbol_unique';
 const COLLECTIONS = ['holdings', 'holdingLots', 'holdingPurchaseDates'];
-const DOUBLE_SUBMIT_MS = 10 * 60 * 1000;
-const SAMPLES = 10;
 
 class Refused extends Error {}
 
@@ -118,10 +118,18 @@ const scopeOf = (group) => ({
   ids: group.map((r) => r.doc._id),
 });
 
+const gapOf = (group) => formatGap(group.at(-1).createdAt - group[0].createdAt);
+
+/** One line per group: ids, how alike the rows are and how far apart they were added. Nothing about the user or stock. */
+function describeGroup({ group, plan }) {
+  const [keeper, ...others] = group;
+  const action = plan.kind === 'merge' ? `keep ${keeper.id}, remove ${plan.removeIds.join(' ')}` : `left (${plan.reason})`;
+  return `  group ${keeper.id}: rows ${[keeper, ...others].map((r) => r.id).join(' ')}, ${likeness(group)}, added ${gapOf(group)} apart -> ${action}`;
+}
+
 async function report(db, rows, planned) {
   const groups = planned.map((p) => p.group);
-  const identical = groups.filter(isIdentical);
-  const close = identical.filter((g) => g.at(-1).createdAt - g[0].createdAt <= DOUBLE_SUBMIT_MS);
+  const alikeness = (value) => groups.filter((g) => likeness(g) === value).length;
   const skipped = planned.filter((p) => p.plan.kind === 'skip');
   let repeatedAlerts = 0;
   for (const group of groups) {
@@ -132,38 +140,35 @@ async function report(db, rows, planned) {
 
   say(`holdings: ${rows.length}`);
   say(`symbols held more than once: ${groups.length}, extra rows: ${groups.reduce((n, g) => n + g.length - 1, 0)}`);
-  say(`  rows exactly alike: ${identical.length} (of which created within 10 minutes of each other: ${close.length})`);
+  say(`  every row exactly alike: ${alikeness('identical')}, only some rows alike: ${alikeness('partly_identical')}`);
   say(`  with saved lots or a purchase date: ${groups.filter((g) => g.some((r) => r.lots.length > 0 || r.purchaseDate)).length}`);
-  for (const reason of ['identical_rows', 'bad_amounts', 'lots_unclear']) {
+  for (const reason of ['identical_rows', 'repeat_unclear', 'bad_amounts', 'lots_unclear', 'chosen']) {
     say(`  left as they are, ${reason}: ${skipped.filter((p) => p.plan.reason === reason).length}`);
   }
   say(`repeated default alerts on those symbols (not changed): ${repeatedAlerts}`);
   say(`symbols not stored in capitals: ${rows.filter((r) => r.symbol !== symbolKey(r.symbol)).length}`);
   say(`unique index ${INDEX}: ${indexed ? 'present' : 'absent'}`);
-  for (const { group, plan } of planned.slice(0, SAMPLES)) {
-    const action = plan.kind === 'merge' ? `keep ${plan.keeperId}, remove ${plan.removeIds.join(' ')}` : `left (${plan.reason}): ${group.map((r) => r.id).join(' ')}`;
-    say(`  ${action}`);
-  }
+  for (const entry of planned) say(describeGroup(entry));
 }
 
-function writeBackup(dir, groups) {
+function writeBackup(dir, source, groups) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const path = join(dir, `677-holdings-${new Date().toISOString().replace(/[:.]/g, '')}.json`);
   const file = openSync(path, 'wx', 0o600);
   try {
-    writeFileSync(file, BSON.EJSON.stringify({ script: '677', groups }, { relaxed: false }));
+    writeFileSync(file, BSON.EJSON.stringify({ script: '677', source, groups }, { relaxed: false }));
     fsyncSync(file);
   } finally {
     closeSync(file);
   }
-  if (readBackup(path).length !== groups.length) throw new Refused(`the backup ${path} did not read back whole`);
+  if (readBackup(path).groups.length !== groups.length) throw new Refused(`the backup ${path} did not read back whole`);
   return path;
 }
 
 function readBackup(path) {
   const data = BSON.EJSON.parse(readFileSync(path, 'utf8'));
   if (data.script !== '677') throw new Refused(`${path} is not a backup made by this script`);
-  return data.groups;
+  return data;
 }
 
 async function createIndex(db) {
@@ -180,13 +185,27 @@ async function createIndex(db) {
   say(`unique index ${INDEX}: in place`);
 }
 
-async function dedupe(client, db, { apply, identical, backupDir }) {
+/** A choice that names no group, or that would drop rows that are not alike, is a mistake to stop on. */
+function checkChoices(groups, choices) {
+  const byId = new Map(groups.map((g) => [g[0].id, g]));
+  for (const [id, choice] of choices) {
+    const group = byId.get(id);
+    if (!group) throw new Refused(`--group ${id}: there is no such group (use the id after "group" in the dry run)`);
+    if (choice === 'keep-one' && likeness(group) === 'different') throw new Refused(`--group ${id}: no rows are alike, so there is nothing to keep one of`);
+  }
+}
+
+async function dedupe(client, db, { apply, identical, choices, source, backupDir }) {
   const rows = await loadRows(db);
-  const planned = duplicateGroups(rows).map((group) => ({ group, plan: planGroup(group, identical) }));
+  const groups = duplicateGroups(rows);
+  checkChoices(groups, choices);
+  const planned = groups.map((group) => ({ group, plan: planGroup(group, choices.get(group[0].id) ?? identical) }));
   await report(db, rows, planned);
   if (!apply) return say('dry run: nothing was changed');
   if (planned.some((p) => p.plan.reason === 'identical_rows')) {
-    throw new Refused('some rows are exactly alike. Choose --identical=sum (two purchases) or --identical=keep-one (added twice by mistake)');
+    throw new Refused(
+      'some rows are exactly alike. For each group left (identical_rows) choose --group=ID=sum (two purchases), keep-one (added twice by mistake) or skip, or one --identical=sum|keep-one for all of them'
+    );
   }
 
   const now = new Date();
@@ -197,7 +216,7 @@ async function dedupe(client, db, { apply, identical, backupDir }) {
     changes.push({ scope, before, after: mergedState(group, plan, before, now) });
   }
   if (changes.length > 0) {
-    say(`backup written: ${writeBackup(backupDir, changes)}`);
+    say(`backup written: ${writeBackup(backupDir, source, changes)}`);
     const results = [];
     for (const change of changes) results.push(await swap(client, db, change.scope, change.before, change.after));
     const count = (r) => results.filter((x) => x === r).length;
@@ -208,8 +227,11 @@ async function dedupe(client, db, { apply, identical, backupDir }) {
   await createIndex(db);
 }
 
-async function restore(client, db, path, apply) {
-  const groups = readBackup(path);
+async function restore(client, db, path, { apply, source }) {
+  const backup = readBackup(path);
+  const problem = sourceProblem(backup.source, source);
+  if (problem) throw new Refused(problem);
+  const { groups } = backup;
   const states = [];
   for (const group of groups) {
     const current = fingerprint(await readState(db, group.scope));
@@ -231,23 +253,46 @@ async function restore(client, db, path, apply) {
   say(`restored: ${restored}`);
 }
 
+function readOptions() {
+  try {
+    const { values } = parseArgs({
+      options: {
+        apply: { type: 'boolean', default: false },
+        'confirm-host': { type: 'string' },
+        identical: { type: 'string' },
+        group: { type: 'string', multiple: true, default: [] },
+        restore: { type: 'string' },
+        'backup-dir': { type: 'string' },
+      },
+    });
+    if (values.identical && !['sum', 'keep-one'].includes(values.identical)) throw new Error('--identical is sum or keep-one');
+    return { ...values, choices: parseGroupChoices(values.group) };
+  } catch (error) {
+    // These messages are about the command line, not the data.
+    throw new Refused(error.message);
+  }
+}
+
 async function main() {
-  const { values } = parseArgs({
-    options: { apply: { type: 'boolean', default: false }, identical: { type: 'string' }, restore: { type: 'string' }, 'backup-dir': { type: 'string' } },
-  });
-  if (values.identical && !['sum', 'keep-one'].includes(values.identical)) throw new Refused('--identical is sum or keep-one');
+  const values = readOptions();
   for (const name of ['MONGODB_URI', 'MONGODB_DB']) if (!process.env[name]) throw new Refused(`${name} is not set`);
 
   const client = new MongoClient(process.env.MONGODB_URI);
   try {
     const db = client.db(process.env.MONGODB_DB);
     const hello = await db.admin().command({ hello: 1 });
-    say(`database: ${process.env.MONGODB_DB} on ${client.options.srvHost ?? client.options.hosts.join(',')}  mode: ${values.apply ? 'APPLY' : 'dry run'}`);
+    const source = { host: client.options.srvHost ?? client.options.hosts.join(','), database: process.env.MONGODB_DB };
+    say(`database: ${source.database} on ${source.host}  mode: ${values.apply ? 'APPLY' : 'dry run'}`);
+    const unconfirmed = values.apply ? hostProblem(values['confirm-host'], source.host) : null;
+    if (unconfirmed) throw new Refused(unconfirmed);
     // Counting nothing in a wrongly named database would look like a clean one.
     if (!(await db.listCollections({ name: 'holdings' }).hasNext())) throw new Refused('this database has no holdings collection');
     if (values.apply && !hello.setName && hello.msg !== 'isdbgrid') throw new Refused('this server has no transactions (not a replica set)');
-    if (values.restore) await restore(client, db, values.restore, values.apply);
-    else await dedupe(client, db, { apply: values.apply, identical: values.identical, backupDir: values['backup-dir'] ?? join(homedir(), 'marketmitra-backups') });
+    if (values.restore) await restore(client, db, values.restore, { apply: values.apply, source });
+    else {
+      const backupDir = values['backup-dir'] ?? join(homedir(), 'marketmitra-backups');
+      await dedupe(client, db, { apply: values.apply, identical: values.identical, choices: values.choices, source, backupDir });
+    }
   } finally {
     await client.close();
   }
@@ -256,7 +301,11 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  if (!(error instanceof Refused)) throw error;
-  process.stderr.write(`REFUSED, nothing was changed: ${error.message}\n`);
+  // A database error can quote a user id or a symbol, so only its kind and code are shown.
+  const line =
+    error instanceof Refused
+      ? `REFUSED, nothing was changed: ${error.message}`
+      : `STOPPED by an error: ${describeError(error)}. Its message is withheld. Each group is written whole or not at all: do a dry run to see where things stand`;
+  process.stderr.write(`${line}\n`);
   process.exitCode = 1;
 }
