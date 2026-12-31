@@ -1,14 +1,16 @@
 import { after, NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { createNote, listNotes } from '@/lib/notes/userNotes';
-import { createNoteSchema } from '@/lib/notes/schema';
+import { createNoteSchema, listNotesQuerySchema } from '@/lib/notes/schema';
 import { syncUserNote } from '@/lib/rag/userSync';
 import { validationMessage } from '@/lib/validation/message';
 
-export async function GET() {
+export async function GET(request: Request) {
   const userId = await getCurrentUserId({ allowPat: true });
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-  return NextResponse.json({ success: true, data: await listNotes(userId) });
+  const query = listNotesQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!query.success) return NextResponse.json({ success: false, error: validationMessage(query.error) }, { status: 422 });
+  return NextResponse.json({ success: true, data: await listNotes(userId, query.data) });
 }
 
 export async function POST(request: Request) {

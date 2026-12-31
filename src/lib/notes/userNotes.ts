@@ -2,7 +2,7 @@
 // also feeds the caller's private retrieval corpus. "Keep a note on why I
 // hold X", "watch this sector", etc.
 
-import { ObjectId } from 'mongodb';
+import { ObjectId, type Filter } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
 import { MAX_NOTES_PER_USER, MAX_TICKERS, MAX_TITLE, bodyLimit, type NoteSource } from './limits';
 
@@ -65,9 +65,21 @@ async function collection() {
   return col;
 }
 
-export async function listNotes(userId: string): Promise<UserNote[]> {
+export interface NoteListFilter {
+  readonly symbol?: string;
+  readonly source?: NoteSource;
+}
+
+/** A note written before saved research existed has no `source`, and is a manual one. */
+const listQuery = (userId: string, { symbol, source }: NoteListFilter): Filter<UserNoteDoc> => ({
+  userId,
+  ...(symbol ? { symbol: cleanSymbol(symbol) } : {}),
+  ...(source ? { source: source === 'manual' ? { $ne: 'research' as const } : source } : {}),
+});
+
+export async function listNotes(userId: string, filter: NoteListFilter = {}): Promise<UserNote[]> {
   const col = await collection();
-  const docs = await col.find({ userId }).sort({ updatedAt: -1 }).toArray();
+  const docs = await col.find(listQuery(userId, filter)).sort({ updatedAt: -1 }).toArray();
   return docs.map(toNote);
 }
 
