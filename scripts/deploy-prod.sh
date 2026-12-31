@@ -17,7 +17,7 @@ TAG="v${VERSION}"
 git fetch --quiet origin main --tags
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not equal to origin/main (pull or push first)."
 
-# Stray IDE duplicates ("name 2.ts") are gitignored but get uploaded and break the remote type check (HANDOFF gotcha 15).
+# Stray IDE duplicates ("name 2.ts") are gitignored but get uploaded and break the remote type check (HANDOFF trap 3).
 dupes="$(find src public -name '* [0-9].*' -type f 2>/dev/null | head -3)"
 [ -z "$dupes" ] || die "stray duplicate files would be uploaded: ${dupes}"
 

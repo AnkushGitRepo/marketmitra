@@ -21,7 +21,7 @@ Restart `npm run dev` after **git branch switches** (stale module cache).
 
 ## Local `.env.local` and data
 
-The maintainer may point the local database at production-shaped data. **Ask before destructive DB work.**
+Assume local env files point at production data. **Ask before destructive DB work.** The numbered list of traps is in `docs/HANDOFF.md`.
 Scope cron jobs and workers to the `local` user when testing.
 
 ## Deploy vs release

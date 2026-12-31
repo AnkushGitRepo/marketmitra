@@ -41,9 +41,13 @@ describe('project skills', () => {
 
   it.each(MIRRORS)('%s has exactly the canonical skills, byte for byte (run `npm run agents:sync`)', (mirror) => {
     expect(skillNames(mirror)).toEqual(skillNames(CANONICAL));
+    // Every file a skill holds, not only SKILL.md.
+    const inside = (dir: string) => files(dir).map((file) => file.slice(dir.length)).sort();
     for (const name of skillNames(CANONICAL)) {
-      const want = readFileSync(join(ROOT, CANONICAL, name, 'SKILL.md'), 'utf8');
-      expect(readFileSync(join(ROOT, mirror, name, 'SKILL.md'), 'utf8'), `${mirror}/${name}`).toBe(want);
+      const from = join(CANONICAL, name);
+      const to = join(mirror, name);
+      expect(inside(to), `${mirror}/${name}`).toEqual(inside(from));
+      for (const file of inside(from)) expect(readFileSync(join(ROOT, to, file), 'utf8'), `${to}${file}`).toBe(readFileSync(join(ROOT, from, file), 'utf8'));
     }
   });
 
@@ -69,12 +73,17 @@ describe('agent folders', () => {
 
   it('the shared Claude settings are valid JSON and never open .env files', () => {
     const settings = JSON.parse(readFileSync(join(ROOT, '.claude/settings.json'), 'utf8')) as { permissions: { allow: string[]; deny: string[] } };
-    expect(settings.permissions.deny).toContain('Read(./.env.local)');
+    expect(settings.permissions.deny).toEqual(expect.arrayContaining(['Read(./.env.local)', 'Read(./**/.env)', 'Read(./**/.env.local)']));
     expect(settings.permissions.allow.some((rule) => /\.env/.test(rule))).toBe(false);
   });
 
   it('keeps AGENTS.md under Codex\'s default 32 KiB instruction limit, so nothing is cut off', () => {
     expect(statSync(join(ROOT, 'AGENTS.md')).size).toBeLessThan(32 * 1024);
+  });
+
+  it('keeps the handoff short, so every new session can read all of it (cut it down, do not raise the cap)', () => {
+    expect(statSync(join(ROOT, 'docs/HANDOFF.md')).size).toBeLessThan(12 * 1024);
+    expect(readFileSync(join(ROOT, 'docs/HANDOFF.md'), 'utf8').split('\n').length).toBeLessThan(150);
   });
 
   it('keeps Antigravity rules as a pointer, not a second rulebook', () => {

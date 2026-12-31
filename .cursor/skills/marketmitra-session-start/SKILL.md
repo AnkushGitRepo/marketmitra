@@ -7,11 +7,11 @@ description: Start a MarketMitra coding session: read AGENTS.md and HANDOFF, che
 
 ## Steps
 
-1. Read **`AGENTS.md`** fully and **`docs/HANDOFF.md`** (at least "Where we are" and "Open work").
+1. Read **`AGENTS.md`** fully and **`docs/HANDOFF.md`** (it is short: read all of it).
 2. Skim **`docs/CODEMAP.md`** to find where things live, then read the **last three** entries of **`docs/session-log.md`**.
 3. If you are picking up an issue, run `npm run checkpoint -- resume <N>` and continue from its next action.
 4. Run live checks (do not trust chat memory):
-   - `git log --oneline -10`
+   - `npm run state` and `git log --oneline -10`
    - `gh issue list` and `gh pr list`
    - Project board: https://github.com/users/AnkushGitRepo/projects/2
 5. Before Next.js work, skim the relevant guide under `node_modules/next/dist/docs/` (v16 has breaking changes; middleware is `src/proxy.ts`).

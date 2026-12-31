@@ -7,7 +7,7 @@ description: Close a MarketMitra work session or finished feature by updating HA
 
 Follows "Context maintenance protocol" in `AGENTS.md`. If they differ, `AGENTS.md` wins.
 
-1. Update **`docs/HANDOFF.md` > "Where we are"** and add a short entry to **`docs/session-log.md`**: what changed, what was verified, what was **not** verified.
+1. Update the lines in **`docs/HANDOFF.md`** that changed (no commit ids or issue lists: `npm run state` prints those; keep it under 150 lines) and add a short entry to **`docs/session-log.md`**: what changed, what was verified, what was **not** verified.
 2. If the feature is done, collapse its detail in `docs/architecture.md` to 3 to 5 lines plus a link, and move the full build detail to `docs/archive/<feature>.md`.
 3. If `docs/session-log.md` has more than 15 entries, move the oldest, **unedited**, to `docs/archive/session-log/YYYY-MM.md` until 12 remain (steps in that folder's README). Never summarise or delete an entry.
 4. Never prune `docs/decisions/`, `docs/data-sources.md` or `docs/api-surface.md`; update them. A real decision gets an ADR (check the latest number in `AGENTS.md` and `docs/decisions/`).
