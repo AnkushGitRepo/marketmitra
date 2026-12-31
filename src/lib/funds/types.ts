@@ -36,6 +36,9 @@ export interface FundPage {
   items: FundSummary[];
 }
 
+/** A page asked without the count of matches. */
+export type UncountedFundPage = Omit<FundPage, 'total'> & { total: number | null };
+
 export interface FundFactsheet {
   expense_ratio: number | null;
   aum_cr: number | null;

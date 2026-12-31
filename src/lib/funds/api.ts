@@ -6,9 +6,9 @@
 import type { z } from 'zod';
 import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { getJsonOrThrow } from '@/lib/dashboard/fundamentalsApi';
-import { fundFacets, fundList, fundPage, fundRow, navSeries } from './apiSchema';
+import { fundFacets, fundList, fundPage, fundRow, navSeries, uncountedFundPage } from './apiSchema';
 import { buildFundsQuery, type FundFilters } from './params';
-import type { FundDetail, FundFacets, FundPage, FundSummary, NavPoint, NavRange } from './types';
+import type { FundDetail, FundFacets, FundPage, FundSummary, NavPoint, NavRange, UncountedFundPage } from './types';
 
 // The data changes once a day (after AMFI publishes), so a short cache keeps filters feeling live.
 const LIST_REVALIDATE_S = 300;
@@ -27,9 +27,12 @@ const read = <T>(path: string, revalidateSeconds: number, schema: z.ZodType): Pr
   readStrict<T>(path, revalidateSeconds, schema).catch(() => null);
 
 /** `withTotal: false` skips the count of matches, for a caller that already has it; `total` then means nothing. */
-export function listFunds(filters: FundFilters, { withTotal = true } = {}): Promise<FundPage | null> {
+export function listFunds(filters: FundFilters): Promise<FundPage | null>;
+export function listFunds(filters: FundFilters, options: { readonly withTotal: false }): Promise<UncountedFundPage | null>;
+export function listFunds(filters: FundFilters, { withTotal = true } = {}): Promise<UncountedFundPage | null> {
   const query = [buildFundsQuery(filters), withTotal ? '' : 'with_total=false'].filter(Boolean).join('&');
-  return read<FundPage>(query ? `/funds?${query}` : '/funds', LIST_REVALIDATE_S, fundPage);
+  const schema = withTotal ? fundPage : uncountedFundPage;
+  return read<UncountedFundPage>(query ? `/funds?${query}` : '/funds', LIST_REVALIDATE_S, schema);
 }
 
 export function getFund(schemeCode: number): Promise<FundDetail | null> {
