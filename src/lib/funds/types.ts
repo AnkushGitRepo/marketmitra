@@ -68,6 +68,8 @@ export interface FundFacets {
   sub_categories: Record<string, string[]>;
   fund_houses: string[];
   nav_as_of: string | null;
+  /** Funds listed by default, and those with a 1-year return; absent from older data-service versions. */
+  coverage?: { total: number; with_returns: number } | null;
 }
 
 export const NAV_RANGES = ['1m', '6m', '1y', '3y', '5y', '10y', 'max'] as const;
