@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isValidElement, type ReactNode } from 'react';
+import { isValidElement, Suspense, type ReactNode } from 'react';
 import { DataUnavailable } from '@/components/common/DataUnavailable';
 import FundPage from './page';
 
@@ -9,9 +9,10 @@ vi.mock('next/navigation', () => ({
   },
   useRouter: () => ({ refresh: () => undefined }),
 }));
-vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => null }));
+const user = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => user.id }));
 vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: vi.fn(), resolveHasAiKey: vi.fn() }));
-vi.mock('@/lib/funds/xrayServer', () => ({ loadHoldings: vi.fn(), xrayInputHash: vi.fn() }));
+vi.mock('@/lib/funds/xrayServer', () => ({ loadHoldings: vi.fn(() => new Promise(() => undefined)), xrayInputHash: vi.fn() }));
 vi.mock('@/lib/insights', () => ({ getCachedInsight: vi.fn() }));
 vi.mock('@/components/funds/FundXRay', () => ({ FundXRay: () => null }));
 vi.mock('@/components/stock/ConvictionButton', () => ({ ConvictionButton: () => null }));
@@ -48,4 +49,20 @@ describe('the fund page when its fund cannot be read (#1059)', () => {
     service(404);
     await expect(open('120503')).rejects.toThrow('NOT_FOUND');
   });
+});
+
+describe('the fund page while the holdings are slow (#692)', () => {
+  it('does not wait for them before showing the fund', async () => {
+    user.id = 'local';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const fund = { scheme_code: 120503, base_name: 'A Fund', fund_house: 'A Mutual Fund', category: 'Equity' };
+        return new Response(JSON.stringify(/\/(nav|peers)/.test(input) ? [] : fund));
+      })
+    );
+    const page = await open('120503');
+    user.id = null;
+    expect(contains(page, Suspense)).toBe(true);
+  }, 2000);
 });
