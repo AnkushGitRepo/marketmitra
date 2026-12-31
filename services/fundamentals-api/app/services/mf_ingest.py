@@ -10,7 +10,7 @@ import logging
 import math
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -100,9 +100,11 @@ async def ingest_schemes(
         update_cols["is_active"] = case(
             (stmt.excluded.latest_nav.is_not(None), stmt.excluded.is_active), else_=MfSchemeORM.is_active
         )
+        # Most of the ~14k schemes are the same as yesterday: rewrite a row only when a stored value would change.
+        changed = or_(*(getattr(MfSchemeORM, c).is_distinct_from(value) for c, value in update_cols.items()))
         update_cols["updated_at"] = func.now()
         await session.execute(
-            stmt.on_conflict_do_update(index_elements=["scheme_code"], set_=update_cols)
+            stmt.on_conflict_do_update(index_elements=["scheme_code"], set_=update_cols, where=changed)
         )
     deactivated = 0
     sweep_refused = False

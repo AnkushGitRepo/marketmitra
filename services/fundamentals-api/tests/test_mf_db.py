@@ -223,3 +223,21 @@ async def test_backfill_queue_filters_by_category_and_resumes_after_a_cursor(ses
     assert await mf_ingest.backfill_queue(session, 10, category="Debt") == []
     assert await mf_ingest.backfill_queue(session, 10, after=122639) == []
     assert await mf_ingest.backfill_queue(session, 10, after=122638) == [122639]
+
+
+async def test_an_unchanged_scheme_is_not_rewritten(session: AsyncSession):
+    row = next(r for r in _rows() if r["scheme_code"] == 122639)
+    await mf_ingest.ingest_schemes(session, [row], as_of=END)
+
+    async def version() -> str:
+        return await session.scalar(text("SELECT xmin::text FROM mf_schemes WHERE scheme_code=122639"))
+
+    before = await version()
+    await mf_ingest.ingest_schemes(session, [row], as_of=END)
+    assert await version() == before
+    # A day with no price changes nothing either.
+    await mf_ingest.ingest_schemes(session, [{**row, "latest_nav": None, "latest_nav_date": None}], as_of=END)
+    assert await version() == before
+
+    await mf_ingest.ingest_schemes(session, [{**row, "latest_nav": row["latest_nav"] + 1}], as_of=END)
+    assert await version() != before
