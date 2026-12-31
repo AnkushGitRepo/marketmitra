@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from './types';
 
-const { createAlert, getAutoGuardrailsEnabled, logMitraAction, deliverNotification, resolveChannels } =
+const { createAlert, listAlerts, getAutoGuardrailsEnabled, logMitraAction, deliverNotification, resolveChannels } =
   vi.hoisted(() => ({
     createAlert: vi.fn<(...args: unknown[]) => Promise<Alert>>(),
+    listAlerts: vi.fn<(...args: unknown[]) => Promise<Alert[]>>(),
     getAutoGuardrailsEnabled: vi.fn<(...args: unknown[]) => Promise<boolean>>(async () => true),
     logMitraAction: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
     deliverNotification: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
@@ -16,7 +17,7 @@ const isPriceableSymbol = vi.hoisted(() => vi.fn<(symbol: string) => Promise<boo
 vi.mock('./symbolCheck', () => ({ isPriceableSymbol }));
 const hasPriceHistory = vi.hoisted(() => vi.fn<(symbol: string) => Promise<boolean>>());
 vi.mock('./priceHistory', () => ({ hasPriceHistory }));
-vi.mock('./store', () => ({ createAlert }));
+vi.mock('./store', () => ({ createAlert, listAlerts }));
 vi.mock('@/lib/userSettings', () => ({ getAutoGuardrailsEnabled }));
 vi.mock('@/lib/mitra/activityLog', () => ({ logMitraAction }));
 vi.mock('@/lib/notifications/deliver', () => ({ deliverNotification, resolveChannels }));
@@ -55,6 +56,7 @@ beforeEach(() => {
   getAutoGuardrailsEnabled.mockResolvedValue(true);
   isPriceableSymbol.mockResolvedValue(true);
   hasPriceHistory.mockResolvedValue(true);
+  listAlerts.mockResolvedValue([]);
   createAlert.mockImplementation(async (...args: unknown[]) => {
     const input = args[1] as { type: Alert['type'] };
     return fakeAlert({ id: input.type === 'trailing_stop' ? 'ts1' : 'cd1', type: input.type });
@@ -141,5 +143,47 @@ describe('createGuardrailAlertsForHolding', () => {
     const legacy = createAlert.mock.calls.map((c) => (c[1] as { params: Record<string, number> }).params);
     expect(legacy[0]).toEqual({ trailPct: 10 });
     expect(legacy[1]).toMatchObject({ pct: 15 });
+  });
+
+  it('creates and announces nothing when the stock already has both default types (#1093)', async () => {
+    listAlerts.mockResolvedValue([
+      fakeAlert({ type: 'trailing_stop', status: 'paused' }),
+      fakeAlert({ type: 'cumulative_drawdown', source: 'user', status: 'triggered', symbol: 'reliance' }),
+    ]);
+
+    expect(await createGuardrailAlertsForHolding('u1', 'RELIANCE')).toEqual([]);
+
+    expect(listAlerts).toHaveBeenCalledWith('u1');
+    expect(createAlert).not.toHaveBeenCalled();
+    expect(logMitraAction).not.toHaveBeenCalled();
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
+  it('adds only the missing default, and announces only that one (#1093)', async () => {
+    listAlerts.mockResolvedValue([fakeAlert({ type: 'trailing_stop' })]);
+
+    const created = await createGuardrailAlertsForHolding('u1', 'RELIANCE');
+
+    expect(created.map((a) => a.type)).toEqual(['cumulative_drawdown']);
+    expect(createAlert).toHaveBeenCalledOnce();
+    expect(logMitraAction).toHaveBeenCalledOnce();
+    const [, payload] = deliverNotification.mock.calls[0] as [string, { title: string; body: string }];
+    expect(payload.title).toBe('Guardrail alert set up for RELIANCE');
+    expect(payload.body).toContain('15% / 4-session drawdown watch');
+    expect(payload.body).not.toContain('trailing stop');
+    expect(payload.body).not.toContain('no daily price history');
+  });
+
+  it("is not stopped by another stock's alerts or by other alert types (#1093)", async () => {
+    listAlerts.mockResolvedValue([fakeAlert({ symbol: 'TCS' }), fakeAlert({ type: 'price_threshold' })]);
+
+    expect(await createGuardrailAlertsForHolding('u1', 'RELIANCE')).toHaveLength(2);
+  });
+
+  it('creates nothing when the existing alerts cannot be read (#1093)', async () => {
+    listAlerts.mockRejectedValue(new Error('db down'));
+
+    await expect(createGuardrailAlertsForHolding('u1', 'RELIANCE')).resolves.toEqual([]);
+    expect(createAlert).not.toHaveBeenCalled();
   });
 });
