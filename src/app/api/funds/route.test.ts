@@ -11,7 +11,7 @@ const options = { categories: ['Equity'], sub_categories: {}, fund_houses: ['A M
 
 /** The data service, answering every read with `body`, or not at all. */
 function service(body: unknown) {
-  const fetch = vi.fn(async (_url: string) => {
+  const fetch = vi.fn<(url: string) => Promise<Response>>(async () => {
     if (body === 'unreachable') throw new TypeError('fetch failed');
     return new Response(JSON.stringify(body));
   });
