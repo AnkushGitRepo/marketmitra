@@ -91,7 +91,7 @@ const MAX_YEARS_BEHIND = 1;
 
 const yearOf = (periodEnd: string): number => Number(periodEnd.slice(0, 4));
 const MARCH = '03';
-const isMarch = (periodEnd: string): boolean => periodEnd.slice(5, 7) === MARCH;
+export const isMarch = (periodEnd: string): boolean => periodEnd.slice(5, 7) === MARCH;
 
 /** The compound annual growth over the periods given, or null when it cannot be worked out (a non-positive start or end). */
 export function cagr(first: number | null, last: number | null, years: number): number | null {

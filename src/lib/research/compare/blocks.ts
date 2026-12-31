@@ -4,7 +4,7 @@
 import type { BestRule, ResearchBlock, TableCell } from '../blocks';
 import { bestRows } from '../chartMath';
 import { formatCrore, formatMultiple, formatNumber, formatPercent } from '../formatters';
-import { categoryWinners, hasPositiveNetWorth, negativeNetWorth, trajectory, valuationVsGrowth, type CompareCompany } from './analysis';
+import { categoryWinners, hasPositiveNetWorth, isMarch, negativeNetWorth, trajectory, valuationVsGrowth, type CompareCompany } from './analysis';
 
 const DASH = '—';
 const num = (v: number | null): string => (v === null ? DASH : formatNumber(v, 2));
@@ -33,11 +33,12 @@ export const PROJECTION_NOTE =
 export function trajectoryBlocks(companies: readonly CompareCompany[]): ResearchBlock[] {
   const t = trajectory(companies);
   if (!t) return [];
+  const left = companies.filter((c) => c.annual.some((a) => !isMarch(a.periodEnd))).map((c) => c.symbol);
   return [
     {
       type: 'trajectory_chart',
       title: 'Where each company has been and where its own trend leads',
-      note: PROJECTION_NOTE,
+      note: left.length > 0 ? `${PROJECTION_NOTE} The chart compares years ending in March, so other year ends are not drawn: ${left.join(', ')}.` : PROJECTION_NOTE,
       labels: t.labels,
       projectedFrom: t.projectedFrom,
       views: [
