@@ -1,4 +1,5 @@
 import asyncio
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.config import get_settings
 from app.db.base import Base
 from app.db import models  # noqa: F401 — registers all tables on Base.metadata
+from app.db.migration_guard import require_local_or_allowed
 
 config = context.config
 
@@ -38,6 +40,7 @@ def do_run_migrations(connection) -> None:
 
 
 async def run_migrations_online() -> None:
+    require_local_or_allowed(get_url(), os.environ)
     connectable = create_async_engine(get_url())
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
