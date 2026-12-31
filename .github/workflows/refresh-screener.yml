@@ -70,9 +70,7 @@ jobs:
           cache: pip
 
       - name: Install deps
-        run: |
-          # pydantic: the scraper imports app.schemas.
-          pip install --quiet httpx "scrapling>=0.4.15" "lxml>=5.3" pydantic
+        run: pip install --quiet --require-hashes -r requirements-screener.txt
 
       - name: Scrape + ingest
         env:

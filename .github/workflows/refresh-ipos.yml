@@ -49,7 +49,7 @@ jobs:
 
       - name: Install deps
         run: |
-          pip install --quiet playwright httpx "scrapling>=0.4.15" "lxml>=5.3"
+          pip install --quiet --require-hashes -r requirements-ipos.txt
           python -m playwright install --with-deps chromium
 
       - name: Render, parse, ingest

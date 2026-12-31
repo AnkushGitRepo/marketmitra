@@ -42,10 +42,21 @@ def test_the_fund_refresh_workflow_pins_its_actions_to_commits():
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses
 
 
-def test_the_fund_refresh_installs_only_hashed_dependencies():
-    """The job holds the ingest token, so what it installs is fixed file by file (#691)."""
-    text = (WORKFLOWS / "refresh-funds.yml").read_text(encoding="utf-8")
-    installs = [line.strip() for line in text.splitlines() if "pip install" in line]
-    assert installs == ["run: pip install --quiet --require-hashes -r requirements-refresh.txt"]
-    pins = (WORKFLOWS.parents[1] / "services" / "fundamentals-api" / "requirements-refresh.txt").read_text(encoding="utf-8")
-    assert re.search(r"^httpx==\S+ \\\n\s+--hash=sha256:[0-9a-f]{64}", pins, re.MULTILINE)
+@pytest.mark.parametrize(
+    ("workflow", "requirements", "packages"),
+    [
+        ("refresh-funds.yml", "requirements-refresh.txt", ["httpx"]),
+        ("refresh-screener.yml", "requirements-screener.txt", ["httpx", "scrapling", "lxml", "pydantic"]),
+        ("refresh-ipos.yml", "requirements-ipos.txt", ["playwright", "httpx", "scrapling", "lxml"]),
+        ("refresh-stock-sips.yml", "requirements-stock-sips.txt", ["httpx", "yfinance", "pandas"]),
+    ],
+)
+def test_a_job_with_an_ingest_token_installs_only_hashed_dependencies(workflow, requirements, packages):
+    """What such a job installs is fixed file by file (#691, #1090)."""
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    installs = [line.strip().removeprefix("run: ") for line in text.splitlines() if "pip install" in line]
+    assert installs == [f"pip install --quiet --require-hashes -r {requirements}"]
+
+    pins = (WORKFLOWS.parents[1] / "services" / "fundamentals-api" / requirements).read_text(encoding="utf-8")
+    for name in packages:
+        assert re.search(rf"^{name}==[^\n]*\\\n\s+--hash=sha256:[0-9a-f]{{64}}", pins, re.MULTILINE), name
