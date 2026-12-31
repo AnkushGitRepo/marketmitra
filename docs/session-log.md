@@ -192,3 +192,8 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1075` (`#1077`): Alerts and Portfolio show holdings with no alert for a price fall, with one button to add the defaults. AntiGravity's `#1072` (phone layout) merged just before. Filed `#1076`.
 **Verified:** tests first; CI on the rebased branch; the first version reviewed and tried locally at desktop and 390px.
 **Not verified:** the review fixes were not viewed; the new card was not viewed together with the new phone layout; not deployed.
+
+## 2026-12-31 — Daily price history refresh for held stocks
+
+**What changed:** `#1073`: a cron route, a `refresh-price-history` workflow and the local scheduler (user `local`) refresh stored price history for held stocks once a day, up to 110 symbols a run at 30 requests a minute at most.
+**Verified:** tests first; lint, typecheck, unit tests. **Not verified:** not run against a data service; not reviewed; not deployed. The workflow fails until the app is deployed.
