@@ -229,7 +229,7 @@ Notes on the lifecycle. A `null` evaluation (missing data) changes nothing excep
 Other rules that apply to every type:
 
 - Each cycle evaluates each active alert once. Failures are counted per alert (section 12).
-- `price_threshold`, `percent_move`, `week52_breach` and `trailing_stop` are judged only on a quote whose `as_of` is today in IST, because their message says "today"; otherwise they count as skipped for no data (#1046). The backup quote source (`services/fundamentals-api` `/quote`) sets `as_of` to the fetch time, so this cannot catch an old price from it.
+- `price_threshold`, `percent_move`, `week52_breach` and `trailing_stop` are judged only on a quote whose `as_of` is today in IST, because their message says "today"; otherwise they count as skipped for no data (#1046). The backup quote source (`services/fundamentals-api` `/quote`) sets `as_of` to the exchange's own update time, or null when the exchange's stamp cannot be read; a null counts as not today, so that quote is shown but judges none of these alerts (#1052).
 - A notification is sent on the first evaluation where the condition is true while the alert is armed. This includes a condition that was already true when the alert was created, so a price target already passed fires on the next cycle. A rearm alert does not notify again until it disarms and re-arms (see the lifecycle diagram). A one-shot alert's transition sets `status` to `triggered`.
 - Alert copy states the user's own threshold and the observed number. It does not recommend an action.
 

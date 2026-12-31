@@ -107,3 +107,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 **What changed:** on the maintainer's "deploy and continue", deployed the app (`31056fb`, v0.7.0): the no-key wording. Data service unchanged.
 **Verified:** deploy smoke checks. **Not verified:** the new wording on the hosted screens.
+
+## 2026-12-31 — Self-host alerts and a dependency update
+
+**What changed:** `#1046` (`#1051`): a self-host now checks price alerts while the app runs, `local` user only; on every install, price alerts no longer fire on an earlier day's quote. `#1033` (`#1050`): semver updated. Filed `#1052`.
+**Verified:** tests first; CI. The first version of the alerts fix was reviewed.
+**Not verified:** the review follow-ups were not reviewed again; no self-host scheduler run against a database; no alert observed on a real holiday; not deployed.

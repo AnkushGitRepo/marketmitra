@@ -66,6 +66,7 @@ def _build_quote(symbol: str, raw: dict) -> dict | None:
     if prev_close is not None and prev_close != 0:
         # Decimal division is otherwise unbounded — 4 dp is plenty for a %.
         change_pct = ((price - prev_close) / prev_close * Decimal(100)).quantize(Decimal("0.0001"))
+    traded_at: datetime | None = raw.get("traded_at")
     return {
         "symbol": symbol.strip().upper(),
         "price": price,
@@ -73,7 +74,8 @@ def _build_quote(symbol: str, raw: dict) -> dict | None:
         "change_pct": change_pct,
         "week52_high": _safe_decimal(raw.get("week52_high")),
         "week52_low": _safe_decimal(raw.get("week52_low")),
-        "as_of": datetime.now(tz=UTC).isoformat(),
+        # The exchange's time, or None when it gave none: the price is still shown, but not as today's (#1052).
+        "as_of": traded_at.astimezone(UTC).isoformat() if traded_at else None,
         "source_tier": _SOURCE_TIER,
     }
 

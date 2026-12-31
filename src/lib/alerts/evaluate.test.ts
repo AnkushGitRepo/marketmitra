@@ -677,6 +677,14 @@ describe('a quote that did not trade today (#1046)', () => {
     expect(deliverNotification).not.toHaveBeenCalled();
   });
 
+  it.each(saysToday)('does not fire $type on a quote with no time (#1052)', async (over) => {
+    listActiveAlerts.mockResolvedValue([alert(over)]);
+    getQuotes.mockResolvedValue([{ ...lastSession, as_of: null }]);
+
+    expect(await evaluateAlerts(HOLIDAY)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
   it('judges the day by the IST calendar, not UTC', async () => {
     listActiveAlerts.mockResolvedValue([alert(saysToday[1])]);
     // 00:30 IST on the 8th is still the 7th in UTC; the trade and the check are the same IST day.

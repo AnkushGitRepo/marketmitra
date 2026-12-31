@@ -180,7 +180,10 @@ come up short. **yfinance has been removed from this path entirely** — a
 caller gets a real exchange-sourced price or none at all. Response per
 symbol: `{ symbol, price, prev_close, change_pct, week52_high, week52_low,
 as_of, source_tier }` (`source_tier` is `tier1_nse_bse` here — always Tier 1,
-since yfinance is gone). A tracked index name (e.g. `NIFTY 50`) also
+since yfinance is gone). `as_of` is the
+exchange's own update time in UTC (NSE `metadata.lastUpdateTime`, BSE's "As on"
+stamp, both IST), never the fetch time; it is null when that stamp cannot be
+read, and a log line says for which symbol (#1052). A tracked index name (e.g. `NIFTY 50`) also
 resolves. Symbols whose upstream fetch fails are omitted from the response,
 never returned with a fabricated price. Results are held in a short
 in-process TTL cache (`quote_cache_ttl_seconds`, default 60) so callers

@@ -115,8 +115,10 @@ function getCachedHoldings(cache: CycleEmailCache, userId: string): Promise<Hold
   return promise;
 }
 
-/** Whether the quote's `as_of` falls on `today` (IST). On a holiday or before the first trade it is the last session's. */
-function isTodayQuote(asOf: string, today: string): boolean {
+/** Whether the quote's `as_of` falls on `today` (IST). On a holiday or before the first trade it is the last session's.
+ * A quote with no time cannot be shown to be today's. */
+function isTodayQuote(asOf: string | null, today: string): boolean {
+  if (asOf === null) return false;
   const at = new Date(asOf);
   return !Number.isNaN(at.getTime()) && istToday(at) === today;
 }

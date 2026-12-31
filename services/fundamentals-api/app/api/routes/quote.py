@@ -15,7 +15,8 @@ class QuoteOut(BaseModel):
     change_pct: str | None
     week52_high: str | None
     week52_low: str | None
-    as_of: str
+    #: When the exchange last updated the price (UTC ISO 8601); null when it did not say.
+    as_of: str | None
     source_tier: str
 
 
