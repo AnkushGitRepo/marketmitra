@@ -53,14 +53,15 @@ The app deploys through the Vercel CLI and the data service through `gcloud`. Me
 
 Migrations are **additive and run out-of-band** — never from inside the deployed function. Apply them to production *before* deploying code that reads the new columns, or the new code will error against the old schema.
 
-Use the *unpooled* Neon URL, set for the one command only so it never touches disk (keep it out of shell history and logs):
+Use the *unpooled* Neon URL. The script below asks for it without showing it, so it reaches neither disk nor shell history. The first command changes nothing: it prints the database, its host and the current revision. Check the host, then repeat it to upgrade:
 
 ```bash
 cd services/fundamentals-api
-DATABASE_URL="<unpooled Neon URL>" .venv/bin/alembic upgrade head
+.venv/bin/python scripts/migrate_production.py --ask
+.venv/bin/python scripts/migrate_production.py --ask --confirm-host=HOST
 ```
 
-Check the current revision with `alembic current` in the same way. The local `.env` points at a local database, so without this override nothing in production changes.
+Do not run migrations through `vercel env run`: local env files and shell variables override the production values, without saying so. The maintainer leaves `--ask` out, and the URL is read from the data service's Secret Manager secret.
 
 ### Smoke test
 

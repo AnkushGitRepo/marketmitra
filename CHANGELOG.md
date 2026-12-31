@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The documented way to run database migrations on the data service no longer lets a local env file or shell variable choose the database, and asks you to confirm the database host before changing it. (#1095)
 - The IPO list, subscription figures and source links update again after the source site moved its IPO pages; they had not refreshed reliably since 29 December. (#1111)
 - A filing that gives no text is no longer requested again on every indexing run; it is tried again after a week, so other filings from the same site get their turn. (#996)
 - IPO alerts and the IPO watch no longer miss an opening, allotment or listing when a day's check is missed, and the grey-market alert now says the premium is "at or above" your level. (#696)
