@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { createAlertSchema, validationMessage } from '@/lib/alerts/schemas';
-import { isAlertableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
+import { isPriceableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
 import { MAX_ALERTS_PER_USER, countAlerts, createAlert, listAlerts, upsertIpoWatch, upsertPortfolioRules } from '@/lib/alerts/store';
 import type { AlertParams, IpoWatchParams, PortfolioRulesParams } from '@/lib/alerts/types';
 
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   }
 
   const symbol = 'symbol' in d && d.symbol ? d.symbol : null;
-  if (symbol && !(await isAlertableSymbol(symbol))) {
+  if (symbol && !(await isPriceableSymbol(symbol))) {
     return NextResponse.json({ success: false, error: unknownSymbolMessage(symbol) }, { status: 422 });
   }
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getFund } from '@/lib/funds/api';
 import { getIpos } from '@/lib/dashboard/iposApi';
-import { isListedSymbol } from '@/lib/security/listedSymbol';
+import { isPriceableSymbol } from '@/lib/alerts/symbolCheck';
 import { ipoBoardTrigger } from '@/lib/conviction/ipoEntry';
 import { convictionInputSchema, MAX_ENTRIES_PER_USER } from '@/lib/conviction/schema';
 import { listEntries, upsertEntry } from '@/lib/conviction/store';
@@ -30,7 +30,7 @@ export async function PUT(request: Request) {
   try {
     let input: Parameters<typeof upsertEntry>[1] = parsed.data;
     if ((parsed.data.kind ?? 'stock') === 'stock') {
-      if (!(await isListedSymbol(parsed.data.symbol))) {
+      if (!(await isPriceableSymbol(parsed.data.symbol))) {
         return NextResponse.json({ success: false, data: null, error: 'That stock could not be found.' }, { status: 404 });
       }
     } else if (parsed.data.kind === 'fund') {

@@ -40,7 +40,7 @@ import { z } from 'zod';
 import { tools as mcpTools } from '@/lib/mcp/tools';
 import { retrieve } from '@/lib/rag/retrieve';
 import { paramsSchemaForType } from '@/lib/alerts/schemas';
-import { isAlertableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
+import { isPriceableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
 import { createAlert, getAlertById, listAlerts, updateAlert } from '@/lib/alerts/store';
 import { checkMitraBounds } from '@/lib/alerts/mitraBounds';
 import { screenerFiltersSchema } from '@/lib/dashboard/screenerSchema';
@@ -260,7 +260,7 @@ export function buildChatTools(userId: string | null): ToolSet {
       const needsSymbol = type !== 'portfolio_pnl';
       if (needsSymbol && !symbol) return { error: `A ${type} alert needs a symbol.` };
       const ticker = symbol ? symbol.toUpperCase() : null;
-      if (ticker && !(await isAlertableSymbol(ticker))) return { error: unknownSymbolMessage(ticker) };
+      if (ticker && !(await isPriceableSymbol(ticker))) return { error: unknownSymbolMessage(ticker) };
 
       const alert = await createAlert(userId, {
         type,
