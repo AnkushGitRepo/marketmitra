@@ -7,7 +7,7 @@
 
 import { getDocuments } from '@/lib/dashboard/fundamentalsApi';
 import { getNews, type NewsItem } from '@/lib/dashboard/newsApi';
-import { chunkText } from './chunk';
+import { chunkText, type Chunk } from './chunk';
 import {
   chunksCollection,
   ensureChunksIndexes,
@@ -73,36 +73,115 @@ export interface IndexCorpusResult {
   errors: string[];
 }
 
+interface PendingDocument {
+  source: string;
+  meta: ChunkMeta;
+  windows: Chunk[];
+}
+
+interface PreparedDocument {
+  windows: number;
+  /** Null when there is nothing to embed. */
+  pending: PendingDocument | null;
+}
+
+/** Chunk a document and drop the ones that need no embedding. */
+async function prepareDocument(source: string, meta: ChunkMeta, text: string): Promise<PreparedDocument> {
+  const windows = chunkText(text).slice(0, MAX_WINDOWS_PER_DOC);
+  if (windows.length === 0) {
+    // Nothing extractable — drop any stale chunks for this source.
+    await replaceSourceChunks(source, meta, []);
+    return { windows: 0, pending: null };
+  }
+
+  // Embedding is the expensive part: an unchanged source (most news items on most runs) is skipped before it.
+  const unchanged = await sourceMatchesWindows(source, windows.map((w) => w.text));
+  return { windows: windows.length, pending: unchanged ? null : { source, meta, windows } };
+}
+
+async function embedWindows(texts: string[]): Promise<number[][]> {
+  const vectors: number[][] = [];
+  for (let i = 0; i < texts.length; i += EMBED_BATCH) {
+    vectors.push(...(await embedBatch(texts.slice(i, i + EMBED_BATCH))));
+  }
+  return vectors;
+}
+
+async function storeDocument({ source, meta, windows }: PendingDocument, vectors: number[][]): Promise<boolean> {
+  const res = await replaceSourceChunks(
+    source,
+    meta,
+    windows.map((w, i) => ({ chunkIndex: w.index, text: w.text, vector: vectors[i] }))
+  );
+  return res.changed;
+}
+
 /** Embed `windows` (in batches) and upsert them as the chunks for `source`. */
 export async function indexTextDocument(
   source: string,
   meta: ChunkMeta,
   text: string
 ): Promise<{ changed: boolean; windows: number }> {
-  const windows = chunkText(text).slice(0, MAX_WINDOWS_PER_DOC);
-  if (windows.length === 0) {
-    // Nothing extractable — drop any stale chunks for this source.
-    await replaceSourceChunks(source, meta, []);
-    return { changed: false, windows: 0 };
+  const { windows, pending } = await prepareDocument(source, meta, text);
+  if (!pending) return { changed: false, windows };
+
+  const vectors = await embedWindows(pending.windows.map((w) => w.text));
+  return { changed: await storeDocument(pending, vectors), windows };
+}
+
+/** Group documents so that each group fills one embedding request. A document is never split across groups. */
+function groupForEmbedding(docs: PendingDocument[]): PendingDocument[][] {
+  return docs.reduce<PendingDocument[][]>((groups, doc) => {
+    const last = groups.at(-1);
+    const size = last?.reduce((n, d) => n + d.windows.length, 0) ?? 0;
+    if (last && size + doc.windows.length <= EMBED_BATCH) return [...groups.slice(0, -1), [...last, doc]];
+    return [...groups, [doc]];
+  }, []);
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : 'failed';
+}
+
+/** Index news with as few `/embed` requests as possible: one per item ran into the data service's rate limit (#995). */
+async function indexNews(items: NewsItem[], cutoff: Date): Promise<{ changed: number; errors: string[] }> {
+  const errors: string[] = [];
+  const pending: PendingDocument[] = [];
+  let changed = 0;
+
+  for (const item of items) {
+    if (!item.url || !newsText(item)) continue;
+    const meta = newsMeta(item);
+    // Older than retention: this run's prune would delete it, and the next run would embed it again.
+    if (meta.publishedAt && meta.publishedAt < cutoff) continue;
+    try {
+      const prepared = await prepareDocument(item.url, meta, newsText(item));
+      if (prepared.pending) pending.push(prepared.pending);
+    } catch (err) {
+      errors.push(`news ${item.url}: ${errorText(err)}`);
+    }
   }
 
-  // Embedding is the expensive part: an unchanged source (most news items on most runs) is skipped before it.
-  if (await sourceMatchesWindows(source, windows.map((w) => w.text))) {
-    return { changed: false, windows: windows.length };
+  for (const group of groupForEmbedding(pending)) {
+    let vectors: number[][];
+    try {
+      vectors = await embedWindows(group.flatMap((d) => d.windows.map((w) => w.text)));
+    } catch (err) {
+      errors.push(`news batch of ${group.length} from ${group[0].source}: ${errorText(err)}`);
+      continue;
+    }
+    let offset = 0;
+    for (const doc of group) {
+      try {
+        if (await storeDocument(doc, vectors.slice(offset, offset + doc.windows.length))) changed += 1;
+      } catch (err) {
+        errors.push(`news ${doc.source}: ${errorText(err)}`);
+      }
+      offset += doc.windows.length;
+    }
   }
 
-  const vectors: number[][] = [];
-  for (let i = 0; i < windows.length; i += EMBED_BATCH) {
-    const batch = windows.slice(i, i + EMBED_BATCH).map((w) => w.text);
-    vectors.push(...(await embedBatch(batch)));
-  }
-
-  const res = await replaceSourceChunks(
-    source,
-    meta,
-    windows.map((w, i) => ({ chunkIndex: w.index, text: w.text, vector: vectors[i] }))
-  );
-  return { changed: res.changed, windows: windows.length };
+  return { changed, errors };
 }
 
 function newsText(item: NewsItem): string {
@@ -136,8 +215,7 @@ async function fetchRecentNews(total: number): Promise<NewsItem[]> {
   return items;
 }
 
-async function pruneOldNews(now: Date, retentionDays: number): Promise<number> {
-  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+async function pruneOldNews(cutoff: Date): Promise<number> {
   const col = await chunksCollection();
   const res = await col.deleteMany({ docType: 'news', publishedAt: { $lt: cutoff } });
   return res.deletedCount ?? 0;
@@ -232,20 +310,13 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
   }
 
   const newsItems = await fetchRecentNews(newsLimit);
-  let changed = 0;
-  for (const item of newsItems) {
-    if (!item.url || !newsText(item)) continue;
-    try {
-      const res = await indexTextDocument(item.url, newsMeta(item), newsText(item));
-      if (res.changed) changed += 1;
-    } catch (err) {
-      errors.push(`news ${item.url}: ${err instanceof Error ? err.message : 'failed'}`);
-    }
-  }
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+  const news = await indexNews(newsItems, cutoff);
+  errors.push(...news.errors);
 
   let pruned = 0;
   try {
-    pruned = await pruneOldNews(now, retentionDays);
+    pruned = await pruneOldNews(cutoff);
   } catch (err) {
     errors.push(`prune: ${err instanceof Error ? err.message : 'failed'}`);
   }
@@ -259,7 +330,7 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
 
   return {
     vectorIndex: indexes.vectorIndex,
-    news: { seen: newsItems.length, changed, pruned },
+    news: { seen: newsItems.length, changed: news.changed, pruned },
     filings: { seen: filings.seen, indexed: filings.indexed, skipped: filings.skipped },
     errors,
   };

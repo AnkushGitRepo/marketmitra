@@ -120,11 +120,44 @@ describe('indexCorpus', () => {
     expect(firstMeta.publishedAt).toBeInstanceOf(Date);
   });
 
+  it('embeds the windows of many news items in few requests (#995)', async () => {
+    const items = Array.from({ length: 70 }, (_, i) => item({ url: `https://ex.com/${i}`, title: `Story ${i}` }));
+    getNews.mockResolvedValue({ items, next_cursor: null });
+    embedBatch.mockImplementation(async (texts) => texts.map((t) => [Number(/Story (\d+)/.exec(t)![1])]));
+
+    const res = await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
+
+    expect(embedBatch.mock.calls.map(([texts]) => texts.length)).toEqual([32, 32, 6]);
+    expect(res.news.changed).toBe(70);
+    // every item keeps its own vector
+    for (const [source, , windows] of replaceSourceChunks.mock.calls) {
+      expect(windows[0].vector).toEqual([Number(source.split('/').pop())]);
+    }
+  });
+
+  it('records a failed embedding batch once and still indexes the others', async () => {
+    const items = Array.from({ length: 40 }, (_, i) => item({ url: `https://ex.com/${i}` }));
+    getNews.mockResolvedValue({ items, next_cursor: null });
+    embedBatch.mockRejectedValueOnce(new Error('embedding service returned 429'));
+
+    const res = await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
+
+    expect(res.news.changed).toBe(8);
+    expect(res.errors).toEqual([expect.stringContaining('429')]);
+  });
+
+  it('does not embed news that is already past retention, which the run would delete again', async () => {
+    getNews.mockResolvedValue({ items: [item({ published_at: '2026-06-01T00:00:00.000Z' })], next_cursor: null });
+    await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
+    expect(embedBatch).not.toHaveBeenCalled();
+    expect(replaceSourceChunks).not.toHaveBeenCalled();
+  });
+
   it('pages through news past the 50-item /news cap, following next_cursor', async () => {
     getNews
       .mockResolvedValueOnce({ items: [item(), item({ url: 'https://ex.com/b' })], next_cursor: 'c1' })
       .mockResolvedValueOnce({ items: [item({ url: 'https://ex.com/c' })], next_cursor: null });
-    const res = await indexCorpus({ newsLimit: 120 });
+    const res = await indexCorpus({ newsLimit: 120, now: new Date('2026-09-06T00:00:00Z') });
     expect(getNews).toHaveBeenCalledTimes(2);
     expect(res.news.seen).toBe(3);
   });
@@ -142,7 +175,7 @@ describe('indexCorpus', () => {
   it('collects a per-item error and still finishes the run', async () => {
     getNews.mockResolvedValue({ items: [item(), item({ url: 'https://ex.com/b' })], next_cursor: null });
     replaceSourceChunks.mockRejectedValueOnce(new Error('write failed'));
-    const res = await indexCorpus();
+    const res = await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
     expect(res.news.changed).toBe(1);
     expect(res.errors[0]).toContain('write failed');
   });
