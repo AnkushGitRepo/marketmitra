@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Coverage, CoverOutcome } from '@/lib/alerts/coverHoldings';
-import { buttonLabel, explanation, headline, limitNote, resultLines, unpriceableNote } from './uncoveredText';
+import { buttonLabel, explanation, headline, limitNote, resultLines, stillMatches, unpriceableNote } from './uncoveredText';
 import styles from './UncoveredHoldings.module.css';
 
 interface UncoveredHoldingsProps {
@@ -12,6 +12,8 @@ interface UncoveredHoldingsProps {
   refreshKey: string;
   /** Adds space below, for a page whose layout has no gap of its own. */
   spaced?: boolean;
+  /** No link to the page the reader is already on. */
+  onAlertsPage?: boolean;
 }
 
 const URL = '/api/alerts/uncovered';
@@ -24,7 +26,7 @@ async function request<T>(init: RequestInit | undefined, failure: string): Promi
 }
 
 /** Says which holdings have no alert for a price fall and adds the default pair on a press (#1075). */
-export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldingsProps) {
+export function UncoveredHoldings({ refreshKey, spaced = false, onAlertsPage = false }: UncoveredHoldingsProps) {
   const router = useRouter();
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
         if (!current) return;
         setCoverage(data);
         setLoadError(null);
+        setDone((prev) => (prev && stillMatches(prev, data) ? prev : null));
       })
       .catch((error: Error) => current && setLoadError(error.message));
     return () => {
@@ -58,7 +61,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
       );
       setDone(outcome);
       // Drop what now has alerts at once, so the button cannot be pressed for it again while the check re-runs.
-      const covered = new Set([...outcome.added, ...outcome.partial]);
+      const covered = new Set([...outcome.added, ...outcome.trailOnly, ...outcome.partial]);
       setCoverage((prev) => prev && { ...prev, symbols: prev.symbols.filter((s) => !covered.has(s)) });
       setAttempt((n) => n + 1);
       router.refresh();
@@ -101,13 +104,13 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
   return (
     <section className={className} aria-label="Holdings with no alert for a price fall">
       {done && (
-        <div role="status">
-          {resultLines(done).map((line) => (
+        <div role="status" className={count > 0 ? styles.done : undefined}>
+          {resultLines(done, onAlertsPage).map((line) => (
             <p key={line} className={styles.result}>
               {line}
             </p>
           ))}
-          {done.alertsCreated > 0 && (
+          {done.alertsCreated > 0 && !onAlertsPage && (
             <Link href="/alerts" className={styles.link}>
               See or remove them on the Alerts page
             </Link>
@@ -118,7 +121,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false }: UncoveredHoldi
         <>
           <h2 className={styles.title}>{headline(count)}</h2>
           <p className={styles.symbols}>{[...symbols, ...unpriceable].join(', ')}</p>
-          {symbols.length > 0 && <p className={styles.text}>{explanation(coverage)}</p>}
+          {roomFor > 0 && <p className={styles.text}>{explanation(coverage)}</p>}
           {noPrice && <p className={styles.text}>{noPrice}</p>}
           {limit && <p className={styles.text}>{limit}</p>}
           {addError && (

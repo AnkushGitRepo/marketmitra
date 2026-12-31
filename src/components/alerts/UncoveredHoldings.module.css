@@ -36,6 +36,13 @@
   color: var(--app-text-muted);
 }
 
+/* What the last press did, set apart from what is still listed below it. */
+.done {
+  margin-bottom: 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--app-border-soft);
+}
+
 .result {
   color: var(--app-ink);
 }

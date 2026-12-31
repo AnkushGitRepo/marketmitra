@@ -162,7 +162,7 @@ export function AlertsPageClient({ alerts, portfolioRules, openNew, openSettings
         </div>
       )}
 
-      <UncoveredHoldings spaced refreshKey={JSON.stringify([portfolioRules, alerts.map((a) => [a.id, a.status])])} />
+      <UncoveredHoldings spaced onAlertsPage refreshKey={JSON.stringify([portfolioRules, alerts.map((a) => [a.id, a.status])])} />
 
       <PortfolioRulesCard saved={portfolioRules} />
 
