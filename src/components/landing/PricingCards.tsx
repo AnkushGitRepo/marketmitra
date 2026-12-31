@@ -16,8 +16,8 @@ function GitHubIcon() {
 const HOSTED_FEATURES = [
   'Full dashboard, real-time prices and alerts',
   'We run the servers and the market-data access',
-  'Nothing to install, no keys or updates to manage',
-  'Bring your own AI key for insights — Gemini, Anthropic or OpenRouter',
+  'Nothing to install, no market-data keys or updates to manage',
+  'Bring your own AI key for insights and the analysts that watch your holdings — Gemini, Anthropic or OpenRouter',
   'Fair-use rate limits on the shared instance',
 ];
 

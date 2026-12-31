@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { listUserAiKeys } from '@/lib/ai/keyVault';
+import { lookupAiKey } from '@/lib/ai/keyLookup';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { isHosted } from '@/lib/deployment-mode';
@@ -15,12 +16,12 @@ export default async function OnboardingPage() {
   const userId = await getCurrentUserId().catch(() => null);
   if (!userId) redirect('/sign-in');
 
-  const [prefs, holdings, aiKeys] = await Promise.all([
+  const [prefs, holdings, aiKeys, hasAiKey] = await Promise.all([
     getPreferences(userId),
     listHoldings(userId).catch(() => []),
     listUserAiKeys(userId).catch(() => []),
+    lookupAiKey(userId),
   ]);
-  const primary = aiKeys.find((k) => k.isEnabled) ?? aiKeys[0] ?? null;
 
   return (
     <OnboardingWizard
@@ -28,8 +29,8 @@ export default async function OnboardingPage() {
       initialHoldings={holdings.map(({ id, symbol, quantity, avgPrice }) => ({ id, symbol, quantity, avgPrice }))}
       initialKeys={aiKeys}
       encConfigured={isEncKeyConfigured()}
-      savedProvider={primary?.provider ?? null}
       analystsActive={prefs.agents.auto}
+      hasAiKey={hasAiKey}
       hosted={isHosted()}
     />
   );

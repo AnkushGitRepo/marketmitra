@@ -11,13 +11,14 @@ interface CompletionScreenProps {
   readonly provider: AiProvider | null;
   readonly symbols: readonly string[];
   readonly onNavigate: (href: string) => void;
+  readonly hosted: boolean;
 }
 
 const CARD_ICONS = [ScaleIcon, UsersIcon, KeyRoundIcon] as const;
 
 /** The closing screen: what was configured, said plainly, and three places to go next. */
-export function CompletionScreen({ summary, risk, provider, symbols, onNavigate }: CompletionScreenProps) {
-  const cards = completionRecap(summary, risk, provider);
+export function CompletionScreen({ summary, risk, provider, symbols, onNavigate, hosted }: CompletionScreenProps) {
+  const cards = completionRecap(summary, risk, provider, hosted);
   const { shown, more } = tickerStrip(symbols);
   const hasHoldings = summary.holdings > 0;
   const go = (href: string, label: string, primary: boolean) => (
@@ -39,7 +40,7 @@ export function CompletionScreen({ summary, risk, provider, symbols, onNavigate 
           <CheckIcon size={26} />
         </span>
         <h1 className={styles.title}>{completionHeadline(summary)}</h1>
-        <p className={styles.lead}>{completionMessage(summary)}</p>
+        <p className={styles.lead}>{completionMessage(summary, hosted)}</p>
 
         <ul className={styles.recap} aria-label="What you set up">
           {cards.map((card, i) => {
@@ -73,6 +74,7 @@ export function CompletionScreen({ summary, risk, provider, symbols, onNavigate 
 
         <div className={styles.launchBar}>
           {go('/dashboard', 'Go to Dashboard', true)}
+          {summary.hasAiKey === false && go('/settings?tab=ai', 'Add an AI key', false)}
           {go('/portfolio', 'View Portfolio', false)}
           {hasHoldings && go('/agents', 'Open Analyst Desk', false)}
         </div>

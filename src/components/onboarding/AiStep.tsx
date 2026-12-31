@@ -26,10 +26,12 @@ interface AiStepProps {
   readonly encConfigured: boolean;
   readonly onKeysChange: (keys: readonly UserAiKeyView[]) => void;
   readonly hosted: boolean;
+  /** The server's answer: with no key of their own, true means the server has one. */
+  readonly hasAiKey: boolean | null;
 }
 
 /** Step 3. Adds named BYOK credentials to the user's multi-key vault (with Auto routing and Logo.dev provider badges). */
-export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiStepProps) {
+export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted, hasAiKey }: AiStepProps) {
   const [keys, setKeys] = useState<readonly UserAiKeyView[]>(initialKeys);
   const [adding, setAdding] = useState(initialKeys.length === 0);
   const [provider, setProvider] = useState<AiProvider>(initialKeys[0]?.provider ?? 'gemini');
@@ -162,8 +164,10 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted }: AiS
       <p className={styles.lead}>
         Connect one or more BYOK provider keys (e.g. a primary Gemini key plus a backup or Claude key). Mitra Chat&apos;s{' '}
         <strong>Auto</strong> router picks the best model per task and automatically fails over on <code>429</code> rate limits.
-        {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''} Without a key, portfolio risk
-        cards, screener, and alerts still work.
+        {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''}{' '}
+        {hasAiKey && keys.length === 0
+          ? 'This server already has an AI key, so your own is optional.'
+          : `Without a key, the holdings you add are not watched by an analyst. Your portfolio, risk cards, ${hosted ? 'price alerts, ' : ''}screener and stock pages still work, and you can add a key later in Settings.`}
       </p>
 
       {!encConfigured && (

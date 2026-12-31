@@ -15,7 +15,7 @@ const FAQS = [
   },
   {
     q: 'Do I need my own API keys?',
-    a: 'For AI insights, yes — you add your own AI provider key (Gemini, Anthropic or OpenRouter) whether you use the hosted or self-hosted version. Self-hosting also needs your own market-data key; the hosted version supplies that for you.',
+    a: 'For AI insights, yes — you add your own AI provider key (Gemini, Anthropic or OpenRouter) whether you use the hosted or self-hosted version. Without one, no analyst is set up to watch the holdings you add; your portfolio, the screener and stock pages still work, and on the hosted version price alerts do too. Self-hosting also needs your own market-data key; the hosted version supplies that for you.',
   },
   {
     q: 'Is the self-hosted version really the full thing?',

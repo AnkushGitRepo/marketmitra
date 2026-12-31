@@ -16,7 +16,8 @@ export interface HoldingRow {
 interface HoldingsListProps {
   readonly holdings: readonly HoldingRow[];
   readonly analystsActive: boolean;
-  /** Ids of holdings that were already saved when the wizard opened; they are labelled Active, the rest New. */
+  readonly hasAiKey: boolean | null;
+  /** Ids of holdings that were already saved when the wizard opened; they are labelled Saved, the rest New. */
   readonly activeIds: ReadonlySet<string>;
   /** Re-reads the saved holdings after an edit or removal. */
   readonly onChanged: () => Promise<void>;
@@ -28,10 +29,16 @@ interface Draft {
   readonly avgPrice: string;
 }
 
+const newBadge = (analystsActive: boolean, hasAiKey: boolean | null): string => {
+  if (!analystsActive) return 'New · Analysts are off in Settings';
+  if (hasAiKey === null) return 'New';
+  return hasAiKey ? 'New · Analyst will be created' : 'New · Needs a working AI key to be watched';
+};
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 /** The holdings saved so far. Every edit and removal is a real change to the user's portfolio (the same endpoints the Portfolio page uses). */
-export function HoldingsList({ holdings, analystsActive, activeIds, onChanged }: HoldingsListProps) {
+export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, onChanged }: HoldingsListProps) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
@@ -131,9 +138,9 @@ export function HoldingsList({ holdings, analystsActive, activeIds, onChanged }:
                     <span className={styles.symbol}>{h.symbol}</span> · {h.quantity} shares @ ₹{h.avgPrice.toLocaleString('en-IN')}
                   </span>
                   {activeIds.has(h.id) ? (
-                    <span className={`${styles.badge} ${styles.badgeNeutral}`}>Active</span>
+                    <span className={`${styles.badge} ${styles.badgeNeutral}`}>Saved</span>
                   ) : (
-                    <span className={`${styles.badge} ${analystsActive ? '' : styles.badgeMuted}`}>{analystsActive ? 'New · Analyst will be created' : 'New · Analysts are off in Settings'}</span>
+                    <span className={`${styles.badge} ${analystsActive && hasAiKey !== false ? '' : styles.badgeMuted}`}>{newBadge(analystsActive, hasAiKey)}</span>
                   )}
                   {confirmRemoveId === h.id ? (
                     <span className={styles.confirm}>

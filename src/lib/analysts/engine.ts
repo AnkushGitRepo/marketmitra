@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import { ANALYST_JOURNAL_SYSTEM, ANALYST_MEMO_SYSTEM, ANALYST_RESEARCH_SYSTEM } from '@/lib/ai/prompts';
 import { canSpend, type Usage } from './caps';
 import { detectEvents } from './events';
+import { NO_KEY_NOTE } from './keyNote';
 import { applyFindings, parseFindings } from './memory';
 import { buildJournalPrompt, buildMemoPrompt, buildResearchPrompt, entrySchema, memoSchema, parseCriteria, parseJournalEntry, parseMemo } from './memo';
 import { breachEntry, chooseCriteria, defaultCriteria, evaluateCriteria, validateProposed } from './criteria';
@@ -97,7 +98,7 @@ export async function initiate(a: AnalystRecord, deps: EngineDeps): Promise<Init
   if (!canSpend(await deps.getUsage(a.userId), now, deps.dailyCap())) return 'deferred';
   const config = await deps.getAiConfig(a.userId);
   if (!config) {
-    await deps.setStatus(a.userId, a.symbol, 'initializing', 'Waiting for an AI key. Add one in Settings.');
+    await deps.setStatus(a.userId, a.symbol, 'initializing', NO_KEY_NOTE);
     return 'needs_key';
   }
   const bundle = await deps.loadData(a.symbol);

@@ -74,6 +74,8 @@ Non-goals (as implemented today):
 
 **Building the dossier.** A new analyst waits in `initializing`. With automatic analysts on, the sweep builds the longest-waiting first (up to four per run; one it has to pass over goes to the back of the queue). With the schedule off, the card leads with **Generate dossier**. "Analyze now" and "Retry" call `POST /api/analysts/[symbol]` directly. A card waiting for a key shows **Add AI key**, which links to Settings (`primaryAction`, `desk.ts:160-167`).
 
+**Without a usable key (#1044).** "Usable" means a saved key that is enabled and readable or, on a self-host only, the env key (`lib/ai/keyLookup.ts`). If the lookup fails the answer is unknown: screens claim nothing and stored notes are kept. Price alerts are named as still working only on the hosted site, since a plain self-host has nothing that runs them on a schedule. With no key and no dossier the desk offers no brief, CIO chat or test email. A new analyst has no stored note until the sweep reaches it, so the desk and `GET /api/analysts[/symbol]` work the note out when read (`keyNote.ts`): a waiting analyst says nothing is watching the stock, and once a key is saved the old missing-key note is dropped. The page shows a notice saying what is not watched and what still works, with a link to Settings, counts these as "not watched" rather than "building", and promises no morning brief when no analyst has a dossier. Onboarding (holdings step, AI step, closing screen) says the same. An analyst that already has a dossier keeps running after its key is removed and records plain events (section 12), so no notice counts it.
+
 **Reading an analyst.** The card opens the drawer (`AnalystDrawer.tsx`) with the dossier (`DossierReader.tsx`), the journal, the memory panel and the breach evidence. Breach evidence comes from the live figures at the time of the read, and is best effort (`[symbol]/route.ts:45-48`).
 
 **Pause and resume.** `PATCH` with `{ status }`. Pausing sets `paused`. Resuming an analyst with no dossier sends it back to `initializing`, not `active` (`[symbol]/route.ts:86-90`). Paused analysts are skipped by the sweep and the brief, but the user can still open and edit them.
@@ -607,7 +609,7 @@ Findings are numbered A1 to A18 so the review log can refer to them. Each was re
 
 Degradation:
 
-- No key: the analyst waits in `initializing` with the note "Waiting for an AI key", and the card says "Needs an AI key" (`engine.ts:90`, `format.ts:39`). A check still writes its plain events.
+- No key: the analyst waits in `initializing` with a note saying no key is saved (`keyNote.ts`), and the card says "Not watched: no working AI key". Nothing is checked for it. An analyst built earlier, whose key was since removed, still writes its plain events.
 - Cap spent: builds wait for tomorrow and checks write plain events (`engine.ts:87`, `207`, `218`). Those waiting builds still hold queue slots, which can block other users (finding A0).
 - Data service down: a null bundle stops a build (`error`) or a check (`no_data`, retried next run).
 - Search off or failing: the check writes the plain or model-only journal line, and memory is not changed (`engine.ts:209-223`).
@@ -682,4 +684,5 @@ Reviewed on 2026-12-25 under issue #747 by five read-only agents (code, security
 - **#749 (design & a11y pass, 2026-12-27):** guarded `Enter`-to-send in `AnalystChat` against active IME composition (including Safari `keyCode === 229`), removed `aria-live="polite"` from the entire streaming thread container, aligned the composer label to `"Message the Portfolio CIO"`, replaced raw `#c58a1b` and `#fff` values with `--app-warn-accent` and `--color-surface`, and raised all 23 sub-`12px` font sizes across 6 Analyst desk CSS modules to `12px`.
 - **#748 (integrity items that need no design decision):** deploying an analyst is on the `ai` rate limit tier; non-finite readings and blank thresholds are treated as absent; brief, journal, memory and evidence links go through `safeHref`; criteria and memory writes no longer overwrite each other (A2); entries carry event keys, so an event is not journaled or paid for twice (the duplicate half of A6). A duplicate create and the test-email limit had already been fixed by #775.
 - **Still open:** A1 (chat not metered), the lost-breach half of A6, A7, A8, A10, A19 (older source on a journal entry), the cap unit, hysteresis, the publisher allowlist, holding tombstones and backfill order, and the other items in section 15 that are not named above.
+- **#1044 (no-key wording, 2026-12-31):** the desk, onboarding, landing copy and README no longer suggest a stock is watched without an AI key. No change to what runs. Checked by unit tests only; not tried in a running app or after a deploy.
 

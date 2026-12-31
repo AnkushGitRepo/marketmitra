@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, memoryFails: false, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
+const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, hasKey: true as boolean | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, memoryFails: false, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
 
+vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: async () => {
+  if (state.hasKey === null) throw new Error('db');
+  return state.hasKey ? {} : null;
+} }));
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: async () => (state.held ? null : async () => void state.released++) }));
 vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({}) }));
@@ -12,6 +16,7 @@ vi.mock('@/lib/analysts/store', () => ({
   deleteAnalyst: async () => true,
   getAnalyst: async () => (state.analyst ? { ...state.analyst, statusNote: state.note } : null),
   listJournal: async () => [],
+  getMemory: async () => null,
   setStatus: async () => true,
   updateMemory: async (_u: string, _s: string, change: (m: object) => object) => {
     if (state.memoryFails) throw new Error('kept changing');
@@ -21,7 +26,7 @@ vi.mock('@/lib/analysts/store', () => ({
   updateCriterion: async (...args: unknown[]) => (state.calls.push(args), state.criteria),
 }));
 
-const { PATCH, POST } = await import('./route');
+const { GET, PATCH, POST } = await import('./route');
 const post = (body: unknown) => (POST as (r: Request, c: { params: Promise<{ symbol: string }> }) => Promise<Response>)(new Request('http://x', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ symbol: 'acc' }) });
 const patch = (body: unknown) => PATCH(new Request('http://x', { method: 'PATCH', body: JSON.stringify(body) }), { params: Promise.resolve({ symbol: 'acc' }) });
 
@@ -36,6 +41,24 @@ beforeEach(() => {
   state.initiated = 'initiated';
   state.builds = 0;
   state.note = null;
+  state.hasKey = true;
+});
+
+describe('GET /api/analysts/[symbol] - no AI key', () => {
+  const noteOf = async () => ((await (await GET(new Request('http://x'), { params: Promise.resolve({ symbol: 'acc' }) })).json()) as { data: { statusNote: string | null } }).data.statusNote;
+  it('says nothing is watching a waiting stock, instead of leaving it to look as if it is being built', async () => {
+    state.analyst = { symbol: 'ACC', dossier: null, status: 'initializing' };
+    state.hasKey = false;
+    expect(await noteOf()).toMatch(/nothing is watching this stock/);
+    state.hasKey = true;
+    expect(await noteOf()).toBeNull();
+  });
+  it('keeps the stored missing-key note when the key lookup fails', async () => {
+    state.analyst = { symbol: 'ACC', dossier: null, status: 'initializing' };
+    state.note = 'Waiting for an AI key. Add one in Settings.';
+    state.hasKey = null;
+    expect(await noteOf()).toBe('Waiting for an AI key. Add one in Settings.');
+  });
 });
 
 describe('PATCH /api/analysts/[symbol] - thesis criteria', () => {
