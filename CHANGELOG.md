@@ -85,6 +85,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Adding a holding with no daily price history (many ETFs) no longer creates a drawdown alert that could never fire, the Alerts page names existing ones that cannot be checked, and Settings shows the percentages of your risk profile. (#1076)
+- A research report that is cut off before it finishes can now be saved to Notes and exported with the chapters that arrived, marked as incomplete. (#745)
+- One entry the model words or sizes wrongly no longer turns the whole risk register into raw text, or drops all of a sector or comparison report's extra tables and cards. (#745)
+- The comparison chart now says which companies have years it leaves out because they do not end in March. (#745)
+- The thesis card on a stock's My journal tab loads only that stock's notes, so a large collection of saved reports no longer stops it loading. (#745)
 - Phone screens no longer zoom out or pan horizontally into blank space on `/portfolio` and other app pages: horizontal overflow is clipped without breaking sticky headers, pinch-to-zoom remains enabled for accessibility, and Portfolio holdings render as compact cards on phones (≤ 760px) instead of requiring sideways table scrolling. (#1071)
 - The Alerts page now states your own default-alert percentages: it showed 10% and 15% even when your risk profile sets different ones. (#1075)
 - The dashboard and portfolio now draw the value chart from saved prices at once, instead of leaving it empty while old prices are fetched again, and say the date the history runs to when it is not current. (#1069)
