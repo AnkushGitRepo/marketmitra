@@ -3,7 +3,7 @@
 
 import { toBars } from '@/lib/chart/bars';
 import { getCompany, getFinancials, getPeers, getPrices, getQuotes, getRatios, getShareholding } from '@/lib/dashboard/fundamentalsApi';
-import { getNews } from '@/lib/dashboard/newsApi';
+import { latestStockNews } from '@/lib/news/stockNews';
 import { resolveRange52 } from '@/lib/stock/range52';
 import { buildSignals, type StockSignals } from '@/lib/stock/signals';
 import type { BriefContext } from './stockBrief';
@@ -17,7 +17,7 @@ export interface SignalBundle {
   raw: {
     bars: ReturnType<typeof toBars>;
     range52: ReturnType<typeof resolveRange52>;
-    news: Awaited<ReturnType<typeof getNews>>['items'];
+    news: Awaited<ReturnType<typeof latestStockNews>>;
     peers: NonNullable<Awaited<ReturnType<typeof getPeers>>>;
   };
 }
@@ -32,7 +32,7 @@ export async function loadSignalBundle(symbol: string): Promise<SignalBundle | n
     getFinancials(symbol, 'balance_sheet'),
     getFinancials(symbol, 'cash_flow'),
     getShareholding(symbol),
-    getNews({ symbols: [symbol], limit: NEWS_LIMIT }),
+    latestStockNews(symbol, NEWS_LIMIT),
     getPrices(symbol, '5y'),
     getQuotes([symbol]).catch(() => []),
   ]);
@@ -57,7 +57,7 @@ export async function loadSignalBundle(symbol: string): Promise<SignalBundle | n
     balanceSheet: bs ?? [],
     cashFlow: cf ?? [],
     shareholding: shareholding ?? [],
-    news: news.items,
+    news: news,
   });
 
   return {
@@ -65,9 +65,9 @@ export async function loadSignalBundle(symbol: string): Promise<SignalBundle | n
       symbol,
       company: { name: company.name, sector: company.sector, industry: company.industry, about: null },
       latestClose: price,
-      news: news.items.map((n) => ({ title: n.title, sentiment: n.sentiment, published_at: n.published_at })),
+      news: news.map((n) => ({ title: n.title, sentiment: n.sentiment, published_at: n.published_at })),
     },
     signals,
-    raw: { bars, range52, news: news.items, peers: peers ?? [] },
+    raw: { bars, range52, news: news, peers: peers ?? [] },
   };
 }
