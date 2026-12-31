@@ -115,7 +115,7 @@ flowchart LR
   Page -->|"getIpos()"| Routes
   Page -->|"getCachedIpoBriefs"| Brief
   ApiBrief --> Brief
-  ApiBrief -->|"getIpos()"| Routes
+  ApiBrief -->|"getIposOrNull()"| Routes
   ApiCron --> Brief
   ApiCron -->|"getIpos()"| Routes
   Brief --> AI
@@ -261,7 +261,7 @@ Routes that serve the IPO tracker. The fundamentals-api routes are internal (cal
 | `GET /ipos` (fundamentals-api, `routes/ipos.py:51`) | none | 200 list of `IpoOut`; 422 for an invalid `status` | not listed (internal) | `status` is one of upcoming, open, closed, listed. May trigger a lazy refresh and a database write (section 12). |
 | `POST /ipos/ingest` (fundamentals-api, `routes/ipos.py:64`) | bearer `IPO_INGEST_TOKEN` | 200 `{ingested, total}`; 401 wrong token; 503 token unset | not listed (internal) | Body `{rows: list of dict}`. No row cap or size gate. Rows are not validated (section 12). |
 | The `/ipos` page | session in hosted mode (`proxy.ts`, protected list) | 200 HTML | not an API | Calls `getIpos()` directly. There is no `/api/ipos` route in the code or in openapi. |
-| `POST /api/insights/ipo` | session | 200 `{success, data, meta: {cached}}`; 400 `no_ai_key`; 401; 404 issue not in list; 422 not enough data or bad body; 429; 502 generation failed | yes, listing 200, 400, 401, 429 only | Body `{slug, force?}`. The openapi description first says "Body `{ force? }`", then "`{ slug, force? }` for an IPO"; the request schema requires `slug`, which matches the code. The 404, 422 and 502 responses are missing from openapi. |
+| `POST /api/insights/ipo` | session | 200 `{success, data, meta: {cached}}`; 400 `no_ai_key`; 401; 404 issue not in list; 422 not enough data or bad body; 429; 502 data service did not answer (#1035) or generation failed | yes, listing 200, 400, 401, 404, 422, 429, 502 | Body `{slug, force?}`. The openapi description first says "Body `{ force? }`", then "`{ slug, force? }` for an IPO"; the request schema requires `slug`, which matches the code. |
 | `GET` and `POST /api/cron/ipo-briefs` | bearer `CRON_SECRET` | 200 `{generated, alreadyFresh, failed, deferred, errors}` or `{skipped}`; 401; 503 secret unset | yes (200, 401, 503 seen; the rest not compared) | Pre-generates shared guarded briefs. At most three at once, none started after 200 s (`route.ts:20-22`). |
 | MCP `list_ipos` and `validate_ipo_metrics` (`src/lib/mcp/tools.ts:177`, `:204`) | the MCP surface | JSON | not checked for the `/api/mcp` entry | `list_ipos` takes an optional status. `validate_ipo_metrics` takes subscription and valuation inputs. Both are also registered in Mitra chat (`chatTools.ts`). |
 | `POST /api/alerts` with `type` `ipo` or `ipo_watch`, `POST /api/conviction` with `kind` `ipo` | session | not read here | not checked | Entry points for IPO alerts and the board. |
@@ -269,7 +269,7 @@ Routes that serve the IPO tracker. The fundamentals-api routes are internal (cal
 Disagreements between the code and `public/openapi.json`:
 
 1. There is no `/api/ipos` route in the code and none in openapi. The page reads the fundamentals-api `GET /ipos` directly through `iposApi.ts`, which is the expected design, but it means the IPO list has no public API.
-2. `/api/insights/ipo` responses: openapi lists 200, 400, 401 and 429. The route also returns 404 (`route.ts:37`), 422 (`route.ts:22`, `:41`) and 502 (`route.ts:47`). Those three are missing.
+2. `/api/insights/ipo` responses: openapi now lists the 404, 422 and 502 it was missing (#1035).
 3. `/api/insights/ipo` description: the first clause says the body is `{ force? }`, while the request schema requires `slug`. The schema is right; the wording is misleading.
 4. Not compared line by line: the `/api/cron/ipo-briefs` 200 body, and the openapi entries for the alert and conviction routes.
 
@@ -358,7 +358,7 @@ Problems found in the code, with their location. None were reproduced against li
 
 1. **Silent localhost fallback.** `src/lib/dashboard/iposApi.ts:7` uses `process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420'`. A deployment without the variable reads from localhost and gets an empty list. Same pattern as `mutual-funds.md` item 1.
 2. **Outage looks like an empty list (partly fixed in #695).** `getIpos` still returns `[]` for the page, which shows an empty state with no error signal (#699). `getIposOrNull` now tells the two apart and the alert evaluator uses it: during an outage the IPO watch leaves its stored keys alone, so nothing is sent twice after recovery.
-3. **Outage reads as "not found".** `src/app/api/insights/ipo/route.ts:35-37` finds the issue in `getIpos()`. When the service is down the list is empty, so the route answers 404 "That IPO is not in the current list", not a 5xx.
+3. **Outage read as "not found" (fixed in #1035).** `/api/insights/ipo` reads the list with `getIposOrNull` and answers 502 when the service is down; 404 now means the issue is not in a list that was read.
 4. **Outage reports success.** `src/app/api/cron/ipo-briefs/route.ts:36-37` sweeps the list from `getIpos()`. When the list is empty the sweep returns zero counts and a success response. The event log is `info` in that case (`route.ts:49`).
 5. **Read path writes and scrapes, with no lock.** `services/fundamentals-api/app/services/ipo_service.py:101-111` (`_refresh_if_stale`) refreshes on any `GET /ipos` once the rows are stale. Concurrent readers all refresh at the same time. When the fetch fails it returns `[]`, so the next read tries again. Each refresh makes two outbound requests (report and GMP page). *Fixed in #695:* one scrape runs at a time and a failed one backs off for 10 minutes; moving scraping off the read path entirely is in #697.
 6. **Stale GMP looks current.** The UI shows the GMP pill with no age. `IpoDetails.tsx:78-79` shows only the date of `gmp_updated_at`, and the GMP alert (`ipoAlerts.ts:19-23`, `:49-56`) fires on whatever is stored. `fetched_at` moves on any write, so it says nothing about GMP. When the GMP page does not match an issue, the stored GMP stays (`gmp.py:115-116`), so an issue can show a GMP that is days or weeks old.

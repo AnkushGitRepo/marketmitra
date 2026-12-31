@@ -514,7 +514,7 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Auth:** `CRON_SECRET` bearer, required in every environment (503 when unset). A non-hosted call only touches the user `local`.
 - **Response:** `data` = `{ initiated, deferred, needsKey, checked, journaled, quiet, skippedOff, requeued, errors[] }`.
 
-- **Signed-in analyst endpoints** (#748, session only, see `openapi.json`): `POST /api/analysts` is rate limited on the AI tier (`429`); a memory edit through `PATCH /api/analysts/[symbol]` that cannot be saved because the memory keeps changing answers `500`.
+- **Signed-in analyst endpoints** (#748, session only, see `openapi.json`): `POST /api/analysts` is rate limited on the AI tier (`429`); a memory edit through `PATCH /api/analysts/[symbol]` that cannot be saved because the memory keeps changing answers `500`. `POST /api/analysts` answers `404` for an unknown symbol and `502` when the data service does not answer (#1035); `POST /api/insights/ipo` does the same for its IPO list.
 
 ### `GET|POST /api/cron/analyst-dispatch`  _(Analyst Desk, ADR 0058 / 0062 — machine-to-machine)_
 - **Purpose:** Rolls the last 24 hours of analyst journals into one morning brief per user, saved in the app and emailed when the user has email on. No AI call. One brief per user per India day. Hosted: `.github/workflows/analyst-dispatch.yml` at 08:30 IST. Non-hosted: the same run for the user `local` when the app is up.

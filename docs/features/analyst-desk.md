@@ -278,7 +278,7 @@ Create an analyst, then build the first dossier.
 sequenceDiagram
   participant U as Browser (AnalystDesk)
   participant R as POST api analysts
-  participant G as getCompany (data service)
+  participant G as getCompanyStrict (data service)
   participant St as Store (store.ts)
   participant Sw as Sweep (initiation)
   participant Cl as claimAnalyst lease on the record
@@ -289,7 +289,9 @@ sequenceDiagram
   U->>R: POST symbol (session only)
   R->>R: validate symbol, 1 to 20 characters
   R->>G: company exists
-  alt unknown symbol
+  alt data service did not answer
+    R-->>U: 502 try again shortly
+  else unknown symbol
     R-->>U: 404 could not find
   else known
     R->>St: spawnAnalyst watcher (existing record returned)
@@ -486,7 +488,7 @@ All routes below call `getCurrentUserId({ allowPat: false })`, so only a browser
 | Method and path | Auth | Purpose | Responses in code | OpenAPI |
 | --- | --- | --- | --- | --- |
 | GET `/api/analysts` | Session | Desk roster, `auto`, usage and activity | 200, 401, 500 (`analysts/route.ts:13-21`) | 200, 401. **No 500 listed.** |
-| POST `/api/analysts` | Session | Add a watcher (`symbol`) | 201, 401, 404 (unknown symbol), 409 (40 analysts), 422, 500 (`analysts/route.ts:23-43`) | 201, 401, 404, 409, 422, 429. **No 500 listed.** Rate limited on the `ai` tier (#748). |
+| POST `/api/analysts` | Session | Add a watcher (`symbol`) | 201, 401, 404 (unknown symbol), 409 (40 analysts), 422, 500, 502 (data service did not answer, #1035) (`analysts/route.ts`) | 201, 401, 404, 409, 422, 429, 502. **No 500 listed.** Rate limited on the `ai` tier (#748). |
 | GET `/api/analysts/[symbol]` | Session | Dossier, journal, memory, criteria, breach evidence | 200, 401, 404 | 200, 401, 404. Agrees. |
 | PATCH `/api/analysts/[symbol]` | Session | Pause or resume, criterion action, memory edit | 200, 401, 404, 422, 500 (memory edit not saved) | 200, 401, 404, 422, 500. Body is a `oneOf` of the three shapes; agrees. |
 | DELETE `/api/analysts/[symbol]` | Session | Remove analyst, journal, memory, activity | 200, 401, 404 | 200, 401, 404. Agrees. |
