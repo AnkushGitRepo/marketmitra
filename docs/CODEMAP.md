@@ -86,7 +86,7 @@ A new page must be added to `src/lib/routes.ts` **and** `src/proxy.ts`.
 | `settings/*` | ai (+ test), email-alerts, export, guardrails, notifications (+ test), preferences, tokens |
 | `onboarding` | first-run wizard state: risk profile, completed / dismissed (ADR 0075) |
 | `system/*`, `status`, `version`, `changelog`, `github/repo` | status, logs, email diagnostics, version, changelog |
-| `cron/*` | scheduled jobs: advisor-review, analyst-dispatch, evaluate-alerts, index-corpus, refresh-screener-quotes, status-check, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
+| `cron/*` | scheduled jobs: advisor-review, analyst-dispatch, evaluate-alerts, index-corpus, refresh-price-history, refresh-screener-quotes, status-check, stock-analysts (guarded by `lib/security/cronAuth.ts`) |
 
 ## `src/lib/`
 
@@ -155,7 +155,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 `ci.yml` (lint, typecheck, test, build, python) · `codeql.yml` · `dependency-review.yml` · `release.yml` ·
 `post-deploy-smoke.yml` · `wiki-sync.yml` · scheduled jobs that call the app/data service:
 `evaluate-alerts`, `analyst-dispatch`, `status-check`, `stock-analysts`, `index-corpus`,
-`refresh-ipos`, `refresh-funds`, `refresh-screener`, `refresh-screener-quotes`, `refresh-stock-sips`.
+`refresh-ipos`, `refresh-funds`, `refresh-screener`, `refresh-screener-quotes`, `refresh-price-history`, `refresh-stock-sips`.
 
 ## Docs
 

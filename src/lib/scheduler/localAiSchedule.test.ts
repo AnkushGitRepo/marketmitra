@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ADVISOR_REVIEW_EVERY_MS, ALERTS_EVERY_MS, DISPATCH_EVERY_MS, SWEEP_EVERY_MS, TICK_EVERY_MS } from './localSchedule';
+import { ADVISOR_REVIEW_EVERY_MS, ALERTS_EVERY_MS, DISPATCH_EVERY_MS, PRICE_REFRESH_EVERY_MS, SWEEP_EVERY_MS, TICK_EVERY_MS } from './localSchedule';
 
 const quietSweep = async (userId: string) => ({
   counts: { initiated: 0, deferred: 0, checked: 0, requeued: 0 },
@@ -23,6 +23,8 @@ const hosted = vi.fn(() => false);
 const evaluateAlerts = vi.fn<(now: Date) => Promise<unknown>>(async () => ({}));
 const jobsStopped = vi.fn(async () => false);
 const logEvent = vi.fn<(entry: { source: string }) => Promise<void>>(async () => undefined);
+const refreshPrices = vi.fn<() => Promise<unknown>>(async () => ({}));
+vi.mock('@/lib/portfolio/priceRefreshJob', () => ({ runPriceHistoryRefresh: () => refreshPrices() }));
 vi.mock('@/lib/alerts/evaluate', () => ({ evaluateAlerts: (now: Date) => evaluateAlerts(now) }));
 vi.mock('@/lib/costs/gate', () => ({ scheduledJobsStopped: () => jobsStopped() }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => hosted() }));
@@ -58,6 +60,8 @@ describe('startLocalAiSchedule', () => {
     advisorEnabled.mockReset();
     advisorEnabled.mockReturnValue(false);
     advisorReview.mockClear();
+    refreshPrices.mockReset();
+    refreshPrices.mockResolvedValue({});
     if (globalState.__mmLocalAiSchedule?.timer) clearInterval(globalState.__mmLocalAiSchedule.timer);
     delete globalState.__mmLocalAiSchedule;
     delete process.env.LOCAL_AI_SCHEDULE;
@@ -283,5 +287,29 @@ describe('startLocalAiSchedule', () => {
       await flush();
       expect(sweep).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it('refreshes held price history at start and then once a day', async () => {
+    const { startLocalAiSchedule } = await import('./localAiSchedule');
+    startLocalAiSchedule();
+    await flush();
+    expect(refreshPrices).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(PRICE_REFRESH_EVERY_MS - TICK_EVERY_MS);
+    expect(refreshPrices).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(TICK_EVERY_MS);
+    expect(refreshPrices).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves prices alone while scheduled jobs are stopped, and on the hosted site', async () => {
+    const { startLocalAiSchedule } = await import('./localAiSchedule');
+    jobsStopped.mockResolvedValue(true);
+    startLocalAiSchedule();
+    await flush();
+    hosted.mockReturnValue(true);
+    delete globalState.__mmLocalAiSchedule;
+    startLocalAiSchedule();
+    await flush();
+    expect(refreshPrices).not.toHaveBeenCalled();
   });
 });

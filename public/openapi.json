@@ -4033,6 +4033,68 @@
         }
       }
     },
+    "/api/cron/refresh-price-history": {
+      "get": {
+        "operationId": "getCronRefreshPriceHistory",
+        "tags": [
+          "System"
+        ],
+        "summary": "Refresh stored price history for held stocks (GET)",
+        "description": "The same job as POST, with the same authentication and responses, for schedulers that can only send GET. It does real work, so it is not a read.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { held, refreshed, notUpdated, unknown, failed, remaining, rateLimited } }, or { success: true, data: { skipped } } while scheduled jobs are stopped."
+          },
+          "401": {
+            "description": "Bad or missing bearer."
+          },
+          "500": {
+            "description": "The refresh could not run."
+          },
+          "502": {
+            "description": "Attempts failed and none succeeded; data holds the counts."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      },
+      "post": {
+        "operationId": "postCronRefreshPriceHistory",
+        "tags": [
+          "System"
+        ],
+        "summary": "Refresh stored price history for held stocks",
+        "description": "Machine-to-machine. Bearer CRON_SECRET; when it is unset the answer is 503, except on a self-host development run, which may call it without one. Asks the data service for each distinct held symbol once (paused accounts left out; self-host: the local user only), at most 30 a minute and 110 a run; the next run carries on where this one stopped. Returns counts only. `.github/workflows/refresh-price-history.yml` calls it daily.",
+        "security": [
+          {
+            "cronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success: true, data: { held, refreshed, notUpdated, unknown, failed, remaining, rateLimited } }, or { success: true, data: { skipped } } while scheduled jobs are stopped."
+          },
+          "401": {
+            "description": "Bad or missing bearer."
+          },
+          "500": {
+            "description": "The refresh could not run."
+          },
+          "502": {
+            "description": "Attempts failed and none succeeded; data holds the counts."
+          },
+          "503": {
+            "description": "CRON_SECRET not set."
+          }
+        }
+      }
+    },
     "/api/cron/refresh-screener-quotes": {
       "get": {
         "operationId": "getCronRefreshScreenerQuotes",

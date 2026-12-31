@@ -6,25 +6,29 @@ import { runAnalystDispatch } from '@/lib/analysts/dispatchJob';
 import { runStockAnalystSweep } from '@/lib/analysts/sweep';
 import { scheduledJobsStopped } from '@/lib/costs/gate';
 import { isHosted } from '@/lib/deployment-mode';
+import { runPriceHistoryRefresh } from '@/lib/portfolio/priceRefreshJob';
 import {
   TICK_EVERY_MS,
   catchUpLocalAnalysts,
   decideAdvisorReview,
   decideAlertCheck,
+  decidePriceRefresh,
   decideScheduleTick,
   localScheduleEnabled,
   shouldRearmSchedule,
   withRun,
   withoutRun,
   type AlertClock,
+  type PriceRefreshClock,
   type ScheduleClock,
 } from '@/lib/scheduler/localSchedule';
 import { logEvent } from '@/lib/system/eventLog';
 
 const SOURCE = 'scheduler:local-ai';
 const ALERTS_SOURCE = 'scheduler:local-alerts';
+const PRICES_SOURCE = 'scheduler:local-prices';
 
-interface ScheduleState extends ScheduleClock, AlertClock {
+interface ScheduleState extends ScheduleClock, AlertClock, PriceRefreshClock {
   timer: ReturnType<typeof setInterval> | null;
   lastTickAt: number | null;
   lastAdvisorReviewAt: number | null;
@@ -44,6 +48,8 @@ function state(): ScheduleState {
       runStarts: [],
       lastAlertCheckAt: null,
       alertRunStarts: [],
+      lastPriceRefreshAt: null,
+      priceRunStarts: [],
       catchUpStarted: false,
     };
   }
@@ -113,6 +119,21 @@ async function checkAlertsIfDue(now: number): Promise<void> {
   }
 }
 
+/** Stored price history of the stocks `local` holds, once a day (#1073). */
+async function refreshPricesIfDue(now: number): Promise<void> {
+  const s = state();
+  if (!decidePriceRefresh(s, now)) return;
+  s.lastPriceRefreshAt = now;
+  s.priceRunStarts = withRun(s.priceRunStarts, now);
+  try {
+    if (!(await scheduledJobsStopped())) await runPriceHistoryRefresh();
+  } catch (err: unknown) {
+    logFailure(err, PRICES_SOURCE, 'Local price history refresh');
+  } finally {
+    s.priceRunStarts = withoutRun(s.priceRunStarts, now);
+  }
+}
+
 /** The schedule must not keep the process alive on its own. */
 function unrefTimer(timer: ReturnType<typeof setInterval>): void {
   if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref();
@@ -127,6 +148,7 @@ function arm(now: number): void {
     state().lastTickAt = tickNow;
     void runDue(tickNow);
     void checkAlertsIfDue(tickNow);
+    void refreshPricesIfDue(tickNow);
   }, TICK_EVERY_MS);
   unrefTimer(s.timer);
 }
@@ -134,8 +156,8 @@ function arm(now: number): void {
 /**
  * Catch up analyst dossiers, the evening check and the morning brief for the user `local`, then keep
  * the hosted cadence on the wall clock while this process stays up (ADR 0062). Price alerts are checked
- * on the same timer, in market hours. A lost timer is armed
- * again the next time this is called. Does nothing on the hosted site, during `next build`, on the
+ * on the same timer, in market hours, and held price history is refreshed once a day. A lost timer is
+ * armed again the next time this is called. Does nothing on the hosted site, during `next build`, on the
  * edge runtime, or when `LOCAL_AI_SCHEDULE=off`. Safe to call more than once.
  */
 export function startLocalAiSchedule(now: number = Date.now()): void {
@@ -154,6 +176,7 @@ export function startLocalAiSchedule(now: number = Date.now()): void {
   if (s.catchUpStarted) return;
   s.catchUpStarted = true;
   void checkAlertsIfDue(now);
+  void refreshPricesIfDue(now);
   s.runStarts = withRun(s.runStarts, now);
   s.lastSweepAt = now;
   s.lastDispatchAt = now;

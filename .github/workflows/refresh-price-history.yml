@@ -1,0 +1,39 @@
+# Daily refresh of stored price history for stocks someone holds (#1073), so the first portfolio view after a long gap
+# shows recent history. One data-service request per distinct symbol, at most 30 a minute and 110 a run; what does not
+# fit is taken up by the next run. Run it by hand with `gh workflow run refresh-price-history`.
+#
+# ACTIVATION: uses the repo secret `CRON_SECRET` (same value as on Vercel). Optionally override the target with the
+# repo variable `REFRESH_PRICE_HISTORY_URL`.
+
+name: refresh-price-history
+
+on:
+  schedule:
+    # 12:40 UTC (18:10 IST), after the NSE close.
+    - cron: "40 12 * * *"
+  workflow_dispatch:
+
+# Least privilege: calls an HTTP endpoint and never touches the repository.
+permissions: {}
+
+concurrency:
+  group: refresh-price-history
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refresh price history for held stocks
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TARGET_URL: ${{ vars.REFRESH_PRICE_HISTORY_URL || 'https://marketmitra-v2.vercel.app/api/cron/refresh-price-history' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repo secret is not set — see this workflow's ACTIVATION notes."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 290 \
+            -X POST -H "Authorization: Bearer ${CRON_SECRET}" "${TARGET_URL}"
+          echo

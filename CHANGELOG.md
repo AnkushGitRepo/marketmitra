@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Price history for stocks you hold is now refreshed once a day, so opening your portfolio after a long gap shows recent history without waiting. (#1073)
 - The Alerts and Portfolio pages now say which of your holdings have no alert for a price fall, and one button adds the two default alerts to them; nothing is added until you press it. (#1075)
 - Server errors and page crashes are now recorded in the operator's System log, scrubbed of addresses, quoted values and identifiers, with repeats counted instead of listed again; the privacy page says what is kept. (#1026)
 - The IPO tracker page now shows a loading skeleton while the IPO list and cached briefs load. (#698)
