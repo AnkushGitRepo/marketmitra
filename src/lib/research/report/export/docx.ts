@@ -130,8 +130,15 @@ function blockChildren(block: ResearchBlock): FileChild[] {
             })
         ),
       ];
-    default:
+    // The charts were drawn as tables above.
+    case 'financial_chart':
+    case 'bar_chart':
+    case 'donut_chart':
+    case 'trajectory_chart':
       return [];
+    default:
+      // A new block type does not compile until Word has a way to show it (#745).
+      return block satisfies never;
   }
 }
 
