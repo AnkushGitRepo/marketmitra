@@ -38,8 +38,9 @@ const ROW_ORDER: Record<string, string[]> = {
 
 /** Pivots flat {label, period_end, value}[] line items into a wide table:
  * one column per period (sorted oldest → newest), rows ordered per
- * ROW_ORDER above (falling back to first-seen order for anything unlisted). */
-export function pivotFinancials(items: LineItemOut[], statementKey?: string): FinTable {
+ * ROW_ORDER above (falling back to first-seen order for anything unlisted).
+ * `yearRows` (the profit and loss) only add annual periods to tell the year end by; they make no columns. */
+export function pivotFinancials(items: LineItemOut[], statementKey?: string, yearRows: readonly LineItemOut[] = []): FinTable {
   const periods = [...new Set(items.map((i) => i.period_end))].sort();
   const labelOrder: string[] = [];
   const byLabel = new Map<string, Map<string, string>>();
@@ -63,7 +64,9 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
     labelOrder.sort((a, b) => (rank.get(a) ?? canonical.length) - (rank.get(b) ?? canonical.length));
   }
 
-  const header = (p: string): string => `${formatPeriodHeader(p)}${periodSuffix(items.filter((i) => i.period_end === p), statementKey)}`;
+  const yearEnds = [...items, ...yearRows].filter(closesAYear).map((i) => i.period_end).sort();
+  const header = (p: string): string =>
+    `${formatPeriodHeader(p)}${periodSuffix(items.filter((i) => i.period_end === p), yearEndMonth(p, yearEnds), statementKey)}`;
 
   return {
     cols: ['', ...periods.map(header)],
@@ -74,12 +77,23 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string): Fi
   };
 }
 
-/** Nothing for a date with an annual figure; otherwise what the date's figures cover. A March cash flow or balance sheet
- * filed as a fourth quarter is the year's (it runs from April), so it is not marked either (#988). */
-function periodSuffix(items: readonly LineItemOut[], statementKey?: string): string {
+/** An annual period, or a column Screener shows as longer or shorter than twelve months: a company changing its year end
+ * closes one that way. A filed half year is irregular too, but closes nothing. */
+const closesAYear = (i: LineItemOut): boolean => i.period_type === 'annual' || (i.period_type === 'irregular' && i.source_tier === 'tier3_screener');
+
+/** The month (`MM`) closing the financial year that `periodEnd` falls in: that of the next annual period, or of the latest
+ * one before it, since a company can change its year end. March when no annual period is known. `yearEnds` is sorted. */
+function yearEndMonth(periodEnd: string, yearEnds: readonly string[]): string {
+  const yearEnd = yearEnds.find((end) => end >= periodEnd) ?? yearEnds.at(-1);
+  return yearEnd?.slice(5, 7) ?? '03';
+}
+
+/** Nothing for a date with an annual figure; otherwise what the date's figures cover. A cash flow or balance sheet filed
+ * as the quarter that closes the year is the year's (it runs from the year's start), so it is not marked either (#988). */
+function periodSuffix(items: readonly LineItemOut[], closingMonth: string, statementKey?: string): string {
   if (items.some((i) => i.period_type === 'annual')) return '';
   const yearToDate = statementKey === 'cash_flow' || statementKey === 'balance_sheet';
-  if (yearToDate && items.every((i) => i.period_end.slice(5, 7) === '03' && i.period_type === 'quarterly')) return '';
+  if (yearToDate && items.every((i) => i.period_end.slice(5, 7) === closingMonth && i.period_type === 'quarterly')) return '';
   if (items.every((i) => i.period_type === 'quarterly')) return QUARTER_PERIOD_SUFFIX;
   return items.some((i) => i.period_type === 'irregular') ? IRREGULAR_PERIOD_SUFFIX : '';
 }

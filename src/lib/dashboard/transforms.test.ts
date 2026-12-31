@@ -149,3 +149,51 @@ describe('pivotFinancials year-end columns filed as quarterly (#972)', () => {
     expect(pivotFinancials([item('2026-03-31')], 'profit_and_loss').cols[1]).toContain('(quarter)');
   });
 });
+
+describe("pivotFinancials takes the year end from the company's annual periods (#1007)", () => {
+  const item = (period_end: string, period_type = 'quarterly') => ({ label: 'Free Cash Flow', period_end, value: '10', period_type }) as LineItemOut;
+  const marked = (header: string) => header.endsWith('(quarter)');
+  const decemberYears = [item('2024-12-31', 'annual'), item('2025-12-31', 'annual')];
+
+  it('marks March and not December for a December year end', () => {
+    for (const key of ['cash_flow', 'balance_sheet']) {
+      const { cols } = pivotFinancials([...decemberYears, item('2026-03-31')], key);
+      expect(marked(cols[3])).toBe(true);
+      expect(marked(pivotFinancials([item('2024-12-31', 'annual'), item('2025-12-31')], key).cols[2])).toBe(false);
+    }
+  });
+
+  it("uses the profit and loss's years when the statement has only quarterly rows", () => {
+    const { cols } = pivotFinancials([item('2025-12-31'), item('2026-03-31')], 'cash_flow', decemberYears);
+    expect(cols.slice(1).map(marked)).toEqual([false, true]);
+  });
+
+  it('keeps March as the year end when there are no annual periods at all', () => {
+    expect(marked(pivotFinancials([item('2026-03-31')], 'cash_flow', [item('2025-12-31')]).cols[1])).toBe(false);
+  });
+
+  it('follows a change of year end from December to March', () => {
+    const years = [item('2022-12-31', 'annual'), item('2025-03-31', 'annual')];
+    const { cols } = pivotFinancials([item('2024-03-31'), item('2026-03-31')], 'cash_flow', years);
+    expect(cols.slice(1).map(marked)).toEqual([false, false]);
+  });
+
+  it('adds no column for the reference rows', () => {
+    expect(pivotFinancials([item('2026-03-31')], 'cash_flow', decemberYears).cols).toHaveLength(2);
+  });
+});
+
+describe('pivotFinancials after a year end moved by a long year (#1007)', () => {
+  const item = (period_end: string, period_type: string, source_tier = 'tier3_screener') =>
+    ({ label: 'Total Assets', period_end, period_type, source_tier, value: '10', unit: 'INR' }) as LineItemOut;
+
+  it('marks the half year after an 18 month year that ended in March', () => {
+    const cols = pivotFinancials([item('2026-09-30', 'quarterly')], 'balance_sheet', [item('2024-09-30', 'annual'), item('2026-03-31', 'irregular')]).cols;
+    expect(cols[1]).toContain('(quarter)');
+  });
+
+  it('does not read a filed half year as a year end', () => {
+    const cols = pivotFinancials([item('2026-09-30', 'quarterly')], 'balance_sheet', [item('2026-03-31', 'annual'), item('2026-09-30', 'irregular', 'tier1_nse_bse')]).cols;
+    expect(cols[1]).toContain('(quarter)');
+  });
+});
