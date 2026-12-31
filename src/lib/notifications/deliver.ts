@@ -12,6 +12,8 @@ export interface ChannelConfig {
   email?: string | false;
   /** Why email is not being sent, when it is not (recorded so the user can see it). */
   emailSkipped?: EmailSkipReason;
+  /** Given to the email provider so that a repeat of the same message is not delivered twice. */
+  emailKey?: string;
   /** External webhook URL, or false/undefined to skip. */
   webhook?: string | false;
   /** Slack incoming-webhook URL, or false/undefined to skip. */
@@ -48,9 +50,9 @@ export async function deliverNotification(
     return result;
   };
 
-  const { email, emailSkipped, webhook, slack, telegram, whatsapp } = channels;
+  const { email, emailSkipped, emailKey, webhook, slack, telegram, whatsapp } = channels;
   if (email) {
-    const result = await send('email', () => sendEmail(email, payload));
+    const result = await send('email', () => (emailKey ? sendEmail(email, payload, { idempotencyKey: emailKey }) : sendEmail(email, payload)));
     await bestEffort(() => recordEmailOutcome(userId, email, result));
   } else if (emailSkipped) {
     await bestEffort(() => recordAlertEmailResult(userId, { status: 'skipped', detail: describeEmailSkip(emailSkipped) }));
@@ -74,8 +76,8 @@ export async function deliverNotification(
  * Email alone, for a second try of a send that failed: the in-app record and the chat channels already had their turn. Records the
  * outcome like the fan-out does, and never throws for a failed send.
  */
-export async function deliverEmail(userId: string, payload: NotificationPayload, to: string): Promise<ChannelResult> {
-  const result = await sendEmail(to, payload).catch((): ChannelResult => ({ channel: 'email', status: 'error', detail: 'delivery failed' }));
+export async function deliverEmail(userId: string, payload: NotificationPayload, to: string, emailKey: string): Promise<ChannelResult> {
+  const result = await sendEmail(to, payload, { idempotencyKey: emailKey }).catch((): ChannelResult => ({ channel: 'email', status: 'error', detail: 'delivery failed' }));
   await bestEffort(() => recordEmailOutcome(userId, to, result));
   return result;
 }
