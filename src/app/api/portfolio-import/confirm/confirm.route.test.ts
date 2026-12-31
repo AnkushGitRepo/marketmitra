@@ -15,6 +15,7 @@ vi.mock('@/lib/holdingCommands', () => ({ createHolding: m.createHolding, change
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: m.logEvent }));
 
 const { POST } = await import('./route');
+const { DuplicateHoldingError } = await import('@/lib/holdingErrors');
 
 const post = (body: unknown) =>
   POST(new Request('http://localhost/api/portfolio-import/confirm', { method: 'POST', body: JSON.stringify(body) }));
@@ -105,6 +106,15 @@ describe('POST /api/portfolio-import/confirm', () => {
     expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [], lotsStaleSymbols: [] });
     expect(m.createHolding).toHaveBeenCalledWith('u1', { symbol: 'INFY', quantity: 16, avgPrice: 1750 }, { resync: false });
     expect(m.changeHolding).not.toHaveBeenCalled();
+  });
+
+  it('updates the holding another request added in the meantime, as for one already held', async () => {
+    m.listHoldings.mockResolvedValueOnce([]).mockResolvedValueOnce([holding({ id: 'h9', symbol: 'TCS' })]);
+    m.createHolding.mockRejectedValue(new DuplicateHoldingError('TCS'));
+    m.changeHolding.mockResolvedValue(holding({ id: 'h9' }));
+    const res = await post({ changes: [change('TCS')] });
+    expect((await res.json()).data).toEqual({ succeeded: 1, failedSymbols: [], lotsStaleSymbols: [] });
+    expect(m.changeHolding).toHaveBeenCalledWith('u1', 'h9', { quantity: 10, avgPrice: 3200 }, { resync: false });
   });
 
   it('reports a failed symbol, logs why, and keeps going with the rest', async () => {

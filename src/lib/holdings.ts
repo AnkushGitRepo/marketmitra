@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { DuplicateHoldingError } from '@/lib/holdingErrors';
 import { getDb } from '@/lib/mongodb';
 import { setPurchaseDate } from '@/lib/tax/dates';
 import { saveLots } from '@/lib/tax/lotStore';
@@ -88,7 +89,12 @@ export async function addHolding(userId: string, input: { symbol: string; quanti
     createdAt: now,
     updatedAt: now,
   };
-  await col.insertOne(doc);
+  try {
+    await col.insertOne(doc);
+  } catch (err) {
+    if ((err as { code?: unknown }).code === 11000) throw new DuplicateHoldingError(doc.symbol);
+    throw err;
+  }
   return toHolding(doc);
 }
 

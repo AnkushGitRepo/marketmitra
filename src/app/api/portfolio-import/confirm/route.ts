@@ -4,6 +4,7 @@ import { withRateLimit } from '@/lib/rateLimit';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { listHoldings } from '@/lib/holdings';
 import { changeHolding, createHolding, scheduleHoldingsResync } from '@/lib/holdingCommands';
+import { DuplicateHoldingError } from '@/lib/holdingErrors';
 import { holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
 import { logEvent } from '@/lib/system/eventLog';
 import { mergeBySymbol } from '@/lib/portfolio-import/merge';
@@ -31,6 +32,19 @@ const fail = (error: string, status: number, data: unknown = null) => NextRespon
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** Creates the holding. If another request added it meanwhile (#677), answers its id so it is updated instead. */
+async function createUnlessHeld(userId: string, symbol: string, after: { quantity: number; avgPrice: number }): Promise<string | null> {
+  try {
+    await createHolding(userId, { symbol, ...after }, { resync: false });
+    return null;
+  } catch (error) {
+    if (!(error instanceof DuplicateHoldingError)) throw error;
+    const added = (await listHoldings(userId)).find((h) => h.symbol === symbol);
+    if (!added) throw error;
+    return added.id;
+  }
+}
+
 async function handlePOST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return fail('Not authenticated', 401);
@@ -50,13 +64,11 @@ async function handlePOST(request: Request) {
   for (const change of changes) {
     const symbol = change.matchedSymbol;
     try {
-      const existingId = held.get(symbol);
+      const existingId = held.get(symbol) ?? (await createUnlessHeld(userId, symbol, change.after));
       if (existingId) {
         const updated = await changeHolding(userId, existingId, change.after, { resync: false });
         if (!updated) throw new Error('holding no longer exists');
         if (updated.lotsStale) lotsStaleSymbols.push(symbol);
-      } else {
-        await createHolding(userId, { symbol, ...change.after }, { resync: false });
       }
       succeeded++;
     } catch (error) {
