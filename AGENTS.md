@@ -54,8 +54,8 @@ issue already exists, work from it — never create a duplicate. Trivial doc typ
 `needs-decision` on its issue, with the options and your recommendation in a comment. Remove the label once answered. That label is the
 only list of waiting decisions.
 
-**Small changes** (one file, a few lines, no behaviour a user would notice, such as a typo or a comment) need the branch and PR, but no
-issue, checkpoint, feature-doc or session-log entry. Anything touching auth, data, money figures or migrations is never small.
+**Small changes** (one file, a few lines, no behaviour a user would notice, such as a typo or a comment) need the branch (`chore/trivial-slug` or
+`docs/trivial-slug`) and PR, but no issue, `Closes #N`, checkpoint, feature-doc or session-log entry. Anything touching auth, data, money figures or migrations is never small.
 
 **Review the fix too.** When a review changes code around auth, stored data, migrations or rate limits, have the new diff reviewed again,
 or say plainly that it was not.

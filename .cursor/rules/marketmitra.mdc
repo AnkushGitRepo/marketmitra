@@ -6,7 +6,7 @@ alwaysApply: true
 # MarketMitra
 
 Before doing anything, read **`AGENTS.md`** (rules, workflow, safety, commands) and
-**`docs/HANDOFF.md`** (current state, open work, environment, gotchas). `AGENTS.md` is authoritative;
+**`docs/HANDOFF.md`** (current focus, environment, deploy, traps; live state comes from `npm run state`). `AGENTS.md` is authoritative;
 this file is only a summary so the essentials are always in context.
 
 - **Issue first** → branch `fix|feat|chore|docs/<issue#>-slug` → PR from `.github/PULL_REQUEST_TEMPLATE.md`

@@ -7,6 +7,8 @@ description: Open a GitHub issue and cut the branch for a MarketMitra bug or fea
 
 The rules are in `AGENTS.md` ("Working agreement"); this is the short procedure. If they differ, `AGENTS.md` wins.
 
+A small change as defined in `AGENTS.md` needs no issue; stop here for one.
+
 1. **Check for an existing issue** (`gh issue list --search "<words>" --state all`). Work from it; never create a duplicate.
 2. **Create the issue before touching code**, from the fields of `.github/ISSUE_TEMPLATE/` (`bug_report.yml` or `feature_request.yml`):
    ```bash

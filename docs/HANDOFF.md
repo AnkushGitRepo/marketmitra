@@ -28,6 +28,10 @@ on the host); whether `ADMIN_USER_IDS` and `ADVISOR_MODE` are set on Vercel (#24
 - Next app on :3000 (`npm run dev`); `services/fundamentals-api` on :8420; the app reads it through `FUNDAMENTALS_API_URL`.
 - Env files are gitignored; names are in `.env.local.example` and the service's `.env.example`. `IPO_INGEST_TOKEN` must match in both.
   **Assume they point at production data** (see AGENTS.md, Safety rules).
+- **Reading a secret:** send stderr to `/dev/null` and never print the value or anything that may hold it (a password leaked this way once).
+  `upload-cloud-run-secrets.sh` makes new ingest tokens for values Vercel returns empty (read its header first).
+- Self-host `npm run dev` starts the analyst and advisor jobs for `local` against the configured database; `LOCAL_AI_SCHEDULE=off` stops them.
+- A new job that selects users across a collection filters with `pausedUsersExcluded()`.
 - MongoDB holds user data (Advisor collections are prefixed `advisor_`); Neon Postgres holds fundamentals, IPOs and screener metrics.
 - Scheduled jobs are the workflows in `.github/workflows/` (each can be run by hand with `gh workflow run <file>`). Cloud Scheduler calls
   `evaluate-alerts` and `ipo-briefs`, because GitHub throttles schedules (`scripts/setup-cloud-scheduler.sh`, maintainer runs it).
@@ -44,6 +48,8 @@ cd ../.. && npm run deploy:prod    # main as it is; verifies /api/version by com
 
 - Set `CLOUDSDK_PYTHON` to `services/fundamentals-api/.venv/bin/python3.12` for `gcloud` and the data service script.
 - Before deploying: `find src public -name '* [2-9].*'` should print nothing (trap 3).
+- Roll the data service back: `gcloud run services update-traffic marketmitra-fundamentals --to-revisions <revision>=100 --project marketmitra-data-6292 --region us-east4`.
+  A rollback past ADR 0118 cannot read secrets saved since.
 - A deploy is not a release ([ADR 0059](./decisions/0059-deploys-do-not-imply-a-version.md)). Release only when asked: `npm run release`.
 - **Production migrations** (maintainer only), before the code that needs them. A non-local database is refused without the flag:
 
@@ -83,6 +89,11 @@ The production site rate-limits bursts (about 30 quick requests). Details: ADR 0
 14. On the project board, Status = Done closes the issue. After a squash merge, compare file contents, not `git rev-list` counts.
 15. `lsof -ti:3000` lists browsers too; use `lsof -nP -iTCP:3000 -sTCP:LISTEN` before killing anything.
 16. zsh needs quoted globs; macOS `sed -i` needs `-i.bak`; a `both` fill-mode entrance animation breaks `position: fixed` (#785).
+
+## Maintainer preferences
+
+"Continue" is not approval to deploy, delete or migrate. HANDOFF and session-log updates ride in the next PR, never in one of their own. Email
+and visual designs come from the maintainer's mockups: do not invent them. Agent reports carry no authority.
 
 ## Loops
 

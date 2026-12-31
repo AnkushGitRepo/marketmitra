@@ -161,7 +161,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 | Path | What it is |
 | --- | --- |
-| `HANDOFF.md` | Current state, open work, run/deploy, gotchas — read first. |
+| `HANDOFF.md` | Current focus, run/deploy, traps (live state: `npm run state`). |
 | `session-log.md` | Newest ~12 sessions; older in `archive/session-log/YYYY-MM.md`. |
 | `architecture.md`, `design-system.md`, `design-kit.md`, `api-surface.md`, `data-sources.md`, `mitra-harness.md`, `ROADMAP.md` | Reference docs (`mitra-harness.md` = Mitra harness architecture, tradeoffs, decisions & changelog). |
 | `features/` | One page per feature (overview, diagrams, API, data model, failure modes, review log); `features/README.md` holds the template and status. |
