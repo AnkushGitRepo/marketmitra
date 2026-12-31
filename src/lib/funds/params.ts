@@ -84,7 +84,8 @@ const PLANS: readonly string[] = ['direct', 'regular'];
 const OPTIONS: readonly string[] = ['growth', 'idcw', 'other'];
 
 function parseInteger(raw: string, key: string, min: number): number | string {
-  const num = Number(raw);
+  // Plain digits only: `Number()` would also read "0x10", "1e2" and "+5".
+  const num = /^\d+$/.test(raw.trim()) ? Number(raw) : Number.NaN;
   return Number.isInteger(num) && num >= min ? num : `${key} must be an integer >= ${min}, got "${raw}"`;
 }
 
