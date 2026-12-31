@@ -13,6 +13,7 @@ import { ExportMenu } from '@/components/research/report/ExportMenu';
 import { useCompanyReport } from '@/components/research/report/useCompanyReport';
 import type { ResearchBlock } from '@/lib/research/blocks';
 import type { SuggestedNote } from '@/lib/research/saveNote';
+import { partialReport } from '@/lib/research/report/partial';
 import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './page.module.css';
 
@@ -76,6 +77,10 @@ export function ResearchPageClient() {
   // Every tab shows a streamed chapter report and keeps its own.
   const stream = tab === 'theme' ? sector : tab === 'portfolio' ? portfolio : tab === 'comparison' ? comparison : company;
   const streamed = true;
+  const kind = tab === 'theme' ? 'sector' : tab === 'portfolio' ? 'portfolio' : tab === 'comparison' ? 'compare' : 'company';
+  // A report that stopped early can still be saved and exported with the chapters that arrived (#745).
+  const partial = stream.endedAt ? partialReport(stream.state, kind, stream.endedAt) : null;
+  const finished = stream.state.done ?? partial;
   const companyRunning = company.phase === 'running' || sector.phase === 'running' || portfolio.phase === 'running' || comparison.phase === 'running';
 
   const subjectFor = (themeText: string = theme): Record<string, unknown> | null => {
@@ -266,12 +271,12 @@ export function ResearchPageClient() {
       {streamed && stream.state.name && (
         <div className={`${styles.card} ${styles.reportCard}`} ref={reportRef}>
           <ReportActions
-            report={stream.state.done ? { content: stream.state.done.content, model: stream.state.done.model, generatedAt: stream.state.done.generatedAt, note: stream.state.done.note } : { content: '', model: '', generatedAt: '' }}
+            report={finished ? { content: finished.content, model: finished.model, generatedAt: finished.generatedAt, note: finished.note } : { content: '', model: '', generatedAt: '' }}
             printRef={reportRef}
             exportControl={
               <ExportMenu
-                chapters={Object.values(stream.state.chapters)}
-                meta={stream.state.done && stream.state.symbol && stream.state.name ? { kind: tab === 'theme' ? 'sector' : tab === 'portfolio' ? 'portfolio' : tab === 'comparison' ? 'compare' : 'company', symbol: stream.state.symbol, name: stream.state.name, generatedAt: stream.state.done.generatedAt, model: stream.state.done.model } : null}
+                chapters={partial?.chapters ?? Object.values(stream.state.chapters)}
+                meta={finished && stream.state.symbol && stream.state.name ? { kind, symbol: stream.state.symbol, name: stream.state.name, generatedAt: finished.generatedAt, model: finished.model } : null}
               />
             }
           />

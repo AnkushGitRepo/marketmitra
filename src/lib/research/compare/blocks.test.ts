@@ -31,6 +31,12 @@ describe('trajectoryBlocks', () => {
     expect(b.views.every((v) => v.series.every((s) => s.values.length === b.labels.length))).toBe(true);
     expect(b.note).toMatch(/not an analyst forecast/);
   });
+  it('names the companies whose other year ends are not drawn (#745)', () => {
+    const rows = [...annual([100, 112, 125, 140]), { periodEnd: '2023-12-31', sales: 90, operatingProfit: 9 }];
+    const b = trajectoryBlocks([co('NEST', { annual: rows }), co('TCS')])[0] as Extract<ReturnType<typeof trajectoryBlocks>[number], { type: 'trajectory_chart' }>;
+    expect(b.note).toContain('not drawn: NEST');
+    expect((trajectoryBlocks(set)[0] as typeof b).note).not.toContain('not drawn');
+  });
   it('reads as tables in a text export', () => {
     expect(blocksToMarkdown(trajectoryBlocks(set))).toMatch(/Revenue \(₹ crore\)[\s\S]*FY27E/);
   });

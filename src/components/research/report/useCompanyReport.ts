@@ -22,6 +22,8 @@ export function useCompanyReport(endpoint = '/api/research/report', field = 'sym
   const [state, setState] = useState<ReportState>(EMPTY_REPORT);
   const [phase, setPhase] = useState<ReportPhase>('idle');
   const [failure, setFailure] = useState<ReportFailure | null>(null);
+  /** When the last run stopped, however it ended: the date of a report that was cut off (#745). */
+  const [endedAt, setEndedAt] = useState<Date | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
@@ -32,6 +34,7 @@ export function useCompanyReport(endpoint = '/api/research/report', field = 'sym
     abort.current = controller;
     setState(EMPTY_REPORT);
     setFailure(null);
+    setEndedAt(null);
     setPhase('running');
     try {
       const res = await fetch(endpoint, {
@@ -59,13 +62,16 @@ export function useCompanyReport(endpoint = '/api/research/report', field = 'sym
         if (parsed.events.length > 0) setState((s) => parsed.events.reduce(reduceReport, s));
       }
       // The server closes the stream without a closing event when it is cut off (for example at the time limit).
-      if (!ended) setFailure({ message: 'The report was cut off before it finished. The chapters above are complete. Try again for the rest.', noKey: false });
+      if (!ended) setFailure({ message: 'The report was cut off before it finished. The chapters above are complete, and can be saved or exported. Try again for the rest.', noKey: false });
     } catch (err) {
       if ((err as { name?: string })?.name !== 'AbortError') setFailure({ message: GENERIC, noKey: false });
     } finally {
-      if (abort.current === controller) setPhase('finished');
+      if (abort.current === controller) {
+        setEndedAt(new Date());
+        setPhase('finished');
+      }
     }
   }, [endpoint, field]);
 
-  return { state, phase, failure, start };
+  return { state, phase, failure, endedAt, start };
 }

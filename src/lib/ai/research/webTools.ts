@@ -5,7 +5,7 @@
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { untrusted, wrapUntrusted } from '../untrusted';
-import { fetchDocument, USER_AGENT, type FetchResult } from './fetchDocument';
+import { fetchDocument, readCapped, USER_AGENT, type FetchResult } from './fetchDocument';
 import { dedupeHits, hostOf, parseDuckDuckGo, parseGoogleNews, type SearchHit } from './searchHits';
 import { createLiveWebDeps } from './providers';
 
@@ -121,8 +121,12 @@ export function createWebTools(deps: WebToolDeps, budget: SearchBudget = DEFAULT
 async function getText(url: string, signal: AbortSignal): Promise<string> {
   const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xml,text/xml' }, signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.text();
+  const bytes = await readCapped(response, MAX_SEARCH_BYTES);
+  if (bytes === null) throw new Error('the search page is too large');
+  return new TextDecoder().decode(bytes);
 }
+
+const MAX_SEARCH_BYTES = 3_000_000;
 
 const SEARCH_TIMEOUT_MS = 8_000;
 

@@ -17,6 +17,12 @@ export const createNoteSchema = z
     path: ['body'],
   });
 
+/** Narrows the list, so a page that wants one stock's notes does not download every saved report (#745). */
+export const listNotesQuerySchema = z.object({
+  symbol: SYMBOL.optional(),
+  source: z.enum(['manual', 'research']).optional(),
+});
+
 /** An edit: the source is not editable and the size limit is applied against the stored note. */
 export const updateNoteSchema = z.object({
   title: z.string().trim().min(1).max(MAX_TITLE),

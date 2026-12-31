@@ -55,3 +55,9 @@ the model said "balance sheet and cash flows not provided".
 - **Let the model compute the tables:** rejected; a number on a card must be traceable to stored data (as in #354).
 - **Ground every chapter with web search:** slower and costlier for facts the data service already holds; used only after stored and ingested data.
 - **"Not available" for providers without search:** rejected by the maintainer; every provider gets a search path.
+
+## Correction (2026-12-31, issue #745)
+
+Two statements under Consequences were never true or stopped being true. A failed chapter cannot be retried on its own: the whole report is
+run again. The theme, portfolio and comparison modes are streamed chapter reports too (#380, #390, #394); the single-call brief remains only
+as `POST /api/research`, which the page does not call.

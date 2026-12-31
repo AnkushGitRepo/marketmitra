@@ -41,7 +41,8 @@ async function fetchState(sym: string): Promise<State> {
   try {
     const [tax, notes, entries] = await Promise.all([
       getData<{ lots: TaxLot[] }>('/api/tax'),
-      getData<NoteRow[]>('/api/notes'),
+      // Only this stock's own notes: every note with its saved reports can be too large to send (#745).
+      getData<NoteRow[]>(`/api/notes?source=manual&symbol=${encodeURIComponent(sym)}`),
       getData<JournalSnapshot[]>(`/api/journal?symbol=${encodeURIComponent(sym)}`),
     ]);
     const held = tax.lots.find((l) => l.lot.symbol.toUpperCase() === sym)?.lot ?? null;

@@ -35,7 +35,7 @@ const fakeCol = {
 
 vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => fakeCol }) }));
 
-const { createNote, updateNote, deleteNote, MAX_TITLE, MAX_BODY, MAX_RESEARCH_BODY } = await import('./userNotes');
+const { listNotes, createNote, updateNote, deleteNote, MAX_TITLE, MAX_BODY, MAX_RESEARCH_BODY } = await import('./userNotes');
 
 beforeEach(() => {
   store = [];
@@ -126,5 +126,17 @@ describe('updateNote / deleteNote', () => {
       _id: expect.anything(),
       userId: 'u1',
     });
+  });
+});
+
+describe('listNotes filters (#745)', () => {
+  it('asks only for the caller’s notes, narrowed by symbol and source', async () => {
+    await listNotes('u1');
+    expect(fakeCol.find).toHaveBeenLastCalledWith({ userId: 'u1' });
+    await listNotes('u1', { symbol: ' tcs ', source: 'manual' });
+    // A note saved before saved research existed has no source and is a manual one.
+    expect(fakeCol.find).toHaveBeenLastCalledWith({ userId: 'u1', symbol: 'TCS', source: { $ne: 'research' } });
+    await listNotes('u1', { source: 'research' });
+    expect(fakeCol.find).toHaveBeenLastCalledWith({ userId: 'u1', source: 'research' });
   });
 });

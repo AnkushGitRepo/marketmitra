@@ -1210,7 +1210,7 @@
           "Portfolio"
         ],
         "summary": "List notes",
-        "description": "The user's saved notes (Phase 10 / ADR 0020), newest-updated first. Notes also feed the user's private retrieval corpus.",
+        "description": "The user's saved notes (Phase 10 / ADR 0020), newest-updated first. Notes also feed the user's private retrieval corpus. Pass `symbol` and `source` to list only some of them: every note with its saved reports can be a large response.",
         "security": [
           {
             "cookieAuth": []
@@ -1236,10 +1236,38 @@
           "401": {
             "description": "Not authenticated."
           },
+          "422": {
+            "description": "Invalid symbol or source."
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "description": "Only notes whose symbol is this NSE symbol.",
+            "schema": {
+              "type": "string",
+              "maxLength": 30
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "Only notes you wrote (`manual`) or saved reports (`research`).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "research"
+              ]
+            }
+          }
+        ]
       },
       "post": {
         "operationId": "postNotes",
@@ -1355,14 +1383,26 @@
                 ],
                 "properties": {
                   "title": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 140
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 100000,
+                    "description": "Up to the note's own limit: 4,000 characters for a note you wrote, 100,000 for a saved research report."
                   },
                   "symbol": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 30
+                  },
+                  "tickers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "description": "Other symbols the note covers. Leaving it out clears them."
                   }
                 }
               }
@@ -1378,6 +1418,9 @@
           },
           "404": {
             "description": "Not found / not owned."
+          },
+          "422": {
+            "description": "Invalid input, or a body longer than this note's limit."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -2302,7 +2345,7 @@
                 }
               },
               "example": {
-                "symbol": "BHARTIARTL"
+                "theme": "Defence & Aerospace"
               }
             }
           }
@@ -2332,9 +2375,6 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
-          },
-          "502": {
-            "description": "The company's data could not be loaded."
           },
           "503": {
             "description": "The market data service is not answering."
