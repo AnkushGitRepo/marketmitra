@@ -102,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI usage now counts a streamed reply that failed or was stopped part way; before, it was left out of your usage and the operator's cost page. (#733)
 - Holdings beyond the first 500 now get their analyst, deactivated accounts no longer have analysts created for them, and a daily check that is due can no longer be hidden behind ones already done. (#750)
 - When the same IPO brief is asked for by several people at once, it is now usually written once and shared, not paid for each time. (#698)
+- An operator script removes half-year balance sheets that were stored as year ends before the parser fix; it previews by default, backs up what it deletes and can restore it (runbook in `docs/runbooks/`). It has not been run by the release itself. (#976)
 - Adding a holding with no daily price history (many ETFs) no longer creates a drawdown alert that could never fire, the Alerts page names existing ones that cannot be checked, and Settings shows the percentages of your risk profile. (#1076)
 - A research report that is cut off before it finishes can now be saved to Notes and exported with the chapters that arrived, marked as incomplete. (#745)
 - One entry the model words or sizes wrongly no longer turns the whole risk register into raw text, or drops all of a sector or comparison report's extra tables and cards. (#745)
