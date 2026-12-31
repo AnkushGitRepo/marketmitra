@@ -183,7 +183,15 @@ describe('rate limit responses', () => {
     expect(Object.keys(limited?.headers ?? {})).toEqual(['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset']);
     expect(limited?.content?.['application/json']?.schema).toEqual({ $ref: '#/components/schemas/Envelope' });
     expect((spec.paths['/api/news'].get as SpecOperation).responses['429']).toEqual({ $ref: REF });
-    expect((spec.paths['/api/mcp'].post as SpecOperation).responses['429']).toEqual({ $ref: REF });
+  });
+
+  it('describes the JSON-RPC 429 of the MCP endpoint, which is not the envelope', () => {
+    for (const method of ['get', 'post']) {
+      expect((spec.paths['/api/mcp'][method] as SpecOperation).responses['429']).toEqual({ $ref: '#/components/responses/McpRateLimited' });
+    }
+    const limited = spec.components?.responses?.McpRateLimited;
+    expect(Object.keys(limited?.headers ?? {})).toEqual(Object.keys(spec.components?.responses?.RateLimited.headers ?? {}));
+    expect(JSON.stringify(limited?.content)).toContain('"jsonrpc"');
   });
 });
 

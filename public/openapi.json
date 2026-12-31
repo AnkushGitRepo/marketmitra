@@ -143,6 +143,78 @@
             }
           }
         }
+      },
+      "McpRateLimited": {
+        "description": "Rate limit exceeded on the MCP endpoint: the same limit headers as elsewhere, with a JSON-RPC error body carrying the request's id (null when there is none).",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before the next request.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Limit": {
+            "description": "Requests allowed per window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Remaining": {
+            "description": "Requests left in the window.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "RateLimit-Reset": {
+            "description": "Seconds until the window resets.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "jsonrpc",
+                "id",
+                "error"
+              ],
+              "properties": {
+                "jsonrpc": {
+                  "const": "2.0"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "number",
+                    "null"
+                  ]
+                },
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "example": {
+              "jsonrpc": "2.0",
+              "id": 1,
+              "error": {
+                "code": -32000,
+                "message": "Rate limit exceeded. Slow down and try again shortly."
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -2496,7 +2568,7 @@
             "description": "Method not allowed (a JSON-RPC error body)."
           },
           "429": {
-            "$ref": "#/components/responses/RateLimited"
+            "$ref": "#/components/responses/McpRateLimited"
           }
         }
       },
@@ -2529,7 +2601,7 @@
             "description": "A JSON-RPC result (as an SSE `message` event or JSON, per the client's Accept header)."
           },
           "429": {
-            "$ref": "#/components/responses/RateLimited"
+            "$ref": "#/components/responses/McpRateLimited"
           }
         }
       }
