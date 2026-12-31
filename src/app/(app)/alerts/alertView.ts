@@ -180,3 +180,10 @@ export function guardrailHint({ trailPct, drawdownPct, windowSessions }: Guardra
     'either alert anytime. A symbol with no daily price history gets the trailing stop only.'
   );
 }
+
+/** The same switch as Settings summarises it (#1076). */
+export function guardrailSummary(enabled: boolean, { trailPct, drawdownPct }: GuardrailDefaults): string {
+  return enabled
+    ? `On. New holdings get a ${trailPct}% trailing stop and a ${drawdownPct}% drawdown watch (the trailing stop only where there is no daily price history).`
+    : 'Off. New holdings get no default stop or drawdown alert.';
+}
