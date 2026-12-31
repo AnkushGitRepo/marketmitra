@@ -23,7 +23,8 @@ export interface SystemEvent {
 }
 
 interface SystemEventDoc {
-  _id: ObjectId;
+  /** A string for an entry that counts its own repeats (`logRepeatedEvent`). */
+  _id: ObjectId | string;
   ts: Date;
   level: EventLevel;
   source: string;
@@ -148,6 +149,41 @@ export async function logEvent(input: LogEventInput): Promise<void> {
       collection().then((col) => col.insertOne(doc)),
       WRITE_TIMEOUT_MS
     );
+  } catch (err) {
+    console.error(`[eventLog] lost an event from ${input.source}`, err instanceof Error ? err.message : 'unknown error');
+  }
+}
+
+export interface RepeatedEventInput extends LogEventInput {
+  /** What makes two events the same one. */
+  key: string;
+  /** New entries allowed for this source in one clock hour, so varied input cannot fill the collection. */
+  maxPerHour: number;
+}
+
+const HOUR_MS = 3_600_000;
+
+async function upsertRepeated({ key, maxPerHour, level, source, message, meta = {} }: RepeatedEventInput): Promise<void> {
+  const col = await collection();
+  const now = new Date();
+  const hourStart = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS);
+  // The id is shared by every instance, which is what makes this hold on serverless.
+  const _id = `${source}:${key}:${hourStart.getTime()}`;
+  const repeat = { $inc: { 'meta.count': 1 }, $set: { 'meta.lastSeenAt': now } };
+  if ((await col.updateOne({ _id }, repeat)).matchedCount > 0) return;
+  if ((await col.countDocuments({ source, ts: { $gte: hourStart } }, { limit: maxPerHour })) >= maxPerHour) return;
+  const fields = Object.fromEntries(Object.entries(boundMeta(meta)).map(([k, v]) => [`meta.${k}`, v]));
+  await col.updateOne(
+    { _id },
+    { ...repeat, $setOnInsert: { ts: now, level, source, message: cleanMessage(message), ...fields } },
+    { upsert: true }
+  );
+}
+
+/** Like `logEvent`, but one entry per key and hour, counting repeats in `meta.count`. Never throws. */
+export async function logRepeatedEvent(input: RepeatedEventInput): Promise<void> {
+  try {
+    await withTimeout(upsertRepeated(input), WRITE_TIMEOUT_MS);
   } catch (err) {
     console.error(`[eventLog] lost an event from ${input.source}`, err instanceof Error ? err.message : 'unknown error');
   }

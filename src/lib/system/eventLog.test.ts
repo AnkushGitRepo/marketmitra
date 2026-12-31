@@ -23,6 +23,21 @@ function matches(doc: Doc, filter: Record<string, unknown>): boolean {
 
 const fakeCol = {
   createIndexes: vi.fn(async () => undefined),
+  updateOne: vi.fn(async (filter: { _id: string }, update: Record<string, Record<string, unknown>>, opts?: { upsert?: boolean }) => {
+    let doc = store.find((d) => String(d._id) === filter._id);
+    const matchedCount = doc ? 1 : 0;
+    if (!doc) {
+      if (!opts?.upsert) return { matchedCount };
+      const { ts, level, source, message, ...rest } = update.$setOnInsert;
+      doc = { _id: filter._id, ts, level, source, message, meta: {} } as unknown as Doc;
+      for (const [k, v] of Object.entries(rest)) doc.meta![k.replace('meta.', '')] = v;
+      store.push(doc);
+    }
+    doc.meta!.count = ((doc.meta!.count as number) ?? 0) + (update.$inc['meta.count'] as number);
+    doc.meta!.lastSeenAt = update.$set['meta.lastSeenAt'];
+    return { matchedCount };
+  }),
+  countDocuments: vi.fn(async (filter: Record<string, unknown>) => store.filter((d) => matches(d, filter)).length),
   insertOne: vi.fn(async (doc: Doc) => {
     store.push(doc);
     return { insertedId: doc._id };
@@ -51,6 +66,7 @@ vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => fakeCo
 
 const {
   logEvent,
+  logRepeatedEvent,
   listEvents,
   latestEventPerSource,
   listEventsForSourcesSince,
@@ -248,6 +264,39 @@ describe('what gets stored', () => {
     });
     await logEvent({ level: 'info', source: 'cron:x', message: 'ran' });
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('cron:x'), 'store down');
+    spy.mockRestore();
+  });
+});
+
+describe('logRepeatedEvent', () => {
+  const input = { level: 'error' as const, source: 'error:server', message: 'boom', key: 'k1', maxPerHour: 2, meta: { route: '/news' } };
+
+  it('keeps one entry per hour for the same key and counts the repeats', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-31T10:05:00Z'));
+    await logRepeatedEvent(input);
+    await logRepeatedEvent(input);
+    expect(store).toHaveLength(1);
+    expect(store[0].meta).toMatchObject({ route: '/news', count: 2 });
+    vi.setSystemTime(new Date('2026-12-31T11:05:00Z'));
+    await logRepeatedEvent(input);
+    expect(store).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
+  it('stops adding new entries for a source past the hourly limit, but still counts known ones', async () => {
+    for (const key of ['a', 'b', 'c']) await logRepeatedEvent({ ...input, key });
+    expect(store).toHaveLength(2);
+    await logRepeatedEvent({ ...input, key: 'a' });
+    expect(store[0].meta).toMatchObject({ count: 2 });
+  });
+
+  it('never throws', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    fakeCol.updateOne.mockImplementationOnce(async () => {
+      throw new Error('store down');
+    });
+    await expect(logRepeatedEvent(input)).resolves.toBeUndefined();
     spy.mockRestore();
   });
 });
