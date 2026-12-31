@@ -96,3 +96,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Verified:** read the code and feature pages for the gap.
 **Not verified:** the gap has not been tried with a real hosted account.
 
+
+## 2026-12-31 — Say when nothing is watching
+
+**What changed:** `#1044` (`#1049`): without a working AI key, onboarding, the Agents page, the landing page and docs say holdings are not watched and what still works. Filed `#1046`, `#1047`, `#1048` (needs a decision).
+**Verified:** first version reviewed and viewed locally at desktop and 390px; CI on the final version.
+**Not verified:** the follow-up fixes were not reviewed or viewed; nothing checked in hosted mode; not deployed.
+
+## 2026-12-31 — Deploy of 31056fb
+
+**What changed:** on the maintainer's "deploy and continue", deployed the app (`31056fb`, v0.7.0): the no-key wording. Data service unchanged.
+**Verified:** deploy smoke checks. **Not verified:** the new wording on the hosted screens.
