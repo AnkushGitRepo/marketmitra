@@ -69,6 +69,8 @@ export const DISPATCH_EVERY_MS = 60 * 60 * 1000;
 export const ADVISOR_REVIEW_EVERY_MS = 6 * 60 * 60 * 1000;
 /** Price alerts, in market hours only: the same ten minutes as the hosted site. */
 export const ALERTS_EVERY_MS = 10 * 60 * 1000;
+/** Stored price history of held stocks: once a day, as on the hosted site (#1073). */
+export const PRICE_REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
 /** How often the process checks the wall clock. The jobs themselves stay on the cadence above. */
 export const TICK_EVERY_MS = 60 * 1000;
 /** A run younger than this is never overlapped. Past it, a stalled run does not stop the next one. */
@@ -91,6 +93,17 @@ export interface ScheduleClock {
   lastAdvisorReviewAt?: number | null;
   /** Start times of the runs that have not finished. */
   runStarts: readonly number[];
+}
+
+/** The price history refresh can take minutes, so it has its own run slots too. */
+export interface PriceRefreshClock {
+  lastPriceRefreshAt: number | null;
+  priceRunStarts: readonly number[];
+}
+
+export function decidePriceRefresh(clock: PriceRefreshClock, now: number): boolean {
+  if (!canStartRun(clock.priceRunStarts, now)) return false;
+  return isJobDue(clock.lastPriceRefreshAt, now, PRICE_REFRESH_EVERY_MS);
 }
 
 export interface TickDecision {
