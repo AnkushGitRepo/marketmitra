@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { NavPoint } from '@/lib/funds/types';
 import { NavChart } from './NavChart';
 import styles from './FundChartPanel.module.css';
@@ -23,6 +23,9 @@ const MODES: readonly { readonly id: Mode; readonly label: string }[] = [
 
 export function FundChartPanel({ schemeCode, initialSeries }: FundChartPanelProps) {
   const [mode, setMode] = useState<Mode>('nav');
+  // Kept here, with the scheme it belongs to, so leaving the simulator and coming back does not download it again.
+  const [history, setHistory] = useState<{ readonly code: number; readonly series: readonly NavPoint[] } | null>(null);
+  const keepHistory = useCallback((series: readonly NavPoint[]) => setHistory({ code: schemeCode, series }), [schemeCode]);
   // The toggle lives inside the card's own header, so the card starts at the same top edge as the X-Ray beside it (#300).
   const toggle = (
     <div className={styles.modes} role="group" aria-label="Chart mode">
@@ -38,7 +41,13 @@ export function FundChartPanel({ schemeCode, initialSeries }: FundChartPanelProp
       {mode === 'nav' ? (
         <NavChart schemeCode={schemeCode} initialRange="1y" initialSeries={initialSeries} leading={toggle} />
       ) : (
-        <SipSimulator key={schemeCode} schemeCode={schemeCode} leading={toggle} />
+        <SipSimulator
+          key={schemeCode}
+          schemeCode={schemeCode}
+          series={history?.code === schemeCode ? history.series : null}
+          onSeries={keepHistory}
+          leading={toggle}
+        />
       )}
     </div>
   );

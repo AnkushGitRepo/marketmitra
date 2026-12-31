@@ -11,7 +11,8 @@ const PAGES_AT_ONCE = 6;
 
 // GET /api/funds/export?<same filters as /api/funds> → text/csv of EVERY matching fund (not just one page). limit and
 // offset are ignored; the filters and sort are honoured. Public and read-only like /api/funds. A failure on any page
-// answers 503: a partial file would look complete and be wrong.
+// answers 503: a partial file would look complete and be wrong. So does a fund served on two pages: the ranking moved
+// between reads, and another fund was missed.
 export async function GET(request: Request) {
   const parsed = parseFundParams(new URL(request.url).searchParams);
   if (!parsed.ok) return badRequest('invalid_filter', parsed.message);
@@ -28,12 +29,15 @@ export async function GET(request: Request) {
 
   const funds: FundSummary[] = [...first.items];
   for (let i = 0; i < offsets.length; i += PAGES_AT_ONCE) {
-    const pages = await Promise.all(offsets.slice(i, i + PAGES_AT_ONCE).map((offset) => listFunds({ ...filters, limit: MAX_FUND_PAGE_SIZE, offset })));
+    const pages = await Promise.all(offsets.slice(i, i + PAGES_AT_ONCE).map((offset) => listFunds({ ...filters, limit: MAX_FUND_PAGE_SIZE, offset }, { withTotal: false })));
     if (pages.some((page) => page === null)) return unavailable();
     for (const page of pages) funds.push(...(page?.items ?? []));
   }
 
-  const date = new Date().toISOString().slice(0, 10);
+  if (new Set(funds.map((fund) => fund.scheme_code)).size < funds.length) return unavailable();
+
+  // The date in India, where the NAVs are published.
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const truncated = first.total > MAX_EXPORT_ROWS;
   return new Response(`\uFEFF${fundsToCsv(funds.slice(0, MAX_EXPORT_ROWS))}`, {
     headers: {

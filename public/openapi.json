@@ -4716,7 +4716,7 @@
           "Market data"
         ],
         "summary": "Download the mutual fund list as CSV",
-        "description": "Same filter and sort parameters as GET /api/funds; `limit`/`offset` are ignored and EVERY matching fund is exported (capped at 10,000; `X-Export-Truncated: true` is sent when the cap cuts the list, and `X-Total-Count` always carries the full match count). Returns text/csv with a Content-Disposition attachment filename: one row per fund with scheme code, name, fund house, category, plan, NAV, returns, risk ratios, expense ratio and AUM. Figures are raw numbers (percent without a % sign); an unavailable figure is a blank cell, never zero. Text cells that start with = + - @ are prefixed with an apostrophe to defuse spreadsheet formula injection. `503` when the data service does not answer on any page, so a partial file is never returned. Public, read-only.",
+        "description": "Same filter and sort parameters as GET /api/funds; `limit`/`offset` are ignored and EVERY matching fund is exported (capped at 10,000; `X-Export-Truncated: true` is sent when the cap cuts the list, and `X-Total-Count` always carries the full match count). Returns text/csv with a Content-Disposition attachment filename: one row per fund with scheme code, name, fund house, category, plan, NAV, returns, risk ratios, expense ratio and AUM. Figures are raw numbers (percent without a % sign); an unavailable figure is a blank cell, never zero. Text cells that start with = + - @ are prefixed with an apostrophe to defuse spreadsheet formula injection. `503` when the data service does not answer on any page, or when the ranking moved while the pages were read (a fund served twice), so a partial file is never returned. The filename carries the date in India. Public, read-only.",
         "security": [],
         "parameters": [
           {
@@ -4962,7 +4962,7 @@
         "description": "Categories with their sub-categories, fund houses, and the date the NAVs are current to. Public, read-only.",
         "responses": {
           "200": {
-            "description": "{ categories: string[], sub_categories: { [category]: string[] }, fund_houses: string[], nav_as_of: string | null }"
+            "description": "{ categories: string[], sub_categories: { [category]: string[] }, fund_houses: string[], nav_as_of: string | null, coverage?: { total: number, with_returns: number } } (coverage: Direct-Growth funds listed, and those with a 1-year return)"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -5045,6 +5045,7 @@
                 "1y",
                 "3y",
                 "5y",
+                "6y",
                 "10y",
                 "max"
               ],

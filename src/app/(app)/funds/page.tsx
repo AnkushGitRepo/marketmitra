@@ -3,6 +3,7 @@ import { getFundFacets, listFunds } from '@/lib/funds/api';
 import { formatDate } from '@/lib/funds/format';
 import { effectiveFilters, resolveFilters } from '@/lib/funds/defaultView';
 import { parseFundParams, type FundFilters } from '@/lib/funds/params';
+import type { FundFacets } from '@/lib/funds/types';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '@/app/(app)/screener/pageMath';
 import { InfoPopover } from '@/components/common/InfoPopover';
 import { FundsPageClient } from './FundsPageClient';
@@ -16,6 +17,16 @@ function firstValue(value: string | string[] | undefined): string | null {
   return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
 }
 
+/** From the filter options; counted with two list queries while the data service is too old to send it. */
+async function readCoverage({ coverage }: FundFacets) {
+  if (coverage) return { withReturns: coverage.with_returns, total: coverage.total };
+  const [withReturns, everyFund] = await Promise.all([
+    listFunds({ plan: 'direct', min_ret_1y: -100, limit: 1 }),
+    listFunds({ plan: 'direct', limit: 1 }),
+  ]);
+  return { withReturns: withReturns?.total ?? 0, total: everyFund?.total ?? 0 };
+}
+
 export default async function FundsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   // The URL is the source of truth once the user has touched anything, so a shared link restores the exact screen.
@@ -25,11 +36,11 @@ export default async function FundsPage({ searchParams }: { searchParams: Promis
 
   const pageSize = limit && (PAGE_SIZES as readonly number[]).includes(limit) ? limit : DEFAULT_PAGE_SIZE;
   const pageIndex = Math.floor((offset ?? 0) / pageSize);
-  const [firstTry, facets, withReturns, everyFund] = await Promise.all([
+  const facetsRead = getFundFacets();
+  const [firstTry, facets, coverage] = await Promise.all([
     listFunds(effectiveFilters({ ...filters, limit: pageSize, offset: pageIndex * pageSize })),
-    getFundFacets(),
-    listFunds({ plan: 'direct', min_ret_1y: -100, limit: 1 }),
-    listFunds({ plan: 'direct', limit: 1 }),
+    facetsRead,
+    facetsRead.then(readCoverage),
   ]);
   // A shared link can point past the end once the data shrinks: land on the last page, not an empty one.
   const lastPageIndex = firstTry && firstTry.total > 0 ? Math.floor((firstTry.total - 1) / pageSize) : 0;
@@ -59,7 +70,7 @@ export default async function FundsPage({ searchParams }: { searchParams: Promis
           initialPage={page}
           initialFilters={filters}
           facets={facets}
-          coverage={{ withReturns: withReturns?.total ?? 0, total: everyFund?.total ?? 0 }}
+          coverage={coverage}
         />
       ) : (
         <DataUnavailable>

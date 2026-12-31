@@ -19,6 +19,12 @@ describe('fund reads check the shape of what the data service sends (#691)', () 
     expect(await getFundNav(1, '1y')).toEqual([{ date: '2026-01-01', nav: 10.5 }]);
   });
 
+  it('accepts a null total only on a page asked without a count (#692)', async () => {
+    answer({ total: null, limit: 200, offset: 200, items: [summary] });
+    expect((await listFunds({}, { withTotal: false }))?.items).toEqual([summary]);
+    expect(await listFunds({})).toBeNull();
+  });
+
   it.each([{}, [], 'oops', { detail: 'error' }])('reads %j in place of a page or a fund as no answer', async (body) => {
     answer(body);
     expect(await listFunds({})).toBeNull();

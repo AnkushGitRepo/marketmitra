@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FundPage, FundSummary } from '@/lib/funds/types';
 
 const listFunds = vi.fn();
-vi.mock('@/lib/funds/api', () => ({ listFunds: (filters: unknown) => listFunds(filters) }));
+vi.mock('@/lib/funds/api', () => ({ listFunds: (filters: unknown, options?: unknown) => listFunds(filters, options) }));
 
 import { GET } from './route';
 
@@ -35,6 +35,31 @@ describe('GET /api/funds/export', () => {
     expect(response.headers.get('x-total-count')).toBe('450');
     expect((await body(response)).length).toBe(451); // header + 450 funds
     expect(listFunds.mock.calls.length).toBe(3); // 200 + 200 + 50
+  });
+
+  it('asks for the count once, with the first page only', async () => {
+    serve(catalogue(450));
+    await call();
+    expect(listFunds.mock.calls.map((c) => c[1])).toEqual([undefined, { withTotal: false }, { withTotal: false }]);
+  });
+
+  it('answers 503, not a file with a fund twice and another missing, when the list moved between pages', async () => {
+    const all = catalogue(450);
+    listFunds.mockImplementation(async (f: { limit: number; offset: number }) => {
+      // The ranking shifted by one after the first page: fund 200 is served again and fund 450 never.
+      const start = f.offset === 0 ? 0 : f.offset - 1;
+      return { total: 450, limit: f.limit, offset: f.offset, items: all.slice(start, start + f.limit) };
+    });
+    expect((await call()).status).toBe(503);
+  });
+
+  it('names the file with the date in India', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-30T20:00:00Z'));
+    serve(catalogue(1));
+    const response = await call();
+    vi.useRealTimers();
+    expect(response.headers.get('content-disposition')).toContain('marketmitra-funds-2026-12-31.csv');
   });
 
   it('honours the filters and sort but ignores limit and offset', async () => {

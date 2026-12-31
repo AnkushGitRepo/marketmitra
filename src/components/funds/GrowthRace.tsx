@@ -24,7 +24,7 @@ type Loaded = readonly NavPoint[] | 'failed';
 /** What ₹10,000 put into each compared fund would have become: one line per fund, from the same start date. */
 export function GrowthRace({ funds }: GrowthRaceProps) {
   const [windowId, setWindowId] = useState<RaceWindowId>('3y');
-  // One fetch of each fund's whole history serves every period (and avoids a period looking too short because one
+  // One fetch of each fund's last ten years serves every period (and avoids a period looking too short because one
   // fund's latest NAV is a few days newer than another's, which a per-period range would).
   const [store, setStore] = useState<Readonly<Record<number, Loaded>>>({});
   const [attempt, setAttempt] = useState(0);
@@ -40,7 +40,7 @@ export function GrowthRace({ funds }: GrowthRaceProps) {
       void (async () => {
         let result: Loaded = 'failed';
         try {
-          const response = await fetch(`/api/funds/${fund.code}/nav?range=max`);
+          const response = await fetch(`/api/funds/${fund.code}/nav?range=10y`);
           const parsed = response.ok ? parseNavSeries(await response.json()) : null;
           if (parsed) result = parsed;
         } catch {

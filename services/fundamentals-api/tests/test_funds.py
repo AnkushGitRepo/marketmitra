@@ -38,7 +38,7 @@ def client():
 def test_list_funds_passes_filters_and_returns_shape(client, monkeypatch):
     seen = {}
 
-    async def fake(session, f):
+    async def fake(session, f, **_):
         seen["f"] = f
         return {"total": 1, "limit": f.limit, "offset": f.offset, "items": [SUMMARY]}
 
@@ -51,10 +51,24 @@ def test_list_funds_passes_filters_and_returns_shape(client, monkeypatch):
     assert (f.plan, f.option) == ("direct", "growth")  # defaults
 
 
+@pytest.mark.parametrize(("qs", "with_total"), [("", True), ("?with_total=false", False)])
+def test_list_funds_counts_unless_told_not_to(client, monkeypatch, qs, with_total):
+    seen = {}
+
+    async def fake(session, f, *, with_total=True):
+        seen["with_total"] = with_total
+        return {"total": 7 if with_total else None, "limit": f.limit, "offset": f.offset, "items": []}
+
+    monkeypatch.setattr(mf_query, "list_funds", fake)
+    body = client.get(f"/funds{qs}").json()
+    assert seen["with_total"] is with_total
+    assert body["total"] == (7 if with_total else None)
+
+
 def test_list_funds_passes_the_worst_fall_limit(client, monkeypatch):
     seen = {}
 
-    async def fake(session, f):
+    async def fake(session, f, **_):
         seen["f"] = f
         return {"total": 0, "limit": f.limit, "offset": f.offset, "items": []}
 
@@ -80,7 +94,7 @@ def test_worst_fall_limit_is_a_floor_on_the_negative_drawdown():
 def test_list_funds_passes_the_exclude_thematic_flag(client, monkeypatch):
     seen = {}
 
-    async def fake(session, f):
+    async def fake(session, f, **_):
         seen["f"] = f
         return {"total": 0, "limit": f.limit, "offset": f.offset, "items": []}
 

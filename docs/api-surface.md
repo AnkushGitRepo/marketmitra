@@ -104,10 +104,10 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Purpose:** the "Download CSV" button on `/funds`, as `/api/screener/export` is for the screener. Same filters and sort as `GET /api/funds`; `limit`/`offset` are ignored and every matching fund is exported (capped at 10,000: `X-Export-Truncated: true` when the cap cuts the list, `X-Total-Count` always the full match count).
 - **Auth:** none (public, read-only; default rate-limit tier). Returns `text/csv` (UTF-8 with a BOM, CRLF rows) as an attachment named `marketmitra-funds-<date>.csv`; errors are `{ error, message }` like `/api/funds`.
 - **Columns:** scheme code, fund, fund house, category, sub-category, plan, option, NAV and date, returns 1M to 10Y, volatility, Sharpe, Sortino, worst 3Y fall, SIP XIRR 3Y and 5Y, expense ratio, AUM. Figures are raw numbers (percent without a % sign); an unavailable figure is blank, never zero. Text cells starting with `= + - @` get a leading apostrophe against spreadsheet formula injection.
-- **Errors:** `400` invalid filter; `503` `data_unavailable` if the data service fails on any page (never a partial file).
+- **Errors:** `400` invalid filter; `503` `data_unavailable` if the data service fails on any page, or the ranking moved between pages so a fund came twice (never a partial file). The filename carries the date in India.
 
 ### `GET /api/funds/facets`
-- Categories with their sub-categories, fund houses and `nav_as_of`: `{ categories, sub_categories: { [category]: string[] }, fund_houses, nav_as_of }`.
+- Categories with their sub-categories, fund houses and `nav_as_of`: `{ categories, sub_categories: { [category]: string[] }, fund_houses, nav_as_of }`, plus `coverage: { total, with_returns }` (Direct-Growth funds listed, and those with a 1-year return) once the data service sends it.
 
 ### `GET /api/funds/{code}`
 - One scheme (`code` = AMFI scheme code): `FundSummary` plus `{ scheme_type, isin_growth, isin_reinvest, peer_group, is_active, metrics_as_of, factsheet }`. `factsheet` is `null` until disclosed data is loaded, else `{ expense_ratio, aum_cr, exit_load, fund_manager, benchmark, launch_date, as_of, source }`. `400` for a non-integer or out-of-range code, `404` unknown, `503` data service down. Dormant schemes are returned (`is_active: false`).
@@ -122,7 +122,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - Body `{ code, force? }`. Mitra words the three findings above in plain language; it is given only those findings, so it cannot invent a figure or a stock-level overlap, and it uses the guarded prompt in every mode. `{ success, data: { content, model, generatedAt }, meta: { cached } }`, `content` being JSON `{ items: [{ key, tone, text }] }`; cached 12 hours per user and fund. `400 no_ai_key`, `401`, `404`, `422`, `429`, `502`, `503`.
 
 ### `GET /api/funds/{code}/nav`
-- `?range=1m|6m|1y|3y|5y|10y|max` (default `1y`). Stored daily NAV as published, oldest first: `[{ date, nav }]`. A unit split appears as a step; returns and ratios are adjusted for it, this series is not.
+- `?range=1m|6m|1y|3y|5y|6y|10y|max` (default `1y`; `6y` is what the SIP simulator reads). Stored daily NAV as published, oldest first: `[{ date, nav }]`. A unit split appears as a step; returns and ratios are adjusted for it, this series is not.
 
 ### `GET /api/funds/{code}/peers`
 - Up to 8 active schemes in the same peer group, plan and option, best 3-year return first: `FundSummary[]`. The peer group is the sub-category, except under SEBI's "Thematic Fund" (which mixes foreign-equity feeders, defence, healthcare and more), where it is the theme read from the scheme name; the detail response carries it as `peer_group`.

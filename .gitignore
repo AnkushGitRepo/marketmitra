@@ -27,6 +27,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
+# Python virtualenv. No trailing slash, so a symlink named .venv is ignored too
+.venv
+
 # debug
 npm-debug.log*
 yarn-debug.log*

@@ -36,6 +36,9 @@ export interface FundPage {
   items: FundSummary[];
 }
 
+/** A page asked without the count of matches. */
+export type UncountedFundPage = Omit<FundPage, 'total'> & { total: number | null };
+
 export interface FundFactsheet {
   expense_ratio: number | null;
   aum_cr: number | null;
@@ -68,10 +71,14 @@ export interface FundFacets {
   sub_categories: Record<string, string[]>;
   fund_houses: string[];
   nav_as_of: string | null;
+  /** Funds listed by default, and those with a 1-year return; absent from older data-service versions. */
+  coverage?: { total: number; with_returns: number } | null;
 }
 
 export const NAV_RANGES = ['1m', '6m', '1y', '3y', '5y', '10y', 'max'] as const;
 export type NavRange = (typeof NAV_RANGES)[number];
+/** Enough for the SIP simulator's longest period; the app trims it from a longer range, so it is not a chart button. */
+export const SIP_NAV_RANGE = '6y';
 
 export const MIN_SCHEME_CODE = 1;
 export const MAX_SCHEME_CODE = 2_147_483_647;
