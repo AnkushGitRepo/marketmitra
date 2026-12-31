@@ -30,6 +30,10 @@ describe('buildCommodities', () => {
     expect(d.goldSilverRatio).toBeGreaterThan(50);
     expect(d.asOf).toBe('2026-11-27T18:00:00.000Z');
   });
+  it('gives no time when a price it is built on came without one (#1053)', () => {
+    expect(buildCommodities({ ...full, usdInr: q(92.98, { asOf: null }) }).asOf).toBeNull();
+    expect(buildCommodities({ ...full, futures: { ...full.futures, silver: q(null, { asOf: null }) } }).asOf).not.toBeNull();
+  });
   it('shows nothing, never a made-up price, when the rupee rate is missing', () => {
     const d = buildCommodities({ ...full, usdInr: null });
     expect(d.metals.every((m) => m.priceInr === null)).toBe(true);

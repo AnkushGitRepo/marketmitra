@@ -69,7 +69,11 @@ export function IndexPageClient({
         <div>
           <p className={styles.badge}>Index</p>
           <h1 className={styles.h1}>{name}</h1>
-          {asOf && <p className={styles.meta}>As of {new Date(asOf).toLocaleString('en-IN')}</p>}
+          {asOf ? (
+            <p className={styles.meta}>As of {new Date(asOf).toLocaleString('en-IN')}</p>
+          ) : (
+            value !== null && <p className={styles.meta}>The time of this price is not known.</p>
+          )}
         </div>
         <div className={styles.priceCol}>
           <p className={styles.price}>{current !== null ? formatValue(current) : '—'}</p>
