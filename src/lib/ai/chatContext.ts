@@ -7,6 +7,7 @@ import { untrusted } from './untrusted';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { PageContextValue } from '@/lib/dashboard/pageContextTypes';
+import { holdingCost, holdingPl, holdingValue } from '@/lib/portfolio/valuation';
 
 const MAX_NEWS = 10;
 
@@ -62,8 +63,8 @@ export function formatChatContext(holdings: EnrichedHolding[], news: NewsItem[])
     lines.push('Portfolio: no holdings added yet.');
   } else {
     const priced = holdings.filter((h) => h.ltp !== null);
-    const value = priced.reduce((sum, h) => sum + h.quantity * (h.ltp as number), 0);
-    const invested = holdings.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0);
+    const value = priced.reduce((sum, h) => sum + (holdingValue(h) ?? 0), 0);
+    const invested = holdings.reduce((sum, h) => sum + holdingCost(h), 0);
     lines.push(
       `Portfolio: ${holdings.length} holding(s), invested ${inr(invested)}, ` +
         `current value ${inr(value)} (${priced.length} with a live price).`
@@ -71,10 +72,10 @@ export function formatChatContext(holdings: EnrichedHolding[], news: NewsItem[])
     for (const h of holdings) {
       const base = `- ${h.name} (${h.symbol})${h.sector ? `, ${h.sector}` : ''}: ` +
         `${h.quantity} @ avg ₹${h.avgPrice}`;
-      if (h.ltp === null) {
+      const pl = holdingPl(h);
+      if (pl === null) {
         lines.push(`${base}, no live price`);
       } else {
-        const pl = h.quantity * (h.ltp - h.avgPrice);
         lines.push(`${base}, LTP ₹${h.ltp}, unrealised P&L ${pl >= 0 ? '+' : '-'}${inr(Math.abs(pl))}`);
       }
     }

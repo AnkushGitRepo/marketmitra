@@ -1,5 +1,6 @@
 import type { Holding } from '@/lib/holdings';
 import type { PortfolioMetrics } from './types';
+import { holdingCost } from '@/lib/portfolio/valuation';
 
 /** Live quote fields this module needs, keyed by uppercase symbol. */
 export type PriceLookup = Map<string, { price: number | null }>;
@@ -32,7 +33,7 @@ export function computePortfolioMetrics(
     if (price === null) continue;
     priced += 1;
     value += price * h.quantity;
-    cost += h.avgPrice * h.quantity;
+    cost += holdingCost(h);
   }
 
   if (priced === 0 || (options.requireAll && priced < holdings.length)) return null;
@@ -52,7 +53,7 @@ export function computeHoldingMetrics(
   const price = priceFor(holding.symbol, prices);
   if (price === null) return null;
   const value = price * holding.quantity;
-  const cost = holding.avgPrice * holding.quantity;
+  const cost = holdingCost(holding);
   const pnl = value - cost;
   return {
     totalValue: value,

@@ -7,6 +7,7 @@ import type { ScreenerFilters, ScreenerPage, ScreenerResultRow } from '@/lib/das
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { annualisedVolatility, toPositions, type HoldingFacts, type Position } from './analysis';
 import type { DataGaps } from './gaps';
+import { holdingCost } from '@/lib/portfolio/valuation';
 
 export interface PortfolioGetters {
   readonly holdings: () => Promise<readonly EnrichedHolding[]>;
@@ -52,7 +53,7 @@ const volatilityFor = async (g: PortfolioGetters, symbol: string): Promise<Read<
 export async function gatherPortfolioInputs(g: PortfolioGetters): Promise<PortfolioInputs | null> {
   const all = await g.holdings();
   if (all.length === 0) return null;
-  const chosen = [...all].sort((a, b) => b.avgPrice * b.quantity - a.avgPrice * a.quantity).slice(0, MAX_HOLDINGS);
+  const chosen = [...all].sort((a, b) => holdingCost(b) - holdingCost(a)).slice(0, MAX_HOLDINGS);
   const read = await Promise.all(
     chosen.map(async (h) => {
       const [row, volatility] = await Promise.all([rowFor(g, h.symbol), volatilityFor(g, h.symbol)]);

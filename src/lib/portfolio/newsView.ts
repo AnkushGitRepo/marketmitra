@@ -1,4 +1,5 @@
 import type { NewsItem, NewsSentiment } from '@/lib/dashboard/newsApi';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 export type NewsImpact = 'high' | 'material' | 'routine';
 export type NewsFilter = 'all' | 'high' | 'bullish' | 'bearish';
@@ -78,7 +79,7 @@ export const sentimentLabel = (sentiment: NewsSentiment, impact: NewsImpact): st
 /** Weights of priced holdings as percent of priced value; unpriced holdings carry no weight and are skipped. */
 export function holdingWeights(holdings: readonly { symbol: string; quantity: number; ltp: number | null }[]): HeldWeight[] {
   const priced = holdings.filter((h): h is typeof h & { ltp: number } => h.ltp !== null);
-  const total = priced.reduce((sum, h) => sum + h.quantity * h.ltp, 0);
+  const total = priced.reduce((sum, h) => sum + (holdingValue(h) ?? 0), 0);
   if (total <= 0) return [];
-  return priced.map((h) => ({ symbol: h.symbol.toUpperCase(), weightPct: (h.quantity * h.ltp / total) * 100 }));
+  return priced.map((h) => ({ symbol: h.symbol.toUpperCase(), weightPct: ((holdingValue(h) ?? 0) / total) * 100 }));
 }

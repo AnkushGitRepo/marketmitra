@@ -5,6 +5,7 @@
 import { canonicalSector } from '@/lib/funds/sectorNames';
 
 import type { HoldingLike } from './portfolioMetrics';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 export const OTHER_SECTOR = 'Other';
 export const CASH_NAME = 'Cash';
@@ -50,7 +51,7 @@ const upper = (s: string) => s.trim().toUpperCase();
 function positionsOf(holdings: readonly HoldingLike[]): Position[] {
   return holdings
     .filter((h) => h.ltp !== null)
-    .map((h) => ({ symbol: upper(h.symbol), sector: canonicalSector(h.sector ?? OTHER_SECTOR), value: h.quantity * (h.ltp as number), shares: h.quantity, price: h.ltp }));
+    .map((h) => ({ symbol: upper(h.symbol), sector: canonicalSector(h.sector ?? OTHER_SECTOR), value: holdingValue(h) ?? 0, shares: h.quantity, price: h.ltp }));
 }
 
 function snapshotOf(positions: readonly Position[], cash: number): Snapshot {

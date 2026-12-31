@@ -7,6 +7,7 @@ import type { Tone } from '@/lib/ai/briefSpecs';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import { storedSectorNames } from './sectorNames';
 import type { FundDetail, FundSummary } from './types';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 /** The sector weight at which the portfolio risk card also starts to call a sector heavy. */
 export const SECTOR_WATCH_PCT = 30;
@@ -54,7 +55,6 @@ export interface SectorExposure {
   readonly unclassified: number;
 }
 
-const valueOf = (h: HoldingLike): number | null => (h.ltp === null ? null : h.quantity * h.ltp);
 
 /**
  * Weight of the named sectors in the priced portfolio, or null when nothing is priced (no weight can be stated).
@@ -64,7 +64,7 @@ const valueOf = (h: HoldingLike): number | null => (h.ltp === null ? null : h.qu
 export function sectorExposure(holdings: readonly HoldingLike[], sectors: readonly string[]): SectorExposure | null {
   const wanted = storedSectorNames(sectors);
   const priced = holdings.flatMap((h) => {
-    const value = valueOf(h);
+    const value = holdingValue(h);
     return value !== null && value > 0 ? [{ h, value }] : [];
   });
   const unpriced = holdings.length - priced.length;

@@ -18,6 +18,7 @@ import type { NewsItem } from '@/lib/dashboard/newsApi';
 import { portfolioTotals } from '@/lib/portfolio/portfolioMetrics';
 import { AddHoldingForm } from './AddHoldingForm';
 import styles from './page.module.css';
+import { holdingPl, holdingValue } from '@/lib/portfolio/valuation';
 
 interface PortfolioPageClientProps {
   holdings: EnrichedHolding[];
@@ -36,8 +37,8 @@ interface PortfolioPageClientProps {
 function exportCsv(holdings: EnrichedHolding[]) {
   const header = ['Symbol', 'Quantity', 'Avg Price', 'LTP', 'Value', 'Unrealized P&L'];
   const rows = holdings.map((h) => {
-    const value = h.ltp !== null ? h.quantity * h.ltp : '';
-    const pl = h.ltp !== null ? h.quantity * (h.ltp - h.avgPrice) : '';
+    const value = holdingValue(h) ?? '';
+    const pl = holdingPl(h) ?? '';
     return [h.symbol, h.quantity, h.avgPrice, h.ltp ?? '', value, pl].join(',');
   });
   const csv = [header.join(','), ...rows].join('\n');

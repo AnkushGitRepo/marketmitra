@@ -2,6 +2,7 @@ import { holdingReturnPct, type HoldingLike } from '@/lib/portfolio/portfolioMet
 import type { AnalystStatus, ThesisCriterion } from '@/lib/analysts/types';
 import { DEFAULT_DRAWDOWN_PCT } from './drawdown';
 import type { Limits } from './profiles';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 /** What the rules say about this holding, most pressing first: a breached thesis criterion, a deep drawdown, or a weight over the stock limit. */
 export type RuleStatus = 'review' | 'drawdown' | 'overweight' | 'within';
@@ -31,11 +32,11 @@ const breached = (a: AnalystView | undefined) => a?.hasDossier === true && a.cri
 /** One row per holding, synced from the holding, its analyst and the user's limits; no manual entry. */
 export function trackerRows(holdings: readonly HoldingLike[], analysts: readonly AnalystView[], limits: Limits): TrackerRow[] {
   const bySymbol = new Map(analysts.map((a) => [a.symbol.toUpperCase(), a]));
-  const total = holdings.reduce((sum, h) => sum + (h.ltp === null ? 0 : h.quantity * h.ltp), 0);
+  const total = holdings.reduce((sum, h) => sum + (holdingValue(h) ?? 0), 0);
   return holdings.map((h) => {
     const analyst = bySymbol.get(h.symbol.toUpperCase());
     const returnPct = holdingReturnPct(h);
-    const weightPct = total > 0 && h.ltp !== null ? ((h.quantity * h.ltp) / total) * 100 : 0;
+    const weightPct = total > 0 ? ((holdingValue(h) ?? 0) / total) * 100 : 0;
     const status: RuleStatus = breached(analyst)
       ? 'review'
       : returnPct !== null && returnPct <= -DEFAULT_DRAWDOWN_PCT

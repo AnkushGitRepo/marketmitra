@@ -1,5 +1,6 @@
 import { concentration, sectorWeights, type HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits } from './profiles';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 export type LimitStatus = 'ok' | 'near' | 'over';
 
@@ -28,7 +29,7 @@ const statusFor = (pct: number, limit: number): LimitStatus => (pct > limit ? 'o
 export function auditPortfolio(holdings: readonly HoldingLike[], limits: Limits): PortfolioAudit {
   const priced = holdings.filter((h) => h.ltp !== null);
   const unpricedCount = holdings.length - priced.length;
-  const values = priced.map((h) => ({ name: h.symbol, value: h.quantity * (h.ltp ?? 0) }));
+  const values = priced.map((h) => ({ name: h.symbol, value: holdingValue(h) ?? 0 }));
   const totalValue = values.reduce((sum, v) => sum + v.value, 0);
   if (totalValue <= 0) return { totalValue: 0, stocks: [], sectors: [], top3Pct: 0, unpricedCount, alerts: [] };
 

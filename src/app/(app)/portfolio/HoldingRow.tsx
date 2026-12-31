@@ -17,6 +17,7 @@ import { BADGE_LABEL, yearRange } from '@/lib/portfolio/yearRange';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
 import { stockHref } from '@/lib/stock/href';
 import styles from './page.module.css';
+import { holdingCost, holdingValue } from '@/lib/portfolio/valuation';
 
 interface HoldingRowProps {
   holding: EnrichedHolding;
@@ -40,8 +41,8 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   const [error, setError] = useState<string | null>(null);
   const [lotsStale, setLotsStale] = useState(false);
 
-  const value = holding.ltp !== null ? holding.quantity * holding.ltp : null;
-  const cost = holding.quantity * holding.avgPrice;
+  const value = holdingValue(holding);
+  const cost = holdingCost(holding);
   const pl = value !== null ? value - cost : null;
   const plPct = pl !== null && cost ? (pl / cost) * 100 : null;
   const range = yearRange(holding.ltp, holding.week52Low, holding.week52High);

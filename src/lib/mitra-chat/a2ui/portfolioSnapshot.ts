@@ -10,6 +10,7 @@ import {
 } from '@/lib/portfolio/portfolioMetrics';
 
 import { BASIC_CATALOG_ID, UNAVAILABLE, column, divider, row, surfaceMessages, text, type A2uiMessage, type Component } from './kit';
+import { holdingCost, holdingValue } from '@/lib/portfolio/valuation';
 
 export { BASIC_CATALOG_ID };
 export type { A2uiMessage };
@@ -26,8 +27,6 @@ export interface PortfolioSnapshot {
 const signedInr = (n: number): string => `${n >= 0 ? '+' : ''}${formatInr(n, 0)}`;
 const signedPct = (n: number): string => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 
-const valueOf = (h: HoldingLike): number | null => (h.ltp === null ? null : h.quantity * h.ltp);
-
 function stat(id: string, label: string, value: string): Component[] {
   return [column(id, [`${id}_l`, `${id}_v`]), text(`${id}_l`, label, 'caption'), text(`${id}_v`, value)];
 }
@@ -39,16 +38,16 @@ export function buildPortfolioSnapshot(holdings: readonly HoldingLike[]): Portfo
   const priced = holdings.filter((h) => h.ltp !== null);
   const totals = portfolioTotals(holdings);
   // P&L only over holdings that have a live price, so an unpriced holding cannot show up as a loss.
-  const investedPriced = priced.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0);
+  const investedPriced = priced.reduce((sum, h) => sum + holdingCost(h), 0);
   const pl = totals.totalValue - investedPriced;
   const plText = priced.length === 0 ? UNAVAILABLE : `${signedInr(pl)} (${signedPct(investedPriced > 0 ? (pl / investedPriced) * 100 : 0)})`;
   const todayText = priced.length === 0 ? UNAVAILABLE : signedInr(totals.todayChange);
   const valueText = priced.length === 0 ? UNAVAILABLE : formatInr(totals.totalValue, 0);
 
-  const ranked = [...holdings].sort((a, b) => (valueOf(b) ?? -1) - (valueOf(a) ?? -1));
+  const ranked = [...holdings].sort((a, b) => (holdingValue(b) ?? -1) - (holdingValue(a) ?? -1));
   const shown = ranked.slice(0, MAX_ROWS);
   const rowFor = (h: HoldingLike, i: number): Component[] => {
-    const value = valueOf(h);
+    const value = holdingValue(h);
     const ret = holdingReturnPct(h);
     const weight = value !== null && totals.totalValue > 0 ? `${((value / totals.totalValue) * 100).toFixed(1)}%` : UNAVAILABLE;
     return [
@@ -80,7 +79,7 @@ export function buildPortfolioSnapshot(holdings: readonly HoldingLike[]): Portfo
     text('title', `Portfolio snapshot · ${holdings.length} holding${holdings.length === 1 ? '' : 's'}`),
     row('stats', ['s_value', 's_invested', 's_pl', 's_today']),
     ...stat('s_value', 'Value', valueText),
-    ...stat('s_invested', 'Invested', formatInr(holdings.reduce((sum, h) => sum + h.quantity * h.avgPrice, 0), 0)),
+    ...stat('s_invested', 'Invested', formatInr(holdings.reduce((sum, h) => sum + holdingCost(h), 0), 0)),
     ...stat('s_pl', 'Unrealised P&L', plText),
     ...stat('s_today', 'Today', todayText),
     divider('d1'),
@@ -96,7 +95,7 @@ export function buildPortfolioSnapshot(holdings: readonly HoldingLike[]): Portfo
   const summary = [
     'A portfolio snapshot card was already shown to the user; do not repeat its numbers line by line, interpret them.',
     `Holdings: ${holdings.length}. Value ${valueText}, invested ${formatInr(holdings.reduce((s, h) => s + h.quantity * h.avgPrice, 0), 0)}, unrealised P&L ${plText}, today ${todayText}.`,
-    `Biggest: ${shown.map((h) => `${h.symbol} ${(valueOf(h) !== null && totals.totalValue > 0 ? ((valueOf(h)! / totals.totalValue) * 100).toFixed(1) : UNAVAILABLE)}%`).join(', ')}.`,
+    `Biggest: ${shown.map((h) => `${h.symbol} ${(holdingValue(h) !== null && totals.totalValue > 0 ? ((holdingValue(h)! / totals.totalValue) * 100).toFixed(1) : UNAVAILABLE)}%`).join(', ')}.`,
     ...risks.map((r) => `${r.title}: ${r.text}`),
     ...(unpriced > 0 ? [`${unpriced} of ${holdings.length} holdings have no live price and are left out of value and P&L.`] : []),
   ].join('\n');

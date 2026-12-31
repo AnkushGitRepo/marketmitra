@@ -1,6 +1,7 @@
 import { canonicalSector, isExcludedSector } from '@/lib/funds/sectorNames';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits } from './profiles';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 export type CheckStatus = 'pass' | 'fail' | 'unknown';
 
@@ -30,7 +31,7 @@ export interface FitInput {
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const valueOf = (h: HoldingLike) => (h.ltp === null ? 0 : h.quantity * h.ltp);
+const valueOf = (h: HoldingLike) => holdingValue(h) ?? 0;
 
 /** Would adding this amount of one name break the user's own rules? Pure. */
 export function checkFit(input: FitInput): FitResult {

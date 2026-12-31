@@ -8,6 +8,7 @@ import { getNote, type UserNote } from '@/lib/notes/userNotes';
 import { chunkText } from './chunk';
 import { deleteSourceChunks, replaceSourceChunks, type ChunkMeta } from './chunks';
 import { embedBatch } from './embed';
+import { holdingPl } from '@/lib/portfolio/valuation';
 
 async function embedAndReplace(source: string, meta: ChunkMeta, text: string): Promise<boolean> {
   try {
@@ -77,8 +78,7 @@ export async function syncUserHoldings(
     }
   }
   const lines = holdings.map((h) => {
-    const value = h.ltp != null ? h.ltp * h.quantity : null;
-    const pl = value != null ? value - h.avgPrice * h.quantity : null;
+    const pl = holdingPl(h);
     return `${h.name} (${h.symbol})${h.sector ? `, ${h.sector}` : ''}: qty ${h.quantity}, avg ₹${h.avgPrice}${
       h.ltp != null ? `, LTP ₹${h.ltp}` : ''
     }${pl != null ? `, unrealised P&L ₹${Math.round(pl)}` : ''}`;

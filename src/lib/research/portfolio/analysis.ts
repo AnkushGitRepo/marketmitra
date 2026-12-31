@@ -5,6 +5,7 @@
 import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { ScreenerResultRow } from '@/lib/dashboard/screenerSchema';
 import type { HoldingInput } from '../portfolioBlocks';
+import { holdingCost, holdingValue } from '@/lib/portfolio/valuation';
 
 /** A holding with the data service's figures for it and its price volatility, when each could be found. */
 export interface HoldingFacts extends HoldingInput {
@@ -33,8 +34,8 @@ const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b
 
 export function toPositions(holdings: readonly HoldingFacts[]): Position[] {
   const base = holdings.map((h) => {
-    const invested = h.avgPrice * h.quantity;
-    const value = h.ltp === null ? null : h.ltp * h.quantity;
+    const invested = holdingCost(h);
+    const value = holdingValue(h);
     const pl = value === null ? null : value - invested;
     return { ...h, invested, value, pl, plPct: pl === null || invested === 0 ? null : (pl / invested) * 100 };
   });
