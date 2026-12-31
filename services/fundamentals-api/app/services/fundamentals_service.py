@@ -462,8 +462,8 @@ async def _get_financial_statement_base(
         return existing
 
     # Tier 1: the actual NSE/BSE results filing for the latest period. If it
-    # yields enough to be useful, store it and skip the Screener scrape for
-    # this call — older periods still come from Tier 3 on a later refresh.
+    # yields enough to be useful, store it; the Screener scrape is then skipped
+    # only when its history is already held, as a filing is one period (#997).
     #
     # "Enough" is a real gate, not a formality: our XBRL tag map is tuned to
     # a general commercial Ind-AS taxonomy (see xbrl_parser.py) and banks in
@@ -492,7 +492,8 @@ async def _get_financial_statement_base(
     part_year_cash = statement_type is StatementType.CASH_FLOW and all(
         item["period_type"] is not PeriodType.ANNUAL for item in tier1_items
     )
-    if not filed or part_year_cash:
+    has_history = any(i.source_tier == SourceTier.TIER3_SCREENER.value for i in existing)
+    if not filed or part_year_cash or not has_history:
         scraped = await tier3.fetch_financial_statement(company.nse_symbol, statement_type)
         await _upsert_financial_items(
             session, company, statement_type, scraped, SourceTier.TIER3_SCREENER

@@ -208,8 +208,8 @@ plain-language coverage table in [`services/fundamentals-api/README.md`](../serv
 - **Financial statements — Tier 1 + Tier 3** (2026-09-06): `app/ingestion/filing_discovery.py`
   finds the most recent NSE/BSE results filing (NSE `/api/corporates-financial-results`
   primary, BSE `AnnGetData` fallback), and `xbrl_parser` / `pdf_financials` extract it as the
-  latest period; the Screener scrape fills the history and serves as the fallback when
-  discovery comes up empty. The NSE fetch is unverified from a blocked environment (ADR 0011)
+  latest period; the Screener scrape fills the history (read alongside a filing only when none is
+  held yet, #997) and serves as the fallback when discovery comes up empty. The NSE fetch is unverified from a blocked environment (ADR 0011)
   — parsers are fixture-tested and every failure collapses to "Tier 1 had nothing", so no
   regression. `financials_tier1_enabled` config flag turns it off. A cash flow is read
   as the year to date and labelled from its XBRL context (`quarterly`, `irregular` for six or nine

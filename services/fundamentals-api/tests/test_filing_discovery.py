@@ -184,11 +184,12 @@ class _FakeResult:
 
 
 class _FakeSession:
-    def __init__(self):
+    def __init__(self, rows=()):
         self.commits = 0
+        self._stored = list(rows)
 
     async def execute(self, _stmt):
-        return _FakeResult([])
+        return _FakeResult(self._stored)
 
     async def commit(self):
         self.commits += 1
@@ -235,7 +236,9 @@ async def test_get_financial_statement_prefers_tier1_and_skips_tier3(monkeypatch
     monkeypatch.setattr(svc.filing_discovery, "extract_tier1_line_items", fake_extract)
     monkeypatch.setattr(svc.tier3, "fetch_financial_statement", fake_tier3)
 
-    await svc.get_financial_statement(_FakeSession(), company, StatementType.PROFIT_AND_LOSS)
+    await svc.get_financial_statement(
+        _FakeSession([_stale_row("tier3_screener")]), company, StatementType.PROFIT_AND_LOSS
+    )
     assert tier3_called is False
 
 
@@ -302,6 +305,58 @@ async def test_get_financial_statement_falls_back_to_tier3_when_tier1_too_sparse
 
     await svc.get_financial_statement(_FakeSession(), company, StatementType.PROFIT_AND_LOSS)
     assert tier3_called is True
+
+
+def _stale_row(source_tier: str):
+    from datetime import UTC, datetime
+
+    from app.db.models import FinancialLineItemORM
+
+    return FinancialLineItemORM(
+        label="Sales", period_end=date(2025, 3, 31), value=1, source_tier=source_tier,
+        fetched_at=datetime(2020, 1, 1, tzinfo=UTC),
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored_tiers", "screener_read"),
+    [
+        ([], True),  # a new company
+        (["tier1_nse_bse"], True),  # only filed rows so far
+        (["tier2_yfinance"], True),  # Yahoo's rows are not the history
+        (["tier1_nse_bse", "tier3_screener"], False),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_full_filing_still_reads_screener_until_history_is_held(monkeypatch, stored_tiers, screener_read):
+    """#997: four or more filed lines must not leave a company with that one column."""
+    from app.db.models import CompanyORM
+    from app.services import fundamentals_service as svc
+
+    async def fake_discover(nse, bse):
+        return fd.FilingRef("NSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
+
+    async def fake_extract(filing, statement_type):
+        return [
+            {"label": label, "value": Decimal(1), "period_end": date(2026, 6, 30), "period_type": PeriodType.QUARTERLY}
+            for label in "abcd"
+        ]
+
+    calls: list[str] = []
+
+    async def fake_tier3(symbol, statement_type):
+        calls.append(symbol)
+        return []
+
+    monkeypatch.setattr(svc.filing_discovery, "discover_latest_financial_filing", fake_discover)
+    monkeypatch.setattr(svc.filing_discovery, "extract_tier1_line_items", fake_extract)
+    monkeypatch.setattr(svc.tier3, "fetch_financial_statement", fake_tier3)
+
+    company = CompanyORM(id=1, nse_symbol="RELIANCE", bse_code="500325")
+    session = _FakeSession([_stale_row(tier) for tier in stored_tiers])
+    await svc.get_financial_statement(session, company, StatementType.PROFIT_AND_LOSS)
+
+    assert bool(calls) is screener_read
 
 
 # --- period type from realistic subject lines (#965) ------------------
@@ -450,6 +505,7 @@ async def test_a_part_year_cash_flow_does_not_stand_in_for_the_screener_history(
     monkeypatch.setattr(svc.tier3, "fetch_financial_statement", fake_tier3)
 
     company = CompanyORM(id=1, nse_symbol="RELIANCE", bse_code="500325")
-    await svc.get_financial_statement(_FakeSession(), company, StatementType.CASH_FLOW)
+    history = _FakeSession([_stale_row("tier3_screener")])
+    await svc.get_financial_statement(history, company, StatementType.CASH_FLOW)
 
     assert bool(calls) is screener_read
