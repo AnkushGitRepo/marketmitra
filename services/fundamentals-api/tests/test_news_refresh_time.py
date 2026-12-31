@@ -15,8 +15,10 @@ from app.services import news_service as svc
 @pytest.fixture(autouse=True)
 def _forget_attempts():
     svc._attempts.clear()
+    svc._last_prune = None
     yield
     svc._attempts.clear()
+    svc._last_prune = None
 
 
 def _entry(url: str) -> dict:
@@ -351,12 +353,20 @@ class _StoredSession(_ReadSession):
     def __init__(self, newest: dict[str | None, timedelta]):
         super().__init__()
         self.newest = newest
+        self.freshness_queries = 0
 
     async def scalar(self, stmt):
         asked = list(stmt.compile().params.values())
         key = next((s for s in self.newest if s in asked), None)
         age = self.newest.get(key)
         return None if age is None else datetime.now(UTC) - age
+
+    async def execute(self, stmt):
+        if "max(news_items.published_at)" not in str(stmt):
+            return await super().execute(stmt)
+        self.freshness_queries += 1
+        asked = [s for value in stmt.compile().params.values() if isinstance(value, list) for s in value]
+        return _Rows([(s, datetime.now(UTC) - self.newest[s]) for s in asked if s in self.newest])
 
 
 def _refresh_recorder(monkeypatch) -> list[object]:
@@ -409,3 +419,44 @@ async def test_a_deferred_read_still_fetches_what_has_nothing_stored(monkeypatch
     page = await svc.get_news(session, symbols=["TCS", "NEWCO"], defer_refresh=True)
     assert refreshed == ["NEWCO"]
     assert page["refresh_due"] is True
+
+
+async def test_many_symbols_are_checked_for_freshness_in_one_query(monkeypatch):
+    refreshed = _refresh_recorder(monkeypatch)
+    session = _StoredSession({"TCS": timedelta(minutes=1), "INFY": timedelta(hours=5)})
+
+    await svc.get_news(session, symbols=["TCS", "INFY", "NEWCO"])
+
+    assert session.freshness_queries == 1
+    assert refreshed == ["INFY", "NEWCO"]
+
+
+async def test_old_rows_are_pruned_at_most_once_an_hour(monkeypatch):
+    pruned: list[bool] = []
+
+    async def prune(_session):
+        pruned.append(True)
+
+    monkeypatch.setattr(svc, "_prune", prune)
+    start = datetime.now(UTC)
+
+    await svc._prune_if_due(None, start)
+    await svc._prune_if_due(None, start + timedelta(minutes=59))
+    assert len(pruned) == 1
+
+    await svc._prune_if_due(None, start + timedelta(minutes=60))
+    assert len(pruned) == 2
+
+
+async def test_a_prune_that_failed_is_tried_again_on_the_next_refresh(monkeypatch):
+    calls: list[bool] = []
+
+    async def prune(_session):
+        calls.append(True)
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(svc, "_prune", prune)
+    for _ in range(2):
+        with pytest.raises(RuntimeError):
+            await svc._prune_if_due(None, datetime.now(UTC))
+    assert len(calls) == 2

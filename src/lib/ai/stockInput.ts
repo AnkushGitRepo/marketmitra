@@ -1,7 +1,7 @@
 // Gathers the public data a stock insight or brief is written from (shared by /api/insights/stock and /api/insights/stock-brief).
 
 import { getCompany, getFinancials, getPrices, getRatios, getShareholding } from '@/lib/dashboard/fundamentalsApi';
-import { getNews } from '@/lib/dashboard/newsApi';
+import { latestStockNews } from '@/lib/news/stockNews';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import type { StockInsightInput } from './insightPrompts';
 import { summariseProfitAndLoss } from './plSummary';
@@ -14,7 +14,7 @@ export async function gatherStockInput(symbol: string, userId: string): Promise<
     getFinancials(symbol, 'profit_and_loss'),
     getShareholding(symbol),
     getPrices(symbol, '1mo'),
-    getNews({ symbols: [symbol], limit: 5 }),
+    latestStockNews(symbol, 5),
   ]);
 
   if (!company) return null;
@@ -48,7 +48,7 @@ export async function gatherStockInput(symbol: string, userId: string): Promise<
     latestClose: closes[0] ?? null,
     financialsSummary,
     shareholdingLatest: [...shByCat].map(([category, percentage]) => ({ category, percentage })),
-    news: news.items.map((n) => ({ title: n.title, sentiment: n.sentiment, published_at: n.published_at })),
+    news: news.map((n) => ({ title: n.title, sentiment: n.sentiment, published_at: n.published_at })),
     grounding: grounding.passages,
   };
 }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NewsFilters, type NewsView } from '@/components/news/NewsFilters';
 import { StoryCard } from '@/components/news/StoryCard';
 import type { NewsItem, NewsPage, NewsSentiment } from '@/lib/dashboard/newsApi';
-import { applyRescoredTones, filterByTopic, pickHero } from '@/lib/news/feed';
+import { applyRescoredTones, filterByTopic, pickHero, rescoreBatch } from '@/lib/news/feed';
 import type { NewsTopic } from '@/lib/news/topics';
 import styles from './page.module.css';
 
@@ -51,6 +51,8 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
   const [visible, setVisible] = useState(REVEAL);
   const [error, setError] = useState<string | null>(null);
   const [rescored, setRescored] = useState<Readonly<Record<string, NewsSentiment>>>({});
+  /** Headlines already sent for a re-read, with or without a confident reading. */
+  const [alreadyRead, setAlreadyRead] = useState<ReadonlySet<string>>(new Set());
   const [rescoring, setRescoring] = useState(false);
   const [rescoreNote, setRescoreNote] = useState<string | null>(null);
 
@@ -90,9 +92,9 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
     void load(view, null, true);
   }, [view, load]);
 
-  const matching = filterByTopic(items, topic);
-  const visibleItems = matching.slice(0, visible);
-  const shown = applyRescoredTones(visibleItems, rescored);
+  const matching = useMemo(() => filterByTopic(items, topic), [items, topic]);
+  const visibleItems = useMemo(() => matching.slice(0, visible), [matching, visible]);
+  const shown = useMemo(() => applyRescoredTones(visibleItems, rescored), [visibleItems, rescored]);
   const hero = pickHero(shown);
   const rest = hero ? shown.filter((i) => i.url !== hero.url) : shown;
   const hasMoreLoaded = matching.length > visible;
@@ -104,10 +106,15 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
   };
 
   const rescore = async () => {
+    const unread = rescoreBatch(visibleItems, alreadyRead, RESCORE_MAX);
+    if (unread.length === 0) {
+      setRescoreNote('Gemini has already read every headline on screen.');
+      return;
+    }
     setRescoring(true);
     setRescoreNote(null);
     try {
-      const batch = visibleItems.slice(0, RESCORE_MAX).map((i) => ({ id: i.url, title: i.title, summary: i.summary }));
+      const batch = unread.map((i) => ({ id: i.url, title: i.title, summary: i.summary }));
       const res = await fetch('/api/insights/news-tone', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: batch }) });
       const json = (await res.json().catch(() => null)) as RescoreResponse | null;
       if (!res.ok || !json?.success || !json.data) {
@@ -116,6 +123,7 @@ export function NewsFeedClient({ initial, holdingSymbols }: NewsFeedClientProps)
       }
       const next = Object.fromEntries(json.data.tones.map((t) => [t.id, t.sentiment]));
       setRescored((prev) => ({ ...prev, ...next }));
+      setAlreadyRead((prev) => new Set([...prev, ...batch.map((i) => i.id)]));
       setRescoreNote(`Re-read ${json.data.requested} headlines with Gemini. ${json.data.tones.length} got a confident reading; the rest keep the feed's tone.`);
     } catch {
       setRescoreNote('Could not re-read the tone. Check your connection and try again.');

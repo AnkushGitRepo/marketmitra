@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Mitra news pulse is kept for its full hour even when a new headline arrives, so it is not paid for again on your AI key; "Re-read tone with Gemini" now sends only headlines it has not read yet. (#704)
 - The screener says "Prices refreshed" instead of "Prices as of", because the date is when prices were fetched, not the day they traded.
 - The API explorer now asks for confirmation before sending real `DELETE` or AI-spending `POST` requests on your signed-in session. (#726)
 - News headline and summary text sent to Gemini Decision 2 now collapses newlines and repeated whitespace before numbering so untrusted headlines cannot forge extra numbered items. (#703)

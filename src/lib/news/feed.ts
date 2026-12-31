@@ -22,6 +22,11 @@ export function applyRescoredTones(items: readonly NewsItem[], tones: Readonly<R
   return items.map((item) => (tones[item.url] ? { ...item, sentiment: tones[item.url] } : item));
 }
 
+/** The next headlines to send for a re-read: up to `max` of those not sent before. */
+export function rescoreBatch<T extends Pick<NewsItem, 'url'>>(items: readonly T[], alreadyRead: ReadonlySet<string>, max: number): T[] {
+  return items.filter((item) => !alreadyRead.has(item.url)).slice(0, max);
+}
+
 /** True when Gemini Decision read this headline: at ingestion (`sentiment_source`) or on request (`rescored`). */
 export function isGeminiTone(item: Pick<NewsItem, 'sentiment_source'>, rescored: boolean): boolean {
   return rescored || item.sentiment_source === 'gemini';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanExcerpt, filterByTopic, pickHero, trendingTickers, TONE_VIEW } from './feed';
+import { cleanExcerpt, filterByTopic, pickHero, rescoreBatch, trendingTickers, TONE_VIEW } from './feed';
 import { classifyTopic, NEWS_TOPICS, TOPIC_LABEL } from './topics';
 
 describe('classifyTopic', () => {
@@ -136,5 +136,18 @@ describe('rescored tones (#561)', () => {
     expect(isGeminiTone({ sentiment_source: 'vader' }, false)).toBe(false);
     expect(isGeminiTone({}, false)).toBe(false);
     expect(isGeminiTone({ sentiment_source: 'vader' }, true)).toBe(true);
+  });
+});
+
+describe('rescoreBatch', () => {
+  const stories = ['a', 'b', 'c', 'd'].map((url) => ({ url }));
+
+  it('sends only headlines not yet re-read, up to the limit', () => {
+    expect(rescoreBatch(stories, new Set(['a', 'c']), 30)).toEqual([{ url: 'b' }, { url: 'd' }]);
+    expect(rescoreBatch(stories, new Set(['a']), 2)).toEqual([{ url: 'b' }, { url: 'c' }]);
+  });
+
+  it('is empty once every headline has been re-read', () => {
+    expect(rescoreBatch(stories, new Set(['a', 'b', 'c', 'd']), 30)).toEqual([]);
   });
 });

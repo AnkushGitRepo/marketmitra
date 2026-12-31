@@ -32,6 +32,8 @@ TRACKED_SYMBOLS: tuple[str, ...] = (
 )
 
 _MAX_SYMBOLS_PER_READ = 25
+# Retention is counted in days, so old rows need not be deleted on every refresh (#704).
+PRUNE_INTERVAL = timedelta(hours=1)
 
 # A read that refreshes inline is one the app gives 15 s (#942). Google News answers 429 to bursts, so only a few at once.
 SYMBOL_FETCH_CONCURRENCY = 4
@@ -59,13 +61,21 @@ def _decode_cursor(cursor: str | None) -> tuple[datetime, int] | None:
 
 # --- staleness -------------------------------------------------------------
 
-async def _newest_published(session: AsyncSession, symbol: str | None) -> datetime | None:
-    stmt = select(func.max(NewsItemORM.published_at))
-    if symbol is not None:
-        stmt = stmt.join(NewsItemSymbolORM).where(NewsItemSymbolORM.symbol == symbol)
-    else:  # the broad stream's own freshness: not per-company Google items or regulator notices
-        stmt = stmt.where(NewsItemORM.source.in_([label for label, _ in ingest.BROAD_FEEDS]))
-    return await session.scalar(stmt)
+async def _newest_broad(session: AsyncSession) -> datetime | None:
+    """The broad stream's own freshness: not per-company Google items or regulator notices."""
+    sources = [label for label, _ in ingest.BROAD_FEEDS]
+    return await session.scalar(select(func.max(NewsItemORM.published_at)).where(NewsItemORM.source.in_(sources)))
+
+
+async def _newest_by_symbol(session: AsyncSession, symbols: list[str]) -> dict[str, datetime]:
+    """symbol -> its newest stored headline, in one query. A symbol with nothing stored is absent."""
+    rows = await session.execute(
+        select(NewsItemSymbolORM.symbol, func.max(NewsItemORM.published_at))
+        .join(NewsItemORM)
+        .where(NewsItemSymbolORM.symbol.in_(symbols))
+        .group_by(NewsItemSymbolORM.symbol)
+    )
+    return dict(rows.all())
 
 
 # When a refresh was last tried, per key ("broad" or "sym:<SYMBOL>"), in this process. A refresh that found nothing (a
@@ -179,6 +189,18 @@ async def _prune(session: AsyncSession) -> None:
     await session.commit()
 
 
+# When old rows were last deleted, in this process.
+_last_prune: datetime | None = None
+
+
+async def _prune_if_due(session: AsyncSession, now: datetime) -> None:
+    global _last_prune
+    if _last_prune is not None and now - _last_prune < PRUNE_INTERVAL:
+        return
+    await _prune(session)
+    _last_prune = now  # only after it worked: a failed prune is tried again
+
+
 # --- refresh -----------------------------------------------------------------
 
 async def _build_name_index(session: AsyncSession) -> list[tuple[str, object]]:
@@ -224,7 +246,7 @@ async def _refresh_broad(session: AsyncSession) -> None:
     if notices:
         await _store(session, notices, symbols=[])
     if fetched:
-        await _prune(session)
+        await _prune_if_due(session, now)
 
 
 async def _fetch_within_budget(names: dict[str, str]) -> dict[str, list[dict]]:
@@ -302,8 +324,9 @@ async def get_news(
     if not decoded and symbols:
         ttl = _settings.news_symbol_cache_ttl_minutes
         stale = []
+        newest_by_symbol = await _newest_by_symbol(session, wanted)
         for sym in wanted:
-            newest = await _newest_published(session, sym)
+            newest = newest_by_symbol.get(sym)
             if defer_refresh and newest is not None:
                 refresh_due = _refresh_is_due(f"sym:{sym}", newest, ttl) or refresh_due
             elif _should_refresh(f"sym:{sym}", newest, ttl):
@@ -312,7 +335,7 @@ async def get_news(
             await _refresh_symbols(session, stale)
     elif not decoded:
         ttl = _settings.news_broad_cache_ttl_minutes
-        newest = await _newest_published(session, None)
+        newest = await _newest_broad(session)
         if defer_refresh and newest is not None:
             refresh_due = _refresh_is_due("broad", newest, ttl)
         elif _should_refresh("broad", newest, ttl):
