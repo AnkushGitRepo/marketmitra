@@ -3949,7 +3949,7 @@
           "System"
         ],
         "summary": "Refresh the screener's price-derived fields for the whole NSE universe",
-        "description": "Machine-to-machine (ADR 0033). Bearer CRON_SECRET (dev-open, prod-503 when unset). Quotes every main-board NSE symbol from Yahoo in 100-symbol chunks and posts market cap (₹ Cr), price, P/E, P/B and dividend yield to fundamentals-api POST /screener/quotes (needs SCREENER_INGEST_TOKEN). GET and POST both accepted.",
+        "description": "Machine-to-machine (ADR 0033). Bearer CRON_SECRET; when it is unset the answer is 503, except on a self-host development run, which may call it without one. Quotes every main-board NSE symbol from Yahoo in 100-symbol chunks and posts market cap (₹ Cr), price, P/E, P/B and dividend yield to fundamentals-api POST /screener/quotes (needs SCREENER_INGEST_TOKEN). GET and POST both accepted.",
         "security": [
           {
             "cronBearer": []
@@ -11490,13 +11490,16 @@
             "description": "Not authenticated."
           },
           "404": {
-            "description": "No such fund."
+            "description": "No such stock, fund or IPO."
           },
           "409": {
             "description": "Per-user limit (200 entries) reached."
           },
           "422": {
             "description": "Invalid input."
+          },
+          "502": {
+            "description": "The data service did not answer, so an IPO not already on the board could not be looked up."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

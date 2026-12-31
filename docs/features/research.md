@@ -440,7 +440,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | --- | --- | --- |
 | No AI key | Prompt to add a key in Settings | 400 `no_ai_key`, before any work (`report/route.ts:29-30`). |
 | Unknown company or theme | "No listed company matches" with a suggestion | 404 (`report/route.ts:33`, `route.ts:248-255`). |
-| Data service does not answer | "The market data service is not answering right now." | 503 (`research/outage.ts`), before any model call (#744). |
+| Data service does not answer | "The market data service is not answering right now." | 503 (`research/outage.ts`), before any model call (#744). This includes a company read that fails after the symbol was resolved, which is strict (#1039). |
 | Company data unreadable | "Could not load data for that company." | 502 (`report/route.ts:36`). Any single read that throws counts as null (`gather.ts:24-33`), so a partial failure still produces a report with fewer cards. |
 | Peers or theme facts lookup fails (brief) | Brief without them. A data service outage on the theme figures answers 503 only when no passages were retrieved either | Silent catch for other errors. Finding R5. |
 | Holdings read fails (brief and portfolio report) | "Could not load your holdings." | 503 (`research/outage.ts`, #744). Finding R4 is fixed. |
