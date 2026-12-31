@@ -9,10 +9,11 @@ vi.mock('@/lib/alerts/symbolCheck', () => ({ isPriceableSymbol }));
 const entry = { id: 'e1', symbol: 'TCS', tag: 'high', waitFor: null, targetPrice: 3800, targetDirection: 'at_or_below', noteId: null };
 const upsertEntry = vi.fn(async (): Promise<typeof entry | null> => entry);
 const deleteEntry = vi.fn(async () => true);
-vi.mock('@/lib/conviction/store', () => ({ listEntries: vi.fn(async () => [entry]), upsertEntry, deleteEntry }));
+const listEntries = vi.fn(async (): Promise<object[]> => [entry]);
+vi.mock('@/lib/conviction/store', () => ({ listEntries, upsertEntry, deleteEntry }));
 
-const getIpos = vi.fn(async () => [{ slug: 'acme-ipo', name: 'Acme Ltd', status: 'upcoming' }]);
-vi.mock('@/lib/dashboard/iposApi', () => ({ getIpos }));
+const getIpos = vi.fn(async (): Promise<{ slug: string; name: string; status: string }[] | null> => [{ slug: 'acme-ipo', name: 'Acme Ltd', status: 'upcoming' }]);
+vi.mock('@/lib/dashboard/iposApi', () => ({ getIposOrNull: getIpos }));
 
 const { GET, PUT } = await import('./route');
 const { DELETE } = await import('./[symbol]/route');
@@ -91,6 +92,21 @@ describe('/api/conviction', () => {
       const res = await put({ kind: 'ipo', symbol: 'unknown-ipo' });
       expect(res.status).toBe(404);
       expect(upsertEntry).not.toHaveBeenCalled();
+    });
+
+    it('answers 502, not 404, when the data service did not answer (#1039)', async () => {
+      getIpos.mockResolvedValueOnce(null);
+      const res = await put({ kind: 'ipo', symbol: 'unknown-ipo' });
+      expect(res.status).toBe(502);
+      expect((await res.json()).error).toBe('The data service did not answer. Try again shortly.');
+      expect(upsertEntry).not.toHaveBeenCalled();
+    });
+
+    it('still edits an IPO already on the board during an outage (#1039)', async () => {
+      getIpos.mockResolvedValueOnce(null);
+      listEntries.mockResolvedValueOnce([{ ...entry, kind: 'ipo', symbol: 'acme-ipo' }]);
+      expect((await put({ kind: 'ipo', symbol: 'acme-ipo', tag: 'high' })).status).toBe(200);
+      expect(upsertEntry).toHaveBeenCalledWith('u1', expect.objectContaining({ kind: 'ipo', symbol: 'acme-ipo' }));
     });
 
     it('rejects a price target', async () => {

@@ -227,7 +227,7 @@ The table below lists the public Next.js routes and the fundamentals-api routes 
 | `GET /api/screener/export` | none | `text/csv`, attachment, every match up to 5,000 | yes | `limit` and `offset` ignored. Cache-Control `no-store`. 400 JSON on bad input; 502 when the data service is down (no partial file). |
 | `GET /api/screener/facets` | none | `{sectors, industries, sector_counts, industry_counts}` | yes | On a backend failure it answers 502 `{error: 'data_unavailable'}` and is not cached (#913). |
 | `GET /api/screener/sip` | none | `{success, data: {rows, total, appliedFilters, note}, error}`; header `X-Total-Count` | yes | `Cache-Control: public, max-age=300, stale-while-revalidate=3600`. 400 envelope on bad input. 503 envelope with `no-store` when the data service is down. `force-dynamic`. |
-| `GET` or `POST /api/cron/refresh-screener-quotes` | bearer `CRON_SECRET` (dev-open when unset outside production; 503 in production when unset) | `{success, data: {universe, quoted, ingested, skipped, ms}}` | POST only (see below) | Refreshes the whole universe from Yahoo. Paused by the cost job switch (`pausedJob`). |
+| `GET` or `POST /api/cron/refresh-screener-quotes` | bearer `CRON_SECRET` (503 when unset, except on a self-host development run, which needs none) | `{success, data: {universe, quoted, ingested, skipped, ms}}` | yes | Refreshes the whole universe from Yahoo. Paused by the cost job switch (`pausedJob`). |
 | `GET /screener` (fundamentals-api) | none | array; `X-Total-Count` | internal (not in openapi) | Called only by the Next app. |
 | `GET /screener/facets`, `GET /screener/stats` | none | JSON | internal | |
 | `GET /screener/sip` | none | array; `X-Total-Count` | internal | |
@@ -235,10 +235,9 @@ The table below lists the public Next.js routes and the fundamentals-api routes 
 
 **Disagreements between code and `public/openapi.json`:**
 
-1. **Cron method.** The openapi entry for `/api/cron/refresh-screener-quotes` has only `post`. The route exports `GET` as well (`route.ts:53-55`). The entry's own description says "GET and POST both accepted", so the path list is incomplete.
-2. **SIP search parameter.** openapi documents `search` only. The parser also accepts `q` as an alias (`sipSchema.ts:34`).
-3. **SIP tenure case.** openapi shows the enum `1Y, 3Y, 5Y, 10Y` with no note. The parser upper-cases the value first (`sipSchema.ts:24`), so `5y` is accepted.
-4. **Limits not in openapi.** The `/api/screener` `limit` cap of 500 and default of 20 are not in its parameter schema (the cap is enforced in `params.ts:9`, `MAX_PAGE_SIZE`). The page's own default size of 50 is a UI choice.
+1. **SIP search parameter.** openapi documents `search` only. The parser also accepts `q` as an alias (`sipSchema.ts:34`).
+2. **SIP tenure case.** openapi shows the enum `1Y, 3Y, 5Y, 10Y` with no note. The parser upper-cases the value first (`sipSchema.ts:24`), so `5y` is accepted.
+3. **Limits not in openapi.** The `/api/screener` `limit` cap of 500 and default of 20 are not in its parameter schema (the cap is enforced in `params.ts:9`, `MAX_PAGE_SIZE`). The page's own default size of 50 is a UI choice.
 
 Everything else matched: the parameter names and enums for `/api/screener`, `/api/screener/export`, `/api/screener/sip` and `/api/screener/facets`, the 400 responses, the CSV content type and the 5,000-row export cap (openapi description, `export/route.ts:9`).
 

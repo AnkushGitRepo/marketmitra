@@ -62,7 +62,7 @@ Non-goals (as implemented today):
 
 **Set an alert.** From a row, `IpoDetails` or `IposPageClient` posts to `/api/alerts` (`IpoDetails.tsx:42`, `IposPageClient.tsx:70`). A per-IPO alert has one trigger (`opens`, `last_day`, `allotment_listing` or `gmp_threshold`). The standing IPO watch has a set of triggers and an optional GMP percentage, and applies to mainboard only or to all types.
 
-**Add to the conviction board.** An IPO is added by slug. Its one alert is chosen from its status (section 5), and the alert is kept as it is once made (`conviction/store.ts:128-143`).
+**Add to the conviction board.** An IPO is added by slug. When the data service does not answer, adding answers 502 (not 404); an entry already on the board can still be edited (#1039). Its one alert is chosen from its status (section 5), and the alert is kept as it is once made (`conviction/store.ts:128-143`).
 
 **Mitra.** Chat can call `list_ipos` (filtered by status), `validate_ipo_metrics` (arithmetic only) and `find_ipo_pages` (broker pages for a company name). The `/ipo` slash command loads the `ipo-rhp-analyzer` skill (section 8).
 

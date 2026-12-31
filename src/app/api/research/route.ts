@@ -12,7 +12,7 @@ import {
 } from '@/lib/ai/researchPrompts';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import {
-  getCompany,
+  getCompanyStrict,
   getFinancials,
   getPrices,
   getRatios,
@@ -73,7 +73,8 @@ export function pivotFinancials(pl: { label: string; period_end: string; value: 
  *  each member of a `comparison`. */
 async function companyFacts(symbol: string): Promise<{ name: string; blocks: FactBlock[]; data: CompanyData } | null> {
   const [company, ratios, pl, shareholding, prices] = await Promise.all([
-    getCompany(symbol),
+    // Strict: an outage is the route's 503, never a report written as if the company had no data (#1039).
+    getCompanyStrict(symbol),
     getRatios(symbol),
     getFinancials(symbol, 'profit_and_loss'),
     getShareholding(symbol),
