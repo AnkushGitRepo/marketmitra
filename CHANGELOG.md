@@ -325,6 +325,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The data service's rate limit now counts an IPv6 caller by its /64 network, as the app does, so changing address within one network no longer starts a new budget. (#1066)
 - The data service's request limit can no longer be dodged by calling it directly with a made-up client address header. (#1063)
 - Updated the `semver` package used by the lint tooling past a denial-of-service advisory (GHSA-rfgr-cjwv-66j6). The running app was not affected. (#1033)
 - Updated `glob` to `15.0.20` (with its `minimatch` dependency at `11.0.31`) and `js-yaml` to `4.3.3`, resolving five open Dependabot alerts (one high in `js-yaml`, three medium and one low in `glob`). (#1032)
