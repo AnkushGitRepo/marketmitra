@@ -21,21 +21,21 @@ shares have no date, no single date is kept, so the Tax page asks for it again i
 production values, and fills a value Vercel will not give out from them, without saying so. Type the two production values in instead.
 Copy them from the Vercel project's environment variables (Production), or the connection string from Atlas if Vercel does not show it.
 
-From the repository root. Nothing typed is echoed, saved to history or exported.
+From the repository root. Nothing typed is echoed, saved to history or exported. The last line is the dry run, which writes nothing.
 
 ```bash
 printf 'production MONGODB_URI: '; read -rs PROD_URI; echo
 printf 'production MONGODB_DB: '; read -r PROD_DB
 run() { MONGODB_URI="$PROD_URI" MONGODB_DB="$PROD_DB" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dedupe-holdings.mjs "$@"; }
 
-run                                                  # dry run: writes nothing
+run
 ```
 
 Read the first line, `database: <name> on <host>`. The host must be the production Atlas cluster and the name the production database.
-Anything that writes needs that host repeated, and is refused without it:
+Anything that writes needs that host repeated, and is refused without it. Use the first line if no rows are exactly alike, the second to answer each group, the third to give every group the same answer:
 
 ```bash
-run --apply --confirm-host=HOST                      # if no rows are exactly alike
+run --apply --confirm-host=HOST
 run --apply --confirm-host=HOST --group=ID=keep-one --group=ID=sum --group=ID=skip
 run --apply --confirm-host=HOST --identical=keep-one # or sum: the same answer for every group
 ```
@@ -80,7 +80,7 @@ saved again.
 ## Undo
 
 ```bash
-run --restore=$HOME/marketmitra-backups/677-holdings-<time>.json                              # says what can be restored
+run --restore=$HOME/marketmitra-backups/677-holdings-<time>.json
 run --restore=$HOME/marketmitra-backups/677-holdings-<time>.json --apply --confirm-host=HOST
 ```
 
