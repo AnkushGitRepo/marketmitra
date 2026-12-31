@@ -145,6 +145,7 @@ describe('timeline with a missing earlier date (#696)', () => {
 describe('sourceHref (#696)', () => {
   it('resolves the relative link the report gives, and refuses anything else unsafe', () => {
     expect(sourceHref('/gmp/acme-ipo/123/')).toBe('https://www.investorgain.com/gmp/acme-ipo/123/');
+    expect(sourceHref('/ipo/acme-ipo/123/')).toBe('https://www.investorgain.com/ipo/acme-ipo/123/');
     expect(sourceHref('https://example.com/x')).toBe('https://example.com/x');
     expect(sourceHref('//evil.test/x')).toBeUndefined();
     expect(sourceHref('javascript:alert(1)')).toBeUndefined();

@@ -173,10 +173,11 @@ export function timeline(ipo: Pick<Ipo, 'open_date' | 'close_date' | 'allotment_
 }
 
 const SOURCE_ORIGIN = 'https://www.investorgain.com';
+const SOURCE_PATH = /^\/(?:ipo|gmp)\//;
 
 /** The report gives its own pages as site-relative paths; anything else must pass the usual link check. */
 export function sourceHref(url: string | null): string | undefined {
   if (!url) return undefined;
-  const href = safeHref(url.startsWith('/gmp/') ? `${SOURCE_ORIGIN}${url}` : url);
+  const href = safeHref(SOURCE_PATH.test(url) ? `${SOURCE_ORIGIN}${url}` : url);
   return href === '#' ? undefined : href;
 }
