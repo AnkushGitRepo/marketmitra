@@ -1,5 +1,6 @@
 import { Logo } from '@/components/landing/Logo';
 import { completionHeadline, completionMessage, completionRecap, tickerStrip, type CompletionSummary } from '@/lib/onboarding/completion';
+import type { AlertChecks } from '@/lib/analysts/keyNote';
 import type { RiskProfileId } from '@/lib/onboarding/profiles';
 import type { AiProvider } from '@/lib/userSettings';
 import { CheckIcon, KeyRoundIcon, ScaleIcon, UsersIcon } from './icons';
@@ -11,13 +12,14 @@ interface CompletionScreenProps {
   readonly provider: AiProvider | null;
   readonly symbols: readonly string[];
   readonly onNavigate: (href: string) => void;
+  readonly alerts: AlertChecks;
 }
 
 const CARD_ICONS = [ScaleIcon, UsersIcon, KeyRoundIcon] as const;
 
 /** The closing screen: what was configured, said plainly, and three places to go next. */
-export function CompletionScreen({ summary, risk, provider, symbols, onNavigate }: CompletionScreenProps) {
-  const cards = completionRecap(summary, risk, provider);
+export function CompletionScreen({ summary, risk, provider, symbols, onNavigate, alerts }: CompletionScreenProps) {
+  const cards = completionRecap(summary, risk, provider, alerts);
   const { shown, more } = tickerStrip(symbols);
   const hasHoldings = summary.holdings > 0;
   const go = (href: string, label: string, primary: boolean) => (
@@ -39,7 +41,7 @@ export function CompletionScreen({ summary, risk, provider, symbols, onNavigate 
           <CheckIcon size={26} />
         </span>
         <h1 className={styles.title}>{completionHeadline(summary)}</h1>
-        <p className={styles.lead}>{completionMessage(summary)}</p>
+        <p className={styles.lead}>{completionMessage(summary, alerts)}</p>
 
         <ul className={styles.recap} aria-label="What you set up">
           {cards.map((card, i) => {

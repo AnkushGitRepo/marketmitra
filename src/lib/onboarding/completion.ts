@@ -2,7 +2,7 @@
 // the next scheduled run (not at once), need the user's own key, and the morning brief only goes out when an analyst
 // has logged something material.
 
-import { STILL_USABLE } from '@/lib/analysts/keyNote';
+import { stillUsable, type AlertChecks } from '@/lib/analysts/keyNote';
 import { PROVIDER_LABELS } from '@/lib/ai/providers';
 import type { AiProvider } from '@/lib/userSettings';
 import { RISK_PROFILES, type RiskProfileId } from './profiles';
@@ -27,10 +27,10 @@ export function completionHeadline(s: CompletionSummary): string {
   return s.hasAiKey === true ? 'Your desk is ready' : 'Your holdings are saved';
 }
 
-export function completionMessage(s: CompletionSummary): string {
+export function completionMessage(s: CompletionSummary, alerts: AlertChecks): string {
   if (s.analystsQueued > 0) return `${plural(s.analystsQueued, 'analyst', 'analysts')} will start building dossiers on the next scheduled run.`;
   if (s.holdings > 0 && s.hasAiKey === null) return 'Your holdings are saved.';
-  if (s.holdings > 0 && !s.hasAiKey) return `New holdings you add are not watched by an analyst, because there is no working AI key. You can still use ${STILL_USABLE}. Add a key in Settings whenever you are ready.`;
+  if (s.holdings > 0 && !s.hasAiKey) return `New holdings you add are not watched by an analyst, because there is no working AI key. You can still use ${stillUsable(alerts)}. Add a key in Settings whenever you are ready.`;
   if (s.holdings > 0) return 'Your holdings are saved. Automatic analysts are switched off in Settings.';
   return 'Your workspace is configured. Add holdings from the Portfolio page whenever you are ready.';
 }
@@ -52,17 +52,23 @@ function analystCard(s: CompletionSummary): RecapCard {
   return { title, value: 'No holdings yet', lines: ['Add holdings from the Portfolio page'] };
 }
 
-function aiCard(provider: AiProvider | null, hasAiKey: boolean | null): RecapCard {
+const STILL_WORKS_CARD: Record<AlertChecks, string> = {
+  hosted: 'Risk cards, screener and alerts still work',
+  'while-running': 'Risk cards and screener still work; alerts are checked while the app is running',
+  off: 'Risk cards and screener still work',
+};
+
+function aiCard(provider: AiProvider | null, hasAiKey: boolean | null, alerts: AlertChecks): RecapCard {
   const title = 'AI engine';
   const saved = provider ? `${PROVIDER_LABELS[provider]} · key saved` : null;
   if (hasAiKey === null) return { title, value: saved ?? 'Could not check', lines: ['See AI & Models in Settings'] };
-  if (!hasAiKey) return { title, value: provider ? 'No working key' : 'No key yet', lines: ['Risk cards, screener and alerts still work'] };
+  if (!hasAiKey) return { title, value: provider ? 'No working key' : 'No key yet', lines: [STILL_WORKS_CARD[alerts]] };
   if (!saved) return { title, value: 'Server key', lines: ['Set up by whoever runs this server'] };
   return { title, value: saved, lines: ['Runs on your own key', 'Encrypted at rest'] };
 }
 
-export function completionRecap(s: CompletionSummary, risk: RiskProfileId | null, provider: AiProvider | null): RecapCard[] {
-  return [riskCard(risk), analystCard(s), aiCard(provider, s.hasAiKey)];
+export function completionRecap(s: CompletionSummary, risk: RiskProfileId | null, provider: AiProvider | null, alerts: AlertChecks): RecapCard[] {
+  return [riskCard(risk), analystCard(s), aiCard(provider, s.hasAiKey, alerts)];
 }
 
 /** The first few symbols plus a "+N more" remainder for the ticker strip. */
