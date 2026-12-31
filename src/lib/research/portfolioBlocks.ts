@@ -1,6 +1,7 @@
 import { canonicalSector } from '@/lib/funds/sectorNames';
 import type { ResearchBlock, Tone } from './blocks';
 import { formatPercent, formatRupeesShort } from './formatters';
+import { holdingCost, holdingValue } from '@/lib/portfolio/valuation';
 
 const UNKNOWN_SECTOR = 'Unclassified';
 const MAX_SLICES = 8;
@@ -23,8 +24,8 @@ interface Position extends HoldingInput {
 }
 
 function toPosition(h: HoldingInput): Position {
-  const invested = h.avgPrice * h.quantity;
-  const value = h.ltp === null ? null : h.ltp * h.quantity;
+  const invested = holdingCost(h);
+  const value = holdingValue(h);
   const pl = value === null ? null : value - invested;
   return { ...h, invested, value, pl, plPct: pl === null || invested === 0 ? null : (pl / invested) * 100 };
 }

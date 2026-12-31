@@ -35,6 +35,7 @@ import { parseThesis, salvageSummary, thesisBlock } from '@/lib/research/thesis'
 import { suggestNote } from '@/lib/research/saveNote';
 import { loadEnrichedHoldings, type EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { validationMessage } from '@/lib/validation/message';
+import { holdingPl } from '@/lib/portfolio/valuation';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -195,8 +196,7 @@ async function assemble(
       const ratioLines = ratioParts.map((part) => summariseRatios(part.value));
       const missing = missingParts(ratioParts);
       const rows = holdings.map((h, i) => {
-        const value = h.ltp != null ? h.ltp * h.quantity : null;
-        const pl = value != null ? value - h.avgPrice * h.quantity : null;
+        const pl = holdingPl(h);
         return `- ${h.name} (${h.symbol})${h.sector ? `, ${h.sector}` : ''}: qty ${h.quantity}, avg ₹${h.avgPrice}${
           h.ltp != null ? `, LTP ₹${h.ltp}` : ''
         }${pl != null ? `, unrealised P&L ₹${Math.round(pl)}` : ''}${

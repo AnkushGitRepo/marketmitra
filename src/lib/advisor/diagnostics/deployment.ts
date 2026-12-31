@@ -2,6 +2,7 @@ import { apportion } from '../allocation/core';
 import { sectorWeights, type HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits, Target } from './profiles';
 import { formatInrRounded } from '@/lib/format/money';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 // "Where could the next rupees go?" as policy arithmetic. It names no security
 // to act on: it shows the split the target allocation implies, how far each
@@ -76,13 +77,13 @@ export function simulateDeployment(input: DeploymentInput): DeploymentView {
   ];
 
   const priced = holdings.filter((h) => h.ltp !== null);
-  const total = priced.reduce((sum, h) => sum + h.quantity * (h.ltp ?? 0), 0);
+  const total = priced.reduce((sum, h) => sum + (holdingValue(h) ?? 0), 0);
   if (total <= 0) {
     return { sleeves, gaps: [], room: [], noGaps: true, notes: ['No priced holdings, so only the target split is shown.'] };
   }
 
   const stockGaps = priced
-    .map((h) => gapFor('stock', h.symbol, h.quantity * (h.ltp ?? 0), total, amount, limits.maxStockPct))
+    .map((h) => gapFor('stock', h.symbol, holdingValue(h) ?? 0, total, amount, limits.maxStockPct))
     .filter((g): g is LimitGap => g !== null);
   const weights = sectorWeights(holdings, Number.POSITIVE_INFINITY);
   const sectorGaps = weights

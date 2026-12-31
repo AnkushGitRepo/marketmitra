@@ -3,6 +3,7 @@ import { RiskCopilotCard } from '@/components/portfolio/RiskCopilotCard';
 import { DEMO_HOLDINGS } from '@/lib/onboarding/demoPortfolio';
 import { RISK_PROFILES } from '@/lib/onboarding/profiles';
 import styles from './demo.module.css';
+import { holdingCost, holdingValue } from '@/lib/portfolio/valuation';
 
 export const metadata = { title: 'Demo portfolio' };
 
@@ -11,8 +12,8 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigi
 /** Read-only sample (ADR 0075): static data, no database access, no analysts, no AI calls. */
 export default function DemoPortfolioPage() {
   const rows = DEMO_HOLDINGS.map((h) => {
-    const value = h.quantity * (h.ltp ?? h.avgPrice);
-    return { ...h, value, pl: value - h.quantity * h.avgPrice };
+    const value = holdingValue(h) ?? holdingCost(h);
+    return { ...h, value, pl: value - holdingCost(h) };
   });
   const total = rows.reduce((sum, r) => sum + r.value, 0);
 

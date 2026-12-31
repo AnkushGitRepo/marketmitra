@@ -1,6 +1,7 @@
 /** Pure portfolio maths for the Portfolio page: no clock, network or storage, so it tests without mocks. */
 
 import { canonicalSector } from '@/lib/funds/sectorNames';
+import { holdingCost, holdingPl, holdingValue } from '@/lib/portfolio/valuation';
 
 export interface HoldingLike {
   readonly symbol: string;
@@ -57,16 +58,10 @@ const SECTOR_HIGH_PCT = 40;
 const SECTOR_MEDIUM_PCT = 30;
 
 const sectorOf = (h: HoldingLike): string => (h.sector === null ? OTHER_SECTOR : canonicalSector(h.sector));
-const valueOf = (h: HoldingLike): number | null => (h.ltp === null ? null : h.quantity * h.ltp);
-const cost = (h: HoldingLike): number => h.quantity * h.avgPrice;
-const pl = (h: HoldingLike): number | null => {
-  const v = valueOf(h);
-  return v === null ? null : v - cost(h);
-};
 /** Return on cost, as a percentage; null when unpriced or there is no cost basis. */
 const returnPct = (h: HoldingLike): number | null => {
-  const p = pl(h);
-  const c = cost(h);
+  const p = holdingPl(h);
+  const c = holdingCost(h);
   return p === null || c <= 0 ? null : (p / c) * 100;
 };
 
@@ -74,9 +69,9 @@ const priced = (holdings: readonly HoldingLike[]) => holdings.filter((h) => h.lt
 
 export function portfolioTotals(holdings: readonly HoldingLike[]): PortfolioTotals {
   return {
-    totalValue: priced(holdings).reduce((sum, h) => sum + (valueOf(h) ?? 0), 0),
-    invested: holdings.reduce((sum, h) => sum + cost(h), 0),
-    investedPriced: priced(holdings).reduce((sum, h) => sum + cost(h), 0),
+    totalValue: priced(holdings).reduce((sum, h) => sum + (holdingValue(h) ?? 0), 0),
+    invested: holdings.reduce((sum, h) => sum + holdingCost(h), 0),
+    investedPriced: priced(holdings).reduce((sum, h) => sum + holdingCost(h), 0),
     unpricedCount: holdings.length - priced(holdings).length,
     todayChange: priced(holdings).reduce((sum, h) => sum + h.quantity * (h.dayChange ?? 0), 0),
     todayKnown: priced(holdings).length > 0 && priced(holdings).every((h) => h.dayChange !== null),
@@ -86,13 +81,13 @@ export function portfolioTotals(holdings: readonly HoldingLike[]): PortfolioTota
 /** Sector weights by current value, largest first. Sectors beyond `maxSlices` fold into one "Other" slice. */
 export function sectorWeights(holdings: readonly HoldingLike[], maxSlices = 6): SectorWeight[] {
   const pricedHoldings = priced(holdings);
-  const total = pricedHoldings.reduce((sum, h) => sum + (valueOf(h) ?? 0), 0);
+  const total = pricedHoldings.reduce((sum, h) => sum + (holdingValue(h) ?? 0), 0);
   if (total <= 0) return [];
 
   const bySector = new Map<string, number>();
   for (const h of pricedHoldings) {
     const name = sectorOf(h);
-    bySector.set(name, (bySector.get(name) ?? 0) + (valueOf(h) ?? 0));
+    bySector.set(name, (bySector.get(name) ?? 0) + (holdingValue(h) ?? 0));
   }
   const sorted = [...bySector.entries()]
     .map(([name, value]) => ({ name, value, pct: (value / total) * 100 }))
@@ -120,7 +115,7 @@ export function concentration(holdings: readonly HoldingLike[]): {
   readonly largest: { readonly symbol: string; readonly pct: number } | null;
 } {
   const byValue = priced(holdings)
-    .map((h) => ({ symbol: h.symbol, value: valueOf(h) ?? 0 }))
+    .map((h) => ({ symbol: h.symbol, value: holdingValue(h) ?? 0 }))
     .sort((a, b) => b.value - a.value);
   const total = byValue.reduce((sum, h) => sum + h.value, 0);
   if (total <= 0) return { top3Pct: 0, largest: null };
@@ -132,7 +127,7 @@ export function concentration(holdings: readonly HoldingLike[]): {
 export function filterHoldings<T extends HoldingLike>(holdings: readonly T[], filter: HoldingFilter): T[] {
   if (filter === 'all') return [...holdings];
   return holdings.filter((h) => {
-    const p = pl(h);
+    const p = holdingPl(h);
     return p !== null && (filter === 'profit' ? p > 0 : p < 0);
   });
 }

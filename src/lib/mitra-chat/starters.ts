@@ -9,6 +9,7 @@ import {
   sectorWeights,
   type HoldingLike,
 } from '@/lib/portfolio/portfolioMetrics';
+import { holdingValue } from '@/lib/portfolio/valuation';
 
 const IST = 'Asia/Kolkata';
 const TOP_N = 3;
@@ -70,7 +71,7 @@ export function buildStarterPrompts(holdings: readonly HoldingLike[]): StarterPr
 
   const { top3Pct } = concentration(priced);
   const topNames = [...priced]
-    .sort((a, b) => b.quantity * (b.ltp ?? 0) - a.quantity * (a.ltp ?? 0))
+    .sort((a, b) => (holdingValue(b) ?? 0) - (holdingValue(a) ?? 0))
     .slice(0, TOP_N)
     .map((h) => h.name);
   const concentrationCard: StarterPrompt =
