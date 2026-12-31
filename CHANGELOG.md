@@ -307,6 +307,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The screener and SIP sector filter fills again: Screener stopped showing a sector, so its broad industry is used. (#570)
 - Price, stop-loss, drawdown, big-move and 52-week alert emails now use the designed alert email instead of a plain one.
 - The Financials table now marks a column that only has filed quarterly figures as "(quarter)" and leaves it out of the charts, and the portfolio sector chart no longer shows two "Other" slices. (#972)
+- A request refused for bad input now says which field is wrong in one line, on watchlists, notes, research, AI settings, analysts, Mitra skills and the other routes that returned a block of JSON. (#1038)
 
 ### Security
 
