@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The backup price source now reports the exchange's own time for a price, not the time it was fetched, so an old price is no longer treated as today's by price alerts; if the exchange gives no time, the price is still shown but does not fire them. (#1052)
+- In onboarding, the stock search list now closes on Escape or when you move on, and when search is unavailable it no longer covers the Add button: you can type the NSE symbol yourself. (#1047)
 - A self-hosted app now checks your price alerts by itself, every 10 minutes in market hours while it is running; before, they fired only if you scheduled the check yourself. `LOCAL_AI_SCHEDULE=off` turns it off. (#1046)
 - Price alerts whose message says "today" (price level, percent move, 52-week and trailing stop) no longer fire on a price from an earlier day, as on a market holiday or before a stock's first trade. This applies to the hosted site too. It does not cover times when only the backup price source answers, which does not say when the price traded. (#1046)
 - Without a working AI key, the setup steps and the Analyst Desk no longer suggest your holdings are being watched: they say which are not, what still works, and link to Settings. (#1044)
