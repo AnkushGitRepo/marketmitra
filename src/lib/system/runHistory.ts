@@ -20,8 +20,13 @@ const HISTORY_CHECK_TIMEOUT_MS = 3000;
 export const isPublicRunSource = (source: string): source is PublicRunSource => Object.hasOwn(PUBLIC_RUN_SOURCES, source);
 
 /** Unknown counts as no: a run left out of the history is better than a stray one in the public site's. */
-async function recordsRunHistory(): Promise<boolean> {
-  return withTimeout(mayRecordStatus(statusHistoryWriter(isHosted())), HISTORY_CHECK_TIMEOUT_MS).catch((error: unknown) => {
+async function recordsRunHistory(source: PublicRunSource): Promise<boolean> {
+  const hosted = isHosted();
+  // A self-hosted install runs under `next dev` and still needs the record of its own jobs; the database check keeps
+  // the public site's history untouched.
+  const selfHostedJob = !hosted && process.env.NODE_ENV === 'development' && source !== 'cron:status-check';
+  const writer = selfHostedJob ? 'own' : statusHistoryWriter(hosted);
+  return withTimeout(mayRecordStatus(writer), HISTORY_CHECK_TIMEOUT_MS).catch((error: unknown) => {
     console.error('[runHistory] could not check who records the history', error instanceof Error ? error.message : 'unknown error');
     return false;
   });
@@ -29,5 +34,5 @@ async function recordsRunHistory(): Promise<boolean> {
 
 /** `logEvent` for a job listed in the public history: does nothing where this deployment may not write that history. */
 export async function logPublicRunEvent(input: LogEventInput & { source: PublicRunSource }): Promise<void> {
-  if (await recordsRunHistory()) await logEvent(input);
+  if (await recordsRunHistory(input.source)) await logEvent(input);
 }
