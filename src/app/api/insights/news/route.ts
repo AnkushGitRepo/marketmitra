@@ -41,8 +41,9 @@ async function handlePOST(request: Request) {
     scope: 'news',
     key: 'news',
     userId,
-    // The version marker retires pre-#125 prose briefs.
-    inputHash: hashInput({ v: 2, urls: items.map((i) => i.url) }),
+    // Not hashed by headline: one new story would make the hour-old pulse be paid for again (#704), so only `ttlMs` and
+    // `force` regenerate it. The version marker retires older briefs.
+    inputHash: hashInput({ v: 3 }),
     ttlMs: TTL_MS,
     force,
     generate: async () => {
