@@ -97,20 +97,26 @@ function missingMessage(missing: readonly string[]): string {
 const isBlank = (row: readonly unknown[]): boolean => row.every((c) => String(c ?? '').trim() === '');
 
 function mergeNotes(rows: readonly ExtractedHolding[]): string[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { label: string; n: number }>();
   for (const h of rows) {
     const label = h.rawSymbol ?? h.rawName ?? '';
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+    // Matched as mergeDuplicates does: a name differing only in letter case is the same company.
+    const key = label.toLowerCase();
+    const seen = counts.get(key);
+    counts.set(key, { label: seen?.label ?? label, n: (seen?.n ?? 0) + 1 });
   }
-  return [...counts].filter(([, n]) => n > 1).map(([label, n]) => `${label} appeared ${n} times; combined into one holding at the weighted average price.`);
+  return [...counts.values()]
+    .filter(({ n }) => n > 1)
+    .map(({ label, n }) => `${label} appeared ${n} times; combined into one holding at the weighted average price.`);
 }
 
 /**
  * Maps broker-export rows to holdings. Looks for the header in the first few rows, cleans symbols and rupee
  * strings, skips sold-out and "Total" rows (reporting each), and merges repeated tickers by weighted average
  * cost. Never throws: a file it cannot use comes back with `error` set.
+ * `rowNumbers` gives each row's number in the file, for readers that leave blank rows out.
  */
-export function parseHoldingRows(rows: readonly (readonly unknown[])[]): ParseOutcome {
+export function parseHoldingRows(rows: readonly (readonly unknown[])[], rowNumbers?: readonly number[]): ParseOutcome {
   if (rows.every((r) => isBlank(r ?? []))) return failure('That file is empty.');
   if (rows.length > MAX_SHEET_ROWS) return failure('That file has more than 5,000 rows. Upload a holdings export, not a transaction history.');
 
@@ -136,7 +142,8 @@ export function parseHoldingRows(rows: readonly (readonly unknown[])[]): ParseOu
   rows.slice(headerIndex + 1).forEach((row, offset) => {
     const cells = row ?? [];
     if (isBlank(cells)) return;
-    const rowNumber = headerIndex + offset + 2;
+    const index = headerIndex + offset + 1;
+    const rowNumber = rowNumbers?.[index] ?? index + 1;
     const label = String(cells[columns.symbolCol] ?? '').trim();
     if (!label) return void skippedRows.push({ row: rowNumber, reason: 'No symbol.' });
     if (isSummaryLabel(label)) return void skippedRows.push({ row: rowNumber, reason: 'Summary row ("Total").' });
@@ -162,7 +169,7 @@ export function rowsToHoldings(rows: unknown[][]): ExtractedHolding[] | null {
 export async function parseXlsxBuffer(buffer: Buffer, options?: ReadOptions): Promise<ParseOutcome> {
   const read = await readXlsxRows(buffer, options);
   if (read.status === 'too_complex') return failure('That workbook is too complex to read. Export only your holdings, or save it as CSV, and upload that.');
-  return read.rows ? parseHoldingRows(read.rows) : failure('That workbook has no sheets.');
+  return read.rows ? parseHoldingRows(read.rows, read.rowNumbers) : failure('That workbook has no sheets.');
 }
 
 /** Picks the delimiter that appears most in the first non-empty line, so comma, semicolon and tab exports all work. */
@@ -177,11 +184,15 @@ export function parseCsvText(raw: string): ParseOutcome {
   try {
     const rows = parseCsvSync(text, {
       delimiter: detectDelimiter(text),
-      skip_empty_lines: true,
       relax_column_count: true,
       relax_quotes: true,
     }) as unknown[][];
-    return parseHoldingRows(rows);
+    // Blank lines are dropped here, after numbering, so a skipped row is reported by its line in the file.
+    const filled = rows.map((row, i) => ({ row, number: i + 1 })).filter(({ row }) => !isBlank(row));
+    return parseHoldingRows(
+      filled.map(({ row }) => row),
+      filled.map(({ number }) => number),
+    );
   } catch {
     return failure("That file doesn't look like a CSV. Export your holdings as CSV or XLSX from your broker.");
   }

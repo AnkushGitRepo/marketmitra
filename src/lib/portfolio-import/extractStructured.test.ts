@@ -204,3 +204,26 @@ describe('row cap (#678)', () => {
     expect(parseHoldingRows(rows.slice(0, 5001)).error).toBeNull();
   });
 });
+
+describe('row numbers and combined notes (#1082)', () => {
+  it('numbers a skipped row by its line in the file, blank lines included', () => {
+    const out = parseCsvText('\nSymbol,Quantity,Avg Price\n\nTCS,1,10\n\nINFY,0,5\n');
+    expect(out.skippedRows).toEqual([{ row: 6, reason: 'INFY: quantity is zero, negative or missing.' }]);
+  });
+
+  it('numbers a skipped XLSX row as the sheet does, blank rows included', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Holdings');
+    sheet.getRow(2).values = ['Symbol', 'Quantity', 'Avg Price'];
+    sheet.getRow(4).values = ['TCS', 1, 10];
+    sheet.getRow(7).values = ['INFY', 0, 5];
+    const out = await parseXlsxBuffer(Buffer.from(await workbook.xlsx.writeBuffer()));
+    expect(out.skippedRows.map((s) => s.row)).toEqual([7]);
+  });
+
+  it('notes a company combined from rows that differ only in letter case', () => {
+    const out = parseCsvText('Symbol,Quantity,Avg Price\nTata Motors,1,10\nTata motors,1,20');
+    expect(out.holdings).toHaveLength(1);
+    expect(out.warnings).toEqual(['Tata Motors appeared 2 times; combined into one holding at the weighted average price.']);
+  });
+});

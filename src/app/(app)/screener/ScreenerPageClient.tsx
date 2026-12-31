@@ -114,7 +114,9 @@ export function ScreenerPageClient({
         setPage(index);
         setPageSize(nextSize);
         // Keep the URL shareable and reload-safe without a server round trip.
-        window.history.replaceState(null, '', `${PAGE_PATH}?${query}`);
+        // A screen can finish while the SIP tab is showing; the URL keeps saying which tab that is.
+        const tab = new URLSearchParams(window.location.search).get('tab');
+        window.history.replaceState(null, '', `${PAGE_PATH}?${query}${tab ? `&tab=${encodeURIComponent(tab)}` : ''}`);
         return;
       }
     } catch {
