@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Price history for stocks you hold is now refreshed once a day, so opening your portfolio after a long gap shows recent history without waiting. (#1073)
+- The Screener says how many companies the latest price update covered and how old the oldest fundamentals are, warns when prices have not been refreshed for several days, and dates any price older than the rest. (#684)
 - The Alerts and Portfolio pages now say which of your holdings have no alert for a price fall, and one button adds the two default alerts to them; nothing is added until you press it. (#1075)
 - Server errors and page crashes are now recorded in the operator's System log, scrubbed of addresses, quoted values and identifiers, with repeats counted instead of listed again; the privacy page says what is kept. (#1026)
 - The IPO tracker page now shows a loading skeleton while the IPO list and cached briefs load. (#698)
@@ -93,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - IPO alerts and the IPO watch no longer miss an opening, allotment or listing when a day's check is missed, and the grey-market alert now says the premium is "at or above" your level. (#696)
 - Saving changes to your IPO watch no longer sends again the events you were already told about. (#696)
 - IPOs are no longer marked listed before trading starts on listing day, the timeline no longer shows bidding as next on a listed issue, the "Source" link on an IPO works, and grey-market premium now shows for an upcoming issue that has no price yet. (#696)
+- A share that has not traded for over a week is no longer stamped with a fresh Screener price date, and a price update that misses a large part of the main board is reported as failed instead of passing quietly. (#684)
 - One headline the database refuses no longer stops the rest of a news refresh from being stored; Mitra can find RBI, SEBI and TRAI notices for 180 days instead of 45; and a corpus run now reports an unreachable news service instead of "0 seen". (#703)
 - Refused API requests (an unknown token, a token on a route it cannot read, a cross-site write) now leave a sampled line in the server log, and the refusals made before a route runs include `data: null` like other errors. (#671)
 - The System log now gets a warning when the rate-limit store is too slow to answer and requests pass unlimited, as it already did when the store failed. (#726)
