@@ -187,6 +187,17 @@ def test_compute_debt_to_equity_none_when_equity_is_zero():
     assert _compute_debt_to_equity(items) is None
 
 
+def test_compute_debt_to_equity_is_blank_for_a_bank():
+    # A bank's page labels the line "Borrowing" and leaves deposits out of it, so a ratio would understate its debt
+    # and pass low-debt filters. Left blank by the maintainer's decision (#946): do not add the label.
+    values = {"Borrowing": 500, "Equity Capital": 10, "Reserves": 490}
+    items = [
+        {"label": label, "period_type": PeriodType.ANNUAL, "period_end": date(2026, 3, 31), "value": Decimal(value)}
+        for label, value in values.items()
+    ]
+    assert _compute_debt_to_equity(items) is None
+
+
 @pytest.mark.parametrize(("borrowings", "expected"), [(0, None), (100, Decimal(-2))])
 def test_compute_debt_to_equity_never_reports_zero_debt_on_negative_equity(borrowings, expected):
     # 0 / negative would be stored as 0 and pass every low-debt filter (#897).

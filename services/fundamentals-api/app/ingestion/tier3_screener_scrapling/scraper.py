@@ -301,16 +301,12 @@ def _parse_sector_industry(page) -> tuple[str | None, str | None]:
 
 def _compute_debt_to_equity(balance_sheet_items: list[dict]) -> Decimal | None:
     """Borrowings ÷ (Equity Capital + Reserves) for the most recent annual
-    period. Labels confirmed against the real parser output on the test
-    fixture (tests/fixtures/screener_newgen_consolidated.html, an IT
-    company) — "Equity Capital", not the initially-assumed "Equity Share
-    Capital". **Still only verified against one sector.** Before trusting
-    this at scale, verify against 3-5 real companies spanning different
-    sectors (bank, NBFC, manufacturer, real estate — the sectors most
-    likely to label a balance sheet differently, e.g. banks often don't
-    use "Borrowings" the way a manufacturer does); see ADR 0025's known-risk
-    note. Returns None if any part is missing or equity is zero — never a
-    fabricated ratio."""
+    period. Returns None if any part is missing or equity is zero — never a
+    fabricated ratio.
+
+    A bank's page says "Borrowing", which is deliberately not read, so banks
+    stay blank: the line leaves out deposits (#946). Labels are verified
+    against a saved IT company page only; see ADR 0025's known-risk note."""
     annual = [i for i in balance_sheet_items if i["period_type"] == PeriodType.ANNUAL and i["period_end"]]
     if not annual:
         return None
