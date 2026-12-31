@@ -164,6 +164,7 @@ npm run build       # production build
 npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
 npm test             # Vitest unit tests
+npm run test:coverage  # the same, with a coverage report in coverage/
 npm run format       # Prettier
 ```
 
