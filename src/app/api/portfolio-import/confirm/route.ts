@@ -7,6 +7,7 @@ import { changeHolding, createHolding, scheduleHoldingsResync } from '@/lib/hold
 import { holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
 import { logEvent } from '@/lib/system/eventLog';
 import { mergeBySymbol } from '@/lib/portfolio-import/merge';
+import { MAX_IMPORT_ROWS } from '@/lib/portfolio-import/types';
 
 // ADR 0022, part D: the route that writes a Mitra-proposed or imported portfolio change. It is reached only by an
 // explicit "Add N holdings" click in ImportPreviewCard; there is no AI involvement here at all, and the model is never
@@ -23,7 +24,7 @@ const changeSchema = z.object({
 });
 
 const bodySchema = z.object({
-  changes: z.array(changeSchema).min(1).max(100),
+  changes: z.array(changeSchema).min(1).max(MAX_IMPORT_ROWS),
 });
 
 const fail = (error: string, status: number, data: unknown = null) => NextResponse.json({ success: false, data, error }, { status });

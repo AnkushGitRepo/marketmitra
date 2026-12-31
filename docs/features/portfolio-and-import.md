@@ -267,7 +267,7 @@ sequenceDiagram
   end
   E->>D: holdings
   D->>H: listHoldings for this user
-  D->>FA: up to three search fragments per holding, in parallel
+  D->>FA: ticker first, then up to three name fragments if it is not exact
   FA-->>D: company candidates, scored against the extracted text
   D-->>E: proposed changes with matchStatus, action, before and after
   E-->>W: 200 data array, nothing written
@@ -400,6 +400,7 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Scanned or image-only PDF | Refused with a message; there is no OCR | `extractUnstructured.ts` |
 | Rate limit, extract and confirm | `ai` tier: 15 per 60 seconds signed in, 6 anonymous, when the limiter is configured | `rateLimit.ts` |
 | Extract run time | 60 seconds maximum | `extract/route.ts` (`maxDuration`) |
+| Holdings per import | 100; a file with more is refused at extract, before any lookup (#973) | `types.ts` (`MAX_IMPORT_ROWS`) |
 | Confirm batch size | 1 to 100 changes per request; symbol up to 20 characters | `confirm/route.ts` |
 | Matching thresholds | An exact ticker matches on its own. Otherwise a row is matched only when its best score is 0.9 or more and beats the next contender by more than 0.10 (#771). A score of 0.55 or more is a contender the user picks from; up to 3 are shown. A word-boundary prefix scores 0.75. Company names are compared without a trailing Limited or Ltd | `match.ts` |
 | Match outcome | `matched` (exact ticker, or one clear contender as above), `ambiguous` (two or more contenders, the user picks), `unmatched` (no contender at 0.55), `unavailable` (a lookup could not be answered and no exact ticker was found, #907) | `match.ts` |
@@ -597,14 +598,14 @@ The tax view says it is an estimate and not tax advice.
 | Import: image, PDF or DOCX with no AI key | 400 `no_ai_key`, with a hint to add a key in Settings | `extract/route.ts` |
 | Import: AI provider error | 422 with a normalised message | `extractUnstructured.ts` |
 | Import: scanned PDF | 422 saying there is no extractable text | `extractUnstructured.ts` |
-| Import: more than 100 rows | The confirm request is refused as a whole with 422 | `confirm/route.ts` |
+| Import: more than 100 holdings | The extract request is refused with 422 and asks for smaller files; a confirm request over 100 changes is also refused (#973) | `extract/route.ts`, `confirm/route.ts` |
 | Import: stale preview | Handled (#676): the target is found by symbol on the server, so a symbol added in the meantime is updated, not duplicated. Two tabs racing can still create two rows until the unique index lands (#677) | `confirm/route.ts` |
 | Manual add of a symbol already held | 409 with a message to edit the holding (#771). Two simultaneous adds can still both pass until the unique index lands (#677) | `holdings/route.ts` |
 | Import: `update` | Replaces the stored quantity and average price with the file's figures. It does not add the file's quantity to the existing one | `updateHolding` |
 | Import: a row the user picked by hand for a stock already held | The preview loads the holdings and shows **Update** with the current figures. Until they load it shows no tag and the add is not allowed, so nothing is replaced unseen (#771) | `resolve.ts` (`resolveChange`), `ImportPreviewCard.tsx` |
 | Import: a long PDF or DOCX | Silently cut at 20,000 characters, so later holdings are lost | `extractUnstructured.ts` |
 | Import: fundamentals-api search fails | The row is `unavailable`, not `unmatched`, unless an exact ticker was found by a lookup that did answer. The card says the stock could not be checked; the user searches for it or imports again. The extract request does not fail for this reason (#907) | `match.ts`, `ImportPreviewCard.tsx` |
-| Import: many rows | Three rows are looked up at a time, each with up to four searches. No new row is looked up after 30 s; the rest show as `unavailable` (#916) | `diff.ts`, `match.ts` |
+| Import: many rows | Three rows are looked up at a time. A row asks for its ticker first and stops if that is an exact match, otherwise it asks up to three more searches (#973). No new row is looked up after 30 s; the rest show as `unavailable` (#916) | `diff.ts`, `match.ts` |
 | What-if: unpriced holding | Not in the what-if. Trimming it reports "you do not hold this" | `simulateWhatIf` |
 | What-if: trim of a symbol added earlier in the same run | Uses 0 shares and reports it | `simulateWhatIf` |
 | Rate limiter store fails | Requests pass unlimited; one warning is logged per process | `rateLimit.ts` |

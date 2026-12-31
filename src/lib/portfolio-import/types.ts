@@ -7,6 +7,9 @@
 
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 
+/** The most holdings one import may carry, from the file through to the confirm request. */
+export const MAX_IMPORT_ROWS = 100;
+
 export interface ExtractedHolding {
   /** Company name as it appeared in the source file, if any. */
   rawName: string | null;

@@ -10,7 +10,7 @@ import { matchHolding, type MatchResult } from './match';
 import { mergeBySymbol } from './merge';
 import type { ExtractedHolding, ProposedChange } from './types';
 
-/** A row asks the data service up to four searches at once, so this keeps about a dozen open. */
+/** A row asks the data service one search, then up to three more at once, so this keeps about a dozen open at most. */
 const ROWS_AT_ONCE = 3;
 /** No new lookups this long after the request began: one already running can take 15 s more, inside the 60 s limit. */
 const LOOKUP_BUDGET_MS = 35_000;

@@ -103,7 +103,12 @@ export async function matchHolding(extracted: ExtractedHolding): Promise<MatchRe
     return { matchStatus: 'unmatched', matchedSymbol: null, matchedName: null, candidates: [] };
   }
 
-  const results = await Promise.all(fragments.map(lookUp));
+  const ticker = extracted.rawSymbol?.trim().toUpperCase();
+  const isExact = (r: SearchResultOut) => r.type === 'company' && r.symbol.toUpperCase() === ticker;
+  // The data service limits requests per caller, and an exact ticker settles the row, so it is asked for first (#973).
+  const [first, ...rest] = fragments;
+  const firstResult = await lookUp(first);
+  const results = firstResult?.some(isExact) ? [firstResult] : [firstResult, ...(await Promise.all(rest.map(lookUp)))];
   const incomplete = results.includes(null);
   const bySymbol = new Map<string, SearchResultOut>();
   for (const page of results) {
@@ -112,7 +117,6 @@ export async function matchHolding(extracted: ExtractedHolding): Promise<MatchRe
     }
   }
   const candidates = [...bySymbol.values()];
-  const ticker = extracted.rawSymbol?.trim().toUpperCase();
   const exact = candidates.find((c) => c.symbol.toUpperCase() === ticker);
   // An exact ticker is certain. Anything else is a comparison, which a missing answer could change.
   if (incomplete && !exact) {
