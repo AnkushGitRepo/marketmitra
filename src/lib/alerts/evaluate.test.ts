@@ -657,3 +657,31 @@ describe('cycle scaling and memoization (#659)', () => {
     expect((summary.notified ?? 0) + (summary.deferred ?? 0)).toBe(10);
   });
 });
+
+describe('a quote that did not trade today (#1046)', () => {
+  // A market holiday or 09:15 before the first trade: the quote still carries the last session's price and move.
+  const HOLIDAY = new Date('2026-09-08T06:00:00.000Z');
+  const lastSession = { ...quote('RELIANCE', 1500), change_pct: '-6', week52_high: '1500', as_of: '2026-09-07T10:00:00.000Z' };
+  const saysToday: Array<Partial<Alert>> = [
+    { type: 'price_threshold', params: { direction: 'above', threshold: 1000 } },
+    { type: 'percent_move', params: { direction: 'down', pct: 5 } },
+    { type: 'week52_breach', params: { edge: 'high' } },
+    { type: 'trailing_stop', params: { trailPct: 10 }, peakPrice: 2000 },
+  ];
+
+  it.each(saysToday)('does not fire $type, whose message says "today"', async (over) => {
+    listActiveAlerts.mockResolvedValue([alert(over)]);
+    getQuotes.mockResolvedValue([lastSession]);
+
+    expect(await evaluateAlerts(HOLIDAY)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
+  it('judges the day by the IST calendar, not UTC', async () => {
+    listActiveAlerts.mockResolvedValue([alert(saysToday[1])]);
+    // 00:30 IST on the 8th is still the 7th in UTC; the trade and the check are the same IST day.
+    getQuotes.mockResolvedValue([{ ...lastSession, as_of: '2026-09-07T19:00:00.000Z' }]);
+
+    expect(await evaluateAlerts(HOLIDAY)).toMatchObject({ notified: 1 });
+  });
+});

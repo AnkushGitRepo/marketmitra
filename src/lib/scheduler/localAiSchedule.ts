@@ -1,24 +1,30 @@
 import { isAdvisorEnabled } from '@/lib/advisor/flag';
 import { runAdvisorReviewJob } from '@/lib/advisor/journal/reviewJob';
+import { evaluateAlerts } from '@/lib/alerts/evaluate';
+import { isNseSession } from '@/lib/alerts/marketHours';
 import { runAnalystDispatch } from '@/lib/analysts/dispatchJob';
 import { runStockAnalystSweep } from '@/lib/analysts/sweep';
+import { scheduledJobsStopped } from '@/lib/costs/gate';
 import { isHosted } from '@/lib/deployment-mode';
 import {
   TICK_EVERY_MS,
   catchUpLocalAnalysts,
   decideAdvisorReview,
+  decideAlertCheck,
   decideScheduleTick,
   localScheduleEnabled,
   shouldRearmSchedule,
   withRun,
   withoutRun,
+  type AlertClock,
   type ScheduleClock,
 } from '@/lib/scheduler/localSchedule';
 import { logEvent } from '@/lib/system/eventLog';
 
 const SOURCE = 'scheduler:local-ai';
+const ALERTS_SOURCE = 'scheduler:local-alerts';
 
-interface ScheduleState extends ScheduleClock {
+interface ScheduleState extends ScheduleClock, AlertClock {
   timer: ReturnType<typeof setInterval> | null;
   lastTickAt: number | null;
   lastAdvisorReviewAt: number | null;
@@ -36,17 +42,19 @@ function state(): ScheduleState {
       lastDispatchAt: null,
       lastAdvisorReviewAt: null,
       runStarts: [],
+      lastAlertCheckAt: null,
+      alertRunStarts: [],
       catchUpStarted: false,
     };
   }
   return globalState.__mmLocalAiSchedule;
 }
 
-function logFailure(err: unknown): void {
+function logFailure(err: unknown, source: string = SOURCE, job: string = 'Local AI schedule'): void {
   void logEvent({
     level: 'error',
-    source: SOURCE,
-    message: `Local AI schedule failed: ${err instanceof Error ? err.name : 'Error'}`,
+    source,
+    message: `${job} failed: ${err instanceof Error ? err.name : 'Error'}`,
   });
 }
 
@@ -87,6 +95,24 @@ async function runDue(now: number): Promise<void> {
   }
 }
 
+/**
+ * The alert cycle the hosted cron runs, inside the process (#1046). `evaluateAlerts` serves only the user `local` when not
+ * hosted, unsent messages included, so a shared database is safe. No public run history: that is the hosted site's record.
+ */
+async function checkAlertsIfDue(now: number): Promise<void> {
+  const s = state();
+  if (!decideAlertCheck(s, now, isNseSession(new Date(now)))) return;
+  s.lastAlertCheckAt = now;
+  s.alertRunStarts = withRun(s.alertRunStarts, now);
+  try {
+    if (!(await scheduledJobsStopped())) await evaluateAlerts(new Date(now));
+  } catch (err: unknown) {
+    logFailure(err, ALERTS_SOURCE, 'Local price alert check');
+  } finally {
+    s.alertRunStarts = withoutRun(s.alertRunStarts, now);
+  }
+}
+
 /** The schedule must not keep the process alive on its own. */
 function unrefTimer(timer: ReturnType<typeof setInterval>): void {
   if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref();
@@ -100,13 +126,15 @@ function arm(now: number): void {
     const tickNow = Date.now();
     state().lastTickAt = tickNow;
     void runDue(tickNow);
+    void checkAlertsIfDue(tickNow);
   }, TICK_EVERY_MS);
   unrefTimer(s.timer);
 }
 
 /**
  * Catch up analyst dossiers, the evening check and the morning brief for the user `local`, then keep
- * the hosted cadence on the wall clock while this process stays up (ADR 0062). A lost timer is armed
+ * the hosted cadence on the wall clock while this process stays up (ADR 0062). Price alerts are checked
+ * on the same timer, in market hours. A lost timer is armed
  * again the next time this is called. Does nothing on the hosted site, during `next build`, on the
  * edge runtime, or when `LOCAL_AI_SCHEDULE=off`. Safe to call more than once.
  */
@@ -125,6 +153,7 @@ export function startLocalAiSchedule(now: number = Date.now()): void {
   if (shouldRearmSchedule({ hasTimer: s.timer !== null, lastTickAt: s.lastTickAt }, now)) arm(now);
   if (s.catchUpStarted) return;
   s.catchUpStarted = true;
+  void checkAlertsIfDue(now);
   s.runStarts = withRun(s.runStarts, now);
   s.lastSweepAt = now;
   s.lastDispatchAt = now;

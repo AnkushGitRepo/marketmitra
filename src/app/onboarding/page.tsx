@@ -5,6 +5,7 @@ import { lookupAiKey } from '@/lib/ai/keyLookup';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { isHosted } from '@/lib/deployment-mode';
+import { alertChecks } from '@/lib/analysts/keyNote';
 import { listHoldings } from '@/lib/holdings';
 import { getPreferences } from '@/lib/preferences/store';
 
@@ -32,6 +33,7 @@ export default async function OnboardingPage() {
       analystsActive={prefs.agents.auto}
       hasAiKey={hasAiKey}
       hosted={isHosted()}
+      alerts={alertChecks(isHosted(), process.env.LOCAL_AI_SCHEDULE)}
     />
   );
 }

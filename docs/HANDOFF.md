@@ -30,7 +30,8 @@ on the host); whether `ADMIN_USER_IDS` and `ADVISOR_MODE` are set on Vercel (#24
   **Assume they point at production data** (see AGENTS.md, Safety rules).
 - **Reading a secret:** send stderr to `/dev/null` and never print the value or anything that may hold it (a password leaked this way once).
   `upload-cloud-run-secrets.sh` makes new ingest tokens for values Vercel returns empty (read its header first).
-- Self-host `npm run dev` starts the analyst and advisor jobs for `local` against the configured database; `LOCAL_AI_SCHEDULE=off` stops them.
+- Self-host `npm run dev` starts the analyst, advisor and price alert jobs for `local` against the configured database (alerts send for
+  `local` from whatever database that is); `LOCAL_AI_SCHEDULE=off` stops them.
 - A new job that selects users across a collection filters with `pausedUsersExcluded()`.
 - MongoDB holds user data (Advisor collections are prefixed `advisor_`); Neon Postgres holds fundamentals, IPOs and screener metrics.
 - Scheduled jobs are the workflows in `.github/workflows/` (each can be run by hand with `gh workflow run <file>`). Cloud Scheduler calls

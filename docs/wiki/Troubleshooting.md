@@ -68,7 +68,7 @@ Free sources can lag or block. Check `/status`. The screener's prices refresh on
 It comes from a scraped third-party site and shows "unavailable" when that source doesn't respond. It is never estimated.
 
 **Alerts aren't firing.**
-In-app alerts need the evaluation job to run (`evaluate-alerts`). Webhook delivery needs `ALERT_WEBHOOK_URL` (or your channel set up in Settings); email needs `RESEND_API_KEY`. The default Resend sender only reaches the Resend account owner.
+In-app alerts need the evaluation job to run (`evaluate-alerts`). A self-hosted app runs it itself in NSE market hours while it is running, unless `LOCAL_AI_SCHEDULE=off`. Webhook delivery needs `ALERT_WEBHOOK_URL` (or your channel set up in Settings); email needs `RESEND_API_KEY`. The default Resend sender only reaches the Resend account owner.
 
 ## Getting help
 

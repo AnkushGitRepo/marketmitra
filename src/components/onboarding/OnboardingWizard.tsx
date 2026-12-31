@@ -7,6 +7,7 @@ import type { UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import { existingSetupSummary, riskChangeNotice } from '@/lib/onboarding/existing';
 import { DEFAULT_RISK_PROFILE, RISK_PROFILES, type RiskProfileId } from '@/lib/onboarding/profiles';
 import type { AiProvider } from '@/lib/userSettings';
+import type { AlertChecks } from '@/lib/analysts/keyNote';
 import { AiStep } from './AiStep';
 import { CompletionScreen } from './CompletionScreen';
 import type { HoldingRow } from './HoldingsList';
@@ -24,6 +25,8 @@ export interface OnboardingWizardProps {
   /** The server's answer to "is there a key the analysts can use?"; null when it could not be checked. Refreshed after a key changes. */
   readonly hasAiKey: boolean | null;
   readonly hosted: boolean;
+  /** Who checks price alerts here, for what is said without a key. */
+  readonly alerts: AlertChecks;
 }
 
 interface Summary {
@@ -53,6 +56,7 @@ export function OnboardingWizard({
   analystsActive,
   hasAiKey,
   hosted,
+  alerts,
 }: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -121,7 +125,7 @@ export function OnboardingWizard({
   const existingSummary = existingSetupSummary(initialHoldings.length, initialRiskProfile);
 
   if (summary) {
-    return <CompletionScreen summary={summary} risk={savedRisk} provider={provider} symbols={holdings.map((h) => h.symbol)} onNavigate={leave} hosted={hosted} />;
+    return <CompletionScreen summary={summary} risk={savedRisk} provider={provider} symbols={holdings.map((h) => h.symbol)} onNavigate={leave} alerts={alerts} />;
   }
 
   return (
@@ -140,7 +144,7 @@ export function OnboardingWizard({
         )}
         {step === 0 && <RiskStep value={risk} onChange={(id) => { setRisk(id); setConfirmingRisk(false); }} current={savedRisk} />}
         {step === 1 && <HoldingsStep holdings={holdings} onChanged={refreshHoldings} analystsActive={analystsActive} hasAiKey={hasAiKey} activeIds={activeIds} />}
-        {step === 2 && <AiStep initialKeys={keys} encConfigured={encConfigured} onKeysChange={changeKeys} hasAiKey={hasAiKey} hosted={hosted} />}
+        {step === 2 && <AiStep initialKeys={keys} encConfigured={encConfigured} onKeysChange={changeKeys} hasAiKey={hasAiKey} hosted={hosted} alerts={alerts} />}
 
         {confirmingRisk && savedRisk && (
           <p className={styles.notice} role="alertdialog" aria-label="Confirm risk profile change">

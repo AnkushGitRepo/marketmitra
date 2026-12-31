@@ -7,6 +7,7 @@ import { ModelPicker } from '@/components/settings/ModelPicker';
 import { formatKeyStatus, type UserAiKeyView } from '@/lib/ai/keyVaultLogic';
 import { AI_PROVIDER_IDS, PROVIDERS, type AiProvider } from '@/lib/ai/providerCatalog';
 import { isValidModelId, PROVIDER_LABELS } from '@/lib/ai/providers';
+import type { AlertChecks } from '@/lib/analysts/keyNote';
 import { KeyRoundIcon, LockIcon, TrashIcon } from './icons';
 import styles from './Onboarding.module.css';
 
@@ -26,12 +27,13 @@ interface AiStepProps {
   readonly encConfigured: boolean;
   readonly onKeysChange: (keys: readonly UserAiKeyView[]) => void;
   readonly hosted: boolean;
+  readonly alerts: AlertChecks;
   /** The server's answer: with no key of their own, true means the server has one. */
   readonly hasAiKey: boolean | null;
 }
 
 /** Step 3. Adds named BYOK credentials to the user's multi-key vault (with Auto routing and Logo.dev provider badges). */
-export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted, hasAiKey }: AiStepProps) {
+export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted, alerts, hasAiKey }: AiStepProps) {
   const [keys, setKeys] = useState<readonly UserAiKeyView[]>(initialKeys);
   const [adding, setAdding] = useState(initialKeys.length === 0);
   const [provider, setProvider] = useState<AiProvider>(initialKeys[0]?.provider ?? 'gemini');
@@ -167,7 +169,7 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted, hasAi
         {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''}{' '}
         {hasAiKey && keys.length === 0
           ? 'This server already has an AI key, so your own is optional.'
-          : `Without a key, the holdings you add are not watched by an analyst. Your portfolio, risk cards, ${hosted ? 'price alerts, ' : ''}screener and stock pages still work, and you can add a key later in Settings.`}
+          : `Without a key, the holdings you add are not watched by an analyst. Your portfolio, risk cards, ${alerts === 'off' ? '' : 'price alerts, '}screener and stock pages still work${alerts === 'while-running' ? ' (price alerts are checked while the app is running)' : ''}, and you can add a key later in Settings.`}
       </p>
 
       {!encConfigured && (

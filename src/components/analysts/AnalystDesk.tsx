@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { DESK_FILTERS, deskTone, filterAnalysts, filterCounts, sortRoster, summarizeDesk, tomorrowCount, type DeskData, type DeskFilter } from '@/lib/analysts/desk';
 import { ActivityList } from './ActivityList';
 import { buildActivity } from '@/lib/analysts/activity';
-import { deskKeyNotice } from '@/lib/analysts/keyNote';
+import { deskKeyNotice, type AlertChecks } from '@/lib/analysts/keyNote';
 import { AnalystCard } from './AnalystCard';
 import { AnalystDrawer, type DrawerPanel } from './AnalystDrawer';
 import { MorningBrief } from './MorningBrief';
@@ -27,7 +27,7 @@ async function errorOf(res: Response, fallback: string): Promise<string> {
 }
 
 /** The analyst roster: one analyst per holding, kept up to date in the background with the user's own AI key. */
-export function AnalystDesk({ initial, hosted }: { readonly initial: DeskData; readonly hosted: boolean }) {
+export function AnalystDesk({ initial, hosted, alerts }: { readonly initial: DeskData; readonly hosted: boolean; readonly alerts: AlertChecks }) {
   // A self-host has no scheduler to wait for, so the page refreshes while dossiers are due.
   const refreshWhileDue = !hosted;
   const router = useRouter();
@@ -115,7 +115,7 @@ export function AnalystDesk({ initial, hosted }: { readonly initial: DeskData; r
 
   const remove = (s: string) => act(`rm-${s}`, () => fetch(`/api/analysts/${s}`, { method: 'DELETE' }), 'Could not remove the analyst.');
 
-  const keyNotice = deskKeyNotice(initial.analysts, initial.hasAiKey, hosted);
+  const keyNotice = deskKeyNotice(initial.analysts, initial.hasAiKey, alerts);
   const canBrief = initial.hasAiKey !== false || initial.analysts.some((a) => a.hasDossier);
   const summary = summarizeDesk(initial.analysts, now);
   const counts = filterCounts(initial.analysts, now);

@@ -27,7 +27,7 @@ Non-goals (as implemented today):
 - No holiday calendar. `isNseSession` gates only on weekday and time (`src/lib/alerts/marketHours.ts`).
 - No native WhatsApp or SMS integration. WhatsApp is a generic JSON webhook to a user-supplied relay.
 - No push notifications and no per-alert channel override. Channels are per user; the only per-alert choice is the alert itself.
-- No guaranteed latency. Delivery timing depends on the evaluation schedule (section 4).
+- No guaranteed latency. Delivery timing depends on the evaluation schedule (sections 4 and 9).
 
 ## 3. User flows
 
@@ -229,6 +229,7 @@ Notes on the lifecycle. A `null` evaluation (missing data) changes nothing excep
 Other rules that apply to every type:
 
 - Each cycle evaluates each active alert once. Failures are counted per alert (section 12).
+- `price_threshold`, `percent_move`, `week52_breach` and `trailing_stop` are judged only on a quote whose `as_of` is today in IST, because their message says "today"; otherwise they count as skipped for no data (#1046). The backup quote source (`services/fundamentals-api` `/quote`) sets `as_of` to the fetch time, so this cannot catch an old price from it.
 - A notification is sent on the first evaluation where the condition is true while the alert is armed. This includes a condition that was already true when the alert was created, so a price target already passed fires on the next cycle. A rearm alert does not notify again until it disarms and re-arms (see the lifecycle diagram). A one-shot alert's transition sets `status` to `triggered`.
 - Alert copy states the user's own threshold and the observed number. It does not recommend an action.
 
@@ -350,12 +351,14 @@ Schedules (for operators):
 - Cloud Scheduler job `marketmitra-evaluate-alerts`, `*/10 3-10 * * 1-5` in `Etc/UTC`, 90 second deadline (`scripts/setup-cloud-scheduler.sh`). This is 08:30 to 16:20 IST, and the route's own session gate narrows it to 09:15 to 15:35 IST.
 - Vercel cron `/api/cron/evaluate-alerts`, `5 4 * * *` (`vercel.json`), 09:35 IST. This is the daily floor. The route still applies the session gate.
 - GitHub Actions `evaluate-alerts` (`.github/workflows/evaluate-alerts.yml`) runs only on `workflow_dispatch`, with an optional `force` input.
+- Self-host: the running app checks by itself (#1046, `src/lib/scheduler/localAiSchedule.ts`). Every 10 minutes inside the NSE session (`isNseSession`), and once at start when the session is open, it calls `evaluateAlerts`, which for a non-hosted install serves only the user `local`, unsent messages included, so a shared database is safe. It skips while the scheduled-jobs kill switch is on, writes no public run history, logs a failure as `scheduler:local-alerts`, and has its own run slots so a slow analyst run does not hold it back. `LOCAL_AI_SCHEDULE=off` turns it off together with the other local jobs. It never runs on the hosted site. Nothing is checked while the app or the machine is off, and a price that moved and came back in that time raises no alert. A self-hoster's own scheduler on the route still works; each alert change is claimed once, so two callers do not send twice.
 
 ## 10. Hosted vs self-host behaviour
 
 | Concern | Hosted (`NEXT_PUBLIC_DEPLOYMENT_MODE=hosted`) | Self-host |
 | --- | --- | --- |
 | Users served by the evaluator | Every user except `local` (`servesUser`) | Only `local` |
+| What starts a check | Cloud Scheduler and the daily Vercel cron | The running app's own timer (section 9) |
 | Alert email address | Clerk primary email, looked up per send | `ALERT_EMAIL_TO` |
 | Outbound webhook URLs | `https` only, no private or loopback hosts | `http` and private hosts allowed (for local automation tools) |
 | Slack host | Pinned to `hooks.slack.com` | Not pinned: the saved URL can point at any host that passes the self-host rules |

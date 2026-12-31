@@ -67,6 +67,8 @@ export const SWEEP_EVERY_MS = 20 * 60 * 1000;
 export const DISPATCH_EVERY_MS = 60 * 60 * 1000;
 /** The Advisor thesis review is idempotent (a criterion notifies once), so a few runs a day are enough. */
 export const ADVISOR_REVIEW_EVERY_MS = 6 * 60 * 60 * 1000;
+/** Price alerts, in market hours only: the same ten minutes as the hosted site. */
+export const ALERTS_EVERY_MS = 10 * 60 * 1000;
 /** How often the process checks the wall clock. The jobs themselves stay on the cadence above. */
 export const TICK_EVERY_MS = 60 * 1000;
 /** A run younger than this is never overlapped. Past it, a stalled run does not stop the next one. */
@@ -141,6 +143,19 @@ export function decideScheduleTick(clock: ScheduleClock, now: number): TickDecis
     runSweep: isJobDue(clock.lastSweepAt, now, SWEEP_EVERY_MS),
     runDispatch: isJobDue(clock.lastDispatchAt, now, DISPATCH_EVERY_MS),
   };
+}
+
+/** Price alert checks have their own run slots, so a slow analyst run cannot hold them back. */
+export interface AlertClock {
+  lastAlertCheckAt: number | null;
+  alertRunStarts: readonly number[];
+}
+
+/** Whether to check price alerts now: only in market hours, in a free slot, and once it is due. */
+export function decideAlertCheck(clock: AlertClock, now: number, inSession: boolean): boolean {
+  if (!inSession) return false;
+  if (!canStartRun(clock.alertRunStarts, now)) return false;
+  return isJobDue(clock.lastAlertCheckAt, now, ALERTS_EVERY_MS);
 }
 
 /** Whether this tick should run the Advisor thesis review: only with the Advisor on, in a free run slot, and once it is due. */

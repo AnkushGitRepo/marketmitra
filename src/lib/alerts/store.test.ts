@@ -10,7 +10,7 @@ vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ fin
 vi.mock('@/lib/account/lifecycleStore', () => ({ pausedUsersExcluded }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted }));
 
-const { activeAlertsFilter, listActiveAlerts } = await import('./store');
+const { activeAlertsFilter, listActiveAlerts, listPendingDeliveries } = await import('./store');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -58,5 +58,18 @@ describe('listActiveAlerts (#659)', () => {
 
     expect(await listActiveAlerts()).toEqual([]);
     expect(find).not.toHaveBeenCalled();
+  });
+});
+
+describe('listPendingDeliveries on a shared database (#1046)', () => {
+  it('returns only the local user’s unsent messages on a self-host', async () => {
+    isHosted.mockReturnValue(false);
+    const delivery = { id: 'd1', payload: {}, claimedAt: new Date(0), attempts: 1 };
+    const docs = ['user_hosted', 'local'].map((userId) => ({ _id: `id-${userId}`, userId, pendingDelivery: [delivery] }));
+    toArray.mockResolvedValueOnce(docs as never);
+
+    const due = await listPendingDeliveries(new Date(1000));
+
+    expect(due.map((d) => d.userId)).toEqual(['local']);
   });
 });
