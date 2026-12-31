@@ -1,19 +1,30 @@
 import { z } from 'zod';
+import { lenientList } from '@/lib/ai/jsonRecovery';
 import { type DataTableBlock, type ResearchBlock } from '../blocks';
 
 export const RISK_CATEGORIES = ['Operational', 'Financial', 'Regulatory and legal', 'Competitive'] as const;
 const LEVELS = ['Low', 'Medium', 'High'] as const;
 type Level = (typeof LEVELS)[number];
 
+/** The listed value the model meant: any letter case, or the start of it ("Regulatory"). Anything else is left to fail. */
+const listed = <const T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess((v) => {
+    const typed = typeof v === 'string' ? v.trim().toLowerCase() : '';
+    return (typed.length >= 3 && values.find((value) => value.toLowerCase().startsWith(typed))) || v;
+  }, z.enum(values));
+
+const cut = (min: number, max: number) => z.string().trim().min(min).transform((s) => s.slice(0, max));
+
 const riskItem = z.object({
-  category: z.enum(RISK_CATEGORIES),
-  risk: z.string().trim().min(5).max(400),
-  probability: z.enum(LEVELS),
-  severity: z.enum(LEVELS),
-  watch: z.string().trim().min(3).max(300),
+  category: listed(RISK_CATEGORIES),
+  risk: cut(5, 400),
+  probability: listed(LEVELS),
+  severity: listed(LEVELS),
+  watch: cut(3, 300),
 });
 
-export const riskRegisterSchema = z.object({ risks: z.array(riskItem).min(1).max(12) });
+const MAX_RISKS = 12;
+export const riskRegisterSchema = z.object({ risks: lenientList(riskItem, MAX_RISKS).pipe(z.array(z.custom<z.output<typeof riskItem>>()).min(1)) });
 export type RiskItem = z.infer<typeof riskItem>;
 
 const WEIGHT: Record<Level, number> = { Low: 1, Medium: 2, High: 3 };

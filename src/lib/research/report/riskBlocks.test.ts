@@ -26,6 +26,18 @@ describe('risk register', () => {
     expect(riskRegisterSchema.safeParse({ risks: [{ ...risk({}), category: 'Weather' }] }).success).toBe(false);
     expect(riskRegisterSchema.safeParse({ risks: [{ ...risk({}), severity: 'Extreme' }] }).success).toBe(false);
   });
+  it('keeps the good rows when one row does not fit (#745)', () => {
+    const out = riskRegisterSchema.parse({ risks: [risk({ risk: 'Kept row here' }), { ...risk({}), category: 'Weather' }, null, { ...risk({}), watch: undefined }] });
+    expect(out.risks.map((r) => r.risk)).toEqual(['Kept row here']);
+  });
+  it('reads a shortened category and any letter case, and cuts long text (#745)', () => {
+    const [row] = riskRegisterSchema.parse({ risks: [{ ...risk({}), category: 'Regulatory', probability: 'high', severity: 'LOW', risk: 'x'.repeat(900) }] }).risks;
+    expect(row).toMatchObject({ category: 'Regulatory and legal', probability: 'High', severity: 'Low' });
+    expect(row.risk).toHaveLength(400);
+  });
+  it('keeps the first twelve rows of a longer register (#745)', () => {
+    expect(riskRegisterSchema.parse({ risks: Array.from({ length: 13 }, () => risk({})) }).risks).toHaveLength(12);
+  });
 });
 
 const year = (label: string, over: Partial<YearFigures> = {}): YearFigures => ({

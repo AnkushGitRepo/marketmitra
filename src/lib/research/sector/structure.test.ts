@@ -11,6 +11,13 @@ describe('parseStructure', () => {
     expect(got?.catalysts).toEqual(['5G rollout']);
     expect(got?.value_chain).toEqual([]);
   });
+  it('cuts long text and long lists and skips a bad row, keeping the rest (#745)', () => {
+    const got = parseStructure(JSON.stringify({ catalysts: [...Array.from({ length: 9 }, (_, i) => `c${i}`)], red_flags: ['y'.repeat(500), 7, null], value_chain: ['bad', { layer: 'Towers', margin: null }], global_comparison: 'none' }));
+    expect(got?.catalysts).toHaveLength(8);
+    expect(got?.red_flags).toEqual(['y'.repeat(300), '7']);
+    expect(got?.value_chain).toEqual([{ layer: 'Towers', role: '', margin: '', moat: '', leaders: '' }]);
+    expect(got?.global_comparison).toEqual([]);
+  });
   it('is null for a reply that is not JSON', () => {
     expect(parseStructure('Sorry, I cannot.')).toBeNull();
   });

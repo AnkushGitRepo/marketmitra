@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { RESEARCH_COMPARE_STRUCTURE_SYSTEM } from '@/lib/ai/prompts';
-import { recoverObject } from '@/lib/ai/jsonRecovery';
+import { lenientList, lenientText, recoverObject } from '@/lib/ai/jsonRecovery';
 import { untrusted } from '@/lib/ai/untrusted';
 import type { ResearchBlock, TableCell } from '../blocks';
 import { chapterMeta, type CompareChapterId } from '../report/chapters';
@@ -12,13 +12,13 @@ import { stripMath } from '../report/plainText';
 import type { CompareCompany } from './analysis';
 import type { CompareTask } from './tasks';
 
-const text = z.string().trim().max(400).default('');
-const short = z.string().trim().max(120).default('');
+const text = lenientText(400);
+const short = lenientText(120);
 
 export const structureSchema = z.object({
-  sector_kpis: z.array(z.object({ measure: short, unit: short, values: z.array(z.object({ symbol: short, value: short })).max(4).default([]), leader: short })).max(6).default([]),
-  profiles: z.array(z.object({ symbol: short, business: text, mix: text, moat: text, edge: short, lags: short })).max(4).default([]),
-  issues: z.array(z.object({ symbol: short, severity: z.string().trim().default('NORMAL'), issue: text })).max(16).default([]),
+  sector_kpis: lenientList(z.object({ measure: short, unit: short, values: lenientList(z.object({ symbol: short, value: short }), 4), leader: short }), 6),
+  profiles: lenientList(z.object({ symbol: short, business: text, mix: text, moat: text, edge: short, lags: short }), 4),
+  issues: lenientList(z.object({ symbol: short, severity: z.string().trim().catch('NORMAL'), issue: text }), 16),
 });
 export type Structure = z.infer<typeof structureSchema>;
 

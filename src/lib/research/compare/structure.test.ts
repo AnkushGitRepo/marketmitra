@@ -20,6 +20,17 @@ const reply = JSON.stringify({
   ],
 });
 
+describe('parseStructure with a reply that does not quite fit (#745)', () => {
+  it('cuts long text and long lists and skips a bad row, keeping the rest', () => {
+    const got = parseStructure(JSON.stringify({ profiles: [{ symbol: 'JPL', business: 'x'.repeat(900) }, 'bad'], issues: Array.from({ length: 20 }, () => ({ symbol: 'JPL', issue: 'Debt' })), sector_kpis: [{ measure: 'ARPU', values: [{ symbol: 'JPL', value: 215 }, null] }] }));
+    expect(got?.profiles).toHaveLength(1);
+    expect(got?.profiles[0].business).toHaveLength(400);
+    expect(got?.issues).toHaveLength(16);
+    expect(got?.issues[0].severity).toBe('NORMAL');
+    expect(got?.sector_kpis[0].values).toEqual([{ symbol: 'JPL', value: '215' }]);
+  });
+});
+
 describe('structure', () => {
   const blocks = structureBlocks(parseStructure(reply)!, trio());
 

@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { RESEARCH_SECTOR_STRUCTURE_SYSTEM } from '@/lib/ai/prompts';
-import { recoverObject } from '@/lib/ai/jsonRecovery';
+import { lenientList, lenientText, recoverObject } from '@/lib/ai/jsonRecovery';
 import type { ResearchBlock } from '../blocks';
 import { chapterMeta, type SectorChapterId } from '../report/chapters';
 import { stripMath } from '../report/plainText';
@@ -12,15 +12,15 @@ import type { SectorInputs } from './inputs';
 import type { SectorTask } from './tasks';
 import { untrusted } from '@/lib/ai/untrusted';
 
-const text = z.string().trim().max(300).default('');
-const points = z.array(text).max(8).default([]);
+const text = lenientText(300);
+const points = lenientList(z.union([z.string(), z.number()]).pipe(text), 8);
 
 export const structureSchema = z.object({
-  value_chain: z.array(z.object({ layer: text, role: text, margin: text, moat: text, leaders: text })).max(6).default([]),
+  value_chain: lenientList(z.object({ layer: text, role: text, margin: text, moat: text, leaders: text }), 6),
   catalysts: points,
   policy_watch: points,
   red_flags: points,
-  global_comparison: z.array(z.object({ company: text, scale: text, unit_economics: text, valuation: text, rd: text })).max(8).default([]),
+  global_comparison: lenientList(z.object({ company: text, scale: text, unit_economics: text, valuation: text, rd: text }), 8),
 });
 export type Structure = z.infer<typeof structureSchema>;
 

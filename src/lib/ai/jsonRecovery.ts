@@ -2,7 +2,7 @@
 // with valid JSON inside a ```json fence, or with a sentence around it. The reply is still correct, so it is parsed and checked against
 // the same schema instead of being thrown away. Pure: no model or network.
 
-import type { z } from 'zod';
+import { z } from 'zod';
 
 const FENCE = /```[A-Za-z]*[ \t]*\r?\n?([\s\S]*?)```/;
 
@@ -62,3 +62,23 @@ export function recoverObject<S extends z.ZodTypeAny>(reply: string | undefined,
     return null;
   }
 }
+
+// One field that does not fit must not throw away a whole reply (#745): long text is cut, and a list keeps the rows that fit.
+
+/** Text of at most `max` characters; a number is read as text, anything else as empty. */
+export const lenientText = (max: number) =>
+  z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().trim().transform((s) => s.slice(0, max))).catch('');
+
+/** The first `max` entries that match `item`; anything that is not a list is an empty one. */
+export const lenientList = <S extends z.ZodTypeAny>(item: S, max: number) =>
+  z
+    .array(z.unknown())
+    .catch([])
+    .transform((rows): z.output<S>[] =>
+      rows
+        .flatMap((row) => {
+          const checked = item.safeParse(row);
+          return checked.success ? [checked.data as z.output<S>] : [];
+        })
+        .slice(0, max),
+    );
