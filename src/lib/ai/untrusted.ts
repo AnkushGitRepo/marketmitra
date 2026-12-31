@@ -21,3 +21,10 @@ export function wrapUntrusted(lines: readonly string[], max = 200): string {
   const clean = lines.map((l) => untrusted(l, max)).filter(Boolean);
   return clean.length ? `<untrusted>\n${clean.map((l) => `- ${l}`).join('\n')}\n</untrusted>` : '';
 }
+
+const UNTRUSTED_TAG = /<\s*\/?\s*untrusted[^>]*>/gi;
+
+/** A whole document as one untrusted block. Lines are kept, because a statement's rows are its meaning. */
+export function wrapUntrustedDocument(text: string): string {
+  return `<untrusted>\n${text.replace(UNTRUSTED_TAG, ' ')}\n</untrusted>`;
+}

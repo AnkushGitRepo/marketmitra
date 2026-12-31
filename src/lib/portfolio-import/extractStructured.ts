@@ -29,6 +29,8 @@ const PRICE_HEADERS = [
 ];
 
 const HEADER_SCAN_ROWS = 5;
+// Far above a holdings export with every tranche on its own row.
+const MAX_SHEET_ROWS = 5000 + 1;
 const CSV_DELIMITERS = [',', ';', '\t'] as const;
 const COLUMN_LABELS = { symbol: 'Symbol', qty: 'Quantity', price: 'Avg Price' } as const;
 
@@ -110,6 +112,7 @@ function mergeNotes(rows: readonly ExtractedHolding[]): string[] {
  */
 export function parseHoldingRows(rows: readonly (readonly unknown[])[]): ParseOutcome {
   if (rows.every((r) => isBlank(r ?? []))) return failure('That file is empty.');
+  if (rows.length > MAX_SHEET_ROWS) return failure('That file has more than 5,000 rows. Upload a holdings export, not a transaction history.');
 
   let headerIndex = -1;
   let columns: ColumnIndexes | null = null;

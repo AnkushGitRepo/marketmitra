@@ -196,3 +196,11 @@ describe('parseXlsxBuffer', () => {
     expect(out.error).toMatch(/Symbol, Quantity and Avg Price/);
   });
 });
+
+describe('row cap (#678)', () => {
+  it('refuses a sheet with far more rows than any holdings export', () => {
+    const rows = [['Symbol', 'Qty', 'Avg Price'], ...Array.from({ length: 5001 }, () => ['TCS', 1, 10])];
+    expect(parseHoldingRows(rows).error).toContain('5,000');
+    expect(parseHoldingRows(rows.slice(0, 5001)).error).toBeNull();
+  });
+});
