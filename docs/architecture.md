@@ -454,7 +454,8 @@ unavailable.
   LLM/embedding API key — BYO-key stays for *generation* only.
 - **Indexer** — `POST /api/cron/index-corpus` (`CRON_SECRET` bearer,
   `.github/workflows/index-corpus.yml`, every 2 h): news (chunk → embed → upsert, 45-day
-  retention) + annual-report filings.
+  retention) + annual-report filings. BSE answers the data service's PDF downloads with 403, so the
+  run stops asking a host after three failures in a row (#996); no browser is imitated.
 - **Retrieval** — `src/lib/rag/retrieve.ts` `retrieve()`: query embed → `$vectorSearch`
   over `{ userId ∈ [null, caller] }` (+ `docType`/`symbol` filters). Returns `null`, never
   throws.

@@ -242,6 +242,41 @@ describe('indexCorpus — filings', () => {
     expect(res.filings.indexed).toBe(1); // the second symbol still processed
   });
 
+  it('stops asking a host for PDFs after three failures in a row (#996)', async () => {
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://www.bseindia.com/${s}.pdf` })]);
+    fetchPdfText.mockResolvedValue(null);
+    const res = await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E'] });
+    expect(fetchPdfText).toHaveBeenCalledTimes(3);
+    expect(res.filings).toEqual({ seen: 5, indexed: 0, skipped: 5 });
+    expect(res.errors).toEqual([expect.stringContaining('www.bseindia.com')]);
+  });
+
+  it('keeps asking other hosts, and a success starts the count again', async () => {
+    const hosts: Record<string, string> = { A: 'bad', B: 'bad', C: 'ok', D: 'ok', E: 'other', F: 'bad' };
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://${hosts[s]}.test/${s}.pdf` })]);
+    fetchPdfText.mockImplementation(async (url) =>
+      url.endsWith('/C.pdf') || url.includes('ok.test') ? { text: 'Body.', pageCount: 1, bytes: 1 } : null
+    );
+    await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E', 'F'], maxFilings: 6, now: new Date(0) });
+    expect(fetchPdfText).toHaveBeenCalledTimes(6);
+
+    fetchPdfText.mockClear();
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://mixed.test/${s}.pdf` })]);
+    fetchPdfText.mockImplementation(async (url) =>
+      url.endsWith('/C.pdf') ? { text: 'Body.', pageCount: 1, bytes: 1 } : null
+    );
+    await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D', 'E', 'F'], maxFilings: 6, now: new Date(0) });
+    expect(fetchPdfText).toHaveBeenCalledTimes(6);
+  });
+
+  it('starts each day at a different company, so reports that always fail cannot block the rest (#996)', async () => {
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://one.test/${s}.pdf` })]);
+    fetchPdfText.mockResolvedValue(null);
+    const filingSymbols = ['A', 'B', 'C', 'D', 'E'];
+    await indexCorpus({ filingSymbols, now: new Date(3 * 86_400_000) });
+    expect(fetchPdfText.mock.calls.map(([url]) => url)).toEqual(['D', 'E', 'A'].map((s) => `https://one.test/${s}.pdf`));
+  });
+
   it('treats no extractable text as skipped', async () => {
     getDocuments.mockResolvedValue([doc()]);
     fetchPdfText.mockResolvedValue(null);

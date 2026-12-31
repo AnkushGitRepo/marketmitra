@@ -24,6 +24,18 @@ import { fetchPdfText } from './pdfTextClient';
 const MAX_WINDOWS_PER_DOC = 400;
 const EMBED_BATCH = 32;
 
+/** After this many PDFs from one host fail in a row, the run stops asking that
+ *  host. BSE refuses the data service's downloads, so every filing there fails (#996). */
+const MAX_HOST_FAILURES = 3;
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 /** Symbols whose annual-report filings feed the shared corpus. Overridable
  *  with `RAG_FILING_SYMBOLS` (comma-separated). A small default set that
  *  the indexer churns through a few at a time. */
@@ -236,12 +248,20 @@ interface FilingsRun {
   errors: string[];
 }
 
+/** The same list begun one place further on each day: reports that can never be read would otherwise hold the same
+ * places at the front for good, and after three in a row their host is not asked again that run (#996). */
+function startingAtToday(symbols: readonly string[], now: Date): string[] {
+  const start = symbols.length > 0 ? Math.floor(now.getTime() / 86_400_000) % symbols.length : 0;
+  return [...symbols.slice(start), ...symbols.slice(0, start)];
+}
+
 async function indexFilings(
   symbols: string[],
   maxFilings: number,
   maxPages: number
 ): Promise<FilingsRun> {
   const run: FilingsRun = { seen: 0, indexed: 0, skipped: 0, errors: [] };
+  const failuresInARow = new Map<string, number>();
 
   for (const symbol of symbols) {
     if (run.indexed >= maxFilings) break;
@@ -272,12 +292,24 @@ async function indexFilings(
         continue;
       }
 
+      const host = hostOf(doc.url);
+      const failures = failuresInARow.get(host) ?? 0;
+      if (failures >= MAX_HOST_FAILURES) {
+        run.skipped += 1;
+        continue;
+      }
+
       try {
         const pdf = await fetchPdfText(doc.url, { maxPages });
         if (!pdf || !pdf.text.trim()) {
           run.skipped += 1;
+          failuresInARow.set(host, failures + 1);
+          if (failures + 1 === MAX_HOST_FAILURES) {
+            run.errors.push(`filings: ${MAX_HOST_FAILURES} PDFs in a row from ${host} gave no text, not asking it again this run`);
+          }
           continue;
         }
+        failuresInARow.delete(host);
         const meta: ChunkMeta = {
           docType: 'filing',
           userId: null,
@@ -322,7 +354,7 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
   }
 
   const filings = await indexFilings(
-    filingSymbols(options.filingSymbols),
+    startingAtToday(filingSymbols(options.filingSymbols), now),
     options.maxFilings ?? 3,
     options.filingMaxPages ?? 120
   );

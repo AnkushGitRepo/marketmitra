@@ -196,6 +196,18 @@ describe('evaluateAlerts', () => {
     expect(getPrices).toHaveBeenCalledWith('RELIANCE', '1mo');
   });
 
+  it('does not request price history for a symbol that has no quote (#996)', async () => {
+    listActiveAlerts.mockResolvedValue([
+      alert({ type: 'cumulative_drawdown', symbol: 'NOSUCH', params: { windowSessions: 4, pct: 15 } }),
+    ]);
+    getQuotes.mockResolvedValue([]);
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(getPrices).not.toHaveBeenCalled();
+    expect(summary.skippedNoData).toBe(1);
+  });
+
   it("skips (skippedNoData) a cumulative_drawdown alert when there isn't enough price history yet", async () => {
     listActiveAlerts.mockResolvedValue([
       alert({ type: 'cumulative_drawdown', params: { windowSessions: 4, pct: 15 } }),
