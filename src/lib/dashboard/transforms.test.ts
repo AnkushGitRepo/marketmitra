@@ -182,3 +182,18 @@ describe("pivotFinancials takes the year end from the company's annual periods (
     expect(pivotFinancials([item('2026-03-31')], 'cash_flow', decemberYears).cols).toHaveLength(2);
   });
 });
+
+describe('pivotFinancials after a year end moved by a long year (#1007)', () => {
+  const item = (period_end: string, period_type: string, source_tier = 'tier3_screener') =>
+    ({ label: 'Total Assets', period_end, period_type, source_tier, value: '10', unit: 'INR' }) as LineItemOut;
+
+  it('marks the half year after an 18 month year that ended in March', () => {
+    const cols = pivotFinancials([item('2026-09-30', 'quarterly')], 'balance_sheet', [item('2024-09-30', 'annual'), item('2026-03-31', 'irregular')]).cols;
+    expect(cols[1]).toContain('(quarter)');
+  });
+
+  it('does not read a filed half year as a year end', () => {
+    const cols = pivotFinancials([item('2026-09-30', 'quarterly')], 'balance_sheet', [item('2026-03-31', 'annual'), item('2026-09-30', 'irregular', 'tier1_nse_bse')]).cols;
+    expect(cols[1]).toContain('(quarter)');
+  });
+});

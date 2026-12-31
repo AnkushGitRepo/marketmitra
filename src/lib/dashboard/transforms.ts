@@ -64,7 +64,7 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string, yea
     labelOrder.sort((a, b) => (rank.get(a) ?? canonical.length) - (rank.get(b) ?? canonical.length));
   }
 
-  const yearEnds = [...items, ...yearRows].filter((i) => i.period_type === 'annual').map((i) => i.period_end).sort();
+  const yearEnds = [...items, ...yearRows].filter(closesAYear).map((i) => i.period_end).sort();
   const header = (p: string): string =>
     `${formatPeriodHeader(p)}${periodSuffix(items.filter((i) => i.period_end === p), yearEndMonth(p, yearEnds), statementKey)}`;
 
@@ -76,6 +76,10 @@ export function pivotFinancials(items: LineItemOut[], statementKey?: string, yea
     })),
   };
 }
+
+/** An annual period, or a column Screener shows as longer or shorter than twelve months: a company changing its year end
+ * closes one that way. A filed half year is irregular too, but closes nothing. */
+const closesAYear = (i: LineItemOut): boolean => i.period_type === 'annual' || (i.period_type === 'irregular' && i.source_tier === 'tier3_screener');
 
 /** The month (`MM`) closing the financial year that `periodEnd` falls in: that of the next annual period, or of the latest
  * one before it, since a company can change its year end. March when no annual period is known. `yearEnds` is sorted. */
