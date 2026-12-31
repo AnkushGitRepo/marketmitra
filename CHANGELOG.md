@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Adding a holding with no daily price history (many ETFs) no longer creates a drawdown alert that could never fire, the Alerts page names existing ones that cannot be checked, and Settings shows the percentages of your risk profile. (#1076)
 - Phone screens no longer zoom out or pan horizontally into blank space on `/portfolio` and other app pages: horizontal overflow is clipped without breaking sticky headers, pinch-to-zoom remains enabled for accessibility, and Portfolio holdings render as compact cards on phones (≤ 760px) instead of requiring sideways table scrolling. (#1071)
 - The Alerts page now states your own default-alert percentages: it showed 10% and 15% even when your risk profile sets different ones. (#1075)
 - The dashboard and portfolio now draw the value chart from saved prices at once, instead of leaving it empty while old prices are fetched again, and say the date the history runs to when it is not current. (#1069)

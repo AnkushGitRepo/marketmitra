@@ -177,6 +177,13 @@ export function guardrailHint({ trailPct, drawdownPct, windowSessions }: Guardra
   return (
     `When on, every new holding automatically gets a ${trailPct}% trailing stop and a drawdown watch ` +
     `(${drawdownPct}% over ${windowSessions} sessions). Mitra tells you when it sets one up, and you can edit or remove ` +
-    'either alert anytime.'
+    'either alert anytime. A symbol with no daily price history gets the trailing stop only.'
   );
+}
+
+/** The same switch as Settings summarises it (#1076). */
+export function guardrailSummary(enabled: boolean, { trailPct, drawdownPct }: GuardrailDefaults): string {
+  return enabled
+    ? `On. New holdings get a ${trailPct}% trailing stop and a ${drawdownPct}% drawdown watch (the trailing stop only where there is no daily price history).`
+    : 'Off. New holdings get no default stop or drawdown alert.';
 }

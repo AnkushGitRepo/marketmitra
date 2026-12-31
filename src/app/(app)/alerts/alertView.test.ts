@@ -7,7 +7,7 @@ import {
   defaultTab,
   filterAlerts,
   guardrailBanner,
-  guardrailHint,
+  guardrailHint, guardrailSummary,
   isRecentlyTriggered,
   splitSections,
   tabCounts,
@@ -144,5 +144,7 @@ describe('guardrail wording', () => {
 
   it('says in the setting what a new holding gets', () => {
     expect(guardrailHint(defaults)).toContain('a 15% trailing stop and a drawdown watch (30% over 4 sessions)');
+    expect(guardrailSummary(true, defaults)).toBe('On. New holdings get a 15% trailing stop and a 30% drawdown watch (the trailing stop only where there is no daily price history).');
+    expect(guardrailSummary(false, defaults)).toBe('Off. New holdings get no default stop or drawdown alert.');
   });
 });

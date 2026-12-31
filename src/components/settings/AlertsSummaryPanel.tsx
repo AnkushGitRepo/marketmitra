@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { guardrailSummary } from '@/app/(app)/alerts/alertView';
 import type { EmailAlertStatus } from '@/lib/notifications/emailStatus';
+import type { GuardrailDefaults } from '@/lib/onboarding/profiles';
 import type { NotificationChannelSettingsView } from '@/lib/userSettings';
 import rowStyles from '@/app/(app)/settings/Settings.module.css';
 import styles from './AlertsSummaryPanel.module.css';
@@ -7,6 +9,7 @@ import styles from './AlertsSummaryPanel.module.css';
 interface AlertsSummaryPanelProps {
   readonly emailStatus: EmailAlertStatus | null;
   readonly guardrailsEnabled: boolean;
+  readonly guardrailDefaults: GuardrailDefaults;
   readonly channels: NotificationChannelSettingsView | null;
 }
 
@@ -25,7 +28,7 @@ function emailLine(status: EmailAlertStatus | null): { text: string; tone: 'ok' 
 }
 
 /** A read-only summary of alert delivery. The controls live in one place only, the Alert settings drawer, so the two screens cannot drift. */
-export function AlertsSummaryPanel({ emailStatus, guardrailsEnabled, channels }: AlertsSummaryPanelProps) {
+export function AlertsSummaryPanel({ emailStatus, guardrailsEnabled, guardrailDefaults, channels }: AlertsSummaryPanelProps) {
   const email = emailLine(emailStatus);
   const connected = connectedChannels(channels);
 
@@ -43,7 +46,7 @@ export function AlertsSummaryPanel({ emailStatus, guardrailsEnabled, channels }:
         </div>
         <div className={styles.item}>
           <dt>Auto-guardrails</dt>
-          <dd>{guardrailsEnabled ? 'On. New holdings get a 10% trailing stop and a 15% drawdown watch.' : 'Off. New holdings get no default stop or drawdown alert.'}</dd>
+          <dd>{guardrailSummary(guardrailsEnabled, guardrailDefaults)}</dd>
         </div>
         <div className={styles.item}>
           <dt>Other channels</dt>

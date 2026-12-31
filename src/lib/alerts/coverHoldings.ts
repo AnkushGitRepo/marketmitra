@@ -1,8 +1,7 @@
 // Holdings with no active alert for a price fall, and adding the default pair to them when the user asks (#1075). The press is
 // the consent, so the auto-guardrails setting is neither read nor changed. Nothing is sent outside the app.
 
-import { getPricesStrict, getQuotesWithStatus } from '@/lib/dashboard/fundamentalsApi';
-import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
+import { getQuotesWithStatus } from '@/lib/dashboard/fundamentalsApi';
 import { listHoldings } from '@/lib/holdings';
 import { deliverNotification } from '@/lib/notifications/deliver';
 import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
@@ -10,8 +9,10 @@ import { logEvent } from '@/lib/system/eventLog';
 import { planCover, uncoveredSymbols } from './coverage';
 import { releaseCoverLock, takeCoverLock } from './coverLock';
 import { DEFAULT_DRAWDOWN_WINDOW_SESSIONS, defaultAlertInputs, guardrailDefaultsForUser } from './guardrails';
+import { hasPriceHistory } from './priceHistory';
 import { MAX_ALERTS_PER_USER, createAlert, listAlerts } from './store';
 import { isPriceableSymbol } from './symbolCheck';
+import type { Alert } from './types';
 
 const NOTE = 'Default alert for a holding with none for a price fall. You added it; edit or remove it anytime.';
 
@@ -32,6 +33,8 @@ export interface Coverage {
   readonly trailOnly: readonly string[];
   readonly alertsToAdd: number;
   readonly maxAlerts: number;
+  /** Symbols, held or not, with an active drawdown alert that has no price history to be judged on (#1076). */
+  readonly uncheckableDrawdown: readonly string[];
 }
 
 export interface CoverOutcome {
@@ -48,16 +51,6 @@ export interface CoverOutcome {
 }
 
 export type CoverResult = ({ readonly status: 'done' } & CoverOutcome) | { readonly status: 'busy' };
-
-/** False only when the data service says it has none. An outage is not a "no". */
-async function hasPriceHistory(symbol: string): Promise<boolean> {
-  if (isTrackedIndexName(symbol)) return true;
-  try {
-    return (await getPricesStrict(symbol, '1mo')) !== null;
-  } catch {
-    return true;
-  }
-}
 
 /** Those of `symbols` with no price now. Throws when that cannot be told, rather than calling them covered or not. */
 async function unpricedAmong(symbols: readonly string[]): Promise<string[]> {
@@ -83,7 +76,7 @@ async function readUncovered(userId: string) {
   ]);
   const noHistory = new Set(unsure.filter((_, i) => !history[i]));
   const uncovered = uncoveredSymbols(holdings, alerts, { noHistory, unpriced: new Set(unpriced) });
-  return { uncovered, noHistory, alertCount: alerts.length };
+  return { uncovered, noHistory, alerts, alertCount: alerts.length };
 }
 
 async function splitPriceable(symbols: readonly string[]) {
@@ -91,12 +84,27 @@ async function splitPriceable(symbols: readonly string[]) {
   return { symbols: symbols.filter((_, i) => priceable[i]), unpriceable: symbols.filter((_, i) => !priceable[i]) };
 }
 
+/** Those with an active drawdown alert and no price history. `known` were already found to have none. */
+async function uncheckableDrawdowns(alerts: readonly Alert[], known: ReadonlySet<string>): Promise<string[]> {
+  const watched = [
+    ...new Set(
+      alerts.flatMap((a) => (a.type === 'cumulative_drawdown' && a.status === 'active' && a.symbol ? [a.symbol.toUpperCase()] : []))
+    ),
+  ];
+  const history = await mapWithConcurrency(watched, DATA_SERVICE_CONCURRENCY, async (s) => !known.has(s) && (await hasPriceHistory(s)));
+  return watched.filter((_, i) => !history[i]);
+}
+
 const sized = (symbols: readonly string[], noHistory: ReadonlySet<string>) =>
   symbols.map((symbol) => ({ symbol, size: noHistory.has(symbol) ? 1 : ALERTS_PER_HOLDING }));
 
 export async function getCoverage(userId: string): Promise<Coverage> {
-  const { uncovered, noHistory, alertCount } = await readUncovered(userId);
-  const [split, defaults] = await Promise.all([splitPriceable(uncovered), guardrailDefaultsForUser(userId)]);
+  const { uncovered, noHistory, alerts, alertCount } = await readUncovered(userId);
+  const [split, defaults, uncheckableDrawdown] = await Promise.all([
+    splitPriceable(uncovered),
+    guardrailDefaultsForUser(userId),
+    uncheckableDrawdowns(alerts, noHistory),
+  ]);
   const plan = planCover(sized(split.symbols, noHistory), alertCount, MAX_ALERTS_PER_USER);
   return {
     ...split,
@@ -106,6 +114,7 @@ export async function getCoverage(userId: string): Promise<Coverage> {
     trailOnly: plan.fits.filter((s) => noHistory.has(s)),
     alertsToAdd: plan.alerts,
     maxAlerts: MAX_ALERTS_PER_USER,
+    uncheckableDrawdown,
   };
 }
 

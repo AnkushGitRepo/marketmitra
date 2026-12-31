@@ -14,6 +14,8 @@ const getPreferences = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<un
 vi.mock('@/lib/preferences/store', () => ({ getPreferences }));
 const isPriceableSymbol = vi.hoisted(() => vi.fn<(symbol: string) => Promise<boolean>>());
 vi.mock('./symbolCheck', () => ({ isPriceableSymbol }));
+const hasPriceHistory = vi.hoisted(() => vi.fn<(symbol: string) => Promise<boolean>>());
+vi.mock('./priceHistory', () => ({ hasPriceHistory }));
 vi.mock('./store', () => ({ createAlert }));
 vi.mock('@/lib/userSettings', () => ({ getAutoGuardrailsEnabled }));
 vi.mock('@/lib/mitra/activityLog', () => ({ logMitraAction }));
@@ -52,6 +54,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getAutoGuardrailsEnabled.mockResolvedValue(true);
   isPriceableSymbol.mockResolvedValue(true);
+  hasPriceHistory.mockResolvedValue(true);
   createAlert.mockImplementation(async (...args: unknown[]) => {
     const input = args[1] as { type: Alert['type'] };
     return fakeAlert({ id: input.type === 'trailing_stop' ? 'ts1' : 'cd1', type: input.type });
@@ -65,6 +68,22 @@ describe('createGuardrailAlertsForHolding', () => {
     expect(isPriceableSymbol).toHaveBeenCalledWith('NOSUCH');
     expect(createAlert).not.toHaveBeenCalled();
     expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
+  it('creates and announces only the trailing stop where there is no daily price history (#1076)', async () => {
+    hasPriceHistory.mockResolvedValue(false);
+
+    const created = await createGuardrailAlertsForHolding('u1', 'goldbees');
+
+    expect(hasPriceHistory).toHaveBeenCalledWith('GOLDBEES');
+    expect(created.map((a) => a.type)).toEqual(['trailing_stop']);
+    expect(createAlert).toHaveBeenCalledOnce();
+    expect(logMitraAction).toHaveBeenCalledOnce();
+    const [, payload] = deliverNotification.mock.calls[0] as [string, { title: string; body: string }];
+    expect(payload.title).toBe('Guardrail alert set up for GOLDBEES');
+    expect(payload.body).toContain('10% trailing stop.');
+    expect(payload.body).toContain('no daily price history');
+    expect(payload.body).not.toContain('15%');
   });
 
   it('creates a trailing_stop + cumulative_drawdown pair, logs both, and notifies once', async () => {

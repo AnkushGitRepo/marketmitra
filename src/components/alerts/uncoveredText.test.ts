@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buttonLabel, explanation, headline, limitNote, resultLines, stillMatches, unpriceableNote } from './uncoveredText';
+import { buttonLabel, explanation, headline, limitNote, resultLines, stillMatches, uncheckableNote, unpriceableNote } from './uncoveredText';
 
 const coverage = {
   symbols: ['TCS'],
@@ -11,11 +11,20 @@ const coverage = {
   roomFor: 1,
   alertsToAdd: 2,
   maxAlerts: 100,
+  uncheckableDrawdown: [],
 };
 const result = { added: [], trailOnly: [], partial: [], failed: [], overLimit: [], unpriceable: [], alertsCreated: 0 };
 const three = { ...coverage, symbols: ['A', 'B', 'C'], roomFor: 3, alertsToAdd: 6 };
 
 describe('uncovered holdings wording', () => {
+  it('says which drawdown alerts cannot be checked', () => {
+    expect(uncheckableNote([])).toBeNull();
+    expect(uncheckableNote(['GOLDBEES'])).toBe(
+      'The drawdown watch on GOLDBEES cannot be checked, so it will not notify you: there is no daily price history for it. It has not been changed or removed.'
+    );
+    expect(uncheckableNote(['GOLDBEES', 'SILVERBEES'])).toContain('watches on GOLDBEES, SILVERBEES cannot be checked, so they will not notify you');
+  });
+
   it('counts holdings', () => {
     expect(headline(1)).toBe('1 holding has no alert for a price fall');
     expect(headline(3)).toBe('3 holdings have no alert for a price fall');

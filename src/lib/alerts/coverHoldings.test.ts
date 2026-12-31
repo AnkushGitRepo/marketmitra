@@ -57,7 +57,24 @@ describe('getCoverage', () => {
       trailOnly: [],
       alertsToAdd: 2,
       maxAlerts: 100,
+      uncheckableDrawdown: [],
     });
+    expect(m.createAlert).not.toHaveBeenCalled();
+  });
+
+  it('names symbols whose active drawdown alert has no price history to check, even when a trailing stop covers them (#1076)', async () => {
+    const alert = (type: string, symbol: string, status = 'active') => ({ type, symbol, status, params: {} }) as unknown as Alert;
+    m.listHoldings.mockResolvedValue(held('GOLDBEES', 'TCS'));
+    m.listAlerts.mockResolvedValue([
+      alert('trailing_stop', 'GOLDBEES'),
+      alert('cumulative_drawdown', 'GOLDBEES'),
+      alert('cumulative_drawdown', 'GOLDBEES'),
+      alert('cumulative_drawdown', 'TCS'),
+      alert('cumulative_drawdown', 'SILVERBEES', 'paused'),
+    ]);
+    m.getPricesStrict.mockImplementation(async (s) => (s.endsWith('BEES') ? null : []));
+
+    expect(await getCoverage('u1')).toMatchObject({ symbols: [], uncheckableDrawdown: ['GOLDBEES'] });
     expect(m.createAlert).not.toHaveBeenCalled();
   });
 

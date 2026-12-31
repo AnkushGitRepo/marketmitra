@@ -1,4 +1,5 @@
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { guardrailDefaultsForUser } from '@/lib/alerts/guardrails';
 import { isAdminUser } from '@/lib/auth/admin';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { isHosted } from '@/lib/deployment-mode';
@@ -25,12 +26,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }
 
   const { tab } = await searchParams;
-  const [aiKeys, prefs, channelsView, guardrails, emailStatus] = await Promise.all([
+  const [aiKeys, prefs, channelsView, guardrails, emailStatus, guardrailDefaults] = await Promise.all([
     listUserAiKeys(userId).catch(() => []),
     getPreferences(userId),
     getNotificationChannelSettingsView(userId).catch(() => null),
     getAutoGuardrailsEnabled(userId).catch(() => true),
     getEmailAlertStatus(userId).catch(() => null),
+    guardrailDefaultsForUser(userId),
   ]);
 
   return (
@@ -48,6 +50,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         prefs={prefs}
         emailStatus={emailStatus}
         guardrailsEnabled={guardrails}
+        guardrailDefaults={guardrailDefaults}
         channelsView={channelsView}
       />
     </div>

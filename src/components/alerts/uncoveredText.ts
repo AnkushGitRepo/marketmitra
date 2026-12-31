@@ -42,6 +42,12 @@ export function unpriceableNote(symbols: readonly string[]): string | null {
   return `No price is available for ${symbols.join(', ')}, so no alert can be added for ${symbols.length === 1 ? 'it' : 'them'}.`;
 }
 
+export function uncheckableNote(symbols: readonly string[]): string | null {
+  if (symbols.length === 0) return null;
+  const one = symbols.length === 1;
+  return `The drawdown ${one ? 'watch' : 'watches'} on ${symbols.join(', ')} cannot be checked, so ${one ? 'it' : 'they'} will not notify you: ${noHistory(symbols)}. ${one ? 'It has' : 'They have'} not been changed or removed.`;
+}
+
 export function resultLines(
   { added, trailOnly, partial, failed, overLimit, unpriceable }: CoverOutcome,
   onAlertsPage: boolean

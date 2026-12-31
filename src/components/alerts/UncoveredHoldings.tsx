@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Coverage, CoverOutcome } from '@/lib/alerts/coverHoldings';
-import { buttonLabel, explanation, headline, limitNote, resultLines, stillMatches, unpriceableNote } from './uncoveredText';
+import { buttonLabel, explanation, headline, limitNote, resultLines, stillMatches, uncheckableNote, unpriceableNote } from './uncoveredText';
 import styles from './UncoveredHoldings.module.css';
 
 interface UncoveredHoldingsProps {
@@ -25,7 +25,7 @@ async function request<T>(init: RequestInit | undefined, failure: string): Promi
   return body.data;
 }
 
-/** Says which holdings have no alert for a price fall and adds the default pair on a press (#1075). */
+/** Says which holdings have no alert for a price fall and adds the default pair on a press (#1075). On the Alerts page, also names drawdown alerts that cannot be checked (#1076). */
 export function UncoveredHoldings({ refreshKey, spaced = false, onAlertsPage = false }: UncoveredHoldingsProps) {
   const router = useRouter();
   const [coverage, setCoverage] = useState<Coverage | null>(null);
@@ -96,13 +96,15 @@ export function UncoveredHoldings({ refreshKey, spaced = false, onAlertsPage = f
 
   const { symbols, unpriceable, roomFor } = coverage;
   const count = symbols.length + unpriceable.length;
-  if (count === 0 && !done) return null;
+  // Only the Alerts page lists the alerts this speaks of.
+  const uncheckable = onAlertsPage ? uncheckableNote(coverage.uncheckableDrawdown) : null;
+  if (count === 0 && !done && !uncheckable) return null;
 
   const limit = limitNote(coverage);
   const noPrice = unpriceableNote(unpriceable);
 
   return (
-    <section className={className} aria-label="Holdings with no alert for a price fall">
+    <section className={className} aria-label={count > 0 || done ? 'Holdings with no alert for a price fall' : 'Alerts that cannot be checked'}>
       {done && (
         <div role="status" className={count > 0 ? styles.done : undefined}>
           {resultLines(done, onAlertsPage).map((line) => (
@@ -136,6 +138,7 @@ export function UncoveredHoldings({ refreshKey, spaced = false, onAlertsPage = f
           )}
         </>
       )}
+      {uncheckable && <p className={styles.text}>{uncheckable}</p>}
     </section>
   );
 }
