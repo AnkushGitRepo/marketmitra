@@ -11,6 +11,8 @@ const MAX_REDIRECTS = 3;
 const MAX_BYTES = 6_000_000;
 const MAX_PDF_PAGES = 25;
 const TIMEOUT_MS = 10_000;
+/** All redirects and the body together, so a chain of slow hops cannot take the per-request limit several times over. */
+const OVERALL_TIMEOUT_MS = 25_000;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 /** The agent only ever reads public pages over https; private addresses are refused whatever the deployment. */
 const OUTBOUND: OutboundOptions & { timeoutMs: number } = { allowHttp: false, allowPrivate: false, timeoutMs: TIMEOUT_MS };
@@ -30,7 +32,7 @@ export interface FetchedResponse {
 export type Fetcher = (url: string, init: { headers: Record<string, string> }, opts: OutboundOptions & { timeoutMs?: number; signal?: AbortSignal }) => Promise<FetchedResponse>;
 
 /** The whole body, or null when it is longer than `max` bytes (the read stops there). */
-async function readCapped(response: FetchedResponse, max: number): Promise<Uint8Array | null> {
+export async function readCapped(response: FetchedResponse, max: number): Promise<Uint8Array | null> {
   if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -57,8 +59,9 @@ async function readCapped(response: FetchedResponse, max: number): Promise<Uint8
 async function pdfText(bytes: Uint8Array, maxChars: number): Promise<PageText | null> {
   try {
     const pdf = await getDocumentProxy(bytes);
-    const { text } = await extractText(pdf, { mergePages: false });
-    const pages = (Array.isArray(text) ? text : [text]).slice(0, MAX_PDF_PAGES);
+    const wanted = Array.from({ length: Math.min(pdf.numPages, MAX_PDF_PAGES) }, (_, i) => i + 1);
+    const { text } = await extractText(pdf, { mergePages: false, pages: wanted });
+    const pages = Array.isArray(text) ? text : [text];
     const joined = pages.join('\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     if (!joined) return null;
     return joined.length <= maxChars ? { title: '', text: joined, truncated: pdf.numPages > MAX_PDF_PAGES } : { title: '', text: `${joined.slice(0, maxChars).trimEnd()}…`, truncated: true };
@@ -69,10 +72,12 @@ async function pdfText(bytes: Uint8Array, maxChars: number): Promise<PageText | 
 
 export async function fetchDocument(rawUrl: string, maxChars: number, fetcher: Fetcher = safeOutboundFetch as unknown as Fetcher, signal?: AbortSignal): Promise<FetchResult> {
   let url = rawUrl;
+  const overall = AbortSignal.timeout(OVERALL_TIMEOUT_MS);
+  const within = signal ? AbortSignal.any([signal, overall]) : overall;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let response: FetchedResponse;
     try {
-      response = await fetcher(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,text/plain;q=0.8' } }, { ...OUTBOUND, signal });
+      response = await fetcher(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,text/plain;q=0.8' } }, { ...OUTBOUND, signal: within });
     } catch (err) {
       return { ok: false, reason: describeOutboundError(err) };
     }
@@ -94,7 +99,12 @@ export async function fetchDocument(rawUrl: string, maxChars: number, fetcher: F
     const type = (response.headers.get('content-type') ?? '').toLowerCase();
     const isPdf = type.includes('application/pdf') || /\.pdf($|\?)/i.test(url);
     if (!isPdf && !/text\/(html|plain)|application\/xhtml/.test(type)) return { ok: false, reason: `Not a readable page (${type || 'unknown type'})` };
-    const bytes = await readCapped(response, MAX_BYTES);
+    let bytes: Uint8Array | null;
+    try {
+      bytes = await readCapped(response, MAX_BYTES);
+    } catch (err) {
+      return { ok: false, reason: describeOutboundError(err) };
+    }
     if (bytes === null) return { ok: false, reason: 'The document is too large to read' };
 
     if (isPdf) {
