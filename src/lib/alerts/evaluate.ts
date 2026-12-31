@@ -4,6 +4,7 @@
 import { getCompany, getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
 import { fetchIndexHistory, isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { getIposOrNull, type Ipo } from '@/lib/dashboard/iposApi';
+import { istToday } from '@/lib/dashboard/ipoFilters';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { getFund } from '@/lib/funds/api';
 import { alertEmailData } from './emailModel';
@@ -27,7 +28,6 @@ import {
 import {
   evaluateIpoAlert,
   evaluateIpoWatch,
-  istToday,
 } from './ipoAlerts';
 import { buildAlertPayload, buildIpoAlertPayload, buildIpoWatchPayload, buildNavPayload } from './payloads';
 import { evaluatePortfolioRules, type RuleHolding } from './portfolioRules';
@@ -276,9 +276,9 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
       }
       if (alert.type === 'ipo') {
         const p = alert.params as IpoAlertParams;
-        const result = evaluateIpoAlert(p, ipoBySlug.get(p.ipoSlug), today);
+        const result = evaluateIpoAlert(p, ipoBySlug.get(p.ipoSlug), today, createdDay(alert));
         const { notify, patch } = decideAlertTransition(alert, result, now);
-        return withSkip(await commit(alert, patch, notify && result ? [buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug))] : []), result === null);
+        return withSkip(await commit(alert, patch, notify && result ? [buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug), today)] : []), result === null);
       }
 
       if (alert.type === 'trailing_stop') {
@@ -333,12 +333,16 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
 
 type Commit = (alert: Alert, patch: AlertTransitionPatch, payloads?: NotificationPayload[]) => Promise<Outcome>;
 
+/** The IST day the alert was made, for catching up a missed IPO date. */
+const createdDay = (alert: Alert): string | undefined => (alert.createdAt ? istToday(alert.createdAt) : undefined);
+
 async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string, now: Date, commit: Commit): Promise<Outcome> {
   const { hits, keptKeys } = evaluateIpoWatch(
     alert.params as IpoWatchParams,
     ipos,
     alert.sentKeys ?? [],
-    today
+    today,
+    createdDay(alert)
   );
   return commit(alert, { sentKeys: keptKeys, lastEvaluatedAt: now, updatedAt: now }, hits.map(buildIpoWatchPayload));
 }

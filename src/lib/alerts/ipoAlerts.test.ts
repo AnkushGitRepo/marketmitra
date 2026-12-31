@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Ipo } from '@/lib/dashboard/iposApi';
-import { evaluateIpoAlert, evaluateIpoWatch, istToday } from './ipoAlerts';
+import { evaluateIpoAlert, evaluateIpoWatch } from './ipoAlerts';
+import { buildIpoAlertPayload, buildIpoWatchPayload } from './payloads';
 import type { IpoAlertParams, IpoWatchParams } from './types';
 
 const ipo = (over: Partial<Ipo>): Ipo => ({
@@ -30,13 +31,6 @@ const ipo = (over: Partial<Ipo>): Ipo => ({
 });
 
 const TODAY = '2026-09-10';
-
-describe('istToday', () => {
-  it('formats YYYY-MM-DD in IST', () => {
-    // 2026-09-09 20:00 UTC is 2026-09-10 01:30 IST
-    expect(istToday(new Date('2026-09-09T20:00:00Z'))).toBe('2026-09-10');
-  });
-});
 
 describe('evaluateIpoAlert', () => {
   it('null when the IPO is not in the list', () => {
@@ -94,7 +88,7 @@ describe('evaluateIpoWatch', () => {
   });
 
   it('fires the grey-market trigger only for an issue still open or upcoming, and only for a premium', () => {
-    const params = watch({ gmpThresholdPct: 20 });
+    const params = watch({ triggers: { opens: false, lastDay: false, allotmentListing: false }, gmpThresholdPct: 20 });
     const ipos = [
       ipo({ slug: 'live-ipo', status: 'open', open_date: '2026-09-08', close_date: '2026-09-12', gmp_pct: 25 }),
       ipo({ slug: 'old-ipo', status: 'closed', close_date: '2026-09-01', gmp_pct: 40 }),
@@ -135,5 +129,54 @@ describe('evaluateIpoWatch', () => {
       TODAY
     );
     expect(hits.map((h) => h.key)).toEqual(['a-ipo:gmp']);
+  });
+});
+
+describe('a missed IST day does not lose an alert (#696)', () => {
+  const open = { open_date: '2026-09-08', close_date: '2026-09-12', status: 'open' as const };
+  const opens: IpoAlertParams = { ipoSlug: 'acme-ipo', trigger: 'opens' };
+  const allot: IpoAlertParams = { ipoSlug: 'acme-ipo', trigger: 'allotment_listing' };
+  const watch: IpoWatchParams = { triggers: { opens: true, lastDay: true, allotmentListing: true }, ipoType: 'all' };
+
+  it('opens: fires while bidding is on, not on or after a later close date', () => {
+    expect(evaluateIpoAlert(opens, ipo(open), TODAY)?.triggered).toBe(true);
+    expect(evaluateIpoAlert(opens, ipo({ ...open, close_date: TODAY }), TODAY)?.triggered).toBe(false);
+    expect(evaluateIpoAlert(opens, ipo({ ...open, close_date: '2026-09-09' }), TODAY)?.triggered).toBe(false);
+    expect(evaluateIpoAlert(opens, ipo({ open_date: '2026-09-08', close_date: null }), TODAY)?.triggered).toBe(false);
+    expect(evaluateIpoAlert(opens, ipo({ open_date: TODAY, close_date: TODAY }), TODAY)?.triggered).toBe(true);
+    expect(evaluateIpoWatch(watch, [ipo(open)], [], TODAY).hits).toMatchObject([{ key: 'acme-ipo:opens', late: true }]);
+  });
+
+  it('allotment and listing: catches up one day, only for an alert that existed before the day', () => {
+    for (const field of ['allotment_date', 'listing_date'] as const) {
+      const row = ipo({ [field]: '2026-09-09' });
+      expect(evaluateIpoAlert(allot, row, TODAY, '2026-09-01')?.triggered).toBe(true);
+      expect(evaluateIpoAlert(allot, row, TODAY, '2026-09-09')?.triggered).toBe(false);
+      expect(evaluateIpoAlert(allot, row, TODAY)?.triggered).toBe(false);
+      expect(evaluateIpoAlert(allot, ipo({ [field]: '2026-09-08' }), TODAY, '2026-09-01')?.triggered).toBe(false);
+      expect(evaluateIpoWatch(watch, [row], [], TODAY, '2026-09-01').hits).toMatchObject([{ late: true }]);
+      expect(evaluateIpoWatch(watch, [row], [], TODAY, TODAY).hits).toEqual([]);
+    }
+  });
+
+  it('an on-time hit is not marked late', () => {
+    expect(evaluateIpoWatch(watch, [ipo({ open_date: TODAY })], [], TODAY).hits).toMatchObject([{ late: false }]);
+  });
+});
+
+describe('IPO notification copy (#696)', () => {
+  const row = ipo({ open_date: '2026-09-08', close_date: '2026-09-12', allotment_date: '2026-09-09' });
+
+  it('never says "today" for a day that has passed', () => {
+    expect(buildIpoWatchPayload({ key: 'k', ipo: row, kind: 'opens', late: true }).body).toBe('Acme IPO is open for subscription until 12 Sep.');
+    expect(buildIpoWatchPayload({ key: 'k', ipo: row, kind: 'allotment', late: true }).body).toBe('Acme IPO allotment was on 9 Sep.');
+    expect(buildIpoWatchPayload({ key: 'k', ipo: { ...row, listing_date: '2026-09-09' }, kind: 'listing', late: true }).body).toBe('Acme IPO listed on 9 Sep.');
+    expect(buildIpoAlertPayload({ ipoSlug: 'acme-ipo', trigger: 'opens' }, row, TODAY).title).toBe('Acme — is open for subscription until 12 Sep');
+    expect(buildIpoAlertPayload({ ipoSlug: 'acme-ipo', trigger: 'allotment_listing' }, row, TODAY).title).toBe('Acme — allotment was on 9 Sep');
+  });
+
+  it('states the direction of a grey-market premium alert', () => {
+    expect(buildIpoWatchPayload({ key: 'k', ipo: row, kind: 'gmp', late: false }).body).toContain('is at or above your threshold');
+    expect(buildIpoAlertPayload({ ipoSlug: 'acme-ipo', trigger: 'gmp_threshold' }, row, TODAY).title).toContain('at or above your threshold');
   });
 });

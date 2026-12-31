@@ -3,6 +3,7 @@
 import { formatInr } from '@/lib/dashboard/format';
 import type { Ipo } from '@/lib/dashboard/iposApi';
 import type { NotificationPayload } from '@/lib/notifications/types';
+import { fmtDay } from '@/lib/dashboard/ipoView';
 import { IPO_TRIGGER_LABELS, type IpoWatchHit } from './ipoAlerts';
 import type {
   Alert,
@@ -23,11 +24,11 @@ export function buildIpoWatchPayload(hit: IpoWatchHit): NotificationPayload {
   const gmpNote =
     ipo.gmp_pct !== null ? ` GMP ${ipo.gmp_pct >= 0 ? '+' : ''}${ipo.gmp_pct}% (unofficial)` : '';
   const line: Record<IpoWatchHit['kind'], string> = {
-    opens: `${ipo.name} IPO opens for subscription today.`,
+    opens: hit.late ? `${ipo.name} IPO ${openUntil(ipo)}.` : `${ipo.name} IPO opens for subscription today.`,
     last_day: `${ipo.name} IPO closes today — last day to apply.`,
-    allotment: `${ipo.name} IPO allotment is today.`,
-    listing: `${ipo.name} IPO lists today.`,
-    gmp: `${ipo.name} IPO grey-market premium crossed your threshold.`,
+    allotment: hit.late ? `${ipo.name} IPO allotment was on ${fmtDay(ipo.allotment_date)}.` : `${ipo.name} IPO allotment is today.`,
+    listing: hit.late ? `${ipo.name} IPO listed on ${fmtDay(ipo.listing_date)}.` : `${ipo.name} IPO lists today.`,
+    gmp: `${ipo.name} IPO grey-market premium is at or above your threshold.`,
   };
   return {
     kind: 'ipo',
@@ -38,9 +39,22 @@ export function buildIpoWatchPayload(hit: IpoWatchHit): NotificationPayload {
   };
 }
 
-export function buildIpoAlertPayload(params: IpoAlertParams, ipo: Ipo | undefined): NotificationPayload {
+const openUntil = (ipo: Ipo): string => `is open for subscription until ${fmtDay(ipo.close_date)}`;
+
+/** What happened, in words that stay true when the alert is delivered after the day itself. */
+function ipoEventText(trigger: IpoAlertParams['trigger'], ipo: Ipo | undefined, today: string | undefined): string {
+  const label = IPO_TRIGGER_LABELS[trigger];
+  if (!ipo || !today) return label;
+  if (trigger === 'opens' && ipo.open_date !== today) return openUntil(ipo);
+  if (trigger === 'allotment_listing' && ipo.allotment_date !== today && ipo.listing_date !== today) {
+    return ipo.listing_date && ipo.listing_date < today ? `listed on ${fmtDay(ipo.listing_date)}` : `allotment was on ${fmtDay(ipo.allotment_date)}`;
+  }
+  return label;
+}
+
+export function buildIpoAlertPayload(params: IpoAlertParams, ipo: Ipo | undefined, today?: string): NotificationPayload {
   const name = ipo?.name ?? params.ipoSlug;
-  const what = IPO_TRIGGER_LABELS[params.trigger];
+  const what = ipoEventText(params.trigger, ipo, today);
   const gmpNote =
     params.trigger === 'gmp_threshold' && ipo?.gmp_pct != null
       ? ` — now ${ipo.gmp_pct >= 0 ? '+' : ''}${ipo.gmp_pct}% (unofficial grey-market estimate)`

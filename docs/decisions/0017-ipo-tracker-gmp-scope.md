@@ -213,3 +213,11 @@ Two clarifications from the user, applied:
   `ON CONFLICT (slug) DO UPDATE` — an existing IPO is refreshed in place
   (dates, GMP, subscription, status all move), and a new row is created
   only for a slug never seen before.
+
+## Amendment (2026-12-31): a missed day no longer loses a date alert (#696)
+
+- `opens` follows section 3 above: it fires while `open_date <= today < close_date` (and always on the open date). A watch created
+  during the bidding window is therefore told about issues already open.
+- `allotment_listing` also fires the day after the event when that day was missed, but only for an alert created before the event,
+  so a new alert is never told about the past. The text then gives the date instead of saying "today".
+- `last_day` still fires only on the closing date: after it there is nothing left to apply for.
