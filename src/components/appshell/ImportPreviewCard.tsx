@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import { useSymbolSearch } from '@/lib/dashboard/useSymbolSearch';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
+import type { SkippedRow } from '@/lib/portfolio-import/extractStructured';
 import type { ConfirmedChange, ProposedChange } from '@/lib/portfolio-import/types';
 import { resolveChange, savedBySymbol, type HeldPosition } from '@/lib/portfolio-import/resolve';
 import { LotsStaleNote } from '@/components/portfolio/LotsStaleNote';
@@ -38,10 +39,12 @@ interface ImportPreviewCardProps {
   changes: ProposedChange[];
   /** What the extract step could not do, such as a document too long to read whole. */
   warnings?: readonly string[];
+  /** Rows of the file that are not among the changes, and why. */
+  skippedRows?: readonly SkippedRow[];
   onDone: () => void;
 }
 
-export function ImportPreviewCard({ changes, warnings = [], onDone }: ImportPreviewCardProps) {
+export function ImportPreviewCard({ changes, warnings = [], skippedRows = [], onDone }: ImportPreviewCardProps) {
   const [rows, setRows] = useState<Record<string, RowState>>(() =>
     Object.fromEntries(changes.map((c) => [c.tempId, initialRowState(c)]))
   );
@@ -159,6 +162,21 @@ export function ImportPreviewCard({ changes, warnings = [], onDone }: ImportPrev
           {warning}
         </p>
       ))}
+
+      {skippedRows.length > 0 && (
+        <div className={styles.skipped}>
+          <p className={styles.skippedTitle}>
+            {skippedRows.length} row{skippedRows.length === 1 ? ' of your file was' : 's of your file were'} left out
+          </p>
+          <ul className={styles.skippedList} tabIndex={0} aria-label="Rows left out">
+            {skippedRows.map((s) => (
+              <li key={s.row}>
+                Row {s.row}: {s.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className={styles.rows}>
         {changes.map((original) => {
