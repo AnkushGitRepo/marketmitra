@@ -13,12 +13,13 @@ Everything else is kept and counted.
 
 It reads DATABASE_URL from the environment only, never from a .env file. Without --apply it changes nothing.
 
-  python scripts/cleanup_interim_balance_sheets.py                          # dry run: counts and samples
-  python scripts/cleanup_interim_balance_sheets.py --apply                  # back up, then delete
-  python scripts/cleanup_interim_balance_sheets.py --restore FILE           # dry run of a restore
-  python scripts/cleanup_interim_balance_sheets.py --restore FILE --apply   # put the rows back
+  python scripts/cleanup_interim_balance_sheets.py                                    # dry run: counts and samples
+  python scripts/cleanup_interim_balance_sheets.py --apply --confirm-host=HOST        # back up, then delete
+  python scripts/cleanup_interim_balance_sheets.py --restore FILE                     # dry run of a restore
+  python scripts/cleanup_interim_balance_sheets.py --restore FILE --apply --confirm-host=HOST  # put the rows back
 
---apply against a database on another machine also needs ALLOW_REMOTE_MIGRATION=1.
+HOST is the one the "database:" line prints. --apply against a database on another machine also needs
+ALLOW_REMOTE_MIGRATION=1. A backup is only restored to the host and database it was taken from.
 Runbook: docs/runbooks/976-interim-balance-sheets.md
 """
 
@@ -47,6 +48,7 @@ COLUMNS = (
     "label", "value", "unit", "source_tier", "fetched_at",
 )
 CATEGORIES = ("delete", "kept_year_end", "kept_no_pnl", "kept_no_replacement", "kept_replacement_older")
+Source = dict[str, str]  # {"host": ..., "database": ...}
 _SAMPLES = 10
 DEFAULT_BACKUP_DIR = Path.home() / "marketmitra-backups"
 
@@ -122,6 +124,17 @@ def _summarise(rows: list[asyncpg.Record]) -> tuple[dict[str, int], list[str]]:
     return counts, samples
 
 
+def _require_same_source(recorded: object, current: Source) -> None:
+    """The ids in a backup mean something only in the database they came from."""
+    if not isinstance(recorded, dict) or not recorded.get("host") or not recorded.get("database"):
+        raise Refused("the backup does not say which database it came from")
+    if recorded != current:
+        raise Refused(
+            f"the backup was taken from {recorded['database']} on {recorded['host']}, "
+            "not from the database you are connected to"
+        )
+
+
 async def _require_schema(conn: asyncpg.Connection) -> None:
     """The backup holds exactly these columns, so a table that has grown one must not be touched."""
     found = await conn.fetch(
@@ -157,10 +170,10 @@ def _to_json(row: asyncpg.Record) -> dict:
     }
 
 
-def _write_backup(backup_dir: Path, rows: list[asyncpg.Record]) -> Path:
+def _write_backup(backup_dir: Path, rows: list[asyncpg.Record], source: Source) -> Path:
     backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = backup_dir / f"976-interim-balance-sheets-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}.json"
-    payload = {"script": "976", "rows": [_to_json(r) for r in rows]}
+    payload = {"script": "976", "source": source, "rows": [_to_json(r) for r in rows]}
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
         json.dump(payload, handle, indent=1)
         handle.flush()
@@ -170,7 +183,7 @@ def _write_backup(backup_dir: Path, rows: list[asyncpg.Record]) -> Path:
     return path
 
 
-async def run_cleanup(conn: asyncpg.Connection, *, apply: bool, backup_dir: Path) -> CleanupResult:
+async def run_cleanup(conn: asyncpg.Connection, *, apply: bool, backup_dir: Path, source: Source) -> CleanupResult:
     await _require_schema(conn)
     if not apply:
         async with conn.transaction(readonly=True):
@@ -187,7 +200,7 @@ async def run_cleanup(conn: asyncpg.Connection, *, apply: bool, backup_dir: Path
         chosen = [r["id"] for r in rows if r["category"] == "delete"]
         if not chosen:
             return CleanupResult(counts, samples)
-        backup = _write_backup(backup_dir, [r for r in rows if r["category"] == "delete"])
+        backup = _write_backup(backup_dir, [r for r in rows if r["category"] == "delete"], source)
         print(f"backup written: {backup}")
         deleted = await conn.fetch(
             "DELETE FROM financial_line_items WHERE id = ANY($1::int[])"
@@ -209,11 +222,12 @@ async def run_cleanup(conn: asyncpg.Connection, *, apply: bool, backup_dir: Path
     return CleanupResult(counts, samples, deleted=len(deleted), backup=backup)
 
 
-async def run_restore(conn: asyncpg.Connection, backup: Path, *, apply: bool) -> RestoreResult:
+async def run_restore(conn: asyncpg.Connection, backup: Path, *, apply: bool, source: Source) -> RestoreResult:
     await _require_schema(conn)
     payload = json.loads(backup.read_text())
     if payload.get("script") != "976":
         raise Refused(f"{backup} is not a backup made by this script")
+    _require_same_source(payload.get("source"), source)
     rows = payload["rows"]
     values = [
         (
@@ -245,22 +259,36 @@ async def run_restore(conn: asyncpg.Connection, backup: Path, *, apply: bool) ->
     return RestoreResult(len(rows), missing, restored)
 
 
+def _source_of(url: str) -> Source:
+    parts = urlsplit(url)
+    # Without a host the driver takes one from PGHOST or a local socket: the operator could not tell which.
+    if not parts.hostname:
+        raise Refused("DATABASE_URL names no host")
+    return {"host": parts.hostname, "database": parts.path.lstrip("/")}
+
+
 async def _main(args: argparse.Namespace) -> None:
     raw = os.environ.get("DATABASE_URL")
     if not raw:
         raise Refused("DATABASE_URL is not set")
     url = _normalize_database_url(raw)
+    source = _source_of(url)
     if args.apply:
         require_local_or_allowed(url, os.environ)
-    print(f"database: {urlsplit(url).hostname}{urlsplit(url).path}  mode: {'APPLY' if args.apply else 'dry run'}")
+    print(f"database: {source['database']} on {source['host']}  mode: {'APPLY' if args.apply else 'dry run'}")
+    if args.apply and args.confirm_host != source["host"]:
+        raise Refused(
+            'writing needs --confirm-host=<the host on the "database:" line above>. '
+            "Read it first: it must be the database you mean to change"
+        )
     conn = await asyncpg.connect(url.replace("postgresql+asyncpg://", "postgresql://"), statement_cache_size=0)
     try:
         if args.restore:
-            restore = await run_restore(conn, args.restore, apply=args.apply)
+            restore = await run_restore(conn, args.restore, apply=args.apply, source=source)
             print(f"rows in backup: {restore.in_backup}, missing from the database: {restore.missing}")
             print(f"restored: {restore.restored}")
             return
-        result = await run_cleanup(conn, apply=args.apply, backup_dir=args.backup_dir)
+        result = await run_cleanup(conn, apply=args.apply, backup_dir=args.backup_dir, source=source)
     finally:
         await conn.close()
     for name, count in result.counts.items():
@@ -270,15 +298,27 @@ async def _main(args: argparse.Namespace) -> None:
     print(f"deleted: {result.deleted}" if args.apply else "dry run: nothing was changed")
 
 
+def _describe(error: Exception) -> str:
+    """An error as its kind and code only: a driver's message can quote the connection string."""
+    code = getattr(error, "sqlstate", None)
+    return f"{type(error).__name__} ({code})" if code else type(error).__name__
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--apply", action="store_true", help="make the change (default: dry run)")
+    parser.add_argument("--confirm-host", help="the database host, as the dry run prints it; required with --apply")
     parser.add_argument("--backup-dir", type=Path, default=DEFAULT_BACKUP_DIR)
     parser.add_argument("--restore", type=Path, help="a backup file to put back")
     try:
         asyncio.run(_main(parser.parse_args()))
     except Refused as refusal:
         sys.exit(f"REFUSED, nothing was changed: {refusal}")
+    except Exception as error:  # noqa: BLE001 - the last boundary: a traceback could print the connection string
+        sys.exit(
+            f"STOPPED by an error: {_describe(error)}. Its message is withheld. A change is one transaction: "
+            "do a dry run to see where things stand"
+        )
 
 
 if __name__ == "__main__":
