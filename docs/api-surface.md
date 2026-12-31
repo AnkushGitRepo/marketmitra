@@ -188,14 +188,14 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 ### `GET /api/alerts/uncovered`
 - **Purpose:** Held symbols with no active alert for a price fall (#1075). Creates nothing.
 - **Auth:** session only (access tokens are not accepted).
-- **Response:** `data`: `{ symbols, unpriceable, trailPct, drawdownPct, windowSessions, roomFor, maxAlerts }`. A holding is covered by an alert on the symbol with status `active` that can fire on a fall (`price_threshold` below, `percent_move` down or either, `week52_breach` low, `portfolio_pnl` below, `trailing_stop`, `cumulative_drawdown`), or by active `portfolio_rules` with a below-cost line (covers every holding). `roomFor` is how many holdings' pairs still fit under the alert limit.
-- **Errors:** `401` not authenticated, `500` holdings or alerts could not be read.
+- **Response:** `data`: `{ symbols, unpriceable, trailOnly, alertsToAdd, trailPct, drawdownPct, windowSessions, roomFor, maxAlerts }`. A holding is covered by an alert on the symbol with status `active` that can fire on a fall (`price_threshold` below, `percent_move` down or either, `week52_breach` low, `portfolio_pnl` below, `trailing_stop`, `cumulative_drawdown`), or by active `portfolio_rules` with a below-cost line (every holding that has a price). A drawdown alert on a symbol with no price history does not count. `trailOnly` symbols get only the trailing stop. `roomFor` is how many of `symbols`, in order, fit under the alert limit.
+- **Errors:** `401` not authenticated, `500` holdings or alerts could not be read, or (when portfolio rules are in play) a price source did not answer.
 
 ### `POST /api/alerts/uncovered`
 - **Purpose:** Add the default re-arming pair (trailing stop and drawdown, percentages from the risk profile) to those of `symbols` still uncovered. Works with the auto-guardrails setting off and does not change it. Writes one in-app notification; sends nothing externally.
 - **Auth:** session only.
 - **Request:** `{ symbols: string[] }` (1 to 500).
-- **Response:** `data`: `{ status, added, partial, failed, overLimit, unpriceable, alertsCreated }`.
+- **Response:** `data`: `{ status, added, trailOnly, partial, failed, overLimit, unpriceable, alertsCreated }`.
 - **Errors:** `401`, `409` another request is adding for this user, `422` invalid body, `500`.
 
 ### `GET /api/mitra-activity`
