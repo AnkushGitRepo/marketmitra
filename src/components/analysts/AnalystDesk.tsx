@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { DESK_FILTERS, deskTone, filterAnalysts, filterCounts, sortRoster, summarizeDesk, tomorrowCount, type DeskData, type DeskFilter } from '@/lib/analysts/desk';
 import { ActivityList } from './ActivityList';
 import { buildActivity } from '@/lib/analysts/activity';
+import { deskKeyNotice } from '@/lib/analysts/keyNote';
 import { AnalystCard } from './AnalystCard';
 import { AnalystDrawer, type DrawerPanel } from './AnalystDrawer';
 import { MorningBrief } from './MorningBrief';
@@ -111,6 +113,8 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
 
   const remove = (s: string) => act(`rm-${s}`, () => fetch(`/api/analysts/${s}`, { method: 'DELETE' }), 'Could not remove the analyst.');
 
+  const keyNotice = deskKeyNotice(initial.analysts, initial.hasAiKey);
+  const canBrief = initial.hasAiKey || initial.analysts.some((a) => a.hasDossier);
   const summary = summarizeDesk(initial.analysts, now);
   const counts = filterCounts(initial.analysts, now);
   const visible = sortRoster(filterAnalysts(initial.analysts, filter, now), now);
@@ -122,7 +126,18 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
 
   return (
     <section className={styles.desk} aria-label="Analyst desk">
+      {keyNotice && (
+        <p className={styles.notice} role="status">
+          {keyNotice}{' '}
+          <Link href="/settings?tab=ai" className={styles.noticeLink}>
+            Add an AI key in Settings
+          </Link>
+        </p>
+      )}
+
       <DeskHeader
+        hasAiKey={initial.hasAiKey}
+        canBrief={canBrief}
         summary={summary}
         dateLabel={dateLabel}
         usage={initial.usage}
@@ -134,7 +149,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
         onChat={() => setPanel({ kind: 'chat', symbol: null })}
         onOpenMemo={() => setPanel({ kind: 'brief' })}
       >
-        {initial.analysts.length > 0 && <MorningBrief embedded onAsk={(sym, prompt) => setPanel({ kind: 'chat', symbol: sym, prompt })} onDossier={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onDiscuss={() => setPanel({ kind: 'chat', symbol: null })} />}
+        {canBrief && initial.analysts.length > 0 && <MorningBrief embedded onAsk={(sym, prompt) => setPanel({ kind: 'chat', symbol: sym, prompt })} onDossier={(sym) => setPanel({ kind: 'dossier', symbol: sym })} onDiscuss={() => setPanel({ kind: 'chat', symbol: null })} />}
       </DeskHeader>
 
       {notice && (
@@ -159,7 +174,7 @@ export function AnalystDesk({ initial, refreshWhileDue = false }: { readonly ini
             <div className={styles.filters} role="group" aria-label="Filter analysts">
               {DESK_FILTERS.filter((f) => ALWAYS_SHOWN.includes(f) || counts[f] > 0 || filter === f).map((f) => (
                 <button key={f} type="button" className={styles.chip} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {FILTER_LABEL[f]} <span className={styles.chipCount}>{counts[f]}</span>
+                  {f === 'waiting' && !initial.hasAiKey ? 'Not watched' : FILTER_LABEL[f]} <span className={styles.chipCount}>{counts[f]}</span>
                 </button>
               ))}
             </div>

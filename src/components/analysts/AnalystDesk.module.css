@@ -399,6 +399,12 @@
   font-size: 12.5px;
 }
 
+.noticeLink {
+  color: var(--app-teal-strong);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .weight {
   padding: 1px 8px;
   border-radius: var(--radius-pill);

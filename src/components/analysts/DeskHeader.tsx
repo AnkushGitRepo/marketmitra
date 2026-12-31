@@ -10,6 +10,9 @@ interface DeskHeaderProps {
   readonly dateLabel: string;
   readonly usage: { used: number; cap: number };
   readonly auto: boolean;
+  readonly hasAiKey: boolean;
+  /** False when there is no key and no analyst has a dossier, so no brief can come. */
+  readonly canBrief: boolean;
   readonly waitingTomorrow: number;
   readonly retrying: boolean;
   readonly onToggleAuto: () => void;
@@ -21,13 +24,13 @@ interface DeskHeaderProps {
 }
 
 /** One header for the whole desk: the date, the counts, the CIO and memo buttons, a settings popover, and the morning memo under them. */
-export function DeskHeader({ summary, dateLabel, usage, auto, waitingTomorrow, retrying, onToggleAuto, onRetryAll, onChat, onOpenMemo, children }: DeskHeaderProps) {
+export function DeskHeader({ summary, dateLabel, usage, auto, hasAiKey, canBrief, waitingTomorrow, retrying, onToggleAuto, onRetryAll, onChat, onOpenMemo, children }: DeskHeaderProps) {
   const test = useTestEmail();
   const counts: Array<{ tone: string; text: string }> = [
     { tone: 'attention', text: `${summary.attention.length} attention` },
     { tone: 'catalyst', text: `${summary.catalysts} ${summary.catalysts === 1 ? 'catalyst' : 'catalysts'}` },
     { tone: 'quiet', text: `${summary.quiet} quiet` },
-    ...(summary.waiting > 0 ? [{ tone: 'other', text: `${summary.waiting} building` }] : []),
+    ...(summary.waiting > 0 ? [{ tone: 'other', text: `${summary.waiting} ${hasAiKey ? 'building' : 'not watched'}` }] : []),
     ...(summary.paused > 0 ? [{ tone: 'other', text: `${summary.paused} paused` }] : []),
     ...(summary.problems > 0 ? [{ tone: 'problem', text: `${summary.problems} ${summary.problems === 1 ? 'needs' : 'need'} a fix` }] : []),
   ];
@@ -63,7 +66,7 @@ export function DeskHeader({ summary, dateLabel, usage, auto, waitingTomorrow, r
                   {test.message}
                 </p>
               )}
-              <p className={styles.small}>The next brief is sent at 08:30 AM IST.</p>
+              {canBrief && <p className={styles.small}>The next brief is sent at 08:30 AM IST.</p>}
             </div>
           </details>
         </div>

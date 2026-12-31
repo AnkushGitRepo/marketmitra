@@ -31,8 +31,9 @@ const TONE_VIEW: Record<DeskTone, { label: string; style: 'bad' | 'good' | 'mute
 
 export function AnalystCard({ analyst: a, all, usage, now, busy, auto, onRead, onChat, onAnalyze, onSetStatus, onRemove }: AnalystCardProps) {
   const tone = deskTone(a, now);
-  const queue = queueLabel(queueState(a, all, usage, auto));
-  const needsKey = queue === 'Waiting for an AI key';
+  const state = queueState(a, all, usage, auto);
+  const queue = queueLabel(state);
+  const needsKey = state?.kind === 'needs_key';
   // A waiting analyst says where it is in the queue; everything else uses the one shared tone.
   const view = tone === 'waiting' && queue ? { label: queue, style: needsKey ? ('bad' as const) : queue.startsWith('Scheduled') || queue.startsWith('Daily') ? ('warn' as const) : ('wait' as const) } : TONE_VIEW[tone];
   // One line of what changed, never the dossier summary again: the headline that put it here, or an honest "nothing new".
@@ -75,7 +76,7 @@ export function AnalystCard({ analyst: a, all, usage, now, busy, auto, onRead, o
       <p className={styles.checked}>Checked {agoLabel(a.lastCheckedAt, now)}</p>
       <div className={styles.actions}>
         {primary.kind === 'key' ? (
-          <Link href="/settings" className={styles.primary}>
+          <Link href="/settings?tab=ai" className={styles.primary}>
             {primary.label}
           </Link>
         ) : (
