@@ -94,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The IPO list, subscription figures and source links update again after the source site moved its IPO pages; they had not refreshed reliably since 29 December. (#1111)
 - A filing that gives no text is no longer requested again on every indexing run; it is tried again after a week, so other filings from the same site get their turn. (#996)
+- Adding a stock again no longer creates a second default alert of a type you already have for it, so one price fall does not notify you twice. (#1093)
 - IPO alerts and the IPO watch no longer miss an opening, allotment or listing when a day's check is missed, and the grey-market alert now says the premium is "at or above" your level. (#696)
 - Saving changes to your IPO watch no longer sends again the events you were already told about. (#696)
 - IPOs are no longer marked listed before trading starts on listing day, the timeline no longer shows bidding as next on a listed issue, the "Source" link on an IPO works, and grey-market premium now shows for an upcoming issue that has no price yet. (#696)
