@@ -33,6 +33,7 @@ import { portfolioBlocks } from '@/lib/research/portfolioBlocks';
 import { parseThesis, salvageSummary, thesisBlock } from '@/lib/research/thesis';
 import { suggestNote } from '@/lib/research/saveNote';
 import { loadEnrichedHoldings, type EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -240,7 +241,7 @@ async function handlePOST(request: Request) {
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
   const aiConfig = await getUserAiConfig(userId);
   if (!aiConfig) {

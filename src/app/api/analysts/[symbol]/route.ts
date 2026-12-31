@@ -11,6 +11,7 @@ import { deleteAnalyst, getAnalyst, getMemory, listJournal, setStatus, updateCri
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { withRateLimit } from '@/lib/rateLimit';
 import { logEvent } from '@/lib/system/eventLog';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 // Building a dossier is one model call, and a thinking model can take a minute.
@@ -69,7 +70,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return unauthorized();
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+  if (!parsed.success) return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   const { symbol } = await params;
   if ('memory' in parsed.data) {
     if (!(await getAnalyst(userId, symbol))) return NextResponse.json({ success: false, error: 'No analyst for this stock' }, { status: 404 });

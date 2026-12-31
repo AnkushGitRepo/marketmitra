@@ -8,6 +8,7 @@ import {
   parseSkillMarkdown,
 } from '@/lib/mitra-skills/skillFormat';
 import { listMergedSkills, saveUserSkill } from '@/lib/mitra-skills/skillStore';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   if (typeof body.markdown === 'string') {
     const parsedMd = markdownImportSchema.safeParse(body);
     if (!parsedMd.success) {
-      return NextResponse.json({ success: false, data: null, error: parsedMd.error.message }, { status: 422 });
+      return NextResponse.json({ success: false, data: null, error: validationMessage(parsedMd.error) }, { status: 422 });
     }
     const skillParsed = parseSkillMarkdown(parsedMd.data.markdown, { defaultBuiltIn: false });
     if (!skillParsed.ok) {
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
 
   const parsed = structuredSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, data: null, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, data: null, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   try {

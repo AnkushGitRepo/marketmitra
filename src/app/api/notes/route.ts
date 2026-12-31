@@ -3,6 +3,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { createNote, listNotes } from '@/lib/notes/userNotes';
 import { createNoteSchema } from '@/lib/notes/schema';
 import { syncUserNote } from '@/lib/rag/userSync';
+import { validationMessage } from '@/lib/validation/message';
 
 export async function GET() {
   const userId = await getCurrentUserId({ allowPat: true });
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
 
   const parsed = createNoteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const note = await createNote(userId, parsed.data);

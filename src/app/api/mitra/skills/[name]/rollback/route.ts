@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { rollbackUserSkill } from '@/lib/mitra-skills/skillStore';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export async function POST(request: Request, ctx: Ctx) {
   const raw = await request.json().catch(() => ({}));
   const parsed = bodySchema.safeParse(raw ?? {});
   if (!parsed.success) {
-    return NextResponse.json({ success: false, data: null, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, data: null, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const rolled = await rollbackUserSkill(userId, name, parsed.data.version);

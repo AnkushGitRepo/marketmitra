@@ -8,6 +8,7 @@ import { getEmailAlertStatus } from '@/lib/notifications/emailStatus';
 import { emailConfigured, sendEmail } from '@/lib/notifications/channels';
 import { getEmailAlertSettings, recordAlertEmailResult } from '@/lib/userSettings';
 import { sendSlack, sendTelegram, sendWebhook, sendWhatsapp } from '@/lib/notifications/channels';
+import { validationMessage } from '@/lib/validation/message';
 
 const testSchema = z.object({
   channel: z.enum(['email', 'slack', 'telegram', 'whatsapp', 'webhook']),
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
 
   const parsed = testSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const payload = {

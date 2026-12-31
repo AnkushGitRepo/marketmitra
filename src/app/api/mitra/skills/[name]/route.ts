@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { MAX_SKILL_BODY_CHARS, MAX_SKILL_DESC_LENGTH, SKILL_CATEGORIES } from '@/lib/mitra-skills/skillFormat';
 import { deleteUserSkill, findMergedSkill, saveUserSkill, toggleSkillEnabled } from '@/lib/mitra-skills/skillStore';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const body = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, data: null, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, data: null, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const existing = await findMergedSkill(userId, name);

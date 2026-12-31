@@ -4,6 +4,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { changeHolding, removeHolding } from '@/lib/holdingCommands';
 import { holdingPriceSchema, holdingQuantitySchema } from '@/lib/holdingsSchema';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
+import { validationMessage } from '@/lib/validation/message';
 
 const updateHoldingSchema = z.object({
   quantity: holdingQuantitySchema,
@@ -49,7 +50,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   // sold. A bad one is refused rather than dropped, since the holding cannot be removed a second time to add it.
   const body = deleteBodySchema.safeParse(await request.json().catch(() => ({})));
   if (!body.success) {
-    return NextResponse.json({ success: false, error: body.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(body.error) }, { status: 422 });
   }
   const deleted = await removeHolding(userId, id, body.data);
   if (!deleted) {

@@ -10,6 +10,7 @@ import {
   updateUserAiKey,
 } from '@/lib/ai/keyVault';
 import { MAX_MODEL_ID_LENGTH, isValidModelId } from '@/lib/ai/providers';
+import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -41,7 +42,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const body = await request.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, data: null, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, data: null, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   if (parsed.data.apiKey !== undefined) {

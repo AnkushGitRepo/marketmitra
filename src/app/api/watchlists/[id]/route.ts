@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { validationMessage } from '@/lib/validation/message';
 import { isReservedName } from '@/lib/wishlists/view';
 import { deleteWishlist, MAX_NAME, renameWishlist } from '@/lib/wishlists/userWishlists';
 
@@ -15,7 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const parsed = renameSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
 
   const wishlist = await renameWishlist(userId, id, parsed.data.name);
