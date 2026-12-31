@@ -1,4 +1,4 @@
-import { canonicalSector, isExcludedSector } from '@/lib/funds/sectorNames';
+import { canonicalSector, isExcludedSector, possibleExclusions } from '@/lib/funds/sectorNames';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import type { Limits } from './profiles';
 import { holdingValue } from '@/lib/portfolio/valuation';
@@ -24,6 +24,8 @@ export interface FitInput {
   readonly holdings: readonly HoldingLike[];
   readonly symbol: string;
   readonly sector: string | null;
+  /** The company's finer industry, when known. It only decides whether to warn, never whether to exclude. */
+  readonly industry?: string | null;
   readonly amountINR: number;
   readonly limits: Limits;
   readonly excludedSectors: readonly string[];
@@ -32,6 +34,19 @@ export interface FitInput {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const valueOf = (h: HoldingLike) => holdingValue(h) ?? 0;
+
+function exclusionCheck(excluded: boolean, maybe: readonly string[]): FitCheck {
+  const base = { id: 'exclusion', label: 'Your exclusions' } as const;
+  if (excluded) return { ...base, chip: 'Exclusions', status: 'fail', detail: 'This ticker or its sector is on your exclusion list.' };
+  if (maybe.length === 0) return { ...base, chip: 'Exclusions', status: 'pass', detail: 'Not on your exclusion list.' };
+  const names = maybe.join(' or ');
+  return {
+    ...base,
+    chip: 'Exclusions ?',
+    status: 'unknown',
+    detail: `This company is filed under Financial Services, so it may be in ${names}, which you excluded. Check what it does before relying on this.`,
+  };
+}
 
 /** Would adding this amount of one name break the user's own rules? Pure. */
 export function checkFit(input: FitInput): FitResult {
@@ -43,6 +58,7 @@ export function checkFit(input: FitInput): FitResult {
   const after = total + amount;
 
   const excluded = input.excludedTickers.some((t) => same(t, symbol)) || (input.sector !== null && isExcludedSector(input.sector, input.excludedSectors));
+  const maybe = input.sector === null ? [] : possibleExclusions(input.sector, input.industry ?? null, input.excludedSectors);
   const heldValue = holdings.filter((h) => same(h.symbol, symbol)).reduce((sum, h) => sum + valueOf(h), 0);
   const stockBefore = total > 0 ? (heldValue / total) * 100 : 0;
   const stockPct = after > 0 ? ((heldValue + amount) / after) * 100 : 0;
@@ -54,13 +70,7 @@ export function checkFit(input: FitInput): FitResult {
   names.delete(symbol);
 
   const checks: FitCheck[] = [
-    {
-      id: 'exclusion',
-      label: 'Your exclusions',
-      chip: 'Exclusions',
-      status: excluded ? 'fail' : 'pass',
-      detail: excluded ? 'This ticker or its sector is on your exclusion list.' : 'Not on your exclusion list.',
-    },
+    exclusionCheck(excluded, maybe),
     {
       id: 'stock-limit',
       label: 'Single-stock limit',
@@ -91,4 +101,11 @@ export function checkFit(input: FitInput): FitResult {
     },
   ];
   return { symbol, checks, breaches: checks.filter((c) => c.status === 'fail').length };
+}
+
+/** The one-line answer above the checks. A rule that could not be checked is never counted as passed. */
+export function fitVerdict(checks: readonly FitCheck[]): string {
+  const over = checks.filter((c) => c.status === 'fail').length;
+  if (over > 0) return `Over ${over === 1 ? 'one rule' : `${over} rules`}`;
+  return checks.some((c) => c.status === 'unknown') ? 'No rule broken that we could check. See below.' : `Passes all ${checks.length} rules`;
 }

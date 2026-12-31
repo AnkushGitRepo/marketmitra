@@ -2,7 +2,7 @@
 
 import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
-import type { FitCheck } from '@/lib/advisor/diagnostics/fit';
+import { fitVerdict, type FitCheck } from '@/lib/advisor/diagnostics/fit';
 import styles from './advisor.module.css';
 
 interface FitData {
@@ -22,6 +22,9 @@ export function FitChecker({ profile }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FitData | null>(null);
+
+  // A rule that could not be checked must not read as a pass.
+  const unchecked = result?.checks.some((c) => c.status === 'unknown') ?? false;
 
   const run = async () => {
     setBusy(true);
@@ -53,8 +56,8 @@ export function FitChecker({ profile }: Props) {
         <button type="submit" className={styles.btnPrimary} disabled={busy || symbol.trim() === ''}>{busy ? 'Checking…' : 'Check'}</button>
       </form>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <LiveStatus className={result?.breaches === 0 ? styles.verdictOk : styles.verdictWarn}>
-        {result ? (result.breaches === 0 ? `Passes all ${result.checks.length} rules` : `Over ${result.breaches === 1 ? 'one rule' : `${result.breaches} rules`}`) : null}
+      <LiveStatus className={result?.breaches === 0 && !unchecked ? styles.verdictOk : styles.verdictWarn}>
+        {result ? fitVerdict(result.checks) : null}
       </LiveStatus>
       {result && (
         <>

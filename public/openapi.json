@@ -9481,7 +9481,7 @@
           "Advisor"
         ],
         "summary": "Does a stock fit my rules",
-        "description": "Checks whether adding an amount of one ticker would break your single-stock limit, sector limit or exclusions. It checks your own rules, not the company. Returns 404 unless ADVISOR_MODE=enabled and the caller is a local user or a hosted admin (ADMIN_USER_IDS, ADR 0070).",
+        "description": "Checks whether adding an amount of one ticker would break your single-stock limit, sector limit or exclusions. It checks your own rules, not the company. A rule's status is unknown when it could not be checked, including when a company filed only as Financial Services may be in an excluded sector such as Banks (it is not excluded). Returns 404 unless ADVISOR_MODE=enabled and the caller is a local user or a hosted admin (ADMIN_USER_IDS, ADR 0070).",
         "security": [
           {
             "cookieAuth": []

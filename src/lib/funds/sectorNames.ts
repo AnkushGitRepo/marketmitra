@@ -194,3 +194,17 @@ export function isExcludedSector(stored: string, excluded: readonly string[]): b
     return synonyms.flatMap(namesInside).some((name) => key(name) === key(stored));
   });
 }
+
+const BROAD_FINANCIAL = 'Financial Services';
+
+/**
+ * The excluded sectors a company stored only as Financial Services may belong to, such as Banks (#987). For a warning,
+ * never an exclusion. Empty when its industry is a known name that was not excluded.
+ */
+export function possibleExclusions(sector: string, industry: string | null, excluded: readonly string[]): string[] {
+  if (key(sector) !== key(BROAD_FINANCIAL) || isExcludedSector(sector, excluded)) return [];
+  const saysOtherwise =
+    industry !== null && key(industry) !== key(BROAD_FINANCIAL) && KNOWN_NAMES.has(key(industry)) && !isExcludedSector(industry, excluded);
+  if (saysOtherwise) return [];
+  return excluded.filter((name) => OTHER_NAMES[BROAD_FINANCIAL].some((inside) => key(inside) === key(name)));
+}
