@@ -75,3 +75,12 @@ the first release covers dossier + journal, morning dispatch, thesis invalidatio
 - Day-to-day cost is bounded by the cap and is near zero when nothing happens.
 - Existing holdings are backfilled the first time the worker runs after release; dossiers are built a few at a time under the cap.
 - Phases 2 to 4 (morning dispatch, thesis invalidation alerts, chat with an analyst) build on this model.
+
+## Corrections (2026-12-31, #750)
+
+The text above is kept as decided. Since then:
+
+- A provider or data error during a dossier build sets the analyst to `error` with the reason; `paused` is set only by the user.
+- Chat is no longer always one call with no tools: with web search or rich replies on it can search, read pages and draw a card ([0078](./0078-analyst-desk-chat-cards.md), [0113](./0113-analyst-memory-activity-and-search.md)). It still does not count against the daily cap.
+- One counted call can be several model steps: a search-grounded check is up to 7 steps, 3 searches and 2 page reads ([0113](./0113-analyst-memory-activity-and-search.md)).
+- The holdings backfill covers every held stock that has no analyst, except for deactivated accounts, and creates at most 500 per run. The per-run limits of 4 builds and 12 checks are unchanged.

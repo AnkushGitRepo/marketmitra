@@ -46,3 +46,8 @@ export function isHeartbeatDue(lastCheckedAt: Date | null, now: Date): boolean {
   if (istHour(now) < HEARTBEAT_FROM_HOUR_IST) return false;
   return lastCheckedAt === null || istDay(lastCheckedAt) < istDay(now);
 }
+
+/** A check is due now for an analyst last checked before this instant (or never). Null before the day's checks open. */
+export function heartbeatDueBefore(now: Date): Date | null {
+  return istHour(now) < HEARTBEAT_FROM_HOUR_IST ? null : new Date(`${istDay(now)}T00:00:00+05:30`);
+}

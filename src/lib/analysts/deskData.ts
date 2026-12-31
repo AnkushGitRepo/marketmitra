@@ -23,31 +23,29 @@ async function quotesBySymbol(symbols: readonly string[]): Promise<Record<string
   }
 }
 
-/** Each holding's share of the portfolio, from the quotes already fetched for the cards. Empty when holdings or prices cannot be read. */
-async function weightsOf(userId: string, quotes: Readonly<Record<string, RosterQuote>>): Promise<Record<string, number>> {
-  try {
-    const holdings = await listHoldings(userId);
-    return portfolioWeights(holdings, Object.fromEntries(Object.entries(quotes).map(([symbol, q]) => [symbol, q.price])));
-  } catch {
-    return {};
-  }
+/** Each holding's share of the portfolio, from the quotes already fetched for the cards. Empty when prices are missing. */
+function weightsOf(holdings: Parameters<typeof portfolioWeights>[0], quotes: Readonly<Record<string, RosterQuote>>): Record<string, number> {
+  return portfolioWeights(holdings, Object.fromEntries(Object.entries(quotes).map(([symbol, q]) => [symbol, q.price])));
 }
 
 export async function loadDeskData(userId: string): Promise<DeskData> {
   const records = await listAnalysts(userId);
   const symbols = records.map((r) => r.symbol);
   const now = new Date();
-  const [latest, counts, usage, prefs, quotes, entries, hasAiKey] = await Promise.all([
+  const since = new Date(now.getTime() - DISPATCH_WINDOW_MS);
+  const [latest, counts, usage, prefs, quotes, entries, hasAiKey, activity, holdings] = await Promise.all([
     latestEntries(userId, symbols),
     countEvents(userId, symbols),
     getUsage(userId),
     getPreferences(userId),
     quotesBySymbol(symbols),
-    recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)),
+    recentEntries(userId, since),
     lookupAiKey(userId),
+    recentActivity(userId, since).catch(() => []),
+    // Without the holdings the cards simply show no weight.
+    listHoldings(userId).catch(() => []),
   ]);
-  const activity = await recentActivity(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)).catch(() => []);
-  const weights = await weightsOf(userId, quotes);
+  const weights = weightsOf(holdings, quotes);
   // The same entries the morning brief reads, grouped by holding, so the desk and the brief count alike.
   const recent = new Map<string, JournalEntry[]>();
   for (const e of entries) if (e.kind !== 'initiation') recent.set(e.symbol, [...(recent.get(e.symbol) ?? []), e]);

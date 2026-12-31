@@ -2,13 +2,14 @@ import { realDeps } from '@/lib/analysts/deps';
 import { heartbeat, initiate } from '@/lib/analysts/engine';
 import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { isHeartbeatDue } from '@/lib/analysts/caps';
-import { deferAnalyst, ensureAnalystIndexes, getAnalyst, listDueForHeartbeat, listHoldingPairs, listInitializing, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
+import { countDueForHeartbeat, deferAnalyst, ensureAnalystIndexes, getAnalyst, listDueForHeartbeat, listInitializing, listMissingHoldingAnalysts, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
+import { withSweepCache } from '@/lib/analysts/sweepCache';
 import { MAX_HEARTBEATS, MAX_INITIATIONS, SWEEP_CHECK_DEADLINE_MS } from '@/lib/analysts/sweepLimits';
 import { readPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
 
 const SOURCE = 'cron:stock-analysts';
-const MAX_HOLDING_PAIRS = 500;
+const MAX_SPAWNS = 500;
 
 export interface SweepCounts {
   initiated: number;
@@ -20,6 +21,8 @@ export interface SweepCounts {
   quiet: number;
   skippedOff: number;
   requeued: number;
+  /** Checks still due when the sweep ended, including ones it will pass over (automatic analysts off). */
+  stillDue: number;
 }
 
 export interface SweepOutcome {
@@ -33,7 +36,7 @@ export interface SweepOutcome {
  */
 export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome> {
   const started = Date.now();
-  const deps = realDeps();
+  const deps = withSweepCache(realDeps());
   const now = deps.now();
 
   try {
@@ -48,11 +51,14 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
     return autoOn.get(userId) as boolean;
   };
 
-  const counts: SweepCounts = { initiated: 0, deferred: 0, needsKey: 0, errors: 0, checked: 0, journaled: 0, quiet: 0, skippedOff: 0, requeued: 0 };
+  const counts: SweepCounts = { initiated: 0, deferred: 0, needsKey: 0, errors: 0, checked: 0, journaled: 0, quiet: 0, skippedOff: 0, requeued: 0, stillDue: 0 };
   const failures: string[] = [];
 
-  for (const pair of await listHoldingPairs(MAX_HOLDING_PAIRS, only).catch(() => [])) {
+  let spawns = 0;
+  for (const pair of await listMissingHoldingAnalysts(only).catch(() => [])) {
+    if (spawns >= MAX_SPAWNS) break;
     if (!(await isAuto(pair.userId))) continue;
+    spawns += 1;
     await spawnAnalyst(pair.userId, pair.symbol, 'holding', now).catch(() => null);
   }
 
@@ -111,10 +117,12 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
     }
   }
 
+  counts.stillDue = await countDueForHeartbeat(now, only).catch(() => 0);
+
   void logEvent({
     level: counts.errors > 0 ? 'warn' : 'info',
     source: SOURCE,
-    message: `Stock analysts: ${counts.initiated} initiated, ${counts.checked} checked (${counts.journaled} journaled, ${counts.quiet} quiet), ${counts.errors} errored`,
+    message: `Stock analysts: ${counts.initiated} initiated, ${counts.checked} checked (${counts.journaled} journaled, ${counts.quiet} quiet), ${counts.errors} errored, ${counts.stillDue} still due`,
     durationMs: Date.now() - started,
     meta: { ...counts },
   });

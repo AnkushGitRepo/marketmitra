@@ -3,7 +3,7 @@
 import { pausedUsersExcluded } from '@/lib/account/lifecycleStore';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/mongodb';
-import { istDay, isHeartbeatDue, type Usage } from './caps';
+import { heartbeatDueBefore, istDay, type Usage } from './caps';
 import type { CriterionAction } from './criteria';
 import { afterFailure, isAutoRetryable, MAX_AUTO_RETRIES } from './retry';
 import type { AnalystRecord } from './engine';
@@ -294,14 +294,13 @@ export async function listJournal(userId: string, symbol: string, limit = MAX_JO
   return docs.map(toEntry);
 }
 
-/** The newest journal entry for each of the user's analysts, for the roster. */
+/** The newest journal entry for each of the user's analysts, for the roster. One query, served by `user_symbol_ts`. */
 export async function latestEntries(userId: string, symbols: readonly string[]): Promise<Record<string, JournalEntry>> {
-  const out: Record<string, JournalEntry> = {};
-  for (const s of symbols) {
-    const [first] = await listJournal(userId, s, 1);
-    if (first) out[s] = first;
-  }
-  return out;
+  if (symbols.length === 0) return {};
+  const rows = await (await journal())
+    .aggregate<{ _id: string; doc: JournalDoc }>([{ $match: { userId, symbol: { $in: symbols.map((s) => s.toUpperCase()) } } }, { $sort: { symbol: 1, ts: -1 } }, { $group: { _id: '$symbol', doc: { $first: '$$ROOT' } } }])
+    .toArray();
+  return Object.fromEntries(rows.map((r) => [r._id, toEntry(r.doc)]));
 }
 
 /** How many events each analyst has logged (the initiation entry is not an event), for the roster. */
@@ -354,10 +353,25 @@ export async function listInitializing(limit: number, onlyUserId?: string): Prom
   return docs.map(toRecord);
 }
 
-/** Active analysts whose end-of-day check is due, least recently checked first. */
+/** The filter for active analysts whose end-of-day check is due, or null before the day's checks open. */
+async function dueFilter(now: Date, onlyUserId?: string) {
+  const before = heartbeatDueBefore(now);
+  if (!before) return null;
+  return { status: 'active' as const, ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()), $or: [{ lastCheckedAt: null }, { lastCheckedAt: { $lt: before } }] };
+}
+
+/** Active analysts whose end-of-day check is due, least recently tried first. */
 export async function listDueForHeartbeat(now: Date, limit: number, onlyUserId?: string): Promise<AnalystRecord[]> {
-  const docs = await (await analysts()).find({ status: 'active', ...(onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded()) }).sort({ attemptedAt: 1, lastCheckedAt: 1 }).limit(limit * 4).toArray();
-  return docs.filter((d) => isHeartbeatDue(d.lastCheckedAt, now)).slice(0, limit).map(toRecord);
+  const filter = await dueFilter(now, onlyUserId);
+  if (!filter) return [];
+  const docs = await (await analysts()).find(filter).sort({ attemptedAt: 1, lastCheckedAt: 1 }).limit(limit).toArray();
+  return docs.map(toRecord);
+}
+
+/** How many checks are still due, so a sweep can report what it left. */
+export async function countDueForHeartbeat(now: Date, onlyUserId?: string): Promise<number> {
+  const filter = await dueFilter(now, onlyUserId);
+  return filter ? (await analysts()).countDocuments(filter) : 0;
 }
 
 export async function deleteAnalyst(userId: string, symbol: string): Promise<boolean> {
@@ -370,10 +384,33 @@ export async function deleteAnalyst(userId: string, symbol: string): Promise<boo
   return (res.deletedCount ?? 0) > 0;
 }
 
-/** Every (user, symbol) that holds a stock, for backfilling analysts for holdings that existed before this feature. */
-export async function listHoldingPairs(limit: number, onlyUserId?: string): Promise<Array<{ userId: string; symbol: string }>> {
-  const docs = await (await getDb()).collection<{ userId: string; symbol: string }>('holdings').find(onlyUserId ? { userId: onlyUserId } : {}, { projection: { userId: 1, symbol: 1 } }).limit(limit).toArray();
-  return docs.map((d) => ({ userId: d.userId, symbol: String(d.symbol).toUpperCase() }));
+type Pair = { userId: string; symbol: string };
+const pairKey = (p: Pair): string => `${p.userId} ${p.symbol}`;
+
+/**
+ * Held stocks that should get an analyst and have none (#750): not one the user removed, not a paused account, and only as many per user
+ * as fit under the limit. Read once per sweep, so holdings that already have one cost nothing more.
+ */
+export async function listMissingHoldingAnalysts(onlyUserId?: string): Promise<Pair[]> {
+  const projection = { projection: { userId: 1, symbol: 1 } };
+  const scope = onlyUserId ? { userId: onlyUserId } : await pausedUsersExcluded();
+  const held = await (await getDb()).collection<Pair>('holdings').find(scope, projection).toArray();
+  if (held.length === 0) return [];
+  const users = { userId: { $in: [...new Set(held.map((h) => h.userId))] } };
+  const [existing, removed] = await Promise.all([(await analysts()).find(users, projection).toArray(), (await removalCol()).find(users, projection).toArray()]);
+  const taken = new Set([...existing, ...removed].map(pairKey));
+  const count = new Map<string, number>();
+  for (const a of existing) count.set(a.userId, (count.get(a.userId) ?? 0) + 1);
+  const missing: Pair[] = [];
+  for (const h of held) {
+    const pair = { userId: h.userId, symbol: String(h.symbol).toUpperCase() };
+    const used = count.get(pair.userId) ?? 0;
+    if (taken.has(pairKey(pair)) || used >= MAX_ANALYSTS_PER_USER) continue;
+    taken.add(pairKey(pair));
+    count.set(pair.userId, used + 1);
+    missing.push(pair);
+  }
+  return missing;
 }
 
 const toMemory = (d: MemoryDoc): AnalystMemory => ({ facts: d.facts ?? [], openQuestions: d.openQuestions ?? [], deltas: d.deltas ?? [], updatedAt: d.updatedAt ?? null });
