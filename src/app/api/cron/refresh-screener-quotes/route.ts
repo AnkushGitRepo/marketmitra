@@ -1,7 +1,8 @@
+import { revalidateTag } from 'next/cache';
 import { pausedJob } from '@/lib/costs/pausedJob';
 import { NextResponse } from 'next/server';
 import { authorizeCronOrSelfHost } from '@/lib/security/cronAuth';
-import { refreshScreenerQuotes } from '@/lib/screener/bulkQuotes';
+import { LowQuoteCoverageError, refreshScreenerQuotes } from '@/lib/screener/bulkQuotes';
 import { logEvent } from '@/lib/system/eventLog';
 
 const SOURCE = 'cron:refresh-screener-quotes';
@@ -15,6 +16,11 @@ const DEFAULT_FUNDAMENTALS_API_URL = 'http://localhost:8420';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+/** New prices are stored: drop the app's cached screener answers (ADR 0096). */
+function expireScreenerCache(): void {
+  revalidateTag('screener', { expire: 0 });
+}
 
 async function handle(request: Request) {
   const auth = authorizeCronOrSelfHost(request, process.env.CRON_SECRET);
@@ -34,10 +40,13 @@ async function handle(request: Request) {
   const started = Date.now();
   try {
     const result = await refreshScreenerQuotes({ baseUrl, token });
+    expireScreenerCache();
     const ms = Date.now() - started;
     await logEvent({ level: 'info', source: SOURCE, message: 'Screener quote refresh completed', durationMs: ms, meta: { ...result } });
     return NextResponse.json({ success: true, data: { ...result, ms } });
   } catch (err) {
+    // Low coverage is reported after the quotes it did get were stored.
+    if (err instanceof LowQuoteCoverageError) expireScreenerCache();
     const message = err instanceof Error ? err.message : 'quote refresh failed';
     await logEvent({ level: 'error', source: SOURCE, message: `Screener quote refresh failed: ${message}`, durationMs: Date.now() - started });
     return NextResponse.json({ success: false, error: message }, { status: 500 });

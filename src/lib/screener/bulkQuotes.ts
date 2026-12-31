@@ -12,6 +12,12 @@ const INGEST_BATCH_SIZE = 500;
 const RUPEES_PER_CRORE = 1e7;
 // A yield above this is a Yahoo units glitch, not a real dividend.
 const MAX_PLAUSIBLE_YIELD_PCT = 25;
+// The run fails below this share of the main board quoted, like the scrape's 20% failure gate. SME is left out: Yahoo
+// does not carry many of its shares, or has not traded them for a week.
+const MIN_MAIN_BOARD_COVERAGE = 0.8;
+
+/** Thrown after ingest: the quotes that did arrive are stored, but too much of the main board is missing. */
+export class LowQuoteCoverageError extends Error {}
 
 export interface ScreenerQuoteRow {
   symbol: string;
@@ -79,8 +85,8 @@ export function seriesTicker(entry: UniverseEntry): string | null {
   return `${entry.symbol.toUpperCase()}-${series}.NS`;
 }
 
-/** Quotes the universe. Main board: the plain `SYMBOL.NS` ticker. SME: only the series-suffixed ticker, and only a quote
- * that is still live. The plain ticker is not a fallback for SME: in a trial it returned a dead line (last traded
+/** Quotes the universe, keeping only quotes that are still live on either board (a suspended share keeps its old price
+ * and its old date). Main board: the plain `SYMBOL.NS` ticker. SME: only the series-suffixed ticker. The plain ticker is not a fallback for SME: in a trial it returned a dead line (last traded
  * 2024-07-23, 84% more than 25% off NSE's price) for most SME symbols, so using it would store wrong prices. Yahoo
  * carries the suffixed ticker for about 84% of SME and gives a price but no market cap or P/E; Screener.in fills those in. */
 export async function fetchScreenerQuoteRows(universe: readonly UniverseEntry[], now: Date = new Date()): Promise<ScreenerQuoteRow[]> {
@@ -88,6 +94,7 @@ export async function fetchScreenerQuoteRows(universe: readonly UniverseEntry[],
   const main = universe.filter((u) => !u.is_sme).map((u) => u.symbol);
   for (const group of chunk(main, QUOTE_CHUNK_SIZE)) {
     for (const quote of await fetchYahooQuoteChunk(group)) {
+      if (!isFreshQuote(quote, now)) continue;
       const row = toScreenerQuoteRow(quote);
       if (row) rows.push(row);
     }
@@ -146,6 +153,14 @@ export async function refreshScreenerQuotes(env: {
     const result = (await response.json()) as { ingested: number; skipped: number };
     ingested += result.ingested;
     skipped += result.skipped;
+  }
+  const quoted = new Set(rows.map((r) => r.symbol));
+  const main = universe.filter((u) => !u.is_sme);
+  const mainQuoted = main.filter((u) => quoted.has(u.symbol.toUpperCase())).length;
+  if (mainQuoted < main.length * MIN_MAIN_BOARD_COVERAGE) {
+    throw new LowQuoteCoverageError(
+      `Yahoo quoted only ${mainQuoted} of ${main.length} main-board companies; those were stored, the rest keep their older prices`
+    );
   }
   return { universe: universe.length, quoted: rows.length, ingested, skipped };
 }
