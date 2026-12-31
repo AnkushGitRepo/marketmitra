@@ -384,8 +384,13 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Rule | Value | Source |
 | --- | --- | --- |
 | Maximum file size | 10 MB; an empty file is refused | `extract/route.ts` (`MAX_FILE_BYTES`) |
+| Content check | The content must match the kind: a zip for XLSX and DOCX (unpacked size at most 30 MB and 2,000 entries, measured by unpacking), `%PDF-` for PDF, no NUL bytes in CSV (#678) | `fileChecks.ts` |
+| Request length | A declared length over 10 MB (plus 64 KB for multipart) is refused before the body is read | `extract/route.ts` |
+| Sheet rows | More than 5,000 rows below the first is refused | `extractStructured.ts` |
+| PDF pages | More than 50 is refused | `extractUnstructured.ts` |
+| Rows from the AI | More than 500 is refused | `extractUnstructured.ts` |
 | Old `.xls` | Refused; the user is asked to save as `.xlsx` or `.csv` | `extract/route.ts` |
-| Accepted kinds | `text/csv` or `.csv`; spreadsheetml or `.xlsx`; wordprocessingml or `.docx`; PDF; any `image/*` (default `image/png` when the type is missing) | `extract/route.ts` (`detectKind`) |
+| Accepted kinds | `text/csv` or `.csv`; spreadsheetml or `.xlsx`; wordprocessingml or `.docx`; PDF; an image whose content is PNG, JPEG, WebP, GIF or HEIC (the type sent to the provider comes from the content) | `extract/route.ts` (`detectKind`), `fileChecks.ts` |
 | CSV delimiters | Comma, semicolon or tab, chosen by the most occurrences in the first non-empty line. A byte order mark is removed | `extractStructured.ts` |
 | XLSX | First worksheet only | `extractStructured.ts` (`parseXlsxBuffer`) |
 | Header row | Searched in the first 5 rows. It must contain a Symbol, a Quantity and an Avg Price alias | `extractStructured.ts` |
@@ -396,7 +401,7 @@ ordinary alert through the alerts store (`lib/conviction/store.ts`).
 | Repeated symbol in a file | Merged: quantities add, average price is weighted by quantity and rounded to 2 decimals. Rows the user picked for one company are merged the same way in the preview and on confirm, so the preview shows what will be saved (#771) | `normalize.ts` (`mergeDuplicates`), `merge.ts` (`mergeBySymbol`), `diff.ts`, `resolve.ts` |
 | Symbol cell | Exchange suffixes (`-EQ`, `.NS`, `.BO`) removed. A single all-caps or all-lower token is a ticker; text with spaces or mixed case is a name | `normalize.ts` (`normalizeSymbol`) |
 | Indian rupee text | Symbols, `Rs`, `INR` and commas removed. Brackets (negative) and unreadable text are NaN | `normalize.ts` (`parseAmount`) |
-| PDF or DOCX text sent to the model | First 20,000 characters, silently cut | `extractUnstructured.ts` (`MAX_TEXT_CHARS`) |
+| PDF or DOCX text sent to the model | First 20,000 characters; the review card says when a file was cut. Fenced in `<untrusted>` tags, temperature 0 | `extractUnstructured.ts` (`MAX_TEXT_CHARS`) |
 | Scanned or image-only PDF | Refused with a message; there is no OCR | `extractUnstructured.ts` |
 | Rate limit, extract and confirm | `ai` tier: 15 per 60 seconds signed in, 6 anonymous, when the limiter is configured | `rateLimit.ts` |
 | Extract run time | 60 seconds maximum | `extract/route.ts` (`maxDuration`) |
@@ -605,7 +610,7 @@ The tax view says it is an estimate and not tax advice.
 | Manual add of a symbol already held | 409 with a message to edit the holding (#771). Two simultaneous adds can still both pass until the unique index lands (#677) | `holdings/route.ts` |
 | Import: `update` | Replaces the stored quantity and average price with the file's figures. It does not add the file's quantity to the existing one | `updateHolding` |
 | Import: a row the user picked by hand for a stock already held | The preview loads the holdings and shows **Update** with the current figures. Until they load it shows no tag and the add is not allowed, so nothing is replaced unseen (#771) | `resolve.ts` (`resolveChange`), `ImportPreviewCard.tsx` |
-| Import: a long PDF or DOCX | Silently cut at 20,000 characters, so later holdings are lost | `extractUnstructured.ts` |
+| Import: a long PDF or DOCX | Cut at 20,000 characters; the response carries a warning and the review card shows it | `extractUnstructured.ts` |
 | Import: fundamentals-api search fails | The row is `unavailable`, not `unmatched`, unless an exact ticker was found by a lookup that did answer. The card says the stock could not be checked; the user searches for it or imports again. The extract request does not fail for this reason (#907) | `match.ts`, `ImportPreviewCard.tsx` |
 | Import: many rows | Three rows are looked up at a time. A row asks for its ticker first and stops if that is an exact match, otherwise it asks up to three more searches (#973). No new row is looked up after 30 s; the rest show as `unavailable` (#916) | `diff.ts`, `match.ts` |
 | What-if: unpriced holding | Not in the what-if. Trimming it reports "you do not hold this" | `simulateWhatIf` |
@@ -650,6 +655,8 @@ Gaps found by file name (not by running coverage):
 - `POST /api/holdings` is tested in `holdings.route.test.ts`; `GET` is not. PATCH and DELETE are in `holdings/[id]/route.test.ts`.
 - No test file for `POST /api/portfolio-import/extract`, or for `extractUnstructured.ts` (the AI path).
 - No test file for `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`; `lib/cash/store.ts` and `tradeJournal/store.ts` are tested for their indexes only.
+- `POST /api/portfolio-import/extract` is tested in `extract.route.test.ts`, the AI path (with the model mocked) in `extractUnstructured.test.ts`, the content checks in `fileChecks.test.ts`.
+- No test file for `src/lib/tradeJournal/store.ts`, `src/lib/tax/lotStore.ts`, `dates.ts` or `bookedStore.ts`.
 - No component test for the Portfolio page was found in `src/`.
 - End to end: `e2e/portfolio.spec.ts` covers a cash entry, a journal snapshot on add, a what-if on a mutual fund and the tax page load. Nothing covers the import or lot editing.
 
@@ -710,6 +717,7 @@ run locally: `npm run build` (CI). **Not verified:** the live page, and whether 
 - **#681 (design & a11y pass, 2026-12-27):** added an unpriced-holdings note and typographic minus sign (`−`) on `PortfolioHero`, added a screen-reader summary on `CompareChart`, locked body scrolling while `HoldingDrawer` is open, replaced all raw hex colors (`#fff`, `#faf8f2`, `#f4f1e8`, `#9fe0cb` fallback) with design tokens, and raised all 19 sub-`12px` font sizes across Portfolio CSS modules to `12px`. (Note: `RowActions` arrow-key menu/touch target and `ConfirmDialog` for cash and scenario deletes were already landed.)
 - **#679:** holding side effects moved to `lib/holdingCommands.ts` and run in `after()`; delete removes the purchase date; a stale-lots note after edits; `getHolding`; store tests. The repeated value and P&L arithmetic (finding 11) is unchanged.
 - **#679 (rest):** value, cost and P&L moved to `lib/portfolio/valuation.ts`; the onboarding holdings list shows the stale-lots note. Unit tests only; the wizard was not checked in a browser.
+- **#678:** file content and size checks, the untrusted fence and truncation warning, temperature 0, and the standard envelope on extract (finding 10). Unit tests only: no real AI call, and the card was not checked in a browser.
 - **Still open:** the unique `(userId, symbol)` index and the dedupe migration (#677, finding 9). Maintainer runs the migration.
 - **#907:** a search outage no longer reads as `unmatched`: the row is `unavailable` and says so. Fragments longer than the service's 64-character limit are cut, so a long company name is not taken for an outage. Verified by unit tests only; the card was not checked in a browser.
 - **#1073 (2026-12-31):** daily price history refresh for held stocks (section 12). Unit tests only; not run against a data service or in production, and not reviewed.

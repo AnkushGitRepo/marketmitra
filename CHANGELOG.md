@@ -353,6 +353,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Portfolio import now checks what an uploaded file really contains and how large it is once unpacked, treats a document's text as data rather than instructions to the AI, and says when a long document was not read to the end. (#678)
 - The data service's rate limit now counts an IPv6 caller by its /64 network, as the app does, so changing address within one network no longer starts a new budget. (#1066)
 - The data service's request limit can no longer be dodged by calling it directly with a made-up client address header. (#1063)
 - Updated the `semver` package used by the lint tooling past a denial-of-service advisory (GHSA-rfgr-cjwv-66j6). The running app was not affected. (#1033)
