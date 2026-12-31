@@ -1,6 +1,6 @@
 """Tier 3: category-wise IPO subscription (#285), from the aggregator's per-IPO subscription page.
 
-The live dashboard row links to `/gmp/<slug>/<id>/`; the same slug and id under `/subscription/` is the subscription page, whose
+The live dashboard row links to `/ipo/<slug>/<id>/` (`/gmp/` before #1111); the same slug and id under `/subscription/` is the subscription page, whose
 `bid-table` has one row per bidding day with the multiple for QIB, NII, small NII, big NII, retail (RII) and the total. The latest
 row is the current state. Parsing is split from fetching so it runs against a saved page with no network, like the dashboard parser
 (`scraper.py`); the out-of-band refresh job renders the page and calls `parse_subscription`.
@@ -23,8 +23,8 @@ from .scraper import _IST, _num
 
 logger = logging.getLogger("fundamentals.tier3_ipo")
 
-# The live page links rows relatively (`/gmp/<slug>/<id>/`); a saved copy of it has them absolute. Either way it must be this site's gmp page.
-_GMP_LINK_RE = re.compile(r"^(?:https://(?:www\.)?investorgain\.com)?/gmp/([a-z0-9-]+)/(\d+)/?$")
+# The live page links rows relatively (`/ipo/<slug>/<id>/`); a saved copy of it has them absolute. Either way it must be this site's IPO or gmp page.
+_ROW_LINK_RE = re.compile(r"^(?:https://(?:www\.)?investorgain\.com)?/(?:ipo|gmp)/([a-z0-9-]+)/(\d+)/?$")
 _AS_OF_RE = re.compile(r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Z][a-z]{2})\s+(\d{4})\s+(\d{1,2}):(\d{2})")
 
 # header text (letters only, lower-cased) -> the key it fills
@@ -38,11 +38,11 @@ _COLUMNS = {
 }
 
 
-def subscription_url(gmp_link: str | None) -> str | None:
-    """The subscription page (always absolute) for a dashboard row's `/gmp/<slug>/<id>/` link, relative or absolute; None for any other
+def subscription_url(row_link: str | None) -> str | None:
+    """The subscription page (always absolute) for a dashboard row's `/ipo/<slug>/<id>/` or `/gmp/<slug>/<id>/` link, relative or absolute; None for any other
     link (a different host, a protocol-relative one, the report page, a link without an id), so nothing but an aggregator subscription
     page is ever fetched."""
-    m = _GMP_LINK_RE.match(gmp_link or "")
+    m = _ROW_LINK_RE.match(row_link or "")
     return f"https://www.investorgain.com/subscription/{m.group(1)}/{m.group(2)}/" if m else None
 
 

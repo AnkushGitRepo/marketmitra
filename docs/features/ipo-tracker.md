@@ -281,7 +281,7 @@ Source: the `IpoORM` model in `services/fundamentals-api/app/db/models.py:217-25
 
 | Column group | Columns | Notes |
 | --- | --- | --- |
-| Identity | `id` (pk), `slug` (String 160, unique), `name` (256), `source_url` (512) | `slug` is the dedupe key. `source_url` is the report's `/gmp/<slug>/<id>/` link (relative). |
+| Identity | `id` (pk), `slug` (String 160, unique), `name` (256), `source_url` (512) | `slug` is the dedupe key. `source_url` is the report's `/ipo/<slug>/<id>/` link (relative; `/gmp/` on rows stored before #1111). |
 | Classification | `category` (16, `mainboard` or `sme`), `status` (16, indexed) | Stored as free text. No check constraint is visible in the model. |
 | Offer | `price`, `ipo_size_cr` (Numeric 12,2 and 14,2), `lot_size`, `rating` (0 to 5), `anchor` | Zero is written when the source has zero (see section 5). |
 | Subscription | `subscription_times`, `sub_qib`, `sub_nii`, `sub_snii`, `sub_bnii`, `sub_retail` (Numeric 12,2), `sub_as_of` (timestamptz) | Category multiples are null when unknown. |
@@ -352,7 +352,7 @@ Variable names only. Values are not shown. The service settings are read as conf
 - **Privilege.** Unrestricted verdicts are per user, cached under the user id, and never shared (`ipoBrief.ts:30-33`). A guarded brief never carries the verdict items (`ipoBrief.ts:75-76`).
 - **Privacy.** The public IPO data holds no user data. The only per-user data is the alert, conviction and brief-cache rows. The AI prompt has no user fields (section 8).
 - **Secrets.** No secret appears in a page or in the brief prompt. The three tokens (`IPO_INGEST_TOKEN`, `CRON_SECRET`, the AI key) are repo secrets, service variables or Vercel variables.
-- **Outbound targets.** The scraper URLs are fixed constants (`REPORT_URL`, `GMP_URL`). The subscription URL is built only from a `/gmp/<slug>/<id>/` link on the same host (`subscription.py:25-45`). The broker page finder uses a fixed list of hosts, and its fetch is the guarded `fetch_page` path that only opens addresses from search results or the user (`webTools.ts`).
+- **Outbound targets.** The scraper URLs are fixed constants (`REPORT_URL`, `GMP_URL`). The subscription URL is built only from an `/ipo/<slug>/<id>/` or `/gmp/<slug>/<id>/` link on the same host (`subscription.py:25-45`). The broker page finder uses a fixed list of hosts, and its fetch is the guarded `fetch_page` path that only opens addresses from search results or the user (`webTools.ts`).
 
 ## 12. Failure modes and degradation
 

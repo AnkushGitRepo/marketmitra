@@ -32,6 +32,8 @@ class TestSubscriptionUrl:
             # What the live page serves (#294): relative links. The saved fixture had absolute ones, because "Save as" rewrites them.
             ("/gmp/watrana-rentals-ipo/1818/", "https://www.investorgain.com/subscription/watrana-rentals-ipo/1818/"),
             ("/gmp/mahanadi-coalfields-ipo/2401", "https://www.investorgain.com/subscription/mahanadi-coalfields-ipo/2401/"),
+            # Since #1111 the report links rows to `/ipo/`.
+            ("/ipo/oswal-cables-ipo/1942/", "https://www.investorgain.com/subscription/oswal-cables-ipo/1942/"),
             ("https://investorgain.com/gmp/acme-ipo/7/", "https://www.investorgain.com/subscription/acme-ipo/7/"),
         ],
     )
@@ -50,6 +52,7 @@ class TestSubscriptionUrl:
             "/gmp/x-ipo/",
             "/gmp/x-ipo/abc/",
             "/subscription/x-ipo/1/",
+            "https://evil.example/ipo/x-ipo/1/",
             "/gmp/../report/1/",
             "http://www.investorgain.com/gmp/x-ipo/1/",
         ],
