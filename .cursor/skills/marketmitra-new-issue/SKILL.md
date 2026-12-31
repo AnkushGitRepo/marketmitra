@@ -20,6 +20,7 @@ The rules are in `AGENTS.md` ("Working agreement"); this is the short procedure.
 3. **One branch per issue**, from an up-to-date `main`: `fix|feat|chore|docs/<issue#>-slug`. `main` is protected; never commit to it.
 4. Commits are Conventional Commits (`feat fix refactor docs test chore perf ci`) and mention `#N` in the body.
 5. Move the board item to In Progress when work starts (https://github.com/users/AnkushGitRepo/projects/2). Do not set Done by hand for unfinished work; that closes the issue.
-6. Write the test first when adding logic.
+6. Run `npm run checkpoint -- start <issue#>` and keep it current as you work (`AGENTS.md`, Checkpoints).
+7. Write the test first when adding logic.
 
 Trivial doc typos do not need an issue. Dependabot PRs need none.
