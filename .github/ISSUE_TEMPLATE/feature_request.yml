@@ -19,6 +19,21 @@ body:
       required: true
 
   - type: textarea
+    id: user
+    attributes:
+      label: Who is it for, and in what situation?
+      description: What are they trying to do, why, and what do they do today? Say whether you saw this or are guessing. "I don't know yet" is a fine answer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: confusion
+    attributes:
+      label: What could confuse or mislead them, and how would we know it helped?
+    validations:
+      required: false
+
+  - type: textarea
     id: proposal
     attributes:
       label: Proposed solution

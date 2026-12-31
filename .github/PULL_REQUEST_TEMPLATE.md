@@ -4,6 +4,11 @@
 
 Closes #<!-- issue number, if any -->
 
+## For the user
+
+<!-- Who this affects and what changes for them. For anything visible: what you tried as a first-time user, and what could still
+confuse. Write "Nothing visible to users" if that is so. -->
+
 ## Type of change
 
 - [ ] Bug fix
