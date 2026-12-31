@@ -52,11 +52,14 @@ cd ../.. && npm run deploy:prod    # main as it is; verifies /api/version by com
 - Roll the data service back: `gcloud run services update-traffic marketmitra-fundamentals --to-revisions <revision>=100 --project marketmitra-data-6292 --region us-east4`.
   A rollback past ADR 0118 cannot read secrets saved since.
 - A deploy is not a release ([ADR 0059](./decisions/0059-deploys-do-not-imply-a-version.md)). Release only when asked: `npm run release`.
-- **Warning (#1095):** `vercel env run` lets local env files and shell variables override production values; check the database host before using the command below.
-- **Production migrations** (maintainer only), before the code that needs them. A non-local database is refused without the flag:
+- **Production migrations** (maintainer only), before the code that needs them. The script reads the database URL from the data service's
+  Secret Manager secret (`gcloud` signed in), never from env files or the shell, and never prints it. **Never use `vercel env run` for a
+  write:** it lets local env files and shell variables override production values (#1095).
 
 ```bash
-cd services/fundamentals-api && ALLOW_REMOTE_MIGRATION=1 vercel env run -e production -- sh -c 'DATABASE_URL="$DATABASE_URL_UNPOOLED" .venv/bin/alembic upgrade head'
+cd services/fundamentals-api && export CLOUDSDK_PYTHON="$PWD/.venv/bin/python3.12"
+.venv/bin/python scripts/migrate_production.py                      # changes nothing: database, host, current revision
+.venv/bin/python scripts/migrate_production.py --confirm-host=HOST  # upgrade, after checking that host is production
 ```
 
 ### Waiting on the next deploy (merged 2026-12-31)

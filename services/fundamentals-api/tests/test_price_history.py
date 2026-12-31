@@ -301,7 +301,7 @@ async def test_a_deferred_read_serves_stored_rows_at_once_and_leaves_the_refresh
 async def test_a_deferred_read_still_fetches_when_nothing_recent_is_stored(monkeypatch, stored_age_days, period):
     """Old rows would leave the short ranges empty and drop the holding from them without a word."""
     calls = _counting_history(monkeypatch, [_bar(date.today(), 10.0)])
-    stored = None if stored_age_days is None else _stale_point(date.today() - timedelta(days=stored_age_days))
+    stored = None if stored_age_days is None else _stale_point(datetime.now(UTC).date() - timedelta(days=stored_age_days))
 
     result = await svc.get_price_history(
         _FakeSession([_Scalar(stored), None, _Scalars([])]),

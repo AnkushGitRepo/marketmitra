@@ -70,3 +70,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Verified:** tests and CI on each PR; reviews of the changes touching stored data, sign-in, uploads and the scripts, which found real defects that were fixed before merge.
 **Not verified:** nothing is deployed; nothing was viewed in a signed-in browser; neither cleanup script has touched a real database; several small follow-up fixes were not reviewed again.
 **Still open:** remaining decisions are labelled `needs-decision`; admin and data-service request limits await an answer (`#995`); account deletion re-sign-in (`#738`), excluded-sector warning (`#987`) and price-refresh follow-ups are not built.
+
+## 2027-01-01 — Second round of open issues
+
+**What changed:** Merged `#1113` (IPO rows read again), `#1115` (account deletion emails, ADR 0128), `#1116` (excluded-sector warning), `#1118` (unreadable filings), `#1119` (coverage command), `#1121` to `#1124` (default alerts once, import notes, screener tabs, hashed workflow installs). This PR adds `scripts/migrate_production.py`, which replaces the `vercel env run` migration command (#1095).
+**Verified:** tests and CI; reviews of the stored-data, account and migration changes.
+**Not verified:** nothing is deployed; the migration script, the deletion emails and the changed workflows have not run for real; small review fixes were not reviewed again.
