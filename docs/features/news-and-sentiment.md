@@ -354,7 +354,7 @@ No news data is written by the Next app to Postgres. The Next app reads the feed
 | AI provider (user key) | Stock brief and stock signals | user's own key | the user's account | as above | Sends up to 5 (`stockInput.ts:16`) or 10 (`stockSignalsServer.ts:11`) headline titles with their tone. |
 | AI provider (user key) | Mitra chat, portfolio context | user's own key | the user's account | per chat rules | Sends up to 10 headlines (`chatContext.ts`, `MAX_NEWS`) with tone labels. |
 | Cost controls endpoint (`COST_CONTROLS_URL`) | Operator AI kill switch for ingestion tone | none in code | n/a | answer cached 60 s | If set, scoring runs only when the answer is clearly `allowed: true`; anything else, including errors, means no scoring. |
-| Corpus indexer | `search_context` passages | Mongo and embeddings as in ADR 0020 | free (local embeddings) | every two hours (`index-corpus.yml`) | Embeds the newest 150 items with `includeRegulatory: true` and prunes chunks older than 45 days. A source whose stored windows already match is skipped before embedding (#701), so only new or changed items cost CPU. Changed items are embedded together, up to 32 windows a request, to stay within the data service's rate limit (#995). Items already older than the 45 days are not embedded. |
+| Corpus indexer | `search_context` passages | Mongo and embeddings as in ADR 0020 | free (local embeddings) | every two hours (`index-corpus.yml`) | Embeds the newest 150 items with `includeRegulatory: true` and prunes news chunks older than 45 days, regulator notices older than 180. A source whose stored windows already match is skipped before embedding (#701), so only new or changed items cost CPU. Changed items are embedded together, up to 32 windows a request, to stay within the data service's rate limit (#995). Items already older than the 45 days are not embedded. |
 
 Channels (where news appears): `/news` page; stock page `DeepDive`; index page; portfolio page; Mitra chat context and tools; stock brief; MCP `get_news`; retrieval corpus. Not in: the daily digest (`lib/mailings/digest.ts` has no news input), email notifications, alerts.
 
@@ -415,8 +415,9 @@ Names only. Values are never documented here. Service settings are named as the 
 | A database connect stalls | The read takes about 10 s longer, then carries on. | `app/db/session.py`, `connect_with_retry` (every route of the data service, #896). A second stall fails the request. |
 | The database drops a connection mid-query | That one read fails with a 500; the next one works. | Seen once (26 December 2026, "server conn crashed?"). Not retried. |
 | Feed has rows older than retention | Old rows stay visible until a refresh that fetches something prunes them. | No age filter in `get_news` (`news_service.py`, `get_news`). |
-| Corpus keeps regulator notices for 45 days, not 180 | Mitra's `search_context` stops finding RBI, TRAI and SEBI notices after 45 days, though Postgres keeps them for 180. | `indexer.ts:133-136` deletes every `docType: 'news'` chunk older than 45 days (default at `indexer.ts:220`). `newsMeta` (`indexer.ts:109`) uses that type for regulator items too, because `fetchRecentNews` sends `includeRegulatory: true` (`indexer.ts:125`). |
-| Corpus chunks outlive their source rows | A story the feed has dropped after 30 days can still be retrieved until its chunk passes 45 days. | Two retention clocks: `NEWS_RETENTION_DAYS` (30) in Postgres and the indexer's 45 days in Mongo. Not reconciled in code. |
+| One stored row is refused by the database | That story is left out and logged; the rest are stored (#703). | `news_service._store`, SQLSTATE classes 22 and 23 only. A lost connection still fails the refresh. |
+| The data service is down during a corpus run | The run reports "the data service did not answer" in `errors` (#703). | `indexer.ts`, `fetchRecentNews`. |
+| Corpus chunks outlive their source rows | A story the feed has dropped after 30 days can still be retrieved until its chunk passes 45 days. | Two retention clocks: `NEWS_RETENTION_DAYS` (30) in Postgres and the indexer's 45 days in Mongo. Not reconciled for news. Regulator notices are kept 180 days in both (#703), told apart by the link's host (`rbi.org.in`, `trai.gov.in`, `sebi.gov.in`). |
 
 Staleness and missing sentiment, as shown:
 - Each story shows its relative time (`relativeTime`) and an ISO `dateTime` attribute. There is no banner for an old feed.
@@ -441,7 +442,9 @@ Tests exist; none were run for this page (the brief did not allow it).
 | Storing, and storing during a prune | `services/fundamentals-api/tests/test_news_store_db.py` | pytest, needs a throwaway Postgres (`NEWS_TEST_DATABASE_URL`). |
 | Gemini Decision at ingestion | `services/fundamentals-api/tests/test_news_decision.py` | pytest. |
 | Regulator notices and DB behaviour | `services/fundamentals-api/tests/test_news_regulatory_db.py` | pytest, touches the database; not run. |
-| Corpus indexer | `src/lib/rag/indexer.test.ts` | Vitest; not read for this page. |
+| Corpus indexer | `src/lib/rag/indexer.test.ts` | Vitest. |
+| News read, paging and a refused row | `services/fundamentals-api/tests/test_news_read_db.py` | pytest, real SQL; runs in CI. |
+| Decision prompt, app and service | `tests/fixtures/news_tone_contract.json`, checked by `test_news_decision.py` and `toneContract.test.ts` | Change the prompt in both. |
 
 Not covered as far as the files read show: the news page client (`NewsFeedClient`) and the components have no test file in `src/components/news/`. The retention prune against real Mongo chunks and the stale-read path against live feeds are not tested here.
 
@@ -488,6 +491,8 @@ news filters read Positive tone and Negative tone.
 **Update, 2026-12-30 (#942):** reads that refreshed took up to 40 s against the app's 15 s. Cloud Run logs showed, on a warm instance, about 5.5 s between the last market feed and the next call (name tagging ran about 2,300 regexes per headline on the event loop, plus the parse, one query and the cost switch), about 4 to 5 s of regulator feeds fetched in turn, one company fetched and stored at a time, and a full refresh on "Load more" reads. All four were changed (sections 5 and 12). Checked with the offline tests, the real-SQL store tests and one timed local run against real feeds; **not** checked on Cloud Run. Container start-up (3 to 20 s in the same logs) is unchanged.
 
 **Update, 2026-12-31 (#942):** the News, stock, index and portfolio pages now get stored rows first and the refresh follows (section 5). Checked with offline tests only; **not** run against Cloud Run. Needs a data service deploy; an app deployed ahead of it behaves as before.
+
+**Update, 2026-12-31 (#703, part):** a refused row no longer loses the batch; the symbol read is a semi-join with no `DISTINCT`; regulator chunks are kept 180 days (a chunk already pruned at 45 days returns only if its item is still among the newest 150); the corpus run reports an unreachable service; the Decision prompt has a shared contract fixture. Open on #703: the `(published_at, id)` index (needs a migration), bulk insert, indexing a story under every symbol (needs a change to the chunk schema and vector filter), and the nested-name tagging case (with #702). The cron route's no-secret path is self-host development only and `GET` is kept, both on purpose. Checked with offline tests and a throwaway Postgres.
 
 ### Later fixes (from the PR log, checked in code on 2026-12-25)
 
