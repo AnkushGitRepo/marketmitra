@@ -8,7 +8,10 @@ const EXCHANGE_SUFFIX = /(?:-EQ|\.NS|\.BO|\.NSE|\.BSE)$/i;
 const SUMMARY_LABEL = /^(?:grand\s+|net\s+|sub\s*)?(?:total|totals|summary)\s*:?$/i;
 const PRICE_DECIMALS = 100;
 
-/** "1,25,450.50", "₹2,310.35", "Rs. 99" → a number. Anything unreadable, or negative (including "(5)"), is NaN. */
+/**
+ * "1,25,450.50", "₹2,310.35", "Rs. 99" → a number. Anything unreadable, or in brackets, is NaN. A leading minus is kept,
+ * so callers accept only amounts above zero.
+ */
 export function parseAmount(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
   if (typeof value !== 'string') return NaN;
