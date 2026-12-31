@@ -131,3 +131,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1053` (`#1060`): a price with no market time no longer claims the fetch time. `#1054` (`#1061`): conviction funds and the comparison report no longer read an outage as missing. Filed `#1059`.
 **Verified:** tests first; CI.
 **Not verified:** not reviewed separately, not tried in a browser, not deployed.
+
+## 2026-12-31 — News refresh and the fund page
+
+**What changed:** part of `#1059` (`#1062`): the fund page no longer says "not found" during an outage. Part of `#942` (`#1064`): news pages show stored headlines and refresh after; other callers still wait. Filed `#1063`.
+**Verified:** tests first; CI. The first version of the news change was reviewed.
+**Not verified:** the review fixes were not reviewed again; not tried in a browser or against Cloud Run; not deployed (news needs a data service deploy).
+
+## 2026-12-31 — Deploy of 145ba2a and the news change
+
+**What changed:** on the maintainer's "deploy": data service `00029-5xc`, then the app (`145ba2a`, v0.7.0).
+**Verified:** smoke checks; a deferred news read answers quickly and says a refresh is due, and after an ordinary read it no longer is; no 429 or errors logged just after.
+**Not verified:** the signed-in News page and the app's own follow-up refresh; request-limit behaviour under real traffic.
