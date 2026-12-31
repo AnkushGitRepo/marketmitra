@@ -17,6 +17,8 @@ vi.mock('@/lib/system/eventLog', () => ({
   logEvent: (entry: unknown) => mockLogEvent(entry),
 }));
 
+vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ findOne: async () => null }) }) }));
+
 import { pausedJob } from './pausedJob';
 
 describe('pausedJob', () => {
@@ -53,5 +55,18 @@ describe('pausedJob', () => {
     expect(mockLogEvent).toHaveBeenCalledWith(
       expect.objectContaining({ level: 'warn', source: 'cron:index-corpus' })
     );
+  });
+
+  it('keeps a skipped run of a publicly listed job out of the history from a local build (#998)', async () => {
+    mockScheduledJobsStopped.mockResolvedValue(true);
+    vi.stubEnv('NEXT_PUBLIC_DEPLOYMENT_MODE', 'hosted');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    expect((await pausedJob('cron:evaluate-alerts'))?.status).toBe(200);
+    expect(mockLogEvent).not.toHaveBeenCalled();
+
+    // Other jobs are not in the public history, so the operator still sees them.
+    await pausedJob('cron:send-digest');
+    expect(mockLogEvent).toHaveBeenCalledTimes(1);
+    vi.unstubAllEnvs();
   });
 });
