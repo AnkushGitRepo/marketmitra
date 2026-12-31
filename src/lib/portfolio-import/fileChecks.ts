@@ -59,11 +59,16 @@ async function inspectZip(buffer: Buffer): Promise<ZipVerdict> {
   try {
     const { files } = await JSZip.loadAsync(buffer);
     let remaining = MAX_UNZIPPED_BYTES;
+    // Entries of a real zip never overlap, so together they hold fewer bytes than the file. Without this, many names
+    // for one stream would have the same bytes inflated again and again (#1096).
+    let unread = buffer.length;
     for (const file of Object.values(files)) {
       const packed = (file as unknown as { _data: PackedEntry | PromiseLike<unknown> })._data;
       if ('then' in packed) continue;
       const { compressedContent, uncompressedSize, compression } = packed;
       if (compression.magic !== STORED && compression.magic !== DEFLATED) return 'unreadable';
+      unread -= compressedContent.length;
+      if (unread < 0) return 'unreadable';
       const size =
         compression.magic === STORED
           ? compressedContent.length

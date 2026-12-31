@@ -1,4 +1,4 @@
-import { deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
@@ -179,6 +179,35 @@ describe('checkFileContent (#678)', () => {
   it('refuses a flood of directory records before reading them', async () => {
     const entries = Array.from({ length: 2001 }, (_, i) => ({ name: `${i}.xml`, content: Buffer.from('<a/>') }));
     expect(await checkFileContent('xlsx', archive(entries, 1))).toContain('too large');
+  });
+
+  // Overlapping entries would make the size check inflate the same bytes again for every name (#1096).
+  it('refuses entries that share their compressed bytes', async () => {
+    const whole = archive([{ name: '0.xml', content: Buffer.alloc(200_000, 'a') }]);
+    const directoryAt = whole.readUInt32LE(whole.length - 6);
+    const record = whole.subarray(directoryAt, whole.length - 22);
+    const endOf = (records: readonly Buffer[]): Buffer => {
+      const end = Buffer.from(whole.subarray(whole.length - 22));
+      end.writeUInt16LE(records.length, 8);
+      end.writeUInt16LE(records.length, 10);
+      end.writeUInt32LE(Buffer.concat(records).length, 12);
+      return end;
+    };
+    // The reader takes a name from the local header, which they share, unless a Unicode path field renames it.
+    const records = Array.from({ length: 5 }, (_, i) => {
+      const name = Buffer.from(`${i}.xml`);
+      const field = Buffer.alloc(9);
+      field.writeUInt16LE(0x7075, 0);
+      field.writeUInt16LE(5 + name.length, 2);
+      field.writeUInt8(1, 4);
+      field.writeUInt32LE(crc32('0.xml'), 5);
+      const copy = Buffer.concat([record, field, name]);
+      copy.writeUInt16LE(field.length + name.length, 30);
+      return copy;
+    });
+    expect(Object.keys((await JSZip.loadAsync(Buffer.concat([whole.subarray(0, directoryAt), ...records, endOf(records)]))).files)).toHaveLength(5);
+    const shared = Buffer.concat([whole.subarray(0, directoryAt), ...records, endOf(records)]);
+    expect(await checkFileContent('xlsx', shared)).toContain('corrupted');
   });
 
   it('refuses a damaged zip', async () => {
