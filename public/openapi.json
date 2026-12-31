@@ -11499,7 +11499,7 @@
             "description": "Invalid input."
           },
           "502": {
-            "description": "The data service did not answer, so an IPO not already on the board could not be looked up."
+            "description": "The data service did not answer, so a fund or IPO not already on the board could not be looked up."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

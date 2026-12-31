@@ -2,7 +2,7 @@ import { generateInsightText } from '@/lib/ai/generate';
 import type { AiConfig } from '@/lib/ai/providers';
 import { generateWithSearch } from '@/lib/ai/research/generateWithSearch';
 import { liveWebDeps } from '@/lib/ai/research/webTools';
-import { getCompany, getFinancials, getRatios } from '@/lib/dashboard/fundamentalsApi';
+import { getCompanyStrict, getFinancialsStrict, getRatiosStrict } from '@/lib/dashboard/fundamentalsApi';
 import { runScreenerPage } from '@/lib/dashboard/screener';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import { strictLookups } from '../outage';
@@ -20,9 +20,10 @@ const RETRIEVED_PASSAGES = 8;
 /** The data a comparison reads. */
 export const liveCompareGetters = (): CompareGetters => ({
   resolve: (raw) => resolveSymbol(raw, strictLookups),
-  company: getCompany,
-  ratios: getRatios,
-  profitAndLoss: (symbol) => getFinancials(symbol, 'profit_and_loss'),
+  // Strict: an outage is the route's 503, never a report with blank figures (#1054).
+  company: getCompanyStrict,
+  ratios: getRatiosStrict,
+  profitAndLoss: (symbol) => getFinancialsStrict(symbol, 'profit_and_loss'),
   page: runScreenerPage,
 });
 

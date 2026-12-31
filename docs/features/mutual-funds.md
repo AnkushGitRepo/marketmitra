@@ -64,7 +64,7 @@ Non-goals (as implemented today):
 
 **Export.** The "export" link goes to `/api/funds/export?<current filters>` (`FundsPageClient.tsx:207`). Up to 10,000 rows.
 
-**Add to the conviction board.** `ConvictionButton kind="fund"` on the detail page. A fund entry is keyed by its scheme code. Its target creates a `nav_threshold` alert with `schemeCode`, `fundName`, `direction` and `threshold` (`src/lib/conviction/store.ts:116-126`, ADR 0095).
+**Add to the conviction board.** `ConvictionButton kind="fund"` on the detail page. A fund entry is keyed by its scheme code. Its target creates a `nav_threshold` alert with `schemeCode`, `fundName`, `direction` and `threshold` (`src/lib/conviction/store.ts:116-126`, ADR 0095). If the data service does not answer, adding a new fund answers 502 rather than "not found"; a fund already on the board can still be edited (#1054).
 
 ## 4. Architecture
 

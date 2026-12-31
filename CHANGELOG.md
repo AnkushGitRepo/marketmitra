@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - When Yahoo gives no time for a price, MarketMitra no longer stamps it with the current time: the price is still shown, the index page says its time is not known, the digest email names no clock time, and alerts that say "today" wait for a dated price. (#1053)
+- While the data service is not answering, adding a fund to the conviction board no longer says the fund could not be found, and a company comparison says the service is unavailable instead of producing a report with blank figures. (#1054)
 - The backup price source now reports the exchange's own time for a price, not the time it was fetched, so an old price is no longer treated as today's by price alerts; if the exchange gives no time, the price is still shown but does not fire them. (#1052)
 - In onboarding, the stock search list now closes on Escape or when you move on, and when search is unavailable it no longer covers the Add button: you can type the NSE symbol yourself. (#1047)
 - While the market data service is down, adding an IPO to your conviction board now says the service did not answer instead of that the IPO could not be found, and a research report is no longer written without the company's data. (#1039)
