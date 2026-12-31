@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ADVISOR_REVIEW_EVERY_MS, DISPATCH_EVERY_MS, SWEEP_EVERY_MS, TICK_EVERY_MS } from './localSchedule';
+import { ADVISOR_REVIEW_EVERY_MS, ALERTS_EVERY_MS, DISPATCH_EVERY_MS, SWEEP_EVERY_MS, TICK_EVERY_MS } from './localSchedule';
 
 const quietSweep = async (userId: string) => ({
   counts: { initiated: 0, deferred: 0, checked: 0, requeued: 0 },
@@ -19,8 +19,19 @@ const advisorEnabled = vi.fn(() => false);
 const advisorReview = vi.fn<(userId: string) => Promise<null>>(async () => null);
 vi.mock('@/lib/advisor/flag', () => ({ isAdvisorEnabled: () => advisorEnabled() }));
 vi.mock('@/lib/advisor/journal/reviewJob', () => ({ runAdvisorReviewJob: (userId: string) => advisorReview(userId) }));
-vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => false }));
-vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => undefined) }));
+const hosted = vi.fn(() => false);
+const evaluateAlerts = vi.fn<(now: Date) => Promise<unknown>>(async () => ({}));
+const jobsStopped = vi.fn(async () => false);
+const logEvent = vi.fn<(entry: { source: string }) => Promise<void>>(async () => undefined);
+vi.mock('@/lib/alerts/evaluate', () => ({ evaluateAlerts: (now: Date) => evaluateAlerts(now) }));
+vi.mock('@/lib/costs/gate', () => ({ scheduledJobsStopped: () => jobsStopped() }));
+vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => hosted() }));
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: (entry: { source: string }) => logEvent(entry) }));
+
+/** A Sunday, so the analyst tests never meet the price alert check. */
+const MARKET_CLOSED = new Date('2026-12-27T06:00:00Z');
+/** Wednesday 10:30 IST. */
+const MARKET_OPEN = new Date('2026-12-30T05:00:00Z');
 
 const globalState = globalThis as typeof globalThis & { __mmLocalAiSchedule?: { timer: ReturnType<typeof setInterval> | null } };
 
@@ -33,6 +44,14 @@ async function flush(): Promise<void> {
 describe('startLocalAiSchedule', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(MARKET_CLOSED);
+    hosted.mockReset();
+    hosted.mockReturnValue(false);
+    evaluateAlerts.mockReset();
+    evaluateAlerts.mockResolvedValue({});
+    jobsStopped.mockReset();
+    jobsStopped.mockResolvedValue(false);
+    logEvent.mockClear();
     sweep.mockReset();
     sweep.mockImplementation(quietSweep);
     dispatch.mockClear();
@@ -143,6 +162,86 @@ describe('startLocalAiSchedule', () => {
     await vi.advanceTimersByTimeAsync(DISPATCH_EVERY_MS);
     await flush();
     expect(dispatch).toHaveBeenCalledTimes(2);
+  });
+
+  describe('price alert checks (#1046)', () => {
+    async function start(at: Date): Promise<() => void> {
+      vi.setSystemTime(at);
+      const { startLocalAiSchedule } = await import('./localAiSchedule');
+      startLocalAiSchedule();
+      await vi.advanceTimersByTimeAsync(0);
+      return startLocalAiSchedule;
+    }
+
+    it('checks on start during market hours, then every ten minutes', async () => {
+      const startAgain = await start(MARKET_OPEN);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(1);
+      expect(evaluateAlerts).toHaveBeenLastCalledWith(MARKET_OPEN);
+
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS - TICK_EVERY_MS);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(TICK_EVERY_MS);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(2);
+
+      startAgain();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits for the market to open, and stops after the close', async () => {
+      await start(new Date('2026-12-30T03:40:00Z')); // 09:10 IST
+      expect(evaluateAlerts).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5 * TICK_EVERY_MS); // 09:15 IST
+      expect(evaluateAlerts).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(7 * 60 * 60 * 1000); // 16:15 IST
+      const afterClose = evaluateAlerts.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(afterClose);
+    });
+
+    it('checks even while a slow analyst catch-up is still running', async () => {
+      sweep.mockImplementation(() => new Promise(() => undefined));
+      await start(MARKET_OPEN);
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not start a second check while one is still running', async () => {
+      evaluateAlerts.mockImplementation(() => new Promise(() => undefined));
+      await start(MARKET_OPEN);
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs a failed check and tries again next time', async () => {
+      evaluateAlerts.mockRejectedValueOnce(new Error('database unavailable'));
+      await start(MARKET_OPEN);
+      expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ source: 'scheduler:local-alerts' }));
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS);
+      expect(evaluateAlerts).toHaveBeenCalledTimes(2);
+    });
+
+    it('respects the scheduled jobs kill switch', async () => {
+      jobsStopped.mockResolvedValue(true);
+      await start(MARKET_OPEN);
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS);
+      expect(evaluateAlerts).not.toHaveBeenCalled();
+    });
+
+    it('never checks on the hosted site', async () => {
+      hosted.mockReturnValue(true);
+      await start(MARKET_OPEN);
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS);
+      expect(evaluateAlerts).not.toHaveBeenCalled();
+    });
+
+    it('never checks when LOCAL_AI_SCHEDULE is off', async () => {
+      process.env.LOCAL_AI_SCHEDULE = 'off';
+      await start(MARKET_OPEN);
+      await vi.advanceTimersByTimeAsync(ALERTS_EVERY_MS);
+      expect(evaluateAlerts).not.toHaveBeenCalled();
+    });
   });
 
   describe('Advisor thesis review', () => {
