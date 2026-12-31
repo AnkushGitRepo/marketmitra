@@ -25,16 +25,21 @@ export function toggleSelection(selected: readonly CompareItem[], item: CompareI
   return { selected: [...selected, item], blocked: false };
 }
 
-/** Up to three distinct valid scheme codes from `?codes=1,2,3`, in order; anything else is dropped. */
-export function parseCompareCodes(raw: string | null): number[] {
+/** The distinct valid scheme codes in `?codes=1,2,3`, in order; anything else is dropped. */
+function distinctCodes(raw: string | null): number[] {
   if (!raw) return [];
-  const codes: number[] = [];
-  for (const part of raw.split(',')) {
-    const code = parseSchemeCode(part.trim());
-    if (code !== null && !codes.includes(code)) codes.push(code);
-    if (codes.length === MAX_COMPARE) break;
-  }
-  return codes;
+  const codes = raw.split(',').flatMap((part) => parseSchemeCode(part.trim()) ?? []);
+  return [...new Set(codes)];
+}
+
+/** The codes a comparison shows: the first three of them. */
+export function parseCompareCodes(raw: string | null): number[] {
+  return distinctCodes(raw).slice(0, MAX_COMPARE);
+}
+
+/** True when the list names more funds than one comparison holds. */
+export function hasExtraCompareCodes(raw: string | null): boolean {
+  return distinctCodes(raw).length > MAX_COMPARE;
 }
 
 export function compareHref(codes: readonly number[]): string {
