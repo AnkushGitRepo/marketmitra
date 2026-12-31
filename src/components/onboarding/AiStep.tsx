@@ -167,7 +167,7 @@ export function AiStep({ initialKeys, encConfigured, onKeysChange, hosted, hasAi
         {hosted ? ' On the hosted site, automatic analysts make at most 20 AI calls a day on your keys.' : ''}{' '}
         {hasAiKey && keys.length === 0
           ? 'This server already has an AI key, so your own is optional.'
-          : `Without a key, the holdings you add are not watched by an analyst. Your portfolio, risk cards, ${hosted ? 'price alerts, ' : ''}screener and stock pages still work, and you can add a key later in Settings.`}
+          : `Without a key, the holdings you add are not watched by an analyst. Your portfolio, risk cards, price alerts, screener and stock pages still work, and you can add a key later in Settings.`}
       </p>
 
       {!encConfigured && (

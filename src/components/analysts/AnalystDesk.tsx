@@ -115,7 +115,7 @@ export function AnalystDesk({ initial, hosted }: { readonly initial: DeskData; r
 
   const remove = (s: string) => act(`rm-${s}`, () => fetch(`/api/analysts/${s}`, { method: 'DELETE' }), 'Could not remove the analyst.');
 
-  const keyNotice = deskKeyNotice(initial.analysts, initial.hasAiKey, hosted);
+  const keyNotice = deskKeyNotice(initial.analysts, initial.hasAiKey);
   const canBrief = initial.hasAiKey !== false || initial.analysts.some((a) => a.hasDossier);
   const summary = summarizeDesk(initial.analysts, now);
   const counts = filterCounts(initial.analysts, now);

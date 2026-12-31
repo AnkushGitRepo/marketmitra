@@ -121,7 +121,7 @@ export function OnboardingWizard({
   const existingSummary = existingSetupSummary(initialHoldings.length, initialRiskProfile);
 
   if (summary) {
-    return <CompletionScreen summary={summary} risk={savedRisk} provider={provider} symbols={holdings.map((h) => h.symbol)} onNavigate={leave} hosted={hosted} />;
+    return <CompletionScreen summary={summary} risk={savedRisk} provider={provider} symbols={holdings.map((h) => h.symbol)} onNavigate={leave} />;
   }
 
   return (

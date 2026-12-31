@@ -5,8 +5,8 @@ import type { AnalystStatus } from './types';
 
 export const NO_KEY_NOTE = 'There is no working AI key, so nothing is watching this stock. Add one in Settings.';
 
-/** Price alerts are named only on the hosted site: a plain self-host has nothing that runs them on a schedule. */
-export const stillUsable = (hosted: boolean): string => `your portfolio, ${hosted ? 'price alerts, ' : ''}the screener and stock pages`;
+/** What works without a key. Price alerts need none: the hosted cron or the self-host's own timer checks them (#1046). */
+export const STILL_USABLE = 'your portfolio, price alerts, the screener and stock pages';
 
 interface NoteSubject {
   readonly status: AnalystStatus;
@@ -23,9 +23,9 @@ export function keyAwareNote({ status, hasDossier, statusNote }: NoteSubject, ha
 }
 
 /** The Agents page notice, or null. Analysts that already have a dossier still record plain events, so they are not counted. */
-export function deskKeyNotice(analysts: ReadonlyArray<{ readonly hasDossier: boolean }>, hasKey: boolean | null, hosted: boolean): string | null {
+export function deskKeyNotice(analysts: ReadonlyArray<{ readonly hasDossier: boolean }>, hasKey: boolean | null): string | null {
   if (hasKey !== false) return null;
-  const stillWorks = `You can still use ${stillUsable(hosted)}.`;
+  const stillWorks = `You can still use ${STILL_USABLE}.`;
   if (analysts.length === 0) return `There is no working AI key, so no analyst can watch anything yet. ${stillWorks}`;
   const unwatched = analysts.filter((a) => !a.hasDossier).length;
   if (unwatched === 0) return null;
