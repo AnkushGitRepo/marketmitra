@@ -2,6 +2,7 @@
 // handler so it can be invoked directly (tests, a manual admin trigger).
 
 import { getCompany, getPrices, getQuotes, getRatios, type PricePointOut } from '@/lib/dashboard/fundamentalsApi';
+import { fetchIndexHistory, isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { getIposOrNull, type Ipo } from '@/lib/dashboard/iposApi';
 import { listHoldings, type Holding } from '@/lib/holdings';
 import { getFund } from '@/lib/funds/api';
@@ -199,7 +200,9 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
   const drawdownHistoryBySymbol = new Map<string, PricePointOut[] | null>();
   await Promise.all(
     drawdownSymbols.map(async (sym) => {
-      drawdownHistoryBySymbol.set(sym, await guarded(`price history for ${sym}`, null, () => getPrices(sym, '1mo')));
+      // An index has no company price history in the data service (#1016).
+      const history = () => (isTrackedIndexName(sym) ? fetchIndexHistory(sym, '1mo') : getPrices(sym, '1mo'));
+      drawdownHistoryBySymbol.set(sym, await guarded(`price history for ${sym}`, null, history));
     })
   );
 

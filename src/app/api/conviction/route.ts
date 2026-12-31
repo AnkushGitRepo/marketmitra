@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { getFund } from '@/lib/funds/api';
 import { getIpos } from '@/lib/dashboard/iposApi';
+import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { isPriceableSymbol } from '@/lib/alerts/symbolCheck';
 import { ipoBoardTrigger } from '@/lib/conviction/ipoEntry';
 import { convictionInputSchema, MAX_ENTRIES_PER_USER } from '@/lib/conviction/schema';
@@ -30,6 +31,11 @@ export async function PUT(request: Request) {
   try {
     let input: Parameters<typeof upsertEntry>[1] = parsed.data;
     if ((parsed.data.kind ?? 'stock') === 'stock') {
+      const { symbol, maxPe } = parsed.data;
+      // A number would save a P/E alert that never fires (#1016); null still clears one saved earlier.
+      if (typeof maxPe === 'number' && isTrackedIndexName(symbol)) {
+        return NextResponse.json({ success: false, data: null, error: `${symbol} is an index, which has no P/E here. Leave the P/E level empty.` }, { status: 422 });
+      }
       if (!(await isPriceableSymbol(parsed.data.symbol))) {
         return NextResponse.json({ success: false, data: null, error: 'That stock could not be found.' }, { status: 404 });
       }

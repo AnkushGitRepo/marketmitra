@@ -53,6 +53,14 @@ describe('/api/conviction', () => {
     expect(upsertEntry).not.toHaveBeenCalled();
   });
 
+  it('refuses a P/E level on an index, which has no P/E and could never fire (#1016)', async () => {
+    const res = await put({ symbol: 'nifty 50', maxPe: 20 });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe('NIFTY 50 is an index, which has no P/E here. Leave the P/E level empty.');
+    expect(upsertEntry).not.toHaveBeenCalled();
+    expect((await put({ symbol: 'nifty 50', maxPe: null })).status).toBe(200);
+  });
+
   it('saves a valid entry with an upper-cased symbol', async () => {
     expect((await put({ symbol: ' tcs ', targetPrice: 3800 })).status).toBe(200);
     expect(isPriceableSymbol).toHaveBeenCalledWith('TCS');

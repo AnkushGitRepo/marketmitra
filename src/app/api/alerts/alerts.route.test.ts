@@ -134,6 +134,12 @@ describe('POST /api/alerts', () => {
     expect(isPriceableSymbol).not.toHaveBeenCalled();
   });
 
+  it('422s on a P/E alert on an index, which has no P/E and could never fire (#1016)', async () => {
+    const res = await post({ type: 'valuation_pe', symbol: 'nifty 50', params: { maxPe: 20 } });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe('NIFTY 50 is an index, which has no P/E here. Choose a company for a P/E alert.');
+    expect(store.createAlert).not.toHaveBeenCalled();
+  });
 });
 
 describe('PATCH /api/alerts/[id]', () => {
