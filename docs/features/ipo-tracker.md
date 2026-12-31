@@ -208,9 +208,11 @@ stateDiagram-v2
 
 **Dates.** Calendar dates are IST civil dates. The scraper takes "today" as `ist_today()` (`scraper.py:34-36`) and infers the year for a bare "10-Sep" within six months of today (`_parse_dmon`, `scraper.py:63-83`).
 
-**Source status (scraper).** `_derive_status` (`scraper.py:103-113`): `listed` when the name carries "L@" or the listing date is on or before today; `closed` when the close date is before today; `open` when open and close bracket today; otherwise `upcoming`. An issue with no dates is `upcoming`, and the code has a redundant second branch for that case (line 111-113).
+**Source status (scraper).** `_derive_status` (`scraper.py`): `listed` when the name carries "L@", the listing date has passed, or it is listing day and 10:00 IST has come (#696); `closed` when the close date is before today; `open` when open and close bracket today; otherwise `upcoming`. An issue with no dates is `upcoming`, and the code has a redundant second branch for that case (line 111-113).
 
-**UI phase.** `ipoPhase` (`ipoFilters.ts:41-50`): an open or upcoming issue past its close date is `closed`; an upcoming issue inside its window is `open`; a closed issue whose allotment date has passed is `allotted`. Groups: `live` (open or upcoming), `closed` (closed or allotted), `listed`. Sort order: open issues first, closing soonest; then upcoming by open date. Closed and listed newest first.
+**Read-time status.** `GET /ipos` and the app both move a stored status forwards from the dates on every read, never backwards (#696).
+
+**UI phase.** `ipoPhase` (`ipoFilters.ts:41-50`): an open or upcoming issue past its close date is `closed`; an upcoming issue inside its window is `open`; a closed issue whose listing date has passed is `listed`; a closed issue whose allotment date has passed is `allotted`. Groups: `live` (open or upcoming), `closed` (closed or allotted), `listed`. Sort order: open issues first, closing soonest; then upcoming by open date. Closed and listed newest first.
 
 **Pills.** `ipoBadge` (`ipoView.ts:55-75`): "Closes today" on the last day; "Closes tomorrow" or "Closes in N days" within two days (`CLOSING_SOON_DAYS`, `ipoView.ts:12`); "Opens tomorrow" or "Opens in N days" for upcoming.
 
@@ -218,7 +220,7 @@ stateDiagram-v2
 
 **GMP tone.** `gmpView` (`ipoView.ts:85-93`): no figure shows "GMP: awaiting data" (never zero). Negative is `loss`; zero is `flat`; a percentage of at least 20 (`HOT_GMP_PCT`, `ipoView.ts:10`) is `hot`; any other positive is `gain`.
 
-**GMP matching (ipomarket).** A row matches when the company name (lower case, with the words ipo, sme, ltd, limited, invit removed) and the upper price of the band match (`gmp.py:100-127`). An unmatched row gets no GMP keys, so the stored GMP is kept. A matched row clears the stored day range (`gmp_low`, `gmp_high`) because the source gives none.
+**GMP matching (ipomarket).** A row matches when the company name (lower case, with the words ipo, sme, ltd, limited, invit removed) and the upper price of the band match (`gmp.py`). An open or upcoming row with no price yet matches on the name alone when that name is unique on both sides (#696); a revised price band still does not match. An unmatched row gets no GMP keys, so the stored GMP is kept. A matched row clears the stored day range (`gmp_low`, `gmp_high`) because the source gives none.
 
 **Subscription.** The overall figure is the report's `subscription_times`. The category multiples (`sub_qib`, `sub_nii`, `sub_snii`, `sub_bnii`, `sub_retail`) come from the subscription page's latest bidding day (`subscription.py:82-104`). A dash in that row is stored as unknown, not zero. The subscription page's total (`sub_total`) is parsed for checking and not stored.
 
@@ -243,7 +245,7 @@ stateDiagram-v2
 **Brief cache.** The key is the slug, plus the user id for an unrestricted brief (`ipoBriefCacheKey`). TTL 12 hours (`ipoBrief.ts:15`). The input hash (version 4) buckets GMP percentage to 5 points and floors the overall subscription, so a small tick does not create a new brief (`ipoBrief.ts:46-61`).
 
 **Alerts (`ipoAlerts.ts`).**
-- Per-IPO: `opens` fires on the open date, `last_day` on the close date, `allotment_listing` on either date (only if one is known). `gmp_threshold` compares the signed GMP percentage, or the signed GMP, with the threshold, so a discount never fires (#770; the list says "premium >= N%"). The watch's own GMP trigger is stricter (#695): it needs an open or upcoming issue and a premium at or above the threshold, and does not fire for closed or listed issues or discounts. It returns null (skip) when the IPO is missing or the figure is unknown, and never fires on missing data.
+- Per-IPO: `opens` fires while bidding is on (from the open date until the day before the close date), `last_day` on the close date, `allotment_listing` on either date, or the day after it when that day was missed and the alert already existed. A late message gives the date, never "today" (ADR 0017 amendment, #696). `gmp_threshold` compares the signed GMP percentage, or the signed GMP, with the threshold, so a discount never fires (#770; the list says "premium >= N%"). The watch's own GMP trigger is stricter (#695): it needs an open or upcoming issue and a premium at or above the threshold, and does not fire for closed or listed issues or discounts. It returns null (skip) when the IPO is missing or the figure is unknown, and never fires on missing data.
 - Watch: one per user. Keys are `<slug>:<subkey>`, so an event fires once. Keys for IPOs that left the list are dropped. Mainboard-only watches skip SME issues.
 
 **Conviction board (ADR 0098).** The IPO's one alert: upcoming maps to `opens`, open to `last_day`, closed to `allotment_listing`, listed to none (`ipoBoardTrigger`, `ipoEntry.ts:10-21`). An IPO has no price target or P/E level (`schema.ts:46-47`). The slug is stored in lower case.
@@ -426,7 +428,7 @@ performance). Every finding was checked against the code before a decision. **Fi
 | 11 | Error and stale states, freshness, timeline and expand semantics, AI tag, tokens, 44px targets, copy | design | High / Medium | Issue | #699; tab keys and touch targets fixed |
 | 12 | InvestorGain's terms never reviewed (docs are headed Chittorgarh); spoofed browser User-Agent against AGENTS.md | security, senior dev | Medium | Issue, **maintainer decision** | #697 |
 | 13 | Unrestricted mode, prompt-injection handling, XSS, cron auth, SQL, ingest auth | security | n/a | Reject: checked and sound | `promptModeStore.ts`, `untrusted.ts`, `safeHref`, `cronAuth.ts` |
-| 14 | Dead "Source" link: `source_url` is stored relative and `safeHref` rejects it | security | Low | Issue | #696 |
+| 14 | Dead "Source" link: `source_url` is stored relative and `safeHref` rejects it | security | Low | Fixed (`sourceHref`) | #696 |
 
 **Verified after the fixes:** `npm run lint`, `npm run typecheck`, `npm test` (also with `MONGODB_URI` unset) and
 `pytest`. Not run locally: `npm run build` (CI). The Python ingest tests are offline; the upsert and prune were not run
@@ -442,7 +444,10 @@ works with your own AI key and is ignored when only the deployment key is in use
 - **#770 (part of #696):** status derived from the dates on each read; SME odds removed; retail unavailable over the limit; a chance under 0.5% shown as <1%; the GMP alert compares the signed premium (finding 3 and 8 above).
 - **#776 (part of #680, #710, #716):** the IPO read has a 15-second budget (`DATA_SERVICE_TIMEOUT_MS`). A timeout is the same as an unreachable service: the list shows its empty state, and `getIposOrNull` returns null so the IPO watch keeps its state.
 - **#768 (part of #699, #754):** the IPO list shows the data-unavailable block on a failed read instead of "no IPOs", and a failed IPO alert save shows its reason. The SME card and the AI brief prompt say odds are not estimated (#770).
-- **Still open:** finding 14 (dead source link), the read-path scrape (#697), and the brief cost and cache items (#698).
+- **Still open:** the read-path scrape (#697), and the brief cost and cache items (#698).
 
 **Update, 2026-12-26 (#699, completed):** `#798` replaced the bell emoji with an inline SVG, added `LiveStatus` announcements for alert saves and filter counts, wired `aria-controls` + `aria-label` + labelled `role="region"` on each card's details toggle/panel, replaced `#e8f0fb`/`#25497a` in `.status_upcoming`, and reworded category draw odds neutrally; this PR switches `IpoFilterBar` from incomplete `tablist` to `aria-pressed` buttons, adds `aria-current="step"` and sr-only state text to `IpoTimeline`, adds an accessible unofficial-estimate label to GMP, and removes all remaining raw `#fff` and sub-`12px` rules across IPO CSS modules. Persisted GMP freshness timestamps depend on `#697`.
 - **#698 (part), 2026-12-31:** concurrent requests for one IPO brief on the same server instance now share a generation (`ipoBrief.ts`, `singleFlight`; a failed one is retried with the next caller's key), and CI caches the Playwright browser. Already done before: lazy grounding, batched brief reads, parallel page reads, loading state, lazy card details, the insights index. **Still open:** a minimum age per brief (a new rate limit), sharing across instances (needs a stored lock), loading a brief when its card opens (a new route and its rate limit), batched ingest, refresh cadence, pruning closed rows with no listing date (data deletion).
+
+
+- **#696 (part), 2026-12-31:** status moved forwards on each read, listing day counts from 10:00 IST, one-day catch-up for date alerts, name-only GMP match for unpriced live issues, timeline and "Source" link fixed, `GET /api/ipos` references corrected. **Still open:** identity and pruning (needs a migration and an ADR), SME odds and golden cases (needs the SEBI circular and basis-of-allotment documents), a revised price band in the GMP match.
