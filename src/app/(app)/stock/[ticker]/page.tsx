@@ -160,8 +160,8 @@ export default async function StockPage({ params }: { params: Promise<{ ticker: 
       brief={{ mode: promptMode, initial: briefInitial }}
       financials={{
         profit_and_loss: pivotFinancials(pl ?? [], 'profit_and_loss'),
-        balance_sheet: pivotFinancials(bs ?? [], 'balance_sheet'),
-        cash_flow: pivotFinancials(cf ?? [], 'cash_flow'),
+        balance_sheet: pivotFinancials(bs ?? [], 'balance_sheet', pl ?? []),
+        cash_flow: pivotFinancials(cf ?? [], 'cash_flow', pl ?? []),
       }}
       bars={bars}
       quote={quote}
