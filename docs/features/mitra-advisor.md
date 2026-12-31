@@ -195,6 +195,8 @@ Known gap: the tranche counter and current sleeve values are never stored. They 
 
 ### 5.3 Fit check (code only)
 
+A company filed only as Financial Services, with something inside it excluded (such as Banks), is not excluded: the exclusion rule is marked unknown with a note that it may be in that sector, and the verdict no longer says it passes (#987, `possibleExclusions`). A known finer industry that was not excluded (such as Insurance) gives no note.
+
 `checkFit` answers one question: would adding this rupee amount to one name break the user's own limits? (`src/lib/advisor/diagnostics/fit.ts:35-91`).
 
 | Check | Rule | Fails when | Source |
