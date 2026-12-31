@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, case, func, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -44,6 +44,9 @@ _QUOTE_OWNED_FIELDS = ("market_cap", "current_price", "pe", "pb", "dividend_yiel
 # At most this share of a stalest-first run goes to SME, so a newly added SME
 # universe cannot starve the main-board refresh (ADR 0066).
 _SME_STALE_SHARE = 0.25
+
+# A quote this close to the newest one belongs to the same daily run (its batches are stamped minutes apart).
+_QUOTE_RUN_WINDOW = timedelta(hours=36)
 
 
 def _row_to_values(row: dict) -> dict | None:
@@ -295,7 +298,9 @@ async def get_screener_stats(session: AsyncSession, board: str = "mainboard") ->
     mainboard = await session.scalar(universe_count(False))
     sme = await session.scalar(universe_count(True))
     universe = {"mainboard": mainboard, "sme": sme, "all": (mainboard or 0) + (sme or 0)}[board]
-    quoted, quote_at, with_fundamentals, fundamentals_at = (
+    latest_quote = select(func.max(ScreenerMetricsORM.quote_updated_at)).scalar_subquery()
+    in_latest_run = ScreenerMetricsORM.quote_updated_at >= latest_quote - _QUOTE_RUN_WINDOW
+    quoted, quote_at, with_fundamentals, fundamentals_at, current, oldest_fundamentals_at = (
         await session.execute(
             _on_board(
                 select(
@@ -303,6 +308,8 @@ async def get_screener_stats(session: AsyncSession, board: str = "mainboard") ->
                     func.max(ScreenerMetricsORM.quote_updated_at),
                     func.count(ScreenerMetricsORM.fundamentals_updated_at),
                     func.max(ScreenerMetricsORM.fundamentals_updated_at),
+                    func.count().filter(in_latest_run),
+                    func.min(ScreenerMetricsORM.fundamentals_updated_at),
                 ),
                 board,
             )
@@ -315,6 +322,8 @@ async def get_screener_stats(session: AsyncSession, board: str = "mainboard") ->
         "with_fundamentals": with_fundamentals,
         "quotes_updated_at": quote_at,
         "fundamentals_updated_at": fundamentals_at,
+        "quotes_current": current,
+        "fundamentals_oldest_at": oldest_fundamentals_at,
     }
 
 
