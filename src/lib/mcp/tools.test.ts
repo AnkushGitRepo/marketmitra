@@ -498,3 +498,29 @@ describe('MCP server info', () => {
     expect(MCP_SERVER_INFO).toEqual({ name: 'marketmitra', version: APP_VERSION });
   });
 });
+
+describe('partial and screener outages over MCP (#726)', () => {
+  const handlers = async () => {
+    const { registerMarketMitraTools } = await import('./server');
+    const out: Record<string, (a: unknown) => Promise<{ isError?: boolean; content: Array<{ text: string }> }>> = {};
+    registerMarketMitraTools({ registerTool: (n: string, _c: unknown, h: never) => { out[n] = h; } } as never);
+    return out;
+  };
+
+  it('run_screener is an error, not a successful zero matches', async () => {
+    screenerApi.runScreenerPage.mockResolvedValue({ rows: [], total: 0, unavailable: true });
+    const res = await (await handlers()).run_screener({});
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toMatch(/does not mean there is no data/i);
+  });
+
+  it('get_company_fundamentals keeps what it read and names what it could not', async () => {
+    fApi.getCompanyStrict.mockResolvedValue({ symbol: 'TCS', name: 'TCS' });
+    fApi.getRatiosStrict.mockRejectedValue(new DataServiceUnavailableError('/ratios'));
+    const res = await (await handlers()).get_company_fundamentals({ symbol: 'TCS', sections: ['company', 'ratios'] });
+    expect(res.isError).toBeUndefined();
+    const body = JSON.parse(res.content[0].text) as Record<string, unknown>;
+    expect(body.unavailable).toEqual(['ratios']);
+    expect(body).not.toHaveProperty('ratios');
+  });
+});

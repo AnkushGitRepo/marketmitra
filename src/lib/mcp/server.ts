@@ -24,6 +24,8 @@ export function registerMarketMitraTools(server: McpServer): void {
     server.registerTool(tool.name, { ...tool.config, annotations: { readOnlyHint: true, openWorldHint: true } }, async (args: unknown) => {
       try {
         const data = await tool.run(args as never);
+        // Some clients the tools wrap mark an outage in the result (the screener does, for Mitra's chat); over MCP it is an error.
+        if ((data as { unavailable?: unknown }).unavailable === true) throw new DataServiceUnavailableError(tool.name);
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(data) }],
           structuredContent: data as Record<string, unknown>,
