@@ -75,7 +75,8 @@ async function bestEffort(run: () => Promise<unknown>): Promise<void> {
   try {
     await run();
   } catch (error) {
-    console.error('[notifications] could not record a delivery outcome', error);
+    const reason = error instanceof Error ? error.message : 'unknown error';
+    await logEvent({ level: 'error', source: 'alerts:delivery', message: `could not record a delivery outcome: ${reason}` });
   }
 }
 

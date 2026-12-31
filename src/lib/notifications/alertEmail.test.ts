@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderDesignedAlert } from './alertEmail';
 import type { NotificationKind, NotificationPayload } from './types';
+
+// The renderer records failures in the event log, which needs a database.
+vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => {}) }));
 
 const email = {
   type: 'STOP-LOSS',
