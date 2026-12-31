@@ -257,7 +257,7 @@ sequenceDiagram
   E->>E: getCurrentUserId, size up to 10 MB, not .xls, detect kind
   alt csv or xlsx
     E->>P: parse, find header in first 5 rows, read rows
-    P-->>E: holdings, plus skipped rows and merge notes (not returned)
+    P-->>E: holdings, plus skipped rows and merge notes (both returned, #1082)
   else image, pdf or docx
     E->>E: load user's AI config (no key gives 400 no_ai_key)
     E->>X: file bytes, or extracted text cut to 20000 characters
@@ -441,7 +441,7 @@ Checked against `public/openapi.json`. Auth is a Clerk session cookie. A persona
 | DELETE `/api/holdings/{id}` | `holdings/[id]/route.ts` | Default (proxy, hosted) | optional `reason`, `salePrice` | 200, 401, 404, 422 | Removes lots and the purchase date |
 | PUT `/api/holdings/{id}/lots` | `holdings/[id]/lots/route.ts` | Default (proxy, hosted) | `lots` (array of quantity, price, purchaseDate) | 200, 401, 404, 422 | Returns 500 on save failure, not in openapi |
 | PUT `/api/holdings/{id}/purchase-date` | `holdings/[id]/purchase-date/route.ts` | Default (proxy, hosted) | `purchaseDate` string or null | 200, 401, 404, 422 | Returns 500 on save failure, not in openapi |
-| POST `/api/portfolio-import/extract` | `portfolio-import/extract/route.ts` | `ai` (and the proxy default tier in hosted mode) | multipart `file` | 200, 400, 401, 422, 429 | Success `{ success, data: changes }`. Error bodies are `{ error, message }` with no `success` field. 400 is `no_ai_key` |
+| POST `/api/portfolio-import/extract` | `portfolio-import/extract/route.ts` | `ai` (and the proxy default tier in hosted mode) | multipart `file` | 200, 400, 401, 422, 429 | Success `{ success, data: changes, warnings, skippedRows }`. Error bodies are `{ error, message }` with no `success` field. 400 is `no_ai_key` |
 | POST `/api/portfolio-import/confirm` | `portfolio-import/confirm/route.ts` | `ai` (and the proxy default tier in hosted mode) | `changes` (1 to 100) | 200, 401, 422, 429 | Success `{ success, data: { succeeded, failedSymbols, lotsStaleSymbols } }`. 422 body is `{ error, message }` |
 | GET `/api/tax` | `tax/route.ts` | Default (proxy, hosted) | optional query `bookedShort`, `bookedLong` | 200, 401, 422 | 500 not documented. Uses the saved figure when a query value is absent |
 | PUT `/api/tax` | `tax/route.ts` | Default (proxy, hosted) | `bookedShort`, `bookedLong` (both required) | 200, 401, 422 | Saves for the current financial year |
@@ -601,7 +601,7 @@ The tax view says it is an estimate and not tax advice.
 | Onboarding quick add while search cannot be run | No popup: a line under the row says search is unavailable, and the typed NSE symbol is sent as written (checked for ticker format, not that it is listed, as on the Portfolio page). The results list also closes on Escape or when focus leaves it (#1047) | `HoldingsStep.tsx`, `quickAddSymbol` |
 | A holding is deleted | Its lots and purchase date are removed; a failed clean-up is logged | `deleteHolding` |
 | Two holdings of one symbol exist | Both are listed. Import's diff keeps only the last one for `update`. The what-if and allocation add them as separate positions | `diff.ts` (`Map` by symbol), `portfolioMetrics.ts` |
-| Import: row has zero or negative quantity or price | The row is skipped. The skipped rows and merge notes are computed but not returned by the extract route, so the user is not told | `extractStructured.ts`, `extract/route.ts` |
+| Import: row has zero or negative quantity or price | The row is skipped. The review card lists each skipped row with its line in the file and the reason, and names the stocks combined from several rows (#1082) | `extractStructured.ts`, `extract/route.ts` |
 | Import: a file with no recognisable header | 422 with the missing column names | `extractStructured.ts` |
 | Import: an XLSX that needs more time or memory than allowed | 422 saying the workbook is too complex, and to export only holdings or save as CSV (#1096) | `readXlsxRows.ts` |
 | Import: image, PDF or DOCX with no AI key | 400 `no_ai_key`, with a hint to add a key in Settings | `extract/route.ts` |
@@ -670,7 +670,7 @@ Gaps found by file name (not by running coverage):
 | Record | Relevance | Compared with the code |
 | --- | --- | --- |
 | [0012](../decisions/0012-portfolio-holdings-and-real-data-wiring.md) | Holdings collection, `GET` and `POST` `/api/holdings`, `PATCH` and `DELETE` by id, history from current quantities | Matches `holdings.ts`, the routes and `portfolioSeries.ts`. Only the holdings section was read |
-| [0022](../decisions/0022-mitra-navigation-and-file-import.md) | File import as extract then confirm, with no server state | Matches the extract and confirm split. The ADR does not say whether an import update replaces or adds, or whether skipped rows are shown. The code replaces, and does not return skipped rows. Its "no holdings-write tool" line is extended by 0080 |
+| [0022](../decisions/0022-mitra-navigation-and-file-import.md) | File import as extract then confirm, with no server state | Matches the extract and confirm split. The ADR does not say whether an import update replaces or adds, or whether skipped rows are shown. The code replaces, and returns skipped rows for the review card (#1082). Its "no holdings-write tool" line is extended by 0080 |
 | [0043](../decisions/0043-portfolio-page-layout.md) | Hero figures, donut, risk thresholds, filters | Thresholds (50 and 35, 40 and 30) and filters match. Conflict: the ADR puts the hero maths in `portfolioMetrics.ts`, but `computeHero` is in `src/lib/dashboard/heroMetrics.ts` |
 | [0055](../decisions/0055-holdings-watchlist-derived.md) | Holdings list on Markets is derived, never stored | Consistent: the `holdings` collection stores no watchlist copy. The Markets list itself was not read |
 | [0064](../decisions/0064-advisor-holdings-first-page.md) | Advisor reads live holdings through `getEnrichedHoldings` | Matches `enrichedHoldings.ts` |
