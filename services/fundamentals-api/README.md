@@ -211,7 +211,8 @@ Screener.in/NSE/BSE/Yahoo staying reachable or unchanged.
 A fixed-window per-client-IP limiter (`app/rate_limit.py`, ADR 0019),
 applied as HTTP middleware to every route except `/health`. It's a **no-op
 pass-through** unless both Upstash env vars are set, so local dev and
-self-host are never throttled. On the hosted deployment, point these at the
+self-host are never throttled. An IPv6 caller is counted by its /64 network,
+as the app does (#1066). On the hosted deployment, point these at the
 same Upstash Redis instance the main app uses (on Cloud Run the two values come from Secret Manager).
 `RATE_LIMIT_PER_MINUTE` defaults to 120. Fails open — a limiter error never
 takes a request down. Uses `httpx` (already a dependency); no `redis`

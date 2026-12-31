@@ -12,6 +12,7 @@ closes the one remaining path — hitting this service's public URL directly.
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import time
@@ -45,8 +46,24 @@ def is_enabled(settings: Settings) -> bool:
     return bool(settings.upstash_redis_rest_url and settings.upstash_redis_rest_token)
 
 
+def _bucket(ip: str) -> str:
+    """An IPv6 caller is given a whole /64 and can change the rest at will, so the budget is kept per /64.
+
+    Same keys as ``ipKey`` in the app's ``src/lib/rateLimit.ts``. An IPv4-mapped address is its IPv4 address;
+    anything that is not an IPv6 address (IPv4, malformed, ``unknown-ip``) is used as it is.
+    """
+    try:
+        address = ipaddress.IPv6Address(ip.split("%")[0])
+    except ValueError:
+        return ip
+    if address.ipv4_mapped:
+        return str(address.ipv4_mapped)
+    prefix = ":".join(f"{int(group, 16):x}" for group in address.exploded.split(":")[:4])
+    return f"{prefix}::/64"
+
+
 async def check_rate_limit(ip: str, settings: Settings) -> RateLimitResult:
-    """Consume one unit of `ip`'s budget for the current minute-window.
+    """Consume one unit of the budget for `ip` (its /64 if IPv6) for the current minute-window.
 
     Fails **open**: any transport/store error returns `allowed=True` rather
     than taking the endpoint down.
@@ -56,7 +73,7 @@ async def check_rate_limit(ip: str, settings: Settings) -> RateLimitResult:
 
     now = int(time.time())
     window = now // _WINDOW_SECONDS
-    key = f"mmf:rl:{ip}:{window}"
+    key = f"mmf:rl:{_bucket(ip)}:{window}"
     reset_in = _WINDOW_SECONDS - (now % _WINDOW_SECONDS)
 
     try:
