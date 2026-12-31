@@ -47,8 +47,8 @@ def _scrape(symbol: str, name: str, **values) -> dict:
 
 
 async def _symbols(session: AsyncSession, **filters) -> list[str]:
-    rows = await svc.query_screener_metrics(session, filters)
-    assert await svc.count_screener_metrics(session, filters) >= len(rows)
+    rows, total = await svc.query_screener_page(session, filters)
+    assert total >= len(rows)
     return [row.symbol for row, _ in rows]
 
 
@@ -173,3 +173,11 @@ async def test_a_price_from_yesterdays_run_is_not_counted_as_current(session):
 
     stats = await svc.get_screener_stats(session, "all")
     assert (stats["with_quotes"], stats["quotes_current"]) == (2, 1)
+
+
+async def test_one_page_carries_the_total_even_past_the_end(session):
+    await svc.ingest_screener_metrics(session, [_scrape("BIG", "Big Ltd", market_cap=2), _scrape("MID", "Mid_Cap 100% Ltd", market_cap=1)])
+    rows, total = await svc.query_screener_page(session, {"limit": 1})
+    assert ([row.symbol for row, _ in rows], total) == (["BIG"], 2)
+    assert await svc.query_screener_page(session, {"limit": 1, "offset": 5}) == ([], 2)
+    assert await svc.query_screener_page(session, {"q": "nothing"}) == ([], 0)

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FilterSheet } from '@/components/screener/FilterSheet';
 import { MobileActionBar } from '@/components/screener/MobileActionBar';
+import { useScreenerFacets } from '@/components/screener/useScreenerFacets';
 import { ScreenerToolbar } from '@/components/screener/ScreenerToolbar';
 import type { DraftKey } from '@/components/screener/FilterFields';
 import {
@@ -15,9 +16,9 @@ import {
 import { isUntouchedSizeDefault } from '@/lib/screener/defaults';
 import { buildFilters, describeFilters, draftFromFilters, withoutKeys, type Draft } from '@/lib/screener/draft';
 import type { ScreenerPreset } from '@/lib/screener/presets';
-import { activeFilterCount, cardMetricKeys, highlightedKeys, parseSortValue, sortValueOf } from '@/lib/screener/view';
-import { ScreenerResults, type SortState } from './ScreenerResults';
-import { pageCountFor } from './pageMath';
+import { activeFilterCount, cardMetricKeys, highlightedKeys, parseSortValue, sortStateOf, sortValueOf } from '@/lib/screener/view';
+import { ScreenerResults } from './ScreenerResults';
+import { pageCountFor, pageToReload } from './pageMath';
 
 interface ScreenerPageClientProps {
   initialResults: ScreenerResultRow[];
@@ -40,10 +41,6 @@ const CLEARED: ScreenerFilters = { board: 'all', sort_by: 'market_cap' };
 /** Typing pauses this long before the screen re-runs. */
 const DEBOUNCE_MS = 300;
 
-function sortOf(filters: ScreenerFilters): SortState | null {
-  return filters.sort_by ? { key: filters.sort_by, dir: filters.order ?? 'desc' } : null;
-}
-
 export function ScreenerPageClient({
   initialResults,
   initialTotal,
@@ -61,8 +58,6 @@ export function ScreenerPageClient({
   const [page, setPage] = useState(initialPage);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [data, setData] = useState({ rows: initialResults, total: initialTotal });
-  const [industries, setIndustries] = useState<string[]>(facets.industries);
-  const [industriesFailed, setIndustriesFailed] = useState(false);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [loading, setLoading] = useState(false);
@@ -70,6 +65,8 @@ export function ScreenerPageClient({
   // Only the newest request may update the screen (fast typing, slow network).
   const requestId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef<AbortController | null>(null);
+  const shownFacets = useScreenerFacets(facets, draft);
   // The debounced callback must see the filters applied *now*, not those from when it was scheduled.
   const appliedRef = useRef(initialFilters);
   const pageSizeRef = useRef(initialPageSize);
@@ -77,34 +74,49 @@ export function ScreenerPageClient({
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+      inFlight.current?.abort();
     },
     []
   );
 
   const load = useCallback(async (filters: ScreenerFilters, nextPage: number, nextSize: number) => {
     const id = ++requestId.current;
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
     setLoading(true);
     setError(null);
-    const query = buildScreenerQuery({ ...filters, limit: nextSize, offset: nextPage * nextSize });
+    let index = nextPage;
     try {
-      const response = await fetch(`/api/screener?${query}`);
-      if (id !== requestId.current) return;
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        setError(payload?.message ?? 'Could not run that screen.');
+      // Twice at most: a page past the end is followed by the last page that has rows.
+      for (;;) {
+        const query = buildScreenerQuery({ ...filters, limit: nextSize, offset: index * nextSize });
+        const response = await fetch(`/api/screener?${query}`, { signal: controller.signal });
+        if (id !== requestId.current) return;
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null);
+          setError(payload?.message ?? 'Could not run that screen.');
+          return;
+        }
+        const rows = (await response.json()) as ScreenerResultRow[];
+        const total = Number(response.headers.get('x-total-count'));
+        if (id !== requestId.current) return;
+        const matches = Number.isFinite(total) ? total : rows.length;
+        const last = pageToReload({ rows: rows.length, total: matches, pageSize: nextSize, page: index });
+        if (last !== null) {
+          index = last;
+          continue;
+        }
+        setData({ rows, total: matches });
+        appliedRef.current = filters;
+        pageSizeRef.current = nextSize;
+        setApplied(filters);
+        setPage(index);
+        setPageSize(nextSize);
+        // Keep the URL shareable and reload-safe without a server round trip.
+        window.history.replaceState(null, '', `${PAGE_PATH}?${query}`);
         return;
       }
-      const rows = (await response.json()) as ScreenerResultRow[];
-      const total = Number(response.headers.get('x-total-count'));
-      if (id !== requestId.current) return;
-      setData({ rows, total: Number.isFinite(total) ? total : rows.length });
-      appliedRef.current = filters;
-      pageSizeRef.current = nextSize;
-      setApplied(filters);
-      setPage(nextPage);
-      setPageSize(nextSize);
-      // Keep the URL shareable and reload-safe without a server round trip.
-      window.history.replaceState(null, '', `${PAGE_PATH}?${query}`);
     } catch {
       if (id === requestId.current) setError('Could not reach the screener. Try again in a moment.');
     } finally {
@@ -139,35 +151,13 @@ export function ScreenerPageClient({
     const next: Draft = { ...draft, [key]: value, ...(key === 'sector' ? { industry: '' } : {}), ...(dropSizeFloor ? { market_cap_min: '' } : {}) };
     setDraft(next);
 
-    if (key === 'sector') {
-      // Industry options follow the chosen sector.
-      setIndustriesFailed(false);
-      if (!value) setIndustries(facets.industries);
-      else {
-        fetch(`/api/screener/facets?sector=${encodeURIComponent(value)}&board=${next.board}`)
-          .then((res) => {
-            if (!res.ok) throw new Error(`facets answered ${res.status}`);
-            return res.json() as Promise<ScreenerFacets>;
-          })
-          .then((f) => setIndustries(f.industries))
-          .catch(() => {
-            setIndustries([]);
-            setIndustriesFailed(true);
-          });
-      }
-    }
-
     cancelPending();
     // Dropdowns apply at once; text and number inputs wait for a pause in typing.
     const delay = key === 'board' || key === 'sector' || key === 'industry' ? 0 : DEBOUNCE_MS;
     timer.current = setTimeout(() => applyDraft(next), delay);
   };
 
-  const syncDraft = (filters: ScreenerFilters) => {
-    setDraft(draftFromFilters(filters));
-    setIndustries(facets.industries);
-    setIndustriesFailed(false);
-  };
+  const syncDraft = (filters: ScreenerFilters) => setDraft(draftFromFilters(filters));
 
   const handleClear = () => {
     cancelPending();
@@ -189,7 +179,8 @@ export function ScreenerPageClient({
 
   const handleSort = (key: RangeFieldKey) => {
     cancelPending();
-    const dir = applied.sort_by === key && (applied.order ?? 'desc') === 'desc' ? 'asc' : 'desc';
+    const current = sortStateOf(applied);
+    const dir = current.key === key && current.dir === 'desc' ? 'asc' : 'desc';
     void load({ ...applied, sort_by: key, order: dir }, 0, pageSize);
   };
 
@@ -210,7 +201,6 @@ export function ScreenerPageClient({
     void load(next, 0, pageSize);
   };
 
-  const shownFacets = industriesFailed ? { ...facets, industriesUnavailable: true } : facets;
   const chips = describeFilters(applied);
   const highlighted = highlightedKeys(applied);
   // The export ignores paging, so it carries the filters + sort only.
@@ -223,7 +213,7 @@ export function ScreenerPageClient({
         draft={draft}
         facets={shownFacets}
         boardCounts={boardCounts}
-        industries={industries}
+        industries={shownFacets.industries}
         chips={chips}
         activePresetId={activePresetId}
         fundamentalsReady={fundamentalsReady}
@@ -240,7 +230,7 @@ export function ScreenerPageClient({
         total={data.total}
         page={Math.min(page, lastPage)}
         pageSize={pageSize}
-        sort={sortOf(applied)}
+        sort={sortStateOf(applied)}
         highlighted={highlighted}
         cardMetrics={cardMetricKeys(applied)}
         loading={loading}
@@ -262,7 +252,7 @@ export function ScreenerPageClient({
         open={sheetOpen}
         draft={draft}
         facets={shownFacets}
-        industries={industries}
+        industries={shownFacets.industries}
         total={data.total}
         loading={loading}
         error={error}

@@ -364,18 +364,25 @@ def _filtered(stmt, filters: dict):
     return _apply_range_filters(stmt, filters)
 
 
-async def query_screener_metrics(session: AsyncSession, filters: dict) -> list[tuple[ScreenerMetricsORM, bool]]:
-    """Each row paired with whether it is an SME company (from the master)."""
+async def query_screener_page(session: AsyncSession, filters: dict) -> tuple[list[tuple[ScreenerMetricsORM, bool]], int]:
+    """One page, each row paired with whether it is an SME company (from the master), and the total
+    number of matches. The total rides on the rows (COUNT(*) OVER()), so a page costs one query."""
     stmt = (
-        select(ScreenerMetricsORM, CompanyMasterORM.is_sme)
+        select(ScreenerMetricsORM, CompanyMasterORM.is_sme, func.count().over())
         .outerjoin(CompanyMasterORM, CompanyMasterORM.symbol == ScreenerMetricsORM.symbol)
     )
     stmt = _filtered(stmt, filters).order_by(*_order_by(filters))
-    stmt = stmt.offset(filters.get("offset") or 0).limit(filters.get("limit") or 100)
-    return [(row, bool(is_sme)) for row, is_sme in (await session.execute(stmt)).all()]
+    offset = filters.get("offset") or 0
+    stmt = stmt.offset(offset).limit(filters.get("limit") or 100)
+    found = (await session.execute(stmt)).all()
+    rows = [(row, bool(is_sme)) for row, is_sme, _ in found]
+    if found:
+        return rows, int(found[0][2])
+    # A page past the end has no row to carry the total.
+    return rows, await _count_matches(session, filters) if offset else 0
 
 
-async def count_screener_metrics(session: AsyncSession, filters: dict) -> int:
+async def _count_matches(session: AsyncSession, filters: dict) -> int:
     stmt = _filtered(select(func.count()).select_from(ScreenerMetricsORM), filters)
     return int(await session.scalar(stmt) or 0)
 

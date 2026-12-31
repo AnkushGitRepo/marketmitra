@@ -26,13 +26,9 @@ def seen(monkeypatch):
 
     async def fake_query(session, received):
         filters.update(received)
-        return []
+        return [], 0
 
-    async def fake_count(session, received):
-        return 0
-
-    monkeypatch.setattr("app.api.routes.screener.svc.query_screener_metrics", fake_query)
-    monkeypatch.setattr("app.api.routes.screener.svc.count_screener_metrics", fake_count)
+    monkeypatch.setattr("app.api.routes.screener.svc.query_screener_page", fake_query)
     return filters
 
 

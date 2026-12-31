@@ -55,8 +55,16 @@ export const SORT_OPTIONS: readonly SortOption[] = SCREENER_RANGE_FIELDS.flatMap
 /** The server's default order when none is chosen. */
 const DEFAULT_SORT = { sort_by: 'market_cap', order: 'desc' } as const;
 
+/** The order the rows are really in. Without a sort column the service ignores `order`. */
+export function sortStateOf(filters: ScreenerFilters): { key: RangeFieldKey; dir: 'asc' | 'desc' } {
+  return filters.sort_by
+    ? { key: filters.sort_by, dir: filters.order ?? DEFAULT_SORT.order }
+    : { key: DEFAULT_SORT.sort_by, dir: DEFAULT_SORT.order };
+}
+
 export function sortValueOf(filters: ScreenerFilters): string {
-  return `${filters.sort_by ?? DEFAULT_SORT.sort_by}:${filters.order ?? DEFAULT_SORT.order}`;
+  const { key, dir } = sortStateOf(filters);
+  return `${key}:${dir}`;
 }
 
 export function parseSortValue(value: string): Pick<ScreenerFilters, 'sort_by' | 'order'> | null {

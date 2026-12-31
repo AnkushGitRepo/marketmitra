@@ -55,13 +55,9 @@ def test_get_screener_route_shape(client, monkeypatch):
 
     async def fake_query(session, filters):
         seen.update(filters)
-        return [(_fake_row(), False)]
+        return [(_fake_row(), False)], 137
 
-    async def fake_count(session, filters):
-        return 137
-
-    monkeypatch.setattr("app.api.routes.screener.svc.query_screener_metrics", fake_query)
-    monkeypatch.setattr("app.api.routes.screener.svc.count_screener_metrics", fake_count)
+    monkeypatch.setattr("app.api.routes.screener.svc.query_screener_page", fake_query)
     res = client.get("/screener?pe_max=20&sector=Information+Technology&q=tcs&offset=50&limit=25")
     assert res.status_code == 200
     assert res.headers["x-total-count"] == "137"

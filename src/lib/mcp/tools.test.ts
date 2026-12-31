@@ -346,7 +346,7 @@ describe('get_screener_options', () => {
       industry_counts: {},
     });
     const out = (await tool('get_screener_options').run({})) as { sectors: { name: string; companies: number }[] };
-    expect(screenerApi.getScreenerFacetsOrNull).toHaveBeenCalledWith(undefined);
+    expect(screenerApi.getScreenerFacetsOrNull).toHaveBeenCalledWith(undefined, undefined);
     expect(out.sectors).toEqual([
       { name: 'Capital Goods', companies: 40 },
       { name: 'Healthcare', companies: 55 },
@@ -362,8 +362,15 @@ describe('get_screener_options', () => {
     const out = (await tool('get_screener_options').run({ sector: 'Healthcare' })) as {
       industries: { name: string; companies: number }[];
     };
-    expect(screenerApi.getScreenerFacetsOrNull).toHaveBeenCalledWith('Healthcare');
+    expect(screenerApi.getScreenerFacetsOrNull).toHaveBeenCalledWith('Healthcare', undefined);
     expect(out.industries[0]).toEqual({ name: 'Pharmaceuticals', companies: 30 });
+  });
+
+  it('counts the board asked for (#686)', async () => {
+    screenerApi.getScreenerFacetsOrNull.mockResolvedValue({ sectors: [], industries: [] });
+    const options = tool('get_screener_options');
+    await options.run(options.config.inputSchema.parse({ board: 'sme' }));
+    expect(screenerApi.getScreenerFacetsOrNull).toHaveBeenCalledWith(undefined, 'sme');
   });
 });
 

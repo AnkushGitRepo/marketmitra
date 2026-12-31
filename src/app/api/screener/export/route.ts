@@ -21,6 +21,7 @@ export async function GET(request: Request) {
   void _offset;
 
   const rows: ScreenerResultRow[] = [];
+  let total = 0;
   while (rows.length < MAX_EXPORT_ROWS) {
     const page = await runScreenerPage({ ...filters, limit: MAX_PAGE_SIZE, offset: rows.length });
     if (page.unavailable) {
@@ -31,6 +32,7 @@ export async function GET(request: Request) {
       );
     }
     rows.push(...page.rows);
+    total = page.total;
     if (page.rows.length < MAX_PAGE_SIZE || rows.length >= page.total) break;
   }
 
@@ -40,6 +42,8 @@ export async function GET(request: Request) {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="marketmitra-screener-${date}.csv"`,
       'Cache-Control': 'no-store',
+      // More companies matched than the file holds.
+      ...(total > rows.length && rows.length >= MAX_EXPORT_ROWS ? { 'X-Truncated': 'true' } : {}),
     },
   });
 }

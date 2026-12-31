@@ -156,10 +156,10 @@ async def get_screener_metrics(
         low, high = filters[f"{field}_min"], filters[f"{field}_max"]
         if low is not None and high is not None and low > high:
             raise HTTPException(status_code=422, detail=f"{field}_min cannot be more than {field}_max")
-    rows = await svc.query_screener_metrics(session, filters)
+    rows, total = await svc.query_screener_page(session, filters)
     # Total matches (ignoring limit/offset) for pagination — a header so the
     # body stays the plain array existing consumers already parse.
-    response.headers["X-Total-Count"] = str(await svc.count_screener_metrics(session, filters))
+    response.headers["X-Total-Count"] = str(total)
     return [_to_out(r, is_sme) for r, is_sme in rows]
 
 

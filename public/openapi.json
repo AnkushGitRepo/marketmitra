@@ -4204,7 +4204,7 @@
           "Market data"
         ],
         "summary": "Download screener results as CSV",
-        "description": "Same filter and sort parameters as GET /api/screener; `limit`/`offset` are ignored and EVERY matching row is exported (capped at 5,000). Returns text/csv with a Content-Disposition attachment filename. Text cells that start with = + - @ are prefixed with an apostrophe to defuse spreadsheet formula injection.",
+        "description": "Same filter and sort parameters as GET /api/screener; `limit`/`offset` are ignored and EVERY matching row is exported (capped at 5,000; a file cut at that cap carries the response header `X-Truncated: true`). Returns text/csv with a Content-Disposition attachment filename. Text cells that start with = + - @ are prefixed with an apostrophe to defuse spreadsheet formula injection.",
         "security": [],
         "parameters": [
           {

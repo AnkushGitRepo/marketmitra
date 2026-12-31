@@ -23,3 +23,10 @@ export function pageWindow(current: number, pageCount: number, radius = 2): Page
 export function pageCountFor(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
+
+/** The page to load instead of an empty one past the end (an old link, or fewer matches than before), or null. */
+export function pageToReload(result: { rows: number; total: number; pageSize: number; page: number }): number | null {
+  if (result.rows > 0 || result.total <= 0 || result.page <= 0) return null;
+  const last = pageCountFor(result.total, result.pageSize) - 1;
+  return last < result.page ? last : null;
+}

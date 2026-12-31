@@ -180,13 +180,9 @@ class TestRoutes:
 
         async def fake_query(session, filters):
             seen.update(filters)
-            return [(_fake_row(symbol="ANONDITA"), True)]
+            return [(_fake_row(symbol="ANONDITA"), True)], 1
 
-        async def fake_count(session, filters):
-            return 1
-
-        monkeypatch.setattr("app.api.routes.screener.svc.query_screener_metrics", fake_query)
-        monkeypatch.setattr("app.api.routes.screener.svc.count_screener_metrics", fake_count)
+        monkeypatch.setattr("app.api.routes.screener.svc.query_screener_page", fake_query)
         body = client.get("/screener").json()
         assert seen["board"] == "mainboard"
         assert body[0]["is_sme"] is True
