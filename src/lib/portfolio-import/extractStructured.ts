@@ -4,9 +4,9 @@
 // across brokers, so the header row is *detected* by keyword rather than
 // assumed to be row 1.
 
-import ExcelJS from 'exceljs';
 import { parse as parseCsvSync } from 'csv-parse/sync';
 import { isSummaryLabel, mergeDuplicates, normalizeSymbol, parseAmount } from './normalize';
+import { readXlsxRows, type ReadOptions } from './readXlsxRows';
 import type { ExtractedHolding } from './types';
 
 // Aliases are matched against the normalized header (lower-case, "." and "_" turned into spaces), in priority order:
@@ -159,36 +159,10 @@ export function rowsToHoldings(rows: unknown[][]): ExtractedHolding[] | null {
   return holdings.length > 0 ? holdings : null;
 }
 
-/** Unwraps exceljs's richer cell value shapes (formula results, rich text,
- * hyperlinks, dates) down to a plain primitive `rowsToHoldings` can read. */
-function cellToPrimitive(value: ExcelJS.CellValue): unknown {
-  if (value === null || value === undefined) return null;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'object') {
-    const obj = value as unknown as Record<string, unknown>;
-    if ('result' in obj) return cellToPrimitive(obj.result as ExcelJS.CellValue);
-    if ('richText' in obj && Array.isArray(obj.richText)) {
-      return (obj.richText as Array<{ text?: string }>).map((r) => r.text ?? '').join('');
-    }
-    if ('text' in obj) return obj.text;
-    return null;
-  }
-  return value;
-}
-
-export async function parseXlsxBuffer(buffer: Buffer): Promise<ParseOutcome> {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
-  const worksheet = workbook.worksheets[0];
-  if (!worksheet) return failure('That workbook has no sheets.');
-
-  const rows: unknown[][] = [];
-  worksheet.eachRow({ includeEmpty: false }, (row) => {
-    // `row.values` is 1-indexed — index 0 is always undefined.
-    const cells = (row.values as ExcelJS.CellValue[]).slice(1);
-    rows.push(cells.map(cellToPrimitive));
-  });
-  return parseHoldingRows(rows);
+export async function parseXlsxBuffer(buffer: Buffer, options?: ReadOptions): Promise<ParseOutcome> {
+  const read = await readXlsxRows(buffer, options);
+  if (read.status === 'too_complex') return failure('That workbook is too complex to read. Export only your holdings, or save it as CSV, and upload that.');
+  return read.rows ? parseHoldingRows(read.rows) : failure('That workbook has no sheets.');
 }
 
 /** Picks the delimiter that appears most in the first non-empty line, so comma, semicolon and tab exports all work. */
