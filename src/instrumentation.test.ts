@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const recordError = vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
 const after = vi.fn();
@@ -24,11 +24,50 @@ describe('onRequestError', () => {
     expect(after).toHaveBeenCalledOnce();
   });
 
-  it('still records, without throwing, when there is no request scope to defer to', async () => {
-    after.mockImplementationOnce(() => {
+  describe('with no request scope for after(), as in a route handler', () => {
+    const noScope = () => {
       throw new Error('outside a request');
+    };
+    const symbol = Symbol.for('@vercel/request-context');
+    const globals = globalThis as Record<symbol, unknown>;
+
+    beforeEach(() => after.mockImplementationOnce(noScope));
+    afterEach(() => {
+      delete globals[symbol];
+      vi.unstubAllEnvs();
+      vi.useRealTimers();
     });
-    await expect(onRequestError(new Error('boom'), request, context)).resolves.toBeUndefined();
-    expect(recordError).toHaveBeenCalledOnce();
+
+    const stuck = () => recordError.mockImplementationOnce(() => new Promise<never>(() => undefined));
+
+    it('hands the write to the platform to keep alive, without waiting for it', async () => {
+      const waitUntil = vi.fn();
+      globals[symbol] = { get: () => ({ waitUntil }) };
+      stuck();
+      await onRequestError(new Error('boom'), request, context);
+      expect(waitUntil).toHaveBeenCalledOnce();
+    });
+
+    it('waits for the write on Vercel when there is nothing to hand it to, but not for ever', async () => {
+      vi.stubEnv('VERCEL', '1');
+      vi.useFakeTimers();
+      stuck();
+      let done = false;
+      const pending = Promise.resolve(onRequestError(new Error('boom'), request, context)).then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      await pending;
+      expect(done).toBe(true);
+    });
+
+    it('does not hold the response on a server that keeps running', async () => {
+      vi.stubEnv('VERCEL', '');
+      stuck();
+      await expect(onRequestError(new Error('boom'), request, context)).resolves.toBeUndefined();
+      expect(recordError).toHaveBeenCalledOnce();
+    });
   });
 });
