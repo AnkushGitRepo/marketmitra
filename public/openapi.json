@@ -2996,7 +2996,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ success: true, data: ProposedChange[], warnings: string[], error: null }. warnings says what was not read, such as a document over 20,000 characters."
+            "description": "{ success: true, data: ProposedChange[], warnings: string[], skippedRows: { row: number, reason: string }[], error: null }. warnings says what was not read, such as a document over 20,000 characters, and which stocks were combined from several spreadsheet rows. skippedRows lists the CSV/XLSX rows that were left out, by their line in the file; it is empty for image, PDF and DOCX files."
           },
           "400": {
             "description": "{ success: false, data: null, error: \"no_ai_key\", hint } (image/PDF/DOCX only)."
