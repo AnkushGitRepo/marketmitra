@@ -49,9 +49,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+          cache-dependency-path: services/fundamentals-api/requirements-refresh.txt
 
       - name: Install deps
-        run: pip install --quiet httpx
+        run: pip install --quiet --require-hashes -r requirements-refresh.txt
 
       - name: Refresh
         env:
