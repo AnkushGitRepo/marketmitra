@@ -26,8 +26,9 @@ async function readStrict<T>(path: string, revalidateSeconds: number, schema: z.
 const read = <T>(path: string, revalidateSeconds: number, schema: z.ZodType): Promise<T | null> =>
   readStrict<T>(path, revalidateSeconds, schema).catch(() => null);
 
-export function listFunds(filters: FundFilters): Promise<FundPage | null> {
-  const query = buildFundsQuery(filters);
+/** `withTotal: false` skips the count of matches, for a caller that already has it; `total` then means nothing. */
+export function listFunds(filters: FundFilters, { withTotal = true } = {}): Promise<FundPage | null> {
+  const query = [buildFundsQuery(filters), withTotal ? '' : 'with_total=false'].filter(Boolean).join('&');
   return read<FundPage>(query ? `/funds?${query}` : '/funds', LIST_REVALIDATE_S, fundPage);
 }
 
