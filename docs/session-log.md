@@ -4,30 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-30 — Standalone-only companies and slow news refresh
-
-**What changed:** Merged `#948` (`#940`: about 624 of 3,196 Screener rows had no ratios or sector) and `#949` (part of `#942`). Filed `#943`–`#947`.
-**Verified:** tests first; a reviewer checked 14 live Screener pages and found two retry faults in the news fix, both fixed before merge; CI.
-**Not verified:** neither is deployed; news timings not measured on Cloud Run; the two news fixes were not reviewed again. Screener rows fill in over about 8 days of refreshes after a deploy.
-
-## 2026-12-30 — Deploy of data service 00020-wgg
-
-**What changed:** On the maintainer's "ok, deploy and continue", deployed the data service only (`2aeb81d`, Cloud Run `00020-wgg`, rollback `00019-4bk`); no app files had changed.
-**Verified:** smoke checks; a refreshing `/news` answered in 9.3 s and six companies in 4.0 s; company and peer requests 200; no errors on the new revision.
-**Not verified:** one timing sample each, not a cold start; screener rows for standalone-only companies fill in over about 8 days.
-
-## 2026-12-30 — Price history speed, scraper gaps and lender debt alerts
-
-**What changed:** Merged `#956` (`#944`), `#957` (part of `#946`) and `#958` (`#936`). Filed `#950`–`#955`.
-**Verified:** tests first; a reviewer found the AI summary could compare a 15-month period with a 12-month one, fixed with a test; CI.
-**Not verified:** nothing from this batch is deployed; price history speed only measured locally (4.8 s to 1.2 s). Bank borrowings left unread pending a decision on `#946`.
-
-## 2026-12-30 — Deploy of 8e357d8 and data service 00021-jkd
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00021-jkd`, rollback `00020-wgg`) and then the app (`8e357d8`, v0.7.0, no version bump).
-**Verified:** deploy smoke checks; price, statement, ratio and news requests on the data service; error log of the new revision (see the report).
-**Not verified:** signed-in pages; price history refill time under the app's 14 parallel requests; irregular periods on a stock page.
-
 ## 2026-12-30 — Stale refresh values, lender figures and multi-year growth
 
 **What changed:** Merged `#961` (`#950`), `#962` (`#953`) and `#963` (`#955`). Filed `#959` and `#960`.
@@ -87,3 +63,21 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Merged `#1009` (`#998`), `#1011` (`#1007`), `#1012` (`#997`), `#1013` (part of `#995`) and `#1014` (part of `#996`). Filed `#1008` and `#1010`. No rate limit changed.
 **Verified:** tests first; two reviewers found three problems (lost self-hosted job history, a year end after a transition year, three bad reports blocking a whole host), all fixed before merge; CI.
 **Not verified:** not deployed; whether batching stops the 429s; those three review fixes were not reviewed again.
+
+## 2026-12-31 — Import cap, unknown alert symbols and status page doc
+
+**What changed:** On the maintainer's "merge and continue", merged `#1015` (`#973`, closed). Then merged `#1017` (`#1010`) and `#1018` (`#906`). Filed `#1016`.
+**Verified:** tests first for the review fix (the first route tests were written after the code); a reviewer found a Yahoo outage would refuse valid ETF alerts, fixed; CI.
+**Not verified:** not deployed; no live check against Yahoo or the data service; alerts already saved on unknown symbols are unchanged.
+
+## 2026-12-31 — Deploy of d880684 and data service 00026-tcr
+
+**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00026-tcr`, rollback `00025-fhj`) and then the app (`d880684`, v0.7.0).
+**Verified:** deploy smoke checks; statement, ratio, price, news and quote requests; no errors on the new revision at check time.
+**Not verified:** whether the next indexing run stops the 429s (`#995`); cold start times; signed-in pages.
+
+## 2026-12-31 — Issue checkpoints for resuming work across agents
+
+**What changed:** `#1019`: `npm run checkpoint` keeps one comment per issue (steps, next action, decisions, failed attempts) and `resume N` adds the live git state. Rule in `AGENTS.md`, ADR 0124. Say "Resume issue N" to any agent.
+**Verified:** unit tests; tried on `#1019` itself; a reviewer found 7 problems (worst: a failed read could overwrite the shared checkpoint), fixed with tests; CI.
+**Not verified:** not yet resumed by a different provider's agent; the offline path only through its pure function; fixes not reviewed again.
