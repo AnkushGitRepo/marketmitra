@@ -65,9 +65,10 @@ describe('getPortfolioValueHistories', () => {
   });
 
   it.each([
-    ['updating', true],
-    ['not-updated', false],
-  ] as const)('marks every range with the date the history runs to when a holding is %s (#1069)', async (state, updating) => {
+    'updating',
+    'waiting',
+    'not-updated',
+  ] as const)('marks every range with the date the history runs to when a holding is %s (#1069)', async (state) => {
     states.set('INFY', state);
     mockGetPrices.mockImplementation(async (symbol) =>
       // newest first, as the service answers
@@ -80,8 +81,49 @@ describe('getPortfolioValueHistories', () => {
     ]);
 
     for (const series of Object.values(result)) {
-      expect(series.gaps?.outdated).toEqual({ until: '2026-12-10', updating });
+      expect(series.gaps?.outdated).toEqual({ until: '2026-12-10', state });
     }
+  });
+
+  it.each([
+    [['updating', 'waiting'], 'waiting'],
+    [['updating', 'not-updated'], 'not-updated'],
+    [['waiting', 'not-updated'], 'waiting'],
+  ] as const)('promises an update only when every outdated holding has one on its way: %j', async ([first, second], expected) => {
+    states.set('TCS', first);
+    states.set('INFY', second);
+    mockGetPrices.mockResolvedValue(makeRows(['2026-12-10'], 100));
+
+    const result = await getPortfolioValueHistories([
+      { symbol: 'TCS', quantity: 1 },
+      { symbol: 'INFY', quantity: 1 },
+    ]);
+
+    expect(result['5y'].gaps?.outdated?.state).toBe(expected);
+  });
+
+  it.each(['updating', 'not-updated'] as const)('does not mark the chart for a %s holding that has no history, and still names it', async (state) => {
+    states.set('NEWCO', state);
+    mockGetPrices.mockImplementation(async (symbol) => (symbol === 'NEWCO' ? [] : makeRows(['2026-12-20'], 100)));
+
+    const result = await getPortfolioValueHistories([
+      { symbol: 'TCS', quantity: 1 },
+      { symbol: 'NEWCO', quantity: 1 },
+    ]);
+
+    expect(result['5y'].gaps).toEqual({ missing: ['NEWCO'] });
+  });
+
+  it('names a holding whose history could not be loaded as that', async () => {
+    states.set('INFY', 'not-loaded');
+    mockGetPrices.mockImplementation(async (symbol) => (symbol === 'INFY' ? null : makeRows(['2026-12-20'], 100)));
+
+    const result = await getPortfolioValueHistories([
+      { symbol: 'TCS', quantity: 1 },
+      { symbol: 'INFY', quantity: 1 },
+    ]);
+
+    expect(result['5y'].gaps).toEqual({ missing: ['INFY'], notLoaded: ['INFY'] });
   });
 
   it('leaves current histories unmarked', async () => {

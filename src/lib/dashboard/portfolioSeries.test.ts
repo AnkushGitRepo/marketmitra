@@ -99,11 +99,20 @@ describe('historyGapNote', () => {
 
   it('says what date outdated history runs to, instead of claiming there are no later prices (#1069)', () => {
     const gaps = { missing: [], until: '2026-01-05', stoppedBy: ['BBB'] };
-    expect(historyGapNote({ ...gaps, outdated: { until: '2026-01-05', updating: true } })).toBe(
+    expect(historyGapNote({ ...gaps, outdated: { until: '2026-01-05', state: 'updating' } })).toBe(
       'Price history runs to 5 Jan 2026 and is being updated: reload in a minute to see the latest.'
     );
-    expect(historyGapNote({ missing: [], outdated: { until: '2026-01-05', updating: false } })).toBe(
+    expect(historyGapNote({ missing: [], outdated: { until: '2026-01-05', state: 'not-updated' } })).toBe(
       'Price history runs to 5 Jan 2026: newer prices could not be fetched just now.'
+    );
+    expect(historyGapNote({ missing: [], outdated: { until: '2026-01-05', state: 'waiting' } })).toBe(
+      'Price history runs to 5 Jan 2026: newer prices have not been fetched yet. Open this page again later.'
+    );
+  });
+
+  it('separates a history that did not load from one that does not exist', () => {
+    expect(historyGapNote({ missing: ['BBB', 'CCC'], notLoaded: ['CCC'] })).toBe(
+      'Chart leaves out BBB: no price history was returned for this range. Chart leaves out CCC: price history could not be loaded just now.'
     );
   });
 

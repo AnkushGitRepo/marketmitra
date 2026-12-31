@@ -18,3 +18,21 @@ export async function mapWithConcurrency<T, R>(
   await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));
   return results;
 }
+
+/** For calls that arrive one at a time rather than as a list: at most `limit` run at once, the rest wait their turn. */
+export function createLimiter(limit: number): <T>(work: () => Promise<T>) => Promise<T> {
+  let running = 0;
+  let waiting: readonly (() => void)[] = [];
+  return async (work) => {
+    while (running >= limit) await new Promise<void>((resolve) => (waiting = [...waiting, resolve]));
+    running += 1;
+    try {
+      return await work();
+    } finally {
+      running -= 1;
+      const [next, ...rest] = waiting;
+      waiting = rest;
+      next?.();
+    }
+  };
+}

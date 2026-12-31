@@ -2,6 +2,8 @@
 export interface SeriesGaps {
   /** Holdings left out because no price came back for the range. */
   missing: string[];
+  /** Those among `missing` whose prices could not be read just now. */
+  notLoaded?: string[];
   /** ISO date the series starts, when that is well after the range starts. */
   since?: string;
   /** The holdings whose short history caused the late start. */
@@ -10,8 +12,8 @@ export interface SeriesGaps {
   until?: string;
   /** The holdings whose prices stopped early. */
   stoppedBy?: string[];
-  /** Set when some history is not current: the date it runs to, and whether a refresh is on its way. */
-  outdated?: { until: string; updating: boolean };
+  /** Set when some history is not current: the date it runs to, and what is being done about it. */
+  outdated?: { until: string; state: 'updating' | 'waiting' | 'not-updated' };
 }
 
 export interface RangeSeries {

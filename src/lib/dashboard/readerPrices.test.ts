@@ -80,17 +80,18 @@ describe('price history for a page a person reads (#1069)', () => {
     expect(scheduled).toHaveLength(0);
   });
 
-  it('starts at most 20 refreshes a minute, leaving the rest for a later visit', async () => {
+  it('starts at most 20 refreshes a minute, and does not promise one for the rest', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => answer([bar('2026-12-01')], 'refresh-due')));
     const { getPricesForReader } = await load();
 
     const all = await Promise.all(Array.from({ length: 30 }, (_, i) => getPricesForReader(`S${i}`, '5y')));
-    expect(all.every((r) => r.state === 'updating')).toBe(true);
+    expect(all.map((r) => r.state)).toEqual([...Array(20).fill('updating'), ...Array(10).fill('waiting')]);
     expect(scheduled).toHaveLength(20);
+    expect((await getPricesForReader('S29', '5y')).state).toBe('waiting');
 
     vi.advanceTimersByTime(61_000);
-    await getPricesForReader('S29', '5y');
+    expect((await getPricesForReader('S29', '5y')).state).toBe('updating');
     expect(scheduled).toHaveLength(21);
   });
 
@@ -116,11 +117,46 @@ describe('price history for a page a person reads (#1069)', () => {
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
   });
 
-  it('gives no rows for a failed read and does not keep it', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValueOnce(answer({}, undefined, 503)).mockResolvedValueOnce(answer([bar('2026-12-01')])));
+  it('runs no more refreshes at once than other data-service loops do', async () => {
+    let running = 0;
+    let peak = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (url) => {
+        if (String(url).includes('defer_refresh')) return answer([bar('2026-12-01')], 'refresh-due');
+        peak = Math.max(peak, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running -= 1;
+        return answer([bar('2026-12-30')]);
+      })
+    );
     const { getPricesForReader } = await load();
 
-    expect(await getPricesForReader('TCS', '5y')).toEqual({ rows: null, state: 'current' });
+    await Promise.all(Array.from({ length: 20 }, (_, i) => getPricesForReader(`S${i}`, '5y')));
+    await Promise.all(scheduled.splice(0).map((work) => work()));
+
+    expect(peak).toBe(10);
+    expect(fetch).toHaveBeenCalledTimes(40);
+  });
+
+  it.each([429, 503])('says a read answered with %i was not loaded, and does not ask again in the same render', async (status) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValueOnce(answer({}, undefined, status)).mockResolvedValueOnce(answer([bar('2026-12-01')])));
+    const { getPricesForReader } = await load();
+
+    expect(await getPricesForReader('TCS', '5y')).toEqual({ rows: null, state: 'not-loaded' });
+    vi.advanceTimersByTime(29_000);
+    expect((await getPricesForReader('TCS', '5y')).state).toBe('not-loaded');
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(2_000);
     expect((await getPricesForReader('TCS', '5y')).rows).toEqual([bar('2026-12-01')]);
+  });
+
+  it('treats an unknown symbol as having no history, not as a failed load', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => answer({}, undefined, 404)));
+    const { getPricesForReader } = await load();
+
+    expect(await getPricesForReader('NOPE', '5y')).toEqual({ rows: null, state: 'current' });
   });
 });

@@ -2,13 +2,17 @@
 // hands them on uses `getPrices` in fundamentalsApi.ts, which waits for the data service to refresh them (#1069).
 
 import { after } from 'next/server';
+import { createLimiter, DATA_SERVICE_CONCURRENCY } from '@/lib/net/mapWithConcurrency';
 import { BULK_JOB_TIMEOUT_MS, DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
 import type { PricePeriod, PricePointOut } from './fundamentalsApi';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
-/** `updating`: a refresh is due. `not-updated`: the last one brought nothing newer. */
-export type HistoryState = 'current' | 'updating' | 'not-updated';
+/**
+ * `updating`: a refresh is on its way. `waiting`: one is due but has not been started. `not-updated`: the last one
+ * brought nothing newer. `not-loaded`: the service could not be read.
+ */
+export type HistoryState = 'current' | 'updating' | 'waiting' | 'not-updated' | 'not-loaded';
 
 export interface ReaderPrices {
   rows: PricePointOut[] | null;
@@ -17,6 +21,8 @@ export interface ReaderPrices {
 
 const CURRENT_HOLD_MS = 5 * 60_000;
 const OUTDATED_HOLD_MS = 60_000;
+/** Long enough that one render does not ask twice, short enough that a reload soon after tries again. */
+const FAILED_HOLD_MS = 30_000;
 /** Per app instance. The data service allows 120 requests a minute for one address, and page reads need most of them. */
 const MAX_REFRESHES_PER_MINUTE = 20;
 
@@ -26,6 +32,7 @@ const MAX_REFRESHES_PER_MINUTE = 20;
  */
 let recent: ReadonlyMap<string, { until: number; answer: Promise<ReaderPrices> }> = new Map();
 let refreshStarts: readonly number[] = [];
+const inTurn = createLimiter(DATA_SERVICE_CONCURRENCY);
 
 function keep(path: string, answer: Promise<ReaderPrices>, holdMs: number): void {
   const now = Date.now();
@@ -36,13 +43,10 @@ function keepAnswer(path: string, answer: ReaderPrices): void {
   keep(path, Promise.resolve(answer), answer.state === 'current' ? CURRENT_HOLD_MS : OUTDATED_HOLD_MS);
 }
 
-function forget(path: string): void {
-  recent = new Map([...recent].filter(([key]) => key !== path));
-}
-
-/** Throws when the service does not answer with rows. */
+/** Throws when the service could not be read; an unknown symbol is an answer, with no rows. */
 async function readService(path: string, timeoutMs: number): Promise<ReaderPrices> {
   const response = await fetch(`${BASE_URL}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
+  if (response.status === 404) return { rows: null, state: 'current' };
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const header = response.headers.get('x-history-state');
   const state: HistoryState = header === 'refresh-due' ? 'updating' : header === 'not-updated' ? 'not-updated' : 'current';
@@ -62,9 +66,8 @@ function takeRefreshSlot(): boolean {
  * waits for it, so it gets longer than a read does. The log leaves the path out: the symbol can be someone's holding.
  */
 function refreshLater(path: string, stored: ReaderPrices): void {
-  if (!takeRefreshSlot()) return; // still marked as updating: the next visit asks again
   const run = () =>
-    readService(path, BULK_JOB_TIMEOUT_MS).then(
+    inTurn(() => readService(path, BULK_JOB_TIMEOUT_MS)).then(
       (answer) => keepAnswer(path, answer),
       (error: unknown) => {
         console.warn(`[prices] follow-up refresh failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -78,7 +81,7 @@ function refreshLater(path: string, stored: ReaderPrices): void {
   }
 }
 
-/** Stored rows at once, refreshed after the response when due. `rows` is null when the service could not be read. */
+/** Stored rows at once, refreshed after the response when due. */
 export function getPricesForReader(symbol: string, period: PricePeriod): Promise<ReaderPrices> {
   const path = `/companies/${encodeURIComponent(symbol)}/prices?period=${period}`;
   const held = recent.get(path);
@@ -86,13 +89,16 @@ export function getPricesForReader(symbol: string, period: PricePeriod): Promise
 
   const answer = readService(`${path}&defer_refresh=true`, DATA_SERVICE_TIMEOUT_MS).then(
     (read) => {
-      keepAnswer(path, read);
-      if (read.state === 'updating') refreshLater(path, read);
-      return read;
+      const start = read.state === 'updating' && takeRefreshSlot();
+      const shown: ReaderPrices = read.state === 'updating' && !start ? { ...read, state: 'waiting' } : read;
+      keepAnswer(path, shown);
+      if (start) refreshLater(path, shown);
+      return shown;
     },
     (): ReaderPrices => {
-      forget(path);
-      return { rows: null, state: 'current' };
+      const failed: ReaderPrices = { rows: null, state: 'not-loaded' };
+      keep(path, Promise.resolve(failed), FAILED_HOLD_MS);
+      return failed;
     }
   );
   keep(path, answer, OUTDATED_HOLD_MS);

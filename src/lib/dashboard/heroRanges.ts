@@ -17,7 +17,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** What still applies to a short slice: a late start or early end of the longer range says nothing about it. */
 function carriedGaps(gaps: SeriesGaps | undefined): { gaps?: SeriesGaps } {
   if (!gaps || (gaps.missing.length === 0 && !gaps.outdated)) return {};
-  return { gaps: { missing: gaps.missing, ...(gaps.outdated ? { outdated: gaps.outdated } : {}) } };
+  const { missing, notLoaded, outdated } = gaps;
+  return { gaps: { missing, ...(notLoaded ? { notLoaded } : {}), ...(outdated ? { outdated } : {}) } };
 }
 
 export function lastPoints(series: RangeSeries, count: number): RangeSeries {
