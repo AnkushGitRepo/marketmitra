@@ -435,7 +435,7 @@ Self-host therefore has no PAT and no limit. The MCP tools still call the same f
 | Situation | What happens | Where |
 | --- | --- | --- |
 | Upstash not configured | Limiter passes every request, no headers. Logged once as a System event when the store fails at run time (`reportLimiterFailure`). | `rateLimit.ts:137`, `:113-130` |
-| Upstash fails at run time | Fails open: the request passes and one warning is written per process. | `rateLimit.ts:158-161` |
+| Upstash fails at run time, or does not answer within the library's 5 s | Fails open: the request passes and one warning is written per outage, at most one every 10 minutes. | `rateLimit.ts`, `checkRateLimit` and `reportLimiterFailure` |
 | Fundamentals service down | Tools that call it throw; MCP returns `isError` text saying the data service is not answering (no result, not an empty one), and logs the detail (#775). `get_quote` reports the symbols as `unavailable`. | `server.ts:29-41`, `tools.ts` |
 | Fundamentals service starting from zero | Search and the quote fallback wait up to 15 s, the same as every data-service read, so a typical Cloud Run cold start (about 9.5 s) is waited out (#894). A slower start, up to about 20 s, still fails: `/api/search` answers 503 and `search_symbols` errors (#907). | `fundamentalsApi.ts`, `timeouts.ts` |
 | Tool name not found | Handled by the MCP SDK (not verified here). | `route.ts` |
@@ -532,3 +532,5 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 - **#907:** `GET /api/search` answered `[]` when the data service could not be asked. It now answers 503 `{ error }`, and every search box says search is unavailable instead of showing no match. Verified by unit tests only; the UI was not checked in a browser.
 
 **Update, 2026-12-31 (#726):** fixed: outages in `get_company_fundamentals`, `run_screener` and `GET /api/stock/{ticker}` read as empty or not found; the MCP 429 was not JSON-RPC; the spec lacked MCP's 400 and 403; `llms.txt` misdescribed `get_screener_options`. Not checked against production or a live MCP client. Result size caps still need a decision.
+
+**2026-12-31, #726 (partial):** a limiter store that was too slow let requests through without saying so; it now writes the same warning as a store that errors. A test now keeps every route that checks for an operator out of Mitra's chat catalog (the catalog is still a deny-list, ADR 0036). Checked with unit tests only.

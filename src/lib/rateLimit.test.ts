@@ -137,6 +137,18 @@ describe('rateLimit — enabled', () => {
     expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'warn', source: 'rate-limit' }));
   });
 
+  it('passes the request and says so when the store does not answer in time, which the library reports as a success', async () => {
+    limitFn.mockResolvedValue({ success: true, limit: 0, remaining: 0, reset: 0, reason: 'timeout' });
+    logEvent.mockClear();
+    const rl = await import('./rateLimit');
+    const r = await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    await rl.checkRateLimit(req(), 'default', { userId: 'u1' });
+    expect(r.ok).toBe(true);
+    expect(rl.rateLimitHeaders(r)).toEqual({});
+    await vi.waitFor(() => expect(logEvent).toHaveBeenCalledTimes(1));
+    expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ level: 'warn', source: 'rate-limit' }));
+  });
+
   it('logs a new outage after a recovery, but at most one entry per 10 minutes', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const rl = await import('./rateLimit');

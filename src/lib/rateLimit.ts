@@ -179,6 +179,11 @@ export async function checkRateLimit(
 
   try {
     const r = await getLimiter(tier, authed).limit(key);
+    // A slow store does not throw: after its time limit the library lets the request through and says why (#726).
+    if (r.reason === 'timeout') {
+      reportLimiterFailure(new Error('The rate limit store did not answer in time'));
+      return PASS;
+    }
     limiterFailureReported = false;
     return { ok: r.success, limit: r.limit, remaining: r.remaining, reset: r.reset };
   } catch (error) {
