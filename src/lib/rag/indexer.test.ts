@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewsItem } from '@/lib/dashboard/newsApi';
 import type { DocumentOut } from '@/lib/dashboard/fundamentalsApi';
+import type { PdfTextRead } from './pdfTextClient';
 
 const getNews = vi.fn<(opts?: { includeRegulatory?: boolean }) => Promise<{ items: NewsItem[]; next_cursor: string | null } | null>>();
 vi.mock('@/lib/dashboard/newsApi', () => ({ getNewsOrNull: (opts?: { includeRegulatory?: boolean }) => getNews(opts) }));
@@ -10,7 +11,15 @@ vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getDocuments: (s: string) =>
 
 const fetchPdfText =
   vi.fn<(u: string, o?: unknown) => Promise<{ text: string; pageCount: number; bytes: number } | null>>();
-vi.mock('./pdfTextClient', () => ({ fetchPdfText: (u: string, o?: unknown) => fetchPdfText(u, o) }));
+const readPdfText = vi.fn<(u: string, o?: unknown) => Promise<PdfTextRead>>();
+vi.mock('./pdfTextClient', () => ({ readPdfText: (u: string, o?: unknown) => readPdfText(u, o) }));
+
+const wasUnreadable = vi.fn<(url: string, now: Date) => Promise<boolean>>();
+const rememberUnreadable = vi.fn<(url: string, now: Date) => Promise<void>>();
+vi.mock('./unreadableFilings', () => ({
+  wasUnreadable: (url: string, now: Date) => wasUnreadable(url, now),
+  rememberUnreadable: (url: string, now: Date) => rememberUnreadable(url, now),
+}));
 
 const embedBatch = vi.fn<(t: string[]) => Promise<number[][]>>();
 vi.mock('./embed', () => ({ embedBatch: (t: string[]) => embedBatch(t) }));
@@ -54,6 +63,15 @@ beforeEach(() => {
   getNews.mockReset();
   getDocuments.mockReset();
   fetchPdfText.mockReset();
+  readPdfText.mockReset();
+  // The older tests say what a PDF holds: text, or null for one that gives none.
+  readPdfText.mockImplementation(async (url, opts) => {
+    const pdf = await fetchPdfText(url, opts);
+    return pdf?.text.trim() ? { status: 'ok', pdf } : { status: 'unavailable' };
+  });
+  wasUnreadable.mockReset();
+  wasUnreadable.mockResolvedValue(false);
+  rememberUnreadable.mockReset();
   embedBatch.mockReset();
   ensureChunksIndexes.mockReset();
   replaceSourceChunks.mockReset();
@@ -316,5 +334,32 @@ describe('indexCorpus — filings', () => {
     fetchPdfText.mockResolvedValue(null);
     const res = await indexCorpus({ filingSymbols: ['X'] });
     expect(res.filings).toEqual({ seen: 1, indexed: 0, skipped: 1 });
+  });
+
+  it('remembers a filing that cannot be read, and not one the service failed to answer for (#996)', async () => {
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://${s}.test/r.pdf` })]);
+    readPdfText.mockImplementation(async (url) => ({ status: url.includes('SCAN') ? 'unreadable' : 'unavailable' }));
+    const now = new Date(0);
+    await indexCorpus({ filingSymbols: ['SCAN', 'DOWN'], now });
+    expect(rememberUnreadable.mock.calls).toEqual([['https://SCAN.test/r.pdf', now]]);
+  });
+
+  it('does not ask again for a remembered filing, and it does not count against its host (#996)', async () => {
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://one.test/${s}.pdf` })]);
+    wasUnreadable.mockImplementation(async (url) => !url.endsWith('/D.pdf'));
+    const res = await indexCorpus({ filingSymbols: ['A', 'B', 'C', 'D'], now: new Date(0) });
+    expect(readPdfText.mock.calls.map(([url]) => url)).toEqual(['https://one.test/D.pdf']);
+    expect(res.filings).toEqual({ seen: 4, indexed: 1, skipped: 3 });
+  });
+
+  it('carries on when the memory cannot be read or written, and says so (#996)', async () => {
+    getDocuments.mockImplementation(async (s) => [doc({ url: `https://one.test/${s}.pdf` })]);
+    wasUnreadable.mockRejectedValue(new Error('db down'));
+    rememberUnreadable.mockRejectedValue(new Error('db down'));
+    readPdfText.mockResolvedValue({ status: 'unreadable' });
+    const res = await indexCorpus({ filingSymbols: ['A', 'B'], now: new Date(0) });
+    expect(readPdfText).toHaveBeenCalledTimes(2);
+    expect(res.errors.filter((e) => e.includes('db down')).length).toBeGreaterThan(0);
+    expect(res.filings).toEqual({ seen: 2, indexed: 0, skipped: 2 });
   });
 });
