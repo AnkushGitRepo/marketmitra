@@ -13,6 +13,7 @@ vi.mock('@/lib/research/portfolio/gather', () => ({ gatherPortfolioInputs: h.gat
 vi.mock('@/lib/research/portfolio/liveDeps', () => ({ livePortfolioGetters: vi.fn(() => ({})), livePortfolioDeps: vi.fn(() => ({})) }));
 vi.mock('@/lib/research/portfolio/run', () => ({ runPortfolioReport: h.run }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { HoldingsUnavailableError } from '@/lib/research/outage';
 import { POST } from './route';
 
@@ -44,6 +45,13 @@ describe('POST /api/research/portfolio-report', () => {
   it('503s, not "no holdings", when the holdings cannot be read (#744)', async () => {
     h.gather.mockRejectedValue(new HoldingsUnavailableError());
     expect((await call()).status).toBe(503);
+  });
+  it('503s, with no model call, when no company data can be read (#1059)', async () => {
+    h.gather.mockRejectedValue(new DataServiceUnavailableError('/screener'));
+    const res = await call();
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/market data service/);
+    expect(h.run).not.toHaveBeenCalled();
   });
   it('404s an empty portfolio and spends no model call', async () => {
     h.gather.mockResolvedValue(null);

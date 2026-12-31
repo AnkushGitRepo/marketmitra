@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The News, stock, index and portfolio pages now show the headlines already saved, each with its age, without waiting for newer ones; those are fetched afterwards and appear when the page is opened again. (#942)
+- The portfolio report now says which holdings' company figures or price history could not be loaded, instead of showing them as having no data, and is not written when none can be loaded. (#1059)
 - A research brief from the API now names the figures that could not be loaded, and is not written at all when none of a company's figures can be read. (#1059)
 - Comparing funds, the Fund X-Ray and the fund API now say the data did not load during a data outage, instead of that the scheme does not exist. (#1059)
 - A mutual fund page now says its data did not load, with Try again, during a data outage instead of "not found". (#1059)

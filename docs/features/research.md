@@ -66,7 +66,7 @@ Non-goals (as implemented today):
 
 **Theme report.** Theme tab. `ThemeCombobox.tsx` calls `GET /api/research/themes?q=` as the user types (aborting the last request on each keystroke). A failed request replaces the previous list with "Suggestions could not load" (`loadThemeSuggestions.ts`, #890). The chosen theme is posted to `/api/research/sector-report`. The text the user typed is kept as the subject even when no suggestion is picked; the route then resolves it against the screener's sectors and industries (`sector/gather.ts`), and returns 404 when none match.
 
-**Portfolio report.** Portfolio tab. No input. The server reads the holdings of the session user (`portfolio/gather.ts`, with at most 25 holdings, the largest by cost, `gather.ts:16` and `:46`). With no holdings it returns 404.
+**Portfolio report.** Portfolio tab. No input. The server reads the holdings of the session user (`portfolio/gather.ts`, with at most 25 holdings, the largest by cost, `gather.ts:16` and `:46`). With no holdings it returns 404. A holding whose company figures or price history could not be read is named in a "Could not be loaded for this report" card and to the model (`portfolio/gaps.ts`); when nothing could be read for any holding the route answers 503 and makes no model call (#1059).
 
 **Comparison.** Compare tab. Two to four symbols, with four one-click presets (`ResearchPageClient.tsx:26-31`). Duplicate companies are counted once in the streamed route (`compare/gather.ts:68-69`).
 

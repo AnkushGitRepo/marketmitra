@@ -3,6 +3,10 @@ import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 
 vi.mock('@/lib/dashboard/enrichedHoldings', () => ({ loadEnrichedHoldings: vi.fn(async () => null) }));
 vi.mock('@/lib/dashboard/screener', () => ({ runScreenerPage: vi.fn(), getScreenerFacetsOrNull: vi.fn(async () => null) }));
+vi.mock('@/lib/dashboard/fundamentalsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/dashboard/fundamentalsApi')>()),
+  getPricesStrict: vi.fn(async () => Promise.reject(new Error('down'))),
+}));
 vi.mock('@/lib/rag/insightContext', () => ({ retrieveInsightGrounding: vi.fn() }));
 
 import { gatherCompareInputs, type CompareGetters } from './compare/gather';
@@ -25,6 +29,10 @@ describe('outages while gathering', () => {
 
   it('theme facts are not written as "no sector matched" when the facets cannot be read', async () => {
     await expect(themeFacts('Indian Telecom')).rejects.toThrow(DataServiceUnavailableError);
+  });
+
+  it('a failed price history read is passed on, not read as "no history" (#1059)', async () => {
+    await expect(livePortfolioGetters('u1').closes('TCS')).rejects.toThrow('down');
   });
 
   it('unreadable holdings are not an empty portfolio', async () => {

@@ -2301,7 +2301,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "503": {
-            "description": "The holdings could not be read."
+            "description": "The holdings could not be read, or the market data service answered for none of the holdings (no model call is made)."
           }
         }
       }

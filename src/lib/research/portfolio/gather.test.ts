@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { fundamentals } from './fixtures';
 import { MAX_HOLDINGS, gatherPortfolioInputs, type PortfolioGetters } from './gather';
@@ -25,10 +26,29 @@ describe('gatherPortfolioInputs', () => {
     expect(inputs?.positions[0].volatilityPct).toBeGreaterThan(0);
   });
 
-  it('keeps a holding whose lookups fail, with those figures null', async () => {
-    const inputs = await gatherPortfolioInputs(getters({ page: vi.fn().mockRejectedValue(new Error('down')), closes: vi.fn().mockRejectedValue(new Error('down')) }));
+  const down = () => vi.fn().mockRejectedValue(new Error('down'));
+  const unavailablePage = async () => ({ rows: [], total: 0, unavailable: true as const });
+
+  it('names nothing as unread when every lookup answers, even with no row or history', async () => {
+    const inputs = await gatherPortfolioInputs(getters({ page: async () => ({ rows: [], total: 0 }), closes: async () => null }));
+    expect(inputs?.gaps).toEqual({ fundamentals: [], prices: [] });
+  });
+
+  it('keeps a holding whose company figures could not be read, and names it (#1059)', async () => {
+    const inputs = await gatherPortfolioInputs(getters({ page: unavailablePage }));
     expect(inputs?.positions).toHaveLength(2);
-    expect(inputs?.positions.every((p) => p.fundamentals === null && p.volatilityPct === null)).toBe(true);
+    expect(inputs?.positions.every((p) => p.fundamentals === null && p.volatilityPct !== null)).toBe(true);
+    expect([...(inputs?.gaps.fundamentals ?? [])].sort()).toEqual(['IGL', 'PNB']);
+    expect(inputs?.gaps.prices).toEqual([]);
+  });
+
+  it('names the holdings whose price history could not be read (#1059)', async () => {
+    const inputs = await gatherPortfolioInputs(getters({ closes: down() }));
+    expect([...(inputs?.gaps.prices ?? [])].sort()).toEqual(['IGL', 'PNB']);
+  });
+
+  it('is an outage when nothing could be read for any holding (#1059)', async () => {
+    await expect(gatherPortfolioInputs(getters({ page: unavailablePage, closes: down() }))).rejects.toThrow(DataServiceUnavailableError);
   });
 
   it('does not take a different symbol’s row for a contains-match', async () => {
