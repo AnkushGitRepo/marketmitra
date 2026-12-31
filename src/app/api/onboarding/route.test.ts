@@ -52,7 +52,8 @@ describe('POST /api/onboarding', () => {
     getUserAiConfig.mockResolvedValue(null);
     expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0, hasAiKey: false });
     getUserAiConfig.mockRejectedValueOnce(new Error('db'));
-    expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0, hasAiKey: false });
+    // A failed lookup is unknown, not "no key".
+    expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0, hasAiKey: null });
     getUserAiConfig.mockResolvedValue({ provider: 'gemini' });
     prefs.agents.auto = false;
     expect((await json(await post({ status: 'completed' }))).data).toMatchObject({ analystsQueued: 0 });

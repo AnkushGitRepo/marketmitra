@@ -16,7 +16,7 @@ interface HoldingsStepProps {
   /** Re-reads the saved holdings from the server (after a quick add or a confirmed import). */
   readonly onChanged: () => Promise<void>;
   readonly analystsActive: boolean;
-  readonly hasAiKey: boolean;
+  readonly hasAiKey: boolean | null;
   readonly activeIds: ReadonlySet<string>;
 }
 
@@ -93,7 +93,10 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
       <p className={styles.eyebrow}>Step 2 of 3</p>
       <h1 className={styles.title}>Add your holdings</h1>
       <p className={styles.lead}>
-        With your own AI key (the next step), each holding gets an analyst that tracks its filings and price moves. Without a key your holdings are saved, but no analyst watches them. Skip this and add holdings later from the Portfolio page.
+        {hasAiKey
+          ? 'Each holding gets an analyst that tracks its filings and price moves.'
+          : 'With your own AI key (the next step), each holding gets an analyst that tracks its filings and price moves. Without a key, the holdings you add are saved but no analyst watches them.'}{' '}
+        Skip this and add holdings later from the Portfolio page.
       </p>
 
       {changes ? (

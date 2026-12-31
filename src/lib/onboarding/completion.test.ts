@@ -5,16 +5,33 @@ const queued = { holdings: 13, analystsQueued: 13, hasAiKey: true };
 
 describe('completionMessage', () => {
   it('says analysts start on the next run, not that they are live', () => {
-    expect(completionMessage(queued)).toBe('13 analysts will start building dossiers on the next scheduled run.');
-    expect(completionMessage({ ...queued, analystsQueued: 1 })).toMatch(/^1 analyst will/);
+    expect(completionMessage(queued, true)).toBe('13 analysts will start building dossiers on the next scheduled run.');
+    expect(completionMessage({ ...queued, analystsQueued: 1 }, true)).toMatch(/^1 analyst will/);
   });
   it('explains why none are queued', () => {
-    const noKey = completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: false });
-    expect(noKey).toMatch(/No analyst is watching your holdings/);
+    const noKey = completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: false }, true);
+    expect(noKey).toMatch(/holdings you add are not watched/);
+    expect(noKey).toMatch(/no working AI key/);
     expect(noKey).toMatch(/price alerts, the screener and stock pages/);
     expect(noKey).toMatch(/in Settings/);
-    expect(completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: true })).toMatch(/switched off/);
-    expect(completionMessage({ holdings: 0, analystsQueued: 0, hasAiKey: false })).toMatch(/Add holdings/);
+    expect(completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: true }, true)).toMatch(/switched off/);
+    expect(completionMessage({ holdings: 0, analystsQueued: 0, hasAiKey: false }, true)).toMatch(/Add holdings/);
+  });
+  it('does not claim price alerts on a self-host', () => {
+    expect(completionMessage({ holdings: 3, analystsQueued: 0, hasAiKey: false }, false)).not.toMatch(/alert/);
+    const [, , ai] = completionRecap({ holdings: 3, analystsQueued: 0, hasAiKey: false }, null, null, false);
+    expect(ai.lines.join(' ')).not.toMatch(/alert/);
+  });
+  it('claims nothing about the key when the lookup failed', () => {
+    const unknown = { holdings: 3, analystsQueued: 0, hasAiKey: null };
+    expect(completionMessage(unknown, true)).toBe('Your holdings are saved.');
+    expect(completionHeadline(unknown)).toBe('Your holdings are saved');
+    const [, analysts, ai] = completionRecap(unknown, null, null, true);
+    expect(`${analysts.value} ${analysts.lines.join(' ')} ${ai.value} ${ai.lines.join(' ')}`).not.toMatch(/No |Not watch|switched off|Automatic analysts off/);
+  });
+  it('does not call a saved key working when the server says none does', () => {
+    const [, , ai] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, null, 'gemini', true);
+    expect(ai.value).toBe('No working key');
   });
 });
 
@@ -28,7 +45,7 @@ describe('completionHeadline', () => {
 
 describe('completionRecap', () => {
   it('shows the real numbers of the chosen profile, queued analysts and the saved provider', () => {
-    const [risk, analysts, ai] = completionRecap(queued, 'balanced', 'gemini');
+    const [risk, analysts, ai] = completionRecap(queued, 'balanced', 'gemini', true);
     expect(risk.value).toBe('Balanced growth');
     expect(risk.lines).toEqual(['10% trailing stop', '20% drawdown alert', '15% single-stock limit']);
     expect(analysts.value).toBe('13 analysts queued');
@@ -37,21 +54,21 @@ describe('completionRecap', () => {
     expect(ai.lines).not.toContain('Unlimited');
   });
   it('is honest when nothing was set up', () => {
-    const [risk, analysts, ai] = completionRecap({ holdings: 0, analystsQueued: 0, hasAiKey: false }, null, null);
+    const [risk, analysts, ai] = completionRecap({ holdings: 0, analystsQueued: 0, hasAiKey: false }, null, null, true);
     expect(risk.value).toBe('Not chosen');
     expect(analysts.value).toBe('No holdings yet');
     expect(ai.value).toBe('No key yet');
   });
   it('says analysts are not watching when there is no key', () => {
-    const [, analysts] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, 'balanced', null);
-    expect(analysts.value).toBe('Not watching yet');
+    const [, analysts] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, 'balanced', null, true);
+    expect(analysts.value).toBe('New holdings not watched');
   });
   it('does not claim there is no key when a self-hosted server provides one', () => {
-    const [, , ai] = completionRecap(queued, 'balanced', null);
+    const [, , ai] = completionRecap(queued, 'balanced', null, false);
     expect(ai.value).toBe('Server key');
   });
   it('does not promise a morning brief when no analysts are queued', () => {
-    const [, analysts] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, 'balanced', null);
+    const [, analysts] = completionRecap({ holdings: 2, analystsQueued: 0, hasAiKey: false }, 'balanced', null, true);
     expect(analysts.lines.join(' ')).not.toMatch(/08:30/);
   });
 });

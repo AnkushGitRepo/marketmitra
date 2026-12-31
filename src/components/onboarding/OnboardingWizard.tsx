@@ -20,17 +20,16 @@ export interface OnboardingWizardProps {
   readonly initialHoldings: readonly HoldingRow[];
   readonly initialKeys?: readonly UserAiKeyView[];
   readonly encConfigured?: boolean;
-  readonly savedProvider: AiProvider | null;
   readonly analystsActive: boolean;
-  /** A key the analysts can use when the page opened: a saved one, or the server's on a self-host. */
-  readonly initialHasAiKey: boolean;
+  /** The server's answer to "is there a key the analysts can use?"; null when it could not be checked. Refreshed after a key changes. */
+  readonly hasAiKey: boolean | null;
   readonly hosted: boolean;
 }
 
 interface Summary {
   readonly holdings: number;
   readonly analystsQueued: number;
-  readonly hasAiKey: boolean;
+  readonly hasAiKey: boolean | null;
 }
 
 interface ApiEnvelope {
@@ -51,9 +50,8 @@ export function OnboardingWizard({
   initialHoldings,
   initialKeys = [],
   encConfigured = true,
-  savedProvider,
   analystsActive,
-  initialHasAiKey,
+  hasAiKey,
   hosted,
 }: OnboardingWizardProps) {
   const router = useRouter();
@@ -65,9 +63,7 @@ export function OnboardingWizard({
   const [activeIds] = useState<ReadonlySet<string>>(() => new Set(initialHoldings.map((h) => h.id)));
   const [holdings, setHoldings] = useState<readonly HoldingRow[]>(initialHoldings);
   const [keys, setKeys] = useState<readonly UserAiKeyView[]>(initialKeys);
-  const provider: AiProvider | null = (keys.find((k) => k.isEnabled) ?? keys[0])?.provider ?? (keys.length === 0 && initialKeys.length === 0 ? savedProvider : null);
-  // Keys added on the last step count at once; a server key counts only when the vault had none to begin with.
-  const hasAiKey = keys.some((k) => k.isEnabled) || (initialHasAiKey && initialKeys.length === 0);
+  const provider: AiProvider | null = keys.find((k) => k.isEnabled && k.status !== 'undecryptable')?.provider ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -92,6 +88,12 @@ export function OnboardingWizard({
     } finally {
       setBusy(false);
     }
+  };
+
+  // The page asks the server again, so the wizard and the closing screen never judge a key for themselves.
+  const changeKeys = (next: readonly UserAiKeyView[]) => {
+    setKeys(next);
+    router.refresh();
   };
 
   const leave = (to: string) => {
@@ -119,7 +121,7 @@ export function OnboardingWizard({
   const existingSummary = existingSetupSummary(initialHoldings.length, initialRiskProfile);
 
   if (summary) {
-    return <CompletionScreen summary={summary} risk={savedRisk} provider={provider} symbols={holdings.map((h) => h.symbol)} onNavigate={leave} />;
+    return <CompletionScreen summary={summary} risk={savedRisk} provider={provider} symbols={holdings.map((h) => h.symbol)} onNavigate={leave} hosted={hosted} />;
   }
 
   return (
@@ -138,7 +140,7 @@ export function OnboardingWizard({
         )}
         {step === 0 && <RiskStep value={risk} onChange={(id) => { setRisk(id); setConfirmingRisk(false); }} current={savedRisk} />}
         {step === 1 && <HoldingsStep holdings={holdings} onChanged={refreshHoldings} analystsActive={analystsActive} hasAiKey={hasAiKey} activeIds={activeIds} />}
-        {step === 2 && <AiStep initialKeys={keys} encConfigured={encConfigured} onKeysChange={setKeys} hosted={hosted} />}
+        {step === 2 && <AiStep initialKeys={keys} encConfigured={encConfigured} onKeysChange={changeKeys} hasAiKey={hasAiKey} hosted={hosted} />}
 
         {confirmingRisk && savedRisk && (
           <p className={styles.notice} role="alertdialog" aria-label="Confirm risk profile change">
@@ -178,7 +180,7 @@ export function OnboardingWizard({
             )}
             {step === 2 && (
               <button type="button" className={styles.primary} onClick={() => void launch()} disabled={busy}>
-                {hasAiKey ? 'Launch my analyst desk' : 'Finish without AI'}
+                {hasAiKey === false ? 'Finish without AI' : hasAiKey ? 'Launch my analyst desk' : 'Finish setup'}
               </button>
             )}
           </div>

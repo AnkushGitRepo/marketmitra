@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { listUserAiKeys } from '@/lib/ai/keyVault';
-import { getUserAiConfig } from '@/lib/ai/userAiConfig';
+import { lookupAiKey } from '@/lib/ai/keyLookup';
 import { isEncKeyConfigured } from '@/lib/crypto';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { isHosted } from '@/lib/deployment-mode';
@@ -20,10 +20,8 @@ export default async function OnboardingPage() {
     getPreferences(userId),
     listHoldings(userId).catch(() => []),
     listUserAiKeys(userId).catch(() => []),
-    // A failed check reads as no key: better to under-promise than to say a stock is watched.
-    getUserAiConfig(userId).then((c) => c !== null, () => false),
+    lookupAiKey(userId),
   ]);
-  const primary = aiKeys.find((k) => k.isEnabled) ?? aiKeys[0] ?? null;
 
   return (
     <OnboardingWizard
@@ -31,9 +29,8 @@ export default async function OnboardingPage() {
       initialHoldings={holdings.map(({ id, symbol, quantity, avgPrice }) => ({ id, symbol, quantity, avgPrice }))}
       initialKeys={aiKeys}
       encConfigured={isEncKeyConfigured()}
-      savedProvider={primary?.provider ?? null}
       analystsActive={prefs.agents.auto}
-      initialHasAiKey={hasAiKey}
+      hasAiKey={hasAiKey}
       hosted={isHosted()}
     />
   );

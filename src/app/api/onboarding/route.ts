@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserAiConfig } from '@/lib/ai/userAiConfig';
+import { lookupAiKey } from '@/lib/ai/keyLookup';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { listHoldings } from '@/lib/holdings';
 import { RISK_PROFILE_IDS } from '@/lib/onboarding/profiles';
@@ -44,8 +44,8 @@ async function handlePOST(request: Request) {
   // The summary is a nicety: a failed lookup shows zeros, it never fails the save that already happened.
   const [holdings, hasAiKey] = await Promise.all([
     listHoldings(userId).catch(() => []),
-    // The same lookup the analysts use, so a self-host server key counts. A failed check reads as no key.
-    getUserAiConfig(userId).then((c) => c !== null, () => false),
+    // The same lookup the analysts use, so a self-host server key counts. Null when it could not be checked.
+    lookupAiKey(userId),
   ]);
   return NextResponse.json({
     success: true,
@@ -54,7 +54,7 @@ async function handlePOST(request: Request) {
       holdings: holdings.length,
       hasAiKey,
       // Analysts are created per holding but only do work with an AI key (their own; on a self-host the server's) and while the master switch is on.
-      analystsQueued: hasAiKey && saved.agents.auto ? holdings.length : 0,
+      analystsQueued: hasAiKey === true && saved.agents.auto ? holdings.length : 0,
     },
     error: null,
   });

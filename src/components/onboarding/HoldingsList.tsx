@@ -16,7 +16,7 @@ export interface HoldingRow {
 interface HoldingsListProps {
   readonly holdings: readonly HoldingRow[];
   readonly analystsActive: boolean;
-  readonly hasAiKey: boolean;
+  readonly hasAiKey: boolean | null;
   /** Ids of holdings that were already saved when the wizard opened; they are labelled Saved, the rest New. */
   readonly activeIds: ReadonlySet<string>;
   /** Re-reads the saved holdings after an edit or removal. */
@@ -29,9 +29,10 @@ interface Draft {
   readonly avgPrice: string;
 }
 
-const newBadge = (analystsActive: boolean, hasAiKey: boolean): string => {
+const newBadge = (analystsActive: boolean, hasAiKey: boolean | null): string => {
   if (!analystsActive) return 'New · Analysts are off in Settings';
-  return hasAiKey ? 'New · Analyst will be created' : 'New · Needs an AI key to be watched';
+  if (hasAiKey === null) return 'New';
+  return hasAiKey ? 'New · Analyst will be created' : 'New · Needs a working AI key to be watched';
 };
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -139,7 +140,7 @@ export function HoldingsList({ holdings, analystsActive, hasAiKey, activeIds, on
                   {activeIds.has(h.id) ? (
                     <span className={`${styles.badge} ${styles.badgeNeutral}`}>Saved</span>
                   ) : (
-                    <span className={`${styles.badge} ${analystsActive && hasAiKey ? '' : styles.badgeMuted}`}>{newBadge(analystsActive, hasAiKey)}</span>
+                    <span className={`${styles.badge} ${analystsActive && hasAiKey !== false ? '' : styles.badgeMuted}`}>{newBadge(analystsActive, hasAiKey)}</span>
                   )}
                   {confirmRemoveId === h.id ? (
                     <span className={styles.confirm}>
