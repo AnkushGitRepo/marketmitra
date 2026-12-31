@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Running the alert check or corpus indexing from a local copy no longer adds to the public status page's run history. (#998)
 - A bank or lender whose sector and industry were not found when it was first added is now recognised as a lender, so enterprise value and net debt are no longer shown for it. (#959)
 - Old market news and regulator notices still listed in a feed are no longer stored, deleted and stored again on every news refresh. (#943)
 - A six or nine month cash flow from an exchange filing is now read and marked as not a full year, instead of being skipped or labelled as a quarter. (#985)
