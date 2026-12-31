@@ -117,3 +117,30 @@ def test_off_cloud_run_platform_headers_still_win(monkeypatch, header):
     monkeypatch.delenv("K_SERVICE", raising=False)
     headers = {header: "7.7.7.7", "x-forwarded-for": "5.5.5.5"}
     assert rate_limit.client_ip(headers, "127.0.0.1") == "7.7.7.7"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("ip", "bucket"),
+    [
+        ("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"),
+        ("2001:0DB8:0001:0002::1", "2001:db8:1:2::/64"),
+        ("2001:db8::1", "2001:db8:0:0::/64"),
+        ("fe80::1%eth0", "fe80:0:0:0::/64"),
+        ("::ffff:9.9.9.9", "9.9.9.9"),
+        ("::ffff:909:909", "9.9.9.9"),
+        ("9.9.9.9", "9.9.9.9"),
+        ("not:an:address", "not:an:address"),
+        ("unknown-ip", "unknown-ip"),
+    ],
+)
+async def test_keys_an_ipv6_caller_by_its_64(monkeypatch, ip, bucket):
+    seen: list[str] = []
+
+    def behaviour(url, kwargs):
+        seen.append(kwargs["json"][0][1])
+        return _FakeResp(1)
+
+    _patch_post(monkeypatch, behaviour)
+    await rate_limit.check_rate_limit(ip, _settings())
+    assert seen[0].rsplit(":", 1)[0] == f"mmf:rl:{bucket}"
