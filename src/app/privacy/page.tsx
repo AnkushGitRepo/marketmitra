@@ -78,9 +78,9 @@ export default function PrivacyPage() {
       reports, not your content.</p>
       <p><strong>Error reports.</strong> When something fails, we keep the kind of error, its
       message, a reference number and which kind of page or route it happened on, in our own
-      database for 30 days. Web and email addresses, quoted text, identifiers and long numbers are
-      removed from the message first, and your account, IP address, the address you visited and
-      anything you sent are not stored with it.</p>
+      database for 30 days. An automatic filter first removes web, email and server addresses, user
+      names, quoted text, identifiers and long numbers from the message. Your account, IP address,
+      the address you visited and anything you sent are not stored with it.</p>
 
       <h2>2. If you self-host MarketMitra</h2>
       <p>
