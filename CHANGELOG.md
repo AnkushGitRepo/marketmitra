@@ -95,6 +95,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One entry the model words or sizes wrongly no longer turns the whole risk register into raw text, or drops all of a sector or comparison report's extra tables and cards. (#745)
 - The comparison chart now says which companies have years it leaves out because they do not end in March. (#745)
 - The thesis card on a stock's My journal tab loads only that stock's notes, so a large collection of saved reports no longer stops it loading. (#745)
+- A morning brief email that fails is now sent once more, half an hour later. (#748)
+- A thesis breach is no longer lost when saving it fails part-way, a memory fact you rewrite no longer keeps the analyst's old source, a journal entry no longer links a page from an earlier check, and no morning brief is sent when your automatic-analysts setting cannot be read. (#748)
 - Phone screens no longer zoom out or pan horizontally into blank space on `/portfolio` and other app pages: horizontal overflow is clipped without breaking sticky headers, pinch-to-zoom remains enabled for accessibility, and Portfolio holdings render as compact cards on phones (≤ 760px) instead of requiring sideways table scrolling. (#1071)
 - The Alerts page now states your own default-alert percentages: it showed 10% and 15% even when your risk profile sets different ones. (#1075)
 - The dashboard and portfolio now draw the value chart from saved prices at once, instead of leaving it empty while old prices are fetched again, and say the date the history runs to when it is not current. (#1069)

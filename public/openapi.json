@@ -9166,7 +9166,7 @@
           }
         },
         "summary": "Analyst morning dispatch (cron)",
-        "description": "Called by the `analyst-dispatch` workflow at 08:30 IST on the hosted site, and by a non-hosted process for the user `local` when the app is up (ADR 0062). For each user with a vigilant analyst (and automatic analysts on), rolls the last 24 hours of analyst journals into one brief: saved in the app and emailed to the account address. Free (no AI call); skips users with nothing material; one brief per user per India day. Bearer `CRON_SECRET`, required in every environment."
+        "description": "Called by the `analyst-dispatch` workflow at 08:30 IST on the hosted site, and by a non-hosted process for the user `local` when the app is up (ADR 0062). For each user with a vigilant analyst (and automatic analysts on), rolls the last 24 hours of analyst journals into one brief: saved in the app and emailed to the account address. Free (no AI call); skips users with nothing material; one brief per user per India day, and a failed email is retried once by a later run that day (the workflow also runs at 09:00 IST). Bearer `CRON_SECRET`, required in every environment."
       }
     },
     "/api/analysts/dispatch": {
