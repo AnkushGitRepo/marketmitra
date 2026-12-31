@@ -81,6 +81,12 @@ describe('buildDigestInput', () => {
     expect(input.firstName).toBe('Priya');
   });
 
+  it('names no clock time when the index came without one (#1053)', () => {
+    const untimed = { symbol: '^NSEI', regularMarketPrice: 81106.65, regularMarketChangePercent: 0.42 };
+    expect(buildDigestInput({ ...base, indexQuotes: [untimed] })!.dataAsOf).toBe('the last update received');
+    expect(buildDigestInput(base)!.dataAsOf).toBe('3:30 PM IST');
+  });
+
   it('falls back to a dash for an index it could not read rather than skipping the email', () => {
     const input = buildDigestInput({ ...base, indexQuotes: [index('^NSEI', 81106.65, 0.42)] })!;
     expect(input.sensex.value).toBe('—');

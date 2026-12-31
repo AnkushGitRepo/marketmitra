@@ -1,5 +1,6 @@
 import type { DigestEmailInput, DigestIpo, DigestStock, IndexFigure } from '@/emails/emails';
 import type { Ipo } from '@/lib/dashboard/iposApi';
+import { quoteTime } from '@/lib/dashboard/quoteFreshness';
 
 // The daily market digest, built from live quotes and the open IPOs (ADR 0115, #649). Pure: quotes and the clock are passed in.
 // The one-sentence summary is written by rule from the figures, so the email costs no AI call and never says more than the data does.
@@ -101,8 +102,8 @@ export function buildDigestInput(s: DigestSource): DigestEmailInput | null {
   const { gainers, losers } = moversFrom(s.stockQuotes);
   const ipos = ipoLines(s.ipos);
   const vix = indexFigure(find('^INDIAVIX'));
-  const asOf = niftyQuote?.regularMarketTime;
-  const asOfDate = asOf instanceof Date ? asOf : typeof asOf === 'number' ? new Date(asOf * 1000) : s.now;
+  // The send time is not the price's time: with none from Yahoo, the email names no clock time (#1053).
+  const tradedAt = niftyQuote ? quoteTime(niftyQuote) : null;
   return {
     appUrl: s.appUrl,
     contactLine: s.contactLine,
@@ -119,6 +120,8 @@ export function buildDigestInput(s: DigestSource): DigestEmailInput | null {
     gainers,
     losers,
     ipos,
-    dataAsOf: `${new Intl.DateTimeFormat('en-US', { timeZone: IST, hour: 'numeric', minute: '2-digit' }).format(asOfDate).replace(/\s/g, ' ')} IST`,
+    dataAsOf: tradedAt
+      ? `${new Intl.DateTimeFormat('en-US', { timeZone: IST, hour: 'numeric', minute: '2-digit' }).format(tradedAt).replace(/\s/g, ' ')} IST`
+      : 'the last update received',
   };
 }

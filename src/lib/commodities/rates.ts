@@ -108,7 +108,9 @@ export function buildCommodities(raw: RawInputs, now: Date = new Date()): Commod
 
   const gold = metals[0].priceInr;
   const silver = metals[2].priceInr;
-  const times = [...Object.values(raw.futures), raw.usdInr].flatMap((q) => (q?.asOf ? [q.asOf] : [])).sort();
+  // The view is only as old as its oldest price; one price without a time leaves that unknown (#1053).
+  const priced = [...Object.values(raw.futures), raw.usdInr].flatMap((q) => (q && q.price !== null ? [q] : []));
+  const times = priced.flatMap((q) => (q.asOf ? [q.asOf] : [])).sort();
 
   return {
     metals,
@@ -118,6 +120,6 @@ export function buildCommodities(raw: RawInputs, now: Date = new Date()): Commod
       return { ...e, price: q?.price ?? null, changePct: q?.changePct ?? null, week52High: q?.week52High ?? null, week52Low: q?.week52Low ?? null };
     }),
     assumptions: { usdInr: fx, importDutyPct: IMPORT_DUTY_PCT, dutyEffectiveFrom: IMPORT_DUTY_EFFECTIVE_FROM, dutyCheckedOn: IMPORT_DUTY_CHECKED_ON, dutyStale: isDutyStale(IMPORT_DUTY_CHECKED_ON, now), gstPct: GST_PCT },
-    asOf: times.length ? times[0] : null,
+    asOf: times.length && times.length === priced.length ? times[0] : null,
   };
 }

@@ -236,7 +236,7 @@ export interface QuoteOut {
   change_pct: string | null;
   week52_high: string | null;
   week52_low: string | null;
-  /** When the price was last updated at source; null when the backup source did not say (#1052). */
+  /** When the price was last updated at source; null when the source did not say (#1052, #1053). */
   as_of: string | null;
   source_tier: string;
 }

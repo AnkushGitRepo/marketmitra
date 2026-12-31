@@ -84,6 +84,20 @@ describe('fetchYahooQuotes', () => {
     expect(quoteMock).toHaveBeenCalledWith('^NSEI');
   });
 
+  it('claims no time when Yahoo gives none, and keeps the price (#1053)', async () => {
+    quoteMock.mockResolvedValue({ regularMarketPrice: 100 });
+    const quote = (await fetchYahooQuotes(['X'])).get('X');
+    expect(quote?.price).toBe('100');
+    expect(quote?.as_of).toBeNull();
+  });
+
+  it('reads a time given as epoch seconds, and treats an unreadable one as none', async () => {
+    quoteMock.mockResolvedValue({ regularMarketPrice: 100, regularMarketTime: Date.parse('2026-09-12T10:00:00Z') / 1000 });
+    expect((await fetchYahooQuotes(['X'], new Date('2026-09-13T00:00:00Z'))).get('X')?.as_of).toBe('2026-09-12T10:00:00.000Z');
+    quoteMock.mockResolvedValue({ regularMarketPrice: 100, regularMarketTime: new Date('nonsense') });
+    expect((await fetchYahooQuotes(['Y'])).get('Y')?.as_of).toBeNull();
+  });
+
   it('omits a symbol with no last price — never a fabricated price', async () => {
     quoteMock.mockResolvedValue({ regularMarketPrice: undefined });
     const result = await fetchYahooQuotes(['GHOST']);

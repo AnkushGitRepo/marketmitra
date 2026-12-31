@@ -7,7 +7,7 @@
 import YahooFinance from 'yahoo-finance2';
 import { YAHOO_BATCH_DEADLINE_MS, yahooCallOptions } from '@/lib/net/timeouts';
 import type { PricePeriod, PricePointOut, QuoteOut } from './fundamentalsApi';
-import { isFreshQuote } from './quoteFreshness';
+import { isFreshQuote, quoteTime } from './quoteFreshness';
 
 // One client instance reused across warm invocations so the library's
 // internal cookie/crumb handshake against Yahoo isn't repeated on every
@@ -55,7 +55,6 @@ function toQuoteOut(originalSymbol: string, q: Record<string, unknown>): QuoteOu
   const changePct = q.regularMarketChangePercent as number | undefined;
   const week52High = q.fiftyTwoWeekHigh as number | undefined;
   const week52Low = q.fiftyTwoWeekLow as number | undefined;
-  const time = q.regularMarketTime as Date | undefined;
   return {
     symbol: originalSymbol.trim().toUpperCase(),
     price: String(price),
@@ -63,7 +62,8 @@ function toQuoteOut(originalSymbol: string, q: Record<string, unknown>): QuoteOu
     change_pct: changePct == null ? null : String(changePct),
     week52_high: week52High == null ? null : String(week52High),
     week52_low: week52Low == null ? null : String(week52Low),
-    as_of: (time ?? new Date()).toISOString(),
+    // Null when Yahoo gave no time: the price is shown, but no time is claimed for it (#1053).
+    as_of: quoteTime(q)?.toISOString() ?? null,
     source_tier: 'yahoo_finance2',
   };
 }

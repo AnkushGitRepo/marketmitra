@@ -90,7 +90,7 @@ const getQuoteTool = defineTool({
   config: {
     title: 'Get live quotes',
     description:
-      'Batched near-real-time quote for one or more NSE symbols (and tracked index names): last price, previous close, day change %, 52-week high/low. Unknown symbols are dropped, never faked. Each row carries `source_tier`. Prices can be delayed and are not for execution.',
+      'Batched near-real-time quote for one or more NSE symbols (and tracked index names): last price, previous close, day change %, 52-week high/low. Unknown symbols are dropped, never faked. Each row carries `source_tier` and `as_of`, which is null when the source gave no time for the price. Prices can be delayed and are not for execution.',
     inputSchema: z.object({
       symbols: z
         .array(QUOTE_NAME)

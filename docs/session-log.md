@@ -113,3 +113,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1046` (`#1051`): a self-host now checks price alerts while the app runs, `local` user only; on every install, price alerts no longer fire on an earlier day's quote. `#1033` (`#1050`): semver updated. Filed `#1052`.
 **Verified:** tests first; CI. The first version of the alerts fix was reviewed.
 **Not verified:** the review follow-ups were not reviewed again; no self-host scheduler run against a database; no alert observed on a real holiday; not deployed.
+
+## 2026-12-31 — Three small fixes
+
+**What changed:** `#1052` (`#1055`): the backup quote carries the exchange's time, or none. `#1047` (`#1056`): a failed symbol search no longer covers Add; symbols can be typed while it is down. `#1039` (`#1057`): conviction IPOs and research no longer read an outage as missing. Filed `#1053`, `#1054`.
+**Verified:** tests first; CI.
+**Not verified:** not reviewed separately, not tried in a browser, not deployed; the exchange timestamp formats were not checked against a live response.
+
+## 2026-12-31 — Deploy of 1e66af0 and the data service
+
+**What changed:** on the maintainer's "deploy": data service `00028-6h4`, then the app (`1e66af0`, v0.7.0).
+**Verified:** deploy and smoke checks.
+**Found:** the data service's backup quote returns nothing because NSE answers 403, also on the two earlier revisions; filed `#1058` (needs a decision). So `#1052` could not be checked live.
