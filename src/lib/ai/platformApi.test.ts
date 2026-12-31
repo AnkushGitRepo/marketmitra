@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { MAX_RESPONSE_CHARS, buildCatalog, describeCatalog, resolveRequest, truncateBody } from './platformApi';
 
 const spec = JSON.parse(readFileSync(join(process.cwd(), 'public', 'openapi.json'), 'utf8'));
@@ -86,5 +86,22 @@ describe('buildCatalog and admin-only routes', () => {
         return /isAdminUser|requireAdmin|advisorGate|authorizeCron|bearerMatches/.test(src);
       });
     expect(reachable).toEqual([]);
+  });
+});
+
+/** `src/app/api/system/logs/route.ts` -> `/api/system/logs`, for every route that asks whether the caller is an operator. */
+function operatorRoutes(): string[] {
+  const apiDir = join(process.cwd(), 'src', 'app', 'api');
+  return readdirSync(apiDir, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith(`${sep}route.ts`))
+    .filter((file) => /\b(isAdminUser|requireAdmin|advisorGate)\b/.test(readFileSync(join(apiDir, file), 'utf8')))
+    .map((file) => `/api/${relative(apiDir, join(apiDir, file, '..')).split(sep).join('/').replace(/\[([^\]]+)\]/g, '{$1}')}`);
+}
+
+describe('operator routes and the chat catalog (#726)', () => {
+  it('keeps every route that checks for an operator out of reach, because the chat sends the user session', () => {
+    const routes = operatorRoutes();
+    expect(routes).toContain('/api/system/logs');
+    expect(routes.filter(has)).toEqual([]);
   });
 });
