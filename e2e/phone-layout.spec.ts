@@ -62,3 +62,16 @@ for (const path of ['/news', '/alerts', '/screener', '/mitra', '/settings']) {
     expect(tooSmall).toEqual([]);
   });
 }
+
+// No horizontal overflow at phone width so browsers do not zoom out or pan into blank space (#1071).
+for (const path of ['/portfolio', '/portfolio/tax', '/alerts', '/news', '/screener', '/markets', '/settings']) {
+  test(`${path} fits within a 390px phone screen without horizontal overflow`, async ({ page }) => {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
+  });
+}
