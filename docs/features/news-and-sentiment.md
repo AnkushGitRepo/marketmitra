@@ -62,9 +62,9 @@ Non-goals (as implemented today):
 
 **Topic filter.** Four chips (Earnings and results, Macro and economy, Technical patterns, Regulatory). They filter the stories already loaded, on the client. A story with no matching keyword is untagged and appears only under All. The empty state says so ("Try Load more, or pick All").
 
-**Re-read tone with Gemini.** A button above the feed posts up to 30 visible headlines to `/api/insights/news-tone` (`NewsFeedClient.tsx`, `RESCORE_MAX = 30`). The returned tones replace the badges for those headlines in the browser only. Nothing is written back. The note reports how many got a confident reading.
+**Re-read tone with Gemini.** A button above the feed posts up to 30 visible headlines to `/api/insights/news-tone` (`NewsFeedClient.tsx`, `RESCORE_MAX = 30`). Headlines already sent in this visit are skipped, so a second press reads the next ones and, when none are left, says so without a request (#704). The returned tones replace the badges for those headlines in the browser only. Nothing is written back. The note reports how many got a confident reading.
 
-**Mitra news pulse.** The card on `/news` (`StructuredBriefCard surface="news"`) shows the cached pulse. Its generate action posts to `/api/insights/news`, with `force` set when the user asks for a new read (`StructuredBriefCard.tsx`, `generate(force)`). Without an AI key it shows the no-key text. The card shows the brief's age and marks it expired after six hours (`briefAge.ts`, `BRIEF_MAX_AGE_MS.news`).
+**Mitra news pulse.** The card on `/news` (`StructuredBriefCard surface="news"`) shows the cached pulse. Its generate action posts to `/api/insights/news`, with `force` set when the user asks for a new read (`StructuredBriefCard.tsx`, `generate(force)`). The cached brief is reused for one hour even when new headlines arrive; only that hour or `force` regenerates it (#704). Without an AI key it shows the no-key text. The card shows the brief's age and marks it expired after six hours (`briefAge.ts`, `BRIEF_MAX_AGE_MS.news`).
 
 **Stock, index and portfolio pages.** Each reads the feed with a filter and shows the stories inline. The stock page asks for six stories for the symbol (`stock/[ticker]/page.tsx:65`). The index page asks for six broad stories and labels them "General Indian-markets news, not specific to {name}" (`IndexPageClient.tsx:126`). The portfolio page asks for eight stories for the holdings and links to `/news` (`portfolio/page.tsx:74`, `PortfolioPageClient.tsx:110`).
 
@@ -304,6 +304,10 @@ A company whose feed times out, that misses the budget, or that is left unproces
 
 **Pulse.** The three-theme brief is generated from the newest 20 headlines (`HEADLINES = 20`). Themes are earnings, macro and sector. Tickers are allowed only when they appear in square brackets in a headline (`buildNewsBriefPrompt`, `sanitizeTickers`), so the model cannot introduce a ticker.
 
+**Pruning (#704).** Old rows are deleted at most once an hour per service instance, after a market refresh that fetched something (`_prune_if_due`).
+
+**One read per stock (#704).** The stock insight, brief and signals ask the service for the same ten headlines and cut them to what they need (`lib/news/stockNews.ts`), so they share one cached read. The stock page's own deferred read is separate.
+
 **Stock-page tone counts.** The stock brief's "NEWS TONE" line (`stockBrief.ts:186`) counts positive and negative percentages over the stock's recent headlines. It mixes VADER and Gemini tones, and it is computed from at most ten stories. It is labelled as a tone count, not a signal.
 
 ## 6. API reference
@@ -493,5 +497,7 @@ news filters read Positive tone and Negative tone.
 
 **Update, 2026-12-26 (#705, completed):** `#797` added external-link cues (`↗` + sr-only), IST timestamps on hover, `"Headline tone:"` sr-only prefix, focus-preserving `Load more` (`aria-busy`/`aria-disabled`), end-of-feed text, plain empty copy, and Gemini Google disclosure; this PR switches `NewsFilters` from incomplete `tablist` to `aria-pressed` buttons, puts `.feed` first in DOM order, renames `"Markets news"` → `"Market news"`, labels `TrendingTickers` honestly (`"Most mentioned in the latest 50 headlines"`, neutral zero change, real minus sign `−`, dash on unavailable), and removes all remaining raw hex and sub-`12px` rules across News CSS modules (`TickerPill` `44px` coarse targets). Server-persisted refresh-timestamp freshness (`"Updated ..."` / stale chip) depends on `#702`.
 
-**Update, 2026-12-27 (#704, partial):** `src/app/(app)/news/page.tsx` now starts `listHoldings`, `getNews`, `resolveHasAiKey` and `getCachedInsight` in parallel via `Promise.all` (only `dayChanges` waits for the trending symbols from the feed), and `StoryCard` is wrapped in `React.memo` to avoid unnecessary card re-renders during filtering and rescored-tone updates. Pulse-hash bucketing, lazy `TickerPill` popover mounting, stock-page cache sharing and Python `_prune`/freshness batching remain open on `#704`.
+**Update, 2026-12-31 (#704, rest):** the filtered and re-read lists on `/news` are memoized; a re-read skips headlines already sent; the pulse is no longer hashed by headline URLs (the one-hour TTL alone decides); stock AI readers share one ten-headline read; per-symbol freshness is one `GROUP BY` query; pruning runs at most hourly. The `TickerPill` popover already renders and fetches only once opened, so nothing changed there. Checked with offline tests and a throwaway Postgres; speed was not measured.
+
+**Update, 2026-12-27 (#704, partial):** `src/app/(app)/news/page.tsx` now starts `listHoldings`, `getNews`, `resolveHasAiKey` and `getCachedInsight` in parallel via `Promise.all` (only `dayChanges` waits for the trending symbols from the feed), and `StoryCard` is wrapped in `React.memo` to avoid unnecessary card re-renders during filtering and rescored-tone updates.
 
