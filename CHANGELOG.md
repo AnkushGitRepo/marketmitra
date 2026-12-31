@@ -307,6 +307,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Updated `glob` to `15.0.20` (with its `minimatch` dependency at `11.0.31`) and `js-yaml` to `4.3.3`, resolving five open Dependabot alerts (one high in `js-yaml`, three medium and one low in `glob`). (#1032)
 - Updated `minimatch` so a crafted file pattern can no longer stall the server (GHSA-p9q2-3w37-w9wr).
 - Mutual fund data downloads and uploads are now size-limited, downloads no longer follow redirects, and the refresh job will not send its token over plain HTTP to another machine. (#691)
 - Cache clears, announcement sends and user-list downloads now record which operator did them. (#733)
