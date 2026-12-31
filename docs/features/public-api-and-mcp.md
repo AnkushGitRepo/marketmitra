@@ -168,7 +168,7 @@ sequenceDiagram
     I-->>L: userId or null
     L->>L: key u:userId (authed 120/min) or ip:address (anon 60/min)
     alt over the limit
-      L-->>A: 429 {success:false, data:null, error} with Retry-After
+      L-->>A: 429 JSON-RPC error (code -32000) with Retry-After
     end
   end
   R->>S: mcp-handler dispatches to the registered tool
@@ -270,7 +270,7 @@ Key modules and their roles:
 | Module | Role | Notes |
 | --- | --- | --- |
 | `src/app/api/mcp/route.ts` | Binds `createMcpHandler(registerMarketMitraTools, {serverInfo, instructions})`, wraps it in `withRateLimit(…, 'mcp')`, exports the wrapped handler as `GET` and `POST`. | `dynamic = 'force-dynamic'`, `maxDuration = 60`. The handler's `instructions` string tells clients to resolve company names with `search_symbols` first (`route.ts:20-21`). |
-| `src/lib/mcp/server.ts` | Registers each tool with `server.registerTool(name, config + annotations, handler)` (`readOnlyHint` and `openWorldHint` on every tool since #725). Converts a result into `content` (compact JSON text) and `structuredContent`. Converts a throw into generic `isError` text and logs the detail. `batchGuard.ts` (`withoutBatches`) refuses JSON-RPC batches before the handler. | `MCP_SERVER_INFO = { name: 'marketmitra', version: '1.0.0' }` (`server.ts`). |
+| `src/lib/mcp/server.ts` | Registers each tool with `server.registerTool(name, config + annotations, handler)` (`readOnlyHint` and `openWorldHint` on every tool since #725). Converts a result into `content` (compact JSON text) and `structuredContent`. Converts a throw into generic `isError` text and logs the detail. `batchGuard.ts` (`withoutBatches`) refuses JSON-RPC batches before the handler; `rateLimitError.ts` rewrites the limiter's 429 body as a JSON-RPC error. A result marked `unavailable: true` (the screener) becomes `isError`. | `MCP_SERVER_INFO` reports the product version (`server.ts`). |
 | `src/lib/mcp/tools.ts` | Ten `{ name, config, run }` definitions. `run` returns a plain object. | Tests exercise `run` directly (`tools.test.ts`), so the MCP SDK is not needed to test a tool. |
 | `src/lib/api-docs/mcpTools.ts` | Turns the tool list into docs (`describeTools`, first sentence of each description, example arguments). | Used by `/api-docs`. |
 | `src/lib/api-docs/mcpClients.ts` | Builds client config snippets for four clients from the URL. | `mcpUrl(origin)`. |
@@ -288,7 +288,7 @@ Key modules and their roles:
 
 **Errors inside a tool.** A thrown error becomes `content: [{type:'text', text:'Error: <tool> could not complete. Check the arguments and try again.'}]` with `isError: true` (`server.ts:29-41`). When the cause is `DataServiceUnavailableError`, the text says the data service is not answering and that this does not mean there is no data (#775). The detail (the error text, capped at 300 characters) goes to the system log under source `mcp` (`server.ts:31-36`), so anonymous callers do not see upstream host names or driver text. This is a working-tree change (section 1).
 
-**Missing data and outages (#775).** The data clients have strict variants (`getCompanyStrict`, `getPricesStrict`, `getIndicesStrict`, `searchSymbolsStrict`) that throw `DataServiceUnavailableError` when the service does not answer, while a 404 still means not found. The MCP tools use the strict variants, so an outage is an error and not an empty answer. `get_quote` lists symbols it could not check under `unavailable` when the fallback failed, and under `missing` only when the symbol is unknown (`tools.ts:109`). `get_price_history` and `get_market_indices` return `count: 0` only when the service answers with no data. A symbol the service does not know is still reported as not found.
+**Missing data and outages (#775).** The data clients have strict variants (`getCompanyStrict`, `getPricesStrict`, `getIndicesStrict`, `searchSymbolsStrict`) that throw `DataServiceUnavailableError` when the service does not answer, while a 404 still means not found. The MCP tools use the strict variants, so an outage is an error and not an empty answer. `get_quote` lists symbols it could not check under `unavailable` when the fallback failed, and under `missing` only when the symbol is unknown (`tools.ts:109`). `get_price_history` and `get_market_indices` return `count: 0` only when the service answers with no data. A symbol the service does not know is still reported as not found. Since #726, `get_company_fundamentals` and `GET /api/stock/{ticker}` name a section they could not read under `unavailable` and leave its key out (not `[]`); when the company itself cannot be asked for, the tool errors and the route answers 502. An unanswered `run_screener` is `isError` over MCP (Mitra's chat still gets the result with its hint).
 
 **Screener.** `run_screener` takes `screenerFiltersSchema` (`src/lib/dashboard/screenerSchema.ts`, not read in full here) and returns the true count and at most 20 compact rows. Fundamentals filters only match companies already scraped (`coverage` in the result). The same schema is shared with Mitra and the screener page (`api-surface.md`).
 
@@ -318,7 +318,7 @@ The window is a 60-second sliding window (Upstash `slidingWindow`). The key is t
 
 **PAT per-token key.** A token request gets the `default` tier keyed `pat:<first 16 hex chars of SHA-256>`. Before that, the proxy checks the IP at the signed-in rate (`pip:<ip>`), so that random token strings cannot each get a fresh bucket (`proxy.ts:55-59`, ADR 0053).
 
-**Response envelope.** REST routes answer `{ success, data, error }` (AGENTS.md; `api-surface.md` conventions). Some public routes answer bare JSON (`/api/screener`, `/api/search`, `/api/funds`) and document it. The MCP endpoint answers JSON-RPC: a success is `result.content` and `result.structuredContent`, and a tool error is `result.isError` (section 4). The 429 body is `{ success: false, data: null, error: 'Rate limit exceeded. Slow down and try again shortly.' }`. A proxy refusal is `{ success: false, error }`.
+**Response envelope.** REST routes answer `{ success, data, error }` (AGENTS.md; `api-surface.md` conventions). Some public routes answer bare JSON (`/api/screener`, `/api/search`, `/api/funds`) and document it. The MCP endpoint answers JSON-RPC: a success is `result.content` and `result.structuredContent`, and a tool error is `result.isError` (section 4). The 429 body is `{ success: false, data: null, error: 'Rate limit exceeded. Slow down and try again shortly.' }`, except on `/api/mcp`, where it is a JSON-RPC error with the same message. A proxy refusal is `{ success: false, error }`.
 
 **Error codes in use.** 200 success. 201 created where a route creates a resource (the status code for tokens was not checked). 401 not signed in or unknown token. 403 proxy refusal or cross-site write. 404 not found or someone else's token. 409 the 10-token cap, or one run already in progress on some routes. 422 bad body. 429 rate limit. 502 an upstream failed. 503 a required secret or key is not configured (for example the settings encryption key, `api-surface.md` and the settings page).
 
@@ -530,3 +530,5 @@ The page author's own list (18 items) is covered by the rows above: items 1, 2 a
 **Update, 2026-12-29 (#726):** the spec now lists the cron and MCP `GET` handlers, all ten tools, the 429 headers and the 502 and 503 outages; `run_screener` applies `limit` and `offset`; the MCP server reports the product version; the limiter logs every store outage and not only the first. Still waiting for a decision: an allow-list for Mitra's platform catalog, rate-limit tiers and weighted cost, a stability and idempotency policy, an error `code` field, MCP output schemas and result size caps.
 
 - **#907:** `GET /api/search` answered `[]` when the data service could not be asked. It now answers 503 `{ error }`, and every search box says search is unavailable instead of showing no match. Verified by unit tests only; the UI was not checked in a browser.
+
+**Update, 2026-12-31 (#726):** fixed: outages in `get_company_fundamentals`, `run_screener` and `GET /api/stock/{ticker}` read as empty or not found; the MCP 429 was not JSON-RPC; the spec lacked MCP's 400 and 403; `llms.txt` misdescribed `get_screener_options`. Not checked against production or a live MCP client. Result size caps still need a decision.

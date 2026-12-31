@@ -585,6 +585,7 @@ stateless Streamable HTTP MCP server mounted in the Next app
 
 - **Endpoint:** `POST /api/mcp` (`GET` answers 405: the server is stateless and opens no stream) — client config `{ "url": "https://<host>/api/mcp" }`. Streamable HTTP (2025-era clients get the SDK's stateless fallback). No SSE, no sessions.
 - **Auth:** none in v1 — all tools are read-only public data. Rate-limited (Phase 9 Part 2). Per-user tools (portfolio / alerts / settings) are explicitly deferred pending an MCP auth design.
+- **Errors:** a tool that cannot reach its data answers with `isError: true`, never an empty result; `get_quote` and `get_company_fundamentals` name what they could not read in `unavailable`. A rate-limited request answers HTTP `429` with a JSON-RPC error (`code: -32000`, the request's `id`) and the usual `Retry-After` / `RateLimit-*` headers. A batch answers `400` (`-32600`).
 - **Guardrail:** every tool result that touches market data carries a "public reference data, not investment advice" note; news carries "headline tone, not a signal"; IPO GMP carries "unofficial grey-market estimate".
 - **Discovery:** `/llms.txt` (static, `public/llms.txt`) points agents here.
 
