@@ -170,3 +170,19 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 **What changed:** `#1066` (`#1068`): the data service keys IPv6 callers per /64. `#952`: nothing changed, the cause is still unproven (needs Cloud Run and Vercel logs for one occurrence).
 **Verified:** tests first; CI. **Not verified:** not deployed (data service).
+
+## 2026-12-31 — Slow first portfolio view
+
+**What changed:** `#1069` (`#1070`): dashboard and portfolio show recent stored price history at once and refresh after; other callers still wait. Cause found in Cloud Run logs while looking at `#952`.
+**Verified:** tests first; database tests on a throwaway Postgres; CI. The first version was reviewed.
+**Not verified:** the review fixes were not reviewed again; not tried in a browser; not deployed (data service and app).
+
+## 2026-12-31 — Deploy of b5846ab
+
+**What changed:** on the maintainer's "deploy and continue": data service `00031-frw`, then the app (`b5846ab`, v0.7.0). AntiGravity was on `#1071` in its own worktree.
+**Verified:** smoke checks; a deferred price read answered in 2 s. **Not verified:** the signed-in dashboard and portfolio.
+
+## 2026-12-31 — Signed-in alert check
+
+**What changed:** nothing in code. Read-only check in the maintainer's browser; filed `#1075` (holdings with no active price alert, needs decision) and `#1074` (an alert on `NSE`, another account).
+**Not verified:** whether the missing alerts were never created or were removed.

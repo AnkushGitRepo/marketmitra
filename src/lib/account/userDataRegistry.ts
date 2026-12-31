@@ -34,6 +34,7 @@ export const USER_DATA = {
   tradeJournal: exported('tradeJournal'),
   // Watching and alerting
   alerts: exported('alerts'),
+  alertCoverLocks: { disposition: 'operational', reason: 'Short-lived lock that stops two requests adding the same default alerts.' },
   userWishlists: exported('wishlists'),
   notifications: exported('notifications'),
   stockAnalysts: exported('analysts'),

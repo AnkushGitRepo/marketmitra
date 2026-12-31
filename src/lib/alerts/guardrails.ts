@@ -5,11 +5,11 @@
 // activity trail (src/lib/mitra/activityLog.ts) and announced through the
 // user's configured notification channels, with the reason stated plainly.
 
-import { createAlert } from './store';
+import { createAlert, type CreateAlertInput } from './store';
 import { isPriceableSymbol } from './symbolCheck';
 import { getAutoGuardrailsEnabled } from '@/lib/userSettings';
 import { getPreferences } from '@/lib/preferences/store';
-import { guardrailDefaultsFor } from '@/lib/onboarding/profiles';
+import { guardrailDefaultsFor, type GuardrailDefaults } from '@/lib/onboarding/profiles';
 import { logMitraAction } from '@/lib/mitra/activityLog';
 import { deliverNotification, resolveChannels } from '@/lib/notifications/deliver';
 import type { NotificationPayload } from '@/lib/notifications/types';
@@ -21,6 +21,24 @@ export const DEFAULT_DRAWDOWN_PCT = 15;
 
 const GUARDRAIL_NOTE =
   'Auto-created by Mitra as a default guardrail — edit or remove anytime.';
+
+/** The percentages for this user's default pair: the first-run risk profile's (ADR 0075), else the original ones. */
+export async function guardrailDefaultsForUser(userId: string): Promise<GuardrailDefaults> {
+  const profile = (await getPreferences(userId)).onboarding.riskProfile;
+  return profile ? guardrailDefaultsFor(profile) : { trailPct: DEFAULT_TRAIL_PCT, drawdownPct: DEFAULT_DRAWDOWN_PCT };
+}
+
+/** The default trailing-stop and drawdown pair for one symbol. */
+export function defaultAlertInputs(
+  symbol: string,
+  { trailPct, drawdownPct }: GuardrailDefaults
+): Pick<CreateAlertInput, 'type' | 'symbol' | 'params' | 'rearm' | 'cooldownMinutes'>[] {
+  const shared = { symbol, rearm: true, cooldownMinutes: 240 };
+  return [
+    { ...shared, type: 'trailing_stop', params: { trailPct } },
+    { ...shared, type: 'cumulative_drawdown', params: { windowSessions: DEFAULT_DRAWDOWN_WINDOW_SESSIONS, pct: drawdownPct } },
+  ];
+}
 
 /**
  * Creates the default trailing-stop + cumulative-drawdown pair for a
@@ -41,31 +59,13 @@ export async function createGuardrailAlertsForHolding(
     // A guardrail on a symbol nothing can price never fires, and announcing it would claim cover that is not there (#1016).
     if (!sym || !(await isPriceableSymbol(sym))) return [];
 
-    // The first-run risk profile (ADR 0075) sets the percentages; with none chosen the original defaults stand.
-    const profile = (await getPreferences(userId)).onboarding.riskProfile;
-    const { trailPct, drawdownPct } = profile
-      ? guardrailDefaultsFor(profile)
-      : { trailPct: DEFAULT_TRAIL_PCT, drawdownPct: DEFAULT_DRAWDOWN_PCT };
+    const defaults = await guardrailDefaultsForUser(userId);
+    const { trailPct, drawdownPct } = defaults;
+    const [trailInput, drawdownInput] = defaultAlertInputs(sym, defaults);
+    const extra = { note: GUARDRAIL_NOTE, source: 'auto_guardrail' as const };
 
-    const trailingStop = await createAlert(userId, {
-      type: 'trailing_stop',
-      symbol: sym,
-      params: { trailPct },
-      note: GUARDRAIL_NOTE,
-      rearm: true,
-      cooldownMinutes: 240,
-      source: 'auto_guardrail',
-    });
-
-    const drawdownWatch = await createAlert(userId, {
-      type: 'cumulative_drawdown',
-      symbol: sym,
-      params: { windowSessions: DEFAULT_DRAWDOWN_WINDOW_SESSIONS, pct: drawdownPct },
-      note: GUARDRAIL_NOTE,
-      rearm: true,
-      cooldownMinutes: 240,
-      source: 'auto_guardrail',
-    });
+    const trailingStop = await createAlert(userId, { ...trailInput!, ...extra });
+    const drawdownWatch = await createAlert(userId, { ...drawdownInput!, ...extra });
 
     const created = [trailingStop, drawdownWatch];
 
