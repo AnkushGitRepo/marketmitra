@@ -4,7 +4,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { ImportPreviewCard } from '@/components/appshell/ImportPreviewCard';
 import { SearchResultsDropdown } from '@/components/dashboard-charts/SearchResultsDropdown';
 import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
-import { parseHoldingInput } from '@/lib/onboarding/holdingInput';
+import { parseHoldingInput, quickAddSymbol, TYPE_THE_SYMBOL_MESSAGE } from '@/lib/onboarding/holdingInput';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
 import { HoldingsList, type HoldingRow } from './HoldingsList';
 import { FileSpreadsheetIcon, UploadIcon } from './icons';
@@ -44,7 +44,7 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
   };
 
   const add = async () => {
-    const parsed = parseHoldingInput({ symbol, quantity, avgPrice });
+    const parsed = parseHoldingInput({ symbol: quickAddSymbol({ picked: symbol, query, searchUnavailable: unavailable }), quantity, avgPrice });
     if (!parsed.ok) return setError(parsed.error);
     setBusy(true);
     setError(null);
@@ -136,7 +136,16 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
       <div>
         <p className={styles.note}>Or add one by hand</p>
         <div className={styles.row}>
-          <div className={styles.field}>
+          <div
+            className={styles.field}
+            // Closes when focus leaves the box and its results, so the list never stays over the Add button (#1047).
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setOpen(false);
+            }}
+          >
             <input
               className={styles.input}
               aria-label="Search NSE stock"
@@ -149,9 +158,9 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
               }}
               onFocus={() => setOpen(true)}
             />
-            {open && !symbol && (
+            {open && !symbol && !unavailable && (
               <div className={styles.dropdownAnchor}>
-                <SearchResultsDropdown results={results} loading={loading} unavailable={unavailable} onSelect={pick} query={query} />
+                <SearchResultsDropdown results={results} loading={loading} onSelect={pick} query={query} />
               </div>
             )}
           </div>
@@ -165,6 +174,12 @@ export function HoldingsStep({ holdings, onChanged, analystsActive, hasAiKey, ac
             Add
           </button>
         </div>
+        {/* In the page flow, not a popup: there is nothing to pick, and Add must stay in reach. */}
+        {unavailable && !symbol && (
+          <p className={styles.note} role="status">
+            {TYPE_THE_SYMBOL_MESSAGE}
+          </p>
+        )}
         <div className={styles.chips} aria-label="Popular stocks">
           {POPULAR.map((s) => (
             <button
