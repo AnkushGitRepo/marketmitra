@@ -15,9 +15,11 @@ const {
   listHoldings,
   deliverNotification,
   resolveChannels,
+  fetchIndexHistory,
   logEvent,
   completeDelivery,
 } = vi.hoisted(() => ({
+  fetchIndexHistory: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(async () => []),
   completeDelivery: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   logEvent: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   listActiveAlerts: vi.fn<() => Promise<Alert[]>>(),
@@ -42,6 +44,7 @@ vi.mock('./store', () => ({
   completeDelivery,
 }));
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getQuotes, getCompany, getPrices, getRatios }));
+vi.mock('@/lib/dashboard/yahooQuote', () => ({ fetchIndexHistory, isTrackedIndexName: (s: string) => s === 'NIFTY 50' }));
 vi.mock('@/lib/funds/api', () => ({ getFund }));
 vi.mock('@/lib/dashboard/iposApi', () => ({
   getIpos,
@@ -194,6 +197,22 @@ describe('evaluateAlerts', () => {
 
     expect(summary.notified).toBe(1);
     expect(getPrices).toHaveBeenCalledWith('RELIANCE', '1mo');
+  });
+
+  it('reads an index\'s history from the index source for a drawdown alert (#1016)', async () => {
+    listActiveAlerts.mockResolvedValue([alert({ type: 'cumulative_drawdown', symbol: 'NIFTY 50', params: { windowSessions: 2, pct: 15 } })]);
+    getQuotes.mockResolvedValue([quote('NIFTY 50', 60)]);
+    fetchIndexHistory.mockResolvedValue([
+      { trade_date: '2026-09-05', close: '65' },
+      { trade_date: '2026-09-04', close: '80' },
+      { trade_date: '2026-09-03', close: '100' },
+    ]);
+
+    const summary = await evaluateAlerts(NOW);
+
+    expect(summary.notified).toBe(1);
+    expect(fetchIndexHistory).toHaveBeenCalledWith('NIFTY 50', '1mo');
+    expect(getPrices).not.toHaveBeenCalled();
   });
 
   it('does not request price history for a symbol that has no quote (#996)', async () => {

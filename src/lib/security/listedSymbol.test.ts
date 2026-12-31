@@ -22,6 +22,12 @@ describe('isListedSymbol', () => {
     expect(await isListedSymbol('AAAA1')).toBe(false);
   });
 
+  it('refuses text that cannot be a symbol, without asking (#1016)', async () => {
+    h.getCompanyStrict.mockRejectedValue(new Error('422'));
+    for (const text of ['NOT A SYMBOL', '../x', '^NSEI', 'A'.repeat(31), '']) expect(await isListedSymbol(text)).toBe(false);
+    expect(h.getCompanyStrict).not.toHaveBeenCalled();
+  });
+
   it('lets the request through when the service cannot be asked', async () => {
     h.getCompanyStrict.mockRejectedValue(new Error('down'));
     expect(await isListedSymbol('TCS')).toBe(true);

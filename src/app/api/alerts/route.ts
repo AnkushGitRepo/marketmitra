@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { createAlertSchema, validationMessage } from '@/lib/alerts/schemas';
-import { isAlertableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
+import { isPriceableSymbol, unknownSymbolMessage } from '@/lib/alerts/symbolCheck';
+import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
 import { MAX_ALERTS_PER_USER, countAlerts, createAlert, listAlerts, upsertIpoWatch, upsertPortfolioRules } from '@/lib/alerts/store';
 import type { AlertParams, IpoWatchParams, PortfolioRulesParams } from '@/lib/alerts/types';
 
@@ -48,7 +49,13 @@ export async function POST(request: Request) {
   }
 
   const symbol = 'symbol' in d && d.symbol ? d.symbol : null;
-  if (symbol && !(await isAlertableSymbol(symbol))) {
+  if (d.type === 'valuation_pe' && isTrackedIndexName(d.symbol)) {
+    return NextResponse.json(
+      { success: false, error: `${d.symbol} is an index, which has no P/E here. Choose a company for a P/E alert.` },
+      { status: 422 }
+    );
+  }
+  if (symbol && !(await isPriceableSymbol(symbol))) {
     return NextResponse.json({ success: false, error: unknownSymbolMessage(symbol) }, { status: 422 });
   }
 

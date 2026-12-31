@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { isListedSymbol } from '@/lib/security/listedSymbol';
+import { isPriceableSymbol } from '@/lib/alerts/symbolCheck';
 import { addSymbol } from '@/lib/wishlists/userWishlists';
 
 // A listed symbol or a tracked index name ("NIFTY 50"): nothing that could change a URL path.
@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Invalid request' }, { status: 422 });
   }
 
-  if (!(await isListedSymbol(parsed.data.symbol.toUpperCase()))) {
+  if (!(await isPriceableSymbol(parsed.data.symbol.toUpperCase()))) {
     return NextResponse.json({ success: false, data: null, error: 'That symbol could not be found.' }, { status: 404 });
   }
 

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from '@/lib/alerts/types';
 
-const { getCurrentUserId, store, isAlertableSymbol } = vi.hoisted(() => ({
-  isAlertableSymbol: vi.fn<(symbol: string) => Promise<boolean>>(),
+const { getCurrentUserId, store, isPriceableSymbol } = vi.hoisted(() => ({
+  isPriceableSymbol: vi.fn<(symbol: string) => Promise<boolean>>(),
   getCurrentUserId: vi.fn<() => Promise<string | null>>(),
   store: {
     listAlerts: vi.fn(),
@@ -16,7 +16,7 @@ const { getCurrentUserId, store, isAlertableSymbol } = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId }));
 vi.mock('@/lib/alerts/store', () => ({ ...store, MAX_ALERTS_PER_USER: 100 }));
-vi.mock('@/lib/alerts/symbolCheck', async (load) => ({ ...(await load<typeof import('@/lib/alerts/symbolCheck')>()), isAlertableSymbol }));
+vi.mock('@/lib/alerts/symbolCheck', async (load) => ({ ...(await load<typeof import('@/lib/alerts/symbolCheck')>()), isPriceableSymbol }));
 
 import { GET, POST } from './route';
 import { DELETE, PATCH } from './[id]/route';
@@ -55,7 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUserId.mockResolvedValue('u1');
   store.countAlerts.mockResolvedValue(0);
-  isAlertableSymbol.mockResolvedValue(true);
+  isPriceableSymbol.mockResolvedValue(true);
 });
 
 describe('GET /api/alerts', () => {
@@ -115,11 +115,11 @@ describe('POST /api/alerts', () => {
   });
 
   it('422s on a symbol that does not exist, naming it, and saves nothing (#1010)', async () => {
-    isAlertableSymbol.mockResolvedValue(false);
+    isPriceableSymbol.mockResolvedValue(false);
     const res = await post({ type: 'price_threshold', symbol: 'nse', params: { direction: 'above', threshold: 1 } });
     expect(res.status).toBe(422);
     expect((await res.json()).error).toBe('No NSE stock or tracked index has the symbol NSE. Check the spelling.');
-    expect(isAlertableSymbol).toHaveBeenCalledWith('NSE');
+    expect(isPriceableSymbol).toHaveBeenCalledWith('NSE');
     expect(store.createAlert).not.toHaveBeenCalled();
   });
 
@@ -131,7 +131,14 @@ describe('POST /api/alerts', () => {
     });
     expect(res.status).toBe(201);
     expect(store.createAlert).toHaveBeenCalledWith('u1', expect.objectContaining({ symbol: null }));
-    expect(isAlertableSymbol).not.toHaveBeenCalled();
+    expect(isPriceableSymbol).not.toHaveBeenCalled();
+  });
+
+  it('422s on a P/E alert on an index, which has no P/E and could never fire (#1016)', async () => {
+    const res = await post({ type: 'valuation_pe', symbol: 'nifty 50', params: { maxPe: 20 } });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe('NIFTY 50 is an index, which has no P/E here. Choose a company for a P/E alert.');
+    expect(store.createAlert).not.toHaveBeenCalled();
   });
 });
 
