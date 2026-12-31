@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Phone screens no longer zoom out or pan horizontally into blank space on `/portfolio` and other app pages: horizontal overflow is clipped without breaking sticky headers, pinch-to-zoom remains enabled for accessibility, and Portfolio holdings render as compact cards on phones (≤ 760px) instead of requiring sideways table scrolling. (#1071)
 - The dashboard and portfolio now draw the value chart from saved prices at once, instead of leaving it empty while old prices are fetched again, and say the date the history runs to when it is not current. (#1069)
 - The News, stock, index and portfolio pages now show the headlines already saved, each with its age, without waiting for newer ones; those are fetched afterwards and appear when the page is opened again. (#942)
 - The portfolio report now says which holdings' company figures or price history could not be loaded, instead of showing them as having no data, and is not written when none can be loaded. (#1059)

@@ -1,5 +1,6 @@
 .pageRoot {
   padding-bottom: 0;
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -144,10 +145,12 @@
   border-radius: var(--radius-xl);
   padding: 22px 24px;
   box-shadow: 0 6px 20px rgba(22, 25, 28, 0.04);
+  min-width: 0;
 }
 
 .tableScroll {
   overflow-x: auto;
+  max-width: 100%;
 }
 
 .table {
@@ -219,6 +222,10 @@
   font-weight: 600;
   color: var(--app-teal-strong);
   flex: none;
+}
+
+.companyInfo {
+  min-width: 0;
 }
 
 .companyName {
@@ -406,4 +413,196 @@
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--app-loss-text);
+}
+
+/* Phones: render each holding row as a compact stacked card so every metric is readable without horizontal scrolling. */
+@media (max-width: 760px) {
+  .holdingsCard {
+    padding: 18px 16px;
+  }
+
+  .tableScroll {
+    overflow-x: visible;
+  }
+
+  .table {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tbody {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'company company actions'
+      'value value value'
+      'qty avg ltp'
+      'alloc alloc alloc';
+    gap: 10px 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--app-border-soft);
+    align-items: start;
+  }
+
+  .rowEditing {
+    grid-template-areas:
+      'company company actions'
+      'editQty editAvg editAvg'
+      'ltp ltp ltp'
+      'editActions editActions editActions';
+  }
+
+  .row:last-child {
+    padding-bottom: 2px;
+  }
+
+  .td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+    text-align: left;
+    min-width: 0;
+  }
+
+  .tdCompany {
+    grid-area: company;
+  }
+
+  .tdActions {
+    grid-area: actions;
+    justify-self: end;
+    align-self: start;
+  }
+
+  .tdValue {
+    grid-area: value;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--app-bg-top);
+  }
+
+  .tdValue .valueP {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--app-ink);
+  }
+
+  .tdValue .plPill {
+    margin-top: 0;
+  }
+
+  .tdQty {
+    grid-area: qty;
+  }
+
+  .tdAvg {
+    grid-area: avg;
+  }
+
+  .tdLtp,
+  .tdMetric {
+    grid-area: ltp;
+  }
+
+  .tdAlloc {
+    grid-area: alloc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .tdEditField {
+    min-width: 0;
+  }
+
+  .tdEditQty {
+    grid-area: editQty;
+  }
+
+  .tdEditAvg {
+    grid-area: editAvg;
+  }
+
+  .tdEditActions {
+    grid-area: editActions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .tdQty::before,
+  .tdAvg::before,
+  .tdLtp::before,
+  .tdMetric::before,
+  .tdEditField::before,
+  .tdAlloc::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--app-text-subtle);
+    margin-bottom: 2px;
+  }
+
+  .tdAlloc::before {
+    margin-bottom: 0;
+  }
+
+  .tdQty,
+  .tdAvg,
+  .tdLtp,
+  .tdMetric {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--app-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rangeTrack {
+    margin: 5px 0 0;
+    width: 100%;
+    max-width: 84px;
+  }
+
+  .allocCell {
+    justify-content: flex-end;
+    flex: 1;
+  }
+
+  .allocBarTrack {
+    flex: 1;
+    max-width: 120px;
+  }
+
+  .inlineInput {
+    width: 100%;
+  }
+
+  .companyMeta {
+    overflow-wrap: anywhere;
+  }
 }

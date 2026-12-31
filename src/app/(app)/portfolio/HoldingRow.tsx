@@ -114,7 +114,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
   return (
     <>
       <tr
-        className={`${styles.row} ${editing ? '' : styles.rowOpenable}`}
+        className={`${styles.row} ${editing ? styles.rowEditing : styles.rowOpenable}`}
         tabIndex={editing ? undefined : 0}
         aria-label={editing ? undefined : `${holding.name}: open details`}
         onClick={(e) => {
@@ -128,12 +128,12 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
           }
         }}
       >
-        <td className={styles.td}>
+        <td className={`${styles.td} ${styles.tdCompany}`}>
           <div className={styles.companyCell}>
             <div className={styles.avatar}>
               <CompanyLogo symbol={holding.symbol} size={20} />
             </div>
-            <div>
+            <div className={styles.companyInfo}>
               <p className={styles.companyName}>
                 <Link href={stockHref(holding.symbol)} className={styles.companyLink}>
                   {holding.name}
@@ -150,7 +150,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
         </td>
         {editing ? (
           <>
-            <td className={styles.td}>
+            <td className={`${styles.td} ${styles.tdEditField} ${styles.tdEditQty}`} data-label="Qty">
               <input
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
@@ -166,7 +166,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
                 </label>
               ) : null}
             </td>
-            <td className={styles.td}>
+            <td className={`${styles.td} ${styles.tdEditField} ${styles.tdEditAvg}`} data-label="Avg. price">
               <input
                 value={avgPrice}
                 onChange={(e) => setAvgPrice(e.target.value)}
@@ -176,8 +176,8 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
                 className={styles.inlineInput}
               />
             </td>
-            <td className={`${styles.td} ${styles.tdRight}`}>{holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}</td>
-            <td className={styles.td} colSpan={2}>
+            <td className={`${styles.td} ${styles.tdRight} ${styles.tdMetric}`} data-label="LTP">{holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}</td>
+            <td className={`${styles.td} ${styles.tdEditActions}`} colSpan={2}>
               <button type="button" onClick={save} disabled={busy} className={styles.linkButton}>
                 Save
               </button>{' '}
@@ -189,9 +189,9 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
           </>
         ) : (
           <>
-            <td className={`${styles.td} ${styles.tdRight}`}>{holding.quantity}</td>
-            <td className={`${styles.td} ${styles.tdRight} ${styles.tdMuted}`}>{formatInr(holding.avgPrice, 2, masked)}</td>
-            <td className={`${styles.td} ${styles.tdRight}`}>
+            <td className={`${styles.td} ${styles.tdRight} ${styles.tdQty}`} data-label="Qty">{holding.quantity}</td>
+            <td className={`${styles.td} ${styles.tdRight} ${styles.tdMuted} ${styles.tdAvg}`} data-label="Avg. price">{formatInr(holding.avgPrice, 2, masked)}</td>
+            <td className={`${styles.td} ${styles.tdRight} ${styles.tdLtp}`} data-label="LTP">
               {holding.ltp !== null ? formatInr(holding.ltp, 2, masked) : '—'}
               {range ? (
                 <div
@@ -204,7 +204,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
                 </div>
               ) : null}
             </td>
-            <td className={`${styles.td} ${styles.tdRight}`}>
+            <td className={`${styles.td} ${styles.tdRight} ${styles.tdValue}`} data-label="Value / P&L">
               {value !== null ? (
                 <>
                   <p className={styles.valueP}>{formatInr(value, 0, masked)}</p>
@@ -218,7 +218,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
                 <p className={styles.valueP}>Price unavailable</p>
               )}
             </td>
-            <td className={styles.td}>
+            <td className={`${styles.td} ${styles.tdAlloc}`} data-label="Allocation">
               <div className={styles.allocCell}>
                 <div className={styles.allocBarTrack}>
                   <div className={styles.allocBarFill} style={{ width: `${Math.min(100, (alloc / 20) * 100)}%` }} />
@@ -228,7 +228,7 @@ export function HoldingRow({ holding, totalValue, masked, peak, onOpen }: Holdin
             </td>
           </>
         )}
-        <td className={styles.td}>
+        <td className={`${styles.td} ${styles.tdActions}`}>
           {!editing && (
             <RowActions label={holding.symbol} busy={busy} onEdit={() => setEditing(true)} onRemove={() => setConfirmRemove(true)} />
           )}
