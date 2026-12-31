@@ -13,7 +13,7 @@
 1. **Issue and branch.** One issue per feature (`documentation` + `area: …`, milestone above),
    branch `docs/<issue#>-<slug>`.
 2. **Write the page** from the code, using the template below.
-3. **Review in parallel**, five read-only reviewers, each given the feature's file list:
+3. **Review in parallel**, six read-only reviewers, each given the feature's file list:
 
    | Reviewer | Looks for |
    | --- | --- |
@@ -22,6 +22,7 @@
    | Design | [`design-kit.md`](../design-kit.md) conformance, states, accessibility, copy |
    | Senior developer | module boundaries, idempotency, scalability, schema and index design, debt |
    | Optimizer | queries and indexes, fan-out, caching, bundle weight, render cost |
+   | First-time user | unclear next step, jargon, dead ends, text read as advice (its findings are guesses, not research) |
 
 4. **Decide.** The project manager and senior developer (the maintainer with the lead agent)
    check every finding against the code and sort it: **Fix now** (small, verified, in this PR),
@@ -37,7 +38,7 @@
 Every page uses these headings in this order, so a reader always knows where to look:
 
 1. Summary and status table
-2. Goals and non-goals
+2. Goals and non-goals, starting with who it is for and why (seen, maintainer's view or guess; [ADR 0125](../decisions/0125-start-from-the-user.md))
 3. User flows
 4. Architecture (component flowchart, main-request sequence diagram, state diagram if there is a lifecycle)
 5. Domain rules (types, triggers, calculations)

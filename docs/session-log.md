@@ -77,3 +77,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **Waiting on the maintainer:** `gh issue list --label needs-decision`; whether to require `EMAIL_UNSUBSCRIBE_SECRET` (`#661`); whether to send one test error report to production.
 **Not verified:** actions and figures on signed-in pages; a real production error arriving; no other provider's agent has resumed from a checkpoint yet.
 
+
+## 2026-12-31 — Deploy of db8fb94
+
+**What changed:** Merged `#1040` (`#1035`) and `#1041` (`#1038`), filed `#1039`, then on the maintainer's "deploy" deployed the app (`db8fb94`, v0.7.0). Data service unchanged (`00027-nm2`).
+**Verified:** CI on `main`; deploy smoke checks.
+**Not verified:** the outage answers in production.
+
+## 2026-12-31 — Start from the user
+
+**What changed:** `#1042`: `AGENTS.md` requires a user brief before building and a first-time-user check after (ADR 0125); issue, PR and feature page templates and the new-issue skill ask for it.
+**Verified:** agent-folder and docs tests; the issue form parses; CI.
+**Not verified:** no feature has been built under the rule yet. Who the product is mainly for is still undecided, and no real user has been observed.
