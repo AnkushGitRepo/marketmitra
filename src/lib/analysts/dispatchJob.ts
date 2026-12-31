@@ -31,7 +31,7 @@ export async function runAnalystDispatch(only?: string): Promise<DispatchOutcome
     for (const userId of await listUsersWithActiveAnalysts(only)) {
       data.users += 1;
       try {
-        if (!(await getPreferences(userId).then((p) => p.agents.auto).catch(() => true))) {
+        if (!(await getPreferences(userId).then((p) => p.agents.auto).catch(() => false))) {
           data.skippedOff += 1;
           continue;
         }
