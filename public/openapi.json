@@ -2996,16 +2996,16 @@
         },
         "responses": {
           "200": {
-            "description": "{ success: true, data: ProposedChange[] }"
+            "description": "{ success: true, data: ProposedChange[], warnings: string[], error: null }. warnings says what was not read, such as a document over 20,000 characters."
           },
           "400": {
-            "description": "no_ai_key (image/PDF/DOCX only)."
+            "description": "{ success: false, data: null, error: \"no_ai_key\", hint } (image/PDF/DOCX only)."
           },
           "401": {
             "description": "Not authenticated."
           },
           "422": {
-            "description": "unreadable or no_holdings_found."
+            "description": "{ success: false, data: null, error: \"unreadable\" or \"no_holdings_found\", message }. unreadable covers a file whose content does not match its kind or is over a size, page or row limit."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

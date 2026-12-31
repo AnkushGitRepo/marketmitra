@@ -121,7 +121,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
   // File-based portfolio import (ADR 0022, part D). This is a separate
   // upload -> extract -> preview pipeline, not part of the chat turn or
   // the model's tool-calling loop — see ImportPreviewCard for why.
-  const [importPreviews, setImportPreviews] = useState<Array<{ id: string; changes: ProposedChange[] }>>([]);
+  const [importPreviews, setImportPreviews] = useState<Array<{ id: string; changes: ProposedChange[]; warnings: string[] }>>([]);
   const [importReading, setImportReading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -233,7 +233,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
         setImportError(body?.message ?? body?.hint ?? "Couldn't read that file. Try again.");
         return;
       }
-      setImportPreviews((prev) => [...prev, { id: crypto.randomUUID(), changes: body.data }]);
+      setImportPreviews((prev) => [...prev, { id: crypto.randomUUID(), changes: body.data, warnings: body.warnings ?? [] }]);
     } catch {
       setImportError("Couldn't read that file. Try again.");
     } finally {
@@ -327,6 +327,7 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
           <ImportPreviewCard
             key={preview.id}
             changes={preview.changes}
+            warnings={preview.warnings}
             onDone={() => setImportPreviews((prev) => prev.filter((p) => p.id !== preview.id))}
           />
         ))}

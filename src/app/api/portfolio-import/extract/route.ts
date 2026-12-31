@@ -5,6 +5,7 @@ import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { parseCsvText, parseXlsxBuffer } from '@/lib/portfolio-import/extractStructured';
 import { extractFromDocx, extractFromImage, extractFromPdf } from '@/lib/portfolio-import/extractUnstructured';
 import { buildProposedChanges } from '@/lib/portfolio-import/diff';
+import { checkFileContent, sniffImageType, type FileKind } from '@/lib/portfolio-import/fileChecks';
 import { mergeDuplicates } from '@/lib/portfolio-import/normalize';
 import { MAX_IMPORT_ROWS, type ExtractedHolding } from '@/lib/portfolio-import/types';
 
@@ -16,8 +17,9 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-type FileKind = 'csv' | 'xlsx' | 'docx' | 'pdf' | 'image';
+// The boundaries and part headers that multipart adds around the file.
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+const TOO_LARGE = 'That file is too large (max 10 MB).';
 
 function detectKind(file: File): FileKind | null {
   const name = file.name.toLowerCase();
@@ -30,27 +32,36 @@ function detectKind(file: File): FileKind | null {
   return null;
 }
 
-function unreadable(message: string) {
-  return NextResponse.json({ error: 'unreadable', message }, { status: 422 });
+/** The standard envelope; `error` is a code the screens switch on, the words are in `message` or `hint`. */
+function fail(error: string, status: number, detail: { message?: string; hint?: string } = {}) {
+  return NextResponse.json({ success: false, data: null, error, ...detail }, { status });
 }
+
+const unreadable = (message: string) => fail('unreadable', 422, { message });
 
 async function handlePOST(request: Request) {
   const startedAt = Date.now();
   const userId = await getCurrentUserId();
-  if (!userId) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!userId) return fail('Not authenticated', 401);
+
+  // Refused before the body is read into memory.
+  if (Number(request.headers.get('content-length')) > MAX_FILE_BYTES + MULTIPART_OVERHEAD_BYTES) return unreadable(TOO_LARGE);
 
   const form = await request.formData().catch(() => null);
   const file = form?.get('file');
   if (!(file instanceof File)) return unreadable('No file was uploaded.');
   if (file.size === 0) return unreadable('That file is empty.');
-  if (file.size > MAX_FILE_BYTES) return unreadable('That file is too large (max 10 MB).');
+  if (file.size > MAX_FILE_BYTES) return unreadable(TOO_LARGE);
 
   if (file.name.toLowerCase().endsWith('.xls')) return unreadable('Old .xls files are not supported. Save it as .xlsx or .csv and upload that.');
   const kind = detectKind(file);
   if (!kind) return unreadable('Unsupported file type. Use an image, CSV, XLSX, DOCX, or PDF.');
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  const rejected = checkFileContent(kind, buffer);
+  if (rejected) return unreadable(rejected);
   let holdings: ExtractedHolding[] | null;
+  let warnings: readonly string[] = [];
 
   if (kind === 'csv') {
     const outcome = parseCsvText(buffer.toString('utf-8'));
@@ -68,27 +79,22 @@ async function handlePOST(request: Request) {
     // image / pdf / docx go through the user's own AI key (ADR 0018 §2).
     const aiConfig = await getUserAiConfig(userId);
     if (!aiConfig) {
-      return NextResponse.json(
-        { error: 'no_ai_key', hint: 'Add your AI provider key in Settings.' },
-        { status: 400 }
-      );
+      return fail('no_ai_key', 400, { hint: 'Add your AI provider key in Settings.' });
     }
     const result =
       kind === 'image'
-        ? await extractFromImage(aiConfig, buffer, file.type || 'image/png')
+        ? await extractFromImage(aiConfig, buffer, sniffImageType(buffer)!)
         : kind === 'pdf'
           ? await extractFromPdf(aiConfig, buffer)
           : await extractFromDocx(aiConfig, buffer);
     if (!result.ok) return unreadable(result.error);
     // A statement may list each purchase separately; the cap below counts holdings, as for spreadsheets.
     holdings = mergeDuplicates(result.holdings);
+    warnings = result.warnings;
   }
 
   if (!holdings || holdings.length === 0) {
-    return NextResponse.json(
-      { error: 'no_holdings_found', message: "Couldn't find any recognizable holdings in that file." },
-      { status: 422 }
-    );
+    return fail('no_holdings_found', 422, { message: "Couldn't find any recognizable holdings in that file." });
   }
 
   if (holdings.length > MAX_IMPORT_ROWS) {
@@ -96,7 +102,7 @@ async function handlePOST(request: Request) {
   }
 
   const changes = await buildProposedChanges(userId, holdings, startedAt);
-  return NextResponse.json({ success: true, data: changes });
+  return NextResponse.json({ success: true, data: changes, warnings, error: null });
 }
 
 export const POST = withRateLimit(handlePOST, 'ai');

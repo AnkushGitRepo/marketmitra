@@ -34,7 +34,14 @@ function initialRowState(change: ProposedChange): RowState {
   };
 }
 
-export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange[]; onDone: () => void }) {
+interface ImportPreviewCardProps {
+  changes: ProposedChange[];
+  /** What the extract step could not do, such as a document too long to read whole. */
+  warnings?: readonly string[];
+  onDone: () => void;
+}
+
+export function ImportPreviewCard({ changes, warnings = [], onDone }: ImportPreviewCardProps) {
   const [rows, setRows] = useState<Record<string, RowState>>(() =>
     Object.fromEntries(changes.map((c) => [c.tempId, initialRowState(c)]))
   );
@@ -146,6 +153,12 @@ export function ImportPreviewCard({ changes, onDone }: { changes: ProposedChange
       <p className={styles.title}>
         Found {changes.length} holding{changes.length === 1 ? '' : 's'} — review before adding
       </p>
+
+      {warnings.map((warning) => (
+        <p key={warning} className={styles.warning} role="status">
+          {warning}
+        </p>
+      ))}
 
       <div className={styles.rows}>
         {changes.map((original) => {

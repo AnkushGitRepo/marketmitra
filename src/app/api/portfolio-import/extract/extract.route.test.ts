@@ -29,3 +29,39 @@ describe('/api/portfolio-import/extract row cap (#973)', () => {
     expect(m.buildProposedChanges).not.toHaveBeenCalled();
   });
 });
+
+const send = (file: File, headers?: Record<string, string>) => {
+  const form = new FormData();
+  form.append('file', file);
+  return POST(new Request('http://localhost/api/portfolio-import/extract', { method: 'POST', body: form, headers }));
+};
+
+describe('/api/portfolio-import/extract file checks (#678)', () => {
+  it('answers in the standard envelope', async () => {
+    const res = await send(new File(['x'], 'holdings.txt', { type: 'text/plain' }));
+    expect(await res.json()).toMatchObject({ success: false, data: null, error: 'unreadable', message: expect.any(String) });
+  });
+
+  it('refuses an oversized request from its declared length, without reading it', async () => {
+    const request = new Request('http://localhost/api/portfolio-import/extract', {
+      method: 'POST',
+      headers: { 'content-length': String(20 * 1024 * 1024) },
+    });
+    const formData = vi.spyOn(request, 'formData');
+    const res = await POST(request);
+    expect((await res.json()).message).toBe('That file is too large (max 10 MB).');
+    expect(formData).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file whose content is not what its name says', async () => {
+    const res = await send(new File(['not a zip'], 'holdings.xlsx'));
+    expect(res.status).toBe(422);
+    expect((await res.json()).message).toContain('XLSX');
+  });
+
+  it('refuses an image type the AI providers cannot read, before asking for a key', async () => {
+    const res = await send(new File(['<svg/>'], 'holdings.svg', { type: 'image/svg+xml' }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).message).toContain('PNG');
+  });
+});
