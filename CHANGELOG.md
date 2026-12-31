@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Alerts and Portfolio pages now say which of your holdings have no active price alert, and one button adds the two default alerts to them; nothing is added until you press it. (#1075)
 - Server errors and page crashes are now recorded in the operator's System log, scrubbed of addresses, quoted values and identifiers, with repeats counted instead of listed again; the privacy page says what is kept. (#1026)
 - The IPO tracker page now shows a loading skeleton while the IPO list and cached briefs load. (#698)
 - You can add a free AI key from the card that asks for one: on the dashboard, Markets, News, IPO and fund pages, the stock page brief, the Research page and the Mitra widget, a short guide (open Google AI Studio, copy the key, paste it) and a "Save and test" button replace the link to Settings, and the card is ready as soon as the key checks out. Other providers are still added in Settings. (#654)

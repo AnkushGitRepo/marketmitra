@@ -35,6 +35,14 @@ Non-goals (as implemented today):
 
 **Symbol check.** A new alert with a `symbol`, from this route or from Mitra's `create_alert` tool, is accepted only when `isPriceableSymbol` (`src/lib/alerts/symbolCheck.ts`) knows it: a tracked index name, a company the data service knows, or a symbol with a live price (ETFs are not in the company list). Otherwise the route answers `422` and Mitra gets an error, and nothing is saved. A data service or price source that cannot be asked does not block the alert. A `valuation_pe` alert on a tracked index is also refused (`422`), because an index has no P/E here (#1016). Guardrails are not created, or announced, for a holding whose symbol fails the same check (#1016). Alerts saved earlier are left as they are.
 
+**Holdings without a price alert (#1075).** The Alerts and Portfolio pages show `UncoveredHoldings` (`src/components/alerts/UncoveredHoldings.tsx`): how many held symbols have no active price alert, which ones, what the button will create, and one button. Nothing is created until it is pressed; there is no backfill and fired alerts are not re-armed by it. It is empty when every holding is covered.
+
+- An active price alert (`watchesPrice`, `src/lib/alerts/coverage.ts`) has status `active` and is a `price_threshold`, `percent_move`, `week52_breach`, `trailing_stop`, `cumulative_drawdown` or `portfolio_pnl` alert on that symbol, in either direction. Active `portfolio_rules` with a below-average-cost line cover every holding. Whole-book `portfolio_pnl`, rules without that line, P/E, IPO and NAV alerts do not count.
+- The press adds the same pair as the guardrails below (`rearm` true, 240-minute cooldown, risk-profile percentages), with `source: user`. It is consent in itself, so the auto-guardrails setting is neither read nor changed.
+- Only symbols named in the request and still uncovered get alerts. A per-user lock (`alertCoverLocks`, expires after 60 seconds) stops a double click or a second tab adding the pair twice. It does not cover a holding added at the same moment through `createGuardrailAlertsForHolding`, or an alert created by hand, so those could still overlap.
+- Whole pairs only under the 100-alert limit; symbols nothing can price are named and skipped.
+- One in-app `system` notification is written per press. Nothing is emailed or pushed.
+
 **Alert fires.** The evaluation cycle (section 4) finds the condition true, claims the alert transition (compare-and-set, so only one overlapping run wins, and the messages are stored on the alert as `pendingDelivery`), then delivers them (`claimAndDeliver` in `src/lib/alerts/delivery.ts`, which calls `deliverNotification`) and clears each message that went out. An unsent message stays on the alert and a later cycle retries it (ADR 0014, amendment of 2026-12-25). The user sees a bell count (the bell polls `GET /api/notifications` every 60 seconds while the tab is visible and once when it is shown again, `src/components/appshell/NotificationsProvider.tsx`) and, if configured, receives the external messages.
 
 **Read a notification.** `NotificationBell.tsx` lists recent items. Clicking an unread item calls `POST /api/notifications/read` with `{ id }` (`NotificationBell.tsx`). The bell's mark-all control was not checked for its body. The API also accepts `{ all: true }` and `{}`, both of which mark everything. Each item links to its `href`, for example `/stock/<SYMBOL>`, `/funds/<schemeCode>`, `/ipos` or `/portfolio`.
@@ -250,6 +258,8 @@ All routes answer `{ success, data, error }` (the cron route also returns `data`
 | POST `/api/settings/notifications/test` | session only | `{ channel }` where channel is email, slack, telegram, whatsapp or webhook | `200` with the channel result. `409` if the channel is not configured or the email route is skipped | `src/app/api/settings/notifications/test/route.ts` |
 | GET `/api/settings/email-alerts` | session only | none | `200` with the email status (section 8) | `src/app/api/settings/email-alerts/route.ts` |
 | PUT `/api/settings/email-alerts` | session only | `{ enabled: boolean }` | `200` with the email status | `src/app/api/settings/email-alerts/route.ts` |
+| GET `/api/alerts/uncovered` | session only | none | `200` with the uncovered holdings and the default percentages | `src/app/api/alerts/uncovered/route.ts` |
+| POST `/api/alerts/uncovered` | session only | `{ symbols }` | `200` with what was added and what was not. `409` while another request is adding. `422` invalid body | `src/app/api/alerts/uncovered/route.ts` |
 | POST `/api/cron/evaluate-alerts` | cron bearer | optional `?force=1` or `?force=true` | `200` with `data.ran` and the summary when run, or `ran: false` outside the session. `401`, `503` or `500` as described in section 12 | `src/app/api/cron/evaluate-alerts/route.ts` |
 | GET `/api/cron/evaluate-alerts` | cron bearer | same as POST | same as POST | `src/app/api/cron/evaluate-alerts/route.ts` |
 
@@ -440,6 +450,7 @@ Unit tests (Vitest, node environment):
 | `src/lib/alerts/portfolioRules.test.ts`, `rulesForm.test.ts` | Portfolio rules and form mapping |
 | `src/lib/alerts/portfolioMetrics.test.ts` | Portfolio and holding metrics |
 | `src/lib/alerts/guardrails.test.ts` | Guardrail creation |
+| `src/lib/alerts/coverage.test.ts`, `coverHoldings.test.ts`, `coverLock.test.ts`, `src/components/alerts/uncoveredText.test.ts`, `src/app/api/alerts/uncovered/route.test.ts` | Uncovered holdings (#1075) |
 | `src/lib/alerts/marketHours.test.ts` | The NSE session gate |
 | `src/lib/alerts/mitraBounds.test.ts`, `stockAlertTypes.test.ts` | Bounds for Mitra-created alerts and the stock-type list |
 | `src/lib/alerts/emailModel.test.ts` | Alert email data |
@@ -522,3 +533,5 @@ Rejected outright: none. Two items were downgraded: the security reviewer's SSRF
 **Update, 2026-12-31 (#1016):** the symbol check is shared with watchlist and board writes, drawdown alerts on an index can now fire (including ones saved earlier), P/E alerts on an index are refused, and guardrails skip a symbol nothing can price. BSE-only stocks are still not quoted by the alert path, and a P/E alert on an ETF is still accepted though no ratios exist for it. Verified by unit tests with mocked lookups; not checked against the live data service or Yahoo.
 
 **Update, 2026-12-31 (#1010):** `POST /api/alerts` and Mitra's `create_alert` refuse a symbol that does not exist. Verified by unit tests with mocked lookups; not checked against the live data service or Yahoo.
+
+**Update, 2026-12-31 (#1075):** holdings with no active price alert are now listed on Alerts and Portfolio, with one button for the default pair. Verified by unit tests with mocked storage; not run against a database or in a browser, so the layout at phone width and the lock against real MongoDB are unverified. To confirm after deploy: on an account with an uncovered holding, both pages name it, one press adds two alerts and one in-app notification, and no email arrives.
