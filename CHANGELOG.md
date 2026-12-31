@@ -148,6 +148,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A six or nine month cash flow from an exchange filing is now read and marked as not a full year, instead of being skipped or labelled as a quarter. (#985)
 - The data service starts a little sooner when a new instance is needed, because its Python code is now compiled when the image is built rather than at every start. (#942)
 - The Advisor policy now warns when an excluded sector name matches no sector the app knows, instead of silently excluding nothing. (#987)
+- The Advisor fit check now says when a company listed only as Financial Services may be in a sector you excluded, such as Banks, and no longer says a stock passes every rule when one could not be checked. (#987)
 - Excluded sectors whose name contains a comma, such as Oil, Gas & Consumable Fuels, are no longer cut in two, and policies already saved that way now exclude them. (#989)
 - Running the status check from a local copy no longer adds to the public status page's run history. (#921)
 - A portfolio import file with more than 100 holdings is now refused straight away with a clear message, instead of failing when you add them. (#973)
