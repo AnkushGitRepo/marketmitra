@@ -31,7 +31,7 @@ jobs:
 
       - name: Install job dependencies
         working-directory: services/fundamentals-api
-        run: pip install --quiet httpx "yfinance>=0.2.44" pandas
+        run: pip install --quiet --require-hashes -r requirements-stock-sips.txt
 
       - name: Compute and ingest Stock SIP metrics
         working-directory: services/fundamentals-api
