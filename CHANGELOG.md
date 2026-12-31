@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A new alert on a symbol that does not exist is now refused with a message, instead of being saved and never firing. (#1010)
 - Running the alert check or corpus indexing from a local copy no longer adds to the public status page's run history. (#998)
 - The Financials table takes a company's year end from its annual periods, so a December year-end company now has its March quarter of cash flow and balance sheet marked "(quarter)" and its December column left unmarked. (#1007)
 - A company whose latest results filing could be read now also gets its earlier years and quarters in the Financials tab, not just that one period. (#997)

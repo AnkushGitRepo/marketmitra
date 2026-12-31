@@ -1379,7 +1379,7 @@
           "Alerts"
         ],
         "summary": "Create an alert (or upsert the IPO watch)",
-        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | portfolio_pnl | ipo | ipo_watch | portfolio_rules | valuation_pe | nav_threshold. `valuation_pe` takes `{ maxPe }` and fires when the stock's trailing P/E (on the last reported earnings) is at or below it; a stock with no earnings never fires. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200. `nav_threshold` takes `{ schemeCode, fundName, direction, threshold }` with no symbol, and is checked against the stored daily NAV during market hours.",
+        "description": "Body is a discriminated union on `type`: price_threshold | percent_move | week52_breach | trailing_stop | cumulative_drawdown | portfolio_pnl | ipo | ipo_watch | portfolio_rules | valuation_pe | nav_threshold. `valuation_pe` takes `{ maxPe }` and fires when the stock's trailing P/E (on the last reported earnings) is at or below it; a stock with no earnings never fires. `ipo_watch` and `portfolio_rules` are upserted (one per user) and return 200. `nav_threshold` takes `{ schemeCode, fundName, direction, threshold }` with no symbol, and is checked against the stored daily NAV during market hours. A `symbol` must be an NSE symbol (a stock, or an ETF with a live price) or a tracked index name (NIFTY 50, SENSEX, NIFTY BANK, INDIA VIX); an unknown one is answered 422 and nothing is saved. If the market data service cannot be asked, the alert is accepted.",
         "security": [
           {
             "cookieAuth": []
@@ -1397,7 +1397,7 @@
                 "symbol": "TCS",
                 "params": {
                   "direction": "above",
-                  "price": 4200
+                  "threshold": 4200
                 },
                 "note": "watch breakout",
                 "rearm": false

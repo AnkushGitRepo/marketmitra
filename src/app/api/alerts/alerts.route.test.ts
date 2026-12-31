@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from '@/lib/alerts/types';
 
-const { getCurrentUserId, store } = vi.hoisted(() => ({
+const { getCurrentUserId, store, isAlertableSymbol } = vi.hoisted(() => ({
+  isAlertableSymbol: vi.fn<(symbol: string) => Promise<boolean>>(),
   getCurrentUserId: vi.fn<() => Promise<string | null>>(),
   store: {
     listAlerts: vi.fn(),
@@ -15,6 +16,7 @@ const { getCurrentUserId, store } = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId }));
 vi.mock('@/lib/alerts/store', () => ({ ...store, MAX_ALERTS_PER_USER: 100 }));
+vi.mock('@/lib/alerts/symbolCheck', async (load) => ({ ...(await load<typeof import('@/lib/alerts/symbolCheck')>()), isAlertableSymbol }));
 
 import { GET, POST } from './route';
 import { DELETE, PATCH } from './[id]/route';
@@ -53,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUserId.mockResolvedValue('u1');
   store.countAlerts.mockResolvedValue(0);
+  isAlertableSymbol.mockResolvedValue(true);
 });
 
 describe('GET /api/alerts', () => {
@@ -111,6 +114,15 @@ describe('POST /api/alerts', () => {
     expect((await res.json()).error).toBe('symbol: Enter a valid symbol.');
   });
 
+  it('422s on a symbol that does not exist, naming it, and saves nothing (#1010)', async () => {
+    isAlertableSymbol.mockResolvedValue(false);
+    const res = await post({ type: 'price_threshold', symbol: 'nse', params: { direction: 'above', threshold: 1 } });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe('No NSE stock or tracked index has the symbol NSE. Check the spelling.');
+    expect(isAlertableSymbol).toHaveBeenCalledWith('NSE');
+    expect(store.createAlert).not.toHaveBeenCalled();
+  });
+
   it('allows a whole-portfolio alert with no symbol', async () => {
     store.createAlert.mockResolvedValue(sampleAlert({ type: 'portfolio_pnl', symbol: null }));
     const res = await post({
@@ -119,6 +131,7 @@ describe('POST /api/alerts', () => {
     });
     expect(res.status).toBe(201);
     expect(store.createAlert).toHaveBeenCalledWith('u1', expect.objectContaining({ symbol: null }));
+    expect(isAlertableSymbol).not.toHaveBeenCalled();
   });
 });
 
