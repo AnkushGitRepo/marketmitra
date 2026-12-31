@@ -36,3 +36,11 @@ export function parseHoldingInput(raw: HoldingInputRaw): HoldingInputResult {
   }
   return { ok: true, value: { symbol, quantity, avgPrice } };
 }
+
+export const TYPE_THE_SYMBOL_MESSAGE = 'Search is unavailable right now. Type the exact NSE symbol (for example INFY for Infosys), check the spelling, and press Add.';
+
+/** The symbol the quick-add row sends. Normally only a picked stock; when search cannot be run nothing can be picked,
+ * so the typed text is taken as the symbol, as on the Portfolio page (#1047). */
+export function quickAddSymbol(row: { readonly picked: string; readonly query: string; readonly searchUnavailable: boolean }): string {
+  return row.picked || (row.searchUnavailable ? row.query.trim() : '');
+}

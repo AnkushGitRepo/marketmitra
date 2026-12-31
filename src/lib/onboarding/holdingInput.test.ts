@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHoldingInput } from './holdingInput';
+import { parseHoldingInput, quickAddSymbol } from './holdingInput';
 
 describe('parseHoldingInput', () => {
   it('accepts a symbol, quantity and price, and normalises the symbol', () => {
@@ -21,5 +21,19 @@ describe('parseHoldingInput', () => {
   it('rejects fractional shares and absurd values', () => {
     expect(parseHoldingInput({ symbol: 'TCS', quantity: '2.5', avgPrice: '10' }).ok).toBe(false);
     expect(parseHoldingInput({ symbol: 'TCS', quantity: '1e12', avgPrice: '10' }).ok).toBe(false);
+  });
+});
+
+describe('quickAddSymbol (#1047)', () => {
+  it('uses the picked stock', () => {
+    expect(quickAddSymbol({ picked: 'TCS', query: 'tata', searchUnavailable: false })).toBe('TCS');
+  });
+
+  it('does not take typed text while search works: the person picks a result', () => {
+    expect(quickAddSymbol({ picked: '', query: 'infosys', searchUnavailable: false })).toBe('');
+  });
+
+  it('takes the typed ticker when search cannot be run', () => {
+    expect(quickAddSymbol({ picked: '', query: ' infy ', searchUnavailable: true })).toBe('infy');
   });
 });
