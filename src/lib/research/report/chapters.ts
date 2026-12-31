@@ -106,6 +106,9 @@ export type ReportEvent =
   | { readonly type: 'done'; readonly model: string; readonly generatedAt: string; readonly content: string; readonly note: SuggestedNote }
   | { readonly type: 'error'; readonly message: string };
 
+/** The closing line of every report's text. */
+export const DISCLAIMER = 'This is a synthesis of public data, not investment advice.';
+
 export const pendingChapter = (id: ChapterId, blocks: readonly ResearchBlock[] = []): ReportChapter => ({
   id,
   title: chapterMeta(id).title,

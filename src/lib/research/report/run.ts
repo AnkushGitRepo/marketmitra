@@ -5,7 +5,7 @@ import type { SourceRef } from '@/lib/ai/research/generateWithSearch';
 import type { ToolCallRecord } from '@/lib/ai/research/webTools';
 import type { GroundingPassage } from '@/lib/rag/insightContext';
 import { suggestNote } from '../saveNote';
-import { COMPANY_CHAPTERS, chaptersToMarkdown, pendingChapter, type ChapterId, type ReportChapter, type ReportEvent } from './chapters';
+import { COMPANY_CHAPTERS, DISCLAIMER, chaptersToMarkdown, pendingChapter, type ChapterId, type ReportChapter, type ReportEvent } from './chapters';
 import { computeReport } from './computed';
 import type { ReportInputs } from './inputs';
 import { riskBlocks } from './riskBlocks';
@@ -24,7 +24,7 @@ export interface RunDeps {
 }
 
 const DEFAULT_CONCURRENCY = 2;
-export const DISCLAIMER = 'This is a synthesis of public data, not investment advice.';
+export { DISCLAIMER };
 
 const written = (id: ChapterId, base: ReportChapter, over: Partial<ReportChapter>): ReportChapter => ({ ...base, id, ...over });
 

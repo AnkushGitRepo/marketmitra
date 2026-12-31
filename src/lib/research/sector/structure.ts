@@ -13,7 +13,7 @@ import type { SectorTask } from './tasks';
 import { untrusted } from '@/lib/ai/untrusted';
 
 const text = lenientText(300);
-const points = lenientList(z.union([z.string(), z.number()]).pipe(text), 8);
+const points = lenientList(z.union([z.string(), z.number()]).transform((v) => String(v).trim().slice(0, 300)), 8);
 
 export const structureSchema = z.object({
   value_chain: lenientList(z.object({ layer: text, role: text, margin: text, moat: text, leaders: text }), 6),
