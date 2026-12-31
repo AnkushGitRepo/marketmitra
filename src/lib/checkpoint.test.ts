@@ -3,8 +3,8 @@ import {
   findSecret,
   newCheckpoint,
   parseCheckpoint,
-  pickCheckpoint,
   renderCheckpoint,
+  replay,
   trustedComment,
   update,
 } from '../../scripts/checkpoint.mjs';
@@ -43,9 +43,9 @@ describe('agent checkpoints (#1019)', () => {
   });
 
   it('does not notify anyone named in a note, and keeps step names readable back', () => {
-    let c = update(fresh(), { type: 'note', kind: 'question', text: 'ask @someone about @types/node' }, at('10:01'));
+    let c = update(fresh(), { type: 'note', kind: 'question', text: 'ask @someone, cc:@other about `npm i @types/node` and a stray ` @third' }, at('10:01'));
     c = update(c, { type: 'step', name: 'Prod: DB check', status: 'todo' }, at('10:02'));
-    expect(c.notes.question).toEqual(['ask `@someone` about `@types/node`']);
+    expect(c.notes.question).toEqual(["ask `@someone`, cc:`@other` about `npm i @types/node` and a stray ' `@third`"]);
     expect(c.steps.at(-1)?.name).toBe('prod-db-check');
     expect(parseCheckpoint(renderCheckpoint(c))).toEqual(c);
   });
@@ -61,18 +61,28 @@ describe('agent checkpoints (#1019)', () => {
     expect(trustedComment([comment(1, 'NONE'), comment(2, 'OWNER')])?.id).toBe(2);
   });
 
-  it('uses whichever copy was updated last', () => {
-    const older = fresh();
-    const newer = update(older, { type: 'next', text: 'x' }, at('11:00'));
-    expect(pickCheckpoint(older, newer)).toBe(newer);
-    expect(pickCheckpoint(newer, older)).toBe(newer);
-    expect(pickCheckpoint(null, older)).toBe(older);
-    expect(pickCheckpoint(null, null)).toBeNull();
+  it('replays changes made offline onto the shared copy, so nothing on it is lost', () => {
+    const shared = update(fresh(), { type: 'note', kind: 'decision', text: 'keep the old route' }, at('10:30'));
+    const offline = [{ change: { type: 'step', name: 'build', status: 'doing' }, by: at('10:10') }];
+    const result = replay(shared, offline, 7, at('11:00'));
+    expect(result.notes.decision).toEqual(['keep the old route']);
+    expect(result.steps.find((s: { name: string }) => s.name === 'build')?.status).toBe('doing');
+    expect(replay(null, offline, 7, at('11:00')).issue).toBe(7);
+  });
+
+  it('keeps what someone added by hand', () => {
+    const edited = renderCheckpoint(fresh()).replace('- [ ] understand', '- [X] understand\n  - read two files') + '\n\n### My own heading\nfree text';
+    const c = parseCheckpoint(edited)!;
+    expect(c.steps[0].status).toBe('done');
+    const saved = renderCheckpoint(update(c, { type: 'next', text: 'go on' }, at('10:05')));
+    for (const kept of ['  - read two files', '### My own heading', 'free text']) expect(saved).toContain(kept);
+    expect(renderCheckpoint(parseCheckpoint(saved)!)).toBe(saved);
   });
 
   it('refuses text that looks like a secret', () => {
-    const samples = [`ghp_${'a1'.repeat(18)}`, `sk-${'b2'.repeat(20)}`, `mongodb+srv://user:${'pw'.repeat(4)}@host/db`, `Authorization: Bearer ${'c3'.repeat(15)}`];
+    const samples = [`ghp_${'a1'.repeat(18)}`, `sk-${'b2'.repeat(20)}`, `mongodb+srv://user:${'pw'.repeat(4)}@host/db`, `Authorization: Bearer ${'c3'.repeat(15)}`, `sk_live_${'d4'.repeat(12)}`, `re_${'e5'.repeat(12)}`, `redis://:${'pw'.repeat(4)}@host`];
     for (const sample of samples) expect(findSecret(`used ${sample} here`)).not.toBeNull();
+    expect(findSecret('fix/5-mask-api-keys-in-logs-view and task-scheduler-cron-handler.ts')).toBeNull();
     expect(findSecret('set MONGODB_URI in .env.local and run tests for feat/1019')).toBeNull();
   });
 });

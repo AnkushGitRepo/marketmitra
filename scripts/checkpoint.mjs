@@ -12,6 +12,7 @@ const MARKER = '<!-- agent-checkpoint -->';
 const PHASES = ['understand', 'plan', 'test', 'build', 'docs', 'review', 'ship', 'deploy-check'];
 const MARKS = { todo: ' ', doing: '>', done: 'x', skip: '-' };
 const SECTIONS = { goal: 'Goal', decision: 'Decisions and answers', question: 'Open questions', gotcha: 'Failed attempts and gotchas' };
+const HAND = '### Added by hand';
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const RECENT_MINUTES = 20;
 const USAGE = `npm run checkpoint -- <command> <issue> ...
@@ -23,21 +24,30 @@ const USAGE = `npm run checkpoint -- <command> <issue> ...
   add --agent "Name" (or set AGENT_NAME) so others can see who wrote it.`;
 
 const SECRET_PATTERNS = [
-  /gh[pousr]_[A-Za-z0-9]{20,}/,
+  /(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{20,}/,
   /github_pat_[A-Za-z0-9_]{20,}/,
-  /sk-[A-Za-z0-9_-]{20,}/,
-  /AIza[0-9A-Za-z_-]{30,}/,
-  /npg_[A-Za-z0-9]{10,}/,
-  /(mongodb(\+srv)?|postgres(ql)?(\+\w+)?|redis):\/\/[^\s/:]+:[^\s@]+@/,
+  /(?<![A-Za-z0-9-])sk-[A-Za-z0-9_-]{20,}/,
+  /(?<![A-Za-z0-9])(sk|rk)_(live|test)_[A-Za-z0-9]{16,}/,
+  /(?<![A-Za-z0-9])(re|whsec)_[A-Za-z0-9_]{20,}/,
+  /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{30,}/,
+  /(?<![A-Za-z0-9])npg_[A-Za-z0-9]{10,}/,
+  /(mongodb(\+srv)?|postgres(ql)?(\+\w+)?|redis|rediss):\/\/[^\s/:]*:[^\s@]+@/,
   /Bearer\s+[A-Za-z0-9._-]{20,}/,
+  /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./,
   /-----BEGIN [A-Z ]*PRIVATE KEY/,
 ];
 
 /** @param {string} text @returns {RegExp | null} */
 export const findSecret = (text) => SECRET_PATTERNS.find((pattern) => pattern.test(text)) ?? null;
 
-/** One line, so a note cannot add headings; `@name` is quoted so GitHub notifies nobody. */
-const oneLine = (text) => String(text).replace(/\s+/g, ' ').trim().replace(/(^|[\s(])@([\w./-]+)/g, '$1`@$2`');
+/** One line, so a note cannot add headings; `@name` outside code is quoted so GitHub notifies nobody. */
+function oneLine(text) {
+  const flat = String(text).replace(/\s+/g, ' ').trim();
+  const parts = flat.split('`');
+  // An unmatched backtick would turn every code span after it inside out.
+  const spans = parts.length % 2 ? parts : flat.replace(/`(?=[^`]*$)/, "'").split('`');
+  return spans.map((part, i) => (i % 2 ? part : part.replace(/(?<!\w)@([\w-][\w./-]*[\w-]|\w)/g, '`@$1`'))).join('`');
+}
 
 /** @param {number} issue @param {{ now: string, agent: string, branch: string }} by */
 export function newCheckpoint(issue, by) {
@@ -49,7 +59,13 @@ export function newCheckpoint(issue, by) {
     steps: PHASES.map((name) => ({ name, status: 'todo', note: '' })),
     next: '',
     notes: { goal: [], decision: [], question: [], gotcha: [] },
+    other: '',
   };
+}
+
+/** The shared copy with the not-yet-sent changes applied in order: an offline agent never replaces the whole document. */
+export function replay(base, pending, issue, by) {
+  return pending.reduce((c, entry) => (entry.change ? update(c, entry.change, entry.by) : { ...c, ...entry.by, updated: entry.by.now }), base ?? newCheckpoint(issue, by));
 }
 
 /** A new checkpoint with one change applied; the one given is left as it was. */
@@ -78,31 +94,38 @@ export function renderCheckpoint(c) {
     '### Next action',
     c.next || '_not set_',
     ...Object.entries(SECTIONS).flatMap(([kind, title]) => ['', `### ${title}`, list(c.notes[kind])]),
+    ...(c.other ? ['', HAND, c.other] : []),
   ].join('\n');
 }
 
-/** The checkpoint in `body`, or null when it holds none. */
+const STEP_LINE = /^- \[([ xX>-])\] ([a-z0-9-]+)(?:: (.*))?$/;
+const PLACEHOLDERS = new Set(['', '_none_', '_not set_']);
+
+/** The checkpoint in `body`, or null when it holds none. Anything added by hand that fits no field is kept in `other`. */
 export function parseCheckpoint(body) {
-  const text = String(body).replace(/\r/g, '');
+  const text = String(body).replace(/\r/g, '').trimEnd();
   const head = text.match(/\*\*Agent checkpoint\*\* for #(\d+)\. Updated (\S+) by (.*) on branch `([^`]*)`\./);
   if (!text.startsWith(MARKER) || !head) return null;
-  const section = (title) => text.split(`\n### ${title}\n`)[1]?.split('\n### ')[0].trim() ?? '';
-  const items = (title) => section(title).split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2));
-  const statusOf = (mark) => Object.keys(MARKS).find((key) => MARKS[key] === mark) ?? 'todo';
-  const steps = section('Steps').split('\n').flatMap((line) => {
-    const found = line.match(/^- \[(.)\] ([^:]+?)(?:: (.*))?$/);
-    return found ? [{ name: found[2], status: statusOf(found[1]), note: found[3] ?? '' }] : [];
-  });
-  const next = section('Next action');
-  return {
-    issue: Number(head[1]),
-    updated: head[2],
-    agent: head[3],
-    branch: head[4],
-    steps,
-    next: next === '_not set_' ? '' : next,
-    notes: Object.fromEntries(Object.entries(SECTIONS).map(([kind, title]) => [kind, items(title)])),
-  };
+  const c = newCheckpoint(Number(head[1]), { now: head[2], agent: head[3], branch: head[4] });
+  const found = { steps: /** @type {typeof c.steps} */ ([]), next: /** @type {string[]} */ ([]), notes: c.notes, other: /** @type {string[]} */ ([]) };
+  const kindOf = Object.fromEntries(Object.entries(SECTIONS).map(([kind, title]) => [`### ${title}`, kind]));
+  let section = '';
+  for (const line of text.split('\n')) {
+    if (line === '### Steps' || line === '### Next action' || kindOf[line]) section = line;
+    else if (line === HAND) section = 'other';
+    else if (line.startsWith('### ')) found.other.push((section = 'other') && line);
+    else if (section === 'other') found.other.push(line);
+    else if (!section || PLACEHOLDERS.has(line.trim())) continue;
+    else if (section === '### Steps') {
+      const step = line.match(STEP_LINE);
+      const status = step && Object.keys(MARKS).find((key) => MARKS[key] === step[1].toLowerCase());
+      if (status) found.steps.push({ name: step[2], status, note: step[3] ?? '' });
+      else found.other.push(line);
+    } else if (section === '### Next action') found.next.push(line);
+    else if (line.startsWith('- ')) found.notes[kindOf[section]].push(line.slice(2));
+    else found.other.push(line);
+  }
+  return { ...c, steps: found.steps, next: found.next.join(' '), other: found.other.join('\n').replace(/^\n+|\n+$/g, '') };
 }
 
 /** The newest checkpoint comment written by someone who may push. The repository is public, so others are ignored. */
@@ -110,11 +133,10 @@ export function trustedComment(comments) {
   return comments.filter((c) => TRUSTED.has(c.author_association) && parseCheckpoint(c.body)).at(-1) ?? null;
 }
 
-export const pickCheckpoint = (a, b) => (!a || !b ? (a ?? b) : b.updated > a.updated ? b : a);
-
 // --- git, GitHub and the command line ----------------------------------------
 
-const run = (command, args, input) => execFileSync(command, args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+// Only the end is trimmed: the first column of `git status` output can be a space.
+const run = (command, args, input) => execFileSync(command, args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], timeout: 30_000 }).trimEnd();
 const attempt = (command, args, input) => {
   try {
     return run(command, args, input);
@@ -124,14 +146,21 @@ const attempt = (command, args, input) => {
 };
 const lines = (text) => (text ? text.split('\n') : []);
 
-const localPath = (issue) => join(resolve(run('git', ['rev-parse', '--git-common-dir'])), 'agent-checkpoints', `${issue}.md`);
-const readLocal = (issue) => {
+// The mirror is the last shared copy seen; `pending` holds changes GitHub has not received yet.
+const localPath = (issue, suffix) => join(resolve(run('git', ['rev-parse', '--git-common-dir'])), 'agent-checkpoints', `${issue}${suffix}`);
+const readLocal = (issue, suffix) => {
   try {
-    return parseCheckpoint(readFileSync(localPath(issue), 'utf8'));
+    return readFileSync(localPath(issue, suffix), 'utf8');
   } catch {
     return null;
   }
 };
+function writeLocal(issue, suffix, content) {
+  const path = localPath(issue, suffix);
+  mkdirSync(join(path, '..'), { recursive: true });
+  writeFileSync(path, content);
+}
+const readPending = (issue) => JSON.parse(readLocal(issue, '.pending.json') ?? '[]');
 
 /** `{ comment, checkpoint }` from GitHub; `reached` is false when GitHub could not be asked. */
 function readRemote(issue) {
@@ -142,28 +171,46 @@ function readRemote(issue) {
   return { reached: true, comment, checkpoint: comment ? parseCheckpoint(comment.body) : null };
 }
 
-function save(checkpoint, remote) {
-  const body = renderCheckpoint(checkpoint);
-  const path = localPath(checkpoint.issue);
-  mkdirSync(join(path, '..'), { recursive: true });
-  writeFileSync(path, `${body}\n`);
-  const target = remote.comment ? [`repos/{owner}/{repo}/issues/comments/${remote.comment.id}`, '-X', 'PATCH'] : [`repos/{owner}/{repo}/issues/${checkpoint.issue}/comments`];
-  const sent = remote.reached && attempt('gh', ['api', ...target, '--input', '-'], JSON.stringify({ body })) !== null;
-  console.log(sent ? 'Saved to the issue.' : `GitHub not reached: saved locally only (${path}). Run any checkpoint command again later.`);
+/** The shared copy (or the last one seen), with unsent changes applied; null when there is nothing at all. */
+function load(issue, now) {
+  const remote = readRemote(issue);
+  if (remote.comment) writeLocal(issue, '.md', `${remote.comment.body}\n`);
+  const base = remote.reached ? remote.checkpoint : parseCheckpoint(readLocal(issue, '.md') ?? '');
+  const pending = readPending(issue);
+  const checkpoint = base || pending.length ? replay(base, pending, issue, { now, agent: 'an agent', branch: '' }) : null;
+  return { remote, base, pending, checkpoint };
 }
 
-function branchesFor(issue) {
-  const refs = lines(attempt('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads', 'refs/remotes']));
-  return refs.filter((ref) => new RegExp(`(^|/)(fix|feat|chore|docs)/${issue}-`).test(ref));
+function save(issue, loaded, change, by) {
+  const pending = [...loaded.pending, { change, by }];
+  const next = replay(loaded.base, pending, issue, by);
+  const body = renderCheckpoint(next);
+  // The whole comment is checked, not only the new words: it is about to be public.
+  if (findSecret(body)) throw new Error('Refused: this looks like a secret, and the checkpoint is a public comment.');
+  const { comment, reached } = loaded.remote;
+  const target = comment ? [`repos/{owner}/{repo}/issues/comments/${comment.id}`, '-X', 'PATCH'] : [`repos/{owner}/{repo}/issues/${issue}/comments`];
+  const sent = reached && attempt('gh', ['api', ...target, '--input', '-'], JSON.stringify({ body })) !== null;
+  if (sent) writeLocal(issue, '.md', `${body}\n`);
+  writeLocal(issue, '.pending.json', JSON.stringify(sent ? [] : pending));
+  console.log(sent ? 'Saved to the issue.' : 'GitHub not reached: kept on this machine, and sent with the next checkpoint command that reaches it.');
 }
+
+function branchesFor(issue, noted) {
+  const refs = lines(attempt('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads', 'refs/remotes/origin']));
+  const names = refs.map((ref) => ref.replace(/^origin\//, ''));
+  // Some tools name branches their own way, so the one in the checkpoint counts too.
+  return [...new Set(names.filter((name) => new RegExp(`(^|/)${issue}-`).test(name) || (name === noted && name !== 'main')))];
+}
+
+const exists = (ref) => attempt('git', ['rev-parse', '--verify', '-q', ref]) !== null;
+const commits = (range) => lines(attempt('git', ['log', '--oneline', '-15', range]));
 
 /** What git and GitHub say now. None of it is taken from the notes. */
-function liveState(issue) {
-  const out = [];
-  const merged = lines(attempt('git', ['log', 'origin/main', '--oneline', '-10', '-E', `--grep=#${issue}([^0-9]|$)`]));
-  if (merged.length) out.push('Already on main:', ...merged.map((l) => `  ${l}`));
-  // A local branch wins over its remote copy.
-  const names = [...new Set(branchesFor(issue).map((ref) => ref.replace(/^origin\//, '')))];
+function liveState(issue, noted) {
+  const out = attempt('git', ['fetch', '-q', 'origin']) === null ? ['WARNING: fetch failed, remote branches may be out of date.'] : [];
+  const mentions = lines(attempt('git', ['log', 'origin/main', '--oneline', '-10', '-E', `--grep=#${issue}([^0-9]|$)`]));
+  if (mentions.length) out.push('Commits on main that mention it (a mention is not proof it is finished):', ...mentions.map((l) => `  ${l}`));
+  const names = branchesFor(issue, noted);
   if (!names.length) out.push('No open branch for this issue.');
   const trees = (attempt('git', ['worktree', 'list', '--porcelain']) ?? '').split('\n\n').map((block) => block.split('\n'));
   for (const name of names) {
@@ -173,8 +220,11 @@ function liveState(issue) {
       const dirty = lines(attempt('git', ['-C', tree, 'status', '--porcelain']));
       out.push(`  checked out at ${tree}`, dirty.length ? '  UNCOMMITTED:' : '  no uncommitted changes', ...dirty.slice(0, 20).map((l) => `    ${l}`));
     }
-    const ref = attempt('git', ['rev-parse', '--verify', '-q', name]) ? name : `origin/${name}`;
-    out.push(...lines(attempt('git', ['log', '--oneline', '-15', `origin/main..${ref}`])).map((l) => `  commit ${l}`));
+    const local = exists(`refs/heads/${name}`);
+    const remote = exists(`refs/remotes/origin/${name}`);
+    out.push(...commits(`origin/main..${local ? name : `origin/${name}`}`).map((l) => `  commit ${l}`));
+    if (local && remote) out.push(...commits(`${name}..origin/${name}`).map((l) => `  ON ORIGIN ONLY, pull first: ${l}`));
+    if (local && !remote) out.push('  not pushed');
     const prs = attempt('gh', ['pr', 'list', '--state', 'all', '--head', name, '--json', 'number,state,url', '--jq', '.[]|"PR #\\(.number) \\(.state) \\(.url)"']);
     out.push(`  ${prs || 'no pull request seen'}`);
   }
@@ -182,8 +232,7 @@ function liveState(issue) {
 }
 
 function resume(issue, now) {
-  const remote = readRemote(issue);
-  const checkpoint = pickCheckpoint(remote.checkpoint, readLocal(issue));
+  const { checkpoint } = load(issue, now);
   const info = attempt('gh', ['api', `repos/{owner}/{repo}/issues/${issue}`]);
   const data = info ? JSON.parse(info) : null;
   console.log(`# Resume issue ${issue}${data ? `: ${data.title} (${data.state})` : ''}\n`);
@@ -195,7 +244,7 @@ function resume(issue, now) {
   if (checkpoint && Date.parse(now) - Date.parse(checkpoint.updated) < RECENT_MINUTES * 60_000) {
     console.log(`WARNING: updated in the last ${RECENT_MINUTES} minutes by ${checkpoint.agent}. Make sure that agent has stopped.\n`);
   }
-  console.log(`## Git now\n${liveState(issue).join('\n')}\n`);
+  console.log(`## Git now\n${liveState(issue, checkpoint?.branch).join('\n')}\n`);
   console.log('Check the notes against the code and tests before relying on them. Do not redo finished steps.');
 }
 
@@ -217,16 +266,11 @@ function main(argv) {
   };
   const change = Object.hasOwn(changes, command ?? '') ? changes[command]() : undefined;
   if (change === undefined) throw new Error(USAGE);
-  const remote = readRemote(issue);
-  const current = pickCheckpoint(remote.checkpoint, readLocal(issue));
+  const loaded = load(issue, now);
   const branch = attempt('git', ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '';
   // Keep the issue's branch when the command is run from main or a detached worktree.
-  const by = { now, agent, branch: branch.includes(`/${issue}-`) ? branch : (current?.branch ?? branch) };
-  const base = current ?? newCheckpoint(issue, by);
-  const next = change ? update(base, change, by) : { ...base, updated: now, agent, branch: by.branch };
-  // The whole comment is checked, not only the new words: it is about to be public.
-  if (findSecret(renderCheckpoint(next))) throw new Error('Refused: this looks like a secret, and the checkpoint is a public comment.');
-  return save(next, remote);
+  const by = { now, agent, branch: branch.includes(`/${issue}-`) ? branch : (loaded.checkpoint?.branch || branch) };
+  return save(issue, loaded, change, by);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
