@@ -23,13 +23,20 @@ vi.mock('@/lib/ai/generate', () => ({ generateInsightText: h.generateInsightText
 vi.mock('@/lib/rag/insightContext', () => ({ retrieveInsightGrounding: h.retrieveInsightGrounding }));
 vi.mock('@/lib/dashboard/fundamentalsApi', () => ({
   getCompany: h.getCompany,
-  getRatios: h.getRatios,
-  getFinancials: h.getFinancials,
-  getShareholding: h.getShareholding,
-  getPrices: h.getPrices,
-  getPeers: h.getPeers,
+  // Lenient, as the real one is: a failed read is null.
+  getRatios: (...args: unknown[]) => h.getRatios(...args).catch(() => null),
+  getFinancials: (...args: unknown[]) => h.getFinancials(...args).catch(() => null),
+  getShareholding: (...args: unknown[]) => h.getShareholding(...args).catch(() => null),
+  getPrices: (...args: unknown[]) => h.getPrices(...args).catch(() => null),
+  getPeers: (...args: unknown[]) => h.getPeers(...args).catch(() => null),
   searchSymbols: h.searchSymbols,
   getCompanyStrict: h.getCompanyStrict,
+  // The strict reads answer as the lenient mocks do; a test makes one reject to stand for an outage.
+  getRatiosStrict: h.getRatios,
+  getFinancialsStrict: h.getFinancials,
+  getShareholdingStrict: h.getShareholding,
+  getPricesStrict: h.getPrices,
+  getPeersStrict: h.getPeers,
   searchSymbolsStrict: h.searchSymbols,
 }));
 vi.mock('@/lib/research/themeFacts', () => ({ themeFacts: h.themeFacts }));
@@ -114,6 +121,45 @@ describe('POST /api/research', () => {
     const res = await call({ subject });
     expect(res.status).toBe(503);
     expect(h.generateInsightText).not.toHaveBeenCalled();
+  });
+
+  const outage = () => Promise.reject(new DataServiceUnavailableError('/companies'));
+
+  it.each([
+    { type: 'company', symbol: 'RELIANCE' },
+    { type: 'comparison', symbols: ['TCS', 'INFY'] },
+  ])('503s a $type brief, with no model call, when no figures can be read (#1059)', async (subject) => {
+    for (const read of [h.getRatios, h.getFinancials, h.getShareholding, h.getPrices]) read.mockImplementation(outage);
+    const res = await call({ subject });
+    expect(res.status).toBe(503);
+    expect(h.generateInsightText).not.toHaveBeenCalled();
+  });
+
+  it('writes a company brief from the figures that loaded, naming the parts that did not (#1059)', async () => {
+    h.getRatios.mockResolvedValue([{ name: 'P/E', value: '22', unit: null }]);
+    h.getShareholding.mockImplementation(outage);
+    h.getPeers.mockImplementation(outage);
+    const res = await call({ subject: { type: 'company', symbol: 'RELIANCE' } });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.meta.missing).toEqual(['RELIANCE shareholding', 'RELIANCE peer comparison']);
+    expect(body.data.summary).toMatch(/^_Could not be loaded[^\n]*RELIANCE shareholding, RELIANCE peer comparison/);
+    expect(body.data.content).toContain('RELIANCE shareholding');
+    expect(h.generateInsightText.mock.calls[0][2]).toContain('RELIANCE shareholding');
+  });
+
+  it('names nothing as missing when a figure is simply not held', async () => {
+    h.getShareholding.mockResolvedValue(null);
+    const body = await (await call({ subject: { type: 'company', symbol: 'RELIANCE' } })).json();
+    expect(body.meta.missing).toEqual([]);
+    expect(body.data.summary).not.toContain('Could not be loaded');
+  });
+
+  it('names the holdings whose ratios did not load in a portfolio brief (#1059)', async () => {
+    h.getRatios.mockImplementation(outage);
+    const body = await (await call({ subject: { type: 'portfolio' } })).json();
+    expect(body.meta.missing).toEqual(['TCS ratios']);
+    expect(h.generateInsightText.mock.calls[0][2]).toContain('TCS ratios');
   });
 
   it('resolves an alias to the NSE symbol before researching', async () => {

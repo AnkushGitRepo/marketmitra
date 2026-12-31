@@ -6,9 +6,16 @@ import { stampWriteUp } from './xrayCache';
 const state = { holdings: (async () => []) as () => Promise<unknown[]> };
 vi.mock('@/lib/dashboard/enrichedHoldings', () => ({ getEnrichedHoldings: () => state.holdings() }));
 vi.mock('@/lib/insights', () => ({ hashInput: (v: unknown) => JSON.stringify(v) }));
-vi.mock('./api', () => ({ getFund: vi.fn(), getFundPeers: vi.fn(), getFundFacets: vi.fn() }));
+const getFundStrict = vi.fn();
+vi.mock('./api', () => ({
+  getFundStrict: (code: number) => getFundStrict(code),
+  getFundPeers: async () => null,
+  // Cached for an hour, so it answers even while the service is down.
+  getFundFacets: async () => ({ categories: ['Equity'] }),
+}));
 
-const { loadHoldings, xrayInputHash } = await import('./xrayServer');
+const { DataServiceUnavailableError } = await import('@/lib/dashboard/dataServiceError');
+const { loadHoldings, loadXray, xrayInputHash } = await import('./xrayServer');
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -30,6 +37,22 @@ describe('loadHoldings', () => {
     state.holdings = async () => [];
     await loadHoldings('u1', 1000);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('loadXray when the fund cannot be had', () => {
+  beforeEach(() => {
+    state.holdings = async () => [];
+  });
+
+  it('is unavailable, not "not found", when the service does not answer (#1059)', async () => {
+    getFundStrict.mockRejectedValue(new DataServiceUnavailableError('/funds/1'));
+    await expect(loadXray('u1', 1)).resolves.toEqual({ ok: false, reason: 'unavailable' });
+  });
+
+  it('is not found when the service says there is no such scheme', async () => {
+    getFundStrict.mockResolvedValue(null);
+    await expect(loadXray('u1', 1)).resolves.toEqual({ ok: false, reason: 'not_found' });
   });
 });
 

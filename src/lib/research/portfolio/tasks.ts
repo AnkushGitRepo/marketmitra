@@ -14,6 +14,7 @@ import { chapterMeta, type PortfolioChapterId } from '../report/chapters';
 import { SEARCH_HEAVY, SEARCH_LIGHT } from '../report/tasks';
 import { hasNegativeNetWorth, holdingsToSearch, severityOf, totalValue, type Position } from './analysis';
 import type { portfolioChapterBlocks } from './blocks';
+import { NO_GAPS, gapFact, type DataGaps } from './gaps';
 
 /** The first batch of calls: the attribution chapter is written after them, from what they found. */
 export const LATER_TASKS: readonly PortfolioTaskId[] = ['attribution'];
@@ -61,13 +62,13 @@ const chapterList = (ids: readonly PortfolioChapterId[]): string => ids.map((id)
 const num = (v: number | null | undefined, unit = ''): string => (v === null || v === undefined ? 'n/a' : `${formatNumber(v)}${unit}`);
 
 /** One line per holding: what was paid, where it is, how deep the loss is and the company's own figures. */
-export function holdingsFacts(positions: readonly Position[], omitted: number): FactBlock[] {
+export function holdingsFacts(positions: readonly Position[], omitted: number, gaps: DataGaps = NO_GAPS): FactBlock[] {
   const rows = positions.map((p) => {
     const f = p.fundamentals;
     return `- ${untrusted(p.name, 80)} (${p.symbol}), ${untrusted(p.sector ?? 'sector unknown', 60)}${f?.industry ? ` / ${untrusted(f.industry, 60)}` : ''}: weight ${num(p.weightPct, '%')}, cost ₹${num(p.avgPrice)}, price ${p.ltp === null ? 'no live price' : `₹${num(p.ltp)}`}, vs cost ${num(p.plPct, '%')}${severityOf(p.plPct) ? ` [${severityOf(p.plPct)}]` : ''} | P/E ${num(f?.pe)}, P/B ${num(f?.pb)}, ROCE ${num(f?.roce, '%')}, ROE ${num(f?.roe, '%')}, debt/equity ${hasNegativeNetWorth(p) ? 'not meaningful (net worth is negative)' : num(f?.debt_to_equity)}, sales 3y ${num(f?.sales_growth_3y_cagr, '%')}, profit 3y ${num(f?.profit_growth_3y_cagr, '%')}, market cap ₹${num(f?.market_cap)} crore, volatility ${num(p.volatilityPct, '%')}`;
   });
   return [
-    { heading: `The portfolio: ${positions.length} holdings, value ₹${num(totalValue(positions))}`, body: `${rows.join('\n')}${omitted > 0 ? `\n(${omitted} smaller holdings are not covered.)` : ''}` },
+    { heading: `The portfolio: ${positions.length} holdings, value ₹${num(totalValue(positions))}`, body: `${rows.join('\n')}${omitted > 0 ? `\n(${omitted} smaller holdings are not covered.)` : ''}${gapFact(gaps)}` },
   ];
 }
 
@@ -90,8 +91,8 @@ export function searchTargets(positions: readonly Position[]): FactBlock[] {
     : [{ heading: 'Search these holdings', body: `${SEARCH_NOTE} Start with: ${targets.map((p) => `${untrusted(p.name, 80)} (NSE: ${p.symbol})`).join('; ')}.` }];
 }
 
-export function buildPortfolioTasks(positions: readonly Position[], omitted: number, blocks: ChapterBlocks, grounding: Readonly<Record<Exclude<PortfolioTaskId, 'checklist'>, readonly GroundingPassage[]>>): PortfolioTask[] {
-  const holdings = holdingsFacts(positions, omitted);
+export function buildPortfolioTasks(positions: readonly Position[], omitted: number, blocks: ChapterBlocks, grounding: Readonly<Record<Exclude<PortfolioTaskId, 'checklist'>, readonly GroundingPassage[]>>, gaps: DataGaps = NO_GAPS): PortfolioTask[] {
+  const holdings = holdingsFacts(positions, omitted, gaps);
   const targets = searchTargets(positions);
   const names = holdingsToSearch(positions).map((p) => p.name).join(' ');
   const task = (id: PortfolioTaskId, chapters: readonly PortfolioChapterId[], search: SearchBudget | null, query: string, facts: readonly FactBlock[], passages: readonly GroundingPassage[]): PortfolioTask => ({
@@ -120,7 +121,7 @@ export function withFindings(task: PortfolioTask, prose: Readonly<Partial<Record
 }
 
 /** The checklist call: no search, only a short summary of each chapter already written. */
-export function buildChecklistTask(positions: readonly Position[], omitted: number, prose: Readonly<Partial<Record<PortfolioChapterId, string>>>): PortfolioTask {
+export function buildChecklistTask(positions: readonly Position[], omitted: number, prose: Readonly<Partial<Record<PortfolioChapterId, string>>>, gaps: DataGaps = NO_GAPS): PortfolioTask {
   const summaries = (Object.entries(prose) as [PortfolioChapterId, string][]).map(([id, text]) => ({ heading: `Chapter summary: ${chapterMeta(id).title}`, body: text.replace(/\s+/g, ' ').slice(0, SUMMARY_CHARS) }));
-  return { id: 'checklist', chapters: ['pf_checklist'], system: RESEARCH_PORTFOLIO_SYSTEM, search: null, groundingQuery: '', prompt: build(['pf_checklist'], [...holdingsFacts(positions, omitted), ...summaries], []) };
+  return { id: 'checklist', chapters: ['pf_checklist'], system: RESEARCH_PORTFOLIO_SYSTEM, search: null, groundingQuery: '', prompt: build(['pf_checklist'], [...holdingsFacts(positions, omitted, gaps), ...summaries], []) };
 }

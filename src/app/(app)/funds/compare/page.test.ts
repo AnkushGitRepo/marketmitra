@@ -1,0 +1,50 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isValidElement, type ReactNode } from 'react';
+import { DataUnavailable } from '@/components/common/DataUnavailable';
+import CompareFundsPage from './page';
+
+vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => null }));
+vi.mock('@/lib/funds/xrayServer', () => ({ loadHoldings: vi.fn() }));
+vi.mock('@/components/funds/CompareAdd', () => ({ CompareAdd: () => null }));
+
+/** The data service, answering each fund read with `status`; the list filters stay cached, as in an outage. */
+function service(status: number) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) =>
+      input.endsWith('/funds/facets') ? new Response(JSON.stringify({ categories: ['Equity'] })) : new Response('{}', { status })
+    )
+  );
+}
+
+const open = () => CompareFundsPage({ searchParams: Promise.resolve({ codes: '1,2' }) });
+
+function contains(node: ReactNode, type: unknown): boolean {
+  if (Array.isArray(node)) return node.some((child) => contains(child, type));
+  if (!isValidElement<{ children?: ReactNode }>(node)) return false;
+  return node.type === type || contains(node.props.children, type);
+}
+
+function text(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(text).join('');
+  return isValidElement<{ children?: ReactNode }>(node) ? text(node.props.children) : '';
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the compare page when a fund cannot be read (#1059)', () => {
+  it('says the data did not load, not that the scheme does not exist', async () => {
+    service(503);
+    const page = await open();
+    expect(contains(page, DataUnavailable)).toBe(true);
+    expect(text(page)).not.toContain('No mutual fund with scheme code');
+  });
+
+  it('says not found only when the service says there is no such scheme', async () => {
+    service(404);
+    const page = await open();
+    expect(contains(page, DataUnavailable)).toBe(false);
+    expect(text(page)).toContain('No mutual fund with scheme code 1, 2');
+  });
+});

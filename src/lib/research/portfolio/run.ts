@@ -24,8 +24,8 @@ const DEFAULT_CONCURRENCY = 2;
 const written = (base: ReportChapter, over: Partial<ReportChapter>): ReportChapter => ({ ...base, ...over });
 
 export async function* runPortfolioReport(inputs: PortfolioInputs, deps: PortfolioRunDeps, opts: { concurrency?: number } = {}): AsyncGenerator<ReportEvent> {
-  const { positions, omitted } = inputs;
-  const blocks = portfolioChapterBlocks(positions);
+  const { positions, omitted, gaps } = inputs;
+  const blocks = portfolioChapterBlocks(positions, gaps);
   const chapters = new Map<PortfolioChapterId, ReportChapter>(
     PORTFOLIO_CHAPTERS.map((c) => [c.id, pendingChapter(c.id, (blocks as Partial<Record<PortfolioChapterId, ReportChapter['blocks']>>)[c.id] ?? [])]),
   );
@@ -35,10 +35,10 @@ export async function* runPortfolioReport(inputs: PortfolioInputs, deps: Portfol
   for (const { id } of PORTFOLIO_CHAPTERS) if (chapters.get(id)!.blocks.length > 0) yield { type: 'chapter', chapter: chapters.get(id)! };
 
   const empty = { forensics: [], attribution: [], exposure: [], risks: [] } as const;
-  const queries = buildPortfolioTasks(positions, omitted, blocks, empty);
+  const queries = buildPortfolioTasks(positions, omitted, blocks, empty, gaps);
   const retrieved = await Promise.all(queries.map((t) => deps.retrieve(t.groundingQuery)));
   const grounding = Object.fromEntries(queries.map((t, i) => [t.id, retrieved[i] ?? []])) as Record<keyof typeof empty, readonly GroundingPassage[]>;
-  const all = buildPortfolioTasks(positions, omitted, blocks, grounding);
+  const all = buildPortfolioTasks(positions, omitted, blocks, grounding, gaps);
   // The health chapter is written after the others, from what they found, so it cannot disagree with them.
   const tasks = all.filter((t) => !LATER_TASKS.includes(t.id));
   const later = all.filter((t) => LATER_TASKS.includes(t.id));
@@ -96,7 +96,7 @@ export async function* runPortfolioReport(inputs: PortfolioInputs, deps: Portfol
     }
   }
 
-  const checklist = buildChecklistTask(positions, omitted, prose);
+  const checklist = buildChecklistTask(positions, omitted, prose, gaps);
   for (const chapter of settle(checklist, await deps.generate(checklist))) {
     chapters.set(chapter.id as PortfolioChapterId, chapter);
     yield { type: 'chapter', chapter };

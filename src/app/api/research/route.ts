@@ -13,14 +13,15 @@ import {
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import {
   getCompanyStrict,
-  getFinancials,
-  getPrices,
-  getRatios,
-  getShareholding,
-  getPeers,
+  getFinancialsStrict,
+  getPricesStrict,
+  getRatiosStrict,
+  getShareholdingStrict,
+  getPeersStrict,
 } from '@/lib/dashboard/fundamentalsApi';
 import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { resolveSymbol } from '@/lib/research/resolveSymbol';
+import { missingFacts, missingNotice, missingParts, readPart } from '@/lib/research/partial';
 import { answerOutages, HoldingsUnavailableError, strictLookups } from '@/lib/research/outage';
 import { summariseRatios } from '@/lib/research/ratioSummary';
 import { themeFacts } from '@/lib/research/themeFacts';
@@ -70,17 +71,20 @@ export function pivotFinancials(pl: { label: string; period_end: string; value: 
 }
 
 /** Gather the structured facts for one company. Shared by `company` and
- *  each member of a `comparison`. */
-async function companyFacts(symbol: string): Promise<{ name: string; blocks: FactBlock[]; data: CompanyData } | null> {
-  const [company, ratios, pl, shareholding, prices] = await Promise.all([
+ *  each member of a `comparison`. `missing` names the figures the data service did not answer for. */
+async function companyFacts(symbol: string): Promise<{ name: string; blocks: FactBlock[]; data: CompanyData; missing: string[] } | null> {
+  const [company, ratiosPart, plPart, shareholdingPart, pricesPart] = await Promise.all([
     // Strict: an outage is the route's 503, never a report written as if the company had no data (#1039).
     getCompanyStrict(symbol),
-    getRatios(symbol),
-    getFinancials(symbol, 'profit_and_loss'),
-    getShareholding(symbol),
-    getPrices(symbol, '1mo'),
+    readPart(`${symbol} ratios`, getRatiosStrict(symbol)),
+    readPart(`${symbol} financials`, getFinancialsStrict(symbol, 'profit_and_loss')),
+    readPart(`${symbol} shareholding`, getShareholdingStrict(symbol)),
+    readPart(`${symbol} share price`, getPricesStrict(symbol, '1mo')),
   ]);
   if (!company) return null;
+
+  const [ratios, pl, shareholding, prices] = [ratiosPart.value, plPart.value, shareholdingPart.value, pricesPart.value];
+  const missing = missingParts([ratiosPart, plPart, shareholdingPart, pricesPart]);
 
   const blocks: FactBlock[] = [];
   blocks.push({
@@ -118,6 +122,11 @@ async function companyFacts(symbol: string): Promise<{ name: string; blocks: Fac
     blocks.push({ heading: 'Price', body: `Last close ₹${closes.at(-1)}; ~1-month history available.` });
   }
 
+  // A profile alone is nothing to write from: with no figure read and some not answering, no model call is spent (#1059).
+  if (missing.length > 0 && !ratioLine && !fin && shByCat.size === 0 && closes.length === 0) {
+    throw new DataServiceUnavailableError(`/companies/${symbol}`);
+  }
+
   const data = buildCompanyData({
     symbol,
     name: company.name,
@@ -125,7 +134,7 @@ async function companyFacts(symbol: string): Promise<{ name: string; blocks: Fac
     profitAndLoss: pl,
     shareholding,
   });
-  return { name: company.name, blocks, data };
+  return { name: company.name, blocks, data, missing };
 }
 
 interface Assembled {
@@ -134,6 +143,8 @@ interface Assembled {
   names?: Record<string, string>;
   /** Cards, charts and tables the page draws from the stored figures. */
   reportBlocks: ResearchBlock[];
+  /** Figures that could not be read, named for the reader. */
+  missing: readonly string[];
 }
 
 async function assemble(
@@ -143,7 +154,11 @@ async function assemble(
 ): Promise<Assembled> {
   switch (subject.type) {
     case 'company': {
-      const [facts, peers] = await Promise.all([companyFacts(subject.symbol), getPeers(subject.symbol).catch(() => null)]);
+      const [facts, peers] = await Promise.all([
+        companyFacts(subject.symbol),
+        readPart(`${subject.symbol} peer comparison`, getPeersStrict(subject.symbol)),
+      ]);
+      const missing = [...(facts?.missing ?? []), ...missingParts([peers])];
       const grounding = await retrieveInsightGrounding({
         query: `${facts?.name ?? subject.symbol} ${subject.symbol} results valuation risks recent developments`,
         userId,
@@ -152,10 +167,11 @@ async function assemble(
         limit: 8,
       });
       return {
-        factBlocks: facts?.blocks ?? [],
+        factBlocks: [...(facts?.blocks ?? []), ...missingFacts(missing)],
+        missing,
         grounding,
         names: facts ? { [subject.symbol]: facts.name } : undefined,
-        reportBlocks: facts ? companyBlocks(facts.data, peers) : [],
+        reportBlocks: facts ? companyBlocks(facts.data, peers.value) : [],
       };
     }
     case 'theme': {
@@ -170,12 +186,14 @@ async function assemble(
         if (err instanceof DataServiceUnavailableError && grounding.passages.length === 0) throw err;
         return { factBlocks: [], blocks: [] };
       });
-      return { factBlocks: theme.factBlocks, grounding, reportBlocks: theme.blocks };
+      return { factBlocks: theme.factBlocks, grounding, reportBlocks: theme.blocks, missing: [] };
     }
     case 'portfolio': {
-      const ratioLines = await Promise.all(
-        holdings.slice(0, MAX_RATIO_HOLDINGS).map((h) => getRatios(h.symbol).then(summariseRatios, () => ''))
+      const ratioParts = await Promise.all(
+        holdings.slice(0, MAX_RATIO_HOLDINGS).map((h) => readPart(`${h.symbol} ratios`, getRatiosStrict(h.symbol)))
       );
+      const ratioLines = ratioParts.map((part) => summariseRatios(part.value));
+      const missing = missingParts(ratioParts);
       const rows = holdings.map((h, i) => {
         const value = h.ltp != null ? h.ltp * h.quantity : null;
         const pl = value != null ? value - h.avgPrice * h.quantity : null;
@@ -186,7 +204,7 @@ async function assemble(
         }`;
       });
       const factBlocks: FactBlock[] = holdings.length
-        ? [{ heading: `Holdings (${holdings.length})`, body: rows.join('\n') }]
+        ? [{ heading: `Holdings (${holdings.length})`, body: rows.join('\n') }, ...missingFacts(missing)]
         : [];
       const grounding = await retrieveInsightGrounding({
         query: `portfolio review: ${holdings.map((h) => h.name).join(', ') || 'no holdings'} — news, sector moves`,
@@ -194,7 +212,7 @@ async function assemble(
         docTypes: ['news', 'note'],
         limit: 12,
       });
-      return { factBlocks, grounding, reportBlocks: portfolioBlocks(holdings) };
+      return { factBlocks, grounding, reportBlocks: portfolioBlocks(holdings), missing };
     }
     case 'comparison': {
       const gathered = await Promise.all(subject.symbols.map((s) => companyFacts(s)));
@@ -215,8 +233,15 @@ async function assemble(
         docTypes: ['news', 'filing'],
         limit: 12,
       });
-      const compared = gathered.filter((g): g is NonNullable<typeof g> => g !== null).map((g) => g.data);
-      return { factBlocks, grounding, names, reportBlocks: comparisonBlocks(compared) };
+      const found = gathered.filter((g): g is NonNullable<typeof g> => g !== null);
+      const missing = found.flatMap((g) => g.missing);
+      return {
+        factBlocks: [...factBlocks, ...missingFacts(missing)],
+        grounding,
+        names,
+        reportBlocks: comparisonBlocks(found.map((g) => g.data)),
+        missing,
+      };
     }
   }
 }
@@ -273,7 +298,7 @@ async function handlePOST(request: Request) {
     }
   }
 
-  const { factBlocks, grounding, names, reportBlocks } = await assemble(subject, userId, holdings);
+  const { factBlocks, grounding, names, reportBlocks, missing } = await assemble(subject, userId, holdings);
   const promptSubject: ResearchSubject =
     subject.type === 'company'
       ? { type: 'company', symbol: subject.symbol, name: names?.[subject.symbol] }
@@ -294,7 +319,8 @@ async function handlePOST(request: Request) {
   // markdown under the cards, so a model that ignores the format still produces a readable report.
   const thesis = parseThesis(gen.text);
   const thesisCard = thesis ? thesisBlock(thesis) : null;
-  const summary = thesis ? thesis.summary : (salvageSummary(gen.text) ?? gen.text);
+  const written = thesis ? thesis.summary : (salvageSummary(gen.text) ?? gen.text);
+  const summary = [missingNotice(missing), written].filter(Boolean).join('\n\n');
   const blocks = thesisCard ? [...reportBlocks, thesisCard] : reportBlocks;
   const content = [summary, blocksToMarkdown(blocks)].filter(Boolean).join('\n\n');
 
@@ -310,7 +336,7 @@ async function handlePOST(request: Request) {
       /** What "Save to Notes" files this report as; built here so the symbols are the resolved NSE ones. */
       note: suggestNote(promptSubject, generatedAt),
     },
-    meta: { grounded: grounding.passages.length > 0, facts: factBlocks.length, structured: thesis !== null },
+    meta: { grounded: grounding.passages.length > 0, facts: factBlocks.length, structured: thesis !== null, missing },
   });
 }
 

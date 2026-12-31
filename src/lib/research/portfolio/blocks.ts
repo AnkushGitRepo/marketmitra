@@ -23,6 +23,7 @@ import {
   type Position,
   type Severity,
 } from './analysis';
+import { NO_GAPS, gapBlocks, type DataGaps } from './gaps';
 
 const MAX_BARS = 8;
 const MISSING = '—';
@@ -291,8 +292,8 @@ export function riskBlocks(positions: readonly Position[]): ResearchBlock[] {
     : [{ type: 'card_grid', title: 'Risk register', columns: 2, numbered: false, cards: items.map((r) => ({ heading: r.heading, text: r.text, tag: r.severity })) }];
 }
 
-export const portfolioChapterBlocks = (positions: readonly Position[]) => ({
-  pf_health: healthBlocks(positions),
+export const portfolioChapterBlocks = (positions: readonly Position[], gaps: DataGaps = NO_GAPS) => ({
+  pf_health: [...gapBlocks(gaps), ...healthBlocks(positions)],
   pf_losers: losersBlocks(positions),
   pf_factors: factorBlocks(positions),
   pf_quality: qualityBlocks(positions),

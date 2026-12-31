@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ReportEvent } from '../report/chapters';
 import type { TaskOutcome } from '../report/run';
 import { book } from './fixtures';
+import type { PortfolioInputs } from './gather';
 import { runPortfolioReport, type PortfolioRunDeps } from './run';
 import type { PortfolioTask } from './tasks';
 
-const inputs = { positions: book(), omitted: 0 };
+const inputs = { positions: book(), omitted: 0, gaps: { fundamentals: [], prices: [] } };
 
 const reply = (task: PortfolioTask): TaskOutcome => ({
   ok: true,
@@ -19,9 +20,9 @@ const reply = (task: PortfolioTask): TaskOutcome => ({
 });
 
 const deps = (generate: PortfolioRunDeps['generate']): PortfolioRunDeps => ({ generate, retrieve: async () => [], now: () => new Date('2026-11-26T10:00:00Z') });
-const collect = async (d: PortfolioRunDeps): Promise<ReportEvent[]> => {
+const collect = async (d: PortfolioRunDeps, from: PortfolioInputs = inputs): Promise<ReportEvent[]> => {
   const out: ReportEvent[] = [];
-  for await (const e of runPortfolioReport(inputs, d)) out.push(e);
+  for await (const e of runPortfolioReport(from, d)) out.push(e);
   return out;
 };
 
@@ -54,6 +55,21 @@ describe('runPortfolioReport', () => {
     const attribution = calls.find((c) => c.id === 'attribution')!;
     expect(attribution.search).toBeNull();
     expect(attribution.prompt).toContain('Text for pf_losers.');
+  });
+
+  it('says which data could not be loaded, on screen, in the note and to every model call (#1059)', async () => {
+    const calls: PortfolioTask[] = [];
+    const events = await collect(deps(async (t) => (calls.push(t), reply(t))), { ...inputs, gaps: { fundamentals: ['PNB', 'IGL'], prices: ['IGL'] } });
+    const health = events.find((e) => e.type === 'chapter' && e.chapter.id === 'pf_health');
+    expect(JSON.stringify(health)).toContain('Could not be loaded');
+    expect(events.at(-1)).toMatchObject({ type: 'done', content: expect.stringContaining('PNB, IGL') });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.prompt.includes('could not be read') && c.prompt.includes('PNB, IGL'))).toBe(true);
+  });
+
+  it('adds no notice when everything loaded', async () => {
+    const events = await collect(deps(async (t) => reply(t)));
+    expect(JSON.stringify(events)).not.toContain('Could not be loaded');
   });
 
   it('turns the checklist text into numbered cards', async () => {

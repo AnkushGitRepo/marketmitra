@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FundDetail } from '@/lib/funds/types';
 
 const getFund = vi.fn();
-const getFundFacets = vi.fn();
+// The list filters are cached for an hour, so they answer even while the service is down: they prove nothing.
 vi.mock('@/lib/funds/api', () => ({
-  getFund: (code: number) => getFund(code),
-  getFundFacets: () => getFundFacets(),
+  getFundStrict: (code: number) => getFund(code),
+  getFundFacets: async () => ({ categories: ['Equity'] }),
 }));
 
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { GET } from './route';
 
 const detail = (scheme_code: number, patch: Partial<FundDetail> = {}): FundDetail =>
@@ -19,8 +20,6 @@ const call = (qs: string) => GET(new Request(`http://localhost/api/funds/compare
 
 beforeEach(() => {
   getFund.mockReset();
-  getFundFacets.mockReset();
-  getFundFacets.mockResolvedValue({ categories: ['Equity'] });
 });
 
 describe('GET /api/funds/compare', () => {
@@ -67,9 +66,14 @@ describe('GET /api/funds/compare', () => {
     expect((await response.json()).message).toContain('2');
   });
 
-  it('answers 503 when the data service is down', async () => {
-    getFund.mockResolvedValue(null);
-    getFundFacets.mockResolvedValue({ categories: [] });
+  it.each([
+    ['every read fails', () => true],
+    ['one read fails and the other scheme is unknown', (code: number) => code === 2],
+  ])('answers 503, not 404, when %s (#1059)', async (_name, fails) => {
+    getFund.mockImplementation(async (code: number) => {
+      if (fails(code)) throw new DataServiceUnavailableError('/funds');
+      return null;
+    });
     expect((await call('?codes=1,2')).status).toBe(503);
   });
 });

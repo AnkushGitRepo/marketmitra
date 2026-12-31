@@ -3,7 +3,7 @@ import type { AiConfig } from '@/lib/ai/providers';
 import { generateWithSearch } from '@/lib/ai/research/generateWithSearch';
 import { liveWebDeps } from '@/lib/ai/research/webTools';
 import { loadEnrichedHoldings } from '@/lib/dashboard/enrichedHoldings';
-import { getPrices } from '@/lib/dashboard/fundamentalsApi';
+import { getPricesStrict } from '@/lib/dashboard/fundamentalsApi';
 import { runScreenerPage } from '@/lib/dashboard/screener';
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import { toNumber } from '../formatters';
@@ -27,7 +27,7 @@ export const livePortfolioGetters = (userId: string): PortfolioGetters => ({
   },
   page: runScreenerPage,
   closes: async (symbol) => {
-    const prices = await getPrices(symbol, '1y');
+    const prices = await getPricesStrict(symbol, '1y');
     return prices ? prices.flatMap((p) => { const c = toNumber(p.close); return c === null ? [] : [c]; }) : null;
   },
 });

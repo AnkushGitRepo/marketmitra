@@ -66,7 +66,7 @@ Non-goals (as implemented today):
 
 **Theme report.** Theme tab. `ThemeCombobox.tsx` calls `GET /api/research/themes?q=` as the user types (aborting the last request on each keystroke). A failed request replaces the previous list with "Suggestions could not load" (`loadThemeSuggestions.ts`, #890). The chosen theme is posted to `/api/research/sector-report`. The text the user typed is kept as the subject even when no suggestion is picked; the route then resolves it against the screener's sectors and industries (`sector/gather.ts`), and returns 404 when none match.
 
-**Portfolio report.** Portfolio tab. No input. The server reads the holdings of the session user (`portfolio/gather.ts`, with at most 25 holdings, the largest by cost, `gather.ts:16` and `:46`). With no holdings it returns 404.
+**Portfolio report.** Portfolio tab. No input. The server reads the holdings of the session user (`portfolio/gather.ts`, with at most 25 holdings, the largest by cost, `gather.ts:16` and `:46`). With no holdings it returns 404. A holding whose company figures or price history could not be read is named in a "Could not be loaded for this report" card and to the model (`portfolio/gaps.ts`); when nothing could be read for any holding the route answers 503 and makes no model call (#1059).
 
 **Comparison.** Compare tab. Two to four symbols, with four one-click presets (`ResearchPageClient.tsx:26-31`). Duplicate companies are counted once in the streamed route (`compare/gather.ts:68-69`).
 
@@ -440,7 +440,7 @@ The keyless search calls DuckDuckGo and Google News at fixed addresses (`webTool
 | --- | --- | --- |
 | No AI key | Prompt to add a key in Settings | 400 `no_ai_key`, before any work (`report/route.ts:29-30`). |
 | Unknown company or theme | "No listed company matches" with a suggestion | 404 (`report/route.ts:33`, `route.ts:248-255`). |
-| Data service does not answer | "The market data service is not answering right now." | 503 (`research/outage.ts`), before any model call (#744). This includes a company read that fails after the symbol was resolved, which is strict (#1039), and every read of the comparison report (company, ratios, profit and loss, screener row; #1054). |
+| Data service does not answer | "The market data service is not answering right now." | 503 (`research/outage.ts`), before any model call (#744). This includes a company read that fails after the symbol was resolved, which is strict (#1039), and every read of the comparison report (company, ratios, profit and loss, screener row; #1054). The brief (`/api/research`) also answers 503 when none of a company's figures can be read; when only some fail it is written from the rest and names the missing parts (`research/partial.ts`, `meta.missing`; #1059). |
 | Company data unreadable | "Could not load data for that company." | 502 (`report/route.ts:36`). Any single read that throws counts as null (`gather.ts:24-33`), so a partial failure still produces a report with fewer cards. |
 | Peers or theme facts lookup fails (brief) | Brief without them. A data service outage on the theme figures answers 503 only when no passages were retrieved either | Silent catch for other errors. Finding R5. |
 | Holdings read fails (brief and portfolio report) | "Could not load your holdings." | 503 (`research/outage.ts`, #744). Finding R4 is fixed. |
