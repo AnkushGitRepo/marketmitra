@@ -304,7 +304,7 @@ Its guard requires P/E and median above zero. `buildSignals` and the key tiles n
 
 **Chart and candles.** Candles come from Yahoo's chart endpoint. The full-history cache is 60 seconds hosted and 5 seconds local. The tail cache used for polling is 2 seconds local (the hosted tail value was not read). Bars are oldest first, and a still-forming bar is snapped to its bar start so the next poll replaces it (`yahooCandles.ts:36-60`). Intraday offsets are applied for 30-minute and 1-hour bars (`BAR_OFFSET_S`). `/candles` accepts `last` between 1 and 50 for the poll.
 
-**Part-year columns (#972).** A Financials table date with no annual figure is headed "(quarter)" when its rows are all quarterly, or "(not 12m)" when any is irregular. Charts and the summary above them leave both out and name them (`pivotFinancials`, `annualColumns`).
+**Part-year columns (#972).** A Financials table date with no annual figure is headed "(quarter)" when its rows are all quarterly, or "(not 12m)" when any is irregular. Charts and the summary above them leave both out and name them (`pivotFinancials`, `annualColumns`). A cash flow or balance sheet quarter that closes the financial year runs from its start, so it is the year's and is not marked. The closing month is read from the annual periods of the statement and the profit and loss, and is March when there are none (#988, #1007).
 
 **Chart scale and financials.** Statement charts use `niceScale` for the axis, with zero included on request. Charts can be grouped, stacked or lines (`finSeries.ts`, `chartScale.ts`). Phones show the latest four periods (`MOBILE_PERIODS`) with a way to show all (`finView.ts`). Rows that are mostly empty are split out (`splitSparseRows`).
 
