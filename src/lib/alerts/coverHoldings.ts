@@ -1,8 +1,7 @@
 // Holdings with no active alert for a price fall, and adding the default pair to them when the user asks (#1075). The press is
 // the consent, so the auto-guardrails setting is neither read nor changed. Nothing is sent outside the app.
 
-import { getPricesStrict, getQuotesWithStatus } from '@/lib/dashboard/fundamentalsApi';
-import { isTrackedIndexName } from '@/lib/dashboard/yahooQuote';
+import { getQuotesWithStatus } from '@/lib/dashboard/fundamentalsApi';
 import { listHoldings } from '@/lib/holdings';
 import { deliverNotification } from '@/lib/notifications/deliver';
 import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
@@ -10,6 +9,7 @@ import { logEvent } from '@/lib/system/eventLog';
 import { planCover, uncoveredSymbols } from './coverage';
 import { releaseCoverLock, takeCoverLock } from './coverLock';
 import { DEFAULT_DRAWDOWN_WINDOW_SESSIONS, defaultAlertInputs, guardrailDefaultsForUser } from './guardrails';
+import { hasPriceHistory } from './priceHistory';
 import { MAX_ALERTS_PER_USER, createAlert, listAlerts } from './store';
 import { isPriceableSymbol } from './symbolCheck';
 
@@ -48,16 +48,6 @@ export interface CoverOutcome {
 }
 
 export type CoverResult = ({ readonly status: 'done' } & CoverOutcome) | { readonly status: 'busy' };
-
-/** False only when the data service says it has none. An outage is not a "no". */
-async function hasPriceHistory(symbol: string): Promise<boolean> {
-  if (isTrackedIndexName(symbol)) return true;
-  try {
-    return (await getPricesStrict(symbol, '1mo')) !== null;
-  } catch {
-    return true;
-  }
-}
 
 /** Those of `symbols` with no price now. Throws when that cannot be told, rather than calling them covered or not. */
 async function unpricedAmong(symbols: readonly string[]): Promise<string[]> {

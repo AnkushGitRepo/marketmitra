@@ -5,6 +5,7 @@
 // activity trail (src/lib/mitra/activityLog.ts) and announced through the
 // user's configured notification channels, with the reason stated plainly.
 
+import { hasPriceHistory } from './priceHistory';
 import { createAlert, type CreateAlertInput } from './store';
 import { isPriceableSymbol } from './symbolCheck';
 import { getAutoGuardrailsEnabled } from '@/lib/userSettings';
@@ -42,7 +43,8 @@ export function defaultAlertInputs(
 
 /**
  * Creates the default trailing-stop + cumulative-drawdown pair for a
- * newly added holding, unless the user has turned auto-guardrails off in
+ * newly added holding (the trailing stop alone where there is no daily
+ * price history, #1076), unless the user has turned auto-guardrails off in
  * settings. Call this after a holding write succeeds — it never throws
  * (a guardrail-creation hiccup must not fail the holding add itself) and
  * returns whatever it managed to create, which may be an empty array.
@@ -59,15 +61,14 @@ export async function createGuardrailAlertsForHolding(
     // A guardrail on a symbol nothing can price never fires, and announcing it would claim cover that is not there (#1016).
     if (!sym || !(await isPriceableSymbol(sym))) return [];
 
-    const defaults = await guardrailDefaultsForUser(userId);
+    const [defaults, hasHistory] = await Promise.all([guardrailDefaultsForUser(userId), hasPriceHistory(sym)]);
     const { trailPct, drawdownPct } = defaults;
-    const [trailInput, drawdownInput] = defaultAlertInputs(sym, defaults);
     const extra = { note: GUARDRAIL_NOTE, source: 'auto_guardrail' as const };
 
-    const trailingStop = await createAlert(userId, { ...trailInput!, ...extra });
-    const drawdownWatch = await createAlert(userId, { ...drawdownInput!, ...extra });
-
-    const created = [trailingStop, drawdownWatch];
+    // A drawdown watch compares with earlier daily closes; without them it would look like cover and never fire.
+    const inputs = defaultAlertInputs(sym, defaults).filter((i) => hasHistory || i.type !== 'cumulative_drawdown');
+    const created: Alert[] = [];
+    for (const input of inputs) created.push(await createAlert(userId, { ...input, ...extra }));
 
     await Promise.all(
       created.map((alert) =>
@@ -89,8 +90,10 @@ export async function createGuardrailAlertsForHolding(
 
     const payload: NotificationPayload = {
       kind: 'system',
-      title: `Guardrail alerts set up for ${sym}`,
-      body: `No alert existed for ${sym}, so I added a ${trailPct}% trailing stop and a ${drawdownPct}% / ${DEFAULT_DRAWDOWN_WINDOW_SESSIONS}-session drawdown watch. See, edit, or remove these anytime on the Alerts page — or turn auto-guardrails off in Settings.`,
+      title: `Guardrail ${hasHistory ? 'alerts' : 'alert'} set up for ${sym}`,
+      body: hasHistory
+        ? `No alert existed for ${sym}, so I added a ${trailPct}% trailing stop and a ${drawdownPct}% / ${DEFAULT_DRAWDOWN_WINDOW_SESSIONS}-session drawdown watch. See, edit, or remove these anytime on the Alerts page — or turn auto-guardrails off in Settings.`
+        : `No alert existed for ${sym}, so I added a ${trailPct}% trailing stop. There is no daily price history for ${sym}, so I did not add a drawdown watch: it could never notify you. See, edit, or remove the alert anytime on the Alerts page — or turn auto-guardrails off in Settings.`,
       href: '/alerts',
       meta: { symbol: sym, source: 'auto_guardrail' },
     };
