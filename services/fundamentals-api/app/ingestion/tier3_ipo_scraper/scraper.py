@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from scrapling.parser import Selector
 
+from app.ingestion.client_name import USER_AGENT
 from app.ingestion.tier3_ipo_scraper.gmp import fetch_gmp_entries, merge_gmp
 
 logger = logging.getLogger("fundamentals.tier3_ipo")
@@ -37,14 +38,7 @@ def ist_today() -> date:
 
 
 REPORT_URL = "https://www.investorgain.com/report/ipo-gmp-live/331/"
-_BROWSER_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml",
-    "Accept-Language": "en-US,en;q=0.9",
-}
+_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 
 _MONTHS = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
@@ -188,7 +182,7 @@ async def fetch_ipo_list() -> list[dict]:
     """Direct fetch of the calendar with GMP merged in. Returns [] on any
     failure; never raises."""
     try:
-        async with httpx.AsyncClient(headers=_BROWSER_HEADERS, timeout=20.0) as client:
+        async with httpx.AsyncClient(headers=_HEADERS, timeout=20.0) as client:
             response = await client.get(REPORT_URL, follow_redirects=True)
         if response.status_code != 200:
             logger.warning("investorgain fetch: HTTP %s", response.status_code)

@@ -4,8 +4,8 @@ lookup table so the Markets page can search "all the stocks the Indian market
 has," not just whatever companies have already been queried once.
 
 Source: NSE's own published CSVs at `archives.nseindia.com`
-(EQUITY_L.csv, SME_EQUITY_L.csv). Unlike `www.nseindia.com` (blocked by
-Akamai in this project's dev environment — see tier1_nse_bse.py), the
+(EQUITY_L.csv, SME_EQUITY_L.csv). Unlike NSE's main website (blocked by
+Akamai, and not asked since ADR 0126), the
 `archives.` subdomain was reachable during development, but it can still
 403 a datacenter IP, so a copy ships in `app/data/` as the fallback: the main
 board's EQUITY_L.csv, and for SME `SME_SYMBOLS.csv` (symbol, name and series:
@@ -26,6 +26,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import httpx
+
+from app.ingestion.client_name import USER_AGENT
 
 logger = logging.getLogger("fundamentals.company_master")
 
@@ -119,7 +121,7 @@ def better_name(symbol: str, current: str, candidate: str | None) -> str | None:
 
 async def _fetch_text(url: str) -> str | None:
     try:
-        async with httpx.AsyncClient(timeout=20.0, headers={"User-Agent": "Mozilla/5.0"}) as client:
+        async with httpx.AsyncClient(timeout=20.0, headers={"User-Agent": USER_AGENT}) as client:
             response = await client.get(url)
             response.raise_for_status()
             return response.text

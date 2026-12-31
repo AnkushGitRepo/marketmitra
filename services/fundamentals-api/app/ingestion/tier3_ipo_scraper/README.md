@@ -29,7 +29,7 @@ same terms as the Screener.in scraper (ADR 0011):
   grey-market dealers, compiled by a third-party tracker — not from any
   exchange, not a prediction", and degrades to "GMP unavailable" the moment
   a scrape fails. Alerts on GMP **skip** rather than fire on missing data.
-- Polite pacing, a browser-like `User-Agent`, a wide cache TTL
+- Polite pacing, an honest `User-Agent` (`client_name.py`, ADR 0126), a wide cache TTL
   (`ipo_cache_ttl_minutes`).
 
 ## Fetching

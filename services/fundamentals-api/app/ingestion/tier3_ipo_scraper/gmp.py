@@ -14,17 +14,12 @@ from zoneinfo import ZoneInfo
 import httpx
 from scrapling.parser import Selector
 
+from app.ingestion.client_name import USER_AGENT
+
 logger = logging.getLogger("fundamentals.tier3_ipo_gmp")
 
 GMP_URL = "https://www.ipomarket.in/gmp"
-_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml",
-    "Accept-Language": "en-US,en;q=0.9",
-}
+_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 _IST = ZoneInfo("Asia/Kolkata")
 _MONTHS = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
