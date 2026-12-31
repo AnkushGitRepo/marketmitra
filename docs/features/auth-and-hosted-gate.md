@@ -343,7 +343,7 @@ Other rules:
 - Otherwise, a write with an `Origin` header is blocked when the Origin host differs from the request `Host` (port included) or when the Origin cannot be parsed.
 - A write with neither header is allowed. The rule's comment says these are non-browser clients (curl, SDKs, cron), which are then checked by their own bearer or session.
 
-Response: `403 { success: false, error: 'Cross-site request blocked' }`.
+Response: `403 { success: false, data: null, error: 'Cross-site request blocked' }`.
 
 In self-host mode `proxy.ts` first refuses a `Host` it does not know (`security/hostGuard.ts`, [ADR 0117](../decisions/0117-self-host-host-allow-list.md)), because this comparison cannot see DNS rebinding.
 
@@ -580,3 +580,5 @@ Rejected outright: none. Two security checks found nothing: no IDOR (every token
 **Update, 2026-12-27 (#668):** `hostedProxy` now checks `patDecision(req)` before calling Clerk `auth()`, so allowed personal access token requests skip the session lookup and browser-only paused check (route handlers still enforce token lookup and pause via `getCurrentUserId`). `getCurrentUserId` now wraps its primitive-boolean resolver in React `cache()` to deduplicate repeated calls within one Server Component render.
 
 **Update, 2026-12-27 (#672, design-kit pass):** added `aria-label="MarketMitra home"` on the `AuthLayout` logo link, marked `FeatureCarousel` visuals `aria-hidden="true"` with a `"Sample illustration — figures shown are examples."` note, bumped both `--text-2xs` rules in `FeatureCarousel.module.css` to `--text-xs` (`12px`), replaced `#eceff2` with `--color-text-on-dark`, and replaced raw `AuthLayout` background gradient stops with `--app-bg-top`/`--app-bg-mid`/`--app-bg-bottom`.
+
+**2026-12-31, #671 (partial).** The proxy's own refusals (unknown Host, cross-site write, token on a closed route) now use the full envelope with `data: null` (`src/lib/http/apiError.ts`). Refused tokens and cross-site writes leave a sampled line in the server log, one per reason per minute on each instance, with the method and the first part of the path and no token, id or address (`src/lib/security/authFailureLog.ts`). It is not written to the System log, because anonymous requests must not drive database writes. Rejected: rewriting the route handlers' 401 answers through a shared helper (they already send one text, `Not authenticated`; only `data: null` differs). Already done: paused sessions (#771) and the IPv6 ranges (#837). Still open: the `never` expiry (a maintainer choice between a 365-day cap and a recent sign-in) and an email to the owner when a token is created (needs an email design). Checked with unit tests only.
