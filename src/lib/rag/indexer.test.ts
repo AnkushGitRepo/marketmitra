@@ -146,6 +146,13 @@ describe('indexCorpus', () => {
     expect(res.errors).toEqual([expect.stringContaining('429')]);
   });
 
+  it('does not embed news that is already past retention, which the run would delete again', async () => {
+    getNews.mockResolvedValue({ items: [item({ published_at: '2026-06-01T00:00:00.000Z' })], next_cursor: null });
+    await indexCorpus({ now: new Date('2026-09-06T00:00:00Z') });
+    expect(embedBatch).not.toHaveBeenCalled();
+    expect(replaceSourceChunks).not.toHaveBeenCalled();
+  });
+
   it('pages through news past the 50-item /news cap, following next_cursor', async () => {
     getNews
       .mockResolvedValueOnce({ items: [item(), item({ url: 'https://ex.com/b' })], next_cursor: 'c1' })

@@ -144,7 +144,7 @@ function errorText(err: unknown): string {
 }
 
 /** Index news with as few `/embed` requests as possible: one per item ran into the data service's rate limit (#995). */
-async function indexNews(items: NewsItem[]): Promise<{ changed: number; errors: string[] }> {
+async function indexNews(items: NewsItem[], cutoff: Date): Promise<{ changed: number; errors: string[] }> {
   const errors: string[] = [];
   const pending: PendingDocument[] = [];
   let changed = 0;
@@ -152,6 +152,8 @@ async function indexNews(items: NewsItem[]): Promise<{ changed: number; errors: 
   for (const item of items) {
     if (!item.url || !newsText(item)) continue;
     const meta = newsMeta(item);
+    // Older than retention: this run's prune would delete it, and the next run would embed it again.
+    if (meta.publishedAt && meta.publishedAt < cutoff) continue;
     try {
       const prepared = await prepareDocument(item.url, meta, newsText(item));
       if (prepared.pending) pending.push(prepared.pending);
@@ -309,7 +311,7 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
 
   const newsItems = await fetchRecentNews(newsLimit);
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
-  const news = await indexNews(newsItems);
+  const news = await indexNews(newsItems, cutoff);
   errors.push(...news.errors);
 
   let pruned = 0;
