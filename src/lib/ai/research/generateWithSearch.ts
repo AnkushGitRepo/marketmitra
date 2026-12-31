@@ -82,7 +82,9 @@ type Run = SearchedSuccess | GenerateError;
 export async function generateWithSearch(config: AiConfig, system: string, prompt: string, opts: SearchRunOptions = {}): Promise<Run> {
   const budget = opts.budget ?? DEFAULT_BUDGET;
   const maxSteps = opts.maxSteps ?? DEFAULT_STEPS;
-  const fullSystem = `${system}\n\n${SEARCH_RULES}\n\n${UNTRUSTED_NOTICE}`;
+  // A research prompt already carries the notice.
+  const notice = system.includes(UNTRUSTED_NOTICE) ? '' : `\n\n${UNTRUSTED_NOTICE}`;
+  const fullSystem = `${system}\n\n${SEARCH_RULES}${notice}`;
   const model = config.model?.trim() || `${config.provider} (default)`;
 
   const attempt = async (tools: ToolSet, mode: SearchMode, ours: () => readonly ToolCallRecord[]): Promise<Run> => {

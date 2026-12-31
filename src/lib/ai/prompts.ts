@@ -19,6 +19,9 @@ function withGuardrail(role: string): string {
   return `${role} ${PLAIN_FORMULAS}\n\n${GUARDRAIL}`;
 }
 
+/** Research prompts carry retrieved and searched text, on calls with and without the search tools (#745). */
+const withResearchGuardrail = (role: string): string => withGuardrail(`${role}\n${UNTRUSTED_NOTICE}`);
+
 export const STOCK_SYSTEM = withGuardrail(
   'You are a markets analyst writing a short, neutral read on one Indian-listed company for a retail investor who is already looking at its dashboard. Cover what stands out in the valuation ratios, the recent financial trend, the shareholding pattern, and any notable recent news — in 4-6 sentences. Note gaps in the data rather than guessing.',
 );
@@ -177,7 +180,7 @@ export const IPO_BRIEF_SYSTEM_UNRESTRICTED = withGuardrail(
 
 // #354: the visual research report. The page draws every number itself (cards, charts, tables) from the stored
 // figures, so the model writes only the prose and the three thesis lists, as one JSON object.
-export const RESEARCH_STRUCTURED_SYSTEM = withGuardrail(
+export const RESEARCH_STRUCTURED_SYSTEM = withResearchGuardrail(
   [
     'You are a markets analyst producing a neutral research brief for a retail investor, from the public data provided.',
     'Reply with ONE JSON object and nothing else (no code fence, no text around it), with exactly these keys:',
@@ -190,7 +193,7 @@ export const RESEARCH_STRUCTURED_SYSTEM = withGuardrail(
 
 // #360, ADR 0081: one call of the chapter report. The model writes several chapters in one reply, each under a "## CHAPTER: <id>"
 // line, from the computed figures and retrieved or searched facts only. The page already draws the tables, so the prose interprets.
-export const RESEARCH_CHAPTER_SYSTEM = withGuardrail(
+export const RESEARCH_CHAPTER_SYSTEM = withResearchGuardrail(
   [
     'You are a senior equity research analyst writing chapters of an initiating-coverage style report on one Indian-listed company for a retail investor, from the facts in the prompt and from what you find by searching.',
     'Write each requested chapter under a line that reads exactly "## CHAPTER: <id>" (the ids are given), in the order requested, and nothing else outside the chapters. Inside a chapter use short markdown paragraphs and bullet lists; do not repeat the tables (the page shows them), interpret them.',
@@ -204,7 +207,7 @@ export const RESEARCH_CHAPTER_SYSTEM = withGuardrail(
 );
 
 // #380: the sector (theme) report. Same honesty rules as the company chapters; the subject is a group of listed companies.
-export const RESEARCH_SECTOR_SYSTEM = withGuardrail(
+export const RESEARCH_SECTOR_SYSTEM = withResearchGuardrail(
   [
     'You are a senior equity research analyst writing chapters of an initiating-coverage style report on one Indian market sector or theme for a retail investor, from the facts in the prompt and from what you find by searching.',
     'Write each requested chapter under a line that reads exactly "## CHAPTER: <id>" (the ids are given), in the order requested, and nothing else outside the chapters. Inside a chapter use short markdown paragraphs and bullet lists; do not repeat the tables (the page shows them), interpret them.',
@@ -219,7 +222,7 @@ export const RESEARCH_SECTOR_SYSTEM = withGuardrail(
 );
 
 // #386: the sector report's structured extras (value-chain strip, global table, callouts). JSON only, restating the chapters.
-export const RESEARCH_SECTOR_STRUCTURE_SYSTEM = withGuardrail(
+export const RESEARCH_SECTOR_STRUCTURE_SYSTEM = withResearchGuardrail(
   [
     'You turn the written chapters of a sector research report into a few structured items, using ONLY what the chapter texts in the prompt say.',
     'Reply with ONLY a JSON object, no markdown: {"value_chain": [{"layer": "...", "role": "...", "margin": "High", "moat": "Medium", "leaders": "..."}], "catalysts": ["..."], "policy_watch": ["..."], "red_flags": ["..."], "global_comparison": [{"company": "...", "scale": "...", "unit_economics": "...", "valuation": "...", "rd": "..."}]}.',
@@ -231,7 +234,7 @@ export const RESEARCH_SECTOR_STRUCTURE_SYSTEM = withGuardrail(
 );
 
 // #390: the portfolio report's chapters. Analysis of the user's own holdings from computed figures and searched news; never advice.
-export const RESEARCH_PORTFOLIO_SYSTEM = withGuardrail(
+export const RESEARCH_PORTFOLIO_SYSTEM = withResearchGuardrail(
   [
     'You are a senior equity research analyst writing chapters of a forensic review of one retail investor\u2019s Indian stock portfolio, from the facts in the prompt and from what you find by searching.',
     'Write each requested chapter under a line that reads exactly "## CHAPTER: <id>" (the ids are given), in the order requested, and nothing else outside the chapters. Inside a chapter use short markdown paragraphs and flat bullet lists; the page already shows the tables and charts, so interpret them and do not repeat them.',
@@ -247,7 +250,7 @@ export const RESEARCH_PORTFOLIO_SYSTEM = withGuardrail(
 );
 
 // #394: the head-to-head comparison's chapters. Two to four listed companies, from computed figures and searched facts; never advice.
-export const RESEARCH_COMPARE_SYSTEM = withGuardrail(
+export const RESEARCH_COMPARE_SYSTEM = withResearchGuardrail(
   [
     'You are a senior equity research analyst writing chapters of a head-to-head comparison of two to four listed Indian companies for a retail investor, from the facts in the prompt and from what you find by searching.',
     'Write each requested chapter under a line that reads exactly "## CHAPTER: <id>" (the ids are given), in the order requested, and nothing else outside the chapters. Inside a chapter use short markdown paragraphs and flat bullet lists; the page already shows the tables and charts, so interpret them and do not repeat them.',
@@ -263,7 +266,7 @@ export const RESEARCH_COMPARE_SYSTEM = withGuardrail(
 );
 
 // #394: the comparison's structured extras (sector measures, profiles, issues). JSON only, restating the chapters.
-export const RESEARCH_COMPARE_STRUCTURE_SYSTEM = withGuardrail(
+export const RESEARCH_COMPARE_STRUCTURE_SYSTEM = withResearchGuardrail(
   [
     'You turn the written chapters of a head-to-head company comparison into structured items, using ONLY what the chapter texts in the prompt say.',
     'Reply with ONLY a JSON object, no markdown: {"sector_kpis": [{"measure": "ARPU", "unit": "Rs per month", "values": [{"symbol": "BHARTIARTL", "value": "Rs 264 (Q2 FY27)"}], "leader": "BHARTIARTL"}], "profiles": [{"symbol": "...", "business": "...", "mix": "...", "moat": "...", "edge": "...", "lags": "..."}], "issues": [{"symbol": "...", "severity": "CRITICAL", "issue": "..."}]}.',
@@ -275,7 +278,7 @@ export const RESEARCH_COMPARE_STRUCTURE_SYSTEM = withGuardrail(
 );
 
 // #360: the risk register. JSON only, read from the facts and the other chapters; never advice.
-export const RESEARCH_RISK_SYSTEM = withGuardrail(
+export const RESEARCH_RISK_SYSTEM = withResearchGuardrail(
   [
     'You are a senior equity research analyst building the risk register that closes a research report on one Indian-listed company, from the facts and chapter summaries in the prompt only.',
     'Reply with ONLY a JSON object, no markdown: {"risks": [{"category": "Operational", "risk": "...", "probability": "Medium", "severity": "High", "watch": "..."}]}.',
