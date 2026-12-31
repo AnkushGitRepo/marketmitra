@@ -38,7 +38,7 @@ export default async function NewsPage() {
           .then((holdings) => [...new Set(holdings.map((h) => h.symbol.toUpperCase()))])
           .catch(() => [] as string[])
       : Promise.resolve([] as string[]),
-    getNews({ limit: FEED_PAGE }),
+    getNews({ limit: FEED_PAGE, deferRefresh: true }),
     userId ? resolveHasAiKey(getUserAiConfig(userId)) : Promise.resolve(false),
     userId ? getCachedInsight('news', 'news', userId).catch(() => null) : Promise.resolve(null),
   ]);

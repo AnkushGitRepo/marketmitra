@@ -55,7 +55,7 @@ export default async function PortfolioPage() {
     // uses, just always on here since this whole page is holdings-scoped.
     held.then((rows) => {
       const symbols = [...new Set(rows.map((h) => h.symbol.toUpperCase()))];
-      return symbols.length > 0 ? getNews({ symbols, limit: 8 }) : null;
+      return symbols.length > 0 ? getNews({ symbols, limit: 8, deferRefresh: true }) : null;
     }),
   ]);
   const holdings = loaded ?? [];

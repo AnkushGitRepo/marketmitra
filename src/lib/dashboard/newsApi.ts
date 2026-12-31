@@ -30,25 +30,47 @@ export interface NewsPage {
 
 const EMPTY: NewsPage = { items: [], next_cursor: null };
 
-/** Short, so a finished refresh shows soon: the read it repeats only looks up stored rows. */
-const REVALIDATE_SECONDS = 60;
-/** One follow-up per query in this time: a cached answer keeps saying a refresh is due. */
-const FOLLOW_UP_GAP_MS = 60_000;
-let followedUp: ReadonlyMap<string, number> = new Map();
+/** How long an ordinary read is cached: the service's own TTL decides when it fetches again. */
+const REVALIDATE_SECONDS = 300;
+/** How long one deferred answer serves every reader of the same query, so page views do not spend the rate limit. */
+const DEFERRED_REUSE_MS = 60_000;
+
+type ServicePage = NewsPage & { refresh_due?: boolean };
+
+/**
+ * Deferred answers, per app instance. Not Next's data cache: that serves the old entry once more after it expires, and
+ * cannot be given the refreshed page, so new headlines would take several visits to show.
+ */
+let recent: ReadonlyMap<string, { at: number; page: Promise<NewsPage | null> }> = new Map();
+
+const isCurrent = (at: number) => Date.now() - at < DEFERRED_REUSE_MS;
+
+function keep(path: string, page: Promise<NewsPage | null>): void {
+  recent = new Map([...recent].filter(([, held]) => isCurrent(held.at))).set(path, { at: Date.now(), page });
+}
+
+function forget(path: string): void {
+  recent = new Map([...recent].filter(([key]) => key !== path));
+}
+
+/** Throws when the service does not answer with a page. */
+async function readService(path: string, init: RequestInit, timeoutMs: number): Promise<{ page: NewsPage; refreshDue: boolean }> {
+  const response = await fetch(`${BASE_URL}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const { refresh_due: refreshDue, ...page } = (await response.json()) as ServicePage;
+  return { page, refreshDue: refreshDue === true };
+}
 
 /**
  * Runs the refresh the data service put off (#942). It must be a request: the service has no CPU between requests.
- * Nobody waits for it, so it gets longer than a read does; if it fails, the stored headlines stay.
+ * Nobody waits for it, so it gets longer than a read does. What it returns is what the next reader is shown; if it
+ * fails, the stored headlines stay. The log leaves the query out: its symbols can be someone's holdings.
  */
 function refreshLater(path: string): void {
-  const now = Date.now();
-  if (now - (followedUp.get(path) ?? -Infinity) < FOLLOW_UP_GAP_MS) return;
-  followedUp = new Map([...followedUp].filter(([, at]) => now - at < FOLLOW_UP_GAP_MS)).set(path, now);
-
   const run = () =>
-    fetch(`${BASE_URL}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(BULK_JOB_TIMEOUT_MS) }).then(
-      () => undefined,
-      () => undefined
+    readService(path, { cache: 'no-store' }, BULK_JOB_TIMEOUT_MS).then(
+      ({ page }) => keep(path, Promise.resolve(page)),
+      (error: unknown) => console.warn(`[news] follow-up refresh failed: ${error instanceof Error ? error.message : String(error)}`)
     );
   try {
     after(run);
@@ -57,9 +79,28 @@ function refreshLater(path: string): void {
   }
 }
 
+/** Stored headlines at once; `path` is the ordinary read that the follow-up repeats. */
+function deferredRead(path: string, readPath: string): Promise<NewsPage | null> {
+  const held = recent.get(path);
+  if (held && isCurrent(held.at)) return held.page;
+
+  const page = readService(readPath, { cache: 'no-store' }, DATA_SERVICE_TIMEOUT_MS).then(
+    (answer) => {
+      if (answer.refreshDue) refreshLater(path);
+      return answer.page;
+    },
+    () => {
+      forget(path);
+      return null;
+    }
+  );
+  keep(path, page);
+  return page;
+}
+
 /**
  * The news page, or null when the data service could not be reached ("no news" and "service down" differ).
- * A reader gets stored headlines at once and the refresh follows. The retrieval indexer (`includeRegulatory`) waits.
+ * It waits for the service to refresh stale headlines, unless `deferRefresh` says a person is reading a page.
  */
 export async function getNewsOrNull(opts: {
   symbols?: string[];
@@ -67,22 +108,26 @@ export async function getNewsOrNull(opts: {
   cursor?: string | null;
   /** Also return regulator notices (RBI, TRAI, SEBI). Off for the news page; on for the retrieval indexer (#365). */
   includeRegulatory?: boolean;
+  /**
+   * Answer with stored headlines and refresh after the response. Only for a page render a person reads: whatever
+   * reasons from the headlines or hands them on (briefs, chat, signals, MCP, /api/news) must not get old ones.
+   */
+  deferRefresh?: boolean;
 } = {}): Promise<NewsPage | null> {
   const params = new URLSearchParams();
   if (opts.symbols?.length) params.set('symbols', opts.symbols.join(','));
   if (opts.limit) params.set('limit', String(opts.limit));
   if (opts.cursor) params.set('cursor', opts.cursor);
   if (opts.includeRegulatory) params.set('include_regulatory', 'true');
-
   const path = `/news?${params.toString()}`;
-  if (!opts.includeRegulatory) params.set('defer_refresh', 'true');
-  const readPath = `/news?${params.toString()}`;
+
+  if (opts.deferRefresh) {
+    params.set('defer_refresh', 'true');
+    return deferredRead(path, `/news?${params.toString()}`);
+  }
 
   try {
-    const response = await fetch(`${BASE_URL}${readPath}`, { ...dataServiceFetchInit(readPath, REVALIDATE_SECONDS), signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
-    if (!response.ok) return null;
-    const { refresh_due: refreshDue, ...page } = (await response.json()) as NewsPage & { refresh_due?: boolean };
-    if (refreshDue) refreshLater(path);
+    const { page } = await readService(path, dataServiceFetchInit(path, REVALIDATE_SECONDS), DATA_SERVICE_TIMEOUT_MS);
     return page;
   } catch {
     return null;
