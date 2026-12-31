@@ -33,7 +33,7 @@ Status of the parts covered here:
 Goals:
 
 - One filter contract (`screenerSchema.ts`) shared by the page, the API, the CSV export, Mitra and the MCP tools, so none of them can express a filter the others cannot.
-- Filters and sort run on the server over the whole matching set, not over the visible page (`screener.py` `query_screener_metrics`, `screener_service.py` `_order_by`).
+- Filters and sort run on the server over the whole matching set, not over the visible page (`screener_service.py` `query_screener_page`, `_order_by`).
 - A row never shows a fabricated number. A dash means "not available yet", not zero (page intro copy, `toScreenerQuoteRow` in `bulkQuotes.ts`).
 - Yahoo prices never overwrite a live quote with an older scrape (`_QUOTE_OWNED_FIELDS`, `screener_service.py:41`).
 - A failed scrape never counts as "no data" (`fetch_status != 'failed'`, `screener_service.py:259`).
@@ -48,7 +48,7 @@ Non-goals (as implemented today):
 
 ## 3. User flows
 
-**Open the page.** `page.tsx` runs on the server. With no URL filters it picks a default screen (section 5), then renders the first page of results. The browser gets the rows, the facets and the first SIP page in the HTML.
+**Open the page.** `page.tsx` runs on the server. With no URL filters it picks a default screen (section 5), then renders the first page of results. The browser gets the rows and the facets in the HTML. The first SIP page is fetched by the server only for `?tab=sip`; switching to the tab loads its code and rows then (#686). A page past the end shows the last page that has rows, and with no `sort_by` the table marks market cap, high to low, which is the order the service uses.
 
 **Change a filter.** A dropdown (board, sector, industry) applies at once. A number or text field waits 300 ms (`ScreenerPageClient.tsx:37`). `buildFilters` in `draft.ts` validates the draft. An error (not a number, minimum above maximum) is shown and no request is sent. A valid draft calls `load()`, which fetches `/api/screener?...` and writes the same query to the URL. A stale response is dropped by `requestId` (`ScreenerPageClient.tsx:63-64`, `84`, `92`).
 
@@ -148,7 +148,7 @@ sequenceDiagram
   R->>P: parseScreenerParams (400 on bad input)
   R->>D: runScreenerPage(filters)
   D->>F: GET /screener?query (Next fetch cache 300 s)
-  F->>DB: count and page query (board join, range filters, NULLs last)
+  F->>DB: one page query with the total as COUNT(*) OVER()
   DB-->>F: rows and total
   F-->>D: JSON array, X-Total-Count header
   D-->>R: rows and total (an error returns an empty page marked unavailable)
@@ -320,10 +320,10 @@ Problems found in the code, with their location. Items 1, 2 and 5 were fixed by 
 1. **Backend outage vs no matches (fixed in #683 for results).** `runScreenerPage` now marks an empty page `unavailable` when the data service errors or does not answer. `/api/screener` and the export answer 502 `{error: 'data_unavailable'}` (a later failed export page fails the whole export), the page opens with an error banner, and `screenForModel` returns `unavailable: true` with a hint not to loosen filters. A real empty result is still 200 and `[]`. `runStockSipPage` marks its pages the same way (#888): `/api/screener/sip` answers 503 without caching, and the Stock SIP tab says the data is not available, with a "Try again" button, instead of "no match". A real empty result says no stocks match; only a local install with no sector, tier, price cap or search set also names `scripts/refresh_stock_sips.py` (#912, `sipEmptyState.ts`). `getScreenerFacets` marks its empty lists `unavailable` (#913): the facets route answers 502, and the sector and industry dropdowns say the list could not load.
 2. **Yahoo failures (partly fixed in #683).** `fetchYahooQuoteChunk` and `fetchYahooTickerQuotes` still return `[]` on any error (`yahooQuote.ts:118-124`, `:129-135`). `refreshScreenerQuotes` now throws when a non-empty universe yields no usable quote, so a full outage fails the cron (500, error event, red job). A partial outage (some chunks failing) stores the quotes it got and then fails the cron when under 80% of the main board was quoted (`LowQuoteCoverageError`, #684); SME shares are not counted.
 3. **Silent localhost fallback.** Four modules use `process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420'` (`screener.ts:9`, `stockSip.ts:14`, `fundamentalsApi.ts:12`, cron `route.ts:8`, `:38`). A hosted deployment without the variable reads from localhost, gets an error, and shows empty data with no warning.
-4. **Mitra ignores `limit` and `offset`.** `run_screener` advertises both (`mcp/tools.ts:254-262`). `screenForModel` removes them and always returns 20 rows from offset 0 (`mitra.ts:98-102`, `:94-97`). The schema still accepts them.
+4. **Mitra's `limit` and `offset` (fixed).** `run_screener` passes both on, capped at 20 rows; `open_screener` offers neither. `get_screener_options` takes `board` (#686).
 5. **Mitra's coverage note board (fixed in #683).** `screenForModel` now asks for the stats of the screen's own board (main board when none is given).
-6. **Facets race.** Choosing a sector fetches industries without a request guard (`ScreenerPageClient.tsx:139-142`). A slow earlier response can overwrite a newer one. The page's own `requestId` pattern (`:63-64`) is not used there.
-7. **Export truncation.** Exports stop at 5,000 rows (`export/route.ts:9`, `:24`). The openapi description documents this, but the CSV itself has no marker that rows were cut.
+6. **Facets race (fixed in #686).** The dropdown lists follow the chosen board and sector (`useScreenerFacets`), and a newer choice aborts the request before it; a newer screen aborts the older results request.
+7. **Export truncation.** Exports stop at 5,000 rows (`export/route.ts:9`, `:24`). A cut file carries the response header `X-Truncated: true` (#686); the CSV text itself has no marker.
 8. **Export fan-out.** One export request makes up to 10 backend calls (`export/route.ts:24-28`). An anonymous caller at 30 per minute can cause up to 300 backend calls per minute per IP. The Next fetch cache (300 s) absorbs repeats. Not measured.
 9. **Ingest (fixed in #685).** Rows are validated and upserted in a few multi-row statements; see section 5.
 10. **Dead helper (fixed in #685).** `runScreener` was removed.
@@ -343,7 +343,7 @@ Tests exist but were not run for this page, per the brief. Files found:
 - fundamentals-api: `test_screener.py`, `test_screener_ingest_rows.py`, `test_screener_contract.py`, `test_refresh_screener_script.py`, and `test_screener_db.py` (real SQL; skipped unless `SCREENER_TEST_DATABASE_URL` points at a throwaway, migrated Postgres, so CI does not run it).
 - End-to-end: `e2e/screener.spec.ts` against the stub data service `e2e/fundamentals-stub.mjs`.
 
-Gaps visible from the code: no test covers the Yahoo-failure path that returns success with zero quotes (problem 2), and no test covers Mitra's ignored `limit` and `offset` (problem 4).
+Gaps visible from the code: no test covers the Yahoo-failure path that returns success with zero quotes (problem 2).
 
 ## 14. Related ADRs and archive
 
@@ -404,3 +404,5 @@ compiles the statement, it does not execute it).
 **Update, 2026-12-30 (#912):** the Stock SIP tab no longer tells hosted users to run the refresh script when nothing matches. Unit and server-render tests only; not checked in a browser.
 
 **Update, 2026-12-31 (#684, partial):** main-board quotes pass the same 7-day freshness check as SME ones, the quote cron fails below 80% main-board coverage and expires the `screener` cache, and the page shows coverage, the oldest fundamentals date, a stale-prices warning and per-row dates. The new stats fields need a data-service deploy; the app works without them. Not checked against production: how much of the main board Yahoo quotes on a normal day. Still open: a scheduled company-list refresh with pruning (it deletes rows, so it needs the maintainer's decision) and retry backoff for failing symbols (needs a migration).
+
+**Update, 2026-12-31 (#686, partial):** the SIP tab's code and rows load only when shown; one query returns a page and its total; a cut export says so in `X-Truncated`; superseded requests are aborted; the dropdowns follow the board; the default sort is shown; a page past the end falls back to the last one; `get_screener_options` takes `board`. Not checked in a browser. Still open, for the maintainer: a stricter export rate tier and a single backend call per export (both change what one request can ask of the data service), and authentication on the data service's read routes (confirm the Upstash limit is set in production).
