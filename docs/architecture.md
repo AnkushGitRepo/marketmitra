@@ -419,7 +419,7 @@ Rationale + scoping decisions: [ADR 0029](./decisions/0029-system-status-and-eve
   fundamentals-api / MCP only — the rate limiter and Clerk read `not_configured` in self-host
   without affecting it.
 - **Event log** (`src/lib/system/eventLog.ts`, `systemEvents` Mongo collection, 30-day TTL) —
-  one `info`/`warn`/`error` row per run, written by the 3 cron routes
+  one `info`/`warn`/`error` row per run, written by scheduled jobs, operator actions and request errors
   (`status-check`, `evaluate-alerts`, `index-corpus`); not a blanket audit log.
 - **Automated cadence & ledger** — `.github/workflows/status-check.yml` hits `POST /api/cron/status-check` every 30 minutes (48 real probes/day) so the history in `systemUptimeDays` comes from the probe alone, never from browser visits; raw errors and `meta` stay server-side / admin-only (`PublicCronRun` projects `{ id, ts, level, source, durationMs? }`, `#312`).
 - **`GET /api/status`** (public) — live snapshot + 30-day history (`{ checkedAt, overall, components[],

@@ -360,7 +360,7 @@ Checked against `public/openapi.json`. The table lists every route in scope. Sta
 | --- | --- | --- | --- | --- | --- |
 | GET `/api/status` | none | none | Public status snapshot (`SystemStatus`) | 200 in both | match |
 | GET, POST `/api/cron/status-check` | Bearer `CRON_SECRET` (`cronAuth.ts`) | `cronBearer` | Probe, snapshot, event | 200, 401, 503 in both. 503 means `CRON_SECRET` is unset, or the probe found the system down. | match |
-| GET `/api/system/logs` | session, `allowPat: false` | `cookieAuth` | Event log feed | 200, 401, 403, 503 in both | match. The spec description still names only three cron routes as writers; other sources write too. |
+| GET `/api/system/logs` | session, `allowPat: false` | `cookieAuth` | Event log feed | 200, 401, 403, 503 in both | match |
 | GET `/api/system/users` | session, operator | `cookieAuth` | User figures and CSV | 200, 401, 403, 404, 503 in both | match |
 | GET, PATCH `/api/system/costs` | session, operator | `cookieAuth` | Read or patch controls | GET: 200, 401, 403, 503 in both. PATCH: 200, 401, 403, 422, 503 in both. | match |
 | POST `/api/system/revalidate` | session, operator, or `CRON_SECRET` | `cookieAuth` and `cronBearer` | Expire a symbol or tag | 200, 400, 401, 403, 503 in spec. Code shows 400, 401, 403 (`revalidate/route.ts`). 503 not traced. | match on the codes traced; the spec's 503 is unverified |
