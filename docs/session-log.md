@@ -125,3 +125,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** on the maintainer's "deploy": data service `00028-6h4`, then the app (`1e66af0`, v0.7.0).
 **Verified:** deploy and smoke checks.
 **Found:** the data service's backup quote returns nothing because NSE answers 403, also on the two earlier revisions; filed `#1058` (needs a decision). So `#1052` could not be checked live.
+
+## 2026-12-31 — Price time and fund outage
+
+**What changed:** `#1053` (`#1060`): a price with no market time no longer claims the fetch time. `#1054` (`#1061`): conviction funds and the comparison report no longer read an outage as missing. Filed `#1059`.
+**Verified:** tests first; CI.
+**Not verified:** not reviewed separately, not tried in a browser, not deployed.
