@@ -186,3 +186,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 **What changed:** nothing in code. Read-only check in the maintainer's browser; filed `#1075` (holdings with no active price alert, needs decision) and `#1074` (an alert on `NSE`, another account).
 **Not verified:** whether the missing alerts were never created or were removed.
+
+## 2026-12-31 — Holdings with no alert for a price fall
+
+**What changed:** `#1075` (`#1077`): Alerts and Portfolio show holdings with no alert for a price fall, with one button to add the defaults. AntiGravity's `#1072` (phone layout) merged just before. Filed `#1076`.
+**Verified:** tests first; CI on the rebased branch; the first version reviewed and tried locally at desktop and 390px.
+**Not verified:** the review fixes were not viewed; the new card was not viewed together with the new phone layout; not deployed.
