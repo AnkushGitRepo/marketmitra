@@ -18,7 +18,8 @@ from datetime import datetime
 
 from scrapling.parser import Selector
 
-from .scraper import _IST, _MONTHS, _num
+from .gmp import MONTHS
+from .scraper import _IST, _num
 
 logger = logging.getLogger("fundamentals.tier3_ipo")
 
@@ -47,10 +48,10 @@ def subscription_url(gmp_link: str | None) -> str | None:
 
 def _as_of(text: str) -> datetime | None:
     m = _AS_OF_RE.search(text)
-    if not m or m.group(2) not in _MONTHS:
+    if not m or m.group(2) not in MONTHS:
         return None
     try:
-        return datetime(int(m.group(3)), _MONTHS[m.group(2)], int(m.group(1)), int(m.group(4)), int(m.group(5)), tzinfo=_IST)
+        return datetime(int(m.group(3)), MONTHS[m.group(2)], int(m.group(1)), int(m.group(4)), int(m.group(5)), tzinfo=_IST)
     except ValueError:
         return None
 

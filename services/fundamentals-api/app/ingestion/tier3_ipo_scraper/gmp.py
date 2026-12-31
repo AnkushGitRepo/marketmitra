@@ -19,9 +19,10 @@ from app.ingestion.client_name import USER_AGENT
 logger = logging.getLogger("fundamentals.tier3_ipo_gmp")
 
 GMP_URL = "https://www.ipomarket.in/gmp"
-_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
+# One set of request headers and month names for every page this directory reads.
+REQUEST_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 _IST = ZoneInfo("Asia/Kolkata")
-_MONTHS = {
+MONTHS = {
     "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
     "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
 }
@@ -48,9 +49,9 @@ def _upper_price(band: str) -> float | None:
 def _updated_at(text: str, ref: date) -> datetime | None:
     """'17 Dec, 15:32' in IST; the year is the one that puts the date closest to `ref`."""
     m = _UPDATED_RE.search(text)
-    if not m or m.group(2) not in _MONTHS:
+    if not m or m.group(2) not in MONTHS:
         return None
-    day, month, hour, minute = int(m.group(1)), _MONTHS[m.group(2)], int(m.group(3)), int(m.group(4))
+    day, month, hour, minute = int(m.group(1)), MONTHS[m.group(2)], int(m.group(3)), int(m.group(4))
     try:
         candidates = [datetime(year, month, day, hour, minute, tzinfo=_IST) for year in (ref.year - 1, ref.year, ref.year + 1)]
     except ValueError:
@@ -125,7 +126,7 @@ def merge_gmp(rows: list[dict], entries: list[dict]) -> list[dict]:
 async def fetch_gmp_entries() -> list[dict]:
     """The GMP page's rows, or [] on any failure; never raises."""
     try:
-        async with httpx.AsyncClient(headers=_HEADERS, timeout=20.0) as client:
+        async with httpx.AsyncClient(headers=REQUEST_HEADERS, timeout=20.0) as client:
             response = await client.get(GMP_URL, follow_redirects=True)
         response.raise_for_status()
         entries = parse_gmp_page(response.text, ref=datetime.now(tz=_IST).date())

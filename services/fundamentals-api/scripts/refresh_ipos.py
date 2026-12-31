@@ -29,7 +29,7 @@ import httpx
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.ingestion.client_name import USER_AGENT
-from app.ingestion.tier3_ipo_scraper.gmp import fetch_gmp_entries, merge_gmp
+from app.ingestion.tier3_ipo_scraper.gmp import REQUEST_HEADERS, fetch_gmp_entries, merge_gmp
 from app.ingestion.tier3_ipo_scraper.scraper import REPORT_URL, _parse_ipo_rows
 from app.ingestion.tier3_ipo_scraper.subscription import parse_subscription, subscription_url
 
@@ -38,7 +38,6 @@ from app.ingestion.tier3_ipo_scraper.subscription import parse_subscription, sub
 _SUBSCRIPTION_STATUSES = frozenset({"open", "closed"})
 _MAX_SUBSCRIPTION_PAGES = 15
 _PAGE_PAUSE_SECONDS = 2.0
-_PAGE_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 
 
 def render_html(url: str) -> str:
@@ -66,7 +65,7 @@ def add_category_subscription(rows: list[dict]) -> list[dict]:
     ][:_MAX_SUBSCRIPTION_PAGES]
 
     merged = list(rows)
-    with httpx.Client(headers=_PAGE_HEADERS, timeout=30, follow_redirects=True) as client:
+    with httpx.Client(headers=REQUEST_HEADERS, timeout=30, follow_redirects=True) as client:
         for n, (i, url) in enumerate(targets):
             if n:
                 time.sleep(_PAGE_PAUSE_SECONDS)

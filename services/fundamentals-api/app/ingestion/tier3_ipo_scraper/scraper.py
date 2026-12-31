@@ -24,8 +24,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from scrapling.parser import Selector
 
-from app.ingestion.client_name import USER_AGENT
-from app.ingestion.tier3_ipo_scraper.gmp import fetch_gmp_entries, merge_gmp
+from app.ingestion.tier3_ipo_scraper.gmp import MONTHS, REQUEST_HEADERS, fetch_gmp_entries, merge_gmp
 
 logger = logging.getLogger("fundamentals.tier3_ipo")
 
@@ -38,12 +37,6 @@ def ist_today() -> date:
 
 
 REPORT_URL = "https://www.investorgain.com/report/ipo-gmp-live/331/"
-_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
-
-_MONTHS = {
-    "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
-    "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
-}
 _DATE_RE = re.compile(r"(\d{1,2})[-\s]([A-Z][a-z]{2})")
 
 
@@ -61,9 +54,9 @@ def _parse_dmon(text: str | None, ref: date) -> date | None:
     if not text:
         return None
     m = _DATE_RE.search(text)
-    if not m or m.group(2) not in _MONTHS:
+    if not m or m.group(2) not in MONTHS:
         return None
-    day, month = int(m.group(1)), _MONTHS[m.group(2)]
+    day, month = int(m.group(1)), MONTHS[m.group(2)]
     for year in (ref.year, ref.year - 1, ref.year + 1):
         try:
             candidate = date(year, month, day)
@@ -182,7 +175,7 @@ async def fetch_ipo_list() -> list[dict]:
     """Direct fetch of the calendar with GMP merged in. Returns [] on any
     failure; never raises."""
     try:
-        async with httpx.AsyncClient(headers=_HEADERS, timeout=20.0) as client:
+        async with httpx.AsyncClient(headers=REQUEST_HEADERS, timeout=20.0) as client:
             response = await client.get(REPORT_URL, follow_redirects=True)
         if response.status_code != 200:
             logger.warning("investorgain fetch: HTTP %s", response.status_code)
