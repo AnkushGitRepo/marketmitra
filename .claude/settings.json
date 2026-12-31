@@ -19,7 +19,11 @@
       "Bash(npm run deploy:prod:*)",
       "Bash(vercel deploy:*)",
       "Bash(vercel env:*)",
-      "Bash(git reset --hard:*)"
+      "Bash(git reset --hard:*)",
+      "Bash(./deploy-cloud-run.sh:*)",
+      "Bash(alembic:*)",
+      "Bash(.venv/bin/alembic:*)",
+      "Bash(gcloud secrets:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",
@@ -27,7 +31,10 @@
       "Read(./.env)",
       "Read(./.env.local)",
       "Read(./.env.production)",
-      "Read(./services/fundamentals-api/.env)"
+      "Read(./services/fundamentals-api/.env)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Read(./**/.env.production)"
     ]
   }
 }
