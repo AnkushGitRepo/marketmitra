@@ -66,3 +66,24 @@
 .related a:hover {
   text-decoration: underline;
 }
+
+@media (max-width: 760px) {
+  .head {
+    padding: 0 0 12px;
+    gap: 10px;
+  }
+
+  .chips {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .chip {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .empty {
+    padding: 16px 0 4px;
+  }
+}
