@@ -8458,7 +8458,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success, data: { auto, usage: { used, cap }, analysts: [{ symbol, source, status, statusNote, hasDossier, summary, createdAt, lastCheckedAt, latest, eventCount, quote: { price, changePct } | null, recent: journal entries of the last 24 hours (the morning brief's window), weightPct: share of the portfolio or null }], hasAiKey: false when no AI key is saved (and, on a self-host, none in the server settings) } }",
+            "description": "{ success, data: { auto, usage: { used, cap }, analysts: [{ symbol, source, status, statusNote, hasDossier, summary, createdAt, lastCheckedAt, latest, eventCount, quote: { price, changePct } | null, recent: journal entries of the last 24 hours (the morning brief's window), weightPct: share of the portfolio or null }], hasAiKey: false when there is no working AI key (no usable saved key and, on a self-host, none in the server settings), null when that could not be checked } }",
             "content": {
               "application/json": {
                 "schema": {
@@ -8474,7 +8474,10 @@
                           "type": "boolean"
                         },
                         "hasAiKey": {
-                          "type": "boolean"
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
                         },
                         "analysts": {
                           "type": "array",

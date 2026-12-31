@@ -1,6 +1,6 @@
 // Builds the Analyst Desk roster for the /agents page and GET /api/analysts (#133), so the two cannot drift apart.
 
-import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
+import { lookupAiKey } from '@/lib/ai/keyLookup';
 import { getQuotes } from '@/lib/dashboard/quotes';
 import { getPreferences } from '@/lib/preferences/store';
 import { dailyAiCap } from './capConfig';
@@ -44,7 +44,7 @@ export async function loadDeskData(userId: string): Promise<DeskData> {
     getPreferences(userId),
     quotesBySymbol(symbols),
     recentEntries(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)),
-    resolveHasAiKey(getUserAiConfig(userId)),
+    lookupAiKey(userId),
   ]);
   const activity = await recentActivity(userId, new Date(now.getTime() - DISPATCH_WINDOW_MS)).catch(() => []);
   const weights = await weightsOf(userId, quotes);

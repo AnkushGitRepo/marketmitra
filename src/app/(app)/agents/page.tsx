@@ -34,7 +34,7 @@ export default async function AgentsPage() {
     <div className={styles.pageRoot}>
       <p className={styles.eyebrow}>Agents</p>
       <h1 className={styles.h1}>Analyst desk</h1>
-      {desk ? <AnalystDesk initial={desk} refreshWhileDue={!isHosted()} /> : <RosterUnavailable />}
+      {desk ? <AnalystDesk initial={desk} hosted={isHosted()} /> : <RosterUnavailable />}
     </div>
   );
 }

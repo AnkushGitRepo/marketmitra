@@ -10,8 +10,8 @@ interface DeskHeaderProps {
   readonly dateLabel: string;
   readonly usage: { used: number; cap: number };
   readonly auto: boolean;
-  readonly hasAiKey: boolean;
-  /** False when there is no key and no analyst has a dossier, so no brief can come. */
+  readonly hasAiKey: boolean | null;
+  /** False when there is no key and no analyst has a dossier: no brief, chat or test email is offered. */
   readonly canBrief: boolean;
   readonly waitingTomorrow: number;
   readonly retrying: boolean;
@@ -30,24 +30,28 @@ export function DeskHeader({ summary, dateLabel, usage, auto, hasAiKey, canBrief
     { tone: 'attention', text: `${summary.attention.length} attention` },
     { tone: 'catalyst', text: `${summary.catalysts} ${summary.catalysts === 1 ? 'catalyst' : 'catalysts'}` },
     { tone: 'quiet', text: `${summary.quiet} quiet` },
-    ...(summary.waiting > 0 ? [{ tone: 'other', text: `${summary.waiting} ${hasAiKey ? 'building' : 'not watched'}` }] : []),
+    ...(summary.waiting > 0 ? [{ tone: 'other', text: `${summary.waiting} ${hasAiKey === false ? 'not watched' : 'building'}` }] : []),
     ...(summary.paused > 0 ? [{ tone: 'other', text: `${summary.paused} paused` }] : []),
     ...(summary.problems > 0 ? [{ tone: 'problem', text: `${summary.problems} ${summary.problems === 1 ? 'needs' : 'need'} a fix` }] : []),
   ];
   return (
-    <section className={styles.header} aria-label="Morning brief">
+    <section className={styles.header} aria-label={canBrief ? 'Morning brief' : 'Desk status'}>
       <div className={styles.top}>
         <div>
           <p className={styles.role}>Mitra Portfolio CIO</p>
-          <h2 className={styles.title}>Morning brief · {dateLabel}</h2>
+          {canBrief && <h2 className={styles.title}>Morning brief · {dateLabel}</h2>}
         </div>
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={onChat}>
-            Discuss with the CIO
-          </button>
-          <button type="button" className={styles.secondary} onClick={onOpenMemo}>
-            Open full memo
-          </button>
+          {canBrief && (
+            <>
+              <button type="button" className={styles.primary} onClick={onChat}>
+                Discuss with the CIO
+              </button>
+              <button type="button" className={styles.secondary} onClick={onOpenMemo}>
+                Open full memo
+              </button>
+            </>
+          )}
           <details className={styles.settings}>
             <summary className={styles.gear} aria-label="Desk settings">
               <span aria-hidden="true">⚙</span>
@@ -58,15 +62,19 @@ export function DeskHeader({ summary, dateLabel, usage, auto, hasAiKey, canBrief
                 <button type="button" role="switch" aria-checked={auto} aria-label="Automatic analysts" className={styles.switch} onClick={onToggleAuto} />
               </label>
               <p className={styles.small}>Analysts run on their own with your AI key, at most {usage.cap} calls a day, and only when something material happens. Used today: {usage.used} of {usage.cap}.</p>
-              <button type="button" className={styles.secondary} disabled={test.sending} onClick={() => void test.send()}>
-                {test.sending ? 'Sending…' : 'Send test email'}
-              </button>
-              {test.message && (
-                <p className={styles.small} role="status">
-                  {test.message}
-                </p>
+              {canBrief && (
+                <>
+                  <button type="button" className={styles.secondary} disabled={test.sending} onClick={() => void test.send()}>
+                    {test.sending ? 'Sending…' : 'Send test email'}
+                  </button>
+                  {test.message && (
+                    <p className={styles.small} role="status">
+                      {test.message}
+                    </p>
+                  )}
+                  <p className={styles.small}>The next brief is sent at 08:30 AM IST.</p>
+                </>
               )}
-              {canBrief && <p className={styles.small}>The next brief is sent at 08:30 AM IST.</p>}
             </div>
           </details>
         </div>
@@ -92,7 +100,7 @@ export function DeskHeader({ summary, dateLabel, usage, auto, hasAiKey, canBrief
           </button>
         </p>
       )}
-      <div className={styles.memo}>{children}</div>
+      {canBrief && <div className={styles.memo}>{children}</div>}
     </section>
   );
 }

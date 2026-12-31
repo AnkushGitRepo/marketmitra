@@ -75,7 +75,7 @@ describe('queueState', () => {
   it('labels each state in plain words', () => {
     expect(queueLabel({ kind: 'queued', ahead: 0 })).toBe('Queued, next up');
     expect(queueLabel({ kind: 'queued', ahead: 3 })).toBe('Queued, 3 ahead');
-    expect(queueLabel({ kind: 'needs_key' })).toBe('Not watched: no AI key');
+    expect(queueLabel({ kind: 'needs_key' })).toBe('Not watched: no working AI key');
     expect(queueLabel({ kind: 'cap_reached' })).toMatch(/cap/i);
     expect(queueLabel({ kind: 'tomorrow' })).toBe('Scheduled for tomorrow (daily AI budget)');
     expect(queueLabel(null)).toBeNull();

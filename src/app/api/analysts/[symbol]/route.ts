@@ -6,7 +6,7 @@ import { breachEvidence } from '@/lib/analysts/evidence';
 import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { initiate } from '@/lib/analysts/engine';
 import { keyAwareNote } from '@/lib/analysts/keyNote';
-import { getUserAiConfig, resolveHasAiKey } from '@/lib/ai/userAiConfig';
+import { lookupAiKey } from '@/lib/ai/keyLookup';
 import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { applyMemoryAction } from '@/lib/analysts/memory';
 import { deleteAnalyst, getAnalyst, getMemory, listJournal, setStatus, updateCriterion, updateMemory } from '@/lib/analysts/store';
@@ -52,7 +52,7 @@ export async function GET(_request: Request, { params }: Ctx) {
   const evidence = bundle ? Object.fromEntries(breached.map((c) => [c.metric, breachEvidence(c, bundle.signals, bundle.raw.news)])) : {};
   // Only a waiting analyst's note depends on the key (#1044).
   const waiting = analyst.status === 'initializing' && analyst.dossier === null;
-  const hasAiKey = waiting ? await resolveHasAiKey(getUserAiConfig(userId)) : true;
+  const hasAiKey = waiting ? await lookupAiKey(userId) : null;
   return NextResponse.json({
     success: true,
     data: {

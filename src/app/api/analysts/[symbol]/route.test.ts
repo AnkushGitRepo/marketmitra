@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, hasKey: true, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, memoryFails: false, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
+const state = { initiated: 'initiated' as string, builds: 0, note: null as string | null, userId: 'u1' as string | null, hasKey: true as boolean | null, criteria: [{ id: 'roce' }] as Array<{ id: string }> | null, calls: [] as unknown[], held: false, released: 0, memoryFails: false, analyst: { symbol: 'ACC', dossier: {} } as { symbol: string; dossier: object | null; status?: string } | null };
 
-vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: async () => null, resolveHasAiKey: async () => state.hasKey }));
+vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: async () => {
+  if (state.hasKey === null) throw new Error('db');
+  return state.hasKey ? {} : null;
+} }));
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: async () => (state.held ? null : async () => void state.released++) }));
 vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({}) }));
@@ -49,6 +52,12 @@ describe('GET /api/analysts/[symbol] - no AI key', () => {
     expect(await noteOf()).toMatch(/nothing is watching this stock/);
     state.hasKey = true;
     expect(await noteOf()).toBeNull();
+  });
+  it('keeps the stored missing-key note when the key lookup fails', async () => {
+    state.analyst = { symbol: 'ACC', dossier: null, status: 'initializing' };
+    state.note = 'Waiting for an AI key. Add one in Settings.';
+    state.hasKey = null;
+    expect(await noteOf()).toBe('Waiting for an AI key. Add one in Settings.');
   });
 });
 
