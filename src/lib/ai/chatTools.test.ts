@@ -34,6 +34,9 @@ const listAlerts = vi.fn<(...args: unknown[]) => Promise<unknown[]>>();
 const updateAlert = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/alerts/store', () => ({ createAlert, getAlertById, listAlerts, updateAlert }));
 
+const isAlertableSymbol = vi.fn<(symbol: string) => Promise<boolean>>(async () => true);
+vi.mock('@/lib/alerts/symbolCheck', () => ({ isAlertableSymbol, unknownSymbolMessage: (s: string) => `No NSE stock or tracked index has the symbol ${s}.` }));
+
 const logMitraAction = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({}));
 vi.mock('@/lib/mitra/activityLog', () => ({ logMitraAction }));
 
@@ -320,6 +323,20 @@ describe('buildChatTools', () => {
         reason: 'Testing invalid params.',
       });
       expect(out).toMatchObject({ error: expect.stringContaining('Invalid params') });
+      expect(createAlert).not.toHaveBeenCalled();
+    });
+
+    it('create_alert refuses a symbol that does not exist, without creating anything (#1010)', async () => {
+      isAlertableSymbol.mockResolvedValueOnce(false);
+      const set = buildChatTools('u1');
+      const out = await (set.create_alert as unknown as ExecTool).execute({
+        type: 'trailing_stop',
+        symbol: 'nse',
+        params: { trailPct: 10 },
+        reason: 'Testing an unknown symbol.',
+      });
+      expect(out).toEqual({ error: 'No NSE stock or tracked index has the symbol NSE.' });
+      expect(isAlertableSymbol).toHaveBeenCalledWith('NSE');
       expect(createAlert).not.toHaveBeenCalled();
     });
 
