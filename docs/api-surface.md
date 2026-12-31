@@ -329,7 +329,7 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Errors:** `401` unauthenticated, `422` on invalid input.
 
 ### `GET|POST /api/cron/evaluate-alerts`
-- **Purpose:** Run one alert-evaluation cycle (ADR 0014 §3): load active alerts, batch-fetch live quotes from `services/fundamentals-api` `GET /quote`, run the per-type evaluators, transition each alert, and deliver notifications for newly-triggered ones. Vercel Cron calls this (GET) on `*/10 3-10 * * 1-5` (UTC — covers NSE hours); self-hosters point their own scheduler at the same URL.
+- **Purpose:** Run one alert-evaluation cycle (ADR 0014 §3): load active alerts, batch-fetch live quotes from `services/fundamentals-api` `GET /quote`, run the per-type evaluators, transition each alert, and deliver notifications for newly-triggered ones. Vercel Cron calls this (GET) on `*/10 3-10 * * 1-5` (UTC — covers NSE hours); a self-hosted app runs the same cycle itself in market hours (#1046), so it needs no scheduler of its own.
 - **Auth:** **not** a session — a `CRON_SECRET` bearer token. When `CRON_SECRET` is set, requires `Authorization: Bearer <CRON_SECRET>` (Vercel Cron adds this automatically). When unset: allowed in dev, refused (`503`) in production.
 - **Request:** optional `?force=1` bypasses the NSE-trading-hours gate (for manual testing); still requires the token.
 - **Response:** `data`: `{ ran: boolean, reason?, at, activeAlerts, symbolsQuoted, notified, skippedNoData, errors }`. `ran: false` when outside the trading session and not forced.

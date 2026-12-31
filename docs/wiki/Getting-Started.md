@@ -78,7 +78,7 @@ Everything below **degrades gracefully** — if it isn't configured the feature 
 | --- | --- |
 | AI insights and Mitra chat | Add your provider key in **Settings** (stored encrypted; needs `SETTINGS_ENC_KEY`) |
 | Retrieval-grounded answers | `IPO_INGEST_TOKEN` (same value in both services) |
-| Alert evaluation | A scheduler hitting `/api/cron/evaluate-alerts` with `CRON_SECRET` |
+| Alert evaluation | Nothing on a self-host: the running app checks alerts in market hours. A serverless deployment needs a scheduler hitting `/api/cron/evaluate-alerts` with `CRON_SECRET` |
 | Email alerts | `RESEND_API_KEY`, `ALERT_EMAIL_TO` |
 | A populated screener | [Fill the screener](#6-fill-the-screener) below |
 | A populated mutual fund screener | [Fill the funds screener](#7-fill-the-funds-screener) below |

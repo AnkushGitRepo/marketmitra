@@ -182,8 +182,8 @@ keeping it renewed) is your responsibility — it is not handled by this project
 
 ### Alerts, retrieval/RAG, rate limiting, and the MCP server
 
-These features need a bit more setup than the basics above (a cron scheduler, an embedding
-service, an Upstash store). Full setup steps live in
+These features need a bit more setup than the basics above (an embedding service, an Upstash
+store; a self-hosted app checks alerts by itself in market hours while it is running). Full setup steps live in
 [`/docs/api-surface.md`](docs/api-surface.md) and the relevant ADRs
 ([0014](docs/decisions/0014-alerts-engine-scope.md) for alerts,
 [0019](docs/decisions/0019-phase-9-api-surface-mcp-rate-limiting.md) for the MCP server and

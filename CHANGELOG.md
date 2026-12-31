@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A self-hosted app now checks your price alerts by itself, every 10 minutes in market hours while it is running; before, they fired only if you scheduled the check yourself. `LOCAL_AI_SCHEDULE=off` turns it off. (#1046)
 - Without a working AI key, the setup steps and the Analyst Desk no longer suggest your holdings are being watched: they say which are not, what still works, and link to Settings. (#1044)
 - Deploying an analyst or asking for an IPO brief while the data service is down now says the service did not answer, instead of "not found". (#1035)
 - A refused alert setting now says which field is wrong in one line, and unsubscribe links already sent keep working when the operator sets a separate unsubscribe key. (#661)
