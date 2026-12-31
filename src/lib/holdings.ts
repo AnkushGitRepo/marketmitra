@@ -61,6 +61,12 @@ export async function listHoldings(userId: string): Promise<Holding[]> {
   return docs.map(toHolding);
 }
 
+/** Each ticker held by the users `filter` matches, once, with nothing about who holds it. */
+export async function listHeldSymbols(filter: { userId?: string | { $nin: string[] } }): Promise<string[]> {
+  const col = await collection();
+  return col.distinct('symbol', filter);
+}
+
 /** One holding of this user's, or null when it does not exist or is someone else's. */
 export async function getHolding(userId: string, id: string): Promise<Holding | null> {
   if (!ObjectId.isValid(id)) return null;
