@@ -10,6 +10,10 @@ const SAMPLES: Record<string, string> = { '[ticker]': 'ALPHA', '[name]': 'NIFTY%
 
 /** What the error boundaries show (src/components/common/ErrorFallback.tsx). */
 const ERROR_SCREEN = 'Something went wrong while loading this page.';
+/** The heading of src/app/not-found.tsx. */
+const NOT_FOUND_HEADING = /This page doesn.t exist/;
+/** The skeleton of src/app/(app)/loading.tsx and its neighbours, which streams with a 200 before the page does. */
+const LOADING_SKELETON = 'main [aria-busy="true"], main [aria-label^="Loading"]';
 
 function pagesUnder(folder: string, path: string): string[] {
   const entries = readdirSync(folder, { withFileTypes: true });
@@ -48,6 +52,13 @@ for (const path of paths) {
     // Errors after hydration need the page to settle; a page that keeps polling is checked after the wait anyway.
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined);
 
+    // The page itself is on screen: not the skeleton, not an empty shell, not the not-found screen.
+    // The not-found screen brings a second `main`, so it is ruled out before the app's own is looked at.
+    const main = page.getByRole('main').first();
+    await expect(main).toBeVisible();
+    await expect(page.locator(LOADING_SKELETON)).toHaveCount(0);
+    await expect(main).toContainText(/[a-z]{3}/i);
+    await expect(page.getByRole('heading', { name: NOT_FOUND_HEADING })).toHaveCount(0);
     await expect(page.getByText(ERROR_SCREEN)).toHaveCount(0);
     expect(faults).toEqual([]);
   });
