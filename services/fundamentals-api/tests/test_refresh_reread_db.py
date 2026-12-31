@@ -90,7 +90,7 @@ async def test_price_history_returns_the_refetched_newest_bar(sessions, company,
     monkeypatch.setattr(svc.tier2_yfinance, "get_price_history", _returns([bar]))
 
     async with sessions() as s:
-        points = await svc.get_price_history(s, company, period="1mo")
+        points, _state = await svc.get_price_history(s, company, period="1mo")
 
     assert [float(p.close) for p in points] == [6.0]
     assert points[0].fetched_at > _long_ago() + timedelta(days=1)
