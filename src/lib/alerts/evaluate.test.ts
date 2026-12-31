@@ -297,6 +297,28 @@ describe('evaluateAlerts', () => {
     expect(patch.sentKeys).toEqual(['a-ipo:opens']);
   });
 
+  it('ipo: a late allotment notice needs the params to be older than the day (#696)', async () => {
+    const edited = (paramsChangedAt?: Date) =>
+      alert({
+        type: 'ipo',
+        symbol: null,
+        params: { ipoSlug: 'a-ipo', trigger: 'allotment_listing' },
+        createdAt: new Date('2026-09-01T06:00:00Z'),
+        paramsChangedAt,
+      });
+    getIpos.mockResolvedValue([
+      { slug: 'a-ipo', name: 'A', category: 'mainboard', status: 'closed', gmp: null, gmp_pct: null,
+        open_date: '2026-09-02', close_date: '2026-09-04', allotment_date: '2026-09-06', listing_date: null },
+    ]);
+    const today = new Date('2026-09-07T06:00:00Z');
+
+    listActiveAlerts.mockResolvedValue([edited(today)]);
+    expect((await evaluateAlerts(today)).notified).toBe(0);
+
+    listActiveAlerts.mockResolvedValue([edited()]);
+    expect((await evaluateAlerts(today)).notified).toBe(1);
+  });
+
   it('ipo_watch: an unreachable IPO service leaves the sent keys alone, so nothing is sent twice after it recovers', async () => {
     listActiveAlerts.mockResolvedValue([
       alert({

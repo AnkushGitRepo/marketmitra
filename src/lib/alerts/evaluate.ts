@@ -276,7 +276,8 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
       }
       if (alert.type === 'ipo') {
         const p = alert.params as IpoAlertParams;
-        const result = evaluateIpoAlert(p, ipoBySlug.get(p.ipoSlug), today, createdDay(alert));
+        const firedDay = alert.triggeredAt ? istToday(alert.triggeredAt) : undefined;
+        const result = evaluateIpoAlert(p, ipoBySlug.get(p.ipoSlug), today, settingsDay(alert), firedDay);
         const { notify, patch } = decideAlertTransition(alert, result, now);
         return withSkip(await commit(alert, patch, notify && result ? [buildIpoAlertPayload(p, ipoBySlug.get(p.ipoSlug), today)] : []), result === null);
       }
@@ -333,8 +334,11 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
 
 type Commit = (alert: Alert, patch: AlertTransitionPatch, payloads?: NotificationPayload[]) => Promise<Outcome>;
 
-/** The IST day the alert was made, for catching up a missed IPO date. */
-const createdDay = (alert: Alert): string | undefined => (alert.createdAt ? istToday(alert.createdAt) : undefined);
+/** The IST day the alert's settings were last chosen, for catching up a missed IPO date. */
+const settingsDay = (alert: Alert): string | undefined => {
+  const at = alert.paramsChangedAt ?? alert.createdAt;
+  return at ? istToday(at) : undefined;
+};
 
 async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string, now: Date, commit: Commit): Promise<Outcome> {
   const { hits, keptKeys } = evaluateIpoWatch(
@@ -342,7 +346,7 @@ async function evaluateWatchAlert(alert: Alert, ipos: Ipo[], today: string, now:
     ipos,
     alert.sentKeys ?? [],
     today,
-    createdDay(alert)
+    settingsDay(alert)
   );
   return commit(alert, { sentKeys: keptKeys, lastEvaluatedAt: now, updatedAt: now }, hits.map(buildIpoWatchPayload));
 }

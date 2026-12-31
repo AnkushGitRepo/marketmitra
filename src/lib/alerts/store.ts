@@ -4,7 +4,7 @@ import { getDb } from '@/lib/mongodb';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import { isHosted } from '@/lib/deployment-mode';
 import { servesUser } from '@/lib/system/sharedData';
-import { statusAfterEdit } from './editRules';
+import { paramsEdit, statusAfterEdit } from './editRules';
 import type { Alert, AlertParams, AlertSource, AlertStatus } from './types';
 
 interface AlertDocument {
@@ -27,6 +27,8 @@ interface AlertDocument {
   source: AlertSource;
   createdAt: Date;
   updatedAt: Date;
+  /** Additive and optional: set when an edit changes `params`. */
+  paramsChangedAt?: Date;
   /** Messages claimed by a cycle and not yet confirmed as sent (delivery.ts). */
   pendingDelivery?: PendingDelivery[];
 }
@@ -62,6 +64,7 @@ function toAlert(doc: AlertDocument): Alert {
     source: doc.source ?? 'user',
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
+    ...(doc.paramsChangedAt ? { paramsChangedAt: doc.paramsChangedAt } : {}),
   };
 }
 
@@ -178,20 +181,27 @@ export async function getIpoWatch(userId: string): Promise<Alert | null> {
   return doc ? toAlert(doc) : null;
 }
 
+/** The `$pull` that lets a moved grey-market level be announced again. */
+const DROP_GMP_KEYS = { sentKeys: /:gmp$/ };
+
 /** Create-or-replace the user's IPO-watch subscription (there is only ever
- * one). Editing the triggers resets `sentKeys` so re-enabled triggers fire
- * for currently-relevant IPOs. */
+ * one). `sentKeys` survive an edit, so events already announced are not sent
+ * again; only the grey-market keys are dropped when its level changes. */
 export async function upsertIpoWatch(
   userId: string,
   params: Omit<AlertParams & { type: 'ipo_watch' }, 'type'>
 ): Promise<Alert> {
   const col = await collection();
   const now = new Date();
+  const existing = await col.findOne({ userId, type: 'ipo_watch' });
+  const edit = existing ? paramsEdit('ipo_watch', existing.params, params) : null;
   const result = await col.findOneAndUpdate(
     { userId, type: 'ipo_watch' },
     {
-      $set: { params, status: 'active', sentKeys: [], updatedAt: now },
+      $set: { params, status: 'active', updatedAt: now, ...(edit?.changed === false ? {} : { paramsChangedAt: now }) },
+      ...(edit?.dropGmpKeys ? { $pull: DROP_GMP_KEYS } : {}),
       $setOnInsert: {
+        ...(existing ? {} : { sentKeys: [] }),
         _id: new ObjectId(),
         userId,
         type: 'ipo_watch',
@@ -281,8 +291,10 @@ export async function updateAlert(
   if (input.note !== undefined) set.note = input.note?.trim() || null;
   if (input.rearm !== undefined) set.rearm = input.rearm;
   if (input.cooldownMinutes !== undefined) set.cooldownMinutes = input.cooldownMinutes;
-  const current = await col.findOne({ _id: new ObjectId(id), userId }, { projection: { status: 1 } });
+  const current = await col.findOne({ _id: new ObjectId(id), userId }, { projection: { status: 1, type: 1, params: 1 } });
   if (!current) return null;
+  const edit = input.params !== undefined ? paramsEdit(current.type, current.params, input.params) : null;
+  if (edit?.changed) set.paramsChangedAt = set.updatedAt;
   const nextStatus = statusAfterEdit({
     current: current.status,
     requested: input.status,
@@ -295,7 +307,7 @@ export async function updateAlert(
   }
   const result = await col.findOneAndUpdate(
     { _id: new ObjectId(id), userId },
-    { $set: set },
+    { $set: set, ...(edit?.dropGmpKeys ? { $pull: DROP_GMP_KEYS } : {}) },
     { returnDocument: 'after' }
   );
   return result ? toAlert(result) : null;

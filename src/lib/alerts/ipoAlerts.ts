@@ -12,12 +12,13 @@ function opensDue(ipo: Ipo, today: string): boolean {
   return ipo.open_date === today || (ipo.open_date < today && ipo.close_date !== null && today < ipo.close_date);
 }
 
-/** Today, or yesterday when that day was missed. A late hit needs the alert to have existed before the event, so a
- * new alert is never told about the past. */
-function dayDue(date: string | null, today: string, createdDay: string | undefined): boolean {
+/** Today, or yesterday when that day was missed. The catch-up (allotment and listing only) needs the alert's
+ * settings to be older than the event, and the alert not to have fired on or since that day. */
+function dayDue(date: string | null, today: string, setDay: string | undefined, firedDay?: string): boolean {
   if (date === null) return false;
   if (date === today) return true;
-  return daysBetween(date, today) === 1 && createdDay !== undefined && createdDay < date;
+  if (firedDay !== undefined && firedDay >= date) return false;
+  return daysBetween(date, today) === 1 && setDay !== undefined && setDay < date;
 }
 
 function crossesGmp(ipo: Ipo, pct: number | undefined, abs: number | undefined): boolean {
@@ -38,7 +39,8 @@ export function evaluateIpoAlert(
   params: IpoAlertParams,
   ipo: Ipo | undefined,
   today: string,
-  createdDay?: string
+  setDay?: string,
+  firedDay?: string
 ): EvalResult | null {
   if (!ipo) return null;
 
@@ -48,7 +50,8 @@ export function evaluateIpoAlert(
     case 'last_day':
       return ipo.close_date ? { triggered: ipo.close_date === today, observedValue: 0 } : null;
     case 'allotment_listing': {
-      const hit = dayDue(ipo.allotment_date, today, createdDay) || dayDue(ipo.listing_date, today, createdDay);
+      // Without `firedDay` a repeating alert would stay true the day after and never re-arm for the listing.
+      const hit = dayDue(ipo.allotment_date, today, setDay, firedDay) || dayDue(ipo.listing_date, today, setDay, firedDay);
       return ipo.allotment_date || ipo.listing_date ? { triggered: hit, observedValue: 0 } : null;
     }
     case 'gmp_threshold': {
@@ -83,7 +86,7 @@ export function evaluateIpoWatch(
   ipos: Ipo[],
   sentKeys: string[],
   today: string,
-  createdDay?: string
+  setDay?: string
 ): { hits: IpoWatchHit[]; keptKeys: string[] } {
   const sent = new Set(sentKeys);
   const liveSlugs = new Set(ipos.map((i) => i.slug));
@@ -107,8 +110,8 @@ export function evaluateIpoWatch(
       consider(`${ipo.slug}:last_day`, ipo, 'last_day');
     }
     if (params.triggers.allotmentListing) {
-      if (dayDue(ipo.allotment_date, today, createdDay)) consider(`${ipo.slug}:allotment`, ipo, 'allotment', ipo.allotment_date !== today);
-      if (dayDue(ipo.listing_date, today, createdDay)) consider(`${ipo.slug}:listing`, ipo, 'listing', ipo.listing_date !== today);
+      if (dayDue(ipo.allotment_date, today, setDay)) consider(`${ipo.slug}:allotment`, ipo, 'allotment', ipo.allotment_date !== today);
+      if (dayDue(ipo.listing_date, today, setDay)) consider(`${ipo.slug}:listing`, ipo, 'listing', ipo.listing_date !== today);
     }
     // A premium on an issue that is still bidding. Closed and listed rows keep their last grey-market figure, and a
     // discount is not a premium that "crossed" the threshold.

@@ -161,6 +161,8 @@ export interface Alert {
   source: AlertSource;
   createdAt: Date;
   updatedAt: Date;
+  /** When the parameters were last changed by an edit. Absent on older alerts, which count from `createdAt`. */
+  paramsChangedAt?: Date;
 }
 
 /** The IPO fields an alert evaluation needs — from fundamentals-api `GET /ipos`. */

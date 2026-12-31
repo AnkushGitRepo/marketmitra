@@ -159,6 +159,13 @@ describe('a missed IST day does not lose an alert (#696)', () => {
     }
   });
 
+  it('does not catch up a day the alert has already fired for, so a repeating alert can re-arm', () => {
+    const row = ipo({ allotment_date: '2026-09-09', listing_date: '2026-09-11' });
+    expect(evaluateIpoAlert(allot, row, TODAY, '2026-09-01', '2026-09-09')?.triggered).toBe(false);
+    expect(evaluateIpoAlert(allot, row, TODAY, '2026-09-01', '2026-09-05')?.triggered).toBe(true);
+    expect(evaluateIpoAlert(allot, row, '2026-09-11', '2026-09-01', '2026-09-09')?.triggered).toBe(true);
+  });
+
   it('an on-time hit is not marked late', () => {
     expect(evaluateIpoWatch(watch, [ipo({ open_date: TODAY })], [], TODAY).hits).toMatchObject([{ late: false }]);
   });
