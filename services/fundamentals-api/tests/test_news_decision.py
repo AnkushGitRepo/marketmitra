@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -242,3 +243,14 @@ def test_operator_ai_switch_answer_is_cached_and_a_429_is_a_no(caplog):
     assert asyncio.run(run()) == [False, False]
     assert len(calls) == 1
     assert len([r for r in caplog.records if "429" in r.getMessage()]) == 1
+
+
+def test_the_request_matches_the_contract_shared_with_the_app():
+    """The same file is checked by src/lib/ai/decision/toneContract.test.ts: change the prompt in both (#703)."""
+    contract = json.loads((Path(__file__).parent / "fixtures" / "news_tone_contract.json").read_text())
+
+    request = nd.build_request(contract["items"])
+
+    assert request["input"] == contract["input"]
+    assert request["questions"] == contract["questions"]
+    assert nd.MIN_CONFIDENCE == contract["minConfidence"]

@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -151,6 +152,11 @@ async def _already_linked(session: AsyncSession, urls: list[str]) -> dict[str, s
     return linked
 
 
+def _is_bad_row(exc: DBAPIError) -> bool:
+    """True when Postgres refused the values themselves (SQLSTATE class 22 data, 23 integrity), not the connection."""
+    return str(getattr(exc.orig, "sqlstate", "") or "").startswith(("22", "23"))
+
+
 async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -> None:
     """Upsert items (dedup on url) and attach `symbols` to each. Broad items
     pass their own matched symbols; per-symbol fetches pass [that symbol].
@@ -159,7 +165,8 @@ async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -
     own transaction, so only one row is ever locked and a
     concurrent prune cannot deadlock with it. All of them run on one held
     connection: under NullPool a commit would otherwise close it, and every
-    item would connect again."""
+    item would connect again. An item whose values the database refuses is left
+    out, and the others are still stored (#703)."""
     await session.commit()  # give back the caller's connection while we hold our own
     async with session.bind.connect() as connection, AsyncSession(bind=connection) as writer:
         linked = await _already_linked(writer, [item["url"] for item in items])
@@ -169,14 +176,20 @@ async def _store(session: AsyncSession, items: list[dict], symbols: list[str]) -
             tags = item.get("_symbols", symbols)
             if item["url"] in linked and set(tags) <= linked[item["url"]]:
                 continue
-            item_id = await _upsert_item(writer, row)
-            for sym in tags:
-                await writer.execute(
-                    insert(NewsItemSymbolORM)
-                    .values(news_item_id=item_id, symbol=sym)
-                    .on_conflict_do_nothing(index_elements=["news_item_id", "symbol"])
-                )
-            await writer.commit()
+            try:
+                item_id = await _upsert_item(writer, row)
+                for sym in tags:
+                    await writer.execute(
+                        insert(NewsItemSymbolORM)
+                        .values(news_item_id=item_id, symbol=sym)
+                        .on_conflict_do_nothing(index_elements=["news_item_id", "symbol"])
+                    )
+                await writer.commit()
+            except DBAPIError as exc:
+                if not _is_bad_row(exc):
+                    raise
+                await writer.rollback()
+                logger.warning("news item not stored (%s): SQLSTATE %s", item.get("source"), exc.orig.sqlstate)
 
 
 async def _prune(session: AsyncSession) -> None:
@@ -345,7 +358,9 @@ async def get_news(
     if not include_regulatory:
         stmt = stmt.where(NewsItemORM.source.not_in(regulators.REGULATOR_SOURCES))
     if wanted:
-        stmt = stmt.join(NewsItemSymbolORM).where(NewsItemSymbolORM.symbol.in_(wanted)).distinct()
+        # A semi-join: a story tagged with two of them is one row, with no DISTINCT over every column.
+        tagged = select(NewsItemSymbolORM.news_item_id).where(NewsItemSymbolORM.symbol.in_(wanted))
+        stmt = stmt.where(NewsItemORM.id.in_(tagged))
 
     if decoded:
         cur_pub, cur_id = decoded

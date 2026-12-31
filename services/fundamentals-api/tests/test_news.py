@@ -276,3 +276,13 @@ def test_items_older_than_the_retention_window_are_not_stored():
     ]
     kept = news_service._within_retention(items, now, 30)
     assert [i["url"] for i in kept] == ["a"]
+
+
+def test_an_entry_without_a_publish_date_is_dated_when_it_is_read():
+    before = datetime.now(UTC)
+    feed = parse_fixture(
+        "<?xml version='1.0'?><rss version='2.0'><channel><item><title>Undated</title>"
+        "<link>https://example.com/undated</link></item></channel></rss>"
+    )
+    item = news.entry_to_item(feed[0], "Src")
+    assert before <= item["published_at"] <= datetime.now(UTC)
