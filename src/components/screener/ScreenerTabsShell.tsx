@@ -29,9 +29,13 @@ export function ScreenerTabsShell({
   fundamentalsView,
 }: ScreenerTabsShellProps) {
   const [mode, setMode] = useState<ScreenerMode>(initialMode);
+  // Once shown, the fundamentals view stays mounted and is only hidden. Mounting it again would seed it from the first
+  // server render, undoing the filters since then while the URL kept them (#1091).
+  const [fundamentalsShown, setFundamentalsShown] = useState(initialMode === 'fundamentals');
 
   const handleModeChange = (next: ScreenerMode) => {
     setMode(next);
+    if (next === 'fundamentals') setFundamentalsShown(true);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       if (next === 'sip') {
@@ -46,11 +50,8 @@ export function ScreenerTabsShell({
   return (
     <>
       <ScreenerModeTabs mode={mode} onChange={handleModeChange} />
-      {mode === 'sip' ? (
-        <ScreenerSipView initialPage={initialSipPage} facets={facets} boardCounts={boardCounts} />
-      ) : (
-        fundamentalsView
-      )}
+      {mode === 'sip' && <ScreenerSipView initialPage={initialSipPage} facets={facets} boardCounts={boardCounts} />}
+      {fundamentalsShown && <div hidden={mode !== 'fundamentals'}>{fundamentalsView}</div>}
     </>
   );
 }
