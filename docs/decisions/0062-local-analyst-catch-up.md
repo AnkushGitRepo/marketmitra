@@ -27,7 +27,7 @@ Running that work while the machine is off would need an always-on process that 
 
 ## Amendment (2026-12-31, #1046): price alerts
 
-"Price alerts ... are not part of this runner" no longer holds. It left a self-hoster's alerts silent unless they scheduled the route themselves. The same timer now runs `evaluateAlerts` every 10 minutes, only inside the NSE session, against current quotes, so the concern above (a late catch-up firing on an old price) does not arise: nothing is replayed for the time the app was off. `LOCAL_AI_SCHEDULE=off` covers this job too.
+"Price alerts ... are not part of this runner" no longer holds. It left a self-hoster's alerts silent unless they scheduled the route themselves. The same timer now runs `evaluateAlerts` every 10 minutes, only inside the NSE session, against the quotes of that moment: nothing is replayed for the time the app was off. A quote can still be old inside the session (a market holiday, or before a stock's first trade), so `evaluateAlerts` judges the price alerts whose message says "today" only on a quote whose `as_of` is today in IST. That guard also applies to the hosted site. It does not cover the backup quote source, which sets `as_of` to the fetch time. `LOCAL_AI_SCHEDULE=off` covers this job too.
 
 ## Amendment (2026-11-15, #204): the Advisor thesis review
 
