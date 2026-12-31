@@ -142,6 +142,9 @@ export interface ScreenerStats {
   with_fundamentals: number;
   quotes_updated_at: string | null;
   fundamentals_updated_at: string | null;
+  /** Companies priced by the latest quote run (absent from older API versions, like the next one). */
+  quotes_current?: number;
+  fundamentals_oldest_at?: string | null;
 }
 
 export interface ScreenerFacets {
@@ -197,6 +200,8 @@ export const screenerStatsSchema = z.looseObject({
   with_fundamentals: z.number(),
   quotes_updated_at: text,
   fundamentals_updated_at: text,
+  quotes_current: z.number().optional(),
+  fundamentals_oldest_at: text.optional(),
 }) satisfies z.ZodType<ScreenerStats>;
 
 export const screenerFacetsSchema = z.looseObject({

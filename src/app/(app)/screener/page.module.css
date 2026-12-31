@@ -34,6 +34,16 @@
   color: var(--app-text-muted);
 }
 
+.staleBanner {
+  margin: -6px 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--app-warn-border);
+  border-radius: 8px;
+  background: var(--app-warn-bg);
+  font-size: 13px;
+  color: var(--app-warn-text);
+}
+
 .h1 {
   margin: 0;
   font-family: var(--font-sans);

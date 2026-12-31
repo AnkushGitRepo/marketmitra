@@ -1,5 +1,6 @@
 import { runScreenerPage, getScreenerFacets, getScreenerStats } from '@/lib/dashboard/screener';
 import type { ScreenerBoard, ScreenerFilters } from '@/lib/dashboard/screenerSchema';
+import { coverageText, staleFeedMessage } from '@/lib/screener/freshness';
 import { QUOTE_ONLY_MIN_MARKET_CAP } from '@/lib/screener/defaults';
 import { parseScreenerParams, MAX_PAGE_SIZE } from '@/lib/screener/params';
 import { ScreenerInfo } from '@/components/screener/ScreenerInfo';
@@ -23,15 +24,6 @@ const FUNDAMENTALS_DEFAULT: ScreenerFilters = {
 // ROE/debt default would show a tiny, biased list — start from size instead.
 const QUOTE_ONLY_DEFAULT: ScreenerFilters = { board: 'all', market_cap_min: QUOTE_ONLY_MIN_MARKET_CAP, sort_by: 'market_cap' };
 const MIN_FUNDAMENTALS_FOR_DEFAULT = 300;
-
-function formatDate(iso: string | null): string | null {
-  if (!iso) return null;
-  return new Date(iso).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -80,7 +72,9 @@ export default async function ScreenerPage({
     }),
     runStockSipPage(),
   ]);
-  const pricesAsOf = formatDate(stats?.quotes_updated_at ?? null);
+  const coverage = stats ? coverageText(stats) : null;
+  const pricesAsOf = stats?.quotes_updated_at ?? null;
+  const staleWarning = staleFeedMessage(pricesAsOf, new Date());
 
   return (
     <div className={styles.pageRoot}>
@@ -89,15 +83,13 @@ export default async function ScreenerPage({
         <h1 className={styles.h1}>Stock screener</h1>
         <ScreenerInfo
           intro="Filter the NSE stock universe, main board and SME, by market cap, valuation, profitability, leverage, and growth. Market cap, price, P/E, P/B and dividend yield refresh daily for every listed company; ROE, ROCE, debt/equity and growth are refreshed regularly in batches. A dash means that figure isn’t available yet, not that it’s zero. A negative debt/equity or P/B means the company’s net worth is negative, so “at most” filters on those two leave it out."
-          coverage={
-            stats
-              ? `${pricesAsOf ? `Prices refreshed ${pricesAsOf}. ` : ''}Fundamentals available for ${stats.with_fundamentals.toLocaleString('en-IN')} of ${stats.universe.toLocaleString('en-IN')} companies. ROE, ROCE, debt and growth filters only match those.`
-              : null
-          }
+          coverage={coverage ? [coverage.prices, coverage.fundamentals].filter(Boolean).join(' ') : null}
         />
       </div>
-      {pricesAsOf && (
-        <p className={styles.asOfLine}>Prices refreshed {pricesAsOf}</p>
+      {staleWarning ? (
+        <p className={styles.staleBanner} role="status">{staleWarning}</p>
+      ) : (
+        coverage?.prices && <p className={styles.asOfLine}>{coverage.prices}</p>
       )}
       <ScreenerTabsShell
         key={initialMode}
@@ -119,6 +111,7 @@ export default async function ScreenerPage({
             initialPageSize={pageSize}
             facets={facets}
             boardCounts={statsAll?.by_board}
+            pricesAsOf={pricesAsOf}
             fundamentalsReady={(statsAll?.with_fundamentals ?? 0) >= MIN_FUNDAMENTALS_FOR_DEFAULT}
           />
         }
