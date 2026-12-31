@@ -35,7 +35,8 @@ export function DataUnavailable({ children, autoRetry = true }: DataUnavailableP
 
   return (
     <div className={styles.box} role="alert">
-      <p className={styles.text}>{children}</p>
+      {/* A div: callers pass their own paragraph, and a paragraph inside a paragraph breaks hydration. */}
+      <div className={styles.text}>{children}</div>
       <div className={styles.row}>
         <button type="button" className={styles.btn} onClick={retry} disabled={pending}>
           {pending ? 'Checking…' : 'Try again'}
