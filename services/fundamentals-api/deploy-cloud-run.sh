@@ -13,6 +13,11 @@ SERVICE="${CLOUD_RUN_SERVICE:-marketmitra-fundamentals}"
 
 cd "$(dirname "$0")"
 
+# gcloud crashes on `run deploy` under macOS's own Python 3.9, so use the service's virtualenv when nothing else was chosen.
+if [ -z "${CLOUDSDK_PYTHON:-}" ] && [ -x "$PWD/.venv/bin/python3.12" ]; then
+  export CLOUDSDK_PYTHON="$PWD/.venv/bin/python3.12"
+fi
+
 # Least privilege (ADR 0060): the service runs as its OWN service account that can read only the secrets it needs (six, plus the optional news key). The project's default
 # compute service account holds the broad Editor role and must never be the runtime identity of a public service. Idempotent.
 RUNTIME_SA_NAME="${CLOUD_RUN_SA:-fundamentals-runtime}"
