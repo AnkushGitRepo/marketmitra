@@ -3,6 +3,9 @@
 Date: 2026-09-12
 Status: accepted, built
 
+> **Amended by [ADR 0126](./0126-no-nse-website-fetches-and-honest-client-name.md) (2026-12-31):** NSE's website is no longer
+> fetched.
+
 ## Context
 
 The user reported that prices shown on dashboard cards and in the portfolio

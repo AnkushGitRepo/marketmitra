@@ -16,7 +16,7 @@ ADR 0011 for why this needed an explicit, scoped exception to
 - FastAPI (async), served with uvicorn
 - PostgreSQL via SQLAlchemy (async) + asyncpg, migrations via Alembic
 - pydantic v2 for validation, httpx for concurrent requests, orjson for fast response serialization
-- Ingestion: `nsepython` / `bsedata` (Tier 1), `yfinance` (Tier 2),
+- Ingestion: `bsedata` (Tier 1), `yfinance` (Tier 2),
   `scrapling` against Screener.in (Tier 3, isolated —
   see `app/ingestion/tier3_screener_scrapling/README.md`)
 
@@ -64,8 +64,7 @@ more than one tier carries a `source_tier` field.
 Backed by a `company_master` table (`app/ingestion/company_master.py`),
 populated from NSE's own published equity list at
 `archives.nseindia.com/content/equities/EQUITY_L.csv` — confirmed reachable
-even though `www.nseindia.com` is blocked in this project's dev environment
-(see the Tier 1 module's docstring). Same accepted unofficial-access
+although NSE's main website refuses the service and is not asked (ADR 0126). Same accepted unofficial-access
 trade-off as the rest of Tier 1 (ADR 0011). Lazily populated on first
 search call (a few thousand rows, fast); not part of the three-tier
 per-company fallback chain since it's a lookup table, not company data.
@@ -182,17 +181,16 @@ Precomputes a whole-share `₹5,000/month` Stock SIP backtest across `1Y`, `3Y`,
 (by MarketMitra's alerts engine, ADR 0014) and as the fallback behind the
 main Next.js app's own `yahoo-finance2` primary source (ADR 0024) — a
 lightweight "price right now, for these N symbols" call so a caller fetches
-every symbol it needs in one request. As of ADR 0024, this endpoint tries
-NSE (`app/ingestion/tier1_nse_bse.py`'s `get_nse_quote`) first, then BSE
-(`get_bse_quote`, needs a `bse_code` looked up in Postgres — currently a
-stub, since nothing populates `bse_code` yet), and returns nothing if both
-come up short. **yfinance has been removed from this path entirely** — a
+every symbol it needs in one request. This endpoint asks BSE only
+(`get_bse_quote`, needs a `bse_code` looked up in Postgres; nothing populates
+one yet, so today it returns no quotes and Yahoo, asked by the main app first,
+is the only live source; ADR 0126). **No yfinance on this path** — a
 caller gets a real exchange-sourced price or none at all. Response per
 symbol: `{ symbol, price, prev_close, change_pct, week52_high, week52_low,
 as_of, source_tier }` (`source_tier` is `tier1_nse_bse` here — always Tier 1,
-since yfinance is gone). `as_of` is the
-exchange's own update time in UTC (NSE `metadata.lastUpdateTime`, BSE's "As on"
-stamp, both IST), never the fetch time; it is null when that stamp cannot be
+since yfinance is not asked). `as_of` is the
+exchange's own update time in UTC (BSE's "As on"
+stamp, IST), never the fetch time; it is null when that stamp cannot be
 read, and a log line says for which symbol (#1052). A tracked index name (e.g. `NIFTY 50`) also
 resolves. Symbols whose upstream fetch fails are omitted from the response,
 never returned with a fabricated price. Results are held in a short
@@ -208,7 +206,7 @@ pytest
 All 102 tests run offline — no network, no database. They use saved
 fixtures (a real Screener.in page a maintainer saved to disk, a synthetic
 but taxonomy-accurate XBRL instance document, a generated PDF with a ruled
-table, and JSON shapes for the NSE/BSE filing-list responses) rather than
+table, and a JSON shape for the BSE filing-list response) rather than
 live calls, so they're deterministic and don't depend on
 Screener.in/NSE/BSE/Yahoo staying reachable or unchanged.
 
@@ -228,14 +226,14 @@ package.
 
 | Data | Primary | Fallback | Status |
 |---|---|---|---|
-| Quote / company info | Tier 1 (BSE via `bsedata`; NSE via `nsepython`) | Tier 2 (`yfinance`) | Both wired and tested. NSE itself is frequently blocked at Akamai's edge (see `app/ingestion/tier1_nse_bse.py`) — this is exactly why Tier 2 exists. |
+| Quote / company info | Tier 1 (BSE via `bsedata`, only with a `bse_code`) | Tier 2 (`yfinance`) | NSE's website refuses the service and is not asked (ADR 0126), so company info comes from Tier 2. |
 | Price history | Tier 2 (`yfinance`) | — | Wired and tested. |
-| Live quote (`GET /quote`) | Tier 1 NSE (`nsepython`) | Tier 1 BSE (`bsedata`, needs a `bse_code` — currently a stub, nothing populates one yet) | ADR 0024. Batched, 60s in-process cache. Last price / prev close / intraday % / 52-week range. Feeds MarketMitra's alerts engine (ADR 0014) and, as a fallback behind `yahoo-finance2`, the main app's dashboard. yfinance removed from this path entirely — never a `fast_info` guess. |
-| IPO tracker (`GET /ipos`) | Tier 3 (aggregator scrape) | Tier 1 NSE/BSE IPO endpoints (attempt) | ADR 0017. IPO calendar + subscription + **GMP** (no free official source for GMP). Parser verified against a maintainer-saved page (23 real IPOs); live ingestion is an out-of-band headless-browser job (SPA page). GMP labelled everywhere as an unofficial grey-market estimate; degrades to "unavailable". |
+| Live quote (`GET /quote`) | Tier 1 BSE (`bsedata`, needs a `bse_code`) | — | Nothing populates `bse_code` yet, so it returns no quotes (ADR 0024, ADR 0126). Batched, 60s in-process cache. Never a `fast_info` guess. |
+| IPO tracker (`GET /ipos`) | Tier 3 (aggregator scrape) | — | ADR 0017. IPO calendar + subscription + **GMP** (no free official source for GMP). Parser verified against a maintainer-saved page (23 real IPOs); live ingestion is an out-of-band headless-browser job (SPA page). GMP labelled everywhere as an unofficial grey-market estimate; degrades to "unavailable". |
 | News feed (`GET /news`) | Free RSS — broad markets feeds + Google News RSS per symbol | — | ADR 0015. Postgres-backed, lazy TTL refresh, 30-day retention. Verified live: 4 broad feeds return real items (Business Standard 403s; NDTV Profit's feed carries too much non-markets content — both dropped), Google-News-per-symbol returns real publisher-attributed items. VADER headline-tone label per item (skews optimistic on financial text — labelled as tone, not a signal). Title + summary + link only, no scraped bodies. |
 | Ratios | Tier 3 (Screener.in) | — | Tiers 1/2 don't expose comparable named/computed ratios as raw data. |
-| Shareholding pattern | Tier 1 (direct NSE endpoint) | Tier 3 (Screener.in) | Tier 1's response shape is unverified (NSE blocked during development); Tier 3 is verified against two real companies and captures full quarterly history (typically 12 quarters), not just the latest. |
-| Financial statements (P&L/BS/CF) | Tier 1 (NSE/BSE results filing) for the latest period | Tier 3 (Screener.in) for the history, and the fallback | `filing_discovery.py` finds the most recent NSE `/api/corporates-financial-results` filing (BSE `AnnGetData` fallback), then `xbrl_parser` / `pdf_financials` extract it. NSE fetch is unverified from a blocked environment (parsers are fixture-tested); every failure collapses to "Tier 1 had nothing", so Tier 3 still serves and there's no regression. `financials_tier1_enabled` flag. |
+| Shareholding pattern | Tier 3 (Screener.in) | — | Verified against two real companies; captures full quarterly history (typically 12 quarters). NSE's endpoint refuses the service (ADR 0126). |
+| Financial statements (P&L/BS/CF) | Tier 3 (Screener.in) | Tier 1 (BSE results filing) for the latest period, when a `bse_code` is known | `filing_discovery.py` reads BSE `AnnGetData`; no company has a `bse_code` yet, so Screener serves every statement. `financials_tier1_enabled` flag. |
 | About (business description) | Tier 3 (Screener.in) | — | Backfilled once per company and cached indefinitely (not TTL-refreshed) — the text rarely changes. |
 | Peer comparison | Tier 3 (Screener.in) | — | Read from the `#peers` table that comes with the company page; the standalone page is read only when the consolidated one has none. The old `/api/company/{id}/peers/` endpoint answers GET with 405 and is no longer used. |
 | Documents (annual reports) | Tier 3 (Screener.in) | — | Screener's Documents section links directly to BSE-hosted PDFs — only annual reports are populated. Other document types (credit ratings, etc.) aren't wired; the `filing_discovery` module could be extended to cover them. |

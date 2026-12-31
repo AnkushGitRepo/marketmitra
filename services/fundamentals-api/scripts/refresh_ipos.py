@@ -28,6 +28,7 @@ import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from app.ingestion.client_name import USER_AGENT
 from app.ingestion.tier3_ipo_scraper.gmp import fetch_gmp_entries, merge_gmp
 from app.ingestion.tier3_ipo_scraper.scraper import REPORT_URL, _parse_ipo_rows
 from app.ingestion.tier3_ipo_scraper.subscription import parse_subscription, subscription_url
@@ -37,11 +38,7 @@ from app.ingestion.tier3_ipo_scraper.subscription import parse_subscription, sub
 _SUBSCRIPTION_STATUSES = frozenset({"open", "closed"})
 _MAX_SUBSCRIPTION_PAGES = 15
 _PAGE_PAUSE_SECONDS = 2.0
-_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
-_PAGE_HEADERS = {"User-Agent": _USER_AGENT, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9"}
+_PAGE_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 
 
 def render_html(url: str) -> str:
@@ -49,12 +46,7 @@ def render_html(url: str) -> str:
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
-        page = browser.new_page(
-            user_agent=(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            )
-        )
+        page = browser.new_page(user_agent=USER_AGENT)
         page.goto(url, wait_until="networkidle", timeout=60_000)
         page.wait_for_selector("td[data-label='Name']", timeout=30_000)
         html = page.content()

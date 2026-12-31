@@ -328,7 +328,7 @@
           "Market data"
         ],
         "summary": "Get everything about a ticker",
-        "description": "Screener.in-style aggregate for one NSE company in a single call: company profile, a live quote (ADR 0024: yahoo-finance2, falling back to NSE/BSE; its `as_of` is null when the source gave no time), ratios, shareholding pattern, peer comparison, document links, and financial statements. Pick `sections` to narrow the response. Returns the object directly (not the standard envelope) — same deliberate exception as GET /api/search and GET /api/news. Shares its aggregation logic with the MCP `get_company_fundamentals` tool.",
+        "description": "Screener.in-style aggregate for one NSE company in a single call: company profile, a live quote (ADR 0024: yahoo-finance2, falling back to the data service's BSE quote; its `as_of` is null when the source gave no time), ratios, shareholding pattern, peer comparison, document links, and financial statements. Pick `sections` to narrow the response. Returns the object directly (not the standard envelope) — same deliberate exception as GET /api/search and GET /api/news. Shares its aggregation logic with the MCP `get_company_fundamentals` tool.",
         "security": [],
         "parameters": [
           {

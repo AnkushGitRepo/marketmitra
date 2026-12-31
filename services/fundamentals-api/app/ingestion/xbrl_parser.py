@@ -10,9 +10,8 @@ Ind-AS/XBRL structure NSE/BSE filings use (see
 The `TAXONOMY_TAG_MAP` below — which maps taxonomy element names to our
 `FinancialLineItem` labels — is a best-effort starting set of the tag names
 most commonly seen in Ind-AS Capital Markets taxonomy filings. It has *not*
-been validated against a real downloaded filing, because NSE blocked this
-project's dev environment at the network edge before any filing could be
-fetched (see `tier1_nse_bse.py`'s module docstring). Any tag this map
+been validated against a real downloaded filing: none could be fetched (NSE
+refuses this service, ADR 0126). Any tag this map
 doesn't recognize is still returned, under `raw_tags`, so nothing is
 silently dropped — but before trusting the mapped fields in production,
 run this against a handful of real filings and correct the map.

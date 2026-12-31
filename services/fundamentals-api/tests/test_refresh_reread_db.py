@@ -102,7 +102,7 @@ async def test_shareholding_returns_the_refetched_percentage(sessions, company, 
         source_tier="tier3_screener", fetched_at=_long_ago(),
     ))
     entry = {"category": "Promoters", "percentage": 55, "quarter_end": QUARTER_END}
-    monkeypatch.setattr(svc.tier1_nse_bse, "get_shareholding_pattern", _returns([entry]))
+    monkeypatch.setattr(svc.tier3, "fetch_shareholding", _returns([entry]))
 
     async with sessions() as s:
         entries = await svc.get_shareholding(s, company)

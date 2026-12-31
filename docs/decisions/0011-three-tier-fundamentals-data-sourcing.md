@@ -3,6 +3,9 @@
 Date: 2026-09-05
 Status: accepted
 
+> **Amended by [ADR 0126](./0126-no-nse-website-fetches-and-honest-client-name.md) (2026-12-31):** NSE's website is no longer
+> fetched.
+
 ## Context
 
 Phase 4 (the fundamentals/screener.in-equivalent data API — ratios,

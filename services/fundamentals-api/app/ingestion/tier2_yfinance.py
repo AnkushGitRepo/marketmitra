@@ -1,7 +1,6 @@
 """Tier 2: yfinance — fallback for live/historical price data and any
 general market-data gaps Tier 1 didn't cover. Verified working live from
-this project's dev environment (see tier1_nse_bse.py's docstring for the
-contrast with NSE, which was blocked from the same environment).
+this project's dev environment.
 
 Only ever called for fields Tier 1 didn't produce — see
 app/ingestion/orchestrator.py, which drives that per-field fallback logic.

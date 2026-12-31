@@ -3,22 +3,17 @@ first, only call out to the ingestion tiers when data is missing or stale,
 and persist whatever the fallback chain returns with its source_tier intact.
 
 **Current real coverage, stated plainly:**
-- Quotes/price history: Tier 1 (BSE via bsedata; NSE via nsepython, though
-  NSE itself is frequently blocked — see tier1_nse_bse.py) falling back to
-  Tier 2 (yfinance). Both genuinely wired and tested.
+- Company name/sector: Tier 1 (BSE, only with a bse_code) falling back to
+  Tier 2 (yfinance). Price history is Tier 2 only. NSE's website refuses this
+  service and is not asked (ADR 0126).
 - Ratios: Tier 3 (Screener.in) only for now — Tiers 1/2 don't expose a
   comparable set of named/computed ratios (P/E, ROCE, etc.) as raw data,
   so there is nothing for them to resolve here yet.
-- Shareholding pattern: Tier 1 (direct NSE endpoint) falling back to
-  Tier 3 (Screener.in). Tier 1's parsing is defensive/unverified end-to-end
-  (see tier1_nse_bse.py); Tier 3's is verified working.
+- Shareholding pattern: Tier 3 (Screener.in) only.
 - Financial statements (P&L/balance sheet/cash flow): Tier 1 for the latest
   period, Tier 3 (Screener.in) for the history. `filing_discovery.py` finds
-  the most recent NSE/BSE results filing (XBRL preferred, PDF fallback),
-  `xbrl_parser`/`pdf_financials` extract it; if that yields nothing the
-  Screener scrape serves as before. The NSE fetch is unverified live from
-  a blocked environment (ADR 0011) — parsers are fixture-tested and every
-  failure collapses to "Tier 1 had nothing", so there's no regression.
+  the most recent BSE results filing, which needs a bse_code that nothing
+  populates yet, so today Screener serves every statement.
 - About (business description) and peer comparison: Tier 3 (Screener.in)
   only — neither has a Tier 1/2 equivalent.
 - Documents: Tier 3 only, and only annual reports specifically — Screener's
@@ -106,7 +101,7 @@ async def _create_company(
     created by whichever request won the race."""
     resolvers = [
         TieredResolver(
-            SourceTier.TIER1_NSE_BSE, lambda: _resolve_tier1_quote(nse_symbol, bse_code), "quote",
+            SourceTier.TIER1_NSE_BSE, lambda: _resolve_tier1_quote(bse_code), "quote",
         ),
         TieredResolver(
             SourceTier.TIER2_YFINANCE,
@@ -126,7 +121,7 @@ async def _create_company(
         industry=result.values.get("industry"),
         sector=result.values.get("sector"),
         # None (not a fabricated tier) when neither tier actually resolved a
-        # name — e.g. NSE blocked and yfinance had no match either — so the
+        # name — e.g. no BSE code and yfinance had no match either — so the
         # "Unknown"/symbol-as-name fallback above is never misattributed.
         source_tier=name_tier.value if name_tier else None,
     )
@@ -146,14 +141,8 @@ async def _create_company(
     return company
 
 
-async def _resolve_tier1_quote(nse_symbol: str | None, bse_code: str | None) -> dict:
-    if nse_symbol:
-        data = await tier1_nse_bse.get_nse_quote(nse_symbol)
-        if data:
-            return data
-    if bse_code:
-        return await tier1_nse_bse.get_bse_quote(bse_code)
-    return {}
+async def _resolve_tier1_quote(bse_code: str | None) -> dict:
+    return await tier1_nse_bse.get_bse_quote(bse_code) if bse_code else {}
 
 
 def _is_stale(fetched_at: datetime | None, ttl_hours: int) -> bool:
@@ -283,31 +272,16 @@ async def get_shareholding(session: AsyncSession, company: CompanyORM) -> list[S
     if existing and not _is_stale(existing[0].fetched_at, _settings.ratios_cache_ttl_hours):
         return existing
 
-    resolvers = []
-    if company.nse_symbol:
-        resolvers.append(
-            TieredResolver(
-                SourceTier.TIER1_NSE_BSE,
-                lambda: _nse_shareholding_as_field_dict(company.nse_symbol),
-                "shareholding",
-            )
-        )
-        resolvers.append(
-            TieredResolver(
-                SourceTier.TIER3_SCREENER,
-                lambda: _screener_shareholding_as_field_dict(company.nse_symbol),
-                "shareholding",
-            )
-        )
+    if not company.nse_symbol:
+        return existing  # Screener needs an NSE-style symbol
 
-    if not resolvers:
-        return existing
-
+    # Through the orchestrator so that a parsing failure serves the stored rows instead of failing the request.
     result = await resolve_with_fallback(
-        {"entries"}, resolvers, context_label=f"shareholding:{company.nse_symbol}"
+        {"entries"},
+        [TieredResolver(SourceTier.TIER3_SCREENER, lambda: _screener_shareholding_as_field_dict(company.nse_symbol), "shareholding")],
+        context_label=f"shareholding:{company.nse_symbol}",
     )
     entries = result.values.get("entries") or []
-    source_tier = result.tier_for("entries") or SourceTier.TIER3_SCREENER
 
     for entry in entries:
         stmt = (
@@ -317,7 +291,7 @@ async def get_shareholding(session: AsyncSession, company: CompanyORM) -> list[S
                 category=entry["category"],
                 percentage=entry["percentage"],
                 quarter_end=entry["quarter_end"] or datetime.now(UTC).date(),
-                source_tier=source_tier.value,
+                source_tier=SourceTier.TIER3_SCREENER.value,
             )
             .on_conflict_do_update(
                 index_elements=["company_id", "category", "quarter_end"],
@@ -333,11 +307,6 @@ async def get_shareholding(session: AsyncSession, company: CompanyORM) -> list[S
         .order_by(ShareholdingEntryORM.quarter_end.desc())
     )
     return list((await session.execute(_reread(stmt))).scalars())
-
-
-async def _nse_shareholding_as_field_dict(nse_symbol: str) -> dict:
-    entries = await tier1_nse_bse.get_shareholding_pattern(nse_symbol)
-    return {"entries": entries} if entries else {}
 
 
 async def _screener_shareholding_as_field_dict(nse_symbol: str) -> dict:
@@ -462,7 +431,7 @@ async def _get_financial_statement_base(
     if not company.nse_symbol:
         return existing
 
-    # Tier 1: the actual NSE/BSE results filing for the latest period. If it
+    # Tier 1: the actual BSE results filing for the latest period. If it
     # yields enough to be useful, store it; the Screener scrape is then skipped
     # only when its history is already held, as a filing is one period (#997).
     #
@@ -481,9 +450,7 @@ async def _get_financial_statement_base(
     filing = (
         None
         if statement_type is StatementType.RATIOS
-        else await filing_discovery.discover_latest_financial_filing(
-            company.nse_symbol, company.bse_code
-        )
+        else await filing_discovery.discover_latest_financial_filing(company.bse_code)
     )
     tier1_items = (
         await filing_discovery.extract_tier1_line_items(filing, statement_type) if filing else []

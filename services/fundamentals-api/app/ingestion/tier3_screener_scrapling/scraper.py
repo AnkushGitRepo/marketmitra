@@ -49,6 +49,7 @@ from decimal import Decimal, InvalidOperation
 import httpx
 from scrapling.parser import Selector
 
+from app.ingestion.client_name import USER_AGENT
 from app.schemas import PeriodType, StatementType
 
 logger = logging.getLogger("fundamentals.tier3_screener")
@@ -59,14 +60,7 @@ _BASE_URL = "https://www.screener.in/company/{symbol}/consolidated/"
 _STANDALONE_URL = "https://www.screener.in/company/{symbol}/"
 _MAX_RETRIES = 3
 _RETRY_BACKOFF_SECONDS = 2.0
-_BROWSER_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml",
-    "Accept-Language": "en-US,en;q=0.9",
-}
+_HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 
 _STATEMENT_SECTION_IDS = {
     StatementType.PROFIT_AND_LOSS: "profit-loss",
@@ -88,7 +82,7 @@ async def _fetch_with_retry(symbol: str, url_template: str = _BASE_URL) -> Selec
 
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
-            async with httpx.AsyncClient(headers=_BROWSER_HEADERS, timeout=15.0) as client:
+            async with httpx.AsyncClient(headers=_HEADERS, timeout=15.0) as client:
                 response = await client.get(url)
             if response.status_code == 200:
                 return Selector(response.text)

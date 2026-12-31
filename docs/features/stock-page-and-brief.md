@@ -123,7 +123,7 @@ flowchart LR
 
   AI["AI provider (user's own key)"]
   Yahoo["Yahoo Finance (quote, chart)"]
-  Tiers["Upstream tiers: NSE/BSE, Screener.in, Yahoo (service side)"]
+  Tiers["Upstream tiers: BSE, Screener.in, Yahoo (service side)"]
   Gnews["Google News RSS and RSS feeds (via news service)"]
 
   Browser --> Page
@@ -267,7 +267,7 @@ Rows are updated in place, so a row never returns to `None` once written.
 
 ## 5. Domain rules
 
-**Live quote and header.** `getQuotes` asks Yahoo first (`yahoo-finance2`, the symbol with `.NS`, and for SME the `-SM.NS` or `-ST.NS` suffix when the plain line is stale, `yahooQuote.ts:77-90`). Symbols Yahoo does not return are asked of the service's `/quote` endpoint (NSE, then BSE chain, `quote.py`). A symbol neither source resolves is absent, never priced at zero. The live route's own cache is per process: 7 seconds hosted, 2 seconds local (`live/route.ts:12-13`). `pollMs` is the Day timeframe's poll (30 seconds hosted) halved, so 15 seconds hosted and at least 5 seconds local (`timeframes.ts:153-156`). The client polls only while `isMarketOpen` is true and the tab is visible.
+**Live quote and header.** `getQuotes` asks Yahoo first (`yahoo-finance2`, the symbol with `.NS`, and for SME the `-SM.NS` or `-ST.NS` suffix when the plain line is stale, `yahooQuote.ts:77-90`). Symbols Yahoo does not return are asked of the service's `/quote` endpoint (BSE only, `quote.py`, which returns nothing until a `bse_code` is populated, ADR 0126, so Yahoo is the only working source). A symbol neither source resolves is absent, never priced at zero. The live route's own cache is per process: 7 seconds hosted, 2 seconds local (`live/route.ts:12-13`). `pollMs` is the Day timeframe's poll (30 seconds hosted) halved, so 15 seconds hosted and at least 5 seconds local (`timeframes.ts:153-156`). The client polls only while `isMarketOpen` is true and the tab is visible.
 
 **Price used for valuation.** The page's signals use the live price when it has resolved, else the last close (`page.tsx:131`). The brief route uses the live price, else the last close (`stockSignalsServer.ts:43-45`). P/B and the 200-day and 52-week distances therefore move with the live price. P/E, market cap and the other key tiles come from the stored ratios (see below).
 
@@ -367,7 +367,7 @@ The brief cache is one row per user, symbol and scope. Writes are `updateOne` wi
 | Dependency | What is sent | Who sends it | Personal data | Terms and notes (from `docs/data-sources.md`) |
 | --- | --- | --- | --- | --- |
 | Yahoo Finance via `yahoo-finance2` (quote, chart, SIP history) | symbol with `.NS`, `-SM.NS` or `-ST.NS`, and `^NSEI` for the benchmark | Next server (quote, candles, sip-history) | none | Unofficial, no SLA. Delayed quotes. The data-sources entries cite ADR 0011 and ADR 0024 as the accepted trade-off. Yahoo's own terms were not re-read for this page. |
-| Fundamentals-api (NSE and BSE quotes, Screener.in tier 3 scraping, Yahoo tier 2) | symbol and statement type | Next server, through `fundamentalsApi.ts` | none | Screener.in is a scrape of a community site; `data-sources.md` records it as accepted under ADR 0011 and isolated in one module. NSE and BSE endpoints are unofficial, with an Akamai block observed in development. |
+| Fundamentals-api (BSE quotes, Screener.in tier 3 scraping and shareholding, Yahoo tier 2) | symbol and statement type | Next server, through `fundamentalsApi.ts` | none | Screener.in is a scrape of a community site; `data-sources.md` records it as accepted under ADR 0011 and isolated in one module. BSE endpoints are unofficial. NSE's website refuses the service and is not asked (ADR 0126). |
 | Google News RSS and the four RSS feeds (headlines, via the news service) | per-symbol query by company name, on stale read | the service, triggered by the page's six-item news read | none | See the news feature page and `data-sources.md` (Google News terms are a maintainer decision, #702). |
 | AI provider (user's own key) | the brief prompt (section 5): computed figures, untrusted headline text | Next server, `generateInsightText` | no user identity, holdings or portfolio data in the prompt | Per-provider terms apply to the user's own account. |
 | Clerk | session | Next proxy and `getCurrentUserId` on hosted | account data | Hosted only (ADR 0005). |

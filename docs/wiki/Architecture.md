@@ -62,7 +62,7 @@ flowchart LR
 
 Company data comes through a fallback chain so a blocked source degrades the answer instead of breaking it ([ADR 0011](Decision-Records)):
 
-1. **Tier 1 — exchanges:** NSE (`nsepython`) and BSE (`bsedata`).
+1. **Tier 1 — exchanges:** BSE (`bsedata`). NSE's website refuses the service and is not asked.
 2. **Tier 2 — Yahoo Finance:** prices and gap-filling.
 3. **Tier 3 — scrapers:** Screener.in (ratios, statements) and Chittorgarh (IPOs, GMP), each in an isolated, swappable module because their terms don't sanction scraping.
 

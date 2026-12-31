@@ -1,5 +1,5 @@
-"""Offline tests for Tier 1 filing-URL discovery. No network: the NSE/BSE
-fetches and the file download are monkeypatched. The parsers run against
+"""Offline tests for Tier 1 filing-URL discovery. No network: the BSE
+fetch and the file download are monkeypatched. The parsers run against
 fixtures built to the documented response shapes (see module docstring in
 `filing_discovery.py`).
 """
@@ -16,30 +16,11 @@ from app.ingestion import filing_discovery as fd
 from app.schemas import PeriodType, StatementType
 
 FIXTURES = Path(__file__).parent / "fixtures"
-NSE_RESULTS = json.loads((FIXTURES / "nse_financial_results.json").read_text())
 BSE_ANNS = json.loads((FIXTURES / "bse_annget_data.json").read_text())
 XBRL_BYTES = (FIXTURES / "sample_xbrl_result.xml").read_bytes()
 
 
 # --- pure parsers ---------------------------------------------------------
-
-
-def test_parse_nse_maps_fields_and_drops_empty_filings():
-    refs = fd.parse_nse_financial_results(NSE_RESULTS)
-    # the 4th record has neither xbrl nor pdf -> dropped
-    assert len(refs) == 3
-    q1_consol = next(r for r in refs if r.period_end == date(2026, 6, 30) and r.is_consolidated)
-    assert q1_consol.exchange == "NSE"
-    assert q1_consol.period_type == PeriodType.QUARTERLY
-    assert q1_consol.xbrl_url.endswith("INDAS_2026_Q1_RELIANCE.xml")
-    assert q1_consol.pdf_url.endswith("RELIANCE_Q1FY27.pdf")
-    assert q1_consol.filed_at == date(2026, 7, 18)
-
-
-def test_parse_nse_accepts_the_data_wrapper_shape():
-    assert fd.parse_nse_financial_results({"data": NSE_RESULTS})
-    assert fd.parse_nse_financial_results("nonsense") == []
-    assert fd.parse_nse_financial_results({"no": "data"}) == []
 
 
 def test_parse_bse_keeps_results_with_a_parseable_period_only():
@@ -67,9 +48,9 @@ def test_period_helpers():
 
 
 def test_pick_latest_prefers_newest_then_consolidated_then_xbrl():
-    a = fd.FilingRef("NSE", date(2026, 6, 30), PeriodType.QUARTERLY, False, None, "p.pdf", None)
-    b = fd.FilingRef("NSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, None, "p.pdf", None)
-    c = fd.FilingRef("NSE", date(2026, 3, 31), PeriodType.ANNUAL, True, "x.xml", None, None)
+    a = fd.FilingRef("BSE", date(2026, 6, 30), PeriodType.QUARTERLY, False, None, "p.pdf", None)
+    b = fd.FilingRef("BSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, None, "p.pdf", None)
+    c = fd.FilingRef("BSE", date(2026, 3, 31), PeriodType.ANNUAL, True, "x.xml", None, None)
     assert fd.pick_latest([a, b, c]) is b  # newer period than c; consolidated beats a
     assert fd.pick_latest([]) is None
 
@@ -78,59 +59,36 @@ def test_pick_latest_prefers_newest_then_consolidated_then_xbrl():
 
 
 @pytest.mark.asyncio
-async def test_discover_uses_nse_then_picks_the_latest(monkeypatch):
-    async def fake_nse(symbol):
-        assert symbol == "RELIANCE"
-        return NSE_RESULTS
-
-    monkeypatch.setattr(fd, "_fetch_nse_financial_results", fake_nse)
-    ref = await fd.discover_latest_financial_filing("RELIANCE", "500325")
-    assert ref is not None
-    assert ref.exchange == "NSE"
-    assert ref.period_end == date(2026, 6, 30)
-    assert ref.is_consolidated and ref.xbrl_url  # consolidated + has XBRL wins the tiebreak
-
-
-@pytest.mark.asyncio
-async def test_discover_falls_back_to_bse_when_nse_errors(monkeypatch):
-    async def boom(symbol):
-        raise httpx.ConnectError("NSE blocked at the edge")
-
+async def test_discover_picks_the_latest_bse_filing(monkeypatch):
     async def fake_bse(code):
         assert code == "500325"
         return BSE_ANNS
 
-    monkeypatch.setattr(fd, "_fetch_nse_financial_results", boom)
     monkeypatch.setattr(fd, "_fetch_bse_announcements", fake_bse)
-    ref = await fd.discover_latest_financial_filing("RELIANCE", "500325")
+    ref = await fd.discover_latest_financial_filing("500325")
     assert ref is not None
     assert ref.exchange == "BSE"
     assert ref.period_end == date(2026, 6, 30)
 
 
 @pytest.mark.asyncio
-async def test_discover_returns_none_when_everything_fails(monkeypatch):
+async def test_discover_returns_none_when_bse_fails(monkeypatch):
     async def boom(*a):
         raise httpx.ReadTimeout("timeout")
 
-    monkeypatch.setattr(fd, "_fetch_nse_financial_results", boom)
     monkeypatch.setattr(fd, "_fetch_bse_announcements", boom)
-    assert await fd.discover_latest_financial_filing("RELIANCE", "500325") is None
+    assert await fd.discover_latest_financial_filing("500325") is None
 
 
 @pytest.mark.asyncio
-async def test_discover_respects_the_disable_flag(monkeypatch):
-    monkeypatch.setattr(fd._settings, "financials_tier1_enabled", False)
-    called = False
+@pytest.mark.parametrize(("code", "enabled"), [(None, True), ("500325", False)])
+async def test_discover_asks_nothing_without_a_code_or_when_disabled(monkeypatch, code, enabled):
+    async def unexpected(_code):
+        raise AssertionError("BSE must not be asked")
 
-    async def fake_nse(symbol):
-        nonlocal called
-        called = True
-        return NSE_RESULTS
-
-    monkeypatch.setattr(fd, "_fetch_nse_financial_results", fake_nse)
-    assert await fd.discover_latest_financial_filing("RELIANCE", "500325") is None
-    assert called is False
+    monkeypatch.setattr(fd._settings, "financials_tier1_enabled", enabled)
+    monkeypatch.setattr(fd, "_fetch_bse_announcements", unexpected)
+    assert await fd.discover_latest_financial_filing(code) is None
 
 
 # --- extract_tier1_line_items (mocked download) ------------------------
@@ -144,7 +102,7 @@ async def test_extract_from_xbrl_attaches_the_discovered_period(monkeypatch):
 
     monkeypatch.setattr(fd, "_download", fake_dl)
     filing = fd.FilingRef(
-        "NSE", date(2026, 6, 30), PeriodType.QUARTERLY, True,
+        "BSE", date(2026, 6, 30), PeriodType.QUARTERLY, True,
         "https://x/INDAS.xml", None, None,
     )
     items = await fd.extract_tier1_line_items(filing, StatementType.PROFIT_AND_LOSS)
@@ -167,7 +125,7 @@ async def test_extract_returns_empty_when_download_fails(monkeypatch):
 
     monkeypatch.setattr(fd, "_download", boom)
     filing = fd.FilingRef(
-        "NSE", date(2026, 6, 30), PeriodType.QUARTERLY, False, "https://x/a.xml", "https://x/a.pdf", None
+        "BSE", date(2026, 6, 30), PeriodType.QUARTERLY, False, "https://x/a.xml", "https://x/a.pdf", None
     )
     assert await fd.extract_tier1_line_items(filing, StatementType.PROFIT_AND_LOSS) == []
 
@@ -202,9 +160,9 @@ async def test_get_financial_statement_prefers_tier1_and_skips_tier3(monkeypatch
 
     company = CompanyORM(id=1, nse_symbol="RELIANCE", bse_code="500325")
 
-    async def fake_discover(nse, bse):
+    async def fake_discover(bse):
         return fd.FilingRef(
-            "NSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None
+            "BSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None
         )
 
     async def fake_extract(filing, statement_type):
@@ -250,7 +208,7 @@ async def test_get_financial_statement_falls_back_to_tier3(monkeypatch):
     company = CompanyORM(id=1, nse_symbol="RELIANCE", bse_code="500325")
     tier3_called = False
 
-    async def fake_discover(nse, bse):
+    async def fake_discover(bse):
         return None
 
     async def fake_tier3(symbol, statement_type):
@@ -276,9 +234,9 @@ async def test_get_financial_statement_falls_back_to_tier3_when_tier1_too_sparse
 
     company = CompanyORM(id=1, nse_symbol="CANBK", bse_code="532483")
 
-    async def fake_discover(nse, bse):
+    async def fake_discover(bse):
         return fd.FilingRef(
-            "NSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None
+            "BSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None
         )
 
     async def fake_extract(filing, statement_type):
@@ -333,8 +291,8 @@ async def test_a_full_filing_still_reads_screener_until_history_is_held(monkeypa
     from app.db.models import CompanyORM
     from app.services import fundamentals_service as svc
 
-    async def fake_discover(nse, bse):
-        return fd.FilingRef("NSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
+    async def fake_discover(bse):
+        return fd.FilingRef("BSE", date(2026, 6, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
 
     async def fake_extract(filing, statement_type):
         return [
@@ -470,7 +428,7 @@ async def test_a_year_to_date_xbrl_cash_flow_is_read_and_labelled_by_its_span(mo
 
     monkeypatch.setattr(fd, "_download", fake_dl)
     # The filing names only the quarter, which is not what its cash flow covers.
-    filing = fd.FilingRef("NSE", date(2026, 9, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
+    filing = fd.FilingRef("BSE", date(2026, 9, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
 
     [item] = await fd.extract_tier1_line_items(filing, StatementType.CASH_FLOW)
 
@@ -485,8 +443,8 @@ async def test_a_part_year_cash_flow_does_not_stand_in_for_the_screener_history(
     from app.db.models import CompanyORM
     from app.services import fundamentals_service as svc
 
-    async def fake_discover(nse, bse):
-        return fd.FilingRef("NSE", date(2026, 9, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
+    async def fake_discover(bse):
+        return fd.FilingRef("BSE", date(2026, 9, 30), PeriodType.QUARTERLY, True, "https://x/a.xml", None, None)
 
     async def fake_extract(filing, statement_type):
         return [
