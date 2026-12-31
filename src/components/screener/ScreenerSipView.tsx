@@ -27,7 +27,8 @@ import { BoardTabs } from './BoardTabs';
 import styles from './ScreenerSipView.module.css';
 
 interface ScreenerSipViewProps {
-  readonly initialPage: StockSipPage;
+  /** Null when the server did not fetch it: the tab then loads its own. */
+  readonly initialPage: StockSipPage | null;
   readonly facets: ScreenerFacets;
   readonly boardCounts?: { readonly mainboard: number; readonly sme: number };
 }
@@ -63,11 +64,13 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
   const [pageIdx, setPageIdx] = useState<number>(0);
 
-  const [data, setData] = useState<StockSipPage>(initialPage);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [data, setData] = useState<StockSipPage>(initialPage ?? { rows: [], total: 0 });
+  const [loading, setLoading] = useState<boolean>(initialPage === null);
+  // True until the first answer, so an empty table is not read as "no stocks match".
+  const [waiting, setWaiting] = useState<boolean>(initialPage === null);
   const [attempt, setAttempt] = useState<number>(0);
 
-  const isFirstRender = useRef(true);
+  const isFirstRender = useRef(initialPage !== null);
   const abortRef = useRef<AbortController | null>(null);
 
   // Debounce text search before hitting the API.
@@ -128,7 +131,9 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
         setData(UNAVAILABLE_PAGE);
       })
       .finally(() => {
-        if (abortRef.current === ctrl) setLoading(false);
+        if (abortRef.current !== ctrl) return;
+        setLoading(false);
+        setWaiting(false);
       });
 
     return () => ctrl.abort();
@@ -316,7 +321,7 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
       <div className={styles.resultsBar}>
         <p className={styles.count}>
           Historical SIP Return Screener
-          {!data.unavailable && (
+          {!data.unavailable && !waiting && (
             <>
               {' · '}
               <strong>{data.total.toLocaleString('en-IN')}</strong> stocks matching
@@ -326,7 +331,11 @@ export function ScreenerSipView({ initialPage, facets, boardCounts }: ScreenerSi
         <span className={styles.baselineTag}>₹5,000/mo whole-share baseline</span>
       </div>
 
-      {data.unavailable ? (
+      {waiting ? (
+        <div className={styles.empty} role="status" aria-busy="true">
+          <p className={styles.emptyBody}>Loading SIP returns…</p>
+        </div>
+      ) : data.unavailable ? (
         <div className={styles.empty} role="alert" aria-busy={loading}>
           <h2 className={styles.emptyTitle}>The Stock SIP data is not available right now</h2>
           <p className={styles.emptyBody}>This does not mean that no stocks match. Try again in a moment.</p>

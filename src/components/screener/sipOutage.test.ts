@@ -33,6 +33,13 @@ describe('Stock SIP tab', () => {
     expect(html).not.toContain('stocks matching');
   });
 
+  it('says it is loading, not that nothing matches, when the server sent no rows to start with (#686)', () => {
+    const html = renderToStaticMarkup(createElement(ScreenerSipView, { initialPage: null, facets }));
+    expect(html).toContain('Loading SIP returns');
+    expect(html).not.toContain('No Stock SIP records match');
+    expect(html).not.toContain('stocks matching');
+  });
+
   it('still says nothing matches when the service answered with no rows', () => {
     const html = view({ rows: [], total: 0 });
     expect(html).toContain('No Stock SIP records match');

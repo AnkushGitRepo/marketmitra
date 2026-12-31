@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageCountFor, pageWindow } from './pageMath';
+import { pageCountFor, pageWindow, pageToReload } from './pageMath';
 
 describe('pageWindow', () => {
   it('shows every page when there are few', () => {
@@ -26,5 +26,17 @@ describe('pageCountFor', () => {
     expect(pageCountFor(101, 50)).toBe(3);
     expect(pageCountFor(100, 50)).toBe(2);
     expect(pageCountFor(0, 50)).toBe(1);
+  });
+});
+
+describe('pageToReload', () => {
+  it('names the last page when the asked one is past the end but companies match (#686)', () => {
+    expect(pageToReload({ rows: 0, total: 120, pageSize: 50, page: 9 })).toBe(2);
+  });
+
+  it('asks for nothing otherwise', () => {
+    expect(pageToReload({ rows: 50, total: 120, pageSize: 50, page: 0 })).toBeNull();
+    expect(pageToReload({ rows: 0, total: 0, pageSize: 50, page: 3 })).toBeNull();
+    expect(pageToReload({ rows: 0, total: 40, pageSize: 50, page: 0 })).toBeNull();
   });
 });

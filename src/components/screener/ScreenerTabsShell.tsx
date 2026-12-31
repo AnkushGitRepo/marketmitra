@@ -1,14 +1,20 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import type { ScreenerFacets } from '@/lib/dashboard/screenerSchema';
 import type { StockSipPage } from '@/lib/screener/sipSchema';
 import { ScreenerModeTabs, type ScreenerMode } from './ScreenerModeTabs';
-import { ScreenerSipView } from './ScreenerSipView';
+
+// The SIP tab's code loads only when it is shown.
+const ScreenerSipView = dynamic(() => import('./ScreenerSipView').then((m) => m.ScreenerSipView), {
+  loading: () => <p role="status">Loading SIP returns…</p>,
+});
 
 interface ScreenerTabsShellProps {
   readonly initialMode: ScreenerMode;
-  readonly initialSipPage: StockSipPage;
+  /** Null unless the page opened on the SIP tab. */
+  readonly initialSipPage: StockSipPage | null;
   readonly facets: ScreenerFacets;
   readonly boardCounts?: { readonly mainboard: number; readonly sme: number };
   readonly fundamentalsView: ReactNode;

@@ -7,7 +7,7 @@ import { ScreenerInfo } from '@/components/screener/ScreenerInfo';
 import { ScreenerTabsShell } from '@/components/screener/ScreenerTabsShell';
 import { runStockSipPage } from '@/lib/dashboard/stockSip';
 import { ScreenerPageClient } from './ScreenerPageClient';
-import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from './pageMath';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES, pageToReload } from './pageMath';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -60,18 +60,20 @@ export default async function ScreenerPage({
 
   const pageSize =
     limit && (PAGE_SIZES as readonly number[]).includes(limit) ? limit : DEFAULT_PAGE_SIZE;
-  const pageIndex = Math.floor((offset ?? 0) / pageSize);
+  const askedPage = Math.floor((offset ?? 0) / pageSize);
   const initialMode = firstValue(params.tab) === 'sip' ? 'sip' : 'fundamentals';
 
-  const [stats, { rows, total, unavailable }, initialSipPage] = await Promise.all([
+  const runPage = (index: number) =>
+    runScreenerPage({ ...filters, limit: Math.min(pageSize, MAX_PAGE_SIZE), offset: index * pageSize });
+  const [stats, askedResult, initialSipPage] = await Promise.all([
     board === 'all' ? Promise.resolve(statsAll) : getScreenerStats(board),
-    runScreenerPage({
-      ...filters,
-      limit: Math.min(pageSize, MAX_PAGE_SIZE),
-      offset: pageIndex * pageSize,
-    }),
-    runStockSipPage(),
+    runPage(askedPage),
+    // Only the SIP tab needs its rows; switched to later, it fetches them itself.
+    initialMode === 'sip' ? runStockSipPage() : Promise.resolve(null),
   ]);
+  const lastPage = pageToReload({ rows: askedResult.rows.length, total: askedResult.total, pageSize, page: askedPage });
+  const pageIndex = lastPage ?? askedPage;
+  const { rows, total, unavailable } = lastPage === null ? askedResult : await runPage(lastPage);
   const coverage = stats ? coverageText(stats) : null;
   const pricesAsOf = stats?.quotes_updated_at ?? null;
   const staleWarning = staleFeedMessage(pricesAsOf, new Date());

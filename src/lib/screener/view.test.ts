@@ -9,6 +9,7 @@ import {
   highlightedKeys,
   orderColumns,
   parseSortValue,
+  sortStateOf,
   sortValueOf,
 } from './view';
 
@@ -76,6 +77,15 @@ describe('sort options', () => {
 
   it('defaults to market cap, high to low', () => {
     expect(sortValueOf({})).toBe('market_cap:desc');
+  });
+
+  it('shows the order the service really applies when no sort is chosen (#686)', () => {
+    expect(sortStateOf({})).toEqual({ key: 'market_cap', dir: 'desc' });
+    // Without a sort column the service ignores `order`.
+    expect(sortStateOf({ order: 'asc' })).toEqual({ key: 'market_cap', dir: 'desc' });
+    expect(sortValueOf({ order: 'asc' })).toBe('market_cap:desc');
+    expect(sortStateOf({ sort_by: 'roe', order: 'asc' })).toEqual({ key: 'roe', dir: 'asc' });
+    expect(sortStateOf({ sort_by: 'roe' })).toEqual({ key: 'roe', dir: 'desc' });
   });
 
   it('rejects unknown fields and directions', () => {
