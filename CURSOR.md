@@ -10,7 +10,7 @@ Cursor-only convenience (like `CLAUDE.md` for Claude Code).
 | Item | Purpose |
 |------|---------|
 | `AGENTS.md` | Workflow, safety, stack constraints |
-| `docs/HANDOFF.md` | Where we are, open work, gotchas |
+| `docs/HANDOFF.md` | Current focus, deploy, traps (live state: `npm run state`) |
 | `.cursor/rules/marketmitra.mdc` | Always-on summary of `AGENTS.md` |
 | `.cursor/skills/*` | Project skills (session start, new issue, PR checks, end of session, gotchas), mirrored from `.claude/skills`; see `docs/agent-setup.md` |
 

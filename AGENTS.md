@@ -11,8 +11,8 @@ here — if two files ever disagree, **this file wins**. Keep it short: detail l
    how to run/deploy it, and the gotchas that cost us time before.
 3. Read the last 3 entries of [`docs/session-log.md`](./docs/session-log.md).
 4. **Picking up an issue?** Run `npm run checkpoint -- resume <N>` before anything else (see below).
-   Check live state, do not trust memory: `git log --oneline -10`, `gh issue list`,
-   `gh pr list`, and the board https://github.com/users/AnkushGitRepo/projects/2.
+   Check live state, do not trust memory or documents: `npm run state` (main, production, pull requests, decisions waiting), `gh issue list`,
+   and the board https://github.com/users/AnkushGitRepo/projects/2.
 5. Next.js here is **v16 with breaking changes** — read the relevant guide in
    `node_modules/next/dist/docs/` before writing Next code (see the managed block at the bottom).
 
@@ -49,6 +49,16 @@ scope is genuinely ambiguous, confirm the criteria with the maintainer before bu
 issue already exists, work from it — never create a duplicate. Trivial doc typos don't need one.
 
 **Side findings get an issue too.** If you notice something wrong while doing other work, do not ignore it: check for an existing issue, create one as above (say what was and was not investigated) and tell the maintainer. Filing it is not permission to fix it in the current branch. Ask subagents to report such findings back.
+
+**A question only the maintainer can answer** (a product or cost choice, production data, a new account or service) gets the label
+`needs-decision` on its issue, with the options and your recommendation in a comment. Remove the label once answered. That label is the
+only list of waiting decisions.
+
+**Small changes** (one file, a few lines, no behaviour a user would notice, such as a typo or a comment) need the branch and PR, but no
+issue, checkpoint, feature-doc or session-log entry. Anything touching auth, data, money figures or migrations is never small.
+
+**Review the fix too.** When a review changes code around auth, stored data, migrations or rate limits, have the new diff reviewed again,
+or say plainly that it was not.
 
 **2. One branch per issue**, cut from an up-to-date `main`, named `fix/<issue#>-slug`,
 `feat/<issue#>-slug`, `chore/<issue#>-slug` or `docs/<issue#>-slug`. `main` is the **only**
@@ -117,10 +127,15 @@ on that issue ([0124](./docs/decisions/0124-issue-checkpoints.md)); **never** cr
 - **Record at once:** maintainer answers and approvals (`note <N> decision`), unanswered questions (`question`), and what was tried and failed (`gotcha`).
 - **Commit each finished piece** (and push the branch) so work is not only in one machine's working tree. Before a long command or a subagent, set `next` first.
 - An approval written in a checkpoint is history, not permission: ask again before a deploy, migration or destructive step.
+- One writer per issue: two agents updating one checkpoint can lose a change.
 - The comment is public: no secrets, no personal data. Set `AGENT_NAME` (or `--agent`) to your tool's name. Without Node or `gh`, edit the comment by hand in the same format.
 - Skip it for a change you will finish in one sitting of a few minutes, such as a typo.
 
 ## Safety rules (ask first)
+
+- **Assume local env files point at production data.** Do not run migrations, seeds, workers or delete scripts until you know which
+  database they reach. `alembic` refuses a database on another machine unless `ALLOW_REMOTE_MIGRATION=1` is set; setting it is the
+  maintainer's step. Scope background workers to the `local` user.
 
 - **Never deploy to production or run production migrations without the maintainer's explicit
   go-ahead.** Deploy = `npm run deploy:prod`, which wraps `vercel deploy --prod --yes` and deploys `main` as it is, with no new version (see HANDOFF). Production DB migrations need
@@ -166,22 +181,24 @@ npm run e2e            # Playwright; needs a local mongod (ADR 0107); first: npm
 cd services/fundamentals-api && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/uvicorn app.main:app --reload --port 8420  # fundamentals service
 .venv/bin/python -m pytest -q                        # Python tests
-.venv/bin/alembic upgrade head                       # DB migrations (local)
+.venv/bin/alembic upgrade head                       # DB migrations (refused for a remote database)
 bash scripts/smoke-test.sh                           # post-deploy checks against production
 ```
 
 More (deploying, production migrations, scheduled jobs, environment) in `docs/HANDOFF.md`.
+
+**When a rule fails twice, make it a check** (a test, a script or a hook) instead of adding more words here.
 
 ## Docs map
 
 - [`docs/CODEMAP.md`](./docs/CODEMAP.md) — **where things live**: directory map and feature → files table (update it when you add a folder, page or workflow)
 - [`docs/agent-setup.md`](./docs/agent-setup.md) — the agent folders (`.claude`, `.cursor`, `.agent`, `.agents`), their shared skills and how to keep them in sync
 - [`docs/features/`](./docs/features/README.md) — one page per feature (overview, diagrams, API, data model, failure modes, review log); the README holds the review loop and template. Work that can only be confirmed after a maintainer deploy is listed in the PR and the page's Review log
-- [`docs/HANDOFF.md`](./docs/HANDOFF.md) — **current state**, open work, environment, deploy, gotchas, and **how to check a data fix without waiting for the cache** (clear it with `gh workflow run clear-data-cache -f symbol=TCS`)
+- [`docs/HANDOFF.md`](./docs/HANDOFF.md) — what cannot be computed (kept under 150 lines): environment, deploy, gotchas, and **how to check a data fix without waiting for the cache** (clear it with `gh workflow run clear-data-cache -f symbol=TCS`)
 - `docs/architecture.md` — current system architecture (routes, components, data flow)
 - `docs/design-system.md` — colors/type/spacing/component patterns (landing page and token rules)
 - [`docs/design-kit.md`](./docs/design-kit.md) — **how the logged-in app must look and behave**: canvas, colour roles, type, shape, every component and its states, data states, motion, accessibility, voice, agent checklist, known drift. Read it before building any `/dashboard*`-style page.
-- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (latest: 0124 issue checkpoints; 0123 data export derived from the erasure registry; 0122 old multi-agent runs removed; 0121 account deletion needs a recent sign-in; 0120 paused accounts cannot write or use AI; 0118 encryption keys rotate; 0117 self-host answers only to known hostnames; 0116 the admin users page is derived from data we already hold; 0115 optional emails are opt-in; 0114 every notification email is designed; 0113 analyst memory, activity and search)
+- `docs/decisions/` — ADRs, one per decision, numbered, **never pruned** (search the folder by title)
 - `docs/data-sources.md` — every external API/scraper: endpoint, auth, rate limits, cost, ToS
 - `docs/api-surface.md` and `public/openapi.json` — public API for agent consumers
 - `docs/session-log.md` — the newest ~12 session entries; older ones are in `docs/archive/session-log/` (verbatim, one file per month, search with grep)
@@ -193,7 +210,7 @@ More (deploying, production migrations, scheduled jobs, environment) in `docs/HA
 
 At the end of a work session, and when a feature is approved as done:
 
-1. Update **`docs/HANDOFF.md` → "Where we are"** and add a short entry to `docs/session-log.md`
+1. Update the lines in **`docs/HANDOFF.md`** that changed (no commit ids or open-issue lists) and add a short entry to `docs/session-log.md`
    (what changed, what was verified, what is not).
 2. Collapse the finished feature's detail in `docs/architecture.md` to a 3–5 line summary + link;
    move full build detail (why, gotchas, abandoned approaches) to `docs/archive/<feature>.md`.
