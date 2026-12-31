@@ -82,3 +82,50 @@ describe('getOrGenerateIpoBrief (#698)', () => {
     expect(generateStructuredBrief).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('one generation at a time per brief (#698)', () => {
+  const insight = { content: '{"items":[]}', model: 'test-model', generatedAt: new Date('2026-12-27T00:00:00Z') };
+  const args = { ipo: SAMPLE_IPO, aiConfig: AI_CONFIG, mode: 'guarded' as const, userId: null };
+
+  const held = () => {
+    let release: (value: unknown) => void = () => {};
+    getOrGenerate.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    return (value: unknown) => release(value);
+  };
+
+  it('makes a second caller wait for the first and share its brief', async () => {
+    const release = held();
+    const first = getOrGenerateIpoBrief(args);
+    const second = getOrGenerateIpoBrief(args);
+    release({ ok: true, cached: false, insight });
+
+    expect(await first).toMatchObject({ ok: true, cached: false });
+    expect(await second).toMatchObject({ ok: true, cached: true, insight });
+    expect(getOrGenerate).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the second caller try with its own key when the first one fails", async () => {
+    const release = held();
+    getOrGenerate.mockResolvedValueOnce({ ok: true, cached: false, insight });
+    const first = getOrGenerateIpoBrief(args);
+    const second = getOrGenerateIpoBrief(args);
+    release({ ok: false, error: 'bad key' });
+
+    expect(await first).toMatchObject({ ok: false });
+    expect(await second).toMatchObject({ ok: true });
+    expect(getOrGenerate).toHaveBeenCalledTimes(2);
+  });
+
+  it('never shares across viewers, or a cached read with a forced refresh, and forgets a finished call', async () => {
+    getOrGenerate.mockResolvedValue({ ok: true, cached: false, insight });
+    await Promise.all([
+      getOrGenerateIpoBrief({ ...args, mode: 'unrestricted', userId: 'a' }),
+      getOrGenerateIpoBrief({ ...args, mode: 'unrestricted', userId: 'b' }),
+      getOrGenerateIpoBrief(args),
+      getOrGenerateIpoBrief({ ...args, force: true }),
+    ]);
+    await getOrGenerateIpoBrief(args);
+    expect(getOrGenerate).toHaveBeenCalledTimes(5);
+    getOrGenerate.mockReset();
+  });
+});

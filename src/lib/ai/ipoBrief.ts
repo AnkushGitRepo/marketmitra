@@ -25,33 +25,58 @@ export interface IpoBriefArgs {
   readonly force?: boolean;
 }
 
+// The version marker retires older briefs (v3: researched, #284; v4: no live figures in the text, #573;
+// v5: grounding retrieved only on a cache miss, so new news passages do not regenerate every open IPO, #698).
+function briefInputHash(ipo: Ipo, mode: PromptMode): string {
+  return hashInput({
+    v: 5,
+    mode,
+    ipo: [
+      ipo.price,
+      ipo.ipo_size_cr,
+      ipo.lot_size,
+      ipo.status,
+      ipo.subscription_times === null ? null : Math.floor(ipo.subscription_times),
+      ipo.gmp_pct === null ? null : Math.round(ipo.gmp_pct / GMP_PCT_BUCKET),
+      ipo.listing_date,
+      // Category demand, to the nearest whole multiple: a new bidding day changes it, a decimal tick does not.
+      [ipo.sub_retail, ipo.sub_snii, ipo.sub_bnii].map((n) => (n === null || n === undefined ? null : Math.round(n))),
+    ],
+  });
+}
+
+/** Generations running in this server instance, so callers who arrive together pay for one (#698). Another instance
+ * (the cron sweep is its own function) is not covered. */
+const inFlight = new Map<string, Promise<GetOrGenerateResult>>();
+
+async function singleFlight(key: string, run: () => Promise<GetOrGenerateResult>): Promise<GetOrGenerateResult> {
+  const running = inFlight.get(key);
+  if (running) {
+    const shared = await running.catch(() => null);
+    if (shared?.ok) return { ...shared, cached: true };
+    // The first call failed, perhaps on its own key: this caller tries with theirs.
+  }
+  const started = run();
+  inFlight.set(key, started);
+  try {
+    return await started;
+  } finally {
+    if (inFlight.get(key) === started) inFlight.delete(key);
+  }
+}
+
 export async function getOrGenerateIpoBrief(args: IpoBriefArgs): Promise<GetOrGenerateResult> {
   const { ipo, aiConfig, force } = args;
   // Unrestricted (ADR 0054, 0070) is per user: its brief is cached under the user, never in the shared guarded entry.
   const unrestricted = args.mode === 'unrestricted' && args.userId !== null;
   const mode: PromptMode = unrestricted ? 'unrestricted' : 'guarded';
   const userId = unrestricted ? args.userId : null;
+  const inputHash = briefInputHash(ipo, mode);
 
-  return getOrGenerate({
+  return singleFlight(JSON.stringify([ipo.slug, userId, inputHash, force === true]), () => getOrGenerate({
     scope: 'ipo',
     ...ipoBriefCacheKey(ipo.slug, userId),
-    // The version marker retires older briefs (v3: researched, #284; v4: no live figures in the text, #573;
-    // v5: grounding retrieved only on a cache miss, so new news passages do not regenerate every open IPO, #698).
-    inputHash: hashInput({
-      v: 5,
-      mode,
-      ipo: [
-        ipo.price,
-        ipo.ipo_size_cr,
-        ipo.lot_size,
-        ipo.status,
-        ipo.subscription_times === null ? null : Math.floor(ipo.subscription_times),
-        ipo.gmp_pct === null ? null : Math.round(ipo.gmp_pct / GMP_PCT_BUCKET),
-        ipo.listing_date,
-        // Category demand, to the nearest whole multiple: a new bidding day changes it, a decimal tick does not.
-        [ipo.sub_retail, ipo.sub_snii, ipo.sub_bnii].map((n) => (n === null || n === undefined ? null : Math.round(n))),
-      ],
-    }),
+    inputHash,
     ttlMs: TTL_MS,
     force,
     generate: async () => {
@@ -75,5 +100,5 @@ export async function getOrGenerateIpoBrief(args: IpoBriefArgs): Promise<GetOrGe
       // A guarded brief never carries the verdict items, even if the model wrote them.
       return { content: unrestricted ? out.content : dropItemKeys(out.content, IPO_VERDICT_KEYS, IPO_SPEC), model: out.model };
     },
-  });
+  }));
 }
