@@ -2,14 +2,22 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMailingCategory, type MailingCategory } from './categories';
 
 // A signed link that unsubscribes one user from one category without logging in. No expiry: an old email must still work.
-// The key is `EMAIL_UNSUBSCRIBE_SECRET`, or `CRON_SECRET` when that is unset, mixed with a label so the two uses never share a signature.
+// Signed with `EMAIL_UNSUBSCRIBE_SECRET`, or `CRON_SECRET` when that is unset, mixed with a label so the two uses never share a signature.
+// Both are accepted when checking, so setting the dedicated key does not break the links in emails already sent (#661).
 
 const LABEL = 'marketmitra-unsubscribe-v1';
 
 const sign = (body: string, secret: string): string => createHmac('sha256', `${LABEL}:${secret}`).update(body).digest('base64url');
 
-export function unsubscribeSecret(env: Readonly<Record<string, string | undefined>> = process.env): string {
-  return (env.EMAIL_UNSUBSCRIBE_SECRET || env.CRON_SECRET || '').trim();
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** The keys a link may be signed with, the signing key first. */
+export function unsubscribeVerifySecrets(env: Env = process.env): readonly string[] {
+  return [env.EMAIL_UNSUBSCRIBE_SECRET, env.CRON_SECRET].map((key) => key?.trim() ?? '').filter(Boolean);
+}
+
+export function unsubscribeSecret(env: Env = process.env): string {
+  return unsubscribeVerifySecrets(env)[0] ?? '';
 }
 
 export function signUnsubscribeToken(userId: string, category: MailingCategory, secret: string): string {
@@ -17,14 +25,18 @@ export function signUnsubscribeToken(userId: string, category: MailingCategory, 
   return `${body}.${sign(body, secret)}`;
 }
 
-export function verifyUnsubscribeToken(token: string, secret: string): { userId: string; category: MailingCategory } | null {
-  if (!secret) return null;
+const signedWith = (body: string, signature: string, secret: string): boolean => {
+  const expected = Buffer.from(sign(body, secret));
+  const given = Buffer.from(signature);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+};
+
+export function verifyUnsubscribeToken(token: string, secrets: string | readonly string[]): { userId: string; category: MailingCategory } | null {
+  const keys = (typeof secrets === 'string' ? [secrets] : secrets).filter(Boolean);
   const parts = token.split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
   const [body, signature] = parts;
-  const expected = Buffer.from(sign(body, secret));
-  const given = Buffer.from(signature);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  if (!keys.some((key) => signedWith(body, signature, key))) return null;
   try {
     const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { u?: unknown; c?: unknown };
     return typeof data.u === 'string' && data.u && isMailingCategory(data.c) ? { userId: data.u, category: data.c } : null;
