@@ -10,7 +10,7 @@ is already open.
 
 ## Decision
 
-- An entry has a third `kind`, `ipo`. `symbol` holds the IPO's slug from the data service (`GET /api/ipos`), not an NSE symbol.
+- An entry has a third `kind`, `ipo`. `symbol` holds the IPO's slug from the data service (`GET /ipos` on fundamentals-api; corrected 2026-12-31, #696: there is no `/api/ipos` route), not an NSE symbol.
 - The slug is stored **lower case** and may be up to 160 characters (a stock symbol or scheme code stays upper case, 30
   characters). The IPO alert matches the slug exactly, so upper-casing it, as the board does for symbols, would have made the
   alert never fire without any error. The schema validates and normalises per kind.
