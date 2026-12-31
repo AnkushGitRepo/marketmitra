@@ -2,6 +2,7 @@ import { isHosted } from '@/lib/deployment-mode';
 import { getDb } from '@/lib/mongodb';
 import { logEvent } from '@/lib/system/eventLog';
 import { eraseUserData } from './erasure';
+import { accountMailer } from './mailer';
 import { mongoLifecycleStore } from './lifecycleStore';
 import type { AccountDeps } from './service';
 
@@ -27,6 +28,7 @@ export function realAccountDeps(): AccountDeps {
     now: () => new Date(),
     erase: async (userId) => eraseUserData(await getDb(), userId),
     deleteSignIn: deleteClerkUser,
+    mail: accountMailer,
     log: async ({ level, message }) => {
       try {
         await logEvent({ level, source: SOURCE, message });

@@ -1,3 +1,4 @@
+import type { Recipient } from '@/lib/email/recipient';
 import { ErasureIncompleteError, type ErasureReport } from './erasure';
 import {
   daysUntilDeletion,
@@ -10,6 +11,7 @@ import {
   type AccountLifecycle,
   type AccountStatus,
 } from './lifecycle';
+import type { AccountNotice } from './notices';
 
 // What each account action does, in one place (#535, ADR 0097). Everything it touches comes in through `deps`, so the
 // order of the destructive steps can be tested without a database or a sign-in provider.
@@ -35,6 +37,20 @@ export interface LifecycleStore {
    * False when the record is gone (reactivated) or not due.
    */
   claimForPurge(userId: string, now: Date): Promise<boolean>;
+  /** Cancellable pending deletions dated after `now`, up to `until`, not yet reminded; soonest first. */
+  listReminderDue(now: Date, until: Date, limit: number): Promise<AccountLifecycle[]>;
+  /** Atomically marks the reminder as sent. False when it already was, or the deletion was cancelled or has started. */
+  claimReminder(userId: string): Promise<boolean>;
+  /** Gives a claim back when the reminder could not be sent, so the next run tries again. */
+  releaseReminder(userId: string): Promise<void>;
+}
+
+/** The account emails (#738). Hosted only. */
+export interface AccountMail {
+  /** The verified address on the sign-in account; null when there is none or it cannot be read. */
+  recipient(userId: string): Promise<Recipient | null>;
+  /** True when the mail provider accepted it. */
+  send(userId: string, to: Recipient, notice: AccountNotice): Promise<boolean>;
 }
 
 export interface AccountDeps {
@@ -46,6 +62,7 @@ export interface AccountDeps {
   readonly erase: (userId: string) => Promise<ErasureReport>;
   /** Removes the sign-in account (Clerk). Not called when self-hosted. */
   readonly deleteSignIn: (userId: string) => Promise<void>;
+  readonly mail: AccountMail;
   /** An operator event. Never carries a user id or any content, only counts. */
   readonly log: (event: { level: 'info' | 'warn'; message: string }) => Promise<void>;
 }
@@ -93,9 +110,22 @@ async function queueRetry(deps: AccountDeps, userId: string): Promise<void> {
   }
 }
 
+async function readAddress(deps: AccountDeps, userId: string): Promise<Recipient | null> {
+  if (!deps.hosted) return null;
+  return deps.mail.recipient(userId).catch(() => null);
+}
+
+/** An email never decides whether an account action succeeded. */
+export async function sendNotice(deps: AccountDeps, userId: string, to: Recipient | null, notice: AccountNotice): Promise<boolean> {
+  if (!to) return false;
+  return deps.mail.send(userId, to, notice).catch(() => false);
+}
+
 type EraseOutcome = { readonly ok: true; readonly erased: number } | { readonly ok: false; readonly what: string };
 
 async function eraseEverything(deps: AccountDeps, userId: string): Promise<EraseOutcome> {
+  // Read now: once the sign-in is deleted there is no address left to read.
+  const address = await readAddress(deps, userId);
   let report: ErasureReport;
   try {
     report = await deps.erase(userId);
@@ -110,6 +140,7 @@ async function eraseEverything(deps: AccountDeps, userId: string): Promise<Erase
       return { ok: false, what: 'sign-in account' };
     }
   }
+  await sendNotice(deps, userId, address, { kind: 'deleted' });
   return { ok: true, erased: report.total };
 }
 
@@ -126,6 +157,8 @@ export async function applyAccountAction(deps: AccountDeps, userId: string, requ
 
   if (transition.kind === 'set') {
     if (!(await deps.store.replaceIfUnchanged(current, transition.state))) return conflict;
+    const { deleteAfter } = transition.state;
+    if (deleteAfter) await sendNotice(deps, userId, await readAddress(deps, userId), { kind: 'deletion_scheduled', deleteAfter });
     return {
       ok: true,
       status: transition.state.status,
@@ -136,7 +169,11 @@ export async function applyAccountAction(deps: AccountDeps, userId: string, requ
 
   if (transition.kind === 'clear') {
     // Nothing removed and nothing left means another request already reactivated it.
-    if (!(await deps.store.cancel(userId)) && (await deps.store.get(userId))) return conflict;
+    const cancelled = await deps.store.cancel(userId);
+    if (!cancelled && (await deps.store.get(userId))) return conflict;
+    if (cancelled && current?.status === 'pending_deletion') {
+      await sendNotice(deps, userId, await readAddress(deps, userId), { kind: 'deletion_cancelled' });
+    }
     return { ok: true, status: 'active', daysUntilDeletion: null, deleteAfter: null };
   }
 

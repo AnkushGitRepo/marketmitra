@@ -6799,7 +6799,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success: true, data: { due, purged, failed } }"
+            "description": "{ success: true, data: { due, purged, failed, reminded } }"
           },
           "401": {
             "description": "Bad or missing bearer."
@@ -6815,7 +6815,7 @@
           "System"
         ],
         "summary": "Erase accounts past their 30-day deletion grace period",
-        "description": "Machine-to-machine. Bearer CRON_SECRET required in every environment (503 if unset, 401 on a bad bearer). Erases accounts whose scheduled deletion date has passed (their data, then their sign-in account) and returns counts only. GET and POST both accepted. `.github/workflows/account-purge.yml` calls it daily.",
+        "description": "Machine-to-machine. Bearer CRON_SECRET required in every environment (503 if unset, 401 on a bad bearer). Erases accounts whose scheduled deletion date has passed (their data, then their sign-in account), emails the owner that it is done, sends one reminder to accounts due within 7 days, and returns counts only. GET and POST both accepted. `.github/workflows/account-purge.yml` calls it daily.",
         "security": [
           {
             "cronBearer": []
@@ -6823,7 +6823,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ success: true, data: { due, purged, failed } }"
+            "description": "{ success: true, data: { due, purged, failed, reminded } }"
           },
           "401": {
             "description": "Bad or missing bearer."
