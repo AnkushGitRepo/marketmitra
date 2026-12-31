@@ -13,6 +13,7 @@ import {
   getNotificationChannelSettingsView,
   setNotificationChannels,
 } from '@/lib/userSettings';
+import { validationMessage } from '@/lib/validation/message';
 
 // Empty string clears that one channel; omitted leaves it untouched — same
 // convention as the rest of this settings surface.
@@ -44,7 +45,7 @@ export async function PUT(request: Request) {
 
   const parsed = putSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
+    return NextResponse.json({ success: false, error: validationMessage(parsed.error) }, { status: 422 });
   }
   const input = parsed.data;
 

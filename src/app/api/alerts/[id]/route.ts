@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { paramsSchemaForType, updateAlertSchema, validationMessage } from '@/lib/alerts/schemas';
+import { paramsSchemaForType, updateAlertSchema } from '@/lib/alerts/schemas';
 import { deleteAlert, getAlertById, updateAlert } from '@/lib/alerts/store';
 import type { AlertParams } from '@/lib/alerts/types';
+import { validationMessage } from '@/lib/validation/message';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getCurrentUserId();

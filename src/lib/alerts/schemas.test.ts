@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createAlertSchema, validationMessage } from './schemas';
+import { validationMessage } from '@/lib/validation/message';
+import { createAlertSchema } from './schemas';
 
 const price = (symbol: string) =>
   createAlertSchema.safeParse({ type: 'price_threshold', symbol, params: { direction: 'above', threshold: 1 } });
