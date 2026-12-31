@@ -102,3 +102,12 @@ async def test_a_refresh_stores_policy_notices_and_survives_an_empty_news_fetch(
 
     await svc._refresh_broad(session)
     assert "refresh-rbi" in await _urls(session)
+
+
+async def test_the_newest_headline_is_read_per_symbol(session):
+    """#704: one grouped query for all the symbols of a read."""
+    await svc._store(session, [_item("grp-old", "Mint", 3), _item("grp-new", "Mint", 1)], symbols=["ZZGRP"])
+
+    newest = await svc._newest_by_symbol(session, ["ZZGRP", "ZZNONE"])
+
+    assert newest == {"ZZGRP": NOW - timedelta(days=1)}
