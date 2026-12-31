@@ -2,8 +2,9 @@
 // from Server Components, same as the rest of fundamentalsApi.ts. Returns
 // an empty page on failure — callers render an honest empty state.
 
+import { after } from 'next/server';
 import { dataServiceFetchInit } from '@/lib/cache/dataCache';
-import { DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
+import { BULK_JOB_TIMEOUT_MS, DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -29,7 +30,37 @@ export interface NewsPage {
 
 const EMPTY: NewsPage = { items: [], next_cursor: null };
 
-/** The news page, or null when the data service could not be reached ("no news" and "service down" differ). */
+/** Short, so a finished refresh shows soon: the read it repeats only looks up stored rows. */
+const REVALIDATE_SECONDS = 60;
+/** One follow-up per query in this time: a cached answer keeps saying a refresh is due. */
+const FOLLOW_UP_GAP_MS = 60_000;
+let followedUp: ReadonlyMap<string, number> = new Map();
+
+/**
+ * Runs the refresh the data service put off (#942). It must be a request: the service has no CPU between requests.
+ * Nobody waits for it, so it gets longer than a read does; if it fails, the stored headlines stay.
+ */
+function refreshLater(path: string): void {
+  const now = Date.now();
+  if (now - (followedUp.get(path) ?? -Infinity) < FOLLOW_UP_GAP_MS) return;
+  followedUp = new Map([...followedUp].filter(([, at]) => now - at < FOLLOW_UP_GAP_MS)).set(path, now);
+
+  const run = () =>
+    fetch(`${BASE_URL}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(BULK_JOB_TIMEOUT_MS) }).then(
+      () => undefined,
+      () => undefined
+    );
+  try {
+    after(run);
+  } catch {
+    void run(); // no request scope to outlive
+  }
+}
+
+/**
+ * The news page, or null when the data service could not be reached ("no news" and "service down" differ).
+ * A reader gets stored headlines at once and the refresh follows. The retrieval indexer (`includeRegulatory`) waits.
+ */
 export async function getNewsOrNull(opts: {
   symbols?: string[];
   limit?: number;
@@ -43,13 +74,16 @@ export async function getNewsOrNull(opts: {
   if (opts.cursor) params.set('cursor', opts.cursor);
   if (opts.includeRegulatory) params.set('include_regulatory', 'true');
 
+  const path = `/news?${params.toString()}`;
+  if (!opts.includeRegulatory) params.set('defer_refresh', 'true');
+  const readPath = `/news?${params.toString()}`;
+
   try {
-    // News is refreshed server-side by the Python service's own TTL; a
-    // short Next cache keeps repeated dashboard loads cheap.
-    const path = `/news?${params.toString()}`;
-    const response = await fetch(`${BASE_URL}${path}`, { ...dataServiceFetchInit(path, 300), signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
+    const response = await fetch(`${BASE_URL}${readPath}`, { ...dataServiceFetchInit(readPath, REVALIDATE_SECONDS), signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS) });
     if (!response.ok) return null;
-    return (await response.json()) as NewsPage;
+    const { refresh_due: refreshDue, ...page } = (await response.json()) as NewsPage & { refresh_due?: boolean };
+    if (refreshDue) refreshLater(path);
+    return page;
   } catch {
     return null;
   }
