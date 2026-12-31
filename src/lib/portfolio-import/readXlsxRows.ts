@@ -13,7 +13,7 @@ const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 const UNREADABLE_EXIT_CODE = 2;
 
 export type XlsxRead =
-  | { readonly status: 'ok'; readonly rows: unknown[][] | null }
+  | { readonly status: 'ok'; readonly rows: unknown[][] | null; readonly rowNumbers?: number[] }
   /** It would take more time or memory than one upload is allowed. */
   | { readonly status: 'too_complex' };
 
@@ -21,7 +21,7 @@ export interface ReadOptions {
   readonly deadlineMs?: number;
 }
 
-/** The first sheet's rows, or `rows: null` for a workbook with no sheets. Throws when the workbook cannot be read. */
+/** The first sheet's rows that have something in them, with their numbers in the sheet, or `rows: null` for a workbook with no sheets. Throws when the workbook cannot be read. */
 export function readXlsxRows(buffer: Buffer, { deadlineMs = DEADLINE_MS }: ReadOptions = {}): Promise<XlsxRead> {
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -35,7 +35,10 @@ export function readXlsxRows(buffer: Buffer, { deadlineMs = DEADLINE_MS }: ReadO
         env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH },
       },
       (error, stdout, stderr) => {
-        if (!error) return resolve({ status: 'ok', rows: (JSON.parse(stdout) as { rows: unknown[][] | null }).rows });
+        if (!error) {
+          const { rows, rowNumbers } = JSON.parse(stdout) as { rows: unknown[][] | null; rowNumbers?: number[] };
+          return resolve({ status: 'ok', rows, rowNumbers });
+        }
         if (error.code === UNREADABLE_EXIT_CODE) return reject(new Error(`Unreadable workbook: ${stderr}`));
         // Killed at the deadline, aborted by V8 when out of memory, or too much output.
         if (error.killed || error.signal || error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return resolve({ status: 'too_complex' });

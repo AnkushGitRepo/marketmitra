@@ -28,19 +28,23 @@ async function readRows(buffer) {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer, { ignoreNodes: IGNORED_NODES });
   const worksheet = workbook.worksheets[0];
-  if (!worksheet) return null;
+  if (!worksheet) return { rows: null };
   const rows = [];
+  // Blank rows are left out, so each row's number in the sheet goes with it.
+  const rowNumbers = [];
   worksheet.eachRow({ includeEmpty: false }, (row) => {
     // `row.values` is 1-indexed: index 0 is always undefined.
-    if (rows.length < MAX_ROWS) rows.push(row.values.slice(1, MAX_COLUMNS + 1).map(cellToPrimitive));
+    if (rows.length >= MAX_ROWS) return;
+    rows.push(row.values.slice(1, MAX_COLUMNS + 1).map(cellToPrimitive));
+    rowNumbers.push(row.number);
   });
-  return rows;
+  return { rows, rowNumbers };
 }
 
 async function main() {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
-  process.stdout.write(JSON.stringify({ rows: await readRows(Buffer.concat(chunks)) }));
+  process.stdout.write(JSON.stringify(await readRows(Buffer.concat(chunks))));
 }
 
 main().catch((err) => {
