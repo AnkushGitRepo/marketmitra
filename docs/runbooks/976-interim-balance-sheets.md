@@ -23,20 +23,19 @@ without saying so. The data service runs on Cloud Run and reads its database URL
 from there.
 
 From `services/fundamentals-api`, with the virtualenv installed and `gcloud` signed in. The URL is never printed; `2>/dev/null` stays on
-every read of it.
+every read of it. The third command prints the host only; `None` or a blank line means the secret could not be read. `run` alone is the dry run and changes nothing; `--apply` backs up, deletes, verifies and commits.
 
 ```bash
 cd services/fundamentals-api
 export CLOUDSDK_PYTHON="$PWD/.venv/bin/python3.12"
 prod_url() { gcloud secrets versions access latest --secret=fundamentals-database-url --project marketmitra-data-6292 2>/dev/null; }
 
-# Prints the host and nothing else. "None" or a blank line means the secret could not be read.
 prod_url | .venv/bin/python -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.stdin.read().strip()).hostname)' 2>/dev/null
 
 run() { DATABASE_URL="$(prod_url)" ALLOW_REMOTE_MIGRATION=1 .venv/bin/python scripts/cleanup_interim_balance_sheets.py "$@"; }
 
-run                                    # dry run: changes nothing
-run --apply --confirm-host=HOST        # backs up, deletes, verifies, commits
+run
+run --apply --confirm-host=HOST
 ```
 
 The first line of the script's output is `database: <name> on <host>`. The host must be the Neon host the command above printed, and
@@ -68,8 +67,8 @@ after the next year end. This script leaves them.
 ## Undo
 
 ```bash
-run --restore "$HOME/marketmitra-backups/976-interim-balance-sheets-<time>.json"                              # how many rows are missing
-run --restore "$HOME/marketmitra-backups/976-interim-balance-sheets-<time>.json" --apply --confirm-host=HOST  # puts them back
+run --restore "$HOME/marketmitra-backups/976-interim-balance-sheets-<time>.json"
+run --restore "$HOME/marketmitra-backups/976-interim-balance-sheets-<time>.json" --apply --confirm-host=HOST
 ```
 
 Restore inserts the saved rows with their old ids. It never overwrites a row, and skips a company that no longer exists. A backup records
