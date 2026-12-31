@@ -7,7 +7,7 @@ import { resolvePromptMode } from '@/lib/ai/promptModeStore';
 import { hasEnoughIpoData } from '@/lib/ai/briefPrompts';
 import { getOrGenerateIpoBrief } from '@/lib/ai/ipoBrief';
 import { OPERATOR } from '@/lib/costs/ledger';
-import { getIpos } from '@/lib/dashboard/iposApi';
+import { getIposOrNull } from '@/lib/dashboard/iposApi';
 
 export const dynamic = 'force-dynamic';
 // A thinking model can take 35 to 100 s for one brief; 300 s is this plan's maximum, so a slow generation still finishes and is cached (#162).
@@ -33,7 +33,11 @@ async function handlePOST(request: Request) {
     );
   }
 
-  const ipo = (await getIpos()).find((i) => i.slug === slug);
+  const ipos = await getIposOrNull();
+  if (!ipos) {
+    return NextResponse.json({ success: false, error: 'The data service did not answer. Try again shortly.' }, { status: 502 });
+  }
+  const ipo = ipos.find((i) => i.slug === slug);
   if (!ipo) {
     return NextResponse.json({ success: false, error: 'That IPO is not in the current list.' }, { status: 404 });
   }

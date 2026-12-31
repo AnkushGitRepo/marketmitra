@@ -4,36 +4,6 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 > **Older entries are not lost.** Every entry older than the ones below is in [`docs/archive/session-log/`](./archive/session-log/README.md), one file per month, as it was written. Search it with grep instead of reading it (the README there has the commands). The Phase 0–10 build history is in the compressed [`session-log-archive.md`](./archive/session-log-archive.md) (Rollup 1 = Phases 0–7, Rollup 2 = Phase 8 + Phase 9, Rollup 3 = Phase 9 follow-ups + Phase 10). Per-feature build detail: [`/docs/archive/`](./archive/).
 
-## 2026-12-30 — Deploy of 767c04b and data service 00023-25w
-
-**What changed:** On the maintainer's "deploy and continue", deployed the data service (Cloud Run `00023-25w`, rollback `00022-f64`) and then the app (`767c04b`, v0.7.0).
-**Verified:** deploy smoke checks; price, statement and screener requests; app screener facets 200; no errors and no "Permission denied" lines on the new revision at check time.
-**Not verified:** that a price fetch from Yahoo ran on the new revision, so `#932` is not yet proven; signed-in pages.
-
-## 2026-12-30 — Filing periods, sector exclusion and table marks
-
-**What changed:** Merged `#986` (`#970`), `#990` (part of `#976`), `#991` (`#988`), `#992` (`#972`), `#993` (`#971`) and `#994` (`#960`). Filed `#985`, `#987`–`#989`.
-**Verified:** tests first; two reviewers. They caught a cleanup SQL on `#976` that could delete real year-end rows (replaced before anyone ran it) and March cash flow being marked as a quarter (fixed). CI.
-**Not verified:** not deployed; `#970` not checked against a real filing; no browser check. The corrected SQL has not been run.
-
-## 2026-12-30 — Deploy of 211659a and data service 00024-lh4
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00024-lh4`, rollback `00023-25w`) and then the app (`211659a`, v0.7.0).
-**Verified:** deploy smoke checks; balance sheet, cash flow, ratio, price and screener requests; no errors on the new revision at check time.
-**Not verified:** signed-in pages and the new column marks in a browser; the `#976` cleanup SQL has not been run.
-
-## 2026-12-31 — Lender sector, expired news, cash flow, cold start, sector names
-
-**What changed:** Merged `#999` (`#959`), `#1000` (`#943`), `#1001` (`#903`), `#1002` (`#985`), `#1003` (part of `#942`), `#1004` (`#989`), `#1005` (part of `#987`) and `#1006` (`#921`). Filed `#995`–`#998`. Left `#947`, `#952` open with reasons; `#973` held for the maintainer.
-**Verified:** tests first; two reviewers; the statement freshness fix on a local Postgres; CI.
-**Not verified:** not deployed; the data service image with `compileall` not built locally; no browser check; `#985` not checked against a real filing.
-
-## 2026-12-31 — Deploy of edcdb43 and data service 00025-fhj
-
-**What changed:** On the maintainer's "deploy", deployed the data service (Cloud Run `00025-fhj`, rollback `00024-lh4`; the image with compiled Python built) and then the app (`edcdb43`, v0.7.0). `#973` not merged.
-**Verified:** deploy smoke checks; cash flow, ratio, price, news and screener requests; no errors on the new revision at check time.
-**Not verified:** cold start times; signed-in pages and the Advisor warning in a browser.
-
 ## 2026-12-31 — Cron history, quarter marks, statement history and indexing
 
 **What changed:** Merged `#1009` (`#998`), `#1011` (`#1007`), `#1012` (`#997`), `#1013` (part of `#995`) and `#1014` (part of `#996`). Filed `#1008` and `#1010`. No rate limit changed.
@@ -87,3 +57,23 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** The maintainer reset the Neon password and stored it as secret version 2 (`#180`). Their redeploy failed on the system Python 3.9; redeployed as `00027-nm2` with the service's Python. The deploy script now picks that Python itself.
 **Verified:** data, IPO, screener and news requests answered; no errors or password failures on the new revision; smoke test passed.
 **Not verified:** the old Vercel data-service project's variables (paused project).
+
+## 2026-12-31 — Alert hardening and public API errors
+
+**What changed:** Merged `#1036` (part of `#661`) and `#1037` (part of `#726`), from separate worktrees while another agent did `#1032`. Filed `#1035`. No rate limit changed.
+**Verified:** tests first; a read-only review of each found nothing blocking; CI on `main` at `76ed7ba`; no open Dependabot alerts.
+**Not verified:** not deployed; no live MCP client or data-service outage tried.
+
+## 2026-12-31 — Deploy of 76ed7ba
+
+**What changed:** On the maintainer's "deploy", deployed the app (`76ed7ba`, v0.7.0): error tracking, the privacy page paragraph, alert hardening and public API errors. Data service unchanged (`00027-nm2`).
+**Verified:** deploy smoke checks; the privacy paragraph is live; the error-report endpoint refuses an anonymous request.
+**Then, on the maintainer's yes:** opened all 32 signed-in pages in their Chrome, read-only: none showed an error screen or a failed request, and the last 50 event log rows were all `info`.
+**Not verified:** clicking, saving, figures or phone layout; that a real production error reaches the System page.
+
+## 2026-12-31 — End of session summary
+
+**Done today:** security-first follow-ups and reliability fixes (`#1005` to `#1018`), issue checkpoints for resuming work in any agent (`#1020`), the workflow audit actions (`#1027`), error tracking and a signed-in page check (`#1030`), alert hardening and public API errors (`#1036`, `#1037`). Neon password rotated; admin enforcement and required `e2e` on; checkout excluded from iCloud. Production is `76ed7ba`, data service `00027-nm2`.
+**Waiting on the maintainer:** `gh issue list --label needs-decision`; whether to require `EMAIL_UNSUBSCRIBE_SECRET` (`#661`); whether to send one test error report to production.
+**Not verified:** actions and figures on signed-in pages; a real production error arriving; no other provider's agent has resumed from a checkpoint yet.
+

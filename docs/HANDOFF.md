@@ -18,7 +18,7 @@ they go stale within hours. Picking up an issue: `npm run checkpoint -- resume N
 
 ## Not verified by anyone
 
-Any signed-in page in production; re-verification before account deletion (try a Google-only account); a real phone; a screen reader; the
+Actions on signed-in pages in production (all 32 opened cleanly on 2026-12-31); re-verification before account deletion (try a Google-only account); a real phone; a screen reader; the
 admin users page on real Clerk data (ADR 0116); a real optional-email send and its one-click unsubscribe (ADR 0115; needs `EMAIL_CONTACT_LINE`
 on the host); whether `ADMIN_USER_IDS` and `ADVISOR_MODE` are set on Vercel (#243).
 

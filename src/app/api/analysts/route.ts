@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { loadDeskData } from '@/lib/analysts/deskData';
 import { ensureAnalystIndexes, MAX_ANALYSTS_PER_USER, spawnAnalyst } from '@/lib/analysts/store';
 import { getCurrentUserId } from '@/lib/currentUserId';
-import { getCompany } from '@/lib/dashboard/fundamentalsApi';
+import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
+import { getCompanyStrict } from '@/lib/dashboard/fundamentalsApi';
 import { withRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,14 @@ async function handlePOST(request: Request) {
   if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.message }, { status: 422 });
   const symbol = parsed.data.symbol.toUpperCase();
 
-  if (!(await getCompany(symbol))) {
+  let company;
+  try {
+    company = await getCompanyStrict(symbol);
+  } catch (error) {
+    if (!(error instanceof DataServiceUnavailableError)) throw error;
+    return NextResponse.json({ success: false, error: 'The data service did not answer. Try again shortly.' }, { status: 502 });
+  }
+  if (!company) {
     return NextResponse.json({ success: false, error: `Could not find "${symbol}". Check the NSE symbol.` }, { status: 404 });
   }
   try {

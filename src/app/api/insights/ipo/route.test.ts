@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = { userId: 'u1' as string | null, aiConfig: {} as object | null, ipos: [] as Array<Record<string, unknown>>, generated: 0, mode: 'guarded', reply: [{ key: 'listing', tone: 'neutral', text: 'ok' }] as Array<Record<string, string>>, cacheArgs: null as null | { key: string; userId: string | null; inputHash: string }, forced: undefined as boolean | undefined, system: '', grounded: false };
+const state = { userId: 'u1' as string | null, aiConfig: {} as object | null, ipos: [] as Array<Record<string, unknown>>, generated: 0, mode: 'guarded', reply: [{ key: 'listing', tone: 'neutral', text: 'ok' }] as Array<Record<string, string>>, cacheArgs: null as null | { key: string; userId: string | null; inputHash: string }, forced: undefined as boolean | undefined, down: false, system: '', grounded: false };
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => state.userId }));
 vi.mock('@/lib/ai/userAiConfig', () => ({ getAiConfig: async () => state.aiConfig }));
-vi.mock('@/lib/dashboard/iposApi', () => ({ getIpos: async () => state.ipos }));
+vi.mock('@/lib/dashboard/iposApi', () => ({ getIposOrNull: async () => (state.down ? null : state.ipos) }));
 vi.mock('@/lib/rag/insightContext', () => ({ retrieveInsightGrounding: async () => ({ passages: [] }) }));
 vi.mock('@/lib/ai/promptModeStore', () => ({ resolvePromptMode: async () => state.mode }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: async () => undefined }));
@@ -38,6 +38,7 @@ beforeEach(() => {
   state.reply = [{ key: 'listing', tone: 'neutral', text: 'ok' }];
   state.cacheArgs = null;
   state.forced = undefined;
+  state.down = false;
   state.ipos = [ipo({}), ipo({ slug: 'sparse-ipo', price: null, ipo_size_cr: null, gmp: 282 })];
 });
 
@@ -50,6 +51,13 @@ describe('POST /api/insights/ipo', () => {
     expect((await call('a-ipo')).status).toBe(400);
     state.aiConfig = {};
     expect((await call('missing')).status).toBe(404);
+  });
+  it('502s, not 404, when the data service does not answer, without calling the model', async () => {
+    state.down = true;
+    const res = await call('a-ipo');
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/did not answer/);
+    expect(state.generated).toBe(0);
   });
   it('refuses an IPO with neither a price nor a size, without calling the model', async () => {
     const res = await call('sparse-ipo');

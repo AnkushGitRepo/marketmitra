@@ -2017,11 +2017,17 @@
           "401": {
             "description": "Not authenticated."
           },
+          "404": {
+            "description": "The IPO is not in the current list."
+          },
+          "422": {
+            "description": "Invalid body, or not enough data on the IPO for a brief."
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           },
           "502": {
-            "description": "The brief could not be generated."
+            "description": "The data service did not answer, or the brief could not be generated."
           }
         }
       }
@@ -8573,6 +8579,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer."
           }
         }
       }
