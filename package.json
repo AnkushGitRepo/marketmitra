@@ -46,7 +46,8 @@
     "deploy:prod": "bash scripts/deploy-prod.sh",
     "eval:mitra:deterministic": "node evals/mitra-eval/run-cli.mjs",
     "agents:sync": "bash scripts/sync-agent-skills.sh",
-    "checkpoint": "node scripts/checkpoint.mjs"
+    "checkpoint": "node scripts/checkpoint.mjs",
+    "state": "node scripts/state.mjs"
   },
   "dependencies": {
     "@a2ui/react": "0.17.0",
