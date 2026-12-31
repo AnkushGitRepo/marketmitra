@@ -1499,6 +1499,84 @@
         }
       }
     },
+    "/api/alerts/uncovered": {
+      "get": {
+        "operationId": "getAlertsUncovered",
+        "tags": [
+          "Alerts"
+        ],
+        "summary": "Holdings with no active price alert",
+        "description": "Creates nothing. An active price alert is one on the holding's symbol of type price_threshold, percent_move, week52_breach, trailing_stop, cumulative_drawdown or portfolio_pnl, or active portfolio_rules with a below-average-cost line (which covers every holding). Paused and already-triggered alerts do not count. `data` has `symbols`, `unpriceable` (no price, so no alert can be added), the percentages the default pair would use (`trailPct`, `drawdownPct`, `windowSessions`), `roomFor` (holdings whose pair still fits under the alert limit) and `maxAlerts`.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The uncovered holdings."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "The holdings or alerts could not be read."
+          }
+        }
+      },
+      "post": {
+        "operationId": "postAlertsUncovered",
+        "tags": [
+          "Alerts"
+        ],
+        "summary": "Add the default alert pair to uncovered holdings",
+        "description": "Adds a re-arming trailing stop and drawdown alert to each of `symbols` that is still uncovered when the request runs, even with the auto-guardrails setting off (which is not changed). Writes one in-app notification and sends nothing outside the app. `data` lists `added`, `partial` (one of the two saved), `failed`, `overLimit`, `unpriceable` and `alertsCreated`. Repeating the request adds nothing twice.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "symbols": [
+                  "TCS",
+                  "INFY"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was added and what was not."
+          },
+          "401": {
+            "description": "Not authenticated."
+          },
+          "409": {
+            "description": "Another request is adding alerts for this user."
+          },
+          "422": {
+            "description": "Invalid input."
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "description": "Could not add the alerts."
+          }
+        }
+      }
+    },
     "/api/alerts/{id}": {
       "patch": {
         "operationId": "patchAlertsById",

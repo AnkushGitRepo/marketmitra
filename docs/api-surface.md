@@ -185,6 +185,19 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Response:** `data: null`.
 - **Errors:** `401` unauthenticated, `404` if not found/not owned.
 
+### `GET /api/alerts/uncovered`
+- **Purpose:** Held symbols with no active price alert (#1075). Creates nothing.
+- **Auth:** session only (access tokens are not accepted).
+- **Response:** `data`: `{ symbols, unpriceable, trailPct, drawdownPct, windowSessions, roomFor, maxAlerts }`. An active price alert is a `price_threshold`, `percent_move`, `week52_breach`, `trailing_stop`, `cumulative_drawdown` or `portfolio_pnl` alert on the symbol with status `active`, or active `portfolio_rules` with a below-cost line (covers every holding). `roomFor` is how many holdings' pairs still fit under the alert limit.
+- **Errors:** `401` not authenticated, `500` holdings or alerts could not be read.
+
+### `POST /api/alerts/uncovered`
+- **Purpose:** Add the default re-arming pair (trailing stop and drawdown, percentages from the risk profile) to those of `symbols` still uncovered. Works with the auto-guardrails setting off and does not change it. Writes one in-app notification; sends nothing externally.
+- **Auth:** session only.
+- **Request:** `{ symbols: string[] }` (1 to 500).
+- **Response:** `data`: `{ status, added, partial, failed, overLimit, unpriceable, alertsCreated }`.
+- **Errors:** `401`, `409` another request is adding for this user, `422` invalid body, `500`.
+
 ### `GET /api/mitra-activity`
 - **Purpose:** List every alert action Mitra has taken on its own — the default-guardrail hook on a new holding, or its own chat tools (ADR 0030) — most recent first, each with the `reason` it gave. A user's own edits made directly through the Alerts page are **not** logged here.
 - **Auth:** required; scoped to the current user.
