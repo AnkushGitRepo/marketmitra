@@ -193,6 +193,8 @@ stateDiagram-v2
 
 **Sort and nulls.** Sort is server-side over the whole match set. NULLs sort last. A negative debt/equity or P/B means negative net worth, not a low value: a maximum filter on either (zero or above, with no negative minimum) leaves those companies out, and a low-to-high sort puts them after the real values (#883). Market cap desc and symbol break ties (`screener_service.py:195-206`). The query builder still falls back to market cap for an unknown `sort_by`, but both APIs refuse one first.
 
+**Banks have no debt/equity** (#946, maintainer decision 2026-12-31). A bank's balance sheet labels the line `Borrowing`, which leaves out deposits, so the scraper does not read it: the column is blank, the row is stored as `partial`, and any debt/equity filter (the default screen's included) leaves banks out.
+
 **Exclusion.** Rows with `fetch_status = 'failed'` are excluded from the page, the count and the facets (`_filtered`, `get_screener_facets`).
 
 **Quote fields (Yahoo).** `bulkQuotes.ts`:
