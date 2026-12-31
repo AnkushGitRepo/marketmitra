@@ -44,8 +44,37 @@ describe('deskKeyNotice', () => {
     expect(deskKeyNotice([built, waiting], false, 'hosted')).toMatch(/1 stock here is not being watched/);
     expect(deskKeyNotice([built, waiting, waiting], false, 'hosted')).toMatch(/2 stocks here are not being watched/);
   });
-  it('claims nothing about analysts that already have a dossier, which still record plain events', () => {
-    expect(deskKeyNotice([built], false, 'hosted')).toBeNull();
+});
+
+describe('deskKeyNotice for analysts that already have a dossier (#1048)', () => {
+  const built = { hasDossier: true, status: 'active' as const };
+  const paused = { hasDossier: true, status: 'paused' as const };
+  const waiting = { hasDossier: false, status: 'initializing' as const };
+
+  it('says what still runs and what stopped', () => {
+    const notice = deskKeyNotice([built, built], false, 'hosted', true);
+    expect(notice).toMatch(/2 analysts with a dossier still run the basic daily check/);
+    expect(notice).toMatch(/price, volume, news, filing and results/);
+    expect(notice).toMatch(/breached thesis condition still alerts you/);
+    expect(notice).toMatch(/AI reading of events, web search, memory updates and analyst chat have stopped/);
+  });
+  it('covers built and unbuilt stocks together', () => {
+    const notice = deskKeyNotice([built, waiting], false, 'hosted', true);
+    expect(notice).toMatch(/1 stock here is not being watched/);
+    expect(notice).toMatch(/1 analyst with a dossier still runs the basic daily check/);
+  });
+  it('says a self-host runs the check only while the app is running', () => {
+    expect(deskKeyNotice([built], false, 'while-running', true)).toMatch(/basic daily check while the app is running/);
+  });
+  it('does not claim a check that is switched off or paused', () => {
+    expect(deskKeyNotice([built], false, 'hosted', false)).toMatch(/not running, because automatic analysts are off/);
+    expect(deskKeyNotice([built], false, 'off', true)).toMatch(/not running, because scheduled checks are switched off/);
+    expect(deskKeyNotice([paused], false, 'hosted', true)).toMatch(/Paused analysts are not checked/);
+    for (const n of [deskKeyNotice([built], false, 'hosted', false), deskKeyNotice([paused], false, 'hosted', true)]) expect(n).not.toMatch(/still run/);
+  });
+  it('claims no key state when it is unknown', () => {
+    expect(deskKeyNotice([built], null, 'hosted', true)).toBeNull();
+    expect(deskKeyNotice([built], true, 'hosted', true)).toBeNull();
   });
 });
 

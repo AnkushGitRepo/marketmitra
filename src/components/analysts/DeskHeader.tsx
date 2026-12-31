@@ -61,7 +61,11 @@ export function DeskHeader({ summary, dateLabel, usage, auto, hasAiKey, canBrief
                 <span>Automatic analysts</span>
                 <button type="button" role="switch" aria-checked={auto} aria-label="Automatic analysts" className={styles.switch} onClick={onToggleAuto} />
               </label>
-              <p className={styles.small}>Analysts run on their own with your AI key, at most {usage.cap} calls a day, and only when something material happens. Used today: {usage.used} of {usage.cap}.</p>
+              <p className={styles.small}>
+                {hasAiKey === false
+                  ? 'There is no working AI key, so analysts make no AI calls.'
+                  : `Analysts run on their own with your AI key, at most ${usage.cap} calls a day, and only when something material happens. Used today: ${usage.used} of ${usage.cap}.`}
+              </p>
               {canBrief && (
                 <>
                   <button type="button" className={styles.secondary} disabled={test.sending} onClick={() => void test.send()}>
