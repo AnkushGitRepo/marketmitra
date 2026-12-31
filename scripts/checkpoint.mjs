@@ -40,6 +40,12 @@ const SECRET_PATTERNS = [
 /** @param {string} text @returns {RegExp | null} */
 export const findSecret = (text) => SECRET_PATTERNS.find((pattern) => pattern.test(text)) ?? null;
 
+/** The status named by its word or by its mark, or null. @param {string | undefined} given */
+export function statusFrom(given) {
+  const key = String(given).toLowerCase();
+  return Object.keys(MARKS).find((status) => status === key || (key.trim() && MARKS[status] === key)) ?? null;
+}
+
 /** One line, so a note cannot add headings; `@name` outside code is quoted so GitHub notifies nobody. */
 function oneLine(text) {
   const flat = String(text).replace(/\s+/g, ' ').trim();
@@ -260,7 +266,7 @@ function main(argv) {
 
   const changes = {
     start: () => null,
-    step: () => (rest[0] && Object.hasOwn(MARKS, rest[1] ?? '') ? { type: 'step', name: rest[0], status: rest[1], note: rest[2] } : undefined),
+    step: () => (rest[0] && statusFrom(rest[1]) ? { type: 'step', name: rest[0], status: statusFrom(rest[1]), note: rest[2] } : undefined),
     next: () => (rest[0] ? { type: 'next', text: rest[0] } : undefined),
     note: () => (Object.hasOwn(SECTIONS, rest[0] ?? '') && rest[1] ? { type: 'note', kind: rest[0], text: rest[1] } : undefined),
   };

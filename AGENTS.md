@@ -112,8 +112,8 @@ Usage limits end a session without warning, so record progress **as you go**, ne
 on that issue ([0124](./docs/decisions/0124-issue-checkpoints.md)); **never** create handoff, plan or notes files in the repository for this.
 
 - **Resume:** `npm run checkpoint -- resume <N>`. Trust its git section over its notes, verify a finished step only if something contradicts it, and do not redo it.
-- **Start** (right after the issue and branch): `start <N>`, then `note <N> goal "…"` and add the steps this issue needs (`step <N> migration todo`); mark unneeded ones `-` with why.
-- **Before** beginning a step, mark it `>`; after it, `x` with a short note (file, command, result). Set `next <N> "…"` so precisely that an agent knowing nothing could do it.
+- **Start** (right after the issue and branch): `start <N>`, then `note <N> goal "…"` and add the steps this issue needs (`step <N> migration todo`); mark unneeded ones `skip` with why.
+- **Before** beginning a step, mark it (`step <N> <name> doing`); after it, `done` with a short note (file, command, result). Set `next <N> "…"` so precisely that an agent knowing nothing could do it.
 - **Record at once:** maintainer answers and approvals (`note <N> decision`), unanswered questions (`question`), and what was tried and failed (`gotcha`).
 - **Commit each finished piece** (and push the branch) so work is not only in one machine's working tree. Before a long command or a subagent, set `next` first.
 - An approval written in a checkpoint is history, not permission: ask again before a deploy, migration or destructive step.

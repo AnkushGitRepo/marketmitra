@@ -5,6 +5,7 @@ import {
   parseCheckpoint,
   renderCheckpoint,
   replay,
+  statusFrom,
   trustedComment,
   update,
 } from '../../scripts/checkpoint.mjs';
@@ -77,6 +78,13 @@ describe('agent checkpoints (#1019)', () => {
     const saved = renderCheckpoint(update(c, { type: 'next', text: 'go on' }, at('10:05')));
     for (const kept of ['  - read two files', '### My own heading', 'free text']) expect(saved).toContain(kept);
     expect(renderCheckpoint(parseCheckpoint(saved)!)).toBe(saved);
+  });
+
+  it('takes a status by its word or by the mark shown in the comment', () => {
+    expect(['todo', 'doing', 'done', 'skip'].map(statusFrom)).toEqual(['todo', 'doing', 'done', 'skip']);
+    expect(['>', 'x', 'X', '-'].map(statusFrom)).toEqual(['doing', 'done', 'done', 'skip']);
+    expect(statusFrom('finished')).toBeNull();
+    expect(statusFrom(undefined)).toBeNull();
   });
 
   it('refuses text that looks like a secret', () => {
