@@ -4,6 +4,7 @@ Upstash REST call is monkeypatched.
 
 import httpx
 import pytest
+from starlette.datastructures import Headers
 
 from app import rate_limit
 from app.config import Settings
@@ -90,7 +91,29 @@ async def test_pipeline_key_is_per_ip_and_window(monkeypatch):
     assert incr_cmd[1].startswith("mmf:rl:9.9.9.9:")
 
 
-def test_client_ip_prefers_forwarded_first_hop():
+def test_client_ip_prefers_forwarded_first_hop(monkeypatch):
+    monkeypatch.delenv("K_SERVICE", raising=False)
     assert rate_limit.client_ip({"x-forwarded-for": "5.5.5.5, 10.0.0.1"}, "127.0.0.1") == "5.5.5.5"
     assert rate_limit.client_ip({}, "127.0.0.1") == "127.0.0.1"
     assert rate_limit.client_ip({}, None) == "unknown-ip"
+
+
+@pytest.mark.parametrize("header", ["x-vercel-forwarded-for", "x-real-ip"])
+def test_cloud_run_ignores_vercel_headers_a_caller_can_forge(monkeypatch, header):
+    monkeypatch.setenv("K_SERVICE", "svc")
+    headers = {header: "6.6.6.6", "x-forwarded-for": "5.5.5.5, 203.0.113.9"}
+    assert rate_limit.client_ip(headers, "127.0.0.1") == "203.0.113.9"
+    assert rate_limit.client_ip({header: "6.6.6.6"}, "127.0.0.1") == "127.0.0.1"
+
+
+def test_cloud_run_reads_the_last_hop_across_repeated_header_lines(monkeypatch):
+    monkeypatch.setenv("K_SERVICE", "svc")
+    headers = Headers(raw=[(b"x-forwarded-for", b"6.6.6.6"), (b"x-forwarded-for", b"203.0.113.9")])
+    assert rate_limit.client_ip(headers, "127.0.0.1") == "203.0.113.9"
+
+
+@pytest.mark.parametrize("header", ["x-vercel-forwarded-for", "x-real-ip"])
+def test_off_cloud_run_platform_headers_still_win(monkeypatch, header):
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    headers = {header: "7.7.7.7", "x-forwarded-for": "5.5.5.5"}
+    assert rate_limit.client_ip(headers, "127.0.0.1") == "7.7.7.7"

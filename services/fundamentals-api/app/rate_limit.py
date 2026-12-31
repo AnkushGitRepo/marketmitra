@@ -80,23 +80,29 @@ async def check_rate_limit(ip: str, settings: Settings) -> RateLimitResult:
 def client_ip(headers: httpx.Headers | dict, fallback: str | None) -> str:
     """The caller's IP for rate limiting.
 
-    Platform-set headers win: on Vercel ``x-vercel-forwarded-for`` / ``x-real-ip``
-    are written by the edge and can't be forged, whereas the *first* hop of
-    ``x-forwarded-for`` is whatever the client sent — rotating it would dodge
-    the limit. ``x-forwarded-for`` is only a fallback, then the socket peer.
+    On Cloud Run (``K_SERVICE`` is set) only ``x-forwarded-for`` counts: Google's
+    front end appends the real client IP to its END, and everything else,
+    including ``x-vercel-forwarded-for`` and ``x-real-ip``, is whatever the caller
+    sent. Without it the key is the socket peer.
 
-    On Cloud Run (``K_SERVICE`` is set) Google's front end appends the real client
-    IP to the END of ``x-forwarded-for``, so the last hop is the trustworthy one
-    and the first is client-controlled.
+    Elsewhere platform-set headers win: on Vercel ``x-vercel-forwarded-for`` /
+    ``x-real-ip`` are written by the edge and can't be forged, whereas the *first*
+    hop of ``x-forwarded-for`` is whatever the client sent. It is only a fallback,
+    then the socket peer.
     """
     get = headers.get if hasattr(headers, "get") else (lambda _k: None)
+    if os.environ.get("K_SERVICE"):
+        # A repeated header arrives as separate lines and `get` returns only the first, so read them all.
+        lines = headers.getlist("x-forwarded-for") if hasattr(headers, "getlist") else [get("x-forwarded-for") or ""]
+        hops = _hops(",".join(lines))
+        return hops[-1] if hops else fallback or "unknown-ip"
     for name in ("x-vercel-forwarded-for", "x-real-ip"):
         value = get(name)
         if value and value.strip():
             return value.split(",")[0].strip()
-    xff = get("x-forwarded-for")
-    if xff:
-        hops = [hop.strip() for hop in xff.split(",") if hop.strip()]
-        if hops:
-            return hops[-1] if os.environ.get("K_SERVICE") else hops[0]
-    return fallback or "unknown-ip"
+    hops = _hops(get("x-forwarded-for") or "")
+    return hops[0] if hops else fallback or "unknown-ip"
+
+
+def _hops(forwarded_for: str) -> list[str]:
+    return [hop.strip() for hop in forwarded_for.split(",") if hop.strip()]
