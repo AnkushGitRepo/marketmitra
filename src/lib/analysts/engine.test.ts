@@ -287,6 +287,22 @@ describe('thesis criteria (#130)', () => {
     expect(await heartbeat(analyst({ criteria: [roceBelow10] }), deps())).toBe('journaled');
     expect(journal).toHaveLength(1);
   });
+  it('journals and notifies a breach before marking it breached, so a failed write cannot lose it (#748)', async () => {
+    liveSignals = withRoce(8);
+    const broken = { ...deps(), appendJournal: async () => Promise.reject(new Error('db down')) };
+    await expect(heartbeat(analyst({ criteria: [roceBelow10] }), broken)).rejects.toThrow('db down');
+    expect(savedBreaches).toBeUndefined();
+    expect(notices).toHaveLength(0);
+  });
+  it('does not report a breach twice when saving its flag failed after it was journaled (#748)', async () => {
+    liveSignals = withRoce(8);
+    const broken = { ...deps(), saveBreaches: async () => Promise.reject(new Error('db down')) };
+    await expect(heartbeat(analyst({ criteria: [roceBelow10] }), broken)).rejects.toThrow('db down');
+    expect(await heartbeat(analyst({ criteria: [roceBelow10] }), deps())).toBe('journaled');
+    expect(journal).toHaveLength(1);
+    expect(notices).toHaveLength(1);
+    expect(savedBreaches).toEqual([{ id: 'roce', breached: true }]);
+  });
   it('ignores a disabled criterion', async () => {
     liveSignals = withRoce(8);
     expect(await heartbeat(analyst({ criteria: [{ ...roceBelow10, enabled: false }] }), deps())).toBe('quiet');
@@ -369,6 +385,22 @@ describe('heartbeat with web search (#612)', () => {
     await heartbeat(analyst(), deps());
     expect(researchCalls).toBe(0);
     expect(journal.every((j) => j.body === null)).toBe(true);
+  });
+  it('cites only a page this check read, never an older change or fact (#748)', async () => {
+    bars = spike;
+    memory = {
+      facts: [{ id: 'f1', fact: 'Old fact.', source: 'https://old.example/f', updatedAt: NOW.toISOString(), origin: 'agent' }],
+      deltas: [{ id: 'd1', was: 'a', now: 'b', source: 'https://old.example/d', detectedAt: NOW.toISOString() }],
+      openQuestions: [],
+      updatedAt: null,
+    };
+    researchReply = found({}, { facts: [], delta: null });
+    await heartbeat(analyst(), deps());
+    expect(journal[0].sourceUrl).toBeNull();
+    journal = [];
+    researchReply = found({}, { delta: null });
+    await heartbeat(analyst(), deps());
+    expect(journal[0].sourceUrl).toBe('https://www.bseindia.com/a');
   });
 });
 
