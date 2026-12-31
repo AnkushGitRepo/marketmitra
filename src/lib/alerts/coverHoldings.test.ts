@@ -12,7 +12,10 @@ const m = vi.hoisted(() => ({
   logEvent: vi.fn(async () => undefined),
   takeCoverLock: vi.fn<(userId: string) => Promise<boolean>>(),
   releaseCoverLock: vi.fn<(userId: string) => Promise<void>>(),
+  getPricesStrict: vi.fn<(symbol: string, period: string) => Promise<unknown[] | null>>(),
+  getQuotesWithStatus: vi.fn<(symbols: string[]) => Promise<{ quotes: { symbol: string; price: string | null }[]; fallbackFailed: boolean }>>(),
 }));
+vi.mock('@/lib/dashboard/fundamentalsApi', () => ({ getPricesStrict: m.getPricesStrict, getQuotesWithStatus: m.getQuotesWithStatus }));
 vi.mock('@/lib/holdings', () => ({ listHoldings: m.listHoldings }));
 vi.mock('./store', () => ({ listAlerts: m.listAlerts, createAlert: m.createAlert, MAX_ALERTS_PER_USER: 100 }));
 vi.mock('./symbolCheck', () => ({ isPriceableSymbol: m.isPriceableSymbol }));
@@ -36,6 +39,8 @@ beforeEach(() => {
   m.getPreferences.mockResolvedValue({ onboarding: { riskProfile: null } });
   m.deliverNotification.mockResolvedValue({});
   m.takeCoverLock.mockResolvedValue(true);
+  m.getPricesStrict.mockResolvedValue([]);
+  m.getQuotesWithStatus.mockImplementation(async (symbols) => ({ quotes: symbols.map((symbol) => ({ symbol, price: '1' })), fallbackFailed: false }));
   m.releaseCoverLock.mockResolvedValue(undefined);
 });
 
@@ -48,7 +53,9 @@ describe('getCoverage', () => {
       trailPct: 10,
       drawdownPct: 15,
       windowSessions: 4,
-      roomFor: 50,
+      roomFor: 1,
+      trailOnly: [],
+      alertsToAdd: 2,
       maxAlerts: 100,
     });
     expect(m.createAlert).not.toHaveBeenCalled();
@@ -63,7 +70,7 @@ describe('getCoverage', () => {
 describe('coverHoldings', () => {
   it('adds the default pair with the auto setting off, without touching it, and records one in-app summary', async () => {
     const result = await coverHoldings('u1', ['TCS', 'INFY']);
-    expect(result).toEqual({ status: 'done', added: ['TCS', 'INFY'], partial: [], failed: [], overLimit: [], unpriceable: [], alertsCreated: 4 });
+    expect(result).toEqual({ status: 'done', added: ['TCS', 'INFY'], trailOnly: [], partial: [], failed: [], overLimit: [], unpriceable: [], alertsCreated: 4 });
     expect(m.createAlert.mock.calls.map((c) => `${c[1].symbol}:${c[1].type}`)).toEqual([
       'TCS:trailing_stop',
       'TCS:cumulative_drawdown',
@@ -119,5 +126,49 @@ describe('coverHoldings', () => {
     m.listHoldings.mockRejectedValue(new Error('db'));
     await expect(coverHoldings('u1', ['TCS'])).rejects.toThrow('db');
     expect(m.releaseCoverLock).toHaveBeenCalled();
+  });
+});
+
+describe('a symbol with no price history', () => {
+  const drawdownOnly = { type: 'cumulative_drawdown', symbol: 'GOLDBEES', status: 'active', params: {} } as Alert;
+
+  beforeEach(() => {
+    m.listHoldings.mockResolvedValue(held('GOLDBEES', 'TCS'));
+    m.getPricesStrict.mockImplementation(async (s) => (s === 'GOLDBEES' ? null : []));
+  });
+
+  it('is offered one alert, and a drawdown alert on it does not cover it', async () => {
+    m.listAlerts.mockResolvedValue([drawdownOnly]);
+    expect(await getCoverage('u1')).toMatchObject({ symbols: ['GOLDBEES', 'TCS'], trailOnly: ['GOLDBEES'], alertsToAdd: 3 });
+  });
+
+  it('gets the trailing stop only', async () => {
+    expect(await coverHoldings('u1', ['GOLDBEES', 'TCS'])).toMatchObject({ added: ['TCS'], trailOnly: ['GOLDBEES'], partial: [], alertsCreated: 3 });
+    expect(m.createAlert.mock.calls.map((c) => `${c[1].symbol}:${c[1].type}`)).toEqual([
+      'GOLDBEES:trailing_stop',
+      'TCS:trailing_stop',
+      'TCS:cumulative_drawdown',
+    ]);
+  });
+
+  it('is not assumed when the data service cannot be asked', async () => {
+    m.getPricesStrict.mockRejectedValue(new Error('down'));
+    expect(await getCoverage('u1')).toMatchObject({ trailOnly: [] });
+  });
+});
+
+describe('portfolio rules and prices', () => {
+  const rulesAlert = { type: 'portfolio_rules', symbol: null, status: 'active', params: { costDrawdownPct: [10] } } as unknown as Alert;
+
+  beforeEach(() => m.listAlerts.mockResolvedValue([rulesAlert]));
+
+  it('do not cover a holding with no price', async () => {
+    m.getQuotesWithStatus.mockResolvedValue({ quotes: [{ symbol: 'TCS', price: '1' }], fallbackFailed: false });
+    expect(await getCoverage('u1')).toMatchObject({ symbols: ['INFY'] });
+  });
+
+  it('say the check failed when a price source did not answer', async () => {
+    m.getQuotesWithStatus.mockResolvedValue({ quotes: [], fallbackFailed: true });
+    await expect(getCoverage('u1')).rejects.toThrow(/price/);
   });
 });

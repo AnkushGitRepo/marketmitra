@@ -79,10 +79,33 @@ describe('uncoveredSymbols', () => {
   });
 });
 
+describe('what cannot be judged does not cover', () => {
+  const drawdown = alert({ type: 'cumulative_drawdown', symbol: 'GOLDBEES', params: { windowSessions: 4, pct: 15 } as Alert['params'] });
+
+  it('ignores a drawdown alert on a symbol with no price history', () => {
+    const facts = { noHistory: new Set(['GOLDBEES']) };
+    expect(watchesPrice(drawdown, 'goldbees', facts)).toBe(false);
+    expect(uncoveredSymbols([{ symbol: 'GOLDBEES' }], [drawdown], facts)).toEqual(['GOLDBEES']);
+    expect(uncoveredSymbols([{ symbol: 'GOLDBEES' }], [drawdown])).toEqual([]);
+  });
+
+  it('ignores the portfolio rules for a holding with no price', () => {
+    const facts = { unpriced: new Set(['ABC']) };
+    expect(uncoveredSymbols([{ symbol: 'ABC' }, { symbol: 'TCS' }], [rules({ costDrawdownPct: [10] })], facts)).toEqual(['ABC']);
+  });
+});
+
 describe('planCover', () => {
-  it('gives whole pairs only, up to the alert limit', () => {
-    expect(planCover(['A', 'B', 'C'], 95, 100)).toEqual({ fits: ['A', 'B'], overLimit: ['C'] });
-    expect(planCover(['A'], 99, 100)).toEqual({ fits: [], overLimit: ['A'] });
-    expect(planCover(['A'], 120, 100)).toEqual({ fits: [], overLimit: ['A'] });
+  const pair = (symbol: string) => ({ symbol, size: 2 });
+
+  it('adds whole holdings in order up to the alert limit', () => {
+    expect(planCover([pair('A'), pair('B'), pair('C')], 95, 100)).toEqual({ fits: ['A', 'B'], overLimit: ['C'], alerts: 4 });
+    expect(planCover([pair('A')], 120, 100)).toEqual({ fits: [], overLimit: ['A'], alerts: 0 });
+  });
+
+  it('counts a holding that gets one alert as one, and stops at the first that does not fit', () => {
+    const one = { symbol: 'E', size: 1 };
+    expect(planCover([one], 99, 100)).toEqual({ fits: ['E'], overLimit: [], alerts: 1 });
+    expect(planCover([pair('A'), one], 99, 100)).toEqual({ fits: [], overLimit: ['A', 'E'], alerts: 0 });
   });
 });
