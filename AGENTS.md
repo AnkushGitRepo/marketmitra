@@ -50,6 +50,19 @@ issue already exists, work from it — never create a duplicate. Trivial doc typ
 
 **Side findings get an issue too.** If you notice something wrong while doing other work, do not ignore it: check for an existing issue, create one as above (say what was and was not investigated) and tell the maintainer. Filing it is not permission to fix it in the current branch. Ask subagents to report such findings back.
 
+**Start from the user** ([0125](./docs/decisions/0125-start-from-the-user.md)). Working code nobody needs, or that confuses, is not done.
+
+- **Before building** a feature, page or visible change, write a **user brief** in the issue: who it is for and in what situation; what
+  they are trying to do, and why; what they do today; how this helps; what could confuse or mislead them; how we will know it helped.
+- **Say what each answer rests on:** `seen` (a real user said or did it; say who and when), `maintainer` (their own view) or `guess`.
+  Never present a guess, or an AI persona, as research; never invent users, quotes or numbers.
+- If who needs it or why is only a guess and the work is more than small, ask the maintainer before building. A bug that breaks
+  something users already rely on needs no permission: just say who it hits and how.
+- **Simplest thing that works:** prefer improving or removing something over a new page, setting or option.
+- **After building,** use it as a first-time user would, empty, loading and error states and a phone width included: is the next step
+  obvious, is every word plain (no jargon or unexplained figure), can they recover from a mistake, could a number or AI text be read as
+  advice or as more certain than it is? Fix what you find, or say what is left, in the PR's "For the user" section.
+
 **A question only the maintainer can answer** (a product or cost choice, production data, a new account or service) gets the label
 `needs-decision` on its issue, with the options and your recommendation in a comment. Remove the label once answered. That label is the
 only list of waiting decisions.
@@ -169,7 +182,7 @@ on that issue ([0124](./docs/decisions/0124-issue-checkpoints.md)); **never** cr
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0125) for a real decision. ADRs are never pruned.
+  ADR (next number: 0126) for a real decision. ADRs are never pruned.
 
 ## Commands
 
