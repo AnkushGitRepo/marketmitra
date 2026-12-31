@@ -34,25 +34,28 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 - **Third parties seen:** the open-source `fund-disclosures` project (MIT code, a small public API, no stated terms) and `mfdata.in` (not reachable when checked). Neither is a dependency.
 - **Cost:** free to fetch; paid vendors are ruled out. **Storage:** about 6 MB a month for equity Direct-Growth schemes, about 20 MB a month for every disclosed scheme (estimates). The production Neon project measured 163.86 MB on 2026-11-24 against the free plan's 1 GB.
 
-### NSE (National Stock Exchange) public endpoints
-- **Type:** public API (unofficial — no formal developer program or SLA)
-- **Used for:** quotes, corporate actions, IPO data (`nsepython`), shareholding pattern (direct call to `/api/corporates-holdings`), XBRL quarterly result filings
-- **Endpoint(s):** `www.nseindia.com/api/*` — via the `nsepython` library, plus a direct `httpx` call for `/api/corporates-holdings` (not wrapped by any library)
-- **Auth:** none — but requires replicating a browser session/cookie handshake (visit the homepage first) or requests are rejected
-- **Rate limits:** no official published limit; ~3 req/s is the community-reported practical ceiling, respected as etiquette in `app/ingestion/rate_limit.py`
-- **Cost:** free
-- **ToS notes:** NSE's site terms don't sanction automated collection of these endpoints. In practice, NSE enforces this at the infrastructure level — this project's own dev environment was blocked outright by NSE's Akamai edge (403 on a plain homepage GET) during development. Accepted trade-off, documented plainly in [ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md) — not presented as an officially sanctioned integration.
+### NSE company lists (`archives.nseindia.com`)
+- **Type:** published CSV files
+- **Used for:** the company master (search and the screener universe): `EQUITY_L.csv` (main board) and `SME_EQUITY_L.csv` (SME)
+- **Endpoint(s):** `https://archives.nseindia.com/content/equities/EQUITY_L.csv`, `.../emerge/corporates/content/SME_EQUITY_L.csv`
+- **Auth:** none. **Rate limits:** none published. **Cost:** free
+- **Fallback:** the copies bundled in `app/data/` when a file is refused or unusable (the SME one was not reachable when the list was built, [ADR 0066](./decisions/0066-sme-universe.md)). The log then says the live copy was unusable.
+- **ToS notes:** same unofficial-access position as [ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md). Sent with our own client name.
+
+### NSE website endpoints (removed)
+`www.nseindia.com` is **not used**: it refuses the service (403, or a redirect then 403). The quote, shareholding, filing-results and corporate-actions fetches and `nsepython` were removed on 2026-12-31, not worked around ([ADR 0126](./decisions/0126-no-nse-website-fetches-and-honest-client-name.md)). No replacement: live quotes come from Yahoo, shareholding from Screener.in.
 
 ### BSE (Bombay Stock Exchange) public endpoints
 - **Type:** public API (unofficial), via the `bsedata` library
-- **Used for:** quotes (fallback/companion to NSE within Tier 1)
-- **Endpoint(s):** wrapped by `bsedata`; not called directly
+- **Used for:** Tier 1 quotes and results announcements (`AnnGetData`). Both need a BSE scrip code, which nothing populates yet, so neither is called today ([ADR 0024](./decisions/0024-live-quote-yahoo-finance2-and-stock-aggregate-endpoint.md))
+- **Endpoint(s):** quotes wrapped by `bsedata` (which sends its own browser User-Agent, #1079); announcements from `api.bseindia.com` with our own client name
 - **Auth:** none
-- **Rate limits:** none published; treated with the same etiquette as NSE
+- **Rate limits:** none published
 - **Cost:** free
-- **ToS notes:** same unofficial-access caveat as NSE. Verified working live during development in the same environment where NSE was blocked — the two exchanges did not fail together.
+- **ToS notes:** unofficial access ([ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md)). Quotes were verified working live during development.
 
 ### Yahoo Finance (`yfinance`)
+- **Client identity:** the library itself impersonates a Chrome browser; our code does not set it. Open question, #1079.
 - **Type:** public API (unofficial, reverse-engineered — no formal support contract from Yahoo)
 - **Used for:** Tier 2 fallback — live/historical price data, and quote-field gap-fill (company name, industry, sector) when Tier 1 doesn't return them. Also the sole backing source for `GET /indices` and for `GET /quote` (batched live quote — last price / prev close / intraday % / 52-week range — polled by the Phase 5 alerts engine, see [ADR 0014](./decisions/0014-alerts-engine-scope.md)); NSE/BSE are blocked from this environment and Screener.in is fundamentals-only, so yfinance is the only viable source for index-level and intraday-quote data.
 - **Endpoint(s):** wrapped by the `yfinance` library
@@ -85,7 +88,7 @@ Read directly from the Next app via `yahoo-finance2` (`src/lib/dashboard/yahooQu
 - **Type:** scraper (Tier 3, last resort) **and**, separately, the Screener feature's bulk universe source (ADR 0025)
 - **Used for:** named/computed ratios (P/E, ROCE, ROE, etc.) not available as raw data from Tiers 1–2; also a fallback for shareholding pattern and financial statement line items — **and**, via a second, independent access pattern, the entire NSE universe's screener_metrics table (market cap, P/E, P/B, ROE, ROCE, dividend yield, debt/equity, 3y sales/profit growth CAGR, sector/industry)
 - **Endpoint(s):** `https://www.screener.in/company/<symbol>/consolidated/`, via `scrapling`'s static `Fetcher` — same URL pattern for both access patterns, just at very different scale and cadence (one page per user request vs. ~2,570 pages once daily)
-- **Auth:** none
+- **Auth:** none. Requests carry our own client name, not a browser's ([ADR 0126](./decisions/0126-no-nse-website-fetches-and-honest-client-name.md))
 - **Peers table (#521):** the `#peers` table (it comes with the company page; the old `/api/company/<warehouse id>/peers/` fragment answers GET with 405 and is no longer called, #934) differs by sector, so `_parse_peer_rows` finds CMP, P/E, market cap, dividend yield, quarterly profit and sales (and their growth) and ROCE by **header name**, ignores any other column, and returns nothing when cmp, P/E or market cap is absent. Never map these by position. Cells marked `data-column-group` (sector KPIs) are dropped before matching, because later "similar companies" rows replace them with one spanning cell; the company's own row is found by `data-company-id` as it may have no company link; and a page with no `#peers` section falls back to `/company/<symbol>/`.
 - **Standalone-only companies (#940):** for a company with no consolidated results, `/consolidated/` has blank top ratios, no sector breadcrumb, no pros/cons and every statement column marked `(S)`. When **every** dated column is marked, ratios, statements, peers, pros/cons and the bulk snapshot are read from `/company/<symbol>/` instead (one extra request; the bulk job paces it). A page with any consolidated column is kept, and its `(S)` columns are not stored, so consolidated and standalone figures are never mixed for one company. If the standalone page cannot be fetched, the read counts as failed.
 - **Rate limits:** none published. The per-company lazy path retries with backoff on failure (`app/ingestion/tier3_screener_scrapling/scraper.py`); the bulk path (`scripts/refresh_screener_universe.py`) self-imposes 2 req/s — deliberately more conservative than NSE's own ~3 req/s community rate, since this is a much larger sustained burst than any single lazy fetch generates.
@@ -157,7 +160,7 @@ Read directly from the Next app via `yahoo-finance2` (`src/lib/dashboard/yahooQu
 - **Endpoint(s):** `https://www.chittorgarh.com/` IPO dashboard pages, via `scrapling`'s static parser, isolated in `services/fundamentals-api/app/ingestion/tier3_ipo_scraper/`
 - **Which site, exactly:** the scraper reads **InvestorGain** (`investorgain.com`, Chittorgarh's sister site; its images come from `chittorgarh.net`), not `chittorgarh.com`: the live report `/report/ipo-gmp-live/331/` for the calendar, GMP and the overall subscription, and, since #285, each IPO's **subscription page** (`/subscription/<slug>/<id>/`, linked from the report row as `/gmp/<slug>/<id>/`) for the latest bidding day's multiples by category (QIB, NII, small NII, big NII, retail). Same method, same ToS position ([ADR 0074](./decisions/0074-ipo-category-subscription-and-odds.md)); one extra page per open or closed IPO per refresh, paced 2 s apart and capped at 15.
 - **Auth:** none
-- **Rate limits:** none published; scraped at most every `ipo_cache_ttl_minutes` (~60) via lazy refresh-on-read, with request pacing and a browser-like User-Agent
+- **Rate limits:** none published; scraped at most every `ipo_cache_ttl_minutes` (~60) via lazy refresh-on-read, with request pacing and our own client name, not a browser's ([ADR 0126](./decisions/0126-no-nse-website-fetches-and-honest-client-name.md))
 - **Cost:** free
 - **ToS notes:** Reviewed 2026-09-06. Chittorgarh's Disclaimer & Privacy Statement (`chittorgarh.com/article/disclaimer-and-privacy-statement/238/`) states *"no user may distribute, modify, transmit, or use the contents in any manner for public or commercial purposes without prior written permission"*, and the site returns `403` to non-browser clients. This is **not a sanctioned integration** — it is an accepted known risk on the same terms as Screener.in (ADR 0011): kept in one isolated, swappable module; GMP shown only with an "unofficial grey-market estimate, not from any exchange" caveat and degrading to "unavailable" on any scrape failure; alerts on GMP skip rather than fire on missing data. If the source becomes unworkable, the module is swapped or GMP is dropped, without touching the rest of the IPO tracker.
 

@@ -193,10 +193,10 @@ plain-language coverage table in [`services/fundamentals-api/README.md`](../serv
 - **Stack:** FastAPI (async), PostgreSQL via SQLAlchemy async + asyncpg (Alembic), pydantic
   v2, httpx, orjson. Postgres not MongoDB — tabular data, a deliberate per-service
   exception.
-- **Three-tier free-data fallback chain**, tried per-field: Tier 1 `nsepython`/`bsedata` +
+- **Three-tier free-data fallback chain**, tried per-field: Tier 1 `bsedata` +
   XBRL/PDF parsing → Tier 2 `yfinance` → Tier 3 Scrapling against Screener.in (isolated
-  module). Every record carries `source_tier`. **NSE blocks non-browser/non-Indian traffic
-  at the Akamai edge** — confirmed in dev; this is *why* Tiers 2–3 are real fallbacks.
+  module). Every record carries `source_tier`. **NSE's website refuses the service**, so it is
+  not asked ([ADR 0126](./decisions/0126-no-nse-website-fetches-and-honest-client-name.md)).
 - **Endpoints:** company / ratios / shareholding / financials (profit_and_loss, balance_sheet, cash_flow and Screener's `ratios` history) / prices / documents / announcements (exchange filings, categorised) / insights (Screener's pros and cons) / peers /
   `GET /indices` / `GET /search?q=` (~2,570 NSE equities) / `GET /quote?symbols=` (batched
   live quote) / `GET /news` / `GET /ipos` + `POST /ipos/ingest`. All in
@@ -206,12 +206,10 @@ plain-language coverage table in [`services/fundamentals-api/README.md`](../serv
   `requirements.txt` and the code avoids `scrapling.fetchers.Fetcher` (pulls a ~130 MB Playwright
   driver it never uses).
 - **Financial statements — Tier 1 + Tier 3** (2026-09-06): `app/ingestion/filing_discovery.py`
-  finds the most recent NSE/BSE results filing (NSE `/api/corporates-financial-results`
-  primary, BSE `AnnGetData` fallback), and `xbrl_parser` / `pdf_financials` extract it as the
+  finds the most recent BSE results filing (`AnnGetData`; needs a `bse_code`, which nothing
+  populates yet, so none is found today), and `xbrl_parser` / `pdf_financials` extract it as the
   latest period; the Screener scrape fills the history (read alongside a filing only when none is
-  held yet, #997) and serves as the fallback when discovery comes up empty. The NSE fetch is unverified from a blocked environment (ADR 0011)
-  — parsers are fixture-tested and every failure collapses to "Tier 1 had nothing", so no
-  regression. `financials_tier1_enabled` config flag turns it off. A cash flow is read
+  held yet, #997) and serves as the fallback when discovery comes up empty. Every failure collapses to "Tier 1 had nothing". `financials_tier1_enabled` config flag turns it off. A cash flow is read
   as the year to date and labelled from its XBRL context (`quarterly`, `irregular` for six or nine
   months, or `annual`); when it is not a full year, Screener is read too for the years (#985).
 

@@ -241,7 +241,7 @@ export interface QuoteOut {
   source_tier: string;
 }
 
-/** The fundamentals-api's own quote endpoint (NSE -> BSE, ADR 0024) —
+/** The fundamentals-api's own quote endpoint (BSE only, ADR 0126) —
  * `cache: 'no-store'` since the whole point is a fresh price each call; the
  * Python service already holds its own short in-process cache so this
  * doesn't hammer the upstream. Returns null (never a fabricated price) on
@@ -262,7 +262,7 @@ async function fetchFundamentalsApiQuotes(symbols: string[]): Promise<QuoteOut[]
 
 /** Batched live "price right now" quote — used by the dashboard/portfolio UI
  * and the alerts engine (ADR 0014) alike. yahoo-finance2 is tried first
- * (ADR 0024); the fundamentals-api's own NSE -> BSE chain is the fallback
+ * (ADR 0024); the fundamentals-api's own BSE quote is the fallback
  * for whatever symbols it couldn't resolve. Never a fabricated price: a
  * symbol both sources come up short on is simply absent from the result. */
 export async function getQuotes(symbols: string[]): Promise<QuoteOut[]> {
