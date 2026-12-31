@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Mitra news pulse is kept for its full hour even when a new headline arrives, so it is not paid for again on your AI key; "Re-read tone with Gemini" now sends only headlines it has not read yet. (#704)
 - If your AI key stops working, the Agents page now says what your analysts with a dossier still do (the daily price, news, filing and results check and thesis alerts) and what has stopped. (#1048)
 - Cash entries and the decision journal are now indexed per user, like the other portfolio collections. (#680)
+- Mutual funds: fund and compare pages now show before your portfolio check finishes, the SIP simulator downloads six years of history once instead of the whole of it on every switch, and a CSV export that changed while it was being read asks you to retry instead of repeating one fund and missing another. (#692)
 - The screener says "Prices refreshed" instead of "Prices as of", because the date is when prices were fetched, not the day they traded.
 - The API explorer now asks for confirmation before sending real `DELETE` or AI-spending `POST` requests on your signed-in session. (#726)
 - News headline and summary text sent to Gemini Decision 2 now collapses newlines and repeated whitespace before numbering so untrusted headlines cannot forge extra numbered items. (#703)

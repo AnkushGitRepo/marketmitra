@@ -426,3 +426,14 @@ whose latest AMFI line is "N.A." keeps its previous NAV on its page; (4) a negat
 **Check after deploy:** the next scheduled `refresh-funds` run is green (AMFI, the tracker and GitHub served their files without a redirect).
 
 **Update, 2026-12-31 (#691, partial):** route and Playwright tests for the fund pages and API, a hashed requirements file for the refresh job, shape checks on fund reads, plain-digit `limit`/`offset`, lenses kept across a reload and no silently dropped compare code. Still open: the back button does not undo filters (the filters replace the history entry, as on the Screener; which changes should make one is a product choice), an ingest route answers 503 when unconfigured and 401 for a wrong token (kept: it tells the operator which it is), and a `limit` above 200 is still reduced to 200. The client IP headers were fixed in #1067 and #1068.
+
+**Update, 2026-12-31 (#692, partial):**
+
+- **X-Ray streams.** The detail page's X-Ray (`FundXRaySection`) and the compare page's summary and table no longer wait for the holdings: they stream in with Suspense, the compare blocks showing without the portfolio fit until it arrives.
+- **NAV history.** The SIP simulator reads `range=6y` (cut by the Next route from the data service's `10y`) and `FundChartPanel` keeps it, so switching charts does not fetch again. The growth race reads `10y` instead of `max`.
+- **Export.** Pages after the first are asked with `with_total=false`; a fund served on two pages (the ranking moved) answers 503; the filename carries the date in India.
+- **Coverage line.** The counts come from `coverage` in the facets answer; until the data service is deployed the page still runs the two list queries.
+- **Ingest.** The scheme upsert rewrites a row only when a value changes.
+
+Still open: a stricter export rate bucket and keyset paging, the table rendering both layouts, NAV points for every scheme, per-scheme round trips and re-computation in `recompute_metrics`, a parallel backfill, and new indexes (a migration).
+
