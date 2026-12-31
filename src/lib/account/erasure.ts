@@ -20,6 +20,7 @@ export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
   systemUptimeDays: 'Public uptime history for the whole deployment, not tied to any user.',
   web_provider_state: 'Which web-search services are resting and the credits used this month, for the whole deployment (45-day TTL on the counters); holds no user id.',
   priceRefreshCursor: 'The ticker the daily price refresh stopped at, one per deployment mode; holds no user id.',
+  unreadableFilings: 'URLs of public company filings the indexer could get no text from, with the date; holds no user id.',
   accountLifecycle: 'The record of a deactivation or pending deletion. It must outlive the data erase so a failed sign-in deletion can be retried; the account service removes it last.',
 };
 

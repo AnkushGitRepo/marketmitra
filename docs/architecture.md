@@ -453,7 +453,8 @@ unavailable.
 - **Indexer** — `POST /api/cron/index-corpus` (`CRON_SECRET` bearer,
   `.github/workflows/index-corpus.yml`, every 2 h): news (chunk → embed → upsert, 45-day
   retention) + annual-report filings. BSE answers the data service's PDF downloads with 403, so the
-  run stops asking a host after three failures in a row (#996); no browser is imitated.
+  run stops asking a host after three failures in a row (#996); no browser is imitated. A document that gave no text
+  (the service answered 422, or it has none) is kept in `unreadableFilings` and not asked for again for 7 days.
 - **Retrieval** — `src/lib/rag/retrieve.ts` `retrieve()`: query embed → `$vectorSearch`
   over `{ userId ∈ [null, caller] }` (+ `docType`/`symbol` filters). Returns `null`, never
   throws.

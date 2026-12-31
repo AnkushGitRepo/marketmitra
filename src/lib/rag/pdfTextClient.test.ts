@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { fetchPdfText } = await import('./pdfTextClient');
+const { fetchPdfText, readPdfText } = await import('./pdfTextClient');
 
 const okJson = (body: unknown) => ({ ok: true, json: async () => body }) as Response;
 
@@ -47,5 +47,28 @@ describe('fetchPdfText', () => {
   it('returns null when fetch throws', async () => {
     (fetch as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('network'));
     expect(await fetchPdfText('https://x/a.pdf')).toBeNull();
+  });
+});
+
+describe('readPdfText', () => {
+  const respond = (value: unknown) => (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(value);
+
+  it('says unreadable when the service refuses the document', async () => {
+    respond({ ok: false, status: 422 } as Response);
+    expect(await readPdfText('https://x/a.pdf')).toEqual({ status: 'unreadable' });
+  });
+
+  it('says unreadable when the document has no text', async () => {
+    respond(okJson({ text: '  ', page_count: 0 }));
+    expect(await readPdfText('https://x/a.pdf')).toEqual({ status: 'unreadable' });
+  });
+
+  it('says unavailable for a service failure, a network failure or a missing token', async () => {
+    respond({ ok: false, status: 503 } as Response);
+    expect(await readPdfText('https://x/a.pdf')).toEqual({ status: 'unavailable' });
+    (fetch as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('timeout'));
+    expect(await readPdfText('https://x/a.pdf')).toEqual({ status: 'unavailable' });
+    vi.stubEnv('IPO_INGEST_TOKEN', '');
+    expect(await readPdfText('https://x/a.pdf')).toEqual({ status: 'unavailable' });
   });
 });

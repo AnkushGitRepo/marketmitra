@@ -17,7 +17,8 @@ import {
   type EnsureIndexesResult,
 } from './chunks';
 import { embedBatch } from './embed';
-import { fetchPdfText } from './pdfTextClient';
+import { readPdfText } from './pdfTextClient';
+import { rememberUnreadable, wasUnreadable } from './unreadableFilings';
 
 /** Cap the windows embedded for one document so a 400-page DRHP can't blow
  *  a single cron run's time budget. */
@@ -269,10 +270,21 @@ function startingAtToday(symbols: readonly string[], now: Date): string[] {
   return [...symbols.slice(start), ...symbols.slice(0, start)];
 }
 
+/** The memory only saves requests, so a failure to use it is recorded and the run goes on. */
+async function remembered<T>(run: FilingsRun, fallback: T, action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (err) {
+    run.errors.push(`filings: unreadable-document memory failed: ${errorText(err)}`);
+    return fallback;
+  }
+}
+
 async function indexFilings(
   symbols: string[],
   maxFilings: number,
-  maxPages: number
+  maxPages: number,
+  now: Date
 ): Promise<FilingsRun> {
   const run: FilingsRun = { seen: 0, indexed: 0, skipped: 0, errors: [] };
   const failuresInARow = new Map<string, number>();
@@ -306,6 +318,12 @@ async function indexFilings(
         continue;
       }
 
+      // Not counted against the host: its other documents still get their turn.
+      if (await remembered(run, false, () => wasUnreadable(doc.url, now))) {
+        run.skipped += 1;
+        continue;
+      }
+
       const host = hostOf(doc.url);
       const failures = failuresInARow.get(host) ?? 0;
       if (failures >= MAX_HOST_FAILURES) {
@@ -314,9 +332,10 @@ async function indexFilings(
       }
 
       try {
-        const pdf = await fetchPdfText(doc.url, { maxPages });
-        if (!pdf || !pdf.text.trim()) {
+        const read = await readPdfText(doc.url, { maxPages });
+        if (read.status !== 'ok') {
           run.skipped += 1;
+          if (read.status === 'unreadable') await remembered(run, undefined, () => rememberUnreadable(doc.url, now));
           failuresInARow.set(host, failures + 1);
           if (failures + 1 === MAX_HOST_FAILURES) {
             run.errors.push(`filings: ${MAX_HOST_FAILURES} PDFs in a row from ${host} gave no text, not asking it again this run`);
@@ -332,7 +351,7 @@ async function indexFilings(
           title: doc.title,
           publishedAt: validPeriod,
         };
-        const res = await indexTextDocument(source, meta, pdf.text);
+        const res = await indexTextDocument(source, meta, read.pdf.text);
         if (res.windows > 0) run.indexed += 1;
         else run.skipped += 1;
       } catch (err) {
@@ -372,7 +391,8 @@ export async function indexCorpus(options: IndexCorpusOptions = {}): Promise<Ind
   const filings = await indexFilings(
     startingAtToday(filingSymbols(options.filingSymbols), now),
     options.maxFilings ?? 3,
-    options.filingMaxPages ?? 120
+    options.filingMaxPages ?? 120,
+    now
   );
   errors.push(...filings.errors);
 
