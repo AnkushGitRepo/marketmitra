@@ -167,6 +167,7 @@ const NOTICE_COPY: Record<NoticeKind, { readonly cta: string; readonly manage: s
   ipo: { cta: 'View the IPO', manage: 'Manage alerts', footnote: 'IPO details change quickly. Check the exchange and the registrar before you act. This is not a recommendation.' },
   insight: { cta: 'Open in MarketMitra', manage: 'Notification settings', footnote: 'Written by Mitra from your own data. Not investment advice.' },
   system: { cta: 'Open MarketMitra', manage: 'Notification settings', footnote: 'You get this because of how you set up MarketMitra. Not investment advice.' },
+  account: { cta: 'Open MarketMitra', manage: 'How we handle your data', footnote: 'Sent to the address on your account because of a change to the account. It cannot be turned off.' },
 };
 
 export function buildNoticeEmail(input: NoticeEmailInput, opts?: { strict?: boolean }): RenderedEmail {

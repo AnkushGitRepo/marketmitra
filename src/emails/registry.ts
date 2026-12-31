@@ -31,8 +31,8 @@ export const EMAIL_REGISTRY: Readonly<Record<TemplateName, EmailRegistryEntry>> 
   },
   notice: {
     status: 'live',
-    sentBy: 'Every other notification email: IPO and IPO-watch, fund NAV, valuation, portfolio, guardrail, advisor and system notices, and any stock alert without a live quote.',
-    files: ['src/lib/notifications/alertEmail.ts', 'src/lib/notifications/channels.ts', 'src/lib/notifications/deliver.ts'],
+    sentBy: 'Every other notification email: IPO and IPO-watch, fund NAV, valuation, portfolio, guardrail, advisor and system notices, and any stock alert without a live quote. Also account deletion scheduled, cancelled, reminded and completed.',
+    files: ['src/lib/notifications/alertEmail.ts', 'src/lib/notifications/channels.ts', 'src/lib/notifications/deliver.ts', 'src/lib/account/notices.ts'],
   },
   'morning-brief': {
     status: 'live',
