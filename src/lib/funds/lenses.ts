@@ -2,6 +2,7 @@
 // lens is just a shareable URL and the panel shows what it set. Thresholds live here and
 // nowhere else. Pure, so it tests without a browser.
 
+import { effectiveFilters } from './defaultView';
 import { canonicalQuery } from './draft';
 import type { FundFilters } from './params';
 
@@ -52,9 +53,17 @@ export function lensFilters(lens: Lens, base: FundFilters): FundFilters {
   return { plan: base.plan ?? 'direct', ...lens.filters };
 }
 
-/** Which lens, if any, the applied filters are exactly; the plan and paging do not matter. */
+/** What a screen asks the data service, leaving out the plan, so two ways of writing one screen compare equal. */
+function screenKey(filters: FundFilters): string {
+  return canonicalQuery(effectiveFilters(withExplicitSort({ ...filters, plan: undefined })));
+}
+
+/**
+ * Which lens, if any, the applied filters are exactly; the plan and paging do not matter. A shared link is read on
+ * top of the opening view, so a search lens arrives carrying a sector-fund choice that the search overrides.
+ */
 export function activeLens(filters: FundFilters): LensId | null {
-  const key = canonicalQuery(withExplicitSort({ ...filters, plan: undefined }));
-  const match = LENSES.find((lens) => canonicalQuery(withExplicitSort(lens.filters)) === key);
+  const key = screenKey(filters);
+  const match = LENSES.find((lens) => screenKey(lens.filters) === key);
   return match?.id ?? null;
 }
