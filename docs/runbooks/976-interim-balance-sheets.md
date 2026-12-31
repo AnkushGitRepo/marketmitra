@@ -5,7 +5,7 @@ Script: `services/fundamentals-api/scripts/cleanup_interim_balance_sheets.py`. I
 ## What it deletes
 
 An `annual` Screener balance sheet row, only when the same company, date and label now has a newer `quarterly` Screener row, no stored
-P&L year ended on that date, and an earlier P&L year ended in a different month. So no figure is lost: each deleted row has a twin.
+P&L year ended on that date, and an earlier Screener P&L year ended in a different month. So no figure is lost: each deleted row has a twin.
 
 ## Before
 
@@ -34,7 +34,7 @@ The first line of output names the database host. Check it is the data service's
 | --- | --- |
 | `delete` | rows that will be removed |
 | `kept_year_end` | has a twin, but the date is, or looks like, a real year end |
-| `kept_no_pnl` | has a twin, but no earlier P&L year is stored to judge it by |
+| `kept_no_pnl` | has a twin, but no earlier Screener P&L year is stored to judge it by |
 | `kept_no_replacement` | looks like a half year, not read again yet (or its twin came from an exchange filing) |
 | `kept_replacement_older` | the annual row is newer than its twin; `--apply` refuses while this is above 0 |
 
@@ -47,8 +47,8 @@ writing, or the table has gained a column). A lock timeout means a page read was
 
 Afterwards: `gh workflow run clear-data-cache -f tag=fundamentals`, then `run` once more; `delete` should be 0.
 
-Some `kept_no_replacement` rows may never get a twin: a company whose latest figures come from its exchange filing is not read from
-Screener again, and Screener drops a half-year column after the next year end. This script leaves them.
+Some `kept_no_replacement` rows may never get a twin: a company nobody views is not read again, and Screener drops a half-year column
+after the next year end. This script leaves them.
 
 ## Undo
 
