@@ -297,21 +297,37 @@ async def test_a_deferred_read_serves_stored_rows_at_once_and_leaves_the_refresh
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("stored_age_days", [None, 90])
-async def test_a_deferred_read_still_fetches_when_nothing_stored_covers_the_period(monkeypatch, stored_age_days):
-    """An empty chart would read as "no history" when it only means "not fetched yet"."""
+@pytest.mark.parametrize(("stored_age_days", "period"), [(None, "1mo"), (90, "1mo"), (11, "5y"), (90, "5y")])
+async def test_a_deferred_read_still_fetches_when_nothing_recent_is_stored(monkeypatch, stored_age_days, period):
+    """Old rows would leave the short ranges empty and drop the holding from them without a word."""
     calls = _counting_history(monkeypatch, [_bar(date.today(), 10.0)])
     stored = None if stored_age_days is None else _stale_point(date.today() - timedelta(days=stored_age_days))
 
     result = await svc.get_price_history(
         _FakeSession([_Scalar(stored), None, _Scalars([])]),
         CompanyORM(id=1, nse_symbol="ACME"),
-        period="1mo",
+        period=period,
         defer_refresh=True,
     )
 
     assert len(calls) == 1
     assert result.state is None
+
+
+@pytest.mark.asyncio
+async def test_rows_ten_days_old_are_still_recent_enough_to_show_first(monkeypatch):
+    """Weekends and market holidays leave the newest bar several days behind."""
+    calls = _counting_history(monkeypatch, [])
+    stored = _stale_point(datetime.now(UTC).date() - timedelta(days=10))
+
+    result = await svc.get_price_history(
+        _FakeSession([_Scalar(stored), _Scalars([stored])]),
+        CompanyORM(id=1, nse_symbol="ACME"),
+        defer_refresh=True,
+    )
+
+    assert result.state == "refresh-due"
+    assert calls == []
 
 
 @pytest.mark.asyncio

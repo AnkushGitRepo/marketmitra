@@ -572,6 +572,10 @@ def _missed_recently(company_id: int) -> bool:
     return missed is not None and datetime.now(UTC) - missed < _PRICE_MISS_RETRY
 
 
+# The newest stored bar a deferred read will show first. Older rows would leave the short ranges empty, so those
+# reads wait. Ten days covers a weekend with market holidays.
+_DEFERRABLE_AGE = timedelta(days=10)
+
 HistoryState = Literal["refresh-due", "not-updated"]
 
 
@@ -586,7 +590,7 @@ async def get_price_history(
     session: AsyncSession, company: CompanyORM, period: str = "1y", defer_refresh: bool = False
 ) -> PriceHistory:
     """Stale rows are refreshed from Yahoo inside this read. `defer_refresh` is for a page a person is reading
-    (#1069): stored rows that reach into the period are returned at once, marked `refresh-due`, and the caller
+    (#1069): recently stored rows are returned at once, marked `refresh-due`, and the caller
     makes an ordinary read to refresh them."""
     company_id = company.id
     latest_stmt = (
@@ -596,11 +600,12 @@ async def get_price_history(
         .limit(1)
     )
     latest = (await session.execute(latest_stmt)).scalar_one_or_none()
-    cutoff = price_period_cutoff(period, datetime.now(UTC).date())
+    today = datetime.now(UTC).date()
+    cutoff = price_period_cutoff(period, today)
 
     stale = latest is None or _is_stale(latest.fetched_at, _settings.prices_cache_ttl_hours)
     due = stale and not _missed_recently(company_id)
-    deferred = due and defer_refresh and latest is not None and latest.trade_date >= cutoff
+    deferred = due and defer_refresh and latest is not None and latest.trade_date >= today - _DEFERRABLE_AGE
     if due and not deferred:
         stored_day = latest.trade_date if latest else None
         points = await tier2_yfinance.get_price_history(
