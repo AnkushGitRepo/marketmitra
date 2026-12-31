@@ -4,7 +4,7 @@ import type { AnalystRecord } from './engine';
 const h = vi.hoisted(() => ({
   initiate: vi.fn(),
   heartbeat: vi.fn(),
-  getPreferences: vi.fn(),
+  findPrefs: vi.fn(),
   listInitializing: vi.fn(),
   listDueForHeartbeat: vi.fn(),
   deferAnalyst: vi.fn(async () => undefined),
@@ -18,7 +18,8 @@ const h = vi.hoisted(() => ({
 vi.mock('@/lib/analysts/inFlight', () => ({ tryClaimAnalyst: h.claim }));
 vi.mock('@/lib/analysts/deps', () => ({ realDeps: () => ({ now: () => new Date('2026-11-11T11:00:00Z') }) }));
 vi.mock('@/lib/analysts/engine', () => ({ initiate: h.initiate, heartbeat: h.heartbeat }));
-vi.mock('@/lib/preferences/store', () => ({ getPreferences: h.getPreferences }));
+// The real preferences store over a fake collection, so a failed read behaves as it does in production.
+vi.mock('@/lib/mongodb', () => ({ getDb: async () => ({ collection: () => ({ findOne: h.findPrefs }) }) }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn() }));
 vi.mock('@/lib/analysts/store', () => ({
   ensureAnalystIndexes: vi.fn(async () => undefined),
@@ -44,7 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.listInitializing.mockResolvedValue([]);
   h.listDueForHeartbeat.mockResolvedValue([]);
-  h.getPreferences.mockResolvedValue({ agents: { auto: true } });
+  h.findPrefs.mockResolvedValue(null);
   h.claim.mockResolvedValue(async () => undefined);
   fresh('initializing');
 });
@@ -59,7 +60,7 @@ describe('runStockAnalystSweep', () => {
   });
 
   it('skips a user who switched automatic analysts off, and passes the analyst over', async () => {
-    h.getPreferences.mockResolvedValue({ agents: { auto: false } });
+    h.findPrefs.mockResolvedValue({ prefs: { agents: { auto: false } } });
     h.listInitializing.mockResolvedValue([rec('u1', 'ACC')]);
     const out = await runStockAnalystSweep();
     expect(out.counts.skippedOff).toBe(1);
@@ -68,7 +69,7 @@ describe('runStockAnalystSweep', () => {
   });
 
   it('treats an unreadable preference as off, so a database error never spends the key', async () => {
-    h.getPreferences.mockRejectedValue(new Error('db down'));
+    h.findPrefs.mockRejectedValue(new Error('db down'));
     h.listInitializing.mockResolvedValue([rec('u1', 'ACC')]);
     await runStockAnalystSweep();
     expect(h.initiate).not.toHaveBeenCalled();

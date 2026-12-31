@@ -13,13 +13,21 @@ async function collection() {
   return db.collection<PreferencesDoc>('userPreferences');
 }
 
+/**
+ * The stored preferences, or an error when they cannot be read. For work nobody is watching (sweeps, scheduled mail), where the
+ * defaults would switch on something the user switched off.
+ */
+export async function readPreferences(userId: string): Promise<Preferences> {
+  const doc = await (await collection()).findOne({ userId });
+  return resolvePreferences(doc?.prefs);
+}
+
 /** Never throws: a database hiccup falls back to defaults rather than breaking every page.
  * Read once per page render (layout, page and prompt mode all ask); not cached outside a render. */
 export const getPreferences = cache(async (userId: string | null): Promise<Preferences> => {
   if (!userId) return DEFAULT_PREFERENCES;
   try {
-    const doc = await (await collection()).findOne({ userId });
-    return resolvePreferences(doc?.prefs);
+    return await readPreferences(userId);
   } catch {
     return DEFAULT_PREFERENCES;
   }

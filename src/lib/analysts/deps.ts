@@ -3,7 +3,7 @@
 import { generateInsightObject, generateInsightText } from '@/lib/ai/generate';
 import { generateWithSearch } from '@/lib/ai/research/generateWithSearch';
 import { liveWebDeps } from '@/lib/ai/research/webTools';
-import { getPreferences } from '@/lib/preferences/store';
+import { readPreferences } from '@/lib/preferences/store';
 import { collectingWebDeps } from './researchDeps';
 import { loadSignalBundle } from '@/lib/ai/stockSignalsServer';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
@@ -35,7 +35,7 @@ export function realDeps(): EngineDeps {
     // Uses our own tools through the ADR 0111 chain (never the provider's built-in search: that skips the chain and the BSE/NSE rule and bills
     // the user's key per search), only when the user's Web search preference is on.
     research: async (config, system, prompt, userId) => {
-      const prefs = await getPreferences(userId).catch(() => null);
+      const prefs = await readPreferences(userId).catch(() => null);
       if (!prefs?.chat.webSearch) return { ok: false, error: 'Web search is switched off.', spent: false };
       const { deps, urls } = collectingWebDeps(liveWebDeps(userId));
       const run = await generateWithSearch(config, system, prompt, { preferKeyless: true, webDeps: deps, budget: CHECK_BUDGET, maxSteps: CHECK_STEPS, maxOutputTokens: MAX_OUTPUT_TOKENS });

@@ -4,7 +4,7 @@ import { tryClaimAnalyst } from '@/lib/analysts/inFlight';
 import { isHeartbeatDue } from '@/lib/analysts/caps';
 import { deferAnalyst, ensureAnalystIndexes, getAnalyst, listDueForHeartbeat, listHoldingPairs, listInitializing, markAttempt, markFailure, requeueRetryable, spawnAnalyst } from '@/lib/analysts/store';
 import { MAX_HEARTBEATS, MAX_INITIATIONS, SWEEP_CHECK_DEADLINE_MS } from '@/lib/analysts/sweepLimits';
-import { getPreferences } from '@/lib/preferences/store';
+import { readPreferences } from '@/lib/preferences/store';
 import { logEvent } from '@/lib/system/eventLog';
 
 const SOURCE = 'cron:stock-analysts';
@@ -44,7 +44,7 @@ export async function runStockAnalystSweep(only?: string): Promise<SweepOutcome>
 
   const autoOn = new Map<string, boolean>();
   const isAuto = async (userId: string): Promise<boolean> => {
-    if (!autoOn.has(userId)) autoOn.set(userId, await getPreferences(userId).then((p) => p.agents.auto).catch(() => false));
+    if (!autoOn.has(userId)) autoOn.set(userId, await readPreferences(userId).then((p) => p.agents.auto).catch(() => false));
     return autoOn.get(userId) as boolean;
   };
 
