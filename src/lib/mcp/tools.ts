@@ -16,7 +16,6 @@ import { z } from 'zod';
 import { untrusted } from '@/lib/ai/untrusted';
 import { parseTicker } from '@/lib/stock/ticker';
 import {
-  getCompanyStrict,
   getPricesStrict,
   getIndicesStrict,
   getQuotesWithStatus,
@@ -115,7 +114,7 @@ const getCompanyFundamentalsTool = defineTool({
   config: {
     title: 'Get company fundamentals',
     description:
-      'Screener.in-style fundamentals for one NSE company: live quote, business description ("about"), named ratios, historical shareholding pattern (~12 quarters), peer comparison, annual-report document links, and historical financial statements (P&L, balance sheet, cash flow). Pick `sections` to narrow the response. Data comes from a free fallback chain; `source_tier` is on every record and some fields may be null when a source came up short. Also available as a plain REST call: GET /api/stock/{ticker}.',
+      'Screener.in-style fundamentals for one NSE company: live quote, business description ("about"), named ratios, historical shareholding pattern (~12 quarters), peer comparison, annual-report document links, and historical financial statements (P&L, balance sheet, cash flow). Pick `sections` to narrow the response. Data comes from a free fallback chain; `source_tier` is on every record and some fields may be null when a source came up short, and `unavailable` names sections that could not be read just now (not the same as having no data). Also available as a plain REST call: GET /api/stock/{ticker}.',
     inputSchema: z.object({
       symbol: SYMBOL,
       sections: z
@@ -128,8 +127,6 @@ const getCompanyFundamentalsTool = defineTool({
   },
   run: async ({ symbol, sections }) => {
     const result = await getStockAggregate(symbol, sections as StockAggregateSection[] | undefined);
-    // "No data for that symbol" is only true if the service answered.
-    if (!result.found) await getCompanyStrict(symbol);
     return { ...result, note: NOT_ADVICE };
   },
 });

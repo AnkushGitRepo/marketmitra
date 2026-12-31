@@ -281,16 +281,19 @@
         ],
         "responses": {
           "200": {
-            "description": "{ symbol, found: true, company?, quote?, ratios?, shareholding?, peers?, documents?, financials? } — fields present per `sections`."
+            "description": "{ symbol, found: true, company?, quote?, ratios?, shareholding?, peers?, documents?, financials?, unavailable? }: fields present per `sections`. `unavailable` names the sections that could not be read just now; they are left out, which does not mean there is no data."
           },
           "400": {
             "description": "Unknown value in `sections`."
           },
           "404": {
-            "description": "{ symbol, found: false, message } — not a symbol the fundamentals service recognises, or every source came up short."
+            "description": "{ symbol, found: false, message }: not a symbol the fundamentals service recognises."
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "The data service did not answer: { error: \"data_unavailable\", message }. This does not mean there is no data; try again."
           }
         }
       }
