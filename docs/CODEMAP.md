@@ -24,6 +24,7 @@
 | `services/fundamentals-api/` | Standalone Python/FastAPI data service (ingestion + serving), Postgres via Alembic. Hosted on Cloud Run (ADR 0060). |
 | `public/` | Static assets, `openapi.json` (every API route must be listed — a test enforces it), `llms.txt`, `og-image.png`, `email/` images. |
 | `docs/` | All project docs (see [Docs](#docs)). |
+| `docs/runbooks/` | One-off production data changes the maintainer runs, one file each. |
 | `scripts/` | `state.mjs` (`npm run state`), `checkpoint.mjs` (resume half-finished issues across coding agents, ADR 0124), `deploy-prod.sh`, `release.mjs`, `smoke-test.sh`, `setup-cloud-scheduler.sh` (alert and IPO-brief Cloud Scheduler jobs, #772), `reencrypt-secrets.mjs` (rotate the settings encryption key, ADR 0118, #765). |
 | `evals/` | Offline Mitra golden eval suite (`mitra-eval/`: `28` cases, Vite/Vitest runner) and isolated Python `Harness²` `Propose–Probe–Compose` adapter (`harness2_adapter/`: allowlisted to `playbooks/*.ts` + `EXPERIENCE.md`). |
 | `.github/` | CI + scheduled workflows (`mitra-harness-eval.yml` for harness checks), issue/PR templates, security/contributing docs. |
