@@ -39,12 +39,14 @@ export function istToday(now: Date): string {
 /** The source can lag a refresh, so the dates decide when they disagree with its status: an open or upcoming issue past
  * its close date is closed, and an upcoming one inside its bidding window is open. */
 export function ipoPhase(
-  ipo: Pick<Ipo, 'status' | 'allotment_date'> & { open_date?: string | null; close_date?: string | null },
+  ipo: Pick<Ipo, 'status' | 'allotment_date'> & { open_date?: string | null; close_date?: string | null; listing_date?: string | null },
   today: string
 ): IpoPhase {
   let status: Ipo['status'] = ipo.status;
   if ((status === 'open' || status === 'upcoming') && ipo.close_date && ipo.close_date < today) status = 'closed';
   else if (status === 'upcoming' && ipo.open_date && ipo.close_date && ipo.open_date <= today) status = 'open';
+  // Past the listing date, not on it: trading starts during the day, and the source says when it has.
+  if (status === 'closed' && ipo.listing_date && ipo.listing_date < today) return 'listed';
   if (status === 'closed' && ipo.allotment_date && ipo.allotment_date <= today) return 'allotted';
   return status;
 }

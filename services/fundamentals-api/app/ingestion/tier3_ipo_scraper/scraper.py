@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -87,9 +87,19 @@ def _slug_from_href(href: str | None) -> str | None:
     return m.group(1) if m else None
 
 
+# A new issue starts trading at 10:00 IST on listing day; until then it has not listed (#696).
+_LISTING_TRADE_START = time(10, 0)
+
+
+def listed_through(now: datetime) -> date:
+    """The latest listing date whose issue is trading at `now` (an IST time)."""
+    return now.date() if now.time() >= _LISTING_TRADE_START else now.date() - timedelta(days=1)
+
+
 def _derive_status(open_d: date | None, close_d: date | None, listing_d: date | None,
-                   ref: date, name_text: str) -> str:
-    if "L@" in name_text or (listing_d and listing_d <= ref):
+                   ref: date, name_text: str, listed_by: date | None = None) -> str:
+    """`listed_by` is `listed_through(now)`; without it the whole of `ref` counts as listed."""
+    if "L@" in name_text or (listing_d and listing_d <= (listed_by or ref)):
         return "listed"
     if close_d and close_d < ref:
         return "closed"
@@ -113,7 +123,7 @@ def _category_from_badges(badges: list[str]) -> str:
     return "sme" if any(_SME_BADGE_RE.search(b) for b in badges) else "mainboard"
 
 
-def _parse_row(row: Selector, ref: date) -> dict | None:
+def _parse_row(row: Selector, ref: date, listed_by: date) -> dict | None:
     name_cell = _cell(row, "Name")
     if name_cell is None:
         return None
@@ -142,7 +152,7 @@ def _parse_row(row: Selector, ref: date) -> dict | None:
         "name": name,
         "source_url": href,
         "category": category,
-        "status": _derive_status(open_d, close_d, listing_d, ref, name_cell.get_all_text()),
+        "status": _derive_status(open_d, close_d, listing_d, ref, name_cell.get_all_text(), listed_by),
         "rating": rating_raw.count("🔥") or None,
         "subscription_times": _num(sub_raw) if sub_raw not in ("", "-") else None,
         "price": _num(_cell_text(row, "Price (₹)")),
@@ -157,6 +167,8 @@ def _parse_row(row: Selector, ref: date) -> dict | None:
 
 
 def _parse_ipo_rows(html: str, ref: date | None = None) -> list[dict]:
+    # A caller that pins `ref` (a saved page) gets the whole day; a live parse uses the clock.
+    listed_by = ref or listed_through(datetime.now(tz=_IST))
     ref = ref or ist_today()
     sel = Selector(html)
     out: list[dict] = []
@@ -164,7 +176,7 @@ def _parse_ipo_rows(html: str, ref: date | None = None) -> list[dict]:
     for row in sel.css("table tr"):
         if not row.css("td[data-label='Name']"):
             continue
-        parsed = _parse_row(row, ref)
+        parsed = _parse_row(row, ref, listed_by)
         if parsed and parsed["slug"] not in seen:
             seen.add(parsed["slug"])
             out.append(parsed)

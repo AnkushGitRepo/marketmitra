@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -131,19 +132,27 @@ async def _refresh_if_stale(session: AsyncSession) -> None:
 async def get_ipos(session: AsyncSession, status: str | None = None) -> list[dict]:
     await _refresh_if_stale(session)
 
-    stmt = select(IpoORM)
+    ipos = (await session.execute(select(IpoORM))).scalars().all()
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    rows = [{**_to_dict(i), "status": _current_status(i, now)} for i in ipos]
     if status:
-        stmt = stmt.where(IpoORM.status == status)
-    ipos = (await session.execute(stmt)).scalars().all()
+        rows = [r for r in rows if r["status"] == status]
+    return sorted(
+        rows,
+        key=lambda r: (_STATUS_ORDER.get(r["status"], 9), r["open_date"] or r["listing_date"] or date.max),
+    )
 
-    def sort_key(i: IpoORM) -> tuple:
-        return (
-            _STATUS_ORDER.get(i.status, 9),
-            i.open_date or i.listing_date or date.max,
-        )
 
-    ipos.sort(key=sort_key)
-    return [_to_dict(i) for i in ipos]
+_LIFECYCLE = ("upcoming", "open", "closed", "listed")
+
+
+def _current_status(ipo: IpoORM, now: datetime) -> str:
+    """The stored status is from the last scrape; the dates may have moved on since. Only ever forwards (#696)."""
+    by_date = ipo_scraper._derive_status(
+        ipo.open_date, ipo.close_date, ipo.listing_date, now.date(), "", ipo_scraper.listed_through(now)
+    )
+    rank = {s: n for n, s in enumerate(_LIFECYCLE)}
+    return by_date if rank[by_date] > rank.get(ipo.status, len(rank)) else ipo.status
 
 
 def _to_dict(i: IpoORM) -> dict:
