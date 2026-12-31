@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { listHoldings } from '@/lib/holdings';
 import { createHolding } from '@/lib/holdingCommands';
+import { DuplicateHoldingError } from '@/lib/holdingErrors';
 import { MAX_HOLDINGS, holdingPriceSchema, holdingQuantitySchema, holdingSymbolSchema } from '@/lib/holdingsSchema';
 import { MAX_REASON } from '@/lib/tradeJournal/snapshot';
 
@@ -12,6 +13,9 @@ const createHoldingSchema = z.object({
   avgPrice: holdingPriceSchema,
   reason: z.string().trim().max(MAX_REASON).optional(),
 });
+
+const alreadyHeld = (symbol: string) =>
+  NextResponse.json({ success: false, error: `You already hold ${symbol}. Edit that holding to change its quantity or price.` }, { status: 409 });
 
 export async function GET() {
   const userId = await getCurrentUserId({ allowPat: true });
@@ -36,13 +40,9 @@ export async function POST(request: Request) {
   }
 
   const held = await listHoldings(userId);
-  // One holding per symbol (#677). Two requests at the same moment can still both pass; only a unique index stops that.
-  if (held.some((h) => h.symbol === parsed.data.symbol)) {
-    return NextResponse.json(
-      { success: false, error: `You already hold ${parsed.data.symbol}. Edit that holding to change its quantity or price.` },
-      { status: 409 }
-    );
-  }
+  // One holding per symbol (#677). Two requests at the same moment both pass this; the unique index, once it has been
+  // created (docs/runbooks/677-duplicate-holdings.md), refuses the second.
+  if (held.some((h) => h.symbol === parsed.data.symbol)) return alreadyHeld(parsed.data.symbol);
   if (held.length >= MAX_HOLDINGS) {
     return NextResponse.json(
       { success: false, error: `You can keep up to ${MAX_HOLDINGS} holdings. Remove one you no longer hold first.` },
@@ -51,6 +51,11 @@ export async function POST(request: Request) {
   }
 
   const { reason, ...input } = parsed.data;
-  const holding = await createHolding(userId, input, { reason });
-  return NextResponse.json({ success: true, data: holding }, { status: 201 });
+  try {
+    const holding = await createHolding(userId, input, { reason });
+    return NextResponse.json({ success: true, data: holding }, { status: 201 });
+  } catch (err) {
+    if (err instanceof DuplicateHoldingError) return alreadyHeld(input.symbol);
+    throw err;
+  }
 }

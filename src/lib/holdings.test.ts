@@ -58,6 +58,13 @@ describe('writing holdings', () => {
     expect(col.insertOne).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1', symbol: 'INFY' }));
   });
 
+  it('says the symbol is already held when the unique index refuses a second row', async () => {
+    col.insertOne.mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
+    await expect(addHolding('u1', { symbol: 'infy', quantity: 2, avgPrice: 5 })).rejects.toMatchObject({ name: 'DuplicateHoldingError', symbol: 'INFY' });
+    col.insertOne.mockRejectedValueOnce(new Error('down'));
+    await expect(addHolding('u1', { symbol: 'infy', quantity: 2, avgPrice: 5 })).rejects.toThrow('down');
+  });
+
   it('updates and returns what was there before, leaving lots and the purchase date alone', async () => {
     const result = await updateHolding('u1', id, { quantity: 12, avgPrice: 110 });
     expect(result?.holding).toMatchObject({ quantity: 12, avgPrice: 110 });
