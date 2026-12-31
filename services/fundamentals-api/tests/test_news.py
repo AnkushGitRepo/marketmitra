@@ -168,7 +168,7 @@ def client():
 def test_news_route_shape(client, monkeypatch):
     from datetime import UTC, datetime
 
-    async def fake_get_news(session, symbols=None, limit=20, cursor=None, include_regulatory=False):
+    async def fake_get_news(session, symbols=None, limit=20, cursor=None, include_regulatory=False, defer_refresh=False):
         return {
             "items": [
                 {
@@ -201,13 +201,26 @@ def test_news_route_rejects_bad_limit(client):
 def test_news_route_leaves_regulator_notices_out_unless_asked(client, monkeypatch):
     seen = []
 
-    async def fake_get_news(session, symbols=None, limit=20, cursor=None, include_regulatory=False):
+    async def fake_get_news(session, symbols=None, limit=20, cursor=None, include_regulatory=False, defer_refresh=False):
         seen.append(include_regulatory)
         return {"items": [], "next_cursor": None}
 
     monkeypatch.setattr("app.api.routes.news.svc.get_news", fake_get_news)
     assert client.get("/news").status_code == 200
     assert client.get("/news?include_regulatory=true").status_code == 200
+    assert seen == [False, True]
+
+
+def test_news_route_passes_a_deferred_read_through_and_says_a_refresh_is_due(client, monkeypatch):
+    seen = []
+
+    async def fake_get_news(session, symbols=None, limit=20, cursor=None, include_regulatory=False, defer_refresh=False):
+        seen.append(defer_refresh)
+        return {"items": [], "next_cursor": None, "refresh_due": defer_refresh}
+
+    monkeypatch.setattr("app.api.routes.news.svc.get_news", fake_get_news)
+    assert client.get("/news").json()["refresh_due"] is False
+    assert client.get("/news?defer_refresh=true").json()["refresh_due"] is True
     assert seen == [False, True]
 
 

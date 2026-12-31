@@ -343,3 +343,69 @@ async def test_a_failed_name_lookup_leaves_the_symbols_for_the_next_read():
     with pytest.raises(RuntimeError):
         await svc._refresh_symbols(_Broken(), ["A"])
     assert svc._attempts == {}
+
+
+class _StoredSession(_ReadSession):
+    """A session where every symbol in `newest` (None: the market feed) has a stored item that old."""
+
+    def __init__(self, newest: dict[str | None, timedelta]):
+        super().__init__()
+        self.newest = newest
+
+    async def scalar(self, stmt):
+        asked = list(stmt.compile().params.values())
+        key = next((s for s in self.newest if s in asked), None)
+        age = self.newest.get(key)
+        return None if age is None else datetime.now(UTC) - age
+
+
+def _refresh_recorder(monkeypatch) -> list[object]:
+    refreshed: list[object] = []
+
+    async def broad(_session):
+        refreshed.append("broad")
+
+    async def symbols(_session, wanted):
+        refreshed.extend(wanted)
+
+    monkeypatch.setattr(svc, "_refresh_broad", broad)
+    monkeypatch.setattr(svc, "_refresh_symbols", symbols)
+    return refreshed
+
+
+@pytest.mark.parametrize("symbols", [None, ["TCS"]])
+async def test_a_deferred_read_serves_stored_items_and_leaves_the_refresh_to_the_next_call(monkeypatch, symbols):
+    refreshed = _refresh_recorder(monkeypatch)
+    session = _StoredSession({symbols[0] if symbols else None: timedelta(hours=5)})
+
+    page = await svc.get_news(session, symbols=symbols, defer_refresh=True)
+    assert page["refresh_due"] is True
+    assert refreshed == [] and svc._attempts == {}
+
+    follow_up = await svc.get_news(session, symbols=symbols)
+    assert follow_up["refresh_due"] is False
+    assert refreshed == (symbols or ["broad"])
+
+    again = await svc.get_news(session, symbols=symbols, defer_refresh=True)
+    assert again["refresh_due"] is False  # tried within the TTL: asking again would do nothing
+
+
+async def test_a_deferred_read_of_fresh_items_asks_for_no_refresh(monkeypatch):
+    refreshed = _refresh_recorder(monkeypatch)
+    page = await svc.get_news(_StoredSession({None: timedelta(minutes=1)}), defer_refresh=True)
+    assert page["refresh_due"] is False
+    assert refreshed == []
+
+
+async def test_a_deferred_read_still_fetches_what_has_nothing_stored(monkeypatch):
+    """An empty answer would read as "no news" when it only means "not fetched yet"."""
+    refreshed = _refresh_recorder(monkeypatch)
+    page = await svc.get_news(_StoredSession({}), defer_refresh=True)
+    assert refreshed == ["broad"]
+    assert page["refresh_due"] is False
+
+    refreshed.clear()
+    session = _StoredSession({"TCS": timedelta(hours=5)})
+    page = await svc.get_news(session, symbols=["TCS", "NEWCO"], defer_refresh=True)
+    assert refreshed == ["NEWCO"]
+    assert page["refresh_due"] is True
