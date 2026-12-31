@@ -558,6 +558,13 @@ All require auth. `/api/settings/*` is never reachable by Mitra's `call_platform
 - **Purpose:** Erase accounts whose 30-day deletion grace period has passed. Called daily by `.github/workflows/account-purge.yml`; returns counts `{ due, purged, failed }`.
 - **Auth:** bearer `CRON_SECRET` (`503` if unset, `401` on a bad bearer). GET and POST both accepted.
 
+### `POST /api/system/client-errors`
+- **Purpose:** An error screen reports what it caught, for the System log (#1026).
+- **Auth:** any signed-in browser session (self-host: the local user). Personal access tokens are refused. Rate limited to 10 a minute per user.
+- **Request:** strict JSON up to 4 KB: `{ name, message, path, boundary: 'app'|'root', digest? }`.
+- **Behaviour:** the message is scrubbed and the path reduced to its route pattern before storing; repeats are counted in one entry per hour.
+- **Response:** `202 { success: true, data: null }`. **Errors:** `400` invalid body, `401` not signed in, `429` rate limited.
+
 ### `POST /api/system/revalidate`
 - **Purpose:** Clear the app's cache of data-service responses on demand (ADR 0096, #523), so a data fix shows without waiting for the 5-minute to 24-hour `revalidate` window. Expires tags with `revalidateTag(tag, { expire: 0 })`; the next request fetches fresh data.
 - **Auth:** a signed-in **admin** (hosted: `ADMIN_USER_IDS`; self-host: the local user) **or** `Authorization: Bearer <CRON_SECRET>` (the `clear-data-cache` workflow: `gh workflow run clear-data-cache -f symbol=TCS`). Personal access tokens are rejected (`403`).

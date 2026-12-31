@@ -37,7 +37,7 @@
 | Path | What it is |
 | --- | --- |
 | `src/proxy.ts` | The Next 16 middleware: Clerk auth (hosted), PAT check, CSRF, rate limits. Its protected-route list must match `src/lib/routes.ts` (a test enforces it). |
-| `src/instrumentation.ts` | Server start-up hook. |
+| `src/instrumentation.ts` | Server start-up hook, and `onRequestError` (uncaught server errors to the event log). |
 | `src/app/(app)/error.tsx`, `src/app/global-error.tsx` | Error boundaries: the signed-in shell's error page, and the last-resort page when the root layout itself fails (#768). |
 | `src/app/` | Routes. `(app)/` = signed-in pages, `api/` = route handlers, plus public pages (`page.tsx` landing, `changelog`, `privacy`, `terms`, `status`, `sign-in`, `sign-up`). |
 | `src/components/` | React components, one folder per feature (see [Components](#srccomponents)). |
@@ -124,7 +124,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `security/` | `cronAuth`, `csrf`, `internalOrigin` (where the server calls its own API), `outbound` (SSRF defence), `safeHref`, `secrets`, `hostGuard` (self-host Host allow list, ADR 0117, #764), `listedSymbol` (404 for unknown symbols, #775), `reencrypt` (key rotation, ADR 0118, #765). |
 | `account/` | Account lifecycle (ADR 0097; `pausedGate.ts` refuses writes and AI routes for a paused account with 423, ADR 0120, #771): `lifecycle` (pure states, 30-day date, request schema), `userDataRegistry` (per-user collections and their export disposition, ADR 0123), `erasure` (the erase), `service` (what each action does, in order), `lifecycleStore` (`accountLifecycle`), `deps` (Mongo, Clerk, event log). Browser side: `components/account` (`accountRequest` call and messages, `useAccountActions` with Clerk reverification, ADR 0121). |
 | `cache/` | `dataCache`: cache tags for every data-service fetch, and the validated `symbol` / `tag` request for clearing them (ADR 0096). |
-| `system/` | `eventLog`, `health`, `timeout`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
+| `system/` | `errorReport` (scrubbed error tracking), `reportClientError` (browser side), `eventLog`, `health`, `timeout`, `uptime` (pure 30-day aggregation & magnification math), `uptimeStore` (`systemUptimeDays` 30-day snapshot store). |
 
 ## `src/components/`
 
@@ -189,7 +189,7 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 | Settings / tokens / AI key | `(app)/settings` | `settings/*` | `lib/settings`, `lib/tokens`, `lib/preferences`, `lib/ai/userAiConfig.ts` | `components/settings` |
 | Public API + MCP | `(app)/api-docs` | `mcp`, every route | `lib/mcp`, `lib/api-docs`, `public/openapi.json` | `app/(app)/api-docs/*` |
 | Auth / hosted gate | `sign-in`, `sign-up` | — | `proxy.ts`, `lib/deployment-mode.ts`, `lib/currentUserId.ts`, `lib/security` | `components/auth` |
-| System status | `(app)/system`, `status` | `system/*`, `status` | `lib/system` (`health`, `eventLog`, `uptime`, `uptimeStore`) | `components/status` (`UptimeCard`) |
+| System status | `(app)/system`, `status` | `system/*`, `status` | `lib/system` (`health`, `eventLog`, `errorReport`, `uptime`, `uptimeStore`) | `components/status` (`UptimeCard`) |
 | Deactivate or delete account (ADR 0097) | `(app)/settings` (Data & Privacy, `AccountPanel`), the gate in `(app)/layout.tsx` (`AccountGate`) | `settings/account`, `cron/account-purge`; workflow `account-purge.yml` | `lib/account` | `components/account` |
 | Clear cached data (ADR 0096) | `(app)/system` (`CacheControl`) | `system/revalidate`; workflow `clear-data-cache.yml` | `lib/cache/dataCache`; tags set in `lib/dashboard/{fundamentalsApi,iposApi,newsApi,screener,stockSip}` | none |
 | Landing / legal / changelog | `page.tsx`, `changelog`, `privacy`, `terms` | `changelog` | `lib/release` (`changelogView`, `loadChangelog`) | `components/landing`, `components/changelog` |
@@ -202,4 +202,4 @@ One folder per feature, each with `*.module.css`; shared pieces in `common/`.
 
 ## End-to-end tests
 
-`e2e/` holds the Playwright specs; `playwright.config.ts` is at the root (ADR 0107).
+`e2e/` holds the Playwright specs (`signed-in-pages` opens every page listed in `lib/routes`); `playwright.config.ts` is at the root (ADR 0107).
