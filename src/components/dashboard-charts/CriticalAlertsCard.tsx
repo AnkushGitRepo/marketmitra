@@ -41,7 +41,7 @@ export function CriticalAlertsCard({ items, now }: CriticalAlertsCardProps) {
                     {SEVERITY_LABEL[severity]}
                   </span>
                   {tag && <span className={styles.tag}>{tag}</span>}
-                  <span className={styles.time}>{relativeTime(a.createdAt)}</span>
+                  <span className={styles.time}>{relativeTime(a.createdAt, now.getTime())}</span>
                 </div>
                 <p className={styles.itemTitle}>{a.title}</p>
               </>
