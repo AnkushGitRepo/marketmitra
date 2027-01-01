@@ -273,23 +273,32 @@ export function StatusPageClient({ initialStatus }: Props) {
 
       <main className={styles.content}>
         {historyReadable ? (
-          <UptimeCard
-            key={`${historyTab}-${resolution}`}
-            title={historyTitle}
-            services={historyServices}
-            mode={recent24h ? 'slots' : 'days'}
-            days={recent24h ? recent24h.slots : status.history.days}
-            endDate={status.history.endDate}
-            endSlotMs={recent24h?.endSlotMs}
-            intervalLabel={
-              recent24h
-                ? '1 bar = 30 min · 48 real probes/24h'
-                : '1 bar = 1 UTC day · up to 48 checks/day'
-            }
-            emptyNoun={historyTab === 'components' ? 'checks' : 'job runs'}
-            itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
-            headerAction={historyControls}
-          />
+          <>
+            <UptimeCard
+              key={`${historyTab}-${resolution}`}
+              title={historyTitle}
+              services={historyServices}
+              mode={recent24h ? 'slots' : 'days'}
+              days={recent24h ? recent24h.slots : status.history.days}
+              endDate={status.history.endDate}
+              endSlotMs={recent24h?.endSlotMs}
+              intervalLabel={
+                recent24h
+                  ? '1 bar = 30 min · 48 real probes/24h'
+                  : '1 bar = 1 UTC day · up to 48 checks/day'
+              }
+              emptyNoun={historyTab === 'components' ? 'checks' : 'job runs'}
+              itemNoun={historyTab === 'components' ? ['service', 'services'] : ['job', 'jobs']}
+              headerAction={historyControls}
+            />
+            {historyTab === 'components' && resolution === '30d' && status.history.endDate <= '2027-01-26' && (
+              <p className={styles.unavailableNote} role="note">
+                Fundamentals API outages recorded between 9 and 26 December 2026 were caused by a 5-second health probe
+                timeout during cold starts (fixed on 26 December; probes now retry once after a timeout). Those entries
+                will age out of the 30-day window automatically.
+              </p>
+            )}
+          </>
         ) : (
           <section className={styles.sectionBlock} aria-labelledby="history-heading">
             <div className={styles.sectionHead}>
