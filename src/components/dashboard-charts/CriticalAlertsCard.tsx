@@ -21,9 +21,9 @@ export function CriticalAlertsCard({ items, now }: CriticalAlertsCardProps) {
   const alerts = selectCriticalAlerts(items, now);
 
   return (
-    <section className={styles.card} aria-label="Critical alerts">
+    <section className={styles.card} aria-label="Triggered alerts">
       <div className={styles.head}>
-        <h2 className={styles.title}>Critical alerts</h2>
+        <h2 className={styles.title}>Triggered alerts</h2>
         <Link href="/alerts" className={styles.link}>
           All alerts →
         </Link>
