@@ -118,3 +118,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** part of `#715`: `get_index_quote` in `services/fundamentals-api/app/ingestion/indices.py` now extracts the ISO date (`YYYY-MM-DD`) of the latest non-NaN close as `as_of`, exposed as an optional field on `IndexQuoteOut` in both the Python route and `src/lib/dashboard/fundamentalsApi.ts`.
 **Verified:** `pytest tests/test_indices.py` (3/3), `tsc --noEmit`, `eslint`.
 **Not verified:** data service not redeployed to Cloud Run.
+
+## 2027-01-01 — Validate notification hrefs and test indexOrder (#715)
+
+**What changed:** part of `#715`: added `safeRelativeHref` in `src/lib/security/safeHref.ts` and used it in `CriticalAlertsCard.tsx` for defence in depth on notification links; added `indexOrder.test.ts` checking `PREFERRED_INDEX_ORDER` against `TRACKED_INDICES` in `services/fundamentals-api/app/ingestion/indices.py`.
+**Verified:** `eslint`, `tsc --noEmit`, `indexOrder.test.ts`, `safeRelativeHref.test.ts`.
+**Not verified:** not viewed in a browser; not deployed.
