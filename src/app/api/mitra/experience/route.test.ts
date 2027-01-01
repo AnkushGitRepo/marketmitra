@@ -58,7 +58,7 @@ describe('/api/mitra/experience', () => {
     h.getCurrentUserId.mockResolvedValue(null);
     expect((await GET()).status).toBe(401);
     expect((await post({ trigger: 'notes', rule: 'Check saved notes first.' })).status).toBe(401);
-    expect((await delAll()).status).toBe(401);
+    expect((await delAll(new Request('http://x/api/mitra/experience', { method: 'DELETE' }))).status).toBe(401);
     expect((await patch('e1', { status: 'paused' })).status).toBe(401);
     expect((await del('e1')).status).toBe(401);
   });
@@ -94,6 +94,6 @@ describe('/api/mitra/experience', () => {
     expect((await del('e1')).status).toBe(200);
     h.store.remove.mockResolvedValue(null);
     expect((await del('missing')).status).toBe(404);
-    expect((await (await delAll()).json()).data.removed).toBe(1);
+    expect((await (await delAll(new Request('http://x/api/mitra/experience', { method: 'DELETE' }))).json()).data.removed).toBe(1);
   });
 });

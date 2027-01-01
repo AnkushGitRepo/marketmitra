@@ -8,6 +8,7 @@ import {
   parseSkillMarkdown,
 } from '@/lib/mitra-skills/skillFormat';
 import { listMergedSkills, saveUserSkill } from '@/lib/mitra-skills/skillStore';
+import { withRateLimit } from '@/lib/rateLimit';
 import { validationMessage } from '@/lib/validation/message';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ export async function GET() {
   return NextResponse.json({ success: true, data: skills });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ success: false, data: null, error: 'Not authenticated' }, { status: 401 });
 
@@ -83,3 +84,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withRateLimit(handlePOST, 'default');

@@ -112,6 +112,13 @@ describe('/api/mitra/conversations/[id]/feedback', () => {
     );
   });
 
+  it('rejects feedback for a message that does not belong to the conversation (#753)', async () => {
+    const res = await POST(req({ messageId: 'missing-id', rating: 'down' }), ctx());
+    expect(res.status).toBe(404);
+    expect(h.store.upsert).not.toHaveBeenCalled();
+    expect(h.reflectContrastiveTurn).not.toHaveBeenCalled();
+  });
+
   it('lists feedback for an owned conversation', async () => {
     const res = await GET(new Request('http://localhost/x'), ctx());
     expect(res.status).toBe(200);

@@ -3,6 +3,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { memoryInputSchema } from '@/lib/mitra-chat/memory/schema';
 import { MAX_MEMORIES } from '@/lib/mitra-chat/memory/rules';
 import { liveMemoryStore } from '@/lib/mitra-chat/memory/store';
+import { withRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export async function GET() {
 }
 
 /** Adds a memory the user writes themselves. */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return fail('Not authenticated', 401);
   const parsed = memoryInputSchema.safeParse(await request.json().catch(() => null));
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
 }
 
 /** Forgets everything. */
-export async function DELETE() {
+async function handleDELETE() {
   const userId = await getCurrentUserId();
   if (!userId) return fail('Not authenticated', 401);
   try {
@@ -44,3 +45,6 @@ export async function DELETE() {
     return fail('Could not clear your memory. Please try again.', 500);
   }
 }
+
+export const POST = withRateLimit(handlePOST, 'default');
+export const DELETE = withRateLimit(handleDELETE, 'default');
