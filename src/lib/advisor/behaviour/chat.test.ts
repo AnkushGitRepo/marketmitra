@@ -37,6 +37,8 @@ describe('prepareAdvisorChat', () => {
     const config = { provider: 'gemini', apiKey: 'k', model: null } as const;
     const p = await prepareAdvisorChat('local', 'Nifty is bleeding today, is this the bottom?', NOW, config);
     expect(p?.advisorToolsOnly).toBe(true);
+    expect(markDipServed).not.toHaveBeenCalled();
+    await p?.commitDipCooldown?.();
     expect(markDipServed).toHaveBeenCalledWith('local', NOW);
     expect(modelSaysDip).toHaveBeenCalledTimes(1);
   });
@@ -69,12 +71,14 @@ describe('prepareAdvisorChat', () => {
     expect(markDipServed).not.toHaveBeenCalled();
   });
 
-  it('serves the first dip question from the policy, restricts tools, and starts the cooldown', async () => {
+  it('serves the first dip question from the policy, restricts tools, and defers the cooldown until commit (#758)', async () => {
     vi.stubEnv('ADVISOR_MODE', 'enabled');
     const p = await prepareAdvisorChat('local', 'Should I buy the dip?', NOW);
     expect(p?.blockedReply).toBeNull();
     expect(p?.advisorToolsOnly).toBe(true);
     expect(p?.systemAddendum).toMatch(/Do not recommend buying more/);
+    expect(markDipServed).not.toHaveBeenCalled();
+    await p?.commitDipCooldown?.();
     expect(markDipServed).toHaveBeenCalledWith('local', NOW);
   });
 
@@ -84,6 +88,7 @@ describe('prepareAdvisorChat', () => {
     const p = await prepareAdvisorChat('local', 'Should I buy the dip?', NOW);
     expect(p?.blockedReply).toMatch(/won't generate another/);
     expect(p?.blockedReply).toMatch(/no action is required/);
+    expect(p?.commitDipCooldown).toBeNull();
     expect(markDipServed).not.toHaveBeenCalled();
   });
 
@@ -92,6 +97,8 @@ describe('prepareAdvisorChat', () => {
     vi.mocked(getLastDipAt).mockResolvedValue('2026-10-01T00:00:00.000Z');
     const p = await prepareAdvisorChat('local', 'is it a good time to buy?', NOW);
     expect(p?.blockedReply).toBeNull();
-    expect(markDipServed).toHaveBeenCalled();
+    expect(markDipServed).not.toHaveBeenCalled();
+    await p?.commitDipCooldown?.();
+    expect(markDipServed).toHaveBeenCalledWith('local', NOW);
   });
 });

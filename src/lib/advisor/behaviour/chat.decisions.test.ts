@@ -39,6 +39,8 @@ describe('Advisor chat with the decision model', () => {
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/decisions');
     expect(JSON.parse(init.body as string).input).toBe('Nifty is bleeding today, is this the bottom?');
     expect(p?.advisorToolsOnly).toBe(true);
+    expect(markDipServed).not.toHaveBeenCalled();
+    await p?.commitDipCooldown?.();
     expect(markDipServed).toHaveBeenCalledWith('local', NOW);
   });
 

@@ -37,6 +37,8 @@ describe('isDipRequest', () => {
     'Show my plan for this month',
     'Tell me about the history of the dip in the 2008 crash',
     'How is TCS doing?',
+    'Is it a good time to invest in gold?',
+    'Is it a good time to invest in index funds for retirement?',
   ])('ignores: %s', (t) => expect(isDipRequest(t)).toBe(false));
 });
 

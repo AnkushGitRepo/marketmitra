@@ -456,6 +456,15 @@ async function handleMessage(request: Request, ctx?: unknown) {
             logEvent({ level: 'warn', source: 'mitra:verify', message: `Guarded post-turn check flagged (${failedChecks})` })
           );
         }
+        if (
+          !isAborted &&
+          !isCancelled &&
+          finishReason !== 'error' &&
+          shouldSaveReply({ isAborted, isCancelled: Boolean(isCancelled), finishReason, parts: responseMessage.parts }) &&
+          advisor?.commitDipCooldown
+        ) {
+          await advisor.commitDipCooldown().catch(() => undefined);
+        }
         if (!isAborted && !isCancelled) {
           scheduleBackground(async () => {
             await checkReplyForAdvice({
