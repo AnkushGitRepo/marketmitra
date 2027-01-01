@@ -9,13 +9,11 @@ What a coding agent needs that it cannot work out for itself. Rules are in [`AGE
 Run `npm run state` for `main`, the deployed commit, open pull requests and what is waiting on the maintainer. **Do not write those here:**
 they go stale within hours. Picking up an issue: `npm run checkpoint -- resume N`.
 
-- **Now:** Phase 2, the follow-ups from the 17 feature reviews ([`features/`](./features/README.md), milestone
-  [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27)). Most open ones are larger refactors, speed and migrations.
-  When picking an issue, finish all its code work in 1–2 PRs max. Leave Advisor issues (`#1114`, `#931`, `#758`) alone unless asked.
-- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00038-c8v`,
-  rollback `00037-bfj`.
+- **Now:** Phase 2 follow-ups, Advisor issues (`#760`, `#1114`, `#931`, `#758`), and `#180` are all closed (0 open issues as of 2027-01-02).
+- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00039-fvn`,
+  rollback `00038-c8v`.
 - **Watch after deploys:** cold start against p50 9.4 s / p25 5.4 s (`#942`); 429s after a corpus indexing run (`#995`); the fund refresh's daily run.
-- **Leave alone:** untracked `agent-bootstrap/` (never commit it); two old `git stash` entries.
+- **Leave alone:** untracked `agent-bootstrap/` (never commit it); two old `git stash` entries; paused Vercel project `marketmitra-fundamentals-api` (kept for now per `#180`).
 
 ## Not verified by anyone
 
@@ -63,14 +61,10 @@ cd services/fundamentals-api && export CLOUDSDK_PYTHON="$PWD/.venv/bin/python3.1
 .venv/bin/python scripts/migrate_production.py --confirm-host=HOST  # upgrade, after checking that host is production
 ```
 
-### After the 2027-01-01 deploy (app and data service both deployed)
+### After the 2027-01-01/02 deploys
 
-- **Check:** `refresh-screener-quotes` (now fails under 80% coverage; `refresh-ipos` passed by hand on 2027-01-01); one real XLSX, PDF or DOCX import (parsed in child processes, untried on Vercel); data service logs for
-  `EQUITY_L.csv: live copy unusable`. The first price history run refreshed all 21 held stocks.
-- **Maintainer, at night, preview first:** `docs/runbooks/677-duplicate-holdings.md` and `976-interim-balance-sheets.md` (never run on real data).
-- **Maintainer, Clerk dashboard:** turn off self-deletion from Clerk's profile screens if on (it skips the app's checks and leaves data).
-- **Unanswered:** higher data service limit for the app, and a 3x per-user limit for admins (#995; recommended yes).
-- **Recommended to close:** #952, #1074, #947. Other decisions carry the `needs-decision` label.
+- **Done:** Cloud Run `00039-fvn` and Vercel `173fe31` deployed with fresh `EMAIL_UNSUBSCRIBE_SECRET` (`#661`); `#976` (`cleanup_interim_balance_sheets.py --apply`, 20 rows removed, re-checked `delete: 0`) and `#677` (`dedupe-holdings.mjs --apply`, 47 holdings, unique index in place) both completed; `#996`, `#952`, `#1074` verified clean in Cloud Run logs and closed; `#180` closed.
+- **Pending maintainer:** Vercel deploy of `main` (`#753`, `#1114`, `#931`, `#758` — no Cloud Run deploy needed since `00039-fvn`); flip Upstash/Redis `Config` vars (`KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL`, `REDIS_URL`) to `Sensitive` in Vercel UI (`#180`); one real XLSX/PDF/DOCX import on Vercel; turn off self-deletion in Clerk dashboard if on.
 
 ## Checking a data fix without waiting for the cache
 

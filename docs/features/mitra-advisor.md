@@ -602,3 +602,9 @@ Reviewed on 2026-12-25 under issue #757 by five read-only agents (code, security
 **Update, 2026-12-25 (#665):** row 9 is closed: a token can no longer call the chat routes ([ADR 0119](../decisions/0119-access-tokens-are-an-allow-list-of-reads.md)).
 
 **Update, 2026-12-27 (#759, design & a11y pass):** added explicit limit status words (`within limit`, `near limit`, `over limit`) to `LimitBars` `aria-label`, added `role="alert"` and a `"Not now"` link back to `/dashboard` in `AcknowledgeGate`, replaced raw `#c98a1b` and `#0c8a6c` fallback values in `advisor.module.css` with theme tokens, and raised all 4 sub-`12px` font sizes in `advisor.module.css` to `12px`.
+
+**Update, 2027-01-02 (#1114, #931, #758, #760):**
+- **#1114 (PR #1185):** `checkFit()` matches excluded industries against both `sector` and `industry` (canonical matches fail instead of only warning).
+- **#931 (PR #1186):** added lender ROE check (`≥ 10%`), narrowed debt/equity exemption to lenders only (`banks`, `NBFCs`, `housing finance`), and matched `killMonitor.ts` `lenderExemption()` to `lenderStatus()` so broad `Financial Services` companies with no industry return `unknown`.
+- **#758 (PR #1187):** made unknown promoter pledge soft (`hard: false`) while no pledge source exists; added UTC calendar-date validation for `lastRebalancedOn` in `GET /api/advisor/plan`; tightened the `"good time to invest"` dip regex against `"invest in gold"` / `"invest in ... for retirement"`; and deferred `markDipServed()` via `commitDipCooldown()` until `onEnd` finishes without error or abort in both chat routes. Remaining lower-priority items left as backlog.
+- **#760:** closed (perf/shared-criteria refactor deferred until Advisor has real usage measurements).
