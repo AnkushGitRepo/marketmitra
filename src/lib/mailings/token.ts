@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMailingCategory, type MailingCategory } from './categories';
 
 // A signed link that unsubscribes one user from one category without logging in. No expiry: an old email must still work.
-// Signed with `EMAIL_UNSUBSCRIBE_SECRET`, or `CRON_SECRET` when that is unset, mixed with a label so the two uses never share a signature.
+// Signed with `EMAIL_UNSUBSCRIBE_SECRET` (required for signing when hosted; self-host may fall back to `CRON_SECRET`),
+// mixed with a label so the two uses never share a signature.
 // Both are accepted when checking, so setting the dedicated key does not break the links in emails already sent (#661).
 
 const LABEL = 'marketmitra-unsubscribe-v1';
@@ -17,7 +18,11 @@ export function unsubscribeVerifySecrets(env: Env = process.env): readonly strin
 }
 
 export function unsubscribeSecret(env: Env = process.env): string {
-  return unsubscribeVerifySecrets(env)[0] ?? '';
+  const dedicated = env.EMAIL_UNSUBSCRIBE_SECRET?.trim() ?? '';
+  if (dedicated) return dedicated;
+  // Hosted mode refuses to sign new links with CRON_SECRET; older links still verify via unsubscribeVerifySecrets (#661).
+  if (env.NEXT_PUBLIC_DEPLOYMENT_MODE === 'hosted') return '';
+  return env.CRON_SECRET?.trim() ?? '';
 }
 
 export function signUnsubscribeToken(userId: string, category: MailingCategory, secret: string): string {
