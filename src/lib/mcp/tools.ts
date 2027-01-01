@@ -131,24 +131,33 @@ const getCompanyFundamentalsTool = defineTool({
   },
 });
 
+export const MAX_PRICE_POINTS = 500;
+
 const getPriceHistoryTool = defineTool({
   name: 'get_price_history',
   config: {
     title: 'Get price history',
     description:
-      'Daily OHLCV price history for one NSE symbol over a fixed window (1mo, 6mo, 1y, or 5y). Newest row first. `source_tier` on every point.',
+      `Daily OHLCV price history for one NSE symbol over a fixed window (1mo, 6mo, 1y, or 5y). Newest row first, capped at the ${MAX_PRICE_POINTS} most recent trading days. \`source_tier\` on every point.`,
     inputSchema: z.object({
       symbol: SYMBOL,
       period: z.enum(PRICE_PERIODS).default('1y').describe('Look-back window. Default "1y".'),
     }),
   },
   run: async ({ symbol, period }) => {
-    const points = await getPricesStrict(symbol, period as PricePeriod);
+    const all = (await getPricesStrict(symbol, period as PricePeriod)) ?? [];
+    const truncated = all.length > MAX_PRICE_POINTS;
+    const points = truncated ? all.slice(0, MAX_PRICE_POINTS) : all;
     return {
       symbol: symbol.toUpperCase(),
       period,
-      count: points?.length ?? 0,
-      points: points ?? [],
+      count: points.length,
+      total_count: all.length,
+      truncated,
+      ...(truncated
+        ? { note: `Returned the ${MAX_PRICE_POINTS} most recent trading days of ${all.length} available.` }
+        : {}),
+      points,
     };
   },
 });

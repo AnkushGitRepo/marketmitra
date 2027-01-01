@@ -194,6 +194,24 @@ describe('get_price_history', () => {
         .success,
     ).toBe(false);
   });
+
+  it('caps returned rows at 500 most recent trading days and marks truncation (#726)', async () => {
+    const rows = Array.from({ length: 650 }, (_, i) => ({ trade_date: `2026-01-${String(i).padStart(3, '0')}`, close: String(i) }));
+    fApi.getPricesStrict.mockResolvedValue(rows);
+    const parsed = tool('get_price_history').config.inputSchema.parse({ symbol: 'TCS', period: '5y' });
+    const out = (await tool('get_price_history').run(parsed)) as {
+      count: number;
+      total_count: number;
+      truncated: boolean;
+      note?: string;
+      points: unknown[];
+    };
+    expect(out.count).toBe(500);
+    expect(out.total_count).toBe(650);
+    expect(out.truncated).toBe(true);
+    expect(out.points).toHaveLength(500);
+    expect(out.note).toMatch(/500 most recent.*650/);
+  });
 });
 
 describe('get_news', () => {
