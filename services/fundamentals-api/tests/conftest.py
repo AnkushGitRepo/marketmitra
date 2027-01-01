@@ -22,3 +22,12 @@ def _no_ambient_secrets():
     yield
     for name, value in saved.items():
         setattr(settings, name, value)
+
+
+@pytest.fixture(autouse=True)
+def _clean_screener_page_cache():
+    from app.ingestion.tier3_screener_scrapling import scraper
+
+    scraper.clear_page_cache()
+    yield
+    scraper.clear_page_cache()
