@@ -87,10 +87,12 @@ class TestFetch:
     async def test_failure_returns_no_entries(self, monkeypatch):
         import httpx
 
-        async def boom(self, *args, **kwargs):
+        real_client = httpx.AsyncClient
+
+        def boom(_request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("down")
 
-        monkeypatch.setattr(httpx.AsyncClient, "get", boom)
+        monkeypatch.setattr(gmp.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(boom), **kw))
         assert await gmp.fetch_gmp_entries() == []
 
 
