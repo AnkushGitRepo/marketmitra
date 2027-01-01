@@ -30,7 +30,7 @@ describe('/api/mitra/memories', () => {
     h.getCurrentUserId.mockResolvedValue(null);
     expect((await GET()).status).toBe(401);
     expect((await post({ text: 'Long-term investor' })).status).toBe(401);
-    expect((await deleteAll()).status).toBe(401);
+    expect((await deleteAll(new Request('http://x/api/mitra/memories', { method: 'DELETE' }))).status).toBe(401);
     expect((await patch('a1', { text: 'Long-term investor' })).status).toBe(401);
     expect((await del('a1')).status).toBe(401);
   });
@@ -73,7 +73,7 @@ describe('/api/mitra/memories', () => {
   });
 
   it('forgets everything for this user', async () => {
-    const res = await deleteAll();
+    const res = await deleteAll(new Request('http://x/api/mitra/memories', { method: 'DELETE' }));
     expect((await res.json()).data.removed).toBe(3);
     expect(h.store.removeAll).toHaveBeenCalledWith('u1');
   });

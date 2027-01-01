@@ -7,6 +7,7 @@ import {
 } from '@/lib/mitra-harness/experience/rules';
 import { experienceCreateSchema } from '@/lib/mitra-harness/experience/schema';
 import { liveExperienceStore } from '@/lib/mitra-harness/experience/store';
+import { withRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function GET() {
 }
 
 /** Manually adds a workflow or format habit for Mitra to follow. */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return fail('Not authenticated', 401);
   const parsed = experienceCreateSchema.safeParse(await request.json().catch(() => null));
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
 }
 
 /** Removes all learned habits for the caller. */
-export async function DELETE() {
+async function handleDELETE() {
   const userId = await getCurrentUserId();
   if (!userId) return fail('Not authenticated', 401);
   try {
@@ -75,3 +76,6 @@ export async function DELETE() {
     return fail('Could not clear learned habits. Please try again.', 500);
   }
 }
+
+export const POST = withRateLimit(handlePOST, 'default');
+export const DELETE = withRateLimit(handleDELETE, 'default');

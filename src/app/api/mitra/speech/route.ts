@@ -4,6 +4,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { listUserAiKeySecrets } from '@/lib/ai/keyVault';
 import { getUserAiConfig } from '@/lib/ai/userAiConfig';
 import { getPreferences } from '@/lib/preferences/store';
+import { withRateLimit } from '@/lib/rateLimit';
 import { detectSpeechLanguage } from '@/lib/speech/chunk';
 import { MAX_SPEECH_CHARS } from '@/lib/speech/limits';
 import { speechKeysFrom } from '@/lib/speech/keys';
@@ -26,7 +27,7 @@ function fail(error: string, status: number) {
  * Speaks one chunk of a Mitra reply in a natural voice using the user's own saved key (#560, ADR 0103). The key never leaves the
  * server and nothing about the text is logged. A 422 `no_voice` means "use the browser's voice instead".
  */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const userId = await getCurrentUserId({ allowPat: false });
   if (!userId) return fail('Not authenticated', 401);
 
@@ -58,3 +59,5 @@ export async function POST(req: Request) {
     headers: { 'content-type': result.mime, 'cache-control': 'private, no-store', 'x-speech-provider': provider },
   });
 }
+
+export const POST = withRateLimit(handlePOST, 'ai');
