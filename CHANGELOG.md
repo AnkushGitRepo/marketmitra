@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Mutual funds now expose `GET /funds/{scheme_code}/peer-stats` with median returns, risk ratios, drawdown, expense ratio and AUM over the full active peer group (not just the top 8 funds), and `POST /funds/ingest/schemes/finalize` so batched refreshes run the dormant-scheme sweep once after all batches succeed. (#690)
 - The data service now supports a separate, higher rate-limit tier for the MarketMitra web app when `APP_RATE_LIMIT_SECRET` is configured in both services, so server-to-server traffic no longer shares the public per-IP limit. (#995)
 - The data service's `/indices` endpoint now includes an optional `as_of` date showing which trading session the latest index close is from. (#715)
 - You are now emailed when your account is scheduled for deletion, when that is cancelled, about 7 days before the date, and once it has been deleted. (#738)

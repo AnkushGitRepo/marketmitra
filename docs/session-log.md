@@ -212,5 +212,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Guard nav_threshold alerts against inactive and stale NAVs (#690)
 
 **What changed:** part of `#690`: added `MAX_NAV_AGE_DAYS = 10` and `usableNavForAlert` in `src/lib/alerts/evaluate.ts` so `nav_threshold` alerts skip schemes marked `is_active: false` and any NAV with a missing, invalid, or >10-day-old `nav_date`.
-**Verified:** `vitest run src/lib/alerts/evaluate.test.ts` (48/48), `eslint`, `tsc --noEmit`.
+**Verified:** `vitest run src/lib/alerts/evaluate.test.ts` (48/48), `eslint`, `tsc --noEmit`, CI green on PR `#1153`.
 **Not verified:** not deployed yet.
+
+## 2027-01-01 — Complete #690 backend: peer-stats, single sweep, symmetric splits (#690)
+
+**What changed:** PR 1 of 2 to finish `#690`:
+- Added `sweep: bool = True` to `mf_ingest.ingest_schemes` / `POST /funds/ingest/schemes` and added `POST /funds/ingest/schemes/finalize`; updated `scripts/refresh_funds.py` `stage_schemes` to pass `sweep: False` per batch and call `finalize` once after all batches succeed.
+- Added `mf_query.get_peer_stats` and `GET /funds/{scheme_code}/peer-stats` returning medians over the full active peer group (no top-8 or 200-row truncation).
+- Added symmetric 2:3 reverse-split detection (`SPLIT_RATIO_2_FOR_3 = 1.5`) and compensating single-day spike smoothing in `mf_metrics.py`.
+- Simplified `_should_stamp_history` in `mf_ingest.py` (`SIM103`).
+**Verified:** `pytest -q tests/test_mf_metrics.py tests/test_mf_peer_stats_and_finalize.py tests/test_funds.py` (86/86) and `ruff check`.
+**Not verified:** data service not redeployed yet.
