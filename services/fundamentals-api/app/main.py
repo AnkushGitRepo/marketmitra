@@ -22,7 +22,7 @@ from app.api.routes import (
     search,
 )
 from app.config import get_settings
-from app.rate_limit import check_rate_limit, client_ip
+from app.rate_limit import check_rate_limit, client_ip, is_trusted_app_request
 
 logging.basicConfig(level=get_settings().log_level)
 
@@ -79,8 +79,10 @@ async def rate_limit_middleware(request: Request, call_next):
     if request.url.path == "/health":
         return await call_next(request)
 
+    settings = get_settings()
     ip = client_ip(request.headers, request.client.host if request.client else None)
-    result = await check_rate_limit(ip, get_settings())
+    trusted_app = is_trusted_app_request(request.headers, settings)
+    result = await check_rate_limit(ip, settings, trusted_app=trusted_app)
     if not result.allowed:
         return ORJSONResponse(
             {"detail": "Rate limit exceeded. Slow down and try again shortly."},

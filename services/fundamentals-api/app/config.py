@@ -104,6 +104,10 @@ class Settings(BaseSettings):
         "", validation_alias=AliasChoices("UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_TOKEN")
     )
     rate_limit_per_minute: int = 120
+    # Optional shared secret for the MarketMitra web app so its own server-to-server traffic
+    # gets a separate, higher bucket instead of sharing the public per-IP limit (#995).
+    app_rate_limit_secret: str = ""
+    app_rate_limit_per_minute: int = 600
 
 
 @lru_cache

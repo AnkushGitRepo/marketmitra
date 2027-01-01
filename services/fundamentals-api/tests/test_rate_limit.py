@@ -144,3 +144,30 @@ async def test_keys_an_ipv6_caller_by_its_64(monkeypatch, ip, bucket):
     _patch_post(monkeypatch, behaviour)
     await rate_limit.check_rate_limit(ip, _settings())
     assert seen[0].rsplit(":", 1)[0] == f"mmf:rl:{bucket}"
+
+
+def test_is_trusted_app_request_requires_configured_matching_secret():
+    unset = _settings(app_rate_limit_secret="")
+    assert rate_limit.is_trusted_app_request({rate_limit.APP_KEY_HEADER: "abc"}, unset) is False
+
+    configured = _settings(app_rate_limit_secret="s3cret")
+    assert rate_limit.is_trusted_app_request({}, configured) is False
+    assert rate_limit.is_trusted_app_request({rate_limit.APP_KEY_HEADER: "wrong"}, configured) is False
+    assert rate_limit.is_trusted_app_request({rate_limit.APP_KEY_HEADER: "s3cret"}, configured) is True
+
+
+@pytest.mark.asyncio
+async def test_trusted_app_uses_separate_bucket_and_higher_limit(monkeypatch):
+    seen: list[str] = []
+
+    def behaviour(url, kwargs):
+        seen.append(kwargs["json"][0][1])
+        return _FakeResp(10)
+
+    _patch_post(monkeypatch, behaviour)
+    s = _settings(rate_limit_per_minute=5, app_rate_limit_per_minute=25, app_rate_limit_secret="s3cret")
+    r = await rate_limit.check_rate_limit("203.0.113.5", s, trusted_app=True)
+    assert seen[0].startswith("mmf:rl:app:")
+    assert r.allowed is True
+    assert r.limit == 25
+    assert r.remaining == 15
