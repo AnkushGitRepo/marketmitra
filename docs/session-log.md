@@ -154,3 +154,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1079` (maintainer decision): removed `bsedata>=0.6` from `services/fundamentals-api` (`pyproject.toml`, `requirements.txt`), gutted the unreachable `get_bse_quote` body in `tier1_nse_bse.py` (keeps returning `{}` for compatibility), updated `tests/test_quote.py`, and documented both the removal and `yfinance`'s library behaviour in `docs/data-sources.md`.
 **Verified:** `pytest -q tests/test_quote.py`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Validate POST /ipos/ingest rows and batch size (#697)
+
+**What changed:** part of `#697`: replaced `rows: list[dict]` on `POST /ipos/ingest` with `IpoIngestRow` (`slug`/`name` bounds, `Literal` `category`/`status`, `http(s)://` `source_url`, non-negative price/size/lot/sub multiples, rating `0..5`) and capped batches at `MAX_INGEST_ROWS = 200`. Also updated `docs/HANDOFF.md` with Cloud Run revision `00034-hzs` (rollback `00033-hnv`).
+**Verified:** `pytest -q tests/test_ipos_ingest.py` (3/3).
+**Not verified:** data service not redeployed yet.
