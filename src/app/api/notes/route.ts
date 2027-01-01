@@ -3,6 +3,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { createNote, listNotes } from '@/lib/notes/userNotes';
 import { createNoteSchema, listNotesQuerySchema } from '@/lib/notes/schema';
 import { syncUserNote } from '@/lib/rag/userSync';
+import { withRateLimit } from '@/lib/rateLimit';
 import { validationMessage } from '@/lib/validation/message';
 
 export async function GET(request: Request) {
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ success: true, data: await listNotes(userId, query.data) });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
@@ -35,3 +36,5 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ success: true, data: note }, { status: 201 });
 }
+
+export const POST = withRateLimit(handlePOST, 'ai');
