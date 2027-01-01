@@ -12,9 +12,15 @@ export const dynamic = 'force-dynamic';
 // lastRebalancedOn, and the three sleeve values. Read-only: it proposes and
 // never executes anything.
 
+function isRealCalendarDate(iso: string): boolean {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 const querySchema = z.object({
   lumpSumTranchesDeployed: z.coerce.number().int().min(0).max(36).optional(),
-  lastRebalancedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  lastRebalancedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealCalendarDate, 'Invalid calendar date').optional(),
   indexCoreValueINR: z.coerce.number().min(0).optional(),
   satelliteValueINR: z.coerce.number().min(0).optional(),
   cashINR: z.coerce.number().min(0).optional(),
