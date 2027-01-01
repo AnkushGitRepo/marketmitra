@@ -57,6 +57,7 @@
 /* Phone: a horizontal snap carousel to save vertical space. */
 @media (max-width: 760px) {
   .strip {
+    position: relative;
     display: flex;
     gap: 12px;
     overflow-x: auto;
