@@ -1,5 +1,5 @@
-// The questions asked at each spend point (#577, ADR 0106). If the switches cannot be read, operator-paid AI stays off (it costs
-// money), while emails and scheduled jobs go on (losing an alert is worse than sending it).
+// The questions asked at each spend point (#577, ADR 0106, #733). If the switches cannot be read, operator-paid AI
+// and emails stay off (fail-closed), while scheduled jobs go on.
 
 import { getControls, type Controls } from './controls';
 import { claimCall, OPERATOR } from './ledger';
@@ -30,13 +30,14 @@ export async function claimOperatorAiCall(): Promise<Gate> {
 
 export async function claimEmail(): Promise<Gate> {
   const controls = await readControls();
-  if (controls?.stopped.emails) return { ok: false, reason: 'Email sending is stopped by its kill switch.' };
+  if (!controls) return { ok: false, reason: 'Email sending is off because the cost controls could not be read.' };
+  if (controls.stopped.emails) return { ok: false, reason: 'Email sending is stopped by its kill switch.' };
   try {
-    const claimed = await claimCall(OPERATOR, 'email', controls?.limits.emails ?? null);
+    const claimed = await claimCall(OPERATOR, 'email', controls.limits.emails ?? null);
     return claimed ? { ok: true } : { ok: false, reason: 'The daily email limit is reached.' };
   } catch (err) {
     console.error('[costs] could not count an email', err);
-    return { ok: true };
+    return { ok: false, reason: 'Email sending is off because usage could not be counted.' };
   }
 }
 
