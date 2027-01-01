@@ -119,3 +119,16 @@ def test_add_category_subscription_keeps_row_on_fetch_error(monkeypatch):
     row = _ipo_row(1, "open")
     out = script.add_category_subscription([row])
     assert out == [row]
+
+
+def test_parse_health_failures_flags_vanished_fields():
+    stored = [
+        {"slug": f"s-{i}", "price": 100.0, "open_date": "2026-11-01", "close_date": "2026-11-03"}
+        for i in range(6)
+    ]
+    new_broken = [{"slug": "n-1", "price": None, "open_date": "2026-11-05", "close_date": "2026-11-07"}]
+    assert script.parse_health_failures(new_broken, stored) == ["price"]
+
+    new_ok = [{"slug": "n-1", "price": 50.0, "open_date": "2026-11-05", "close_date": "2026-11-07"}]
+    assert script.parse_health_failures(new_ok, stored) == []
+    assert script.parse_health_failures(new_broken, stored[:3]) == []

@@ -102,6 +102,33 @@ def add_category_subscription(rows: list[dict]) -> list[dict]:
     return merged
 
 
+_PARSE_HEALTH_FIELDS = ("price", "open_date", "close_date")
+_MIN_STORED_FOR_HEALTH_CHECK = 5
+
+
+def parse_health_failures(new_rows: list[dict], stored_rows: list[dict]) -> list[str]:
+    """Return fields populated in most stored rows (>=50%) that vanished from all new rows (#697)."""
+    if len(stored_rows) < _MIN_STORED_FOR_HEALTH_CHECK or not new_rows:
+        return []
+    broken: list[str] = []
+    for field in _PARSE_HEALTH_FIELDS:
+        populated = sum(1 for r in stored_rows if r.get(field) is not None)
+        if populated * 2 >= len(stored_rows) and all(r.get(field) is None for r in new_rows):
+            broken.append(field)
+    return broken
+
+
+def _fetch_existing_ipos(base: str) -> list[dict]:
+    try:
+        resp = httpx.get(f"{base}/ipos", timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+        return data if isinstance(data, list) else []
+    except Exception as exc:  # noqa: BLE001 - health check must not block refresh on transient GET error
+        print(f"  parse-health baseline skipped: {type(exc).__name__}", file=sys.stderr, flush=True)
+        return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="parse + print, don't POST")
@@ -131,6 +158,13 @@ def main() -> int:
 
     base = os.environ["FUNDAMENTALS_API_URL"].rstrip("/")
     token = os.environ["IPO_INGEST_TOKEN"]
+    broken = parse_health_failures(payload["rows"], _fetch_existing_ipos(base))
+    if broken:
+        print(
+            f"parse-health check failed: {', '.join(broken)} missing in all {len(rows)} new rows — aborting",
+            file=sys.stderr,
+        )
+        return 1
     resp = httpx.post(
         f"{base}/ipos/ingest",
         json=payload,
