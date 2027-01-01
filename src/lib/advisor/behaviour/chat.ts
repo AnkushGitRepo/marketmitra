@@ -18,6 +18,8 @@ export interface AdvisorChatPlan {
   advisorToolsOnly: boolean;
   /** A fixed reply to send instead of calling the model (cooldown in force). */
   blockedReply: string | null;
+  /** Records the dip cooldown after the model reply actually succeeds (#758). */
+  commitDipCooldown: (() => Promise<void>) | null;
 }
 
 /** Everything the chat route needs to put Mitra on the user's policy. Null when
@@ -37,6 +39,7 @@ export async function prepareAdvisorChat(userId: string, userText: string, now: 
   const { dip } = await detectDipRequest(userText, aiConfig);
 
   let blockedReply: string | null = null;
+  let commitDipCooldown: (() => Promise<void>) | null = null;
   if (dip) {
     const cooldown = checkCooldown({
       lastDipAt: await getLastDipAt(userId),
@@ -46,7 +49,7 @@ export async function prepareAdvisorChat(userId: string, userText: string, now: 
     if (cooldown.blocked && cooldown.nextAllowedAt) {
       blockedReply = dipCooldownReply(policy, market, cooldown.nextAllowedAt);
     } else {
-      await markDipServed(userId, now);
+      commitDipCooldown = () => markDipServed(userId, now);
     }
   }
   return {
@@ -54,5 +57,6 @@ export async function prepareAdvisorChat(userId: string, userText: string, now: 
     tools: buildAdvisorChatTools(userId),
     advisorToolsOnly: dip,
     blockedReply,
+    commitDipCooldown,
   };
 }

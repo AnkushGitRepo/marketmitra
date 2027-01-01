@@ -243,6 +243,9 @@ async function handlePOST(request: Request) {
           const failedChecks = verification.issues.filter((i) => i.severity === 'fail').map((i) => i.check).join(', ');
           void logEvent({ level: 'warn', source: 'mitra:verify', message: `Drawer post-turn check flagged (${failedChecks})` });
         }
+        if (!isAborted && finalFinishReason !== 'error' && finalText.trim() && advisor?.commitDipCooldown) {
+          await advisor.commitDipCooldown().catch(() => undefined);
+        }
         if (!isAborted) {
           void checkReplyForAdvice({ userId, enabled: chatPrefs?.decisionChecks === true, promptMode: composed.promptMode, reply: finalText });
         }

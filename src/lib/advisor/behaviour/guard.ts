@@ -43,7 +43,9 @@ const DIP_PATTERNS: RegExp[] = [
   /\bbuy(ing)?\s+(the\s+)?(dip|crash|correction|fall|sell-?off)\b/i,
   /\b(dip|crash(ed|ing)?|correction|sell-?off|falling|market\s+(is\s+)?(fall\w*|drop\w*))\b[^.?!]{0,50}\b(buy|invest|add|opportunity|enter|average)/i,
   /\b(buy|invest|add|average)\w*\b[^.?!]{0,50}\b(dip|crash|correction|sell-?off|market\s+(fall|drop)|falling|fallen)\b/i,
-  /\b(is it|good|right)\s+(a\s+)?(good\s+)?time\s+to\s+(buy|invest|add)\b/i,
+  // Reject "invest in gold" / "invest in index funds for retirement" — those are
+  // asset/goal questions, not market-timing dip asks (#758).
+  /\b(is it|good|right)\s+(a\s+)?(good\s+)?time\s+to\s+(buy|invest|add)(?!\s+in\b(?![^.?!]*\b(dip|crash|correction|sell-?off|market\s+(fall|drop)|falling|fallen)\b))\b/i,
 ];
 
 export function isDipRequest(text: string): boolean {
