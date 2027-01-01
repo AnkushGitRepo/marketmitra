@@ -106,3 +106,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** part of `#715`: added `BRIEF_REQUEST_TIMEOUT_MS` (305s, just past the 300s route limit) and `generationFetchError` in `src/lib/http/generationError.ts`, wired `AbortSignal.timeout` and `generationError` into `StructuredBriefCard.tsx`, and passed `now.getTime()` into `relativeTime` in `CriticalAlertsCard.tsx`.
 **Verified:** `generationError.test.ts`, lint, typecheck.
 **Not verified:** not viewed in a browser; not deployed.
+
+## 2027-01-01 — Classify sharp-drop alerts as critical (#715)
+
+**What changed:** part of `#715`: `buildAlertPayload` now records `meta.direction` on `price_threshold`, `percent_move` and `week52_breach` notifications, and `alertSeverity` checks `meta.direction`, negative `meta.observedValue` (for `BIG MOVE`), and `-X%` titles before falling back to title words. Previously `"TCS moved -8.50% today"` was classified as `warning` instead of `critical`.
+**Verified:** tests first (`criticalAlerts.test.ts`), lint, typecheck.
+**Not verified:** not viewed in a browser; not deployed.
