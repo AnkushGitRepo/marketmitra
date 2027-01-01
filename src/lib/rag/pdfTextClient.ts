@@ -5,6 +5,8 @@
 // Guarded by the same `IPO_INGEST_TOKEN` shared secret the service's other
 // trusted-caller route uses.
 
+import { dataServiceHeaders } from '@/lib/net/dataServiceHeaders';
+
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
 export interface PdfTextResult {
@@ -30,7 +32,7 @@ export async function readPdfText(
   try {
     const response = await fetch(`${BASE_URL}/documents/extract-text`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: dataServiceHeaders({ 'content-type': 'application/json', authorization: `Bearer ${token}` }),
       body: JSON.stringify({ url, max_pages: opts.maxPages ?? null }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
     });

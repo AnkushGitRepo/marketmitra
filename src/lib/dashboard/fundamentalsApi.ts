@@ -12,6 +12,7 @@ import { dataServiceFetchInit } from '@/lib/cache/dataCache';
 import { DataServiceUnavailableError } from './dataServiceError';
 import { indexRow, quoteRow, readRows } from './dataServiceRows';
 import { DATA_SERVICE_TIMEOUT_MS } from '@/lib/net/timeouts';
+import { dataServiceHeaders } from '@/lib/net/dataServiceHeaders';
 
 const BASE_URL = process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
@@ -135,6 +136,7 @@ export async function getJsonOrThrow<T>(path: string, revalidateSeconds: number)
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       ...dataServiceFetchInit(path, revalidateSeconds),
+      headers: dataServiceHeaders(),
       signal: AbortSignal.timeout(DATA_SERVICE_TIMEOUT_MS),
     });
     if (response.ok) return (await response.json()) as T;
