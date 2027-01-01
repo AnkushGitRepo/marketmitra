@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BRIEF_REQUEST_TIMEOUT_MS, generationError, generationFetchError } from './generationError';
 
 describe('generationError', () => {
-  it('keeps the API\'s own message and turns a missing key into the Settings hint', () => {
+  it('keeps the API\'s own message and turns known codes into plain hints', () => {
     expect(generationError(502, 'The model returned an unreadable reply.')).toBe('The model returned an unreadable reply.');
     expect(generationError(400, 'no_ai_key')).toBe('Add your AI key in Settings first.');
+    expect(generationError(400, 'no_holdings')).toBe('Add holdings to your portfolio first.');
   });
   it('explains a timeout in plain words when the body was not JSON', () => {
     for (const s of [408, 502, 504, 524]) expect(generationError(s, undefined)).toMatch(/took too long/i);

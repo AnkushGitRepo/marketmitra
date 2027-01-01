@@ -42,7 +42,7 @@ async function handlePOST(request: Request) {
 
   const holdings = await getEnrichedHoldings(userId);
   if (holdings.length === 0) {
-    return NextResponse.json({ success: false, error: 'No holdings to analyse yet.' }, { status: 400 });
+    return NextResponse.json({ success: false, error: 'no_holdings', hint: 'Add holdings to your portfolio first.' }, { status: 400 });
   }
   // Alerts are only used to spot ones near triggering; a failure to read them must not block the brief.
   const alerts = await listAlerts(userId).catch(() => []);

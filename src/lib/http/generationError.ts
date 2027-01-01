@@ -9,6 +9,7 @@ export const BRIEF_REQUEST_TIMEOUT_MS = 305_000;
 /** What to tell the user when generation failed. `apiError` is the `error` field of the JSON body, when there was one. */
 export function generationError(status: number, apiError: string | undefined, what = 'the brief'): string {
   if (apiError === 'no_ai_key') return 'Add your AI key in Settings first.';
+  if (apiError === 'no_holdings') return 'Add holdings to your portfolio first.';
   if (apiError && apiError.trim()) return apiError;
   if (status === 401 || status === 403) return 'Your session may have expired. Sign in again and retry.';
   if (TIMEOUT_STATUSES.includes(status)) return 'Mitra took too long to answer. Try again; a slow model can need a second go.';
