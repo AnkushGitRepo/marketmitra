@@ -2,11 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   getCurrentUserId: vi.fn<() => Promise<string | null>>(),
+  getPrimaryActiveKey: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
   getUserAiConfig: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
+  markKeyHealthy: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
+  markKeyInvalid: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
   validateAiKey: vi.fn<(...a: unknown[]) => Promise<unknown>>(),
 }));
 
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: m.getCurrentUserId }));
+vi.mock('@/lib/ai/keyVault', () => ({
+  getPrimaryActiveKey: m.getPrimaryActiveKey,
+  markKeyHealthy: m.markKeyHealthy,
+  markKeyInvalid: m.markKeyInvalid,
+}));
 vi.mock('@/lib/ai/userAiConfig', () => ({ getUserAiConfig: m.getUserAiConfig }));
 vi.mock('@/lib/ai/generate', () => ({ validateAiKey: m.validateAiKey }));
 vi.mock('@/lib/rateLimit', () => ({ withRateLimit: (handler: unknown) => handler }));
@@ -19,7 +27,10 @@ const SECRET = 'sk-super-secret-key-1234567890';
 beforeEach(() => {
   vi.clearAllMocks();
   m.getCurrentUserId.mockResolvedValue('u1');
+  m.getPrimaryActiveKey.mockResolvedValue(null);
   m.getUserAiConfig.mockResolvedValue({ provider: 'gemini', apiKey: SECRET, model: 'gemini-3.8-flash' });
+  m.markKeyHealthy.mockResolvedValue(undefined);
+  m.markKeyInvalid.mockResolvedValue(undefined);
   m.validateAiKey.mockResolvedValue({ ok: true });
 });
 
@@ -70,5 +81,47 @@ describe('POST /api/settings/ai/test', () => {
   it('treats a failure to read the stored key as "no key" rather than crashing', async () => {
     m.getUserAiConfig.mockRejectedValue(new Error('mongo down'));
     expect((await call()).status).toBe(404);
+  });
+
+  it('marks the primary vault key healthy when the provider accepts it', async () => {
+    m.getPrimaryActiveKey.mockResolvedValue({
+      id: 'k1',
+      provider: 'gemini',
+      apiKey: SECRET,
+      model: 'gemini-3.8-flash',
+    });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(m.getUserAiConfig).not.toHaveBeenCalled();
+    expect(m.markKeyHealthy).toHaveBeenCalledWith('u1', 'k1');
+    expect(m.markKeyInvalid).not.toHaveBeenCalled();
+  });
+
+  it('marks the primary vault key invalid when the provider rejects it', async () => {
+    m.getPrimaryActiveKey.mockResolvedValue({
+      id: 'k1',
+      provider: 'gemini',
+      apiKey: SECRET,
+      model: 'gemini-3.8-flash',
+    });
+    m.validateAiKey.mockResolvedValue({ ok: false, error: 'That API key was rejected by the provider.' });
+    const res = await call();
+    expect(res.status).toBe(400);
+    expect(m.markKeyInvalid).toHaveBeenCalledWith('u1', 'k1');
+    expect(m.markKeyHealthy).not.toHaveBeenCalled();
+  });
+
+  it('does not mark the primary vault key invalid on a transient provider error', async () => {
+    m.getPrimaryActiveKey.mockResolvedValue({
+      id: 'k1',
+      provider: 'gemini',
+      apiKey: SECRET,
+      model: 'gemini-3.8-flash',
+    });
+    m.validateAiKey.mockResolvedValue({ ok: false, error: 'Provider timed out.' });
+    const res = await call();
+    expect(res.status).toBe(400);
+    expect(m.markKeyInvalid).not.toHaveBeenCalled();
+    expect(m.markKeyHealthy).not.toHaveBeenCalled();
   });
 });

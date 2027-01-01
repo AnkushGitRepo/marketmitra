@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The legacy `POST /api/settings/ai/test` endpoint now updates the tested vault key's health status (healthy on success, invalid when the provider rejects the key), matching `POST /api/settings/ai/keys/[id]/test`. (#721)
 - News and regulator headlines, summaries and publisher names now decode HTML entities (such as `&amp;` and `&#39;`) during ingestion before storage and tone scoring. (#702)
 - `GET /news` now returns `400 Invalid cursor` for a malformed pagination cursor instead of silently returning page 1. (#702)
 - The Markets page no longer zooms out horizontally on phones (`IndexCard` now contains its screen-reader-only text inside the index carousel instead of widening the page to 921px). (#1136)

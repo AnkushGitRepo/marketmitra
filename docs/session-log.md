@@ -176,5 +176,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Decode HTML entities in news ingestion (#702)
 
 **What changed:** part of `#702`: applied `html.unescape` in `services/fundamentals-api/app/ingestion/news.py` (`entry_to_item` title, `_clean_summary`, `_google_source`) before storing items and running VADER tone scoring. Both broad/Google feeds and regulator notices share `entry_to_item`.
-**Verified:** `pytest -q tests/test_news.py` (24/24) and `ruff check`.
+**Verified:** `pytest -q tests/test_news.py` (24/24), `ruff check`, CI green on PR `#1146`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Update vault key health in legacy ai/test route (#721)
+
+**What changed:** part of `#721`: updated `POST /api/settings/ai/test` (`src/app/api/settings/ai/test/route.ts`) to read `getPrimaryActiveKey(userId)` first and call `markKeyHealthy` on success or `markKeyInvalid` when the provider rejects the key, matching `/api/settings/ai/keys/[id]/test`. Falls back to `getUserAiConfig(userId)` for legacy/self-host env keys.
+**Verified:** `vitest run src/app/api/settings/ai/test/route.test.ts` (9/9), `eslint`, `tsc --noEmit`.
+**Not verified:** not deployed yet.
