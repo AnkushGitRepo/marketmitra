@@ -8,12 +8,11 @@
 
 import { generateObject, type ImagePart, type TextPart } from 'ai';
 import { z } from 'zod';
-import mammoth from 'mammoth';
-import { getDocumentProxy, extractText } from 'unpdf';
 import { type AiConfig } from '@/lib/ai/providers';
 import { resolveModel } from '@/lib/ai/models';
 import { normalizeAiError } from '@/lib/ai/generate';
 import { wrapUntrustedDocument } from '@/lib/ai/untrusted';
+import { readDocumentText } from './readDocumentText';
 import type { ExtractedHolding } from './types';
 
 const extractedHoldingSchema = z.object({
@@ -89,11 +88,14 @@ export async function extractFromImage(
 export async function extractFromPdf(config: AiConfig, buffer: Buffer): Promise<ExtractionResult> {
   let text: string;
   try {
-    const pdf = await getDocumentProxy(new Uint8Array(buffer));
-    if (pdf.numPages > MAX_PDF_PAGES) {
-      return { ok: false, error: `That PDF has ${pdf.numPages} pages and the limit is ${MAX_PDF_PAGES}. Upload only the holdings pages.` };
+    const read = await readDocumentText('pdf', buffer);
+    if (read.status === 'too_complex') {
+      return { ok: false, error: 'That PDF is too complex to read safely. Upload only the holdings pages or a screenshot.' };
     }
-    ({ text } = await extractText(pdf, { mergePages: true }));
+    if (read.status === 'too_many_pages') {
+      return { ok: false, error: `That PDF has ${read.numPages} pages and the limit is ${MAX_PDF_PAGES}. Upload only the holdings pages.` };
+    }
+    text = read.text;
   } catch {
     return { ok: false, error: 'Could not read that PDF — it may be scanned/image-only, password-protected, or corrupted.' };
   }
@@ -106,7 +108,14 @@ export async function extractFromPdf(config: AiConfig, buffer: Buffer): Promise<
 export async function extractFromDocx(config: AiConfig, buffer: Buffer): Promise<ExtractionResult> {
   let text: string;
   try {
-    ({ value: text } = await mammoth.extractRawText({ buffer }));
+    const read = await readDocumentText('docx', buffer);
+    if (read.status === 'too_complex') {
+      return { ok: false, error: 'That document is too complex to read safely. Save your holdings as CSV or XLSX and upload that.' };
+    }
+    if (read.status !== 'ok') {
+      return { ok: false, error: 'Could not read that document — it may be corrupted or not a valid .docx file.' };
+    }
+    text = read.text;
   } catch {
     return { ok: false, error: 'Could not read that document — it may be corrupted or not a valid .docx file.' };
   }

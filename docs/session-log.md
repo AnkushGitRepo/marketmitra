@@ -94,3 +94,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1117`: extracted `ACCEPTED_IMPORT_TYPES`, `parseExtractResponse`, and `uploadPortfolioImport` into `src/lib/portfolio-import/client.ts` (reused by `AiWidget`), and added an **Import file** button plus in-flow review panel (`PortfolioImportControl.tsx`) to `PortfolioPageClient` for both empty and populated states so phone users can import holdings after onboarding. Also carried the `docs/HANDOFF.md` note marking the manual `refresh-ipos` check as done.
 **Verified:** tests first for the upload helper; lint, typecheck, and unit tests.
 **Not verified:** not viewed in a phone browser or tested with a real uploaded file on production; not deployed.
+
+## 2027-01-01 — Isolate PDF and DOCX parsing in a child process (#1099)
+
+**What changed:** `#1099`: moved `mammoth` and `unpdf` text extraction out of the server process into `src/lib/portfolio-import/documentTextChild.cjs` via `readDocumentText.ts` (10s deadline, 256 MB heap cap, 1 MB output cap, 20,001-char text cap, 50-page PDF limit, minimal env), matching ADR 0127 (`#1096`). Added `mammoth` and `unpdf` to `serverExternalPackages` and traced `documentTextChild.cjs` in `next.config.ts`.
+**Verified:** unit and real child-process tests (`extractUnstructured.test.ts`, `documentLimits.test.ts`); lint, typecheck, and full unit test suite.
+**Not verified:** not yet tested with a real PDF/DOCX upload on Vercel; not deployed.
