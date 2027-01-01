@@ -8,6 +8,7 @@ import { AllocationCard } from '@/components/portfolio/AllocationCard';
 import { HoldingsSection } from '@/components/portfolio/HoldingsSection';
 import { PortfolioNews } from '@/components/portfolio/PortfolioNews';
 import { PortfolioHero } from '@/components/portfolio/PortfolioHero';
+import { PortfolioImportFeedback, usePortfolioImport } from '@/components/portfolio/PortfolioImportControl';
 import { RiskCopilotCard } from '@/components/portfolio/RiskCopilotCard';
 import { useMask } from '@/lib/dashboard/MaskContext';
 import type { EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
@@ -55,6 +56,12 @@ export function PortfolioPageClient({ holdings, history, benchmark, news, peaks,
   const router = useRouter();
   const { masked } = useMask();
   const [showAddForm, setShowAddForm] = useState(holdings.length === 0);
+  const importer = usePortfolioImport();
+
+  const finishImport = () => {
+    importer.dismissPreview();
+    router.refresh();
+  };
 
   if (holdings.length === 0) {
     return (
@@ -64,10 +71,29 @@ export function PortfolioPageClient({ holdings, history, benchmark, news, peaks,
             <p className={styles.eyebrow}>Your holdings</p>
             <h1 className={styles.h1}>Portfolio</h1>
           </div>
+          <div className={styles.headActions}>
+            {importer.fileInput}
+            <button type="button" className={styles.btnSecondary} onClick={importer.openPicker} disabled={importer.reading}>
+              {importer.reading ? 'Reading…' : 'Import file'}
+            </button>
+          </div>
         </div>
+        <PortfolioImportFeedback
+          reading={importer.reading}
+          error={importer.error}
+          preview={importer.preview}
+          onDone={finishImport}
+          onDismissError={importer.clearError}
+          wrapClassName={styles.importPanel}
+          noteClassName={styles.chartSub}
+          errorClassName={styles.importErrorRow}
+          dismissClassName={styles.importDismiss}
+        />
         <div className={styles.emptyCard}>
           <p className={styles.emptyTitle}>No holdings yet</p>
-          <p className={styles.chartSub}>Add your first position to see live value, allocation, and P&amp;L.</p>
+          <p className={styles.chartSub}>
+            Add your first position below, or tap Import file to upload a CSV or Excel sheet (no AI key needed), PDF, DOCX, or screenshot.
+          </p>
           <AddHoldingForm onDone={() => router.refresh()} />
         </div>
       </div>
@@ -84,6 +110,10 @@ export function PortfolioPageClient({ holdings, history, benchmark, news, peaks,
           <h1 className={styles.h1}>Portfolio</h1>
         </div>
         <div className={styles.headActions}>
+          {importer.fileInput}
+          <button type="button" className={styles.btnSecondary} onClick={importer.openPicker} disabled={importer.reading}>
+            {importer.reading ? 'Reading…' : 'Import file'}
+          </button>
           <button type="button" className={styles.btnSecondary} onClick={() => exportCsv(holdings)}>
             Export CSV
           </button>
@@ -92,6 +122,18 @@ export function PortfolioPageClient({ holdings, history, benchmark, news, peaks,
           </button>
         </div>
       </div>
+
+      <PortfolioImportFeedback
+        reading={importer.reading}
+        error={importer.error}
+        preview={importer.preview}
+        onDone={finishImport}
+        onDismissError={importer.clearError}
+        wrapClassName={styles.importPanel}
+        noteClassName={styles.chartSub}
+        errorClassName={styles.importErrorRow}
+        dismissClassName={styles.importDismiss}
+      />
 
       {showAddForm && <AddHoldingForm onDone={() => setShowAddForm(false)} />}
 

@@ -55,7 +55,38 @@
 
 .headActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
+}
+
+.importPanel {
+  margin: 0 0 16px;
+  text-align: left;
+}
+
+.importErrorRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--app-border-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--app-loss);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.importDismiss {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--app-text-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
 }
 
 .btnSecondary {
