@@ -6,6 +6,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { MailingNotConfigured, sendMailing } from '@/lib/mailings/job';
 import { mailingAudience } from '@/lib/mailings/audienceQuery';
 import { isHosted } from '@/lib/deployment-mode';
+import { recordAdminAction } from '@/lib/system/adminAudit';
 import { logEvent } from '@/lib/system/eventLog';
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
       build: ({ appUrl, contactLine, unsubscribeUrl }) => buildPromoEmail({ appUrl, contactLine, unsubscribeUrl, ...copy }),
     });
     await logEvent({ level: 'info', source: 'email:promo', message: `Announcement "${campaign}": ${report.sent} sent, ${report.failed} failed, ${report.alreadySent} already had it`, meta: { by: userId, campaign } });
+    await recordAdminAction({ by: userId, action: 'promo_email_send', meta: { campaign, sent: report.sent, failed: report.failed } });
     return NextResponse.json({ success: true, data: report });
   } catch (e) {
     if (e instanceof MailingNotConfigured) return err(e.message, 503);

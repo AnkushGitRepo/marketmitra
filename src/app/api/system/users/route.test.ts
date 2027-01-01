@@ -7,6 +7,7 @@ const isHosted = vi.fn();
 const loadUserReport = vi.fn();
 const logEvent = vi.fn();
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: (e: unknown) => logEvent(e) }));
+vi.mock('@/lib/system/adminAudit', () => ({ recordAdminAction: async () => undefined }));
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: (o: unknown) => getCurrentUserId(o) }));
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: (id: string) => isAdminUser(id) }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => isHosted() }));
