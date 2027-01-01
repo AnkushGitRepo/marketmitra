@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = { aiConfig: { provider: 'gemini' } as object | null, hosted: true, configUser: undefined as unknown, generated: [] as string[], ipos: [] as Array<Record<string, unknown>> };
+const state = {
+  aiConfig: { provider: 'gemini' } as object | null,
+  hosted: true,
+  configUser: undefined as unknown,
+  generated: [] as string[],
+  ipos: [] as Array<Record<string, unknown>> | null,
+};
 vi.mock('@/lib/ai/userAiConfig', () => ({ getAiConfig: async (u: unknown) => ((state.configUser = u), state.aiConfig) }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => state.hosted }));
-vi.mock('@/lib/dashboard/iposApi', () => ({ getIpos: async () => state.ipos }));
+vi.mock('@/lib/dashboard/iposApi', () => ({ getIposOrNull: async () => state.ipos }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: async () => undefined }));
 vi.mock('@/lib/ai/ipoBrief', () => ({
   getOrGenerateIpoBrief: async (a: { ipo: { slug: string }; mode: string; userId: string | null }) => {
@@ -46,6 +52,13 @@ describe('POST /api/cron/ipo-briefs', () => {
     state.aiConfig = null;
     const res = await call('Bearer shh');
     expect((await res.json()).data.skipped).toMatch(/no deployment ai key/i);
+    expect(state.generated).toEqual([]);
+  });
+  it('returns 503 when the IPO data service is unavailable (#697)', async () => {
+    state.ipos = null;
+    const res = await call('Bearer shh');
+    expect(res.status).toBe(503);
+    expect((await res.json()).success).toBe(false);
     expect(state.generated).toEqual([]);
   });
 });
