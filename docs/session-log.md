@@ -124,3 +124,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** part of `#715`: added `safeRelativeHref` in `src/lib/security/safeHref.ts` and used it in `CriticalAlertsCard.tsx` for defence in depth on notification links; added `indexOrder.test.ts` checking `PREFERRED_INDEX_ORDER` against `TRACKED_INDICES` in `services/fundamentals-api/app/ingestion/indices.py`.
 **Verified:** `eslint`, `tsc --noEmit`, `indexOrder.test.ts`, `safeRelativeHref.test.ts`.
 **Not verified:** not viewed in a browser; not deployed.
+
+## 2027-01-01 — Fix Markets phone zoom-out / horizontal overflow (#1136)
+
+**What changed:** `#1136`: reproduced `scrollWidth: 921` vs `innerWidth: 390` on `/markets` with Playwright. Each `IndexCard` rendered a `position: absolute` `.srOnly` span while `.card` and `.strip` were `position: static`, letting those spans escape the carousel's `overflow-x: auto` and stretch the document to 921px. Added `position: relative` to `IndexCard.module.css` (`.card`) and `IndexStrip.module.css` (`.strip` on phone), plus `min-width: 0` on `/markets` `.pageRoot`. Also updated `docs/HANDOFF.md` with Cloud Run revision `00033-hnv` (rollback `00032-8qk`).
+**Verified:** Playwright at `390x844` reports `vw: 390, sw: 390, bw: 390` on both `/markets` and `/dashboard`.
+**Not verified:** not yet re-checked on the maintainer's real phone; not deployed yet.

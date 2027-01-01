@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Markets page no longer zooms out horizontally on phones (`IndexCard` now contains its screen-reader-only text inside the index carousel instead of widening the page to 921px). (#1136)
 - Big-move alerts triggered by a sharp daily drop (such as `-8.50%`) are now shown as Critical (red) on the dashboard instead of Warning (amber), and new price, percent-move and 52-week alert notifications record their direction explicitly. (#715)
 - Dashboard, Markets, News and IPO AI briefs now time out cleanly on the client if a request hangs, instead of spinning forever, and show the same plain timeout or session-expiry message as other AI views. (#715)
 - Uploaded PDF and DOCX files are now read in a separate process with a 10-second time limit and memory cap, matching XLSX imports, so a crafted or overly complex document cannot stall or crash the server. (#1099)
