@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/currentUserId';
 import { logEvent } from '@/lib/system/eventLog';
 import { isHosted } from '@/lib/deployment-mode';
+import { requireRecentSignIn } from '@/lib/security/reverification';
 import { createTokenSchema } from '@/lib/tokens/pat';
 import { TokenLimitError, createToken, listTokens } from '@/lib/tokens/store';
 
@@ -33,6 +34,12 @@ export async function POST(request: Request) {
   }
   const parsed = createTokenSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.issues[0]?.message ?? 'Check the token details and try again' }, { status: 422 });
+
+  // A never-expiring token outlives the browser session, so require a recent sign-in (#671).
+  if (parsed.data.expiry === 'never') {
+    const refused = await requireRecentSignIn();
+    if (refused) return refused;
+  }
 
   try {
     const { token, view } = await createToken(userId, parsed.data);

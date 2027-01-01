@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = { userId: 'u1' as string | null, hosted: true };
+const state = { userId: 'u1' as string | null, hosted: true, reverified: true };
 vi.mock('@/lib/currentUserId', () => ({ getCurrentUserId: async () => state.userId }));
 vi.mock('@/lib/deployment-mode', () => ({ isHosted: () => state.hosted }));
+vi.mock('@/lib/security/reverification', () => ({
+  requireRecentSignIn: async () => (state.reverified ? null : new Response(JSON.stringify({ clerk_error: { type: 'reverification_error' } }), { status: 403 })),
+}));
 
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: vi.fn(async () => undefined) }));
 
@@ -20,6 +23,7 @@ const post = (body: unknown) => POST(new Request('http://x/api/settings/tokens',
 beforeEach(() => {
   state.userId = 'u1';
   state.hosted = true;
+  state.reverified = true;
   vi.clearAllMocks();
 });
 
@@ -59,6 +63,17 @@ describe('POST /api/settings/tokens', () => {
     expect((await post({ name: 'a', scope: 'read' })).status).toBe(409);
     state.userId = null;
     expect((await post({ name: 'a', scope: 'read' })).status).toBe(401);
+  });
+  it('requires recent sign-in for never-expiring tokens only (#671)', async () => {
+    state.reverified = false;
+    const refused = await post({ name: 'forever', scope: 'read', expiry: 'never' });
+    expect(refused.status).toBe(403);
+    expect(createToken).not.toHaveBeenCalled();
+
+    createToken.mockResolvedValue({ token: 'mm_pat_r_x', view: { id: 'b', name: 'year', scope: 'read' } });
+    const ok = await post({ name: 'year', scope: 'read', expiry: '365d' });
+    expect(ok.status).toBe(201);
+    expect(createToken).toHaveBeenCalledTimes(1);
   });
 });
 
