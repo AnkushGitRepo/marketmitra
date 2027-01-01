@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Unsubscribing from an optional email no longer recreates a `userSettings` document for a deleted account, and `accountLifecycle` now ensures a `{ status, deleteAfter }` index for purge and reminder lookups. (#738)
 - The dashboard alerts card is now titled "Triggered alerts" (matching both Critical and Warning entries it shows), and `POST /api/insights/portfolio` now returns a distinct `no_holdings` error code when the portfolio is empty. (#715)
 - News symbol tagging now prefers longest non-overlapping matches (so "State Bank of India" no longer also tags "Bank of India"), allows multi-word bank names like "HDFC Bank" and "Axis Bank", and strips corporate suffixes from Google News queries to improve recall. (#702)
 - Cold stock page loads now share one Screener.in fetch via a 60-second single-flight cache (failures are never cached) instead of downloading the same page up to ~7 times, and Screener fetches now use `get_capped` with redirects disabled and a 5 MiB limit. (#708)
