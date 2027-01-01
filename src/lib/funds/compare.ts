@@ -122,10 +122,10 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
 
 type ComparableFund = FundSummary & { readonly is_active?: boolean };
 
-/** True when all funds share the same category (comparing Equity vs Debt winners is misleading, #690). */
+/** True when funds span different categories or sub-categories (e.g. ELSS vs Mid Cap, or Equity vs Debt, #690). */
 export function hasMixedCategories(funds: readonly FundSummary[]): boolean {
-  const categories = new Set(funds.map((f) => f.category));
-  return categories.size > 1;
+  const groups = new Set(funds.map((f) => `${f.category}\0${f.sub_category ?? ''}`));
+  return groups.size > 1;
 }
 
 /** Plain caution message when comparing mixed categories or dormant funds, or null when clean (#690). */
