@@ -1,7 +1,8 @@
 from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
@@ -56,8 +57,40 @@ async def get_ipos(
     return [IpoOut(**r) for r in rows]
 
 
+MAX_INGEST_ROWS = 200
+
+
+class IpoIngestRow(BaseModel):
+    slug: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=300)
+    source_url: str | None = Field(default=None, max_length=1000, pattern=r"^https?://")
+    category: Literal["mainboard", "sme"] = "mainboard"
+    status: Literal["upcoming", "open", "closed", "listed"] = "upcoming"
+    price: float | None = Field(default=None, ge=0)
+    ipo_size_cr: float | None = Field(default=None, ge=0)
+    lot_size: int | None = Field(default=None, ge=0)
+    rating: int | None = Field(default=None, ge=0, le=5)
+    subscription_times: float | None = Field(default=None, ge=0)
+    sub_qib: float | None = Field(default=None, ge=0)
+    sub_nii: float | None = Field(default=None, ge=0)
+    sub_snii: float | None = Field(default=None, ge=0)
+    sub_bnii: float | None = Field(default=None, ge=0)
+    sub_retail: float | None = Field(default=None, ge=0)
+    sub_as_of: datetime | str | None = None
+    anchor: bool | None = None
+    gmp: float | None = None
+    gmp_pct: float | None = None
+    gmp_low: float | None = None
+    gmp_high: float | None = None
+    gmp_updated_at: datetime | str | None = None
+    open_date: date | str | None = None
+    close_date: date | str | None = None
+    allotment_date: date | str | None = None
+    listing_date: date | str | None = None
+
+
 class IngestIn(BaseModel):
-    rows: list[dict]
+    rows: list[IpoIngestRow] = Field(max_length=MAX_INGEST_ROWS)
 
 
 @router.post("/ingest")
@@ -69,4 +102,4 @@ async def ingest_ipos(
     """Called by the out-of-band headless-browser refresh job. Guarded by
     `ipo_ingest_token` — refused (503) if that isn't configured."""
     require_bearer(authorization, _settings.ipo_ingest_token, name="ipo_ingest_token")
-    return await svc.ingest_ipos(session, body.rows)
+    return await svc.ingest_ipos(session, [r.model_dump() for r in body.rows])
