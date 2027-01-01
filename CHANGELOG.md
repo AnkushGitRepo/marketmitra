@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The dashboard alerts card is now titled "Triggered alerts" (matching both Critical and Warning entries it shows), and `POST /api/insights/portfolio` now returns a distinct `no_holdings` error code when the portfolio is empty. (#715)
 - News symbol tagging now prefers longest non-overlapping matches (so "State Bank of India" no longer also tags "Bank of India"), allows multi-word bank names like "HDFC Bank" and "Axis Bank", and strips corporate suffixes from Google News queries to improve recall. (#702)
 - Cold stock page loads now share one Screener.in fetch via a 60-second single-flight cache (failures are never cached) instead of downloading the same page up to ~7 times, and Screener fetches now use `get_capped` with redirects disabled and a 5 MiB limit. (#708)
 - The IPO briefs cron job now returns `503` instead of `200` with zero counts when the IPO data service is unavailable, and the daily digest notes when open IPOs could not be checked instead of silently omitting them. (#697)
