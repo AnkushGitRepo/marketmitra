@@ -79,11 +79,10 @@ describe('runScreen', () => {
     expect(statusOf(neg, 'debt_equity').actual).toBe('negative equity');
   });
 
-  it('exempts financial-sector debt/equity and flags it', () => {
-    const r = runScreen(healthy({ sector: 'Financial Services' }), cfg);
-    expect(r.gates.find((g) => g.id === 'debt_equity')!.status).toBe('not_applicable');
-    expect(r.flags.join(' ')).toMatch(/Debt\/equity was skipped/);
-    expect(r.eligible).toBe(true);
+  it('marks debt/equity unknown when Financial Services has no industry (#931)', () => {
+    const r = runScreen(healthy({ sector: 'Financial Services', industry: null }), cfg);
+    expect(r.gates.find((g) => g.id === 'debt_equity')!.status).toBe('unknown');
+    expect(r.eligible).toBe(false);
   });
 
   const leveraged = (sector: string | null, industry: string | null) =>
@@ -106,31 +105,32 @@ describe('runScreen', () => {
   it.each([
     ['Finance', 'Holding Company'],
     ['Finance', 'Asset Management Company'],
+    ['Financial Services', 'Life Insurance'],
+    ['Financial Services', 'Asset Management Company'],
     ['Consumer Goods', null],
-  ])('still judges debt/equity under sector %s, industry %s (#936)', (sector, industry) => {
+  ])('still judges debt/equity under sector %s, industry %s (#931, #936)', (sector, industry) => {
     expect(statusOf(leveraged(sector, industry), 'debt_equity').status).toBe('fail');
   });
 
-  it.each(['Life Insurance', 'Asset Management Company', null])(
-    'keeps the whole Financial Services sector exempt from debt/equity, industry %s (#936)',
-    (industry) => {
-      expect(statusOf(leveraged('Financial Services', industry), 'debt_equity').status).toBe('not_applicable');
-    },
-  );
-
-  it('does not judge lenders on ROCE, and says so instead of passing them (#922)', () => {
-    const lowRoce = healthy({
+  it('judges lenders on 5-year average ROE (>= 10%) instead of skipping return checks (#931)', () => {
+    const weak = healthy({
       sector: 'Financial Services',
       industry: 'Private Sector Bank',
-      reportedRocePct: 40,
-      annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, { profitBeforeTax: 50 })),
+      annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, { netProfit: 20, equityCapital: 100, reserves: 400 })),
     });
-    const r = runScreen(lowRoce, cfg);
-    const g = r.gates.find((x) => x.id === 'roce')!;
-    expect(g.status).toBe('not_applicable');
-    expect(g.detail).toMatch(/deposits/);
-    expect(r.flags.join(' ')).toMatch(/ROCE was skipped/);
-    expect(r.flags.join(' ')).not.toMatch(/reported ROCE/);
+    const weakGate = runScreen(weak, cfg).gates.find((x) => x.id === 'roce')!;
+    expect(weakGate.status).toBe('fail');
+    expect(weakGate.label).toContain('ROE (lender)');
+    expect(weakGate.actual).toMatch(/avg 4\.0%/);
+
+    const strong = healthy({
+      sector: 'Financial Services',
+      industry: 'Private Sector Bank',
+      annual: [0, 1, 2, 3, 4, 5].map((b) => year(b, { netProfit: 100, equityCapital: 100, reserves: 400 })),
+    });
+    const strongGate = runScreen(strong, cfg).gates.find((x) => x.id === 'roce')!;
+    expect(strongGate.status).toBe('pass');
+    expect(strongGate.actual).toMatch(/avg 20\.0%/);
   });
 
   it('judges ROCE for a financial company that does not lend (#922)', () => {

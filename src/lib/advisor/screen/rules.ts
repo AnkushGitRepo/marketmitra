@@ -34,10 +34,10 @@ export function lenderStatus(company: Pick<ScreenData, 'sector' | 'industry'>, c
   return cfg.debtToEquityExemptSectors.includes(sector) ? 'unknown' : 'not_lender';
 }
 
-/** Whether debt/equity is left unjudged: a lender, or any company in an exempt sector. The stored
- * sector can be "Banks" or "Finance", so the sector list alone misses lenders. */
+/** Whether debt/equity is left unjudged: lenders only (banks, NBFCs, housing finance — #931).
+ * Non-lending financial companies (insurance, broking, AMCs) are judged on D/E. */
 export function isDebtExempt(company: Pick<ScreenData, 'sector' | 'industry'>, cfg: ScreenConfig): boolean {
-  return cfg.debtToEquityExemptSectors.includes(company.sector ?? '') || lenderStatus(company, cfg) === 'lender';
+  return lenderStatus(company, cfg) === 'lender';
 }
 
 /** The newest rows up to the first missing or irregular fiscal year (newest first). */
@@ -69,6 +69,15 @@ export function deriveRoce(y: AnnualYear): number | null {
   const capital = y.equityCapital + y.reserves + y.borrowings;
   if (capital <= 0) return null;
   return ((y.profitBeforeTax + y.interest) / capital) * 100;
+}
+
+/** ROE = net profit ÷ (equity capital + reserves). Used for lenders instead of ROCE because
+ * deposits are omitted from capital employed (#931). */
+export function deriveRoe(y: AnnualYear): number | null {
+  if (y.netProfit === null || y.equityCapital === null || y.reserves === null) return null;
+  const equity = y.equityCapital + y.reserves;
+  if (equity <= 0) return null;
+  return (y.netProfit / equity) * 100;
 }
 
 function gate(
@@ -121,11 +130,18 @@ function roceGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const base = { id: 'roce', label: `${cfg.roceYears}-year average ROCE`, threshold: `≥ ${cfg.minAvgRocePct}%` };
   const lending = lenderStatus(data, cfg);
   if (lending === 'lender') {
+    const roeBase = { id: 'roce', label: `${cfg.roceYears}-year average ROE (lender)`, threshold: `≥ ${cfg.minAvgLenderRoePct}%` };
+    const years = lastYears(data, cfg.roceYears);
+    const values = years.map(deriveRoe);
+    if (years.length < cfg.roceYears || values.some((v) => v === null)) {
+      return unknown(roeBase, 'ROE could not be derived for every year in the window.');
+    }
+    const avg = (values as number[]).reduce((a, b) => a + b, 0) / values.length;
     return gate(
-      base,
-      'not_applicable',
-      'n/a',
-      `The capital figure leaves out a lender's deposits, so ROCE would mislead (${data.industry ?? data.sector}); judge lenders on separate measures.`,
+      roeBase,
+      avg >= cfg.minAvgLenderRoePct ? 'pass' : 'fail',
+      `avg ${f1(avg)}% (${(values as number[]).map(f1).join(', ')})`,
+      `Uses ROE instead of ROCE for lenders (${data.industry ?? data.sector}): net profit over equity + reserves.`,
     );
   }
   if (lending === 'unknown') {
@@ -149,8 +165,11 @@ function debtGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const sector = data.sector ?? '';
   const limit = cfg.debtToEquityBySector[sector] ?? cfg.maxDebtToEquity;
   const base = { id: 'debt_equity', label: 'Debt / equity', threshold: `≤ ${limit}` };
+  if (lenderStatus(data, cfg) === 'unknown') {
+    return unknown(base, 'The industry is not known, so it cannot be told whether this company lends and debt/equity applies.');
+  }
   if (isDebtExempt(data, cfg)) {
-    const named = cfg.debtToEquityExemptSectors.includes(sector) ? sector : data.industry?.trim() || sector;
+    const named = data.industry?.trim() || sector;
     return gate(base, 'not_applicable', 'n/a', `Debt is the business for ${named}; judge lenders on separate measures.`);
   }
   const y = data.annual[0];
