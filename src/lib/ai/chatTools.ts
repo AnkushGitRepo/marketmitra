@@ -226,9 +226,23 @@ export function buildChatTools(userId: string | null): ToolSet {
     },
   });
 
+const confirmedSchema = z
+  .boolean()
+  .default(false)
+  .describe('Must be true ONLY after the user explicitly confirms this exact alert change in chat.');
+
+function confirmationRequired(action: string, proposed: Record<string, unknown>) {
+  return {
+    needsConfirmation: true,
+    action,
+    proposed,
+    message: 'Ask the user to confirm this exact alert change before calling again with confirmed: true.',
+  };
+}
+
   set.create_alert = tool({
     description:
-      'Create a new alert on a stock or the whole portfolio — on your own judgment (e.g. you notice a holding with no protection) or because the user asked. Cannot create ipo/ipo_watch alerts (use the IPO page for those). Bounds on trailing_stop/cumulative_drawdown/percent_move/week52_breach are stricter than what the Alerts page UI allows a human to set — if your params are rejected, tell the user the actual bound rather than silently retrying with different numbers, or suggest they set it themselves on the Alerts page for a value outside that range.',
+      'Create a new alert on a stock or the whole portfolio — ONLY after explicit user confirmation. First call with confirmed omitted/false (or ask in chat) to confirm the exact symbol, type and params, then call again with confirmed: true. Cannot create ipo/ipo_watch alerts (use the IPO page for those). Bounds on trailing_stop/cumulative_drawdown/percent_move/week52_breach are stricter than what the Alerts page UI allows a human to set — if your params are rejected, tell the user the actual bound rather than silently retrying with different numbers, or suggest they set it themselves on the Alerts page for a value outside that range.',
     inputSchema: z.object({
       type: mitraAlertTypeEnum,
       symbol: z
@@ -246,8 +260,9 @@ export function buildChatTools(userId: string | null): ToolSet {
         .describe('Keep watching after it fires instead of going one-shot. Defaults to true.'),
       cooldownMinutes: z.number().int().min(5).max(1440).optional(),
       reason: reasonSchema,
+      confirmed: confirmedSchema,
     }),
-    execute: async ({ type, symbol, params, note, rearm, cooldownMinutes, reason }) => {
+    execute: async ({ type, symbol, params, note, rearm, cooldownMinutes, reason, confirmed }) => {
       if (!userId) return { error: 'Not signed in.' };
 
       const parsedParams = paramsSchemaForType(type).safeParse(params);
@@ -261,6 +276,18 @@ export function buildChatTools(userId: string | null): ToolSet {
       if (needsSymbol && !symbol) return { error: `A ${type} alert needs a symbol.` };
       const ticker = symbol ? symbol.toUpperCase() : null;
       if (ticker && !(await isPriceableSymbol(ticker))) return { error: unknownSymbolMessage(ticker) };
+
+      if (!confirmed) {
+        return confirmationRequired('create_alert', {
+          type,
+          symbol: ticker,
+          params: parsedParams.data,
+          note: note ?? null,
+          rearm: rearm ?? true,
+          cooldownMinutes,
+          reason,
+        });
+      }
 
       const alert = await createAlert(userId, {
         type,
@@ -295,7 +322,7 @@ export function buildChatTools(userId: string | null): ToolSet {
 
   set.update_alert_params = tool({
     description:
-      "Change an existing alert's parameters, note, re-arm behavior, or cooldown. Cannot change an alert's type or symbol (create a new one instead) and cannot delete anything — use set_alert_status to pause one instead. The same bounds as create_alert apply.",
+      "Change an existing alert's parameters, note, re-arm behavior, or cooldown — ONLY after explicit user confirmation. Cannot change an alert's type or symbol (create a new one instead) and cannot delete anything — use set_alert_status to pause one instead. The same bounds as create_alert apply.",
     inputSchema: z.object({
       alertId: z.string().trim().min(1).describe('From list_alerts.'),
       params: mitraParamsSchema.optional(),
@@ -303,8 +330,9 @@ export function buildChatTools(userId: string | null): ToolSet {
       rearm: z.boolean().optional(),
       cooldownMinutes: z.number().int().min(5).max(1440).optional(),
       reason: reasonSchema,
+      confirmed: confirmedSchema,
     }),
-    execute: async ({ alertId, params, note, rearm, cooldownMinutes, reason }) => {
+    execute: async ({ alertId, params, note, rearm, cooldownMinutes, reason, confirmed }) => {
       if (!userId) return { error: 'Not signed in.' };
       const existing = await getAlertById(userId, alertId);
       if (!existing) return { error: 'No alert with that id (or it is not yours).' };
@@ -318,6 +346,19 @@ export function buildChatTools(userId: string | null): ToolSet {
         const boundsError = checkMitraBounds(existing.type, parsed.data as Record<string, unknown>);
         if (boundsError) return { error: boundsError };
         validatedParams = parsed.data as Omit<AlertParams, 'type'>;
+      }
+
+      if (!confirmed) {
+        return confirmationRequired('update_alert_params', {
+          alertId,
+          symbol: existing.symbol,
+          type: existing.type,
+          params: validatedParams ?? existing.params,
+          note: note === undefined ? existing.note : note,
+          rearm: rearm ?? existing.rearm,
+          cooldownMinutes: cooldownMinutes ?? existing.cooldownMinutes,
+          reason,
+        });
       }
 
       const updated = await updateAlert(userId, alertId, {
@@ -355,18 +396,29 @@ export function buildChatTools(userId: string | null): ToolSet {
 
   set.set_alert_status = tool({
     description:
-      "Pause or resume an alert. This is the only status change available to you — there is no delete tool, deliberately (a pause is always reversible; the user can still delete it themselves from the Alerts page if that's really what's needed).",
+      "Pause or resume an alert — ONLY after explicit user confirmation. This is the only status change available to you — there is no delete tool, deliberately (a pause is always reversible; the user can still delete it themselves from the Alerts page if that's really what's needed).",
     inputSchema: z.object({
       alertId: z.string().trim().min(1).describe('From list_alerts.'),
       status: z.enum(['active', 'paused']),
       reason: reasonSchema,
+      confirmed: confirmedSchema,
     }),
-    execute: async ({ alertId, status, reason }) => {
+    execute: async ({ alertId, status, reason, confirmed }) => {
       if (!userId) return { error: 'Not signed in.' };
       const existing = await getAlertById(userId, alertId);
       if (!existing) return { error: 'No alert with that id (or it is not yours).' };
       if (existing.status === status)
         return { updated: false, alertId, status, note: 'already in that state' };
+
+      if (!confirmed) {
+        return confirmationRequired('set_alert_status', {
+          alertId,
+          symbol: existing.symbol,
+          fromStatus: existing.status,
+          status,
+          reason,
+        });
+      }
 
       const updated = await updateAlert(userId, alertId, { status });
       if (!updated) return { error: 'Could not update that alert.' };
