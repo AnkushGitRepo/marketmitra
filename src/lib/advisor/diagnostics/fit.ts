@@ -24,7 +24,7 @@ export interface FitInput {
   readonly holdings: readonly HoldingLike[];
   readonly symbol: string;
   readonly sector: string | null;
-  /** The company's finer industry, when known. It only decides whether to warn, never whether to exclude. */
+  /** The company's finer industry, when known. Matches exclusions directly and decides whether to warn on broad sectors (#1114). */
   readonly industry?: string | null;
   readonly amountINR: number;
   readonly limits: Limits;
@@ -57,7 +57,10 @@ export function checkFit(input: FitInput): FitResult {
   const total = holdings.reduce((sum, h) => sum + valueOf(h), 0);
   const after = total + amount;
 
-  const excluded = input.excludedTickers.some((t) => same(t, symbol)) || (input.sector !== null && isExcludedSector(input.sector, input.excludedSectors));
+  const excluded =
+    input.excludedTickers.some((t) => same(t, symbol)) ||
+    (input.sector !== null && isExcludedSector(input.sector, input.excludedSectors)) ||
+    (input.industry != null && isExcludedSector(input.industry, input.excludedSectors));
   const maybe = input.sector === null ? [] : possibleExclusions(input.sector, input.industry ?? null, input.excludedSectors);
   const heldValue = holdings.filter((h) => same(h.symbol, symbol)).reduce((sum, h) => sum + valueOf(h), 0);
   const stockBefore = total > 0 ? (heldValue / total) * 100 : 0;
