@@ -156,13 +156,17 @@ async def fetch_sme_list(*, live: bool = True) -> list[dict]:
     return parsed
 
 
-async def fetch_equity_list() -> list[dict]:
+async def fetch_equity_list(*, allow_bundled: bool = True) -> list[dict]:
     """Every NSE-listed equity (main board + SME), freshest source first:
-    NSE's published file, falling back to the copy bundled in app/data/.
-    Returns [] only if both sources fail."""
+    NSE's published file, falling back to the copy bundled in app/data/ only
+    when `allow_bundled=True` (bootstrapping an empty table, never scheduled
+    refreshes — #684). Returns [] if no permitted source succeeds."""
     live = await _fetch_text(EQUITY_LIST_URL)
     main = parse_equity_csv(live, is_sme=False) if live else []
     if not main:
+        if not allow_bundled:
+            logger.warning("EQUITY_L.csv: live copy unusable; skipping refresh (bundled fallback disabled)")
+            return []
         # Live fetch failed, was blocked, or returned a non-CSV page.
         logger.warning("EQUITY_L.csv: live copy unusable, using bundled copy")
         bundled = _bundled_text("EQUITY_L.csv")
@@ -172,6 +176,6 @@ async def fetch_equity_list() -> list[dict]:
 
     # A symbol on both lists keeps its main-board row.
     by_symbol: dict[str, dict] = {}
-    for company in [*main, *await fetch_sme_list()]:
+    for company in [*main, *await fetch_sme_list(live=True)]:
         by_symbol.setdefault(company["symbol"], company)
     return list(by_symbol.values())

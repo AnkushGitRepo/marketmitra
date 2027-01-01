@@ -14,7 +14,7 @@ import logging
 import time
 from dataclasses import asdict
 
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,7 +42,7 @@ async def ensure_company_master_populated(session: AsyncSession) -> None:
     if total and enriched:
         await _ensure_sme_rows(session)
         return
-    await refresh_company_master(session)
+    await refresh_company_master(session, allow_bundled=not bool(total))
 
 
 async def _ensure_sme_rows(session: AsyncSession) -> None:
@@ -96,20 +96,28 @@ async def refresh_sme_master(session: AsyncSession, *, live: bool = True) -> int
     return len(companies)
 
 
-async def refresh_company_master(session: AsyncSession) -> int:
-    companies = await fetch_equity_list()
+async def refresh_company_master(session: AsyncSession, *, allow_bundled: bool = False) -> int:
+    """Add or update listed companies without deleting existing rows (#684).
+    Rows absent from a complete live list are logged as orphans instead of pruned.
+    Scheduled refreshes pass allow_bundled=False so a stale bundled CSV never
+    overwrites live data."""
+    companies = await fetch_equity_list(allow_bundled=allow_bundled)
     if not companies:
         logger.warning("could not populate company_master — equity list fetch failed")
         return 0
 
     await session.execute(_upsert(companies, only_sme=False))
     if len(companies) >= _MIN_LIST_FOR_PRUNE:
-        # Delisted/renamed symbols drop out of search and the screener
-        # universe — but only when the list looks complete, so a truncated
-        # download can never wipe the table.
-        await session.execute(
-            delete(CompanyMasterORM).where(CompanyMasterORM.symbol.not_in([c["symbol"] for c in companies]))
-        )
+        live_symbols = [c["symbol"] for c in companies]
+        orphans = (
+            await session.execute(select(CompanyMasterORM.symbol).where(CompanyMasterORM.symbol.not_in(live_symbols)))
+        ).scalars().all()
+        if orphans:
+            logger.warning(
+                "company_master has %d orphan symbol(s) absent from the live list (kept, add-only): %s",
+                len(orphans),
+                ", ".join(sorted(orphans)[:20]),
+            )
     await session.commit()
     invalidate_snapshot()
     logger.info("populated company_master with %d symbols", len(companies))
