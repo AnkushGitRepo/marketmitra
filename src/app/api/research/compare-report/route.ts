@@ -7,6 +7,7 @@ import { answerOutages } from '@/lib/research/outage';
 import { gatherCompareInputs, MAX_COMPANIES, MIN_COMPANIES } from '@/lib/research/compare/gather';
 import { liveCompareDeps, liveCompareGetters } from '@/lib/research/compare/liveDeps';
 import { runCompareReport } from '@/lib/research/compare/run';
+import { reportBusyResponse, tryAcquireReportSlot, withReportRelease } from '@/lib/research/reportLock';
 import { ndjsonResponse } from '@/lib/research/report/ndjsonResponse';
 
 export const dynamic = 'force-dynamic';
@@ -32,8 +33,13 @@ async function handlePOST(request: Request): Promise<Response> {
   if ('unknown' in gathered) return fail(`No listed company matches ${gathered.unknown.map((u) => `"${u}"`).join(', ')}. Check the symbol or name.`, 404);
   if (gathered.companies.length < MIN_COMPANIES) return fail('Those are the same company. Give at least two different companies to compare.', 422);
 
+  const release = tryAcquireReportSlot(userId);
+  if (!release) return reportBusyResponse();
   const abort = new AbortController();
-  return ndjsonResponse(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
+  return ndjsonResponse(
+    withReportRelease(runCompareReport(gathered.companies, liveCompareDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), release),
+    abort
+  );
 }
 
-export const POST = withRateLimit(answerOutages(handlePOST), 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'report');

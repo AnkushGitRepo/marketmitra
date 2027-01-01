@@ -6,6 +6,7 @@ import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { getScreenerFacetsOrNull, runScreenerPage } from '@/lib/dashboard/screener';
 import { withRateLimit } from '@/lib/rateLimit';
 import { answerOutages } from '@/lib/research/outage';
+import { reportBusyResponse, tryAcquireReportSlot, withReportRelease } from '@/lib/research/reportLock';
 import { ndjsonResponse } from '@/lib/research/report/ndjsonResponse';
 import { gatherSectorInputs } from '@/lib/research/sector/gather';
 import { liveSectorDeps } from '@/lib/research/sector/liveDeps';
@@ -40,8 +41,13 @@ async function handlePOST(request: Request): Promise<Response> {
   const inputs = await gatherSectorInputs(parsed.data.theme, { facets, page: runScreenerPage });
   if (!inputs) return fail(`No listed theme or sector matches "${parsed.data.theme}". Pick one from the suggestions.`, 404);
 
+  const release = tryAcquireReportSlot(userId);
+  if (!release) return reportBusyResponse();
   const abort = new AbortController();
-  return ndjsonResponse(runSectorReport(inputs, liveSectorDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
+  return ndjsonResponse(
+    withReportRelease(runSectorReport(inputs, liveSectorDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), release),
+    abort
+  );
 }
 
-export const POST = withRateLimit(answerOutages(handlePOST), 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'report');
