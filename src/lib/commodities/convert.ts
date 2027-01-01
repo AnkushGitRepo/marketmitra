@@ -11,7 +11,7 @@ export const GRAMS_PER_TROY_OZ = 31.1035;
 export const IMPORT_DUTY_PCT = 15;
 export const IMPORT_DUTY_EFFECTIVE_FROM = '2026-05-13';
 /** The day the rate was last checked and confirmed. Update it with the rate: the monthly check issue asks for both. */
-export const IMPORT_DUTY_CHECKED_ON = '2026-12-11';
+export const IMPORT_DUTY_CHECKED_ON = '2027-01-01';
 /** Past this many days without a confirmation the figures carry a warning. The duty changes in the Budget (1 February) and by
  * sudden notification (13 May 2026), so a month is the checking rhythm and a month and a half the limit. */
 export const IMPORT_DUTY_STALE_AFTER_DAYS = 45;
