@@ -15,7 +15,10 @@ from zoneinfo import ZoneInfo
 import httpx
 from scrapling.parser import Selector
 
+from app.ingestion.capped_fetch import get_capped
 from app.ingestion.client_name import USER_AGENT
+
+MAX_PAGE_BYTES = 5 * 1024 * 1024
 
 logger = logging.getLogger("fundamentals.tier3_ipo_gmp")
 
@@ -140,9 +143,8 @@ async def fetch_gmp_entries() -> list[dict]:
     """The GMP page's rows, or [] on any failure; never raises."""
     try:
         async with httpx.AsyncClient(headers=REQUEST_HEADERS, timeout=20.0) as client:
-            response = await client.get(GMP_URL, follow_redirects=True)
-        response.raise_for_status()
-        entries = parse_gmp_page(response.text, ref=datetime.now(tz=_IST).date())
+            raw, charset = await get_capped(client, GMP_URL, max_bytes=MAX_PAGE_BYTES, timeout=20.0)
+        entries = parse_gmp_page(raw.decode(charset, errors="replace"), ref=datetime.now(tz=_IST).date())
         if not entries:
             logger.warning("ipomarket fetch: no GMP rows in the response")
         return entries

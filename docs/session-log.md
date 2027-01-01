@@ -200,5 +200,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Prioritize open IPOs for subscription fetches and add edge tests (#697)
 
 **What changed:** part of `#697`: sorted `add_category_subscription` candidates in `services/fundamentals-api/scripts/refresh_ipos.py` so `"open"` IPOs are fetched before `"closed"` ones (keeping report order within each group and the 15-page cap). Added cap/ordering/error tests in `tests/test_refresh_ipos_script.py` and `_derive_status` edge tests in `tests/test_ipos.py`.
-**Verified:** `pytest -q tests/test_refresh_ipos_script.py tests/test_ipos.py` (49/49) and `ruff check`.
+**Verified:** `pytest -q tests/test_refresh_ipos_script.py tests/test_ipos.py` (49/49), `ruff check`, CI green on PR `#1151`.
 **Not verified:** live `refresh_ipos.py` run not executed.
+
+## 2027-01-01 — Cap IPO scraper responses and disable redirects (#697)
+
+**What changed:** part of `#697`: switched `fetch_ipo_list` (`scraper.py`) and `fetch_gmp_entries` (`gmp.py`) to `app.ingestion.capped_fetch.get_capped` with `follow_redirects=False` and `MAX_PAGE_BYTES = 5 * 1024 * 1024`, and added redirect/oversize tests in `tests/test_ipo_gmp.py`.
+**Verified:** `pytest -q tests/test_ipo_gmp.py tests/test_ipos.py` (66/66) and `ruff check`.
+**Not verified:** data service not redeployed yet.

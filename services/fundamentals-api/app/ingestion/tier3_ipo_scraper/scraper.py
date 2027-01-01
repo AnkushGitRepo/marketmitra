@@ -24,7 +24,15 @@ from zoneinfo import ZoneInfo
 import httpx
 from scrapling.parser import Selector
 
-from app.ingestion.tier3_ipo_scraper.gmp import MONTHS, REQUEST_HEADERS, fetch_gmp_entries, merge_gmp
+from app.ingestion.capped_fetch import get_capped
+from app.ingestion.tier3_ipo_scraper.gmp import (
+    MONTHS,
+    REQUEST_HEADERS,
+    fetch_gmp_entries,
+    merge_gmp,
+)
+
+MAX_PAGE_BYTES = 5 * 1024 * 1024
 
 logger = logging.getLogger("fundamentals.tier3_ipo")
 
@@ -189,11 +197,8 @@ async def fetch_ipo_list() -> list[dict]:
     failure; never raises."""
     try:
         async with httpx.AsyncClient(headers=REQUEST_HEADERS, timeout=20.0) as client:
-            response = await client.get(REPORT_URL, follow_redirects=True)
-        if response.status_code != 200:
-            logger.warning("investorgain fetch: HTTP %s", response.status_code)
-            return []
-        rows = _parse_ipo_rows(response.text)
+            raw, charset = await get_capped(client, REPORT_URL, max_bytes=MAX_PAGE_BYTES, timeout=20.0)
+        rows = _parse_ipo_rows(raw.decode(charset, errors="replace"))
         if not rows:
             logger.info("investorgain fetch: 0 rows in response")
         return merge_gmp(rows, await fetch_gmp_entries()) if rows else rows

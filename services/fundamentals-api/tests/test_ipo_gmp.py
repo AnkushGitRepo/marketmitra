@@ -87,10 +87,12 @@ class TestFetch:
     async def test_failure_returns_no_entries(self, monkeypatch):
         import httpx
 
-        async def boom(self, *args, **kwargs):
+        real_client = httpx.AsyncClient
+
+        def boom(_request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("down")
 
-        monkeypatch.setattr(httpx.AsyncClient, "get", boom)
+        monkeypatch.setattr(gmp.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(boom), **kw))
         assert await gmp.fetch_gmp_entries() == []
 
 
@@ -118,17 +120,51 @@ async def test_the_read_path_fetch_merges_gmp(monkeypatch):
         for slug, name, price in [("acme-ipo", "Acme", 100), ("other-ipo", "Other", 50)]
     )
 
-    async def fake_get(self, url, **kwargs):
+    real_client = httpx.AsyncClient
+
+    def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text=f"<table>{page}</table>")
 
     async def fake_entries():
         return [{"name": "Acme", "price": 100.0, "gmp": 7.0, "gmp_pct": 7.0, "gmp_updated_at": None}]
 
-    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    monkeypatch.setattr(scraper.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
     monkeypatch.setattr(scraper, "fetch_gmp_entries", fake_entries)
     acme, other = await scraper.fetch_ipo_list()
     assert acme["gmp"] == 7.0
     assert not any(k.startswith("gmp") for k in other)
+
+
+async def test_fetch_ipo_list_refuses_redirects_and_oversized_pages(monkeypatch):
+    import httpx
+
+    real_client = httpx.AsyncClient
+
+    def redirect_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "https://evil.example/"})
+
+    monkeypatch.setattr(scraper.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(redirect_handler), **kw))
+    assert await scraper.fetch_ipo_list() == []
+
+    def huge_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * (scraper.MAX_PAGE_BYTES + 1))
+
+    monkeypatch.setattr(scraper.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(huge_handler), **kw))
+    assert await scraper.fetch_ipo_list() == []
+
+
+async def test_fetch_gmp_entries_refuses_redirects(monkeypatch):
+    import httpx
+
+    from app.ingestion.tier3_ipo_scraper import gmp
+
+    real_client = httpx.AsyncClient
+
+    def redirect_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "https://evil.example/"})
+
+    monkeypatch.setattr(gmp.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(redirect_handler), **kw))
+    assert await gmp.fetch_gmp_entries() == []
 
 
 def test_a_row_without_gmp_leaves_the_stored_columns_alone():
