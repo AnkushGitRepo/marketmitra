@@ -170,5 +170,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Return 400 on malformed /news cursor (#702)
 
 **What changed:** part of `#702`: added `parse_cursor` in `services/fundamentals-api/app/services/news_service.py` raising `ValueError("Invalid cursor")` for non-empty malformed tokens, and caught it in `app/api/routes/news.py` to return HTTP `400` instead of silently returning page 1. Also updated `docs/HANDOFF.md` with Cloud Run revision `00035-t97` (rollback `00034-hzs`).
-**Verified:** `pytest -q tests/test_news_cursor.py` (7/7).
+**Verified:** `pytest -q tests/test_news_cursor.py` (7/7), updated `tests/test_news.py`, full suite `1015 passed, 63 skipped`, CI green on PR `#1145`.
+**Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Decode HTML entities in news ingestion (#702)
+
+**What changed:** part of `#702`: applied `html.unescape` in `services/fundamentals-api/app/ingestion/news.py` (`entry_to_item` title, `_clean_summary`, `_google_source`) before storing items and running VADER tone scoring. Both broad/Google feeds and regulator notices share `entry_to_item`.
+**Verified:** `pytest -q tests/test_news.py` (24/24) and `ruff check`.
 **Not verified:** data service not redeployed yet.

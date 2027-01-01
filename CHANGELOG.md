@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- News and regulator headlines, summaries and publisher names now decode HTML entities (such as `&amp;` and `&#39;`) during ingestion before storage and tone scoring. (#702)
 - `GET /news` now returns `400 Invalid cursor` for a malformed pagination cursor instead of silently returning page 1. (#702)
 - The Markets page no longer zooms out horizontally on phones (`IndexCard` now contains its screen-reader-only text inside the index carousel instead of widening the page to 921px). (#1136)
 - Big-move alerts triggered by a sharp daily drop (such as `-8.50%`) are now shown as Critical (red) on the dashboard instead of Warning (amber), and new price, percent-move and 52-week alert notifications record their direction explicitly. (#715)
