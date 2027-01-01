@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
@@ -90,7 +90,7 @@ class IpoIngestRow(BaseModel):
 
 
 class IngestIn(BaseModel):
-    rows: list[IpoIngestRow] = Field(max_length=MAX_INGEST_ROWS)
+    rows: list[dict] = Field(max_length=MAX_INGEST_ROWS)
 
 
 @router.post("/ingest")
@@ -100,6 +100,20 @@ async def ingest_ipos(
     session: AsyncSession = Depends(get_db),
 ) -> dict:
     """Called by the out-of-band headless-browser refresh job. Guarded by
-    `ipo_ingest_token` — refused (503) if that isn't configured."""
+    `ipo_ingest_token` — refused (503) if that isn't configured.
+
+    Validates each row individually so one bad row cannot discard a whole batch;
+    returns 422 only when every row fails validation (#697)."""
     require_bearer(authorization, _settings.ipo_ingest_token, name="ipo_ingest_token")
-    return await svc.ingest_ipos(session, [r.model_dump() for r in body.rows])
+    valid: list[dict] = []
+    rejected: list[dict] = []
+    for idx, raw in enumerate(body.rows):
+        try:
+            valid.append(IpoIngestRow.model_validate(raw).model_dump())
+        except ValidationError as exc:
+            slug = raw.get("slug") if isinstance(raw, dict) else None
+            rejected.append({"index": idx, "slug": slug, "error": exc.errors()[0].get("msg", "invalid row")})
+    if not valid and rejected:
+        raise HTTPException(status_code=422, detail={"message": "All rows rejected", "rejected": rejected})
+    result = await svc.ingest_ipos(session, valid)
+    return {**result, "rejected": [*result.get("rejected", []), *rejected]}

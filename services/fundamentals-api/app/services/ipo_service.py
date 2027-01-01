@@ -66,24 +66,29 @@ def _row_to_values(row: dict) -> dict | None:
     return values
 
 
-async def _upsert(session: AsyncSession, rows: list[dict]) -> int:
-    """Update-first: `ON CONFLICT (slug) DO UPDATE` refreshes the existing
-    row in place (dates, GMP, subscription, status all move), and only
-    inserts a new row when that slug has never been seen."""
+async def _upsert(session: AsyncSession, rows: list[dict]) -> tuple[int, list[dict]]:
+    """Update-first with a savepoint per row so one bad row cannot roll back the batch (#697)."""
     count = 0
-    for row in rows:
+    rejected: list[dict] = []
+    for idx, row in enumerate(rows):
         values = _row_to_values(row)
         if values is None:
+            rejected.append({"index": idx, "slug": row.get("slug"), "error": "missing slug or name"})
             continue
         update_cols = {k: v for k, v in values.items() if k != "slug"}
-        await session.execute(
-            insert(IpoORM)
-            .values(**values)
-            .on_conflict_do_update(index_elements=["slug"], set_=update_cols)
-        )
-        count += 1
+        try:
+            async with session.begin_nested():
+                await session.execute(
+                    insert(IpoORM)
+                    .values(**values)
+                    .on_conflict_do_update(index_elements=["slug"], set_=update_cols)
+                )
+            count += 1
+        except Exception as exc:  # noqa: BLE001 - isolate one failing row from the rest of the batch
+            logger.warning("ipo upsert rejected slug=%s: %s", values.get("slug"), type(exc).__name__)
+            rejected.append({"index": idx, "slug": values.get("slug"), "error": type(exc).__name__})
     await session.commit()
-    return count
+    return count, rejected
 
 
 async def _prune(session: AsyncSession) -> None:
@@ -97,10 +102,10 @@ async def _prune(session: AsyncSession) -> None:
 async def ingest_ipos(session: AsyncSession, rows: list[dict]) -> dict:
     """Called by POST /ipos/ingest (the headless-browser refresh job) and by
     the lazy read-path refresh. Upserts on slug, then prunes old listings."""
-    written = await _upsert(session, rows)
+    written, rejected = await _upsert(session, rows)
     await _prune(session)
     total = await session.scalar(select(func.count()).select_from(IpoORM))
-    return {"ingested": written, "total": int(total or 0)}
+    return {"ingested": written, "rejected": rejected, "total": int(total or 0)}
 
 
 # After a scrape that returns nothing (source down or blocking us) readers must not each retry it: back off.

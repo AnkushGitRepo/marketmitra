@@ -28,7 +28,7 @@ def _valid_row(**over) -> dict:
 
 
 def test_ingest_accepts_valid_rows_and_negative_gmp() -> None:
-    mock_ingest = AsyncMock(return_value={"written": 1, "total": 1})
+    mock_ingest = AsyncMock(return_value={"ingested": 1, "rejected": [], "total": 1})
     with (
         patch.object(ipos_route, "_settings", type("S", (), {"ipo_ingest_token": "tok"})()),
         patch.object(ipos_route.svc, "ingest_ipos", mock_ingest),
@@ -39,8 +39,27 @@ def test_ingest_accepts_valid_rows_and_negative_gmp() -> None:
             json={"rows": [_valid_row()]},
         )
     assert resp.status_code == 200
-    assert resp.json() == {"written": 1, "total": 1}
+    assert resp.json() == {"ingested": 1, "rejected": [], "total": 1}
     mock_ingest.assert_awaited_once()
+
+
+def test_ingest_keeps_valid_rows_and_reports_rejected_ones() -> None:
+    mock_ingest = AsyncMock(return_value={"ingested": 1, "rejected": [], "total": 1})
+    with (
+        patch.object(ipos_route, "_settings", type("S", (), {"ipo_ingest_token": "tok"})()),
+        patch.object(ipos_route.svc, "ingest_ipos", mock_ingest),
+    ):
+        resp = _client().post(
+            "/ipos/ingest",
+            headers={"authorization": "Bearer tok"},
+            json={"rows": [_valid_row(), _valid_row(slug="bad-ipo", price=-5.0)]},
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ingested"] == 1
+    assert len(body["rejected"]) == 1
+    assert body["rejected"][0]["slug"] == "bad-ipo"
+    assert len(mock_ingest.await_args.args[1]) == 1
 
 
 def test_ingest_rejects_invalid_category_status_url_and_negative_price() -> None:
