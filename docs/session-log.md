@@ -148,3 +148,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** closed `#945` as intended (60-minute backoff after Google News 429). For `#884`, `checkFundamentalsApi` in `src/lib/system/health.ts` already retries once after a timeout and reports `degraded`; added a self-expiring note under the 30-day component history on `/status` explaining the 9–26 Dec 2026 false outages until they age out (`endDate <= '2027-01-26'`).
 **Verified:** `eslint`, `tsc --noEmit`.
 **Not verified:** not viewed in a browser; not deployed yet.
+
+## 2027-01-01 — Remove bsedata and document yfinance (#1079)
+
+**What changed:** `#1079` (maintainer decision): removed `bsedata>=0.6` from `services/fundamentals-api` (`pyproject.toml`, `requirements.txt`), gutted the unreachable `get_bse_quote` body in `tier1_nse_bse.py` (keeps returning `{}` for compatibility), updated `tests/test_quote.py`, and documented both the removal and `yfinance`'s library behaviour in `docs/data-sources.md`.
+**Verified:** `pytest -q tests/test_quote.py`.
+**Not verified:** data service not redeployed yet.

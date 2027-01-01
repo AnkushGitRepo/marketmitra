@@ -46,16 +46,16 @@ For each source, record: what it is, the endpoint(s) used, auth/key requirements
 `www.nseindia.com` is **not used**: it refuses the service (403, or a redirect then 403). The quote, shareholding, filing-results and corporate-actions fetches and `nsepython` were removed on 2026-12-31, not worked around ([ADR 0126](./decisions/0126-no-nse-website-fetches-and-honest-client-name.md)). No replacement: live quotes come from Yahoo, shareholding from Screener.in.
 
 ### BSE (Bombay Stock Exchange) public endpoints
-- **Type:** public API (unofficial), via the `bsedata` library
-- **Used for:** Tier 1 quotes and results announcements (`AnnGetData`). Both need a BSE scrip code, which nothing populates yet, so neither is called today ([ADR 0024](./decisions/0024-live-quote-yahoo-finance2-and-stock-aggregate-endpoint.md))
-- **Endpoint(s):** quotes wrapped by `bsedata` (which sends its own browser User-Agent, #1079); announcements from `api.bseindia.com` with our own client name
+- **Type:** public API (`api.bseindia.com` announcements only)
+- **Used for:** results announcements (`AnnGetData`). Needs a BSE scrip code, which nothing populates yet, so it is not called today ([ADR 0024](./decisions/0024-live-quote-yahoo-finance2-and-stock-aggregate-endpoint.md)). The `bsedata` library and its unreachable quote path (which sent a hardcoded browser User-Agent) were removed on 2027-01-01 (`#1079`).
+- **Endpoint(s):** announcements from `api.bseindia.com` with our own client name
 - **Auth:** none
 - **Rate limits:** none published
 - **Cost:** free
-- **ToS notes:** unofficial access ([ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md)). Quotes were verified working live during development.
+- **ToS notes:** unofficial access ([ADR 0011](./decisions/0011-three-tier-fundamentals-data-sourcing.md)).
 
 ### Yahoo Finance (`yfinance`)
-- **Client identity:** the library itself impersonates a Chrome browser; our code does not set it. Open question, #1079.
+- **Client identity:** the library itself impersonates a Chrome browser via `curl_cffi`; our code does not set it. Accepted as library behaviour (maintainer decision, 2027-01-01, `#1079`).
 - **Type:** public API (unofficial, reverse-engineered — no formal support contract from Yahoo)
 - **Used for:** Tier 2 fallback — live/historical price data, and quote-field gap-fill (company name, industry, sector) when Tier 1 doesn't return them. Also the sole backing source for `GET /indices` and for `GET /quote` (batched live quote — last price / prev close / intraday % / 52-week range — polled by the Phase 5 alerts engine, see [ADR 0014](./decisions/0014-alerts-engine-scope.md)); NSE/BSE are blocked from this environment and Screener.in is fundamentals-only, so yfinance is the only viable source for index-level and intraday-quote data.
 - **Endpoint(s):** wrapped by the `yfinance` library
