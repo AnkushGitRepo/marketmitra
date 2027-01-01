@@ -18,6 +18,7 @@ vi.mock('@/lib/ai/structuredGenerate', () => ({
 }));
 vi.mock('@/lib/insights', () => ({
   hashInput: (v: unknown) => JSON.stringify(v),
+  getRecentInsight: async () => null,
   getOrGenerate: async (a: { key: string; userId: string | null; inputHash: string; force?: boolean; generate: () => Promise<{ content?: string; model?: string; error?: string }> }) => {
     state.cacheArgs = { key: a.key, userId: a.userId, inputHash: a.inputHash };
     state.forced = a.force;

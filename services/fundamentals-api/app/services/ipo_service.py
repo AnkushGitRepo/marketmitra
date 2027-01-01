@@ -91,10 +91,23 @@ async def _upsert(session: AsyncSession, rows: list[dict]) -> tuple[int, list[di
     return count, rejected
 
 
+UNDATED_CLOSED_RETENTION_DAYS = 90
+
+
 async def _prune(session: AsyncSession) -> None:
-    cutoff = ist_today() - timedelta(days=_settings.ipo_listed_retention_days)
+    today = ist_today()
+    cutoff = today - timedelta(days=_settings.ipo_listed_retention_days)
     await session.execute(
         delete(IpoORM).where(IpoORM.status == "listed", IpoORM.listing_date < cutoff)
+    )
+    # Closed issues that never received a listing date are pruned after 90 days (#698).
+    closed_cutoff = today - timedelta(days=UNDATED_CLOSED_RETENTION_DAYS)
+    await session.execute(
+        delete(IpoORM).where(
+            IpoORM.status == "closed",
+            IpoORM.listing_date.is_(None),
+            func.coalesce(IpoORM.close_date, func.date(IpoORM.fetched_at)) < closed_cutoff,
+        )
     )
     await session.commit()
 
