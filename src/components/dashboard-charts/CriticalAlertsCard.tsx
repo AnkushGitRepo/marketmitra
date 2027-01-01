@@ -5,6 +5,7 @@ import type { Notification } from '@/lib/notifications/types';
 import { alertSeverity, selectCriticalAlerts } from '@/lib/dashboard/criticalAlerts';
 import { relativeTime } from '@/lib/dashboard/relativeTime';
 import { tagsForActivity } from '@/lib/dashboard/activityTags';
+import { safeRelativeHref } from '@/lib/security/safeHref';
 import styles from './CriticalAlertsCard.module.css';
 
 interface CriticalAlertsCardProps {
@@ -46,10 +47,11 @@ export function CriticalAlertsCard({ items, now }: CriticalAlertsCardProps) {
                 <p className={styles.itemTitle}>{a.title}</p>
               </>
             );
+            const href = safeRelativeHref(a.href);
             return (
               <li key={a.id} className={`${styles.item} ${severity === 'critical' ? styles.itemCritical : styles.itemWarning}`}>
-                {a.href ? (
-                  <Link href={a.href} className={styles.itemLink}>
+                {href ? (
+                  <Link href={href} className={styles.itemLink}>
                     {body}
                   </Link>
                 ) : (
