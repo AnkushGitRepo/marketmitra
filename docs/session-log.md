@@ -194,5 +194,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Hard-code target URL in ipo-briefs workflow (#697)
 
 **What changed:** part of `#697`: removed the `vars.IPO_BRIEFS_URL` override from `.github/workflows/ipo-briefs.yml` and added `--proto '=https'` to `curl` so `CRON_SECRET` is only ever sent over HTTPS to `https://marketmitra-v2.vercel.app/api/cron/ipo-briefs`.
-**Verified:** YAML diff inspected; CodeQL actions check will run on the PR.
+**Verified:** YAML diff inspected; CI green on PR `#1150` (including CodeQL `actions`).
 **Not verified:** manual `workflow_dispatch` run not triggered.
+
+## 2027-01-01 — Prioritize open IPOs for subscription fetches and add edge tests (#697)
+
+**What changed:** part of `#697`: sorted `add_category_subscription` candidates in `services/fundamentals-api/scripts/refresh_ipos.py` so `"open"` IPOs are fetched before `"closed"` ones (keeping report order within each group and the 15-page cap). Added cap/ordering/error tests in `tests/test_refresh_ipos_script.py` and `_derive_status` edge tests in `tests/test_ipos.py`.
+**Verified:** `pytest -q tests/test_refresh_ipos_script.py tests/test_ipos.py` (49/49) and `ruff check`.
+**Not verified:** live `refresh_ipos.py` run not executed.
