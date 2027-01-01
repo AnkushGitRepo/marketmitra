@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Phone and desktop users can now import holdings from a file directly on the Portfolio page (empty or populated), instead of only during onboarding or through the desktop-only Mitra widget. (#1117)
 - The IPO list refresh no longer fails when its source page is slow to load once.
 - The documented way to run database migrations on the data service no longer lets a local env file or shell variable choose the database, and asks you to confirm the database host before changing it. (#1095)
 - Importing a spreadsheet now says which rows were left out and why, and which stocks were combined from several rows, before you add anything. (#1082)

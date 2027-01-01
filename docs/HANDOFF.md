@@ -64,8 +64,7 @@ cd services/fundamentals-api && export CLOUDSDK_PYTHON="$PWD/.venv/bin/python3.1
 
 ### After the 2027-01-01 deploy (app and data service both deployed)
 
-- **Check:** the next `refresh-ipos` run (none since the #1113 parser fix; the old failures predate it) and `refresh-screener-quotes`
-  (now fails under 80% coverage); one real XLSX import (parsed in a child process, untried on Vercel); data service logs for
+- **Check:** `refresh-screener-quotes` (now fails under 80% coverage; `refresh-ipos` passed by hand on 2027-01-01); one real XLSX import (parsed in a child process, untried on Vercel); data service logs for
   `EQUITY_L.csv: live copy unusable`. The first price history run refreshed all 21 held stocks.
 - **Maintainer, at night, preview first:** `docs/runbooks/677-duplicate-holdings.md` and `976-interim-balance-sheets.md` (never run on real data).
 - **Maintainer, Clerk dashboard:** turn off self-deletion from Clerk's profile screens if on (it skips the app's checks and leaves data).

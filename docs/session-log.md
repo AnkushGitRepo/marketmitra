@@ -88,3 +88,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1112`: the IPO refresh retries a failed page load and no longer waits for the network to go quiet. `#1125` (`#1127`): a portfolio history test with fixed dates began failing on 1 January and blocked CI. Filed `#1126` (IPO job install hang).
 **Verified:** tests first for the retry; three live dry runs parsed 40 IPO rows each (nothing posted); CI. The retry was reviewed.
 **Not verified:** no scheduled IPO run since the parser fix or this change; the changed page wait was not reviewed again.
+
+## 2027-01-01 — Import holdings file on Portfolio page (#1117)
+
+**What changed:** `#1117`: extracted `ACCEPTED_IMPORT_TYPES`, `parseExtractResponse`, and `uploadPortfolioImport` into `src/lib/portfolio-import/client.ts` (reused by `AiWidget`), and added an **Import file** button plus in-flow review panel (`PortfolioImportControl.tsx`) to `PortfolioPageClient` for both empty and populated states so phone users can import holdings after onboarding. Also carried the `docs/HANDOFF.md` note marking the manual `refresh-ipos` check as done.
+**Verified:** tests first for the upload helper; lint, typecheck, and unit tests.
+**Not verified:** not viewed in a phone browser or tested with a real uploaded file on production; not deployed.
