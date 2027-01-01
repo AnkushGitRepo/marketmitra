@@ -18,8 +18,8 @@ export interface NewsItem {
   published_at: string;
   sentiment: NewsSentiment;
   sentiment_score: number;
-  /** Which method read the tone: the free VADER word list (also when absent), or Gemini Decision 2 (#565). */
-  sentiment_source?: 'vader' | 'gemini';
+  /** Which method read the tone: the free VADER word list (also when absent), Gemini Decision 2 (#565), or none (regulator notice). */
+  sentiment_source?: 'vader' | 'gemini' | 'none';
   symbols: string[];
 }
 

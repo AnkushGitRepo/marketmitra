@@ -182,5 +182,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Update vault key health in legacy ai/test route (#721)
 
 **What changed:** part of `#721`: updated `POST /api/settings/ai/test` (`src/app/api/settings/ai/test/route.ts`) to read `getPrimaryActiveKey(userId)` first and call `markKeyHealthy` on success or `markKeyInvalid` when the provider rejects the key, matching `/api/settings/ai/keys/[id]/test`. Falls back to `getUserAiConfig(userId)` for legacy/self-host env keys.
-**Verified:** `vitest run src/app/api/settings/ai/test/route.test.ts` (9/9), `eslint`, `tsc --noEmit`.
+**Verified:** `vitest run src/app/api/settings/ai/test/route.test.ts` (9/9), `eslint`, `tsc --noEmit`, CI green on PR `#1148`.
 **Not verified:** not deployed yet.
+
+## 2027-01-01 — Mark regulator notices with sentiment_source "none" (#702)
+
+**What changed:** part of `#702`: set `"sentiment_source": "none"` on regulator items in `services/fundamentals-api/app/ingestion/regulators.py` so they are no longer stored with the `"vader"` server default; widened `NewsItem.sentiment_source` in `src/lib/dashboard/newsApi.ts` to `'vader' | 'gemini' | 'none'`.
+**Verified:** `pytest -q tests/test_regulators.py` (28/28), `ruff check`, `eslint`, `tsc --noEmit`.
+**Not verified:** data service not redeployed yet.

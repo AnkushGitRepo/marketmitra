@@ -77,7 +77,7 @@ async def _feed_items(source: str, url: str) -> list[dict]:
     for entry in entries:
         item = news.entry_to_item(entry, source)
         if item is not None and is_policy_item(source, item["title"]):
-            out.append({**item, "sentiment": "neutral", "sentiment_score": 0.0})
+            out.append({**item, "sentiment": "neutral", "sentiment_score": 0.0, "sentiment_source": "none"})
     return out
 
 
