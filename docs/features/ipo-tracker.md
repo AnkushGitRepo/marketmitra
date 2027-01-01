@@ -331,7 +331,6 @@ Variable names only. Values are not shown. The service settings are read as conf
 | `ipo_listed_retention_days` | `config.py:74` (default 10) | Listed issues are pruned this many days after their listing date. |
 | `FUNDAMENTALS_API_URL` | `src/lib/dashboard/iposApi.ts:7` (falls back to `http://localhost:8420`); `refresh-ipos.yml` repo variable with a default | Base URL of fundamentals-api. The localhost fallback is a failure mode (section 12). |
 | `CRON_SECRET` | `src/app/api/cron/ipo-briefs/route.ts:25` (via `authorizeCron`); repo secret for `ipo-briefs.yml`; header on the Cloud Scheduler job | Bearer for the brief sweep. Answers 503 when unset. |
-| `IPO_BRIEFS_URL` | repo variable for `ipo-briefs.yml` (optional) | Overrides the sweep target. |
 | `AI_PROVIDER`, `AI_API_KEY` | deployment key, named in the cron route message and the workflow comment | The fallback key for IPO briefs (`allowEnv: true`). |
 | `ADMIN_USER_IDS` | `src/lib/auth/admin.ts` (via `privilegedModes.ts`) | Admins who may use unrestricted briefs on hosted. Not read in full for this page. |
 | `NEXT_PUBLIC_DEPLOYMENT_MODE` | `src/lib/deployment-mode.ts` through `isHosted()` | Hosted or self-host behaviour (section 10). |

@@ -188,5 +188,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Mark regulator notices with sentiment_source "none" (#702)
 
 **What changed:** part of `#702`: set `"sentiment_source": "none"` on regulator items in `services/fundamentals-api/app/ingestion/regulators.py` so they are no longer stored with the `"vader"` server default; widened `NewsItem.sentiment_source` in `src/lib/dashboard/newsApi.ts` to `'vader' | 'gemini' | 'none'`.
-**Verified:** `pytest -q tests/test_regulators.py` (28/28), `ruff check`, `eslint`, `tsc --noEmit`.
+**Verified:** `pytest -q tests/test_regulators.py` (28/28), `ruff check`, `eslint`, `tsc --noEmit`, CI green on PR `#1149`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Hard-code target URL in ipo-briefs workflow (#697)
+
+**What changed:** part of `#697`: removed the `vars.IPO_BRIEFS_URL` override from `.github/workflows/ipo-briefs.yml` and added `--proto '=https'` to `curl` so `CRON_SECRET` is only ever sent over HTTPS to `https://marketmitra-v2.vercel.app/api/cron/ipo-briefs`.
+**Verified:** YAML diff inspected; CodeQL actions check will run on the PR.
+**Not verified:** manual `workflow_dispatch` run not triggered.
