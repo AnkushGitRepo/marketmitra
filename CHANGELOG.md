@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- News symbol tagging now prefers longest non-overlapping matches (so "State Bank of India" no longer also tags "Bank of India"), allows multi-word bank names like "HDFC Bank" and "Axis Bank", and strips corporate suffixes from Google News queries to improve recall. (#702)
 - Cold stock page loads now share one Screener.in fetch via a 60-second single-flight cache (failures are never cached) instead of downloading the same page up to ~7 times, and Screener fetches now use `get_capped` with redirects disabled and a 5 MiB limit. (#708)
 - The IPO briefs cron job now returns `503` instead of `200` with zero counts when the IPO data service is unavailable, and the daily digest notes when open IPOs could not be checked instead of silently omitting them. (#697)
 - `POST /ipos/ingest` now validates and upserts each row inside its own savepoint, returning rejected rows instead of discarding a whole batch for one bad row (still returning `422` when every row is invalid), and `scripts/refresh_ipos.py` aborts if a key field populated in most stored rows vanishes from all new rows. (#697)

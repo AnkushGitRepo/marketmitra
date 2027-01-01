@@ -73,6 +73,8 @@ class TestNameMatching:
     def test_matcher_name_keeps_distinctive_multiword(self):
         assert news.matcher_name("Tata Consultancy Services Limited") == "Tata Consultancy Services"
         assert news.matcher_name("Reliance Industries Ltd.") == "Reliance Industries"
+        assert news.matcher_name("HDFC Bank Limited") == "HDFC Bank"
+        assert news.matcher_name("Axis Bank Limited") == "Axis Bank"
 
     def test_tag_symbols_word_boundary(self):
         index = [
@@ -86,11 +88,20 @@ class TestNameMatching:
         ]
         assert news.tag_symbols("Some unrelated market headline", index) == []
 
+    def test_tag_symbols_prefers_longest_non_overlapping_match(self):
+        index = [
+            ("BANKINDIA", news.build_name_pattern("Bank of India")),
+            ("SBIN", news.build_name_pattern("State Bank of India")),
+        ]
+        assert news.tag_symbols("State Bank of India raises deposit rates", index) == ["SBIN"]
+        assert news.tag_symbols("Bank of India reports Q2 profit", index) == ["BANKINDIA"]
+
 
 def test_google_news_url():
     url = news.google_news_rss_url("Reliance Industries Limited")
     assert url.startswith("https://news.google.com/rss/search?q=")
     assert "Reliance+Industries" in url and "NSE" in url and "ceid=IN:en" in url
+    assert "Limited" not in url
 
 
 # --- feed parsing (feedparser monkeypatched to read the fixtures) ---------
