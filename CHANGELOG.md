@@ -398,6 +398,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Hosted deployments now require a dedicated `EMAIL_UNSUBSCRIBE_SECRET` to sign new optional-email unsubscribe links instead of falling back to `CRON_SECRET` (`CRON_SECRET` is still accepted for verifying older links). (#661)
 - Creating a never-expiring personal access token in hosted mode now requires a recent Clerk sign-in (step-up reverification, matching account deletion). (#671)
 - Mitra feedback now verifies that `messageId` belongs to the conversation before saving or scheduling reflection, and mutating/key-spending Mitra routes (`feedback`, `speech`, `memories`, `skills`, `experience`) are now rate-limited. (#753)
 - Note creation, editing and deletion (`POST /api/notes`, `PATCH`/`DELETE /api/notes/[id]`) are now rate-limited on the `ai` tier (15 per minute signed in, 6 anonymous) because each write schedules corpus re-embedding. (#744)

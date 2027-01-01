@@ -35,9 +35,11 @@ describe('unsubscribe token', () => {
 describe('unsubscribe keys (#661)', () => {
   const env = { EMAIL_UNSUBSCRIBE_SECRET: 'own-key', CRON_SECRET: 'cron-key' };
 
-  it('signs with the dedicated key, or CRON_SECRET while it is unset', () => {
+  it('signs with the dedicated key, refuses CRON_SECRET fallback when hosted, and falls back in self-host', () => {
     expect(unsubscribeSecret(env)).toBe('own-key');
     expect(unsubscribeSecret({ CRON_SECRET: 'cron-key' })).toBe('cron-key');
+    expect(unsubscribeSecret({ CRON_SECRET: 'cron-key', NEXT_PUBLIC_DEPLOYMENT_MODE: 'hosted' })).toBe('');
+    expect(unsubscribeSecret({ ...env, NEXT_PUBLIC_DEPLOYMENT_MODE: 'hosted' })).toBe('own-key');
     expect(unsubscribeSecret({})).toBe('');
   });
 
