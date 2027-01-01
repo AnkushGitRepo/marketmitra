@@ -100,3 +100,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1099`: moved `mammoth` and `unpdf` text extraction out of the server process into `src/lib/portfolio-import/documentTextChild.cjs` via `readDocumentText.ts` (10s deadline, 256 MB heap cap, 1 MB output cap, 20,001-char text cap, 50-page PDF limit, minimal env), matching ADR 0127 (`#1096`). Added `mammoth` and `unpdf` to `serverExternalPackages` and traced `documentTextChild.cjs` in `next.config.ts`.
 **Verified:** unit and real child-process tests (`extractUnstructured.test.ts`, `documentLimits.test.ts`); lint, typecheck, and full unit test suite.
 **Not verified:** not yet tested with a real PDF/DOCX upload on Vercel; not deployed.
+
+## 2027-01-01 — Brief client timeout and deterministic alert age (#715)
+
+**What changed:** part of `#715`: added `BRIEF_REQUEST_TIMEOUT_MS` (305s, just past the 300s route limit) and `generationFetchError` in `src/lib/http/generationError.ts`, wired `AbortSignal.timeout` and `generationError` into `StructuredBriefCard.tsx`, and passed `now.getTime()` into `relativeTime` in `CriticalAlertsCard.tsx`.
+**Verified:** `generationError.test.ts`, lint, typecheck.
+**Not verified:** not viewed in a browser; not deployed.
