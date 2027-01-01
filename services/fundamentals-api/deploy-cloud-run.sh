@@ -34,6 +34,15 @@ if gcloud secrets describe "$NEWS_KEY_SECRET" --project "$PROJECT" >/dev/null 2>
 else
   echo "news Decision key: not set, news keeps its VADER tone (${NEWS_KEY_SECRET} does not exist)"
 fi
+# Optional (#995): shared secret giving the MarketMitra web app its own higher rate-limit bucket.
+APP_RL_SECRET="fundamentals-app-rate-limit-secret"
+if gcloud secrets describe "$APP_RL_SECRET" --project "$PROJECT" >/dev/null 2>&1; then
+  SECRETS="$SECRETS $APP_RL_SECRET"
+  SET_SECRETS="$SET_SECRETS,APP_RATE_LIMIT_SECRET=${APP_RL_SECRET}:latest"
+  echo "app rate-limit secret: attached (${APP_RL_SECRET})"
+else
+  echo "app rate-limit secret: not set, app shares the public per-IP limit (${APP_RL_SECRET} does not exist)"
+fi
 gcloud iam service-accounts describe "$RUNTIME_SA" --project "$PROJECT" >/dev/null 2>&1 \
   || gcloud iam service-accounts create "$RUNTIME_SA_NAME" --project "$PROJECT" --display-name "Fundamentals data service (runtime, least privilege)"
 # The build runs as the project's default compute service account. It must NOT hold the broad Editor role; these two narrow roles are what a
