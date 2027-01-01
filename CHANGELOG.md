@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mutual fund `nav_threshold` alerts no longer fire for inactive schemes or for NAVs that are missing a date or older than 10 days. (#690)
 - The IPO refresh script now fetches category-wise subscription pages for open IPOs before closed ones, so the 15-page cap no longer skips live issues when many closed IPOs appear earlier in the report. (#697)
 - Regulator notices (RBI, TRAI, SEBI) are now stored with `sentiment_source: "none"` instead of defaulting to `"vader"`, since they are always forced to neutral without tone scoring. (#702)
 - The legacy `POST /api/settings/ai/test` endpoint now updates the tested vault key's health status (healthy on success, invalid when the provider rejects the key), matching `POST /api/settings/ai/keys/[id]/test`. (#721)

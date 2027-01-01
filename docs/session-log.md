@@ -205,6 +205,12 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 
 ## 2027-01-01 — Cap IPO scraper responses and disable redirects (#697)
 
-**What changed:** part of `#697`: switched `fetch_ipo_list` (`scraper.py`) and `fetch_gmp_entries` (`gmp.py`) to `app.ingestion.capped_fetch.get_capped` with `follow_redirects=False` and `MAX_PAGE_BYTES = 5 * 1024 * 1024`, and added redirect/oversize tests in `tests/test_ipo_gmp.py`.
-**Verified:** `pytest -q tests/test_ipo_gmp.py tests/test_ipos.py` (66/66) and `ruff check`.
+**What changed:** part of `#697`: switched `fetch_ipo_list` (`scraper.py`) and `fetch_gmp_entries` (`gmp.py`) to `app.ingestion.capped_fetch.get_capped` with `follow_redirects=False` and `MAX_PAGE_BYTES = 5 * 1024 * 1024`, and added redirect/oversize tests in `tests/test_ipo_gmp.py` (also switched `TestFetch.test_failure_returns_no_entries` to `httpx.MockTransport` after CI caught it hitting the live page).
+**Verified:** `pytest -q tests/test_ipo_gmp.py` (22/22), `ruff check`, CI green on PR `#1152`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Guard nav_threshold alerts against inactive and stale NAVs (#690)
+
+**What changed:** part of `#690`: added `MAX_NAV_AGE_DAYS = 10` and `usableNavForAlert` in `src/lib/alerts/evaluate.ts` so `nav_threshold` alerts skip schemes marked `is_active: false` and any NAV with a missing, invalid, or >10-day-old `nav_date`.
+**Verified:** `vitest run src/lib/alerts/evaluate.test.ts` (48/48), `eslint`, `tsc --noEmit`.
+**Not verified:** not deployed yet.
