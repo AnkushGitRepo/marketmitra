@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { getOrGenerateIpoBrief } from '@/lib/ai/ipoBrief';
 import { sweepIpoBriefs } from '@/lib/ai/ipoBriefSweep';
 import { getAiConfig } from '@/lib/ai/userAiConfig';
-import { getIpos } from '@/lib/dashboard/iposApi';
+import { getIposOrNull } from '@/lib/dashboard/iposApi';
 import { isHosted } from '@/lib/deployment-mode';
 import { authorizeCron } from '@/lib/security/cronAuth';
 import { logEvent } from '@/lib/system/eventLog';
@@ -33,8 +33,18 @@ async function handle(request: Request) {
   }
 
   const started = Date.now();
+  const ipos = await getIposOrNull();
+  if (ipos === null) {
+    await logEvent({
+      level: 'warn',
+      source: SOURCE,
+      message: 'IPO data service unavailable; skipping brief sweep',
+      durationMs: Date.now() - started,
+    });
+    return NextResponse.json({ success: false, error: 'IPO data service is unavailable' }, { status: 503 });
+  }
   const { counts, failures } = await sweepIpoBriefs(
-    await getIpos(),
+    ipos,
     {
       now: Date.now,
       generate: async (ipo) => {

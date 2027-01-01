@@ -74,18 +74,20 @@ export function indiaDay(now: Date): { key: string; weekday: number } {
 
 const NEUTRAL: IndexFigure = { value: '—', change: 'not available', dir: 'neutral' };
 
-function summarise(nifty: IndexFigure, gainers: readonly DigestStock[], losers: readonly DigestStock[], openIpos: number): string {
+function summarise(nifty: IndexFigure, gainers: readonly DigestStock[], losers: readonly DigestStock[], openIpos: number | null): string {
   const parts = [`NIFTY 50 is at ${nifty.value}, ${nifty.change}.`];
   if (gainers[0]) parts.push(`Biggest gainer in the index: ${gainers[0].ticker} (${gainers[0].changeText.replace('▲ ', '')}).`);
   if (losers[0]) parts.push(`Biggest loser: ${losers[0].ticker} (${losers[0].changeText.replace('▼ ', '')}).`);
-  if (openIpos > 0) parts.push(`${openIpos} ${openIpos === 1 ? 'IPO is' : 'IPOs are'} open.`);
+  if (openIpos === null) parts.push('Open IPOs could not be checked right now.');
+  else if (openIpos > 0) parts.push(`${openIpos} ${openIpos === 1 ? 'IPO is' : 'IPOs are'} open.`);
   return parts.join(' ');
 }
 
 export interface DigestSource {
   readonly indexQuotes: readonly Quote[];
   readonly stockQuotes: readonly Quote[];
-  readonly ipos: readonly Ipo[];
+  /** Null when the IPO data service was unavailable (#697). */
+  readonly ipos: readonly Ipo[] | null;
   readonly now: Date;
   readonly appUrl: string;
   readonly firstName: string | null;
@@ -100,7 +102,7 @@ export function buildDigestInput(s: DigestSource): DigestEmailInput | null {
   const nifty = indexFigure(niftyQuote);
   if (!nifty) return null;
   const { gainers, losers } = moversFrom(s.stockQuotes);
-  const ipos = ipoLines(s.ipos);
+  const ipos = s.ipos === null ? [] : ipoLines(s.ipos);
   const vix = indexFigure(find('^INDIAVIX'));
   // The send time is not the price's time: with none from Yahoo, the email names no clock time (#1053).
   const tradedAt = niftyQuote ? quoteTime(niftyQuote) : null;
@@ -116,7 +118,7 @@ export function buildDigestInput(s: DigestSource): DigestEmailInput | null {
     niftybank: indexFigure(find('^NSEBANK')) ?? NEUTRAL,
     // A rise in the volatility index is not "good" or "bad" news by colour alone, so it stays neutral.
     vix: vix ? { ...vix, dir: 'neutral' } : NEUTRAL,
-    mitraSummary: summarise(nifty, gainers, losers, ipos.length),
+    mitraSummary: summarise(nifty, gainers, losers, s.ipos === null ? null : ipos.length),
     gainers,
     losers,
     ipos,

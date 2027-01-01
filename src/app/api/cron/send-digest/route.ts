@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { buildDigestEmail } from '@/emails/emails';
 import { pausedJob } from '@/lib/costs/pausedJob';
 import { fetchYahooQuoteChunk, fetchYahooTickerQuotes } from '@/lib/dashboard/yahooQuote';
-import { getIpos } from '@/lib/dashboard/iposApi';
+import { getIposOrNull } from '@/lib/dashboard/iposApi';
 import { buildDigestInput, indiaDay } from '@/lib/mailings/digest';
 import { MailingNotConfigured, sendMailing } from '@/lib/mailings/job';
 import { NIFTY50_SYMBOLS } from '@/lib/markets/marketPulse';
@@ -30,7 +30,7 @@ async function handle(request: Request) {
   const [indexQuotes, stockQuotes, ipos] = await Promise.all([
     fetchYahooTickerQuotes(INDEX_TICKERS),
     fetchYahooQuoteChunk([...NIFTY50_SYMBOLS]),
-    getIpos('open').catch(() => []),
+    getIposOrNull('open'),
   ]);
 
   try {
