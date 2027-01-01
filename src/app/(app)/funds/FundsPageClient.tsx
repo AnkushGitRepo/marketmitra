@@ -15,7 +15,7 @@ import {
   type DraftKey,
   type FilterChip,
 } from '@/lib/funds/draft';
-import { CLEARED_FILTERS, DEFAULT_SORT, effectiveFilters, isSearching } from '@/lib/funds/defaultView';
+import { CLEARED_FILTERS, DEFAULT_SORT, effectiveFilters, isSearching, resolveFilters } from '@/lib/funds/defaultView';
 import { activeLens, lensFilters, type Lens } from '@/lib/funds/lenses';
 import { buildFundsQuery, parseFundParams, type FundFilters, type FundPlan, type FundSortKey } from '@/lib/funds/params';
 import type { FundFacets, FundPage } from '@/lib/funds/types';
@@ -115,12 +115,13 @@ export function FundsPageClient({ initialPage, initialFilters, facets, coverage 
       setApplied(filters);
       setPage(nextPage);
       setPageSize(nextSize);
-      // Keep the URL shareable, reload-safe and undoable with the browser Back button (#691).
-      const url = query ? `${PAGE_PATH}?${query}` : PAGE_PATH;
-      if (pushHistory && `${window.location.pathname}${window.location.search}` !== url) {
-        window.history.pushState(null, '', url);
-      } else {
-        window.history.replaceState(null, '', url);
+      // Keep the URL shareable, reload-safe and undoable with the browser Back button (#691, #1172).
+      // On popstate (pushHistory = false), leave the browser's own URL untouched.
+      if (pushHistory) {
+        const url = query ? `${PAGE_PATH}?${query}` : PAGE_PATH;
+        if (`${window.location.pathname}${window.location.search}` !== url) {
+          window.history.pushState(null, '', url);
+        }
       }
     } catch {
       if (id === requestId.current) {
@@ -132,19 +133,20 @@ export function FundsPageClient({ initialPage, initialFilters, facets, coverage 
     }
   }, []);
 
-  // Re-run the screen from the URL when the user presses Back or Forward (#691).
+  // Re-run the screen from the URL when the user presses Back or Forward (#691, #1172).
   useEffect(() => {
     const onPopState = () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       const parsed = parseFundParams(new URLSearchParams(window.location.search));
       if (!parsed.ok) return;
+      const nextFilters = resolveFilters(parsed.filters);
       const nextSize = parsed.filters.limit ?? initialLimit;
       const nextPage = Math.floor((parsed.filters.offset ?? 0) / nextSize);
-      const nextDraft = draftFromFilters(parsed.filters);
+      const nextDraft = draftFromFilters(nextFilters);
       draftRef.current = nextDraft;
       setDraft(nextDraft);
-      void load(parsed.filters, nextPage, nextSize, false);
+      void load(nextFilters, nextPage, nextSize, false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
