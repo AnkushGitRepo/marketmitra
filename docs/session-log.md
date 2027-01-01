@@ -240,5 +240,13 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - Updated `POST /ipos/ingest` (`app/api/routes/ipos.py`) to validate each row via `IpoIngestRow.model_validate` so valid rows ingest while bad rows return in `rejected` (still returns `422` when every row is invalid).
 - Wrapped each row upsert in `ipo_service._upsert` inside `async with session.begin_nested():` (savepoint per row) and returned `{"ingested", "rejected", "total"}`.
 - Added `parse_health_failures` / `_fetch_existing_ipos` in `scripts/refresh_ipos.py` aborting if `price`, `open_date`, or `close_date` is populated in ≥50% of stored rows (≥5 rows) but null in all new rows.
-**Verified:** `pytest -q tests/test_ipos_ingest.py tests/test_ipos.py tests/test_refresh_ipos_script.py` (54/54) and `ruff check`.
+**Verified:** `pytest -q tests/test_ipos_ingest.py tests/test_ipos.py tests/test_refresh_ipos_script.py` (54/54), `ruff check`, CI green on PR `#1157`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Complete #697 web outage handling with getIposOrNull (#697)
+
+**What changed:** PR 2 of 2 to finish `#697`:
+- Switched `POST /api/cron/ipo-briefs` to `getIposOrNull()` and return HTTP `503` (with a `warn` log) when the IPO data service is unavailable.
+- Switched `cron/send-digest` to `getIposOrNull('open')` and widened `DigestSource.ipos` to `readonly Ipo[] | null`, adding `"Open IPOs could not be checked right now."` to `mitraSummary` on outage.
+**Verified:** `vitest run src/app/api/cron/ipo-briefs/route.test.ts src/lib/mailings/` (58/58), `eslint`, `tsc --noEmit`.
+**Not verified:** not deployed yet.

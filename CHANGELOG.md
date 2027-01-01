@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The IPO briefs cron job now returns `503` instead of `200` with zero counts when the IPO data service is unavailable, and the daily digest notes when open IPOs could not be checked instead of silently omitting them. (#697)
 - `POST /ipos/ingest` now validates and upserts each row inside its own savepoint, returning rejected rows instead of discarding a whole batch for one bad row (still returning `422` when every row is invalid), and `scripts/refresh_ipos.py` aborts if a key field populated in most stored rows vanishes from all new rows. (#697)
 - Fund X-Ray now uses full peer-group medians from `/funds/{scheme_code}/peer-stats` when available instead of only the top 8 peers, fund comparison pages hide row winners and show a caution note when comparing mixed categories or inactive schemes, and fund pages show freshness dates, stale-NAV warnings (>10 days), and a plain note when a non-Direct-Growth plan has no calculated return history. (#690)
 - Mutual fund `nav_threshold` alerts no longer fire for inactive schemes or for NAVs that are missing a date or older than 10 days. (#690)
