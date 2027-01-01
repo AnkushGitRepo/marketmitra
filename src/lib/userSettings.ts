@@ -320,9 +320,12 @@ export async function getMailingPrefs(userId: string): Promise<MailingPrefs> {
 }
 
 export async function setMailingPref(userId: string, category: MailingCategory, enabled: boolean): Promise<void> {
-  await (
-    await collection()
-  ).updateOne({ userId }, { $set: { [`mailingPrefs.${category}`]: enabled, updatedAt: new Date() }, $setOnInsert: { userId } }, { upsert: true });
+  // Optional emails default to off, so turning one off (e.g. via an unsubscribe link after account deletion)
+  // must not recreate a userSettings document for a deleted id (#738).
+  const update = enabled
+    ? { $set: { [`mailingPrefs.${category}`]: true, updatedAt: new Date() }, $setOnInsert: { userId } }
+    : { $set: { [`mailingPrefs.${category}`]: false, updatedAt: new Date() } };
+  await (await collection()).updateOne({ userId }, update, { upsert: enabled });
 }
 
 /** The users who opted into one category, optionally limited to one user (a self-hosted instance only serves `local`). */
