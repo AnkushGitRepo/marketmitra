@@ -4,6 +4,7 @@ import { logEvent } from '@/lib/system/eventLog';
 import { eraseUserData } from './erasure';
 import { accountMailer } from './mailer';
 import { mongoLifecycleStore } from './lifecycleStore';
+import { recordErasureReceipt } from './receiptStore';
 import type { AccountDeps } from './service';
 
 const SOURCE = 'account';
@@ -28,6 +29,13 @@ export function realAccountDeps(): AccountDeps {
     now: () => new Date(),
     erase: async (userId) => eraseUserData(await getDb(), userId),
     deleteSignIn: deleteClerkUser,
+    recordReceipt: async (receipt) => {
+      try {
+        await recordErasureReceipt(receipt);
+      } catch {
+        // Best effort: never turn a completed deletion into an error.
+      }
+    },
     mail: accountMailer,
     log: async ({ level, message }) => {
       try {

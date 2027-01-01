@@ -12,6 +12,7 @@ import {
   type AccountStatus,
 } from './lifecycle';
 import type { AccountNotice } from './notices';
+import { buildErasureReceipt, type ErasureReceipt } from './receipt';
 
 // What each account action does, in one place (#535, ADR 0097). Everything it touches comes in through `deps`, so the
 // order of the destructive steps can be tested without a database or a sign-in provider.
@@ -62,6 +63,8 @@ export interface AccountDeps {
   readonly erase: (userId: string) => Promise<ErasureReport>;
   /** Removes the sign-in account (Clerk). Not called when self-hosted. */
   readonly deleteSignIn: (userId: string) => Promise<void>;
+  /** Optional durable hashed-id DPDP erasure receipt (1-year TTL, #1168). Best effort. */
+  readonly recordReceipt?: (receipt: ErasureReceipt) => Promise<void>;
   readonly mail: AccountMail;
   /** An operator event. Never carries a user id or any content, only counts. */
   readonly log: (event: { level: 'info' | 'warn'; message: string }) => Promise<void>;
@@ -139,6 +142,18 @@ async function eraseEverything(deps: AccountDeps, userId: string): Promise<Erase
     } catch {
       return { ok: false, what: 'sign-in account' };
     }
+  }
+  if (deps.recordReceipt) {
+    await deps
+      .recordReceipt(
+        buildErasureReceipt({
+          userId,
+          erasedDocuments: report.total,
+          signInDeleted: deps.hosted,
+          completedAt: deps.now(),
+        }),
+      )
+      .catch(() => undefined);
   }
   await sendNotice(deps, userId, address, { kind: 'deleted' });
   return { ok: true, erased: report.total };

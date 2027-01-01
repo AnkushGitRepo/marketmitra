@@ -22,6 +22,7 @@ export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
   priceRefreshCursor: 'The ticker the daily price refresh stopped at, one per deployment mode; holds no user id.',
   unreadableFilings: 'URLs of public company filings the indexer could get no text from, with the date; holds no user id.',
   accountLifecycle: 'The record of a deactivation or pending deletion. It must outlive the data erase so a failed sign-in deletion can be retried; the account service removes it last.',
+  erasureReceipts: 'Durable DPDP erasure receipts storing only a SHA-256 hash of the user id, erased count, sign-in flag, and completion time (1-year TTL, #1168); holds no raw user id or personal data.',
 };
 
 /** GridFS buckets whose `.files` documents carry `metadata.userId`; the bytes live in `<bucket>.chunks`. */
