@@ -101,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Advisor promoter-pledge screening stays visible as `unknown` instead of blocking every stock while no pledge data source exists; `lastRebalancedOn` on `GET /api/advisor/plan` now rejects impossible calendar dates (e.g. `2026-13-45`); dip detection no longer matches `"invest in gold"` or `"invest in ... for retirement"`; and the 14-day dip cooldown is now recorded only after the chat reply succeeds. (#758)
 - Advisor fit checks now match excluded industries against both the company's sector and its finer industry, excluding matches instead of only warning. (#1114)
 - MCP `get_price_history` now caps returned rows at the 500 most recent trading days (with `total_count`, `truncated`, and a note), and Mitra's read-only platform API catalog now uses an explicit allow-list (excluding `/api/funds/export` and `/api/cost-controls/operator-ai`) so newly added GET routes are never exposed automatically. (#726)
 - Forced IPO brief regenerations now respect a 1-hour minimum cooldown before calling the model again, and closed IPO rows with no listing date are pruned after 90 days. (#698)
