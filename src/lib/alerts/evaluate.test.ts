@@ -516,6 +516,19 @@ describe('nav_threshold alerts', () => {
     expect(getQuotes).toHaveBeenCalledWith([]);
   });
 
+  it('skips an inactive scheme even when its last NAV crosses the threshold', async () => {
+    getFund.mockResolvedValue({ nav: 95, nav_date: '2026-09-04', is_active: false });
+    expect(await evaluateAlerts(NOW)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
+  it('skips a stale or undated NAV even when it crosses the threshold', async () => {
+    getFund.mockResolvedValue({ nav: 95, nav_date: '2026-08-20', is_active: true });
+    expect(await evaluateAlerts(NOW)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+    getFund.mockResolvedValue({ nav: 95, nav_date: null, is_active: true });
+    expect(await evaluateAlerts(NOW)).toMatchObject({ notified: 0, skippedNoData: 1, errors: 0 });
+    expect(deliverNotification).not.toHaveBeenCalled();
+  });
 });
 
 describe('cycle resilience and error reporting', () => {
