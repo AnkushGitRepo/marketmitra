@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PricePointOut } from './fundamentalsApi';
 import type { HistoryState } from './readerPrices';
 
@@ -30,6 +30,13 @@ describe('getPortfolioValueHistories', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     states.clear();
+    // Periods are cut from today, and the price dates below are fixed (#1125).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('returns empty series for every period without fetching when positions are empty', async () => {
