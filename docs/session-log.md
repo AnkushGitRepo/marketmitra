@@ -136,3 +136,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#995` (maintainer decision: separate higher limit via shared secret header): added `APP_RATE_LIMIT_SECRET` and `APP_RATE_LIMIT_PER_MINUTE` (default `600`) to `services/fundamentals-api/app/config.py`, `is_trusted_app_request` (using `hmac.compare_digest` on `X-MarketMitra-App-Key`) and `mmf:rl:app:` bucket in `app/rate_limit.py`, and wired `dataServiceHeaders` in `src/lib/net/dataServiceHeaders.ts` into `embed.ts`, `pdfTextClient.ts`, `fundamentalsApi.ts`, and `screener.ts`.
 **Verified:** `pytest tests/test_rate_limit.py`, `dataServiceHeaders.test.ts`, `embed.test.ts`, `eslint`, `tsc --noEmit`.
 **Not verified:** `APP_RATE_LIMIT_SECRET` not yet set on Cloud Run or Vercel; not deployed yet.
+
+## 2027-01-01 — Keep annual reports links-only by default (#1008)
+
+**What changed:** `#1008` (maintainer decision: keep annual reports as links only for now, no text extraction): `cron:index-corpus` now passes `maxFilings: 0` to `indexCorpus` unless `ENABLE_FILING_TEXT_EXTRACTION=1`, stopping repeated BSE 403/422 download attempts while leaving all annual report links and existing `indexFilings` code/tests intact.
+**Verified:** `route.test.ts` (`cron/index-corpus`), `indexer.test.ts`, `eslint`, `tsc --noEmit`.
+**Not verified:** not deployed yet (production runs `9e78343`).

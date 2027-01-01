@@ -39,8 +39,10 @@ async function handle(request: Request) {
     Number.isFinite(newsLimitRaw) && newsLimitRaw >= 1 ? Math.min(500, Math.floor(newsLimitRaw)) : undefined;
 
   const started = Date.now();
+  // Annual reports stay links-only unless explicitly opted back in (#1008): BSE refuses automated PDF downloads (403).
+  const maxFilings = process.env.ENABLE_FILING_TEXT_EXTRACTION === '1' ? undefined : 0;
   try {
-    const result = await indexCorpus({ newsLimit });
+    const result = await indexCorpus({ newsLimit, maxFilings });
     const ms = Date.now() - started;
     await logPublicRunEvent({ level: 'info', source: SOURCE, message: 'Corpus index run completed', durationMs: ms, meta: { ...result } });
     return NextResponse.json({
