@@ -277,5 +277,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Improve news symbol tagging and Google News query (#702)
 
 **What changed:** part of `#702`: in `services/fundamentals-api/app/ingestion/news.py`, extracted `_strip_corporate_suffixes` and used it in `google_news_rss_url` (improves recall by dropping `Limited`/`Ltd`), relaxed `matcher_name` minimum length from 10 to 8 chars (allowing `HDFC Bank` / `Axis Bank` while still rejecting single-word/short names), and updated `tag_symbols` so longest non-overlapping matches win (so `State Bank of India` no longer also matches `Bank of India`).
-**Verified:** `pytest -q tests/test_news.py` (25/25) and `ruff check`.
+**Verified:** `pytest -q tests/test_news.py` (25/25), `ruff check`, CI green on PR `#1162`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Verify feedback message ownership and rate-limit Mitra routes (#753)
+
+**What changed:** part of `#753`:
+- `POST /api/mitra/conversations/[id]/feedback` now verifies `messageId` belongs to the conversation (`404` otherwise) before saving feedback or scheduling reflection, reuses the loaded messages, and wraps `POST` in `withRateLimit(..., 'ai')`.
+- Wrapped `POST /api/mitra/speech` in `withRateLimit(..., 'ai')`, and `POST`/`DELETE` on `memories`, `skills`, and `experience` in `withRateLimit(..., 'default')`.
+- Updated `feedback`, `memories`, and `experience` route tests.
+**Verified:** `vitest run src/app/api/mitra/` (46/46), `eslint`, `tsc --noEmit`.
+**Not verified:** not deployed yet.
