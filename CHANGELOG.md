@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `GET /news` now returns `400 Invalid cursor` for a malformed pagination cursor instead of silently returning page 1. (#702)
 - The Markets page no longer zooms out horizontally on phones (`IndexCard` now contains its screen-reader-only text inside the index carousel instead of widening the page to 921px). (#1136)
 - Big-move alerts triggered by a sharp daily drop (such as `-8.50%`) are now shown as Critical (red) on the dashboard instead of Warning (amber), and new price, percent-move and 52-week alert notifications record their direction explicitly. (#715)
 - Dashboard, Markets, News and IPO AI briefs now time out cleanly on the client if a request hangs, instead of spinning forever, and show the same plain timeout or session-expiry message as other AI views. (#715)

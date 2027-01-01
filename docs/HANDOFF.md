@@ -11,8 +11,8 @@ they go stale within hours. Picking up an issue: `npm run checkpoint -- resume N
 
 - **Now:** Phase 2, the follow-ups from the 17 feature reviews ([`features/`](./features/README.md), milestone
   [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27)). Most open ones are larger refactors, speed and migrations.
-- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00034-hzs`,
-  rollback `00033-hnv`.
+- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00035-t97`,
+  rollback `00034-hzs`.
 - **Watch after deploys:** cold start against p50 9.4 s / p25 5.4 s (`#942`); 429s after a corpus indexing run (`#995`); the fund refresh's daily run.
 - **Leave alone:** untracked `agent-bootstrap/` (never commit it); two old `git stash` entries.
 
