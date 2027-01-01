@@ -147,6 +147,18 @@ async def ingest_schemes(
     }
 
 
+_EMPTY_REPLY_MIN_AGE_DAYS = 365
+
+
+def _should_stamp_history(inserted: int, launch_date: date | None, today: date) -> bool:
+    """Refuse to stamp an empty mfapi reply as backfilled for a fund older than a year (#690)."""
+    if inserted > 0:
+        return True
+    if launch_date is not None and (today - launch_date).days > _EMPTY_REPLY_MIN_AGE_DAYS:
+        return False
+    return True
+
+
 async def ingest_nav(session: AsyncSession, scheme_code: int, points: list[list]) -> dict:
     """Insert NAV history points `[iso_date, nav]` for one scheme (idempotent)."""
     known = await session.scalar(
@@ -165,14 +177,20 @@ async def ingest_nav(session: AsyncSession, scheme_code: int, points: list[list]
             values.append({"scheme_code": scheme_code, "nav_date": nav_date, "nav": nav})
     for chunk in _chunks(values, 2000):
         await session.execute(insert(MfNavORM).values(chunk).on_conflict_do_nothing())
-    # Stamp even when the source had nothing, so the scheme leaves the backfill queue.
-    await session.execute(
-        update(MfSchemeORM)
-        .where(MfSchemeORM.scheme_code == scheme_code)
-        .values(history_checked_at=datetime.now(tz=UTC))
-    )
+    launch_date = None
+    if not values:
+        launch_date = await session.scalar(
+            select(MfFactsheetORM.launch_date).where(MfFactsheetORM.scheme_code == scheme_code)
+        )
+    stamped = _should_stamp_history(len(values), launch_date, datetime.now(tz=UTC).date())
+    if stamped:
+        await session.execute(
+            update(MfSchemeORM)
+            .where(MfSchemeORM.scheme_code == scheme_code)
+            .values(history_checked_at=datetime.now(tz=UTC))
+        )
     await session.commit()
-    return {"scheme_code": scheme_code, "inserted": len(values)}
+    return {"scheme_code": scheme_code, "inserted": len(values), "stamped": stamped}
 
 
 async def recompute_metrics(session: AsyncSession, scheme_codes: list[int]) -> dict:
