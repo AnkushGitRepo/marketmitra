@@ -39,8 +39,24 @@ const toDoc = (state: AccountLifecycle): Omit<LifecycleDoc, '_id'> => ({
 
 const isDuplicateKey = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === 11000;
 
+let indexesReady: Promise<void> | null = null;
+
 async function collection() {
   return (await getDb()).collection<LifecycleDoc>(COLLECTION);
+}
+
+/** Ensures the purge/reminder lookup index exists once per process; retries on the next call if creation fails. */
+function ensureIndexes(): Promise<void> {
+  if (!indexesReady) {
+    indexesReady = (async () => {
+      const col = await collection();
+      await col.createIndex({ status: 1, deleteAfter: 1 }, { name: 'status_deleteAfter' });
+    })().catch((err: unknown) => {
+      indexesReady = null;
+      throw err;
+    });
+  }
+  return indexesReady;
 }
 
 export const mongoLifecycleStore: LifecycleStore = {
@@ -86,6 +102,7 @@ export const mongoLifecycleStore: LifecycleStore = {
     return res.matchedCount > 0;
   },
   async listReminderDue(now, until, limit) {
+    await ensureIndexes();
     const docs = await (await collection())
       .find({ status: 'pending_deletion', deleteAfter: { $gt: now, $lte: until }, forced: { $ne: true }, reminderSentAt: { $exists: false } })
       .sort({ deleteAfter: 1 })
@@ -104,6 +121,7 @@ export const mongoLifecycleStore: LifecycleStore = {
     await (await collection()).updateOne({ _id: userId }, { $unset: { reminderSentAt: '' } });
   },
   async listPurgeDue(now, limit) {
+    await ensureIndexes();
     // A record that has never failed has no `nextAttemptAt`, and MongoDB sorts a missing field first.
     const docs = await (await collection())
       .find({ status: 'pending_deletion', deleteAfter: { $lte: now }, $or: [{ nextAttemptAt: { $exists: false } }, { nextAttemptAt: { $lte: now } }] })
