@@ -6,7 +6,8 @@
 #
 # SCHEDULE: Cloud Scheduler calls the route (scripts/setup-cloud-scheduler.sh), because GitHub's cron ran far less often than
 # asked (#569). This workflow is the manual trigger: `gh workflow run ipo-briefs`.
-# Needs the repo secret CRON_SECRET (same value as on the Vercel project). Optional repo variable IPO_BRIEFS_URL overrides the target.
+# Needs the repo secret CRON_SECRET (same value as on the Vercel project).
+# The target URL is hard-coded so CRON_SECRET is never sent to a variable-supplied host (#697).
 
 name: ipo-briefs
 
@@ -28,14 +29,14 @@ jobs:
       - name: Trigger IPO brief generation
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          TARGET_URL: ${{ vars.IPO_BRIEFS_URL || 'https://marketmitra-v2.vercel.app/api/cron/ipo-briefs' }}
+          TARGET_URL: https://marketmitra-v2.vercel.app/api/cron/ipo-briefs
         run: |
           if [ -z "$CRON_SECRET" ]; then
             echo "::error::CRON_SECRET repo secret is not set — see this workflow's ACTIVATION notes."
             exit 1
           fi
           echo "POST ${TARGET_URL}"
-          curl --fail-with-body --silent --show-error --max-time 290 \
+          curl --proto '=https' --fail-with-body --silent --show-error --max-time 290 \
             -X POST \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             "${TARGET_URL}"
