@@ -62,10 +62,17 @@ def score_sentiment(text: str) -> tuple[str, float]:
     return label, round(compound, 4)
 
 
+def _strip_corporate_suffixes(raw_name: str) -> str:
+    stripped = _SUFFIX_RE.sub(" ", raw_name)
+    stripped = _NONWORD_RE.sub(" ", stripped)
+    return re.sub(r"\s+", " ", stripped).strip()
+
+
 def google_news_rss_url(company_name: str) -> str:
+    query_name = _strip_corporate_suffixes(company_name) or company_name.strip()
     return (
         "https://news.google.com/rss/search?q="
-        + quote_plus(f'"{company_name}" NSE')
+        + quote_plus(f'"{query_name}" NSE')
         + "&hl=en-IN&gl=IN&ceid=IN:en"
     )
 
@@ -74,10 +81,8 @@ def matcher_name(raw_name: str) -> str | None:
     """A normalised company name for broad-feed tagging, or None if what's
     left after stripping corporate suffixes is too short / ambiguous to
     match on safely (guards against 'ITC', 'MRF', 'LT' as ordinary words)."""
-    stripped = _SUFFIX_RE.sub(" ", raw_name)
-    stripped = _NONWORD_RE.sub(" ", stripped)
-    stripped = re.sub(r"\s+", " ", stripped).strip()
-    if len(stripped) < 10 or len(stripped.split()) < 2:
+    stripped = _strip_corporate_suffixes(raw_name)
+    if len(stripped) < 8 or len(stripped.split()) < 2:
         return None
     return stripped
 
@@ -100,11 +105,27 @@ def build_name_pattern(name: str) -> NamePattern:
 
 
 def tag_symbols(text: str, name_index: list[tuple[str, NamePattern]]) -> list[str]:
-    """Symbols whose matcher-name appears (whole phrase, word-bounded) in
-    `text`. Order-preserving, deduped. Empty is a normal result."""
-    hits: list[str] = []
+    """Symbols whose matcher-name appears (whole phrase, word-bounded) in `text`.
+    Longest-match wins over overlapping shorter spans (e.g. 'State Bank of India'
+    does not also match 'Bank of India', #702). Order-preserving, deduped."""
+    matches: list[tuple[int, int, str]] = []
     for symbol, pattern in name_index:
-        if symbol not in hits and pattern.search(text):
+        m = pattern.search(text)
+        if m is not None:
+            matches.append((m.start(), m.end(), symbol))
+    # Sort longest span first so overlapping shorter names are suppressed.
+    matches.sort(key=lambda item: (-(item[1] - item[0]), item[0]))
+    accepted_spans: list[tuple[int, int]] = []
+    accepted_symbols: set[str] = set()
+    for start, end, symbol in matches:
+        if any(start >= a_start and end <= a_end for a_start, a_end in accepted_spans):
+            continue
+        accepted_spans.append((start, end))
+        accepted_symbols.add(symbol)
+    # Preserve the caller's original name_index ordering.
+    hits: list[str] = []
+    for symbol, _ in name_index:
+        if symbol in accepted_symbols and symbol not in hits:
             hits.append(symbol)
     return hits
 
