@@ -22,7 +22,13 @@ export function alertSeverity(item: AlertLike): AlertSeverity {
   const tags = tagsForActivity(item);
   if (tags.includes('STOP-LOSS') || tags.includes('DRAWDOWN')) return 'critical';
   if (tags.includes('PRICE TARGET') || tags.includes('BIG MOVE') || tags.includes('52-WEEK')) {
-    return /\b(fell|down|below|drop|lower|low)\b/i.test(item.title) ? 'critical' : 'warning';
+    const dir = item.meta.direction;
+    if (dir === 'down' || dir === 'below') return 'critical';
+    if (dir === 'up' || dir === 'above') return 'warning';
+    if (tags.includes('BIG MOVE') && typeof item.meta.observedValue === 'number') {
+      return item.meta.observedValue < 0 ? 'critical' : 'warning';
+    }
+    return /\b(fell|down|below|drop|lower|low)\b|-\d+(?:\.\d+)?%/i.test(item.title) ? 'critical' : 'warning';
   }
   return 'warning';
 }
