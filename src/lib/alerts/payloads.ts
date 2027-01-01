@@ -93,7 +93,7 @@ export function buildAlertPayload(alert: Alert, result: EvalResult): Notificatio
         title: `${sym} ${verb} ${formatInr(result.observedValue)}`,
         body: `Your ${p.direction === 'above' ? 'target' : 'stop-loss'} of ${formatInr(p.threshold)} on ${sym} was reached — last price ${formatInr(result.observedValue)}.`,
         href,
-        meta,
+        meta: { ...meta, direction: p.direction },
       };
     }
     case 'percent_move': {
@@ -104,7 +104,7 @@ export function buildAlertPayload(alert: Alert, result: EvalResult): Notificatio
         title: `${sym} moved ${move >= 0 ? '+' : ''}${move.toFixed(2)}% today`,
         body: `${sym} is ${move >= 0 ? 'up' : 'down'} ${Math.abs(move).toFixed(2)}% from its previous close, past your ${p.pct}% ${p.direction} threshold.`,
         href,
-        meta,
+        meta: { ...meta, direction: move < 0 ? 'down' : 'up' },
       };
     }
     case 'week52_breach': {
@@ -115,7 +115,7 @@ export function buildAlertPayload(alert: Alert, result: EvalResult): Notificatio
         title: `${sym} near its 52-week ${p.edge}${near}`,
         body: `${sym} at ${formatInr(result.observedValue)} has reached its 52-week ${p.edge}${near}.`,
         href,
-        meta,
+        meta: { ...meta, direction: p.edge === 'low' ? 'below' : 'above' },
       };
     }
     case 'trailing_stop': {
