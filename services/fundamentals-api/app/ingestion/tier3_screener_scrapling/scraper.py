@@ -42,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import Awaitable, Callable
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -49,8 +50,21 @@ from decimal import Decimal, InvalidOperation
 import httpx
 from scrapling.parser import Selector
 
+from app.ingestion.capped_fetch import get_capped
 from app.ingestion.client_name import USER_AGENT
 from app.schemas import PeriodType, StatementType
+
+MAX_PAGE_BYTES = 5 * 1024 * 1024
+_PAGE_CACHE_TTL_S = 60.0
+_PAGE_CACHE_MAX = 64
+_page_cache: dict[str, tuple[float, Selector]] = {}
+_page_inflight: dict[str, asyncio.Task[Selector | None]] = {}
+
+
+def clear_page_cache() -> None:
+    """Clear the short-TTL Screener page cache (used by tests)."""
+    _page_cache.clear()
+    _page_inflight.clear()
 
 logger = logging.getLogger("fundamentals.tier3_screener")
 
@@ -83,10 +97,8 @@ async def _fetch_with_retry(symbol: str, url_template: str = _BASE_URL) -> Selec
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             async with httpx.AsyncClient(headers=_HEADERS, timeout=15.0) as client:
-                response = await client.get(url)
-            if response.status_code == 200:
-                return Selector(response.text)
-            last_error = RuntimeError(f"HTTP {response.status_code}")
+                raw, charset = await get_capped(client, url, max_bytes=MAX_PAGE_BYTES, timeout=15.0)
+            return Selector(raw.decode(charset, errors="replace"))
         except Exception as exc:  # noqa: BLE001
             last_error = exc
 
@@ -120,18 +132,46 @@ def _is_standalone_only(page) -> bool:
     return bool(labels) and all(_STANDALONE_MARK in label for label in labels)
 
 
-async def _fetch_company_page(
+async def _fetch_company_page_uncached(
     symbol: str, before_standalone: Callable[[], Awaitable[None]] | None = None
 ) -> Selector | None:
-    """The page a company's figures are read from: consolidated, or the standalone page for a company that publishes
-    only standalone results. All figures come from the one page, so the two are never mixed. None if the page needed
-    could not be fetched; ``before_standalone`` lets a bulk caller pace the second request."""
     page = await _fetch_with_retry(symbol)
     if page is None or not _is_standalone_only(page):
         return page
     if before_standalone is not None:
         await before_standalone()
     return await _fetch_with_retry(symbol, _STANDALONE_URL)
+
+
+async def _fetch_company_page(
+    symbol: str, before_standalone: Callable[[], Awaitable[None]] | None = None
+) -> Selector | None:
+    """The page a company's figures are read from: consolidated, or the standalone page for a company that publishes
+    only standalone results. Uses a short-TTL single-flight cache so a cold stock page downloads Screener once
+    instead of ~7 times (#708). Failures (None) are never cached; ``before_standalone`` skips the cache for pacing."""
+    if before_standalone is not None:
+        return await _fetch_company_page_uncached(symbol, before_standalone=before_standalone)
+    key = symbol.upper()
+    now = time.monotonic()
+    cached = _page_cache.get(key)
+    if cached is not None and now - cached[0] < _PAGE_CACHE_TTL_S:
+        return cached[1]
+    task = _page_inflight.get(key)
+    if task is None:
+        task = asyncio.create_task(_fetch_company_page_uncached(symbol))
+        _page_inflight[key] = task
+        try:
+            page = await task
+        finally:
+            if _page_inflight.get(key) is task:
+                _page_inflight.pop(key, None)
+        if page is not None:
+            if len(_page_cache) >= _PAGE_CACHE_MAX:
+                oldest_key = min(_page_cache, key=lambda k: _page_cache[k][0])
+                _page_cache.pop(oldest_key, None)
+            _page_cache[key] = (time.monotonic(), page)
+        return page
+    return await task
 
 
 # financial_line_items.label is varchar(128).

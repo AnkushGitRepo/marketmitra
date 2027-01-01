@@ -262,5 +262,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 ## 2027-01-01 — Rate-limit note writes and update HANDOFF (#744)
 
 **What changed:** wrapped `POST /api/notes` and `PATCH`/`DELETE /api/notes/[id]` in `withRateLimit(..., 'ai')` so note mutations cannot spam corpus re-embedding (`syncUserNote`). Updated `docs/HANDOFF.md` to Cloud Run revision `00037-bfj` (rollback `00036-mgz`).
-**Verified:** `vitest run src/app/api/notes/ src/lib/notes/` (51/51), `eslint`, `tsc --noEmit`.
+**Verified:** `vitest run src/app/api/notes/ src/lib/notes/` (51/51), `eslint`, `tsc --noEmit`, CI green on PR `#1160`.
 **Not verified:** not deployed yet.
+
+## 2027-01-01 — Add Screener single-flight page cache and capped fetch (#708)
+
+**What changed:** part of `#708` (verified `_upsert_price_points` batched full-bar upsert and `/api/stock/[ticker]` `502` outage mapping were already on `main`):
+- Added a 60-second, 64-entry single-flight page cache to `_fetch_company_page` in `services/fundamentals-api/app/ingestion/tier3_screener_scrapling/scraper.py` (never caches `None`, skipped when `before_standalone` is supplied for bulk pacing).
+- Switched `_fetch_with_retry` to `app.ingestion.capped_fetch.get_capped` (`follow_redirects=False`, `MAX_PAGE_BYTES = 5 MiB`).
+- Added `tests/test_screener_page_cache.py` and an `autouse` cache-clearing fixture in `tests/conftest.py`.
+**Verified:** full Python suite `1041 passed, 63 skipped` and `ruff check`.
+**Not verified:** data service not redeployed yet.
