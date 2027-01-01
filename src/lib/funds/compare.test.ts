@@ -155,6 +155,13 @@ describe('mixed categories and inactive funds (#690)', () => {
     expect(Object.values(winners).every((v) => v === null)).toBe(true);
   });
 
+  it('marks no row winners when comparing different sub-categories within Equity', () => {
+    const elss = fund(1, { category: 'Equity', sub_category: 'ELSS Tax Saver Fund', ret_3y: 18 });
+    const mid = fund(2, { category: 'Equity', sub_category: 'Mid Cap Fund', ret_3y: 22 });
+    expect(compareCaution([elss, mid])).toMatch(/different categories/i);
+    expect(Object.values(bestByRow([elss, mid])).every((v) => v === null)).toBe(true);
+  });
+
   it('excludes inactive schemes from winning rows and reports a caution note', () => {
     const dead = { ...fund(1, { ret_3y: 30 }), is_active: false };
     const a = { ...fund(2, { ret_3y: 15 }), is_active: true };
