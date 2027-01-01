@@ -11,8 +11,8 @@ they go stale within hours. Picking up an issue: `npm run checkpoint -- resume N
 
 - **Now:** Phase 2, the follow-ups from the 17 feature reviews ([`features/`](./features/README.md), milestone
   [Feature docs and review](https://github.com/AnkushGitRepo/marketmitra/milestone/27)). Most open ones are larger refactors, speed and migrations.
-- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00031-frw`,
-  rollback `00026-tcr`.
+- **Data service:** Cloud Run `marketmitra-fundamentals` (project `marketmitra-data-6292`, region `us-east4`), revision `00032-8qk`,
+  rollback `00031-frw`.
 - **Watch after deploys:** cold start against p50 9.4 s / p25 5.4 s (`#942`); 429s after a corpus indexing run (`#995`); the fund refresh's daily run.
 - **Leave alone:** untracked `agent-bootstrap/` (never commit it); two old `git stash` entries.
 
@@ -62,11 +62,15 @@ cd services/fundamentals-api && export CLOUDSDK_PYTHON="$PWD/.venv/bin/python3.1
 .venv/bin/python scripts/migrate_production.py --confirm-host=HOST  # upgrade, after checking that host is production
 ```
 
-### Waiting on the next deploy (merged 2026-12-31)
+### After the 2027-01-01 deploy (app and data service both deployed)
 
-- Deploy the data service, then the app. Then run `gh workflow run refresh-price-history` (that job fails daily until deployed).
-- Check: one real XLSX import (it now parses in a child process, untested on Vercel); data service logs for `EQUITY_L.csv: live copy unusable`; the next IPO and screener quote jobs.
-- After the deploy, and at night: `docs/runbooks/677-duplicate-holdings.md` and `docs/runbooks/976-interim-balance-sheets.md` (dry run first).
+- **Check:** the next `refresh-ipos` run (none since the #1113 parser fix; the old failures predate it) and `refresh-screener-quotes`
+  (now fails under 80% coverage); one real XLSX import (parsed in a child process, untried on Vercel); data service logs for
+  `EQUITY_L.csv: live copy unusable`. The first price history run refreshed all 21 held stocks.
+- **Maintainer, at night, preview first:** `docs/runbooks/677-duplicate-holdings.md` and `976-interim-balance-sheets.md` (never run on real data).
+- **Maintainer, Clerk dashboard:** turn off self-deletion from Clerk's profile screens if on (it skips the app's checks and leaves data).
+- **Unanswered:** higher data service limit for the app, and a 3x per-user limit for admins (#995; recommended yes).
+- **Recommended to close:** #952, #1074, #947. Other decisions carry the `needs-decision` label.
 
 ## Checking a data fix without waiting for the cache
 

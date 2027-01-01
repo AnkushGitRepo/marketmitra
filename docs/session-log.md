@@ -76,3 +76,15 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** Merged `#1113` (IPO rows read again), `#1115` (account deletion emails, ADR 0128), `#1116` (excluded-sector warning), `#1118` (unreadable filings), `#1119` (coverage command), `#1121` to `#1124` (default alerts once, import notes, screener tabs, hashed workflow installs). This PR adds `scripts/migrate_production.py`, which replaces the `vercel env run` migration command (#1095).
 **Verified:** tests and CI; reviews of the stored-data, account and migration changes.
 **Not verified:** nothing is deployed; the migration script, the deletion emails and the changed workflows have not run for real; small review fixes were not reviewed again.
+
+## 2027-01-01 — Deploy of 1d5adab and data service 00032-8qk
+
+**What changed:** Merged `#1120` (production migration script; the scanner flag was on made-up test values, merged on the maintainer's say-so). Deployed the data service, then the app. No database migration.
+**Verified:** smoke test (production runs `1d5adab`), a manual price history run (21 of 21), no errors found in the new data service revision's logs shortly after deploy.
+**Not verified:** IPO job since its fix, a real XLSX import, deletion emails, signed-in pages. Cleanup scripts not run.
+
+## 2027-01-01 — IPO page load retry and a date-bound test
+
+**What changed:** `#1112`: the IPO refresh retries a failed page load and no longer waits for the network to go quiet. `#1125` (`#1127`): a portfolio history test with fixed dates began failing on 1 January and blocked CI. Filed `#1126` (IPO job install hang).
+**Verified:** tests first for the retry; three live dry runs parsed 40 IPO rows each (nothing posted); CI. The retry was reviewed.
+**Not verified:** no scheduled IPO run since the parser fix or this change; the changed page wait was not reviewed again.
