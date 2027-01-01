@@ -27,7 +27,7 @@ describe('cron/index-corpus newsLimit clamping (#703)', () => {
       })
     );
     expect(res.status).toBe(200);
-    expect(indexCorpus).toHaveBeenCalledWith({ newsLimit: 500 });
+    expect(indexCorpus).toHaveBeenCalledWith({ newsLimit: 500, maxFilings: 0 });
   });
 
   it('floors positive decimal values and ignores values below 1', async () => {
@@ -37,7 +37,7 @@ describe('cron/index-corpus newsLimit clamping (#703)', () => {
         headers: { authorization: 'Bearer top-secret' },
       })
     );
-    expect(indexCorpus).toHaveBeenLastCalledWith({ newsLimit: 42 });
+    expect(indexCorpus).toHaveBeenLastCalledWith({ newsLimit: 42, maxFilings: 0 });
 
     await POST(
       new Request('http://localhost/api/cron/index-corpus?newsLimit=0', {
@@ -45,7 +45,15 @@ describe('cron/index-corpus newsLimit clamping (#703)', () => {
         headers: { authorization: 'Bearer top-secret' },
       })
     );
-    expect(indexCorpus).toHaveBeenLastCalledWith({ newsLimit: undefined });
+    expect(indexCorpus).toHaveBeenLastCalledWith({ newsLimit: undefined, maxFilings: 0 });
+  });
+
+  it('re-enables filing text extraction only when ENABLE_FILING_TEXT_EXTRACTION=1 (#1008)', async () => {
+    vi.stubEnv('ENABLE_FILING_TEXT_EXTRACTION', '1');
+    await POST(new Request('http://localhost/api/cron/index-corpus', { method: 'POST', headers: { authorization: 'Bearer top-secret' } }));
+    expect(indexCorpus).toHaveBeenLastCalledWith({ newsLimit: undefined, maxFilings: undefined });
+    vi.unstubAllEnvs();
+    vi.stubEnv('CRON_SECRET', 'top-secret');
   });
 });
 
