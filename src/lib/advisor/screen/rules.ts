@@ -222,7 +222,15 @@ function growthGate(data: ScreenData, cfg: ScreenConfig): GateResult {
 function pledgeGate(data: ScreenData, cfg: ScreenConfig): GateResult {
   const base = { id: 'pledge', label: 'Promoter pledge', threshold: `≤ ${cfg.maxPromoterPledgePct}%` };
   if (data.promoterPledgePct === null) {
-    return unknown(base, 'No source currently provides promoter pledge data — check it manually in the shareholding filing.');
+    // Soft until a data source supplies promoter pledge (#758): stays visible as
+    // `unknown` instead of blocking every stock from eligibility.
+    return gate(
+      base,
+      'unknown',
+      'n/a',
+      'No source currently provides promoter pledge data — check it manually in the shareholding filing.',
+      false,
+    );
   }
   return gate(base, data.promoterPledgePct <= cfg.maxPromoterPledgePct ? 'pass' : 'fail', `${f1(data.promoterPledgePct)}%`, 'Reported pledged share of promoter holding.');
 }

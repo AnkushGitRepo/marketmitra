@@ -50,10 +50,12 @@ describe('runScreen', () => {
     expect(runScreen(healthy(), cfg)).toEqual(runScreen(healthy(), cfg));
   });
 
-  it('blocks eligibility when pledge is unknown — never a silent pass', () => {
+  it('keeps unknown pledge visible without blocking eligibility until a source exists (#758)', () => {
     const r = runScreen(healthy({ promoterPledgePct: null }), cfg);
-    expect(r.gates.find((g) => g.id === 'pledge')!.status).toBe('unknown');
-    expect(r.eligible).toBe(false);
+    const g = r.gates.find((x) => x.id === 'pledge')!;
+    expect(g.status).toBe('unknown');
+    expect(g.hard).toBe(false);
+    expect(r.eligible).toBe(true);
   });
 
   it('fails a pledge above the ceiling', () => {
