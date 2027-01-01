@@ -292,7 +292,8 @@ export async function evaluateAlerts(now: Date = new Date(), options: EvaluateOp
       if (alert.type === 'nav_threshold') {
         const p = alert.params as NavThresholdParams;
         const fund = fundByScheme.get(p.schemeCode);
-        const navResult = evaluateNavThreshold(p, fund?.nav ?? null);
+        const usableNav = usableNavForAlert(fund, now);
+        const navResult = evaluateNavThreshold(p, usableNav);
         const decision = decideAlertTransition(alert, navResult, now);
         const outcome = await commit(
           alert,
@@ -509,4 +510,21 @@ function evaluateOne(
     default:
       return null; // ipo / ipo_watch handled before this function
   }
+}
+
+export const MAX_NAV_AGE_DAYS = 10;
+
+/**
+ * Returns the fund's NAV only if the scheme is not marked inactive and its `nav_date` is present and no older than
+ * `MAX_NAV_AGE_DAYS` relative to `now` (#690). Prevents dormant or stale funds from firing `nav_threshold` alerts.
+ */
+export function usableNavForAlert(
+  fund: Pick<FundDetail, 'nav' | 'nav_date' | 'is_active'> | null | undefined,
+  now: Date
+): number | null {
+  if (!fund || fund.is_active === false || fund.nav === null || !fund.nav_date) return null;
+  const navTime = Date.parse(fund.nav_date);
+  if (Number.isNaN(navTime)) return null;
+  const ageDays = (now.getTime() - navTime) / 86_400_000;
+  return ageDays <= MAX_NAV_AGE_DAYS ? fund.nav : null;
 }
