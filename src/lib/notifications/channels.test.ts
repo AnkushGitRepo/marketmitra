@@ -18,6 +18,7 @@ vi.mock('@/lib/security/outbound', async (importOriginal) => ({
 }));
 
 const logEvent = vi.fn<(input: unknown) => Promise<void>>(async () => {});
+vi.mock('@/lib/costs/gate', () => ({ claimEmail: async () => ({ ok: true }) }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent: (input: unknown) => logEvent(input) }));
 
 const { sendEmail, sendSlack, sendTelegram, sendWebhook, sendWhatsapp } = await import('./channels');

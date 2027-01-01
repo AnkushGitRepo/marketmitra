@@ -46,11 +46,16 @@ describe('spend gates', () => {
     expect((await claimEmail()).ok).toBe(false);
   });
 
-  it('keeps operator AI off, and emails and jobs on, when the controls cannot be read', async () => {
+  it('keeps operator AI and emails off, and jobs on, when the controls cannot be read (#733)', async () => {
     getControls.mockRejectedValue(new Error('down'));
     expect((await claimOperatorAiCall()).ok).toBe(false);
-    expect((await claimEmail()).ok).toBe(true);
+    expect((await claimEmail()).ok).toBe(false);
     expect(await scheduledJobsStopped()).toBe(false);
+  });
+
+  it('keeps emails off when usage cannot be counted (#733)', async () => {
+    claimCall.mockRejectedValue(new Error('db down'));
+    expect((await claimEmail()).ok).toBe(false);
   });
 });
 

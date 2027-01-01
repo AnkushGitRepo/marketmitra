@@ -17,6 +17,7 @@ export const ERASABLE_COLLECTIONS: readonly string[] = Object.keys(USER_DATA);
 export const NOT_PER_USER_COLLECTIONS: Readonly<Record<string, string>> = {
   costControls: 'One document of deployment-wide kill switches, limits and token rates.',
   systemEvents: 'Operational event log (30-day TTL); lines carry counts and source names, never user content. Operator actions also record the operator\'s user id in meta.by.',
+  adminAudit: 'Operator/admin action audit log (90-day TTL, #733); records which operator ran an admin action, never end-user content.',
   systemUptimeDays: 'Public uptime history for the whole deployment, not tied to any user.',
   web_provider_state: 'Which web-search services are resting and the credits used this month, for the whole deployment (45-day TTL on the counters); holds no user id.',
   priceRefreshCursor: 'The ticker the daily price refresh stopped at, one per deployment mode; holds no user id.',

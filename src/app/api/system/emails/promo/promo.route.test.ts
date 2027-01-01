@@ -8,6 +8,7 @@ vi.mock('@/lib/mailings/job', () => ({ sendMailing, MailingNotConfigured: class 
 vi.mock('@/lib/mailings/audienceQuery', () => ({ mailingAudience: async () => [] }));
 vi.mock('@/emails/emails', () => ({ buildPromoEmail: () => ({}) }));
 vi.mock('@/lib/system/eventLog', () => ({ logEvent }));
+vi.mock('@/lib/system/adminAudit', () => ({ recordAdminAction: async () => undefined }));
 
 const { POST } = await import('./route');
 
