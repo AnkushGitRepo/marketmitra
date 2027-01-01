@@ -3,6 +3,8 @@
 export interface ScreenConfig {
   /** Gate 1: average of the last `roceYears` derived ROCE values, in %. */
   minAvgRocePct: number;
+  /** Gate 1 (lenders): average of the last `roceYears` derived ROE values, in % (#931). */
+  minAvgLenderRoePct: number;
   roceYears: number;
   /** Gate 2: borrowings ÷ (equity capital + reserves). */
   maxDebtToEquity: number;
@@ -36,6 +38,7 @@ export interface ScreenConfig {
 
 export const DEFAULT_SCREEN_CONFIG: ScreenConfig = {
   minAvgRocePct: 15,
+  minAvgLenderRoePct: 10,
   roceYears: 5,
   maxDebtToEquity: 0.5,
   debtToEquityBySector: {},
