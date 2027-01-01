@@ -26,9 +26,13 @@ RETURN_PERIODS_MONTHS: dict[str, int] = {
 # consolidation (ETFs do both), which would otherwise read as a crash or a rally.
 UNIT_CHANGE_THRESHOLD = 0.40
 # A 3:2 split moves the NAV to two thirds (-33%), under the threshold, so it is recognised by its ratio instead. The
-# tolerance covers the market's own move on that day.
+# symmetric 2:3 consolidation moves it to 1.5x (+50%), also matched explicitly so both directions behave the same.
 SPLIT_RATIO_3_FOR_2 = 2 / 3
+SPLIT_RATIO_2_FOR_3 = 1.5
 SPLIT_RATIO_TOLERANCE = 0.03
+# A single-day feed glitch that jumps >20% and immediately reverses back within +-3% of the prior level.
+SPIKE_REVERSAL_THRESHOLD = 0.20
+SPIKE_REVERSAL_TOLERANCE = 0.03
 RISK_WINDOW_YEARS = 3
 MIN_RISK_POINTS = 200
 
@@ -46,22 +50,38 @@ def _is_unit_change(ratio: float) -> bool:
     return (
         abs(ratio - 1) > UNIT_CHANGE_THRESHOLD
         or abs(ratio / SPLIT_RATIO_3_FOR_2 - 1) <= SPLIT_RATIO_TOLERANCE
+        or abs(ratio / SPLIT_RATIO_2_FOR_3 - 1) <= SPLIT_RATIO_TOLERANCE
+    )
+
+
+def _is_compensating_pair(first: float, second: float) -> bool:
+    """Whether two consecutive daily moves jump sharply and immediately reverse each other."""
+    return (
+        abs(first - 1) > SPIKE_REVERSAL_THRESHOLD
+        and abs(second - 1) > SPIKE_REVERSAL_THRESHOLD
+        and abs(first * second - 1) <= SPIKE_REVERSAL_TOLERANCE
     )
 
 
 def adjust_for_unit_changes(series: Series) -> Series:
-    """Remove unit splits/consolidations: a single-day move beyond the threshold,
-    or one matching a 3:2 split, is treated as no return that day, and the series is rebuilt from the cleaned
-    daily returns, scaled to finish at the real last NAV. A series with no such
-    jump is returned unchanged."""
+    """Remove unit splits/consolidations and compensating single-day data spikes:
+    a single-day move beyond the threshold, a 3:2 / 2:3 ratio, or a jump-and-reversal
+    pair is treated as no return, and the series is rebuilt from the cleaned daily
+    returns, scaled to finish at the real last NAV. A series with no such jump is
+    returned unchanged."""
     if len(series) < 2:
         return series
     ratios = [b / a if a > 0 else 1.0 for (_, a), (_, b) in pairwise(series)]
-    if not any(_is_unit_change(r) for r in ratios):
+    skip = [_is_unit_change(r) for r in ratios]
+    for i in range(len(ratios) - 1):
+        if not skip[i] and not skip[i + 1] and _is_compensating_pair(ratios[i], ratios[i + 1]):
+            skip[i] = True
+            skip[i + 1] = True
+    if not any(skip):
         return series
     index = [1.0]
-    for r in ratios:
-        index.append(index[-1] * (1.0 if _is_unit_change(r) else r))
+    for r, is_skip in zip(ratios, skip, strict=True):
+        index.append(index[-1] * (1.0 if is_skip else r))
     scale = series[-1][1] / index[-1]
     return [(d, v * scale) for (d, _), v in zip(series, index, strict=True)]
 
