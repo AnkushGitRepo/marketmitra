@@ -128,6 +128,17 @@ describe.skipIf(!URI)('account lifecycle against a real MongoDB', () => {
     expect(signIns).toEqual(['user_a']);
     expect(await db.collection('holdings').countDocuments({ userId: 'user_a' })).toBe(0);
     expect(await db.collection('holdings').countDocuments({ userId: 'user_b' })).toBe(1);
+    // Hosted mode keeps a 1-hour forced tombstone after the first purge so a live Clerk session cannot recreate data.
+    expect(await m.store.mongoLifecycleStore.get('user_a')).toMatchObject({
+      userId: 'user_a',
+      status: 'pending_deletion',
+      forced: true,
+      requestedAt: now,
+      deleteAfter: new Date(now.getTime() + 60 * 60 * 1000),
+    });
+
+    now = new Date('2027-01-12T11:00:02Z'); // past the 1-hour tombstone
+    expect(await m.service.purgeDueAccounts(deps, 10)).toEqual({ due: 1, purged: 1, failed: 0 });
     expect(await m.store.mongoLifecycleStore.get('user_a')).toBeNull(); // the record goes last
   });
 
