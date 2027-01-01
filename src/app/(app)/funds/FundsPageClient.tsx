@@ -17,7 +17,7 @@ import {
 } from '@/lib/funds/draft';
 import { CLEARED_FILTERS, DEFAULT_SORT, effectiveFilters, isSearching } from '@/lib/funds/defaultView';
 import { activeLens, lensFilters, type Lens } from '@/lib/funds/lenses';
-import { buildFundsQuery, type FundFilters, type FundPlan, type FundSortKey } from '@/lib/funds/params';
+import { buildFundsQuery, parseFundParams, type FundFilters, type FundPlan, type FundSortKey } from '@/lib/funds/params';
 import type { FundFacets, FundPage } from '@/lib/funds/types';
 import styles from './page.module.css';
 
@@ -89,7 +89,7 @@ export function FundsPageClient({ initialPage, initialFilters, facets, coverage 
     setDraft(next);
   };
 
-  const load = useCallback(async (filters: FundFilters, nextPage: number, nextSize: number) => {
+  const load = useCallback(async (filters: FundFilters, nextPage: number, nextSize: number, pushHistory = true) => {
     const id = ++requestId.current;
     requested.current = { filters, page: nextPage, size: nextSize };
     setLoading(true);
@@ -115,8 +115,13 @@ export function FundsPageClient({ initialPage, initialFilters, facets, coverage 
       setApplied(filters);
       setPage(nextPage);
       setPageSize(nextSize);
-      // Keep the URL shareable and reload-safe without a server round trip.
-      window.history.replaceState(null, '', `${PAGE_PATH}?${query}`);
+      // Keep the URL shareable, reload-safe and undoable with the browser Back button (#691).
+      const url = query ? `${PAGE_PATH}?${query}` : PAGE_PATH;
+      if (pushHistory && `${window.location.pathname}${window.location.search}` !== url) {
+        window.history.pushState(null, '', url);
+      } else {
+        window.history.replaceState(null, '', url);
+      }
     } catch {
       if (id === requestId.current) {
         requested.current = lastGood.current;
@@ -126,6 +131,24 @@ export function FundsPageClient({ initialPage, initialFilters, facets, coverage 
       if (id === requestId.current) setLoading(false);
     }
   }, []);
+
+  // Re-run the screen from the URL when the user presses Back or Forward (#691).
+  useEffect(() => {
+    const onPopState = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const parsed = parseFundParams(new URLSearchParams(window.location.search));
+      if (!parsed.ok) return;
+      const nextSize = parsed.filters.limit ?? initialLimit;
+      const nextPage = Math.floor((parsed.filters.offset ?? 0) / nextSize);
+      const nextDraft = draftFromFilters(parsed.filters);
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
+      void load(parsed.filters, nextPage, nextSize, false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [initialLimit, load]);
 
   /**
    * Run the screen for "what was last asked, changed by `mutate`, plus whatever is typed in the panel".
