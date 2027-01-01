@@ -10,6 +10,7 @@ If you need to change a rule, change it in `AGENTS.md`.
 
 Reminders that matter most (full detail in `AGENTS.md`):
 
+- One PR per issue, which closes it. Work without asking for routine approvals (`AGENTS.md`, rule 0).
 - Create a GitHub issue first, then a branch `fix|feat|chore|docs/<issue#>-slug`, then a PR from the
   template with `Closes #N`; squash-merge when the required checks are green.
 - Never deploy to production, run production migrations, or handle secrets without the maintainer's go-ahead.

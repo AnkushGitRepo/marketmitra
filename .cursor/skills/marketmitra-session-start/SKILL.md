@@ -25,4 +25,5 @@ Summarize for the maintainer:
 3. The workflow for a **bug** and for a **feature** (issue, branch, PR, squash merge).
 4. What you will **never** do without explicit approval (deploy to production, production migrations, secrets).
 
-Do not change code until asked.
+If the maintainer asked you to continue or to work on something, go on to `marketmitra-work-an-issue` without waiting. If they only asked for
+state, do not change code.

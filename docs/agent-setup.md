@@ -21,7 +21,7 @@ that points there, plus its own folder of project skills. Contributors can use C
 
 ## Shared skills
 
-Seven skills, the same in all four folders (each tool reads only its own): five of ours (`marketmitra-session-start`, `marketmitra-new-issue`,
+Eight skills, the same in all four folders (each tool reads only its own): six of ours (`marketmitra-session-start`, `marketmitra-new-issue`, `marketmitra-work-an-issue`,
 `marketmitra-pr-checks`, `marketmitra-end-of-session`, `marketmitra-gotchas`) and two from Google's A2UI project (`a2ui`, `a2ui-migration`, installed with
 `npx skills add a2ui-project/a2ui`; `skills-lock.json` records the source and commit).
 

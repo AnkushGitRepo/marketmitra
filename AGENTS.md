@@ -40,6 +40,21 @@ open-source; maintainer: `AnkushGitRepo`.
 
 These rules were set by the maintainer. Follow them exactly.
 
+**0. Finish the issue; do not ask for routine approvals** ([0129](./docs/decisions/0129-one-pr-per-issue.md)). The maintainer's approval of this
+agreement covers the whole loop: issue, branch, commits, tests, review, pull request, squash merge once the required checks are green, closing,
+then the next issue. Do these without asking or waiting. Stop and ask only for:
+- a choice that is the maintainer's (product, cost, new account or service, production data, unclear scope on more than a small change);
+- a deploy, production migration, release, secret, or anything destructive or hard to undo (see Safety rules).
+
+A question about one part does not stop the rest: record it (label `needs-decision`, below) and carry on with everything it does not block.
+
+**One pull request per issue, and it closes the issue.** Put all of an issue's work on its one branch as several commits, then open one pull
+request with `Closes #N`. Never deliver slices as a series of `Part of #N` pull requests. For a large issue, do every item that needs no
+decision in that branch, move what is left (items awaiting a decision, or truly separate work) into a new follow-up issue that lists them, and
+close the original. Finish one issue before starting another. If a session ends early, push the branch and update the checkpoint; do not open a
+pull request for partial work. Only two cases differ: an unrelated fix that blocks yours gets its own issue and pull request, and a step only the
+maintainer can do (such as a production migration) leaves the issue open, said once in a comment.
+
 **1. Issue first.** When the maintainer reports a problem or asks for a feature, create a GitHub
 issue **before touching code**: `gh issue create` using the fields of `.github/ISSUE_TEMPLATE/`
 (bug_report / feature_request), labels (type `bug`/`enhancement`/`documentation` + an `area: …`
@@ -102,8 +117,8 @@ real): `Closes #N`, the same labels, milestone and assignee as the issue. Run th
 `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` (and the Python tests if
 `services/fundamentals-api` changed).
 
-**5. Merge** with **squash** once the required checks are green — the maintainer authorised merging
-for fixes to issues they report. Then update `main`, and delete the local branch. The remote
+**5. Merge** with **squash** once the required checks are green — the maintainer authorised this for
+every issue an agent works on (rule 0), without asking again. Then update `main`, and delete the local branch. The remote
 branch is deleted automatically by the repo setting; if stale branches remain, verify they are
 fully merged (compare their files with `origin/main` — squash merges make `git rev-list` counts
 misleading) and list them for the maintainer.
@@ -187,7 +202,7 @@ on that issue ([0124](./docs/decisions/0124-issue-checkpoints.md)); **never** cr
   make it pass. Use Playwright for end-to-end flows.
 - **No `console.log`** in committed code. No hardcoded secrets or magic values.
 - Docs move with code: update `docs/` (architecture, api-surface, data-sources, ADR) and add an
-  ADR (next number: 0129) for a real decision. ADRs are never pruned.
+  ADR (next number: 0130) for a real decision. ADRs are never pruned.
 
 ## Commands
 
