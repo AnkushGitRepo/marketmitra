@@ -98,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MCP `get_price_history` now caps returned rows at the 500 most recent trading days (with `total_count`, `truncated`, and a note), and Mitra's read-only platform API catalog now uses an explicit allow-list (excluding `/api/funds/export` and `/api/cost-controls/operator-ai`) so newly added GET routes are never exposed automatically. (#726)
 - Forced IPO brief regenerations now respect a 1-hour minimum cooldown before calling the model again, and closed IPO rows with no listing date are pruned after 90 days. (#698)
 - Pressing the browser Back button to return to `/funds` now restores the default filters (Direct plan, Sharpe sort, excluding sector/thematic funds) and keeps the URL clean instead of dropping defaults. (#1172)
 - Changing filters, sort, or page on `/funds` now pushes a browser history entry so the Back button undoes the last filter change. (#691)
