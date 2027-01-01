@@ -103,6 +103,7 @@ async def test_items_are_filtered_neutral_and_tagged_with_the_regulator(monkeypa
     item = items[0]
     assert item["source"] == "RBI press release"
     assert item["sentiment"] == "neutral" and item["sentiment_score"] == 0.0  # headline tone means nothing for a notice
+    assert item["sentiment_source"] == "none"
     assert item["summary"] == "Penalty of Rs 1 crore."
 
 
