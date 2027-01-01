@@ -3,7 +3,7 @@
 
 import { getEnrichedHoldings, type EnrichedHolding } from '@/lib/dashboard/enrichedHoldings';
 import { hashInput } from '@/lib/insights';
-import { getFundPeers } from './api';
+import { getFundPeers, getFundPeerStats } from './api';
 import { getFundOrUnavailable } from './readFund';
 import type { FundDetail } from './types';
 import { buildXray, type XrayFacts, type XrayItem } from './xray';
@@ -34,9 +34,14 @@ export type XrayLoad =
   | { readonly ok: false; readonly reason: 'not_found' | 'unavailable' };
 
 export async function loadXray(userId: string, schemeCode: number): Promise<XrayLoad> {
-  const [fund, peers, holdings] = await Promise.all([getFundOrUnavailable(schemeCode), getFundPeers(schemeCode), loadHoldings(userId)]);
+  const [fund, peers, peerStats, holdings] = await Promise.all([
+    getFundOrUnavailable(schemeCode),
+    getFundPeers(schemeCode),
+    getFundPeerStats(schemeCode),
+    loadHoldings(userId),
+  ]);
   if (fund === 'unavailable') return { ok: false, reason: 'unavailable' };
   if (!fund) return { ok: false, reason: 'not_found' };
   // A failed peers request only leaves the comparisons out; the fund itself decides whether there is anything to show.
-  return { ok: true, fund, facts: buildXray(fund, peers ?? [], holdings) };
+  return { ok: true, fund, facts: buildXray(fund, peers ?? [], holdings, peerStats) };
 }

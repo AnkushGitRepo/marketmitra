@@ -222,5 +222,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - Added `mf_query.get_peer_stats` and `GET /funds/{scheme_code}/peer-stats` returning medians over the full active peer group (no top-8 or 200-row truncation).
 - Added symmetric 2:3 reverse-split detection (`SPLIT_RATIO_2_FOR_3 = 1.5`) and compensating single-day spike smoothing in `mf_metrics.py`.
 - Simplified `_should_stamp_history` in `mf_ingest.py` (`SIM103`).
-**Verified:** `pytest -q tests/test_mf_metrics.py tests/test_mf_peer_stats_and_finalize.py tests/test_funds.py` (86/86) and `ruff check`.
+**Verified:** `pytest -q tests/test_mf_metrics.py tests/test_mf_peer_stats_and_finalize.py tests/test_funds.py` (86/86), `ruff check`, CI green on PR `#1154`.
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Complete #690 frontend: X-Ray medians, compare guards, freshness (#690)
+
+**What changed:** PR 2 of 2 to finish `#690`:
+- Added `FundPeerStats`, `fundPeerStats`, and `getFundPeerStats` in `src/lib/funds/`; wired `loadXray` and `buildXray` to use full-group peer medians when available (falling back to top-8 wording otherwise).
+- Added `hasMixedCategories` and `compareCaution` in `src/lib/funds/compare.ts`; suppressed row winners across mixed categories and excluded inactive schemes from winning rows; rendered caution note in `CompareTable.tsx`.
+- Added `metrics_as_of`, TER/factsheet as-of + source, stale-NAV (>10 days) banner, and Direct-Growth-only note for Regular/IDCW plans with no return history on `src/app/(app)/funds/[code]/page.tsx`.
+**Verified:** `vitest run src/lib/funds/ src/app/(app)/funds/` (417/417), `eslint`, `tsc --noEmit`.
+**Not verified:** not viewed in a browser; not deployed yet.

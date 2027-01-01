@@ -6,9 +6,9 @@
 import type { z } from 'zod';
 import { DataServiceUnavailableError } from '@/lib/dashboard/dataServiceError';
 import { getJsonOrThrow } from '@/lib/dashboard/fundamentalsApi';
-import { fundFacets, fundList, fundPage, fundRow, navSeries, uncountedFundPage } from './apiSchema';
+import { fundFacets, fundList, fundPage, fundPeerStats, fundRow, navSeries, uncountedFundPage } from './apiSchema';
 import { buildFundsQuery, type FundFilters } from './params';
-import type { FundDetail, FundFacets, FundPage, FundSummary, NavPoint, NavRange, UncountedFundPage } from './types';
+import type { FundDetail, FundFacets, FundPage, FundPeerStats, FundSummary, NavPoint, NavRange, UncountedFundPage } from './types';
 
 // The data changes once a day (after AMFI publishes), so a short cache keeps filters feeling live.
 const LIST_REVALIDATE_S = 300;
@@ -52,6 +52,11 @@ export function getFundNav(schemeCode: number, range: NavRange): Promise<NavPoin
 /** Peer funds; `[]` means none, `null` means the data service did not answer. */
 export function getFundPeers(schemeCode: number): Promise<FundSummary[] | null> {
   return read<FundSummary[]>(`/funds/${schemeCode}/peers`, DETAIL_REVALIDATE_S, fundList);
+}
+
+/** Median metrics across the full active peer group (#690), or `null` when unavailable. */
+export function getFundPeerStats(schemeCode: number): Promise<FundPeerStats | null> {
+  return read<FundPeerStats>(`/funds/${schemeCode}/peer-stats`, DETAIL_REVALIDATE_S, fundPeerStats);
 }
 
 export async function getFundFacets(): Promise<FundFacets> {

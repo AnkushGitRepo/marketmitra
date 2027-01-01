@@ -204,4 +204,27 @@ describe('what the comparison figure is called', () => {
     expect(texts).toMatch(/best-performing peers' median/);
     expect(texts).not.toMatch(/a peer median/);
   });
+
+  it('uses full-group peerStats medians when available instead of top-8 wording (#690)', () => {
+    const stats = {
+      peer_group: 'Flexi Cap Fund',
+      sub_category: 'Flexi Cap Fund',
+      count: 40,
+      ret_1y: 12,
+      ret_3y: 14,
+      ret_5y: 13,
+      std_dev_3y: 11,
+      sharpe_3y: 0.8,
+      sortino_3y: 1.1,
+      max_drawdown_3y: -18,
+      expense_ratio: 0.85,
+      aum_cr: 5000,
+    };
+    const result = buildXray(fund({ peer_group: 'Flexi Cap Fund', std_dev_3y: 14, expense_ratio: 1.2, max_drawdown_3y: -22 }), [], bankBook, stats);
+    const texts = result.items.map((i) => i.text).join(' ');
+    expect(result.peerCount).toBe(40);
+    expect(texts).toMatch(/peers' median of 11.0%/);
+    expect(texts).toMatch(/peers' median of 0.85%/);
+    expect(texts).not.toMatch(/best-performing/);
+  });
 });

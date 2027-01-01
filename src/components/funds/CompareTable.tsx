@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { bestByRow, compareHref, COMPARE_GROUPS, COMPARE_ROWS } from '@/lib/funds/compare';
+import { bestByRow, compareCaution, compareHref, COMPARE_GROUPS, COMPARE_ROWS } from '@/lib/funds/compare';
 import { fitCell, type FundFit } from '@/lib/funds/compareFit';
 import { formatDate, formatNav } from '@/lib/funds/format';
 import type { FundDetail } from '@/lib/funds/types';
@@ -20,12 +20,14 @@ interface CompareTableProps {
  */
 export function CompareTable({ funds, fits, addSlot }: CompareTableProps) {
   const best = bestByRow(funds);
+  const caution = compareCaution(funds);
   const codes = funds.map((f) => f.scheme_code);
   const fitByCode = new Map((fits ?? []).map((fit) => [fit.code, fit]));
   const columns = funds.length + 1 + (addSlot ? 1 : 0);
 
   return (
     <div className={styles.scroll} role="region" aria-label="Mutual fund comparison table" tabIndex={0}>
+      {caution && <p className={styles.fitDetail} role="note">{caution}</p>}
       <table className={styles.table}>
         <thead>
           <tr>

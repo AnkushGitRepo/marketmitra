@@ -120,9 +120,34 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
   },
 ];
 
-/** The scheme code that wins `row`, or null when fewer than two funds have a figure or the best is tied. */
-export function bestFor(row: CompareRow, funds: readonly FundSummary[]): number | null {
-  const known = funds.flatMap((f) => {
+type ComparableFund = FundSummary & { readonly is_active?: boolean };
+
+/** True when all funds share the same category (comparing Equity vs Debt winners is misleading, #690). */
+export function hasMixedCategories(funds: readonly FundSummary[]): boolean {
+  const categories = new Set(funds.map((f) => f.category));
+  return categories.size > 1;
+}
+
+/** Plain caution message when comparing mixed categories or dormant funds, or null when clean (#690). */
+export function compareCaution(funds: readonly ComparableFund[]): string | null {
+  const mixed = hasMixedCategories(funds);
+  const dormant = funds.some((f) => f.is_active === false);
+  if (mixed && dormant) {
+    return 'These funds span different categories and include an inactive scheme, so row winners are not marked.';
+  }
+  if (mixed) {
+    return 'These funds span different categories, so row winners are not marked.';
+  }
+  if (dormant) {
+    return 'Includes an inactive scheme whose last NAV is frozen; inactive schemes are excluded from row winners.';
+  }
+  return null;
+}
+
+/** The scheme code that wins `row`, or null when fewer than two active funds have a figure or the best is tied. */
+export function bestFor(row: CompareRow, funds: readonly ComparableFund[]): number | null {
+  const eligible = funds.filter((f) => f.is_active !== false);
+  const known = eligible.flatMap((f) => {
     const value = row.read(f);
     return value !== null && Number.isFinite(value) ? [{ code: f.scheme_code, value }] : [];
   });
@@ -133,6 +158,9 @@ export function bestFor(row: CompareRow, funds: readonly FundSummary[]): number 
 }
 
 /** The winner of every row, keyed by row key: the shape the compare endpoint returns. */
-export function bestByRow(funds: readonly FundSummary[]): Record<string, number | null> {
+export function bestByRow(funds: readonly ComparableFund[]): Record<string, number | null> {
+  if (hasMixedCategories(funds)) {
+    return Object.fromEntries(COMPARE_ROWS.map((row) => [row.key, null]));
+  }
   return Object.fromEntries(COMPARE_ROWS.map((row) => [row.key, bestFor(row, funds)]));
 }
