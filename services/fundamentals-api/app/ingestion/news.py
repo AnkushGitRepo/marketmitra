@@ -12,6 +12,7 @@ a VADER *headline-tone* label — no article bodies are fetched or scraped.
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import re
 import time
@@ -122,6 +123,7 @@ def _clean_summary(raw: str | None) -> str | None:
     if not raw:
         return None
     text = re.sub(r"<[^>]+>", "", raw)
+    text = html.unescape(text)
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return None
@@ -131,12 +133,12 @@ def _clean_summary(raw: str | None) -> str | None:
 def _google_source(entry: feedparser.FeedParserDict) -> str:
     src = entry.get("source")
     if isinstance(src, dict):
-        return (src.get("title") or "Google News").strip()[:128]
+        return html.unescape(src.get("title") or "Google News").strip()[:128]
     return "Google News"
 
 
 def entry_to_item(entry: feedparser.FeedParserDict, source: str) -> dict | None:
-    title = (entry.get("title") or "").strip()
+    title = html.unescape(entry.get("title") or "").strip()
     link = (entry.get("link") or "").strip()
     if not title or not link:
         return None

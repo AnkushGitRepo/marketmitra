@@ -130,6 +130,22 @@ async def test_fetch_broad_items_skips_a_failing_feed(monkeypatch):
 
 # --- service pure helpers ------------------------------------------------
 
+class TestHtmlUnescape:
+    def test_entry_to_item_unescapes_title_and_summary(self):
+        entry = {
+            "title": "M&amp;M profit rises &#39;sharply&#39; &quot;YoY&quot;",
+            "link": "https://example.com/mm-q2",
+            "summary": "<p>R&amp;D spend &amp; margin &mdash; up 2%.</p>",
+        }
+        item = news.entry_to_item(entry, "Economic Times Markets")
+        assert item is not None
+        assert item["title"] == "M&M profit rises 'sharply' \"YoY\""
+        assert item["summary"] == "R&D spend & margin — up 2%."
+
+    def test_google_source_unescapes_publisher(self):
+        assert news._google_source({"source": {"title": "Moneycontrol &amp; Co"}}) == "Moneycontrol & Co"
+
+
 class TestCursor:
     def test_roundtrip(self):
         from datetime import UTC, datetime
