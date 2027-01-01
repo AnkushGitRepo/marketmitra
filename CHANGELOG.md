@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Uploaded PDF and DOCX files are now read in a separate process with a 10-second time limit and memory cap, matching XLSX imports, so a crafted or overly complex document cannot stall or crash the server. (#1099)
 - Phone and desktop users can now import holdings from a file directly on the Portfolio page (empty or populated), instead of only during onboarding or through the desktop-only Mitra widget. (#1117)
 - The IPO list refresh no longer fails when its source page is slow to load once.
 - The documented way to run database migrations on the data service no longer lets a local env file or shell variable choose the database, and asks you to confirm the database host before changing it. (#1095)
