@@ -387,6 +387,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Research reports (`report`, `compare-report`, `portfolio-report`, `sector-report`) now enforce one in-flight report per user on an instance and use a dedicated `report` rate-limit tier (3 per 10 minutes signed in, 1 anonymous) instead of sharing the general `ai` tier. (#744)
 - The IPO calendar and GMP scrapers now stream downloads through `get_capped` with redirects disabled and a 5 MiB size limit, matching the mutual-fund scrapers. (#697)
 - Spreadsheet import now limits the time and memory one workbook can take, and says so when a file is too complex to read. (#1096)
 - Portfolio import now checks what an uploaded file really contains and how large it is once unpacked, treats a document's text as data rather than instructions to the AI, and says when a long document was not read to the end. (#678)
