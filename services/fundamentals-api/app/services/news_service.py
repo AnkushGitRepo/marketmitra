@@ -50,14 +50,22 @@ def _encode_cursor(published_at: datetime, item_id: int) -> str:
     return base64.urlsafe_b64encode(raw).decode()
 
 
-def _decode_cursor(cursor: str | None) -> tuple[datetime, int] | None:
+def parse_cursor(cursor: str | None) -> tuple[datetime, int] | None:
+    """Decode a pagination cursor, raising ValueError if a non-empty cursor is malformed (#702)."""
     if not cursor:
         return None
     try:
-        iso, item_id = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+        decoded = json.loads(base64.urlsafe_b64decode(cursor.encode()))
+        if not isinstance(decoded, list) or len(decoded) != 2:
+            raise ValueError("Invalid cursor")
+        iso, item_id = decoded
         return datetime.fromisoformat(iso), int(item_id)
-    except Exception:  # noqa: BLE001
-        return None
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError("Invalid cursor") from exc
+
+
+def _decode_cursor(cursor: str | None) -> tuple[datetime, int] | None:
+    return parse_cursor(cursor)
 
 
 # --- staleness -------------------------------------------------------------

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,11 +48,14 @@ async def get_news(
     session: AsyncSession = Depends(get_db),
 ) -> NewsPageOut:
     symbol_list = [s for s in (symbols or "").split(",") if s.strip()] or None
-    page = await svc.get_news(
-        session, symbols=symbol_list, limit=limit, cursor=cursor,
-        include_regulatory=include_regulatory,
-        defer_refresh=defer_refresh,
-    )
+    try:
+        page = await svc.get_news(
+            session, symbols=symbol_list, limit=limit, cursor=cursor,
+            include_regulatory=include_regulatory,
+            defer_refresh=defer_refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return NewsPageOut(
         items=[NewsItemOut(**item) for item in page["items"]],
         next_cursor=page["next_cursor"],
