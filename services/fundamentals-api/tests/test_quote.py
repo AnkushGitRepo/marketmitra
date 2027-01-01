@@ -159,13 +159,5 @@ def test_quote_without_a_source_time_keeps_the_price_and_says_no_time(client, mo
     assert body[0]["as_of"] is None
 
 
-@pytest.mark.parametrize(
-    ("stamp", "expected"),
-    [("07 Sep 26 | 03:30 PM", "2026-09-07T10:00:00+00:00"), ("soon", None), (None, None)],
-)
-def test_bse_quote_reads_the_exchange_timestamp_as_ist(monkeypatch, stamp, expected):
-    client_stub = SimpleNamespace(getQuote=lambda _: {"currentValue": "999", "updatedOn": stamp})
-    monkeypatch.setattr(tier1_nse_bse, "_get_bse_client", lambda: client_stub)
-
-    got = asyncio.run(tier1_nse_bse.get_bse_quote("500325"))["traded_at"]
-    assert (got.astimezone(UTC).isoformat() if got else None) == expected
+def test_bse_quote_returns_empty_after_bsedata_removal():
+    assert asyncio.run(tier1_nse_bse.get_bse_quote("500325")) == {}
