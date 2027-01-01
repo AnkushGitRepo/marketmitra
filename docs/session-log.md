@@ -160,3 +160,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** part of `#697`: replaced `rows: list[dict]` on `POST /ipos/ingest` with `IpoIngestRow` (`slug`/`name` bounds, `Literal` `category`/`status`, `http(s)://` `source_url`, non-negative price/size/lot/sub multiples, rating `0..5`) and capped batches at `MAX_INGEST_ROWS = 200`. Also updated `docs/HANDOFF.md` with Cloud Run revision `00034-hzs` (rollback `00033-hnv`).
 **Verified:** `pytest -q tests/test_ipos_ingest.py` (3/3).
 **Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Avoid stamping empty mfapi replies for older funds (#690)
+
+**What changed:** part of `#690`: added `_should_stamp_history` in `services/fundamentals-api/app/services/mf_ingest.py` so `ingest_nav` does not stamp `history_checked_at` on an empty reply when the fund's stored `launch_date` is older than 365 days.
+**Verified:** `pytest -q tests/test_mf_backfill_stamp.py` (3/3).
+**Not verified:** data service not redeployed yet.
