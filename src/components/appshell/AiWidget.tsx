@@ -12,13 +12,11 @@ import { isCardToolPart } from '@/lib/ai/a2uiToolTypes';
 import { stageOf } from '@/lib/mitra-chat/toolActivity';
 import { MarkdownLite } from '@/components/MarkdownLite';
 import { ImportPreviewCard } from './ImportPreviewCard';
+import { ACCEPTED_IMPORT_TYPES, uploadPortfolioImport } from '@/lib/portfolio-import/client';
 import type { SkippedRow } from '@/lib/portfolio-import/extractStructured';
 import type { ProposedChange } from '@/lib/portfolio-import/types';
 import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './AiWidget.module.css';
-
-const ACCEPTED_IMPORT_TYPES =
-  '.csv,.xlsx,.docx,.pdf,image/*,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 // Starter prompts per section. These are questions, not claims — Mitra
 // answers them from the real server-built context (portfolio + news), so
@@ -225,18 +223,16 @@ function AiPanelBody({ section, onClose }: { section: Section; onClose: () => vo
     setImportError(null);
     setImportReading(true);
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch('/api/portfolio-import/extract', { method: 'POST', body: form });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        if (body?.error === 'no_ai_key') setKeyState('absent');
-        setImportError(body?.message ?? body?.hint ?? "Couldn't read that file. Try again.");
+      const result = await uploadPortfolioImport(file);
+      if (!result.ok) {
+        if (result.errorCode === 'no_ai_key') setKeyState('absent');
+        setImportError(result.message);
         return;
       }
-      setImportPreviews((prev) => [...prev, { id: crypto.randomUUID(), changes: body.data, warnings: body.warnings ?? [], skippedRows: body.skippedRows ?? [] }]);
-    } catch {
-      setImportError("Couldn't read that file. Try again.");
+      setImportPreviews((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), changes: result.changes, warnings: result.warnings, skippedRows: result.skippedRows },
+      ]);
     } finally {
       setImportReading(false);
     }
