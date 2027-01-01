@@ -29,6 +29,14 @@ export async function generateMetadata({ params }: FundPageProps): Promise<Metad
   return { title: fund ? `${fund.base_name} · Funds` : 'Fund' };
 }
 
+const STALE_NAV_DAYS = 10;
+
+function isNavStale(navDate: string | null): boolean {
+  if (!navDate) return false;
+  const parsed = Date.parse(navDate);
+  return !Number.isNaN(parsed) && Date.now() - parsed > STALE_NAV_DAYS * 86_400_000;
+}
+
 export default async function FundPage({ params }: FundPageProps) {
   const code = parseSchemeCode((await params).code);
   if (code === null) notFound();
@@ -84,6 +92,18 @@ export default async function FundPage({ params }: FundPageProps) {
         </p>
       )}
 
+      {fund.is_active && isNavStale(fund.nav_date) && (
+        <p className={styles.dormant} role="status">
+          NAV data is more than {STALE_NAV_DAYS} days old (last updated {formatDate(fund.nav_date)}). Returns and ratios may be out of date.
+        </p>
+      )}
+
+      {(fund.plan !== 'direct' || fund.option !== 'growth') && fund.ret_1y === null && (
+        <p className={styles.ids} role="note">
+          Historical return and risk metrics are currently calculated for Direct-Growth plans only.
+        </p>
+      )}
+
       <div className={userId ? styles.top : undefined}>
         <FundChartPanel schemeCode={fund.scheme_code} initialSeries={nav} />
         {userId && (
@@ -99,6 +119,8 @@ export default async function FundPage({ params }: FundPageProps) {
         AMFI scheme code {fund.scheme_code}
         {fund.isin_growth ? ` · ISIN ${fund.isin_growth}` : ''}
         {fund.isin_reinvest ? ` · ${fund.isin_reinvest} (reinvestment)` : ''}
+        {fund.metrics_as_of ? ` · Metrics as of ${formatDate(fund.metrics_as_of)}` : ''}
+        {fund.factsheet?.as_of ? ` · TER/factsheet as of ${formatDate(fund.factsheet.as_of)} (${fund.factsheet.source})` : ''}
       </p>
       <p className={styles.notice}>
         Past performance does not indicate future returns. This is reference data, not investment advice. NAVs come from AMFI; returns

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bestByRow,
   bestFor,
+  compareCaution,
   COMPARE_GROUPS,
   RISK_COST_KEYS,
   compareHref,
@@ -141,5 +143,24 @@ describe('row groups', () => {
 
   it('names the risk and cost measures that decide the trade-off, apart from raw returns', () => {
     expect([...RISK_COST_KEYS]).toEqual(['sharpe_3y', 'sortino_3y', 'std_dev_3y', 'max_drawdown_3y', 'expense_ratio']);
+  });
+});
+
+describe('mixed categories and inactive funds (#690)', () => {
+  it('marks no row winners when comparing different categories', () => {
+    const eq = fund(1, { category: 'Equity', ret_3y: 18 });
+    const debt = fund(2, { category: 'Debt', ret_3y: 7 });
+    expect(compareCaution([eq, debt])).toMatch(/different categories/i);
+    const winners = bestByRow([eq, debt]);
+    expect(Object.values(winners).every((v) => v === null)).toBe(true);
+  });
+
+  it('excludes inactive schemes from winning rows and reports a caution note', () => {
+    const dead = { ...fund(1, { ret_3y: 30 }), is_active: false };
+    const a = { ...fund(2, { ret_3y: 15 }), is_active: true };
+    const b = { ...fund(3, { ret_3y: 12 }), is_active: true };
+    expect(compareCaution([dead, a, b])).toMatch(/inactive scheme/i);
+    expect(bestByRow([dead, a, b]).ret_3y).toBe(2);
+    expect(bestByRow([dead, a]).ret_3y).toBeNull();
   });
 });
