@@ -142,3 +142,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1008` (maintainer decision: keep annual reports as links only for now, no text extraction): `cron:index-corpus` now passes `maxFilings: 0` to `indexCorpus` unless `ENABLE_FILING_TEXT_EXTRACTION=1`, stopping repeated BSE 403/422 download attempts while leaving all annual report links and existing `indexFilings` code/tests intact.
 **Verified:** `route.test.ts` (`cron/index-corpus`), `indexer.test.ts`, `eslint`, `tsc --noEmit`.
 **Not verified:** not deployed yet (production runs `9e78343`).
+
+## 2027-01-01 — Status page note for Dec 9–26 probe timeouts (#884) and close #945
+
+**What changed:** closed `#945` as intended (60-minute backoff after Google News 429). For `#884`, `checkFundamentalsApi` in `src/lib/system/health.ts` already retries once after a timeout and reports `degraded`; added a self-expiring note under the 30-day component history on `/status` explaining the 9–26 Dec 2026 false outages until they age out (`endDate <= '2027-01-26'`).
+**Verified:** `eslint`, `tsc --noEmit`.
+**Not verified:** not viewed in a browser; not deployed yet.
