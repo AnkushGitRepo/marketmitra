@@ -6,6 +6,7 @@ import { answerOutages } from '@/lib/research/outage';
 import { gatherPortfolioInputs } from '@/lib/research/portfolio/gather';
 import { livePortfolioDeps, livePortfolioGetters } from '@/lib/research/portfolio/liveDeps';
 import { runPortfolioReport } from '@/lib/research/portfolio/run';
+import { reportBusyResponse, tryAcquireReportSlot, withReportRelease } from '@/lib/research/reportLock';
 import { ndjsonResponse } from '@/lib/research/report/ndjsonResponse';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,13 @@ async function handlePOST(request: Request): Promise<Response> {
   const inputs = await gatherPortfolioInputs(livePortfolioGetters(userId));
   if (!inputs) return fail('Your portfolio has no holdings yet. Add some on the Portfolio page first.', 404);
 
+  const release = tryAcquireReportSlot(userId);
+  if (!release) return reportBusyResponse();
   const abort = new AbortController();
-  return ndjsonResponse(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), abort);
+  return ndjsonResponse(
+    withReportRelease(runPortfolioReport(inputs, livePortfolioDeps(aiConfig, userId, AbortSignal.any([request.signal, abort.signal]))), release),
+    abort
+  );
 }
 
-export const POST = withRateLimit(answerOutages(handlePOST), 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'report');

@@ -5,6 +5,7 @@ import { getCurrentUserId } from '@/lib/currentUserId';
 import { getAnnouncements, getCompany, getFinancials, getInsights, getPeers, getPrices, getRatios, getShareholding } from '@/lib/dashboard/fundamentalsApi';
 import { withRateLimit } from '@/lib/rateLimit';
 import { answerOutages, strictLookups } from '@/lib/research/outage';
+import { reportBusyResponse, tryAcquireReportSlot, withReportRelease } from '@/lib/research/reportLock';
 import { ndjsonResponse } from '@/lib/research/report/ndjsonResponse';
 import { gatherReportInputs } from '@/lib/research/report/gather';
 import { liveRunDeps } from '@/lib/research/report/liveDeps';
@@ -37,8 +38,13 @@ async function handlePOST(request: Request): Promise<Response> {
   const inputs = await gatherReportInputs(resolved.symbol, GETTERS);
   if (!inputs) return fail('Could not load data for that company.', 502);
 
+  const release = tryAcquireReportSlot(userId);
+  if (!release) return reportBusyResponse();
   const abort = new AbortController();
-  return ndjsonResponse(runReport(inputs, liveRunDeps(aiConfig, userId, resolved.symbol, AbortSignal.any([request.signal, abort.signal]))), abort);
+  return ndjsonResponse(
+    withReportRelease(runReport(inputs, liveRunDeps(aiConfig, userId, resolved.symbol, AbortSignal.any([request.signal, abort.signal]))), release),
+    abort
+  );
 }
 
-export const POST = withRateLimit(answerOutages(handlePOST), 'ai');
+export const POST = withRateLimit(answerOutages(handlePOST), 'report');

@@ -248,5 +248,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** PR 2 of 2 to finish `#697`:
 - Switched `POST /api/cron/ipo-briefs` to `getIposOrNull()` and return HTTP `503` (with a `warn` log) when the IPO data service is unavailable.
 - Switched `cron/send-digest` to `getIposOrNull('open')` and widened `DigestSource.ipos` to `readonly Ipo[] | null`, adding `"Open IPOs could not be checked right now."` to `mitraSummary` on outage.
-**Verified:** `vitest run src/app/api/cron/ipo-briefs/route.test.ts src/lib/mailings/` (58/58), `eslint`, `tsc --noEmit`.
+**Verified:** `vitest run src/app/api/cron/ipo-briefs/route.test.ts src/lib/mailings/` (58/58), `eslint`, `tsc --noEmit`, CI green on PR `#1158`.
+**Not verified:** not deployed yet.
+
+## 2027-01-01 — Add per-user report lock and dedicated rate-limit tier (#744)
+
+**What changed:** part of `#744` (verified `liveWebDeps(userId)`, `abortSignal`, and `guardFetch` were already wired in all four `liveDeps.ts` and `generateWithSearch.ts`):
+- Added `tryAcquireReportSlot`, `reportBusyResponse`, and `withReportRelease` in `src/lib/research/reportLock.ts` (one in-flight report per user per instance, returning HTTP `429` when busy, released in `finally`).
+- Added the `report` rate-limit tier (`3 / 10 m` authed, `1 / 10 m` anon) in `src/lib/rateLimit.ts`.
+- Wired both into `/api/research/report`, `compare-report`, `portfolio-report`, and `sector-report`.
+**Verified:** `vitest run src/lib/research/reportLock.test.ts src/app/api/research/ src/lib/rateLimit.test.ts` (75/75), `eslint`, `tsc --noEmit`.
 **Not verified:** not deployed yet.
