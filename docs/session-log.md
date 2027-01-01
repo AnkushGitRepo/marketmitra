@@ -257,5 +257,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - Added `tryAcquireReportSlot`, `reportBusyResponse`, and `withReportRelease` in `src/lib/research/reportLock.ts` (one in-flight report per user per instance, returning HTTP `429` when busy, released in `finally`).
 - Added the `report` rate-limit tier (`3 / 10 m` authed, `1 / 10 m` anon) in `src/lib/rateLimit.ts`.
 - Wired both into `/api/research/report`, `compare-report`, `portfolio-report`, and `sector-report`.
-**Verified:** `vitest run src/lib/research/reportLock.test.ts src/app/api/research/ src/lib/rateLimit.test.ts` (75/75), `eslint`, `tsc --noEmit`.
+**Verified:** `vitest run src/lib/research/reportLock.test.ts src/app/api/research/ src/lib/rateLimit.test.ts` (75/75), `eslint`, `tsc --noEmit`, CI green on PR `#1159`. Deployed Cloud Run `00037-bfj` and web `8d42969` with smoke checks green.
+
+## 2027-01-01 — Rate-limit note writes and update HANDOFF (#744)
+
+**What changed:** wrapped `POST /api/notes` and `PATCH`/`DELETE /api/notes/[id]` in `withRateLimit(..., 'ai')` so note mutations cannot spam corpus re-embedding (`syncUserNote`). Updated `docs/HANDOFF.md` to Cloud Run revision `00037-bfj` (rollback `00036-mgz`).
+**Verified:** `vitest run src/app/api/notes/ src/lib/notes/` (51/51), `eslint`, `tsc --noEmit`.
 **Not verified:** not deployed yet.

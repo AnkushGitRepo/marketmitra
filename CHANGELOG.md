@@ -387,6 +387,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Note creation, editing and deletion (`POST /api/notes`, `PATCH`/`DELETE /api/notes/[id]`) are now rate-limited on the `ai` tier (15 per minute signed in, 6 anonymous) because each write schedules corpus re-embedding. (#744)
 - Research reports (`report`, `compare-report`, `portfolio-report`, `sector-report`) now enforce one in-flight report per user on an instance and use a dedicated `report` rate-limit tier (3 per 10 minutes signed in, 1 anonymous) instead of sharing the general `ai` tier. (#744)
 - The IPO calendar and GMP scrapers now stream downloads through `get_capped` with redirects disabled and a 5 MiB size limit, matching the mutual-fund scrapers. (#697)
 - Spreadsheet import now limits the time and memory one workbook can take, and says so when a file is too complex to read. (#1096)
