@@ -47,10 +47,13 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install deps
-        run: |
-          pip install --quiet --require-hashes -r requirements-ipos.txt
-          python -m playwright install --with-deps chromium
+      - name: Install Python packages
+        timeout-minutes: 3
+        run: pip install --quiet --require-hashes -r requirements-ipos.txt
+
+      - name: Install Playwright browser
+        timeout-minutes: 4
+        run: python -m playwright install --with-deps chromium
 
       - name: Render, parse, ingest
         env:
