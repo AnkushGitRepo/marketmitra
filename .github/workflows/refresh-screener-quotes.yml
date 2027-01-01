@@ -34,13 +34,12 @@ jobs:
       - name: Trigger quote refresh
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          TARGET_URL: ${{ vars.REFRESH_SCREENER_QUOTES_URL || 'https://marketmitra-v2.vercel.app/api/cron/refresh-screener-quotes' }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
             echo "::error::CRON_SECRET repo secret is not set — see this workflow's ACTIVATION notes."
             exit 1
           fi
-          curl --fail-with-body --silent --show-error --max-time 290 \
+          curl --proto '=https' --fail-with-body --silent --show-error --max-time 290 \
             -X POST \
             -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${TARGET_URL}"
+            "https://marketmitra-v2.vercel.app/api/cron/refresh-screener-quotes"
