@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Regulator notices (RBI, TRAI, SEBI) are now stored with `sentiment_source: "none"` instead of defaulting to `"vader"`, since they are always forced to neutral without tone scoring. (#702)
 - The legacy `POST /api/settings/ai/test` endpoint now updates the tested vault key's health status (healthy on success, invalid when the provider rejects the key), matching `POST /api/settings/ai/keys/[id]/test`. (#721)
 - News and regulator headlines, summaries and publisher names now decode HTML entities (such as `&amp;` and `&#39;`) during ingestion before storage and tone scoring. (#702)
 - `GET /news` now returns `400 Invalid cursor` for a malformed pagination cursor instead of silently returning page 1. (#702)
