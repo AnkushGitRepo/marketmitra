@@ -138,9 +138,10 @@ class TestCursor:
         cur = news_service._encode_cursor(pub, 42)
         assert news_service._decode_cursor(cur) == (pub, 42)
 
-    def test_bad_cursor_is_none(self):
+    def test_empty_cursor_is_none_and_bad_cursor_raises(self):
         assert news_service._decode_cursor(None) is None
-        assert news_service._decode_cursor("not-base64!!") is None
+        with pytest.raises(ValueError, match="Invalid cursor"):
+            news_service._decode_cursor("not-base64!!")
 
 
 class TestStaleness:
