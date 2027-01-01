@@ -112,3 +112,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** part of `#715`: `buildAlertPayload` now records `meta.direction` on `price_threshold`, `percent_move` and `week52_breach` notifications, and `alertSeverity` checks `meta.direction`, negative `meta.observedValue` (for `BIG MOVE`), and `-X%` titles before falling back to title words. Previously `"TCS moved -8.50% today"` was classified as `warning` instead of `critical`.
 **Verified:** tests first (`criticalAlerts.test.ts`), lint, typecheck.
 **Not verified:** not viewed in a browser; not deployed.
+
+## 2027-01-01 — Add as_of date to /indices (#715)
+
+**What changed:** part of `#715`: `get_index_quote` in `services/fundamentals-api/app/ingestion/indices.py` now extracts the ISO date (`YYYY-MM-DD`) of the latest non-NaN close as `as_of`, exposed as an optional field on `IndexQuoteOut` in both the Python route and `src/lib/dashboard/fundamentalsApi.ts`.
+**Verified:** `pytest tests/test_indices.py` (3/3), `tsc --noEmit`, `eslint`.
+**Not verified:** data service not redeployed to Cloud Run.
