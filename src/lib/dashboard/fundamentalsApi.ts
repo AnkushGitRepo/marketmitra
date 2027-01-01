@@ -122,6 +122,7 @@ export interface IndexQuoteOut {
   change: string;
   change_pct: string;
   spark: number[];
+  as_of?: string | null;
 }
 
 /** `ratios` is Screener's Ratios section: debtor, inventory and payable days, cash conversion cycle, working-capital days, ROCE history. */
