@@ -231,5 +231,14 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - Added `FundPeerStats`, `fundPeerStats`, and `getFundPeerStats` in `src/lib/funds/`; wired `loadXray` and `buildXray` to use full-group peer medians when available (falling back to top-8 wording otherwise).
 - Added `hasMixedCategories` and `compareCaution` in `src/lib/funds/compare.ts`; suppressed row winners across mixed categories and excluded inactive schemes from winning rows; rendered caution note in `CompareTable.tsx`.
 - Added `metrics_as_of`, TER/factsheet as-of + source, stale-NAV (>10 days) banner, and Direct-Growth-only note for Regular/IDCW plans with no return history on `src/app/(app)/funds/[code]/page.tsx`.
-**Verified:** `vitest run src/lib/funds/ src/app/(app)/funds/` (417/417), `eslint`, `tsc --noEmit`.
-**Not verified:** not viewed in a browser; not deployed yet.
+- Follow-up PR `#1156` wired `getFundPeerStats` into `FundXRaySection.tsx` and checked `sub_category` in `hasMixedCategories` after live Chrome verification caught both gaps.
+**Verified:** live Chrome verification on `231321d` (with Cloud Run `00036-mgz`): `/funds/120503` shows `"peers' median"`, `/funds/compare?codes=120503,118989` shows the mixed-category caution note with no `"Best"` badges, mobile `/markets` has zero horizontal overflow, `/status` shows 5/5 operational and Dec 9–26 note.
+
+## 2027-01-01 — Complete #697 backend: per-row savepoints and parse-health guard (#697)
+
+**What changed:** PR 1 of 2 to finish `#697`:
+- Updated `POST /ipos/ingest` (`app/api/routes/ipos.py`) to validate each row via `IpoIngestRow.model_validate` so valid rows ingest while bad rows return in `rejected` (still returns `422` when every row is invalid).
+- Wrapped each row upsert in `ipo_service._upsert` inside `async with session.begin_nested():` (savepoint per row) and returned `{"ingested", "rejected", "total"}`.
+- Added `parse_health_failures` / `_fetch_existing_ipos` in `scripts/refresh_ipos.py` aborting if `price`, `open_date`, or `close_date` is populated in ≥50% of stored rows (≥5 rows) but null in all new rows.
+**Verified:** `pytest -q tests/test_ipos_ingest.py tests/test_ipos.py tests/test_refresh_ipos_script.py` (54/54) and `ruff check`.
+**Not verified:** data service not redeployed yet.
