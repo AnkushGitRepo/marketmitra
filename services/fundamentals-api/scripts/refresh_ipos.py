@@ -23,6 +23,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 
 import httpx
 
@@ -39,6 +40,10 @@ _SUBSCRIPTION_STATUSES = frozenset({"open", "closed"})
 _MAX_SUBSCRIPTION_PAGES = 15
 _PAGE_PAUSE_SECONDS = 2.0
 
+# The report page sometimes takes over a minute to settle (#1112). Three tries add at most about five minutes to a run.
+RENDER_ATTEMPTS = 3
+RENDER_RETRY_PAUSE_SECONDS = 20.0
+
 
 def render_html(url: str) -> str:
     from playwright.sync_api import sync_playwright
@@ -46,11 +51,22 @@ def render_html(url: str) -> str:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page(user_agent=USER_AGENT)
-        page.goto(url, wait_until="networkidle", timeout=60_000)
+        page.goto(url, wait_until="domcontentloaded", timeout=60_000)
         page.wait_for_selector("td[data-label='Name']", timeout=30_000)
         html = page.content()
         browser.close()
         return html
+
+
+def render_with_retry(url: str, render: Callable[[str], str] = render_html, sleep: Callable[[float], None] = time.sleep) -> str:
+    """The rendered page, trying again after a failed load. The last failure is raised, so the run still fails loudly."""
+    for attempt in range(1, RENDER_ATTEMPTS):
+        try:
+            return render(url)
+        except Exception as exc:  # noqa: BLE001 - any failed load is worth one more try; the last one is raised
+            print(f"  page load {attempt} of {RENDER_ATTEMPTS} failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+            sleep(RENDER_RETRY_PAUSE_SECONDS)
+    return render(url)
 
 
 def add_category_subscription(rows: list[dict]) -> list[dict]:
@@ -89,7 +105,7 @@ def main() -> int:
     args = parser.parse_args()
 
     print(f"rendering {REPORT_URL} …", flush=True)
-    html = render_html(REPORT_URL)
+    html = render_with_retry(REPORT_URL)
     rows = _parse_ipo_rows(html)
     print(f"parsed {len(rows)} IPO rows", flush=True)
     if not rows:
