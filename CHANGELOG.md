@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Scheduled `company_master` refreshes are now add-only (absent symbols are logged as orphans instead of deleted) and skip refreshing when the live NSE CSV is unusable instead of falling back to the bundled copy. (#684)
 - Email sending (`claimEmail`) now fails closed when cost controls cannot be read or usage cannot be counted, matching operator AI spend limits, and admin actions are now logged to a 90-day TTL `adminAudit` collection. (#733)
 - Scheduled corpus indexing no longer attempts to download annual-report PDFs by default (annual reports stay available as links), avoiding repeated 403/422 failures from BSE; set `ENABLE_FILING_TEXT_EXTRACTION=1` to opt back in with a permitted source. (#1008)
 - The Mitra news pulse is kept for its full hour even when a new headline arrives, so it is not paid for again on your AI key; "Re-read tone with Gemini" now sends only headlines it has not read yet. (#704)
