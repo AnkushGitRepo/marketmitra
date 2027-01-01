@@ -286,6 +286,7 @@ describe('buildChatTools', () => {
         symbol: 'reliance',
         params: { trailPct: 10 },
         reason: 'No alert existed on this holding yet.',
+        confirmed: true,
       });
       expect(out).toMatchObject({ created: true, alertId: 'a1' });
       expect(createAlert).toHaveBeenCalledWith(
@@ -359,6 +360,7 @@ describe('buildChatTools', () => {
         alertId: 'a1',
         params: { trailPct: 15 },
         reason: 'Widening the trail after a volatile week.',
+        confirmed: true,
       });
       expect(out).toMatchObject({ updated: true });
       expect(logMitraAction).toHaveBeenCalledWith(
@@ -389,6 +391,7 @@ describe('buildChatTools', () => {
         alertId: 'a1',
         status: 'paused',
         reason: 'This alert has been misfiring on normal volatility.',
+        confirmed: true,
       });
       expect(out).toMatchObject({ updated: true, status: 'paused' });
       expect(logMitraAction).toHaveBeenCalledWith(
@@ -404,6 +407,7 @@ describe('buildChatTools', () => {
         alertId: 'a1',
         status: 'active',
         reason: 'The market has calmed down since this was paused.',
+        confirmed: true,
       });
       expect(out).toMatchObject({ updated: true, status: 'active' });
       expect(logMitraAction).toHaveBeenCalledWith(
@@ -420,6 +424,36 @@ describe('buildChatTools', () => {
         reason: 'Redundant pause request.',
       });
       expect(out).toMatchObject({ updated: false });
+      expect(updateAlert).not.toHaveBeenCalled();
+      expect(logMitraAction).not.toHaveBeenCalled();
+    });
+
+    it('requires confirmed: true before creating, updating, or changing alert status (#753)', async () => {
+      const set = buildChatTools('u1');
+
+      const c = await (set.create_alert as unknown as ExecTool).execute({
+        type: 'trailing_stop',
+        symbol: 'RELIANCE',
+        params: { trailPct: 10 },
+        reason: 'Confirm preview test.',
+      });
+      expect(c).toMatchObject({ needsConfirmation: true, action: 'create_alert' });
+      expect(createAlert).not.toHaveBeenCalled();
+
+      getAlertById.mockResolvedValue(fakeAlert({ params: { trailPct: 10 }, status: 'active' }));
+      const u = await (set.update_alert_params as unknown as ExecTool).execute({
+        alertId: 'a1',
+        params: { trailPct: 15 },
+        reason: 'Confirm update test.',
+      });
+      expect(u).toMatchObject({ needsConfirmation: true, action: 'update_alert_params' });
+
+      const s = await (set.set_alert_status as unknown as ExecTool).execute({
+        alertId: 'a1',
+        status: 'paused',
+        reason: 'Confirm pause test.',
+      });
+      expect(s).toMatchObject({ needsConfirmation: true, action: 'set_alert_status' });
       expect(updateAlert).not.toHaveBeenCalled();
       expect(logMitraAction).not.toHaveBeenCalled();
     });
