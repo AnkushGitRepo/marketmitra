@@ -2,7 +2,7 @@
 
 import { retrieveInsightGrounding } from '@/lib/rag/insightContext';
 import type { Ipo } from '@/lib/dashboard/iposApi';
-import { getOrGenerate, hashInput, type GetOrGenerateResult } from '@/lib/insights';
+import { getOrGenerate, getRecentInsight, hashInput, type GetOrGenerateResult } from '@/lib/insights';
 import { buildIpoBriefPrompt } from './briefPrompts';
 import { IPO_SPEC, IPO_VERDICT_KEYS } from './briefSpecs';
 import { ipoBriefCacheKey } from './ipoBriefCache';
@@ -13,6 +13,8 @@ import { generateStructuredBrief } from './structuredGenerate';
 import { dropItemKeys } from './structuredBrief';
 
 const TTL_MS = 12 * 60 * 60 * 1000;
+/** Minimum age before a forced regeneration will call the model again (#698). */
+export const FORCE_COOLDOWN_MS = 60 * 60 * 1000;
 /** GMP % is bucketed in the cache key, and subscription floored: a tick of either must not make every viewer pay for a new brief. */
 const GMP_PCT_BUCKET = 5;
 
@@ -72,33 +74,40 @@ export async function getOrGenerateIpoBrief(args: IpoBriefArgs): Promise<GetOrGe
   const mode: PromptMode = unrestricted ? 'unrestricted' : 'guarded';
   const userId = unrestricted ? args.userId : null;
   const inputHash = briefInputHash(ipo, mode);
+  const cacheKey = ipoBriefCacheKey(ipo.slug, userId);
 
-  return singleFlight(JSON.stringify([ipo.slug, userId, inputHash, force === true]), () => getOrGenerate({
-    scope: 'ipo',
-    ...ipoBriefCacheKey(ipo.slug, userId),
-    inputHash,
-    ttlMs: TTL_MS,
-    force,
-    generate: async () => {
-      // Shared corpus only (userId: null): DRHP/prospectus passages once indexed, news today.
-      const grounding = await retrieveInsightGrounding({
-        query: `${ipo.name} IPO — business, offer structure, use of proceeds, risks`,
-        userId: null,
-        docTypes: ['filing', 'news'],
-        limit: 6,
-      });
-      const system = promptForMode(unrestricted ? IPO_BRIEF_SYSTEM_UNRESTRICTED : IPO_BRIEF_SYSTEM, mode);
-      const out = await generateStructuredBrief({
-        aiConfig,
-        system,
-        prompt: buildIpoBriefPrompt(ipo, grounding.passages),
-        spec: IPO_SPEC,
-        grounded: true,
-        thinkingLevel: 'low',
-      });
-      if ('error' in out) return out;
-      // A guarded brief never carries the verdict items, even if the model wrote them.
-      return { content: unrestricted ? out.content : dropItemKeys(out.content, IPO_VERDICT_KEYS, IPO_SPEC), model: out.model };
-    },
-  }));
+  return singleFlight(JSON.stringify([ipo.slug, userId, inputHash, force === true]), async () => {
+    if (force) {
+      const recent = await getRecentInsight('ipo', cacheKey.key, cacheKey.userId, FORCE_COOLDOWN_MS).catch(() => null);
+      if (recent) return { ok: true, cached: true, insight: recent };
+    }
+    return getOrGenerate({
+      scope: 'ipo',
+      ...cacheKey,
+      inputHash,
+      ttlMs: TTL_MS,
+      force,
+      generate: async () => {
+        // Shared corpus only (userId: null): DRHP/prospectus passages once indexed, news today.
+        const grounding = await retrieveInsightGrounding({
+          query: `${ipo.name} IPO — business, offer structure, use of proceeds, risks`,
+          userId: null,
+          docTypes: ['filing', 'news'],
+          limit: 6,
+        });
+        const system = promptForMode(unrestricted ? IPO_BRIEF_SYSTEM_UNRESTRICTED : IPO_BRIEF_SYSTEM, mode);
+        const out = await generateStructuredBrief({
+          aiConfig,
+          system,
+          prompt: buildIpoBriefPrompt(ipo, grounding.passages),
+          spec: IPO_SPEC,
+          grounded: true,
+          thinkingLevel: 'low',
+        });
+        if ('error' in out) return out;
+        // A guarded brief never carries the verdict items, even if the model wrote them.
+        return { content: unrestricted ? out.content : dropItemKeys(out.content, IPO_VERDICT_KEYS, IPO_SPEC), model: out.model };
+      },
+    });
+  });
 }

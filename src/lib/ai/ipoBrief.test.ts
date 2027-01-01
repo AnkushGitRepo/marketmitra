@@ -4,17 +4,18 @@ import type { AiConfig } from './providers';
 
 const retrieveInsightGrounding = vi.fn(async () => ({ passages: [{ source: 'filing', text: 'DRHP risk factor' }] }));
 const getOrGenerate = vi.fn();
+const getRecentInsight = vi.fn(async (): Promise<unknown> => null);
 const generateStructuredBrief = vi.fn(async () => ({ content: '{"items":[]}', model: 'test-model' }));
 
 vi.mock('@/lib/mongodb', () => ({ getDb: vi.fn() }));
 vi.mock('@/lib/rag/insightContext', () => ({ retrieveInsightGrounding }));
 vi.mock('@/lib/insights', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/insights')>();
-  return { ...actual, getOrGenerate };
+  return { ...actual, getOrGenerate, getRecentInsight };
 });
 vi.mock('./structuredGenerate', () => ({ generateStructuredBrief }));
 
-const { getOrGenerateIpoBrief } = await import('./ipoBrief');
+const { FORCE_COOLDOWN_MS, getOrGenerateIpoBrief } = await import('./ipoBrief');
 
 const SAMPLE_IPO: Ipo = {
   slug: 'acme-ipo',
@@ -127,5 +128,14 @@ describe('one generation at a time per brief (#698)', () => {
     await getOrGenerateIpoBrief(args);
     expect(getOrGenerate).toHaveBeenCalledTimes(5);
     getOrGenerate.mockReset();
+  });
+
+  it('reuses a brief written within the 1-hour cooldown even when force is true', async () => {
+    getRecentInsight.mockResolvedValueOnce(insight);
+    const out = await getOrGenerateIpoBrief({ ...args, force: true });
+    expect(out).toMatchObject({ ok: true, cached: true, insight });
+    expect(getRecentInsight).toHaveBeenCalledWith('ipo', SAMPLE_IPO.slug, null, FORCE_COOLDOWN_MS);
+    expect(FORCE_COOLDOWN_MS).toBe(60 * 60 * 1000);
+    expect(getOrGenerate).not.toHaveBeenCalled();
   });
 });
