@@ -69,12 +69,18 @@ describe('checkFit', () => {
   it.each([
     [null, ['Banks']],
     ['Financial Services', ['Insurance']],
-    ['Banks', ['Banks']],
     ['Banks - Regional', ['Banks']],
   ])('warns, without excluding, a Financial Services company with industry %s when %s is excluded (#987)', (industry, excluded) => {
     const check = exclusion('Financial Services', industry, excluded);
     expect(check).toMatchObject({ status: 'unknown', chip: 'Exclusions ?' });
     expect(check.detail).toContain(`may be in ${excluded[0]}`);
+  });
+
+  it.each([
+    ['Financial Services', 'Banks', ['Banks']],
+    ['Technology', 'IT - Software', ['IT - Software']],
+  ])('excludes a company with sector %s and industry %s when %s is excluded (#1114)', (sector, industry, excluded) => {
+    expect(exclusion(sector, industry, excluded).status).toBe('fail');
   });
 
   it('names every excluded part it may be in (#987)', () => {
