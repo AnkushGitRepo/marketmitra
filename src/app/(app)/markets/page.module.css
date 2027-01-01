@@ -1,5 +1,6 @@
 .pageRoot {
   padding-bottom: 0;
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {

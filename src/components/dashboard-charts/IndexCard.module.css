@@ -1,4 +1,6 @@
 .card {
+  /* Contains .srOnly so it stays inside the phone carousel's overflow-x: auto instead of widening the document (#1136). */
+  position: relative;
   display: block;
   background: var(--color-surface);
   border: 1px solid var(--app-border-soft);
