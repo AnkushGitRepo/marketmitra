@@ -271,5 +271,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - Added a 60-second, 64-entry single-flight page cache to `_fetch_company_page` in `services/fundamentals-api/app/ingestion/tier3_screener_scrapling/scraper.py` (never caches `None`, skipped when `before_standalone` is supplied for bulk pacing).
 - Switched `_fetch_with_retry` to `app.ingestion.capped_fetch.get_capped` (`follow_redirects=False`, `MAX_PAGE_BYTES = 5 MiB`).
 - Added `tests/test_screener_page_cache.py` and an `autouse` cache-clearing fixture in `tests/conftest.py`.
-**Verified:** full Python suite `1041 passed, 63 skipped` and `ruff check`.
+**Verified:** full Python suite `1041 passed, 63 skipped`, `ruff check`, CI green on PR `#1161`.
+**Not verified:** data service not redeployed yet.
+
+## 2027-01-01 — Improve news symbol tagging and Google News query (#702)
+
+**What changed:** part of `#702`: in `services/fundamentals-api/app/ingestion/news.py`, extracted `_strip_corporate_suffixes` and used it in `google_news_rss_url` (improves recall by dropping `Limited`/`Ltd`), relaxed `matcher_name` minimum length from 10 to 8 chars (allowing `HDFC Bank` / `Axis Bank` while still rejecting single-word/short names), and updated `tag_symbols` so longest non-overlapping matches win (so `State Bank of India` no longer also matches `Bank of India`).
+**Verified:** `pytest -q tests/test_news.py` (25/25) and `ruff check`.
 **Not verified:** data service not redeployed yet.
