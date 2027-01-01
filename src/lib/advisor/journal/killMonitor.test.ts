@@ -70,7 +70,7 @@ describe('evaluateKill', () => {
       expect(evaluateKill(ceiling({ operator: '<' }), company(negative)).status).toBe('ok');
     });
     it('is still not judged for lenders', () => {
-      const d = { ...company(negative), sector: 'Financial Services' };
+      const d = { ...company(negative), sector: 'Financial Services', industry: 'Private Sector Bank' };
       expect(evaluateKill(ceiling(), d).status).toBe('unknown');
     });
   });
@@ -199,12 +199,19 @@ describe('evaluateKill', () => {
     expect(r.detail).toMatch(/industry/i);
   });
   it('says why a debt/equity rule is not applied to a lender', () => {
-    const d = healthy({ sector: 'Financial Services' });
+    const d = healthy({ sector: 'Financial Services', industry: 'Private Sector Bank' });
     const r = evaluateKill(rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 }), d);
     expect(r.notApplied).toMatch(/debt is the business/i);
   });
+  it('cannot judge a debt/equity rule for a financial company with no industry (#931)', () => {
+    const d = healthy({ sector: 'Financial Services', industry: null, annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
+    const r = evaluateKill(rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 }), d);
+    expect(r.status).toBe('unknown');
+    expect(r.notApplied).toBeUndefined();
+    expect(r.detail).toMatch(/industry/i);
+  });
   it('debt/equity is not judged for lenders, whose debt is the business', () => {
-    const d = healthy({ sector: 'Financial Services', annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
+    const d = healthy({ sector: 'Financial Services', industry: 'Private Sector Bank', annual: [year(0, { borrowings: 9000 }), ...[1, 2, 3, 4, 5].map((b) => year(b))] });
     const r = rule({ metric: 'debt_to_equity', operator: '>', threshold: 0.8, consecutivePeriods: 1 });
     expect(evaluateKill(r, d).status).toBe('unknown');
   });
