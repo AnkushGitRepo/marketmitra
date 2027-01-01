@@ -286,5 +286,12 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - `POST /api/mitra/conversations/[id]/feedback` now verifies `messageId` belongs to the conversation (`404` otherwise) before saving feedback or scheduling reflection, reuses the loaded messages, and wraps `POST` in `withRateLimit(..., 'ai')`.
 - Wrapped `POST /api/mitra/speech` in `withRateLimit(..., 'ai')`, and `POST`/`DELETE` on `memories`, `skills`, and `experience` in `withRateLimit(..., 'default')`.
 - Updated `feedback`, `memories`, and `experience` route tests.
-**Verified:** `vitest run src/app/api/mitra/` (46/46), `eslint`, `tsc --noEmit`.
+**Verified:** `vitest run src/app/api/mitra/` (46/46), `eslint`, `tsc --noEmit`, CI green on PR `#1163` (`3ad6f0d`).
 **Not verified:** not deployed yet.
+
+## 2027-01-01 — End of session handoff
+
+**State:** `main` at `3ad6f0d`. Cloud Run at `marketmitra-fundamentals-00037-bfj` (rollback `00036-mgz`); Vercel web app at `8d42969` (`v0.7.0`).
+**Ahead of production:** Cloud Run needs redeploy for `#1161` (`66c6b9a`, Screener single-flight cache + capped fetch) and `#1162` (`eb9cdb0`, news longest-match tagging + suffix-stripped Google News query). Web app needs redeploy for `#1160` (`9e0d617`, note write rate limits) and `#1163` (`3ad6f0d`, feedback `messageId` check + Mitra route rate limits).
+**Completed code work:** `#690` (PRs `#1154`, `#1155`, `#1156` — verified live in Chrome), `#697` (PRs `#1150`, `#1151`, `#1152`, `#1157`, `#1158`), `#744` (PRs `#1159`, `#1160`). Partial improvements merged on `#702`, `#708`, `#721`, `#753`.
+**Waiting on maintainer:** `#690` (`MIN_VOLATILITY` tuning + AMFI/mfapi terms review), `#697` (`investorgain.com` terms/UA + `refresh-ipos.yml` schedule), `#744` (portfolio search policy + table provenance/output filter), plus remaining items on `#702`, `#708`, `#721`, `#753`. Advisor issues (`#1114`, `#931`, `#758`) remain deferred.
