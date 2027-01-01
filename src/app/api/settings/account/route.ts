@@ -3,6 +3,7 @@ import { realAccountDeps } from '@/lib/account/deps';
 import { accountActionSchema } from '@/lib/account/lifecycle';
 import { applyAccountAction, getAccountStatus } from '@/lib/account/service';
 import { getCurrentUserId } from '@/lib/currentUserId';
+import { requireRecentSignIn } from '@/lib/security/reverification';
 
 // Deactivate, schedule deletion or delete the signed-in user's account (#535, ADR 0097).
 //
@@ -15,18 +16,6 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
-/** `strict`: verified in the last 10 minutes, with the second factor when the user has one. */
-const REVERIFICATION = 'strict';
-
-/** Clerk's "verify again" answer when the session has not been verified recently, else null. */
-async function staleSignIn(): Promise<Response | null> {
-  const { auth, reverificationErrorResponse } = await import('@clerk/nextjs/server');
-  const { has } = await auth();
-  if (has({ reverification: REVERIFICATION })) return null;
-  const response = reverificationErrorResponse(REVERIFICATION);
-  response.headers.set('Cache-Control', NO_STORE['Cache-Control']);
-  return response;
-}
 
 async function owner(): Promise<string | null> {
   return getCurrentUserId({ allowPat: false });
@@ -58,7 +47,7 @@ export async function POST(request: Request) {
   const deps = realAccountDeps();
   const deletes = parsed.data.action === 'delete_now' || parsed.data.action === 'schedule_deletion';
   if (deps.hosted && deletes) {
-    const refused = await staleSignIn();
+    const refused = await requireRecentSignIn();
     if (refused) return refused;
   }
 

@@ -396,6 +396,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Creating a never-expiring personal access token in hosted mode now requires a recent Clerk sign-in (step-up reverification, matching account deletion). (#671)
 - Mitra feedback now verifies that `messageId` belongs to the conversation before saving or scheduling reflection, and mutating/key-spending Mitra routes (`feedback`, `speech`, `memories`, `skills`, `experience`) are now rate-limited. (#753)
 - Note creation, editing and deletion (`POST /api/notes`, `PATCH`/`DELETE /api/notes/[id]`) are now rate-limited on the `ai` tier (15 per minute signed in, 6 anonymous) because each write schedules corpus re-embedding. (#744)
 - Research reports (`report`, `compare-report`, `portfolio-report`, `sector-report`) now enforce one in-flight report per user on an instance and use a dedicated `report` rate-limit tier (3 per 10 minutes signed in, 1 anonymous) instead of sharing the general `ai` tier. (#744)
