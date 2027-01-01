@@ -164,6 +164,32 @@ async def get_nav(
     return [NavPoint(**p) for p in await mf_query.get_nav_history(session, scheme_code, range)]
 
 
+class PeerStatsOut(BaseModel):
+    peer_group: str
+    sub_category: str | None
+    count: int
+    ret_1y: float | None = None
+    ret_3y: float | None = None
+    ret_5y: float | None = None
+    std_dev_3y: float | None = None
+    sharpe_3y: float | None = None
+    sortino_3y: float | None = None
+    max_drawdown_3y: float | None = None
+    expense_ratio: float | None = None
+    aum_cr: float | None = None
+
+
+@router.get("/{scheme_code}/peer-stats", response_model=PeerStatsOut)
+async def get_peer_stats(
+    scheme_code: Annotated[int, Path(ge=1, le=INT32_MAX)],
+    session: AsyncSession = Depends(get_db),
+) -> PeerStatsOut:
+    stats = await mf_query.get_peer_stats(session, scheme_code)
+    if stats is None:
+        raise HTTPException(status_code=404, detail="fund not found")
+    return PeerStatsOut(**stats)
+
+
 @router.get("/{scheme_code}/peers", response_model=list[FundSummary])
 async def get_peers(
     scheme_code: Annotated[int, Path(ge=1, le=INT32_MAX)],
@@ -236,6 +262,14 @@ class SchemesIngestIn(BaseModel):
     rows: list[SchemeIn] = Field(max_length=MAX_INGEST_ROWS)
     # Newest NAV date in the whole file; activity is judged against it, not the batch.
     as_of: date | None = None
+    # Batched callers pass False and call POST /funds/ingest/schemes/finalize once at the end (#690).
+    sweep: bool = True
+
+    _check_as_of = field_validator("as_of")(_not_in_the_future)
+
+
+class SchemesFinalizeIn(BaseModel):
+    as_of: date
 
     _check_as_of = field_validator("as_of")(_not_in_the_future)
 
@@ -323,8 +357,18 @@ async def ingest_schemes(
 ) -> dict:
     _guard(authorization)
     return await mf_ingest.ingest_schemes(
-        session, [r.model_dump() for r in body.rows], as_of=body.as_of
+        session, [r.model_dump() for r in body.rows], as_of=body.as_of, sweep=body.sweep
     )
+
+
+@router.post("/ingest/schemes/finalize")
+async def finalize_schemes(
+    body: SchemesFinalizeIn,
+    authorization: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    _guard(authorization)
+    return await mf_ingest.finalize_schemes(session, body.as_of)
 
 
 @router.post("/ingest/nav")

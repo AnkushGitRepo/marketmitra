@@ -75,13 +75,36 @@ def scheme_values(row: dict, *, newest: date | None) -> dict | None:
     return values
 
 
+async def sweep_dormant_schemes(session: AsyncSession, newest: date) -> tuple[int, bool]:
+    """Deactivate schemes whose stored latest_nav_date is stale relative to `newest`.
+    Returns `(deactivated_count, sweep_refused)` and guards against wiping the catalogue."""
+    dormant = MfSchemeORM.is_active.is_(True), (MfSchemeORM.latest_nav_date.is_(None)) | (
+        MfSchemeORM.latest_nav_date < newest - timedelta(days=ACTIVE_WINDOW_DAYS)
+    )
+    active = (await session.execute(select(func.count()).select_from(MfSchemeORM).where(MfSchemeORM.is_active.is_(True)))).scalar_one()
+    going = (await session.execute(select(func.count()).select_from(MfSchemeORM).where(*dormant))).scalar_one()
+    if active >= MIN_ACTIVE_FOR_SWEEP_GUARD and going > active * MAX_SWEEP_SHARE:
+        # One bad date in the file must not take the catalogue offline: keep what we have and say so.
+        logger.warning("refusing to deactivate %s of %s active schemes in one run", going, active)
+        return 0, True
+    stale = await session.execute(update(MfSchemeORM).where(*dormant).values(is_active=False))
+    return stale.rowcount or 0, False
+
+
+async def finalize_schemes(session: AsyncSession, as_of: date) -> dict:
+    """Run the dormant-scheme sweep once after all scheme batches have succeeded (#690)."""
+    deactivated, sweep_refused = await sweep_dormant_schemes(session, as_of)
+    await session.commit()
+    return {"deactivated": deactivated, "sweep_refused": sweep_refused}
+
+
 async def ingest_schemes(
-    session: AsyncSession, rows: list[dict], *, as_of: date | None = None
+    session: AsyncSession, rows: list[dict], *, as_of: date | None = None, sweep: bool = True
 ) -> dict:
     """Upsert the scheme master and record each scheme's latest NAV point.
 
-    `as_of` is the newest NAV date of the whole AMFI file. The refresh job posts
-    the file in batches, so a batch must not judge "recent" by its own dates.
+    `as_of` is the newest NAV date of the whole AMFI file. Batched callers should pass
+    `sweep=False` and call `finalize_schemes` once after all batches succeed (#690).
     """
     dates = [d for d in (_to_date(r.get("latest_nav_date")) for r in rows) if d]
     newest = as_of or (max(dates) if dates else None)
@@ -108,21 +131,8 @@ async def ingest_schemes(
         )
     deactivated = 0
     sweep_refused = False
-    if newest is not None:
-        # A scheme that left AMFI's file keeps its old date; it goes dormant once that
-        # date is stale against the file, whether or not this batch mentioned it.
-        dormant = MfSchemeORM.is_active.is_(True), (MfSchemeORM.latest_nav_date.is_(None)) | (
-            MfSchemeORM.latest_nav_date < newest - timedelta(days=ACTIVE_WINDOW_DAYS)
-        )
-        active = (await session.execute(select(func.count()).select_from(MfSchemeORM).where(MfSchemeORM.is_active.is_(True)))).scalar_one()
-        going = (await session.execute(select(func.count()).select_from(MfSchemeORM).where(*dormant))).scalar_one()
-        if active >= MIN_ACTIVE_FOR_SWEEP_GUARD and going > active * MAX_SWEEP_SHARE:
-            # One bad date in the file must not take the catalogue offline: keep what we have and say so.
-            sweep_refused = True
-            logger.warning("refusing to deactivate %s of %s active schemes in one run", going, active)
-        else:
-            stale = await session.execute(update(MfSchemeORM).where(*dormant).values(is_active=False))
-            deactivated = stale.rowcount or 0
+    if sweep and newest is not None:
+        deactivated, sweep_refused = await sweep_dormant_schemes(session, newest)
 
     nav_points = [
         {"scheme_code": v["scheme_code"], "nav_date": v["latest_nav_date"], "nav": v["latest_nav"]}
@@ -154,9 +164,7 @@ def _should_stamp_history(inserted: int, launch_date: date | None, today: date) 
     """Refuse to stamp an empty mfapi reply as backfilled for a fund older than a year (#690)."""
     if inserted > 0:
         return True
-    if launch_date is not None and (today - launch_date).days > _EMPTY_REPLY_MIN_AGE_DAYS:
-        return False
-    return True
+    return not (launch_date is not None and (today - launch_date).days > _EMPTY_REPLY_MIN_AGE_DAYS)
 
 
 async def ingest_nav(session: AsyncSession, scheme_code: int, points: list[list]) -> dict:
