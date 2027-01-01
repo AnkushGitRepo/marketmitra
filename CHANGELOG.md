@@ -92,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The IPO list refresh no longer fails when its source page is slow to load once.
 - The documented way to run database migrations on the data service no longer lets a local env file or shell variable choose the database, and asks you to confirm the database host before changing it. (#1095)
 - Importing a spreadsheet now says which rows were left out and why, and which stocks were combined from several rows, before you add anything. (#1082)
 - The Screener keeps your filters and results when you switch to SIP Returns and back, instead of showing the first table again under a link that says otherwise. (#1091)
