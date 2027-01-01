@@ -74,11 +74,14 @@ def add_category_subscription(rows: list[dict]) -> list[dict]:
     returned unchanged, so the previously stored figures stay.
 
     Plain GETs, not the headless browser: the page's own server response carries the table (#296)."""
-    targets = [
+    candidates = [
         (i, url)
         for i, r in enumerate(rows)
         if r.get("status") in _SUBSCRIPTION_STATUSES and (url := subscription_url(r.get("source_url")))
-    ][:_MAX_SUBSCRIPTION_PAGES]
+    ]
+    # Fetch open issues before closed ones so the page cap never starves live IPOs (#697).
+    candidates.sort(key=lambda pair: 0 if rows[pair[0]].get("status") == "open" else 1)
+    targets = candidates[:_MAX_SUBSCRIPTION_PAGES]
 
     merged = list(rows)
     with httpx.Client(headers=REQUEST_HEADERS, timeout=30, follow_redirects=True) as client:

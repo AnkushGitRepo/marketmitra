@@ -324,6 +324,23 @@ def test_listing_day_is_listed_only_once_trading_has_started(hour, expected):
 
 
 @pytest.mark.parametrize(
+    ("open_d", "close_d", "listing_d", "name_text", "expected"),
+    [
+        (date(2026, 11, 12), date(2026, 11, 14), None, "Acme L@210", "listed"),
+        (date(2026, 11, 10), date(2026, 11, 10), None, "Acme", "open"),
+        (date(2026, 11, 11), date(2026, 11, 13), None, "Acme", "upcoming"),
+        (None, date(2026, 11, 9), None, "Acme", "closed"),
+        (date(2026, 11, 10), None, None, "Acme", "upcoming"),
+        (None, None, None, "Acme", "upcoming"),
+        (date(2026, 11, 1), date(2026, 11, 3), date(2026, 11, 10), "Acme", "listed"),
+    ],
+)
+def test_derive_status_edges(open_d, close_d, listing_d, name_text, expected):
+    ref = date(2026, 11, 10)
+    assert scraper._derive_status(open_d, close_d, listing_d, ref, name_text) == expected
+
+
+@pytest.mark.parametrize(
     ("stored", "open_d", "close_d", "listing_d", "expected"),
     [
         ("open", date(2000, 1, 1), date(2000, 1, 3), None, "closed"),
