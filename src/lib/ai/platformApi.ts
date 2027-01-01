@@ -1,7 +1,6 @@
-// Read-only access for Mitra chat to the platform's own GET API (ADR 0036).
-// The catalog is derived from public/openapi.json, so a new documented GET route is
-// reachable automatically — minus a deny-list of anything that exposes secrets,
-// runs jobs, is local-only, or is the chat's own storage. Only GET is ever issued.
+// Read-only access for Mitra chat to the platform's own GET API (ADR 0036, tightened in #726).
+// Uses an explicit allow-list so a newly added GET route is never exposed to chat automatically.
+// A defense-in-depth deny-list still blocks sensitive prefixes even if mistakenly listed. Only GET is ever issued.
 
 export interface EndpointParam {
   readonly name: string;
@@ -31,13 +30,60 @@ const DENIED: readonly string[] = [
   '/api/ai',
 ];
 
+/** Explicit allow-list of GET endpoints Mitra chat may read (#726). Add new safe endpoints here deliberately. */
+export const ALLOWED_PLATFORM_GET_PATHS: ReadonlySet<string> = new Set([
+  '/api/alerts',
+  '/api/alerts/uncovered',
+  '/api/analysts',
+  '/api/analysts/dispatch',
+  '/api/analysts/{symbol}',
+  '/api/bullion',
+  '/api/cash',
+  '/api/changelog',
+  '/api/commodities',
+  '/api/conviction',
+  '/api/funds',
+  '/api/funds/compare',
+  '/api/funds/facets',
+  '/api/funds/{code}',
+  '/api/funds/{code}/nav',
+  '/api/funds/{code}/peers',
+  '/api/funds/{code}/xray',
+  '/api/github/repo',
+  '/api/holdings',
+  '/api/insights/chart-overlay',
+  '/api/journal',
+  '/api/markets/overview',
+  '/api/mitra-activity',
+  '/api/news',
+  '/api/notes',
+  '/api/notifications',
+  '/api/research/themes',
+  '/api/screener',
+  '/api/screener/facets',
+  '/api/screener/sip',
+  '/api/search',
+  '/api/search/universe',
+  '/api/status',
+  '/api/stock/{ticker}',
+  '/api/stock/{ticker}/candles',
+  '/api/stock/{ticker}/live',
+  '/api/stock/{ticker}/prices',
+  '/api/stock/{ticker}/sip-history',
+  '/api/tax',
+  '/api/version',
+  '/api/watchlists',
+  '/api/what-if/scenarios',
+  '/api/wishlists',
+]);
+
 const isDenied = (path: string) => DENIED.some((d) => path === d || path.startsWith(d.endsWith('/') ? d : `${d}/`));
 
 export function buildCatalog(spec: OpenApiLike): Endpoint[] {
   const out: Endpoint[] = [];
   for (const [template, ops] of Object.entries(spec.paths)) {
     const get = ops.get;
-    if (!get || isDenied(template)) continue;
+    if (!get || !ALLOWED_PLATFORM_GET_PATHS.has(template) || isDenied(template)) continue;
     const params = (get.parameters ?? [])
       .filter((p): p is { name: string; in: 'path' | 'query' } => p.in === 'path' || p.in === 'query')
       .map((p) => ({ name: p.name, in: p.in }));

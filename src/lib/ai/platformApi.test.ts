@@ -22,6 +22,13 @@ describe('buildCatalog (real openapi.json)', () => {
     for (const t of ['/api/system/users', '/api/system/costs', '/api/system/emails/status']) expect(has(t), t).toBe(false);
     expect(catalog.filter((e) => e.template.startsWith('/api/system'))).toEqual([]);
     expect(has('/api/screener/export')).toBe(false);
+    expect(has('/api/funds/export')).toBe(false);
+    expect(has('/api/cost-controls/operator-ai')).toBe(false);
+  });
+
+  it('never exposes a newly documented GET route unless it is explicitly allow-listed (#726)', () => {
+    const synthetic = { paths: { '/api/brand-new-secret-read': { get: { summary: 'Unlisted' } }, '/api/holdings': { get: { summary: 'Holdings' } } } };
+    expect(buildCatalog(synthetic).map((e) => e.template)).toEqual(['/api/holdings']);
   });
 
   it('only ever lists GET operations (writes are not in the catalog)', () => {
