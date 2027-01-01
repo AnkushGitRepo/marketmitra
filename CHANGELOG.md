@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Removed `bsedata` and the unreachable BSE quote path from the data service; `yfinance`'s own client behaviour is accepted and documented in `docs/data-sources.md`. (#1079)
 - The data service no longer asks NSE's website, which was refusing it: live prices come from Yahoo alone and shareholding from Screener.in, and every request it builds now names MarketMitra instead of posing as a browser. (#1058, #933, #939)
 - **Breaking:** The old multi-agent analysis API (`/api/agents/*`, `/api/cron/agents-reflect`) and its scheduled jobs were removed; use the Analyst Desk instead. (#777)
 
