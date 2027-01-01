@@ -10,6 +10,7 @@ const getFundStrict = vi.fn();
 vi.mock('./api', () => ({
   getFundStrict: (code: number) => getFundStrict(code),
   getFundPeers: async () => null,
+  getFundPeerStats: async () => null,
   // Cached for an hour, so it answers even while the service is down.
   getFundFacets: async () => ({ categories: ['Equity'] }),
 }));

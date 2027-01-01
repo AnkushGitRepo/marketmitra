@@ -19,6 +19,11 @@ export const uncountedFundPage = fundPage.extend({ total: z.number().nullable() 
 
 export const navSeries = z.array(z.looseObject({ date: z.string(), nav: z.number() }));
 
+export const fundPeerStats = z.looseObject({
+  peer_group: z.string(),
+  count: z.number(),
+});
+
 export const fundFacets = z.looseObject({
   categories: z.array(z.string()),
   sub_categories: z.record(z.string(), z.array(z.string())),

@@ -61,6 +61,21 @@ export interface FundDetail extends FundSummary {
   factsheet: FundFactsheet | null;
 }
 
+export interface FundPeerStats {
+  peer_group: string;
+  sub_category: string | null;
+  count: number;
+  ret_1y: number | null;
+  ret_3y: number | null;
+  ret_5y: number | null;
+  std_dev_3y: number | null;
+  sharpe_3y: number | null;
+  sortino_3y: number | null;
+  max_drawdown_3y: number | null;
+  expense_ratio: number | null;
+  aum_cr: number | null;
+}
+
 export interface NavPoint {
   date: string;
   nav: number;

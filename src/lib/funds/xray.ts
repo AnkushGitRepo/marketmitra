@@ -6,7 +6,7 @@
 import type { Tone } from '@/lib/ai/briefSpecs';
 import type { HoldingLike } from '@/lib/portfolio/portfolioMetrics';
 import { storedSectorNames } from './sectorNames';
-import type { FundDetail, FundSummary } from './types';
+import type { FundDetail, FundPeerStats, FundSummary } from './types';
 import { holdingValue } from '@/lib/portfolio/valuation';
 
 /** The sector weight at which the portfolio risk card also starts to call a sector heavy. */
@@ -118,14 +118,16 @@ const joinNames = (names: readonly string[]): string => {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 };
 
-function roleItem(fund: FundDetail, peers: readonly FundSummary[], label: string): XrayItem {
+function roleItem(fund: FundDetail, peers: readonly FundSummary[], label: string, peerStats?: FundPeerStats | null): XrayItem {
   const vol = fund.std_dev_3y;
   if (!known(vol)) {
     return { key: 'role', tone: 'neutral', text: `A ${kindOf(label)} fund. Its 3-year risk figures are not stored yet.` };
   }
-  const peerVol = peerMedian(peers, (f) => f.std_dev_3y);
+  const hasFull = Boolean(peerStats && peerStats.count >= MIN_PEERS_FOR_MEDIAN && known(peerStats.std_dev_3y));
+  const peerVol = hasFull ? (peerStats!.std_dev_3y as number) : peerMedian(peers, (f) => f.std_dev_3y);
+  const peerLabel = hasFull ? "peers' median" : "best-performing peers' median";
   const worst = known(fund.max_drawdown_3y) ? ` and a worst fall of ${pct(Math.abs(fund.max_drawdown_3y))}` : '';
-  const versus = peerVol === null ? ' (too few peers with a figure to compare)' : ` against its best-performing peers' median of ${pct(peerVol)}`;
+  const versus = peerVol === null ? ' (too few peers with a figure to compare)' : ` against its ${peerLabel} of ${pct(peerVol)}`;
   const heavy = peerVol !== null && vol > peerVol * WORSE_THAN_MEDIAN_RATIO;
   return {
     key: 'role',
@@ -182,21 +184,26 @@ function overlapItem(
   };
 }
 
-function costItem(fund: FundDetail, peers: readonly FundSummary[]): XrayItem {
+function costItem(fund: FundDetail, peers: readonly FundSummary[], peerStats?: FundPeerStats | null): XrayItem {
   const expense = fund.expense_ratio;
   const fall = known(fund.max_drawdown_3y) ? Math.abs(fund.max_drawdown_3y) : null;
   if (!known(expense) && fall === null) {
     return { key: 'cost', tone: 'neutral', text: 'Expense ratio and worst fall are not stored for this fund yet.' };
   }
-  const peerExpense = peerMedian(peers, (f) => f.expense_ratio);
-  const peerFall = peerMedian(peers, (f) => (known(f.max_drawdown_3y) ? Math.abs(f.max_drawdown_3y) : null));
+  const hasFull = Boolean(peerStats && peerStats.count >= MIN_PEERS_FOR_MEDIAN);
+  const fullExpense = hasFull && known(peerStats?.expense_ratio) ? peerStats!.expense_ratio : null;
+  const fullFall = hasFull && known(peerStats?.max_drawdown_3y) ? Math.abs(peerStats!.max_drawdown_3y) : null;
+  const peerExpense = fullExpense ?? peerMedian(peers, (f) => f.expense_ratio);
+  const peerFall = fullFall ?? peerMedian(peers, (f) => (known(f.max_drawdown_3y) ? Math.abs(f.max_drawdown_3y) : null));
+  const expLabel = fullExpense !== null ? "peers' median" : "best-performing peers' median";
+  const fallLabel = fullFall !== null ? "peers' median" : "best-performing peers' median";
 
   const parts: string[] = [];
   if (known(expense)) {
-    parts.push(`Expense ratio ${expense.toFixed(2)}%${peerExpense === null ? '' : ` against its best-performing peers' median of ${peerExpense.toFixed(2)}%`}`);
+    parts.push(`Expense ratio ${expense.toFixed(2)}%${peerExpense === null ? '' : ` against its ${expLabel} of ${peerExpense.toFixed(2)}%`}`);
   }
   if (fall !== null) {
-    parts.push(`worst 3-year fall ${pct(fall)}${peerFall === null ? '' : ` against its best-performing peers' median of ${pct(peerFall)}`}`);
+    parts.push(`worst 3-year fall ${pct(fall)}${peerFall === null ? '' : ` against its ${fallLabel} of ${pct(peerFall)}`}`);
   }
   const comparable = (known(expense) && peerExpense !== null) || (fall !== null && peerFall !== null);
   const suffix = comparable ? '' : ' (too few peers with a figure to compare)';
@@ -209,18 +216,23 @@ function costItem(fund: FundDetail, peers: readonly FundSummary[]): XrayItem {
   return { key: 'cost', tone, text: `${text.charAt(0).toUpperCase()}${text.slice(1)}${suffix}.` };
 }
 
-/** The three findings for `fund`, against its peers and the user's holdings. */
+/** The three findings for `fund`, against its peers (preferring full-group `peerStats` when available, #690) and the user's holdings. */
 /** `holdings` is null when they could not be read, which is not the same as having none. */
-export function buildXray(fund: FundDetail, peers: readonly FundSummary[], holdings: readonly HoldingLike[] | null): XrayFacts {
+export function buildXray(
+  fund: FundDetail,
+  peers: readonly FundSummary[],
+  holdings: readonly HoldingLike[] | null,
+  peerStats?: FundPeerStats | null,
+): XrayFacts {
   const theme = fund.peer_group;
   const label = theme ?? fund.sub_category ?? fund.category;
   const sectors = sectorsForTheme(theme);
   const overlap = overlapItem(holdings, sectors, theme, label);
   return {
-    items: [roleItem(fund, peers, label), overlap.item, costItem(fund, peers)],
+    items: [roleItem(fund, peers, label, peerStats), overlap.item, costItem(fund, peers, peerStats)],
     theme,
     sectors,
     portfolioPct: overlap.pct,
-    peerCount: peers.length,
+    peerCount: peerStats ? peerStats.count : peers.length,
   };
 }
