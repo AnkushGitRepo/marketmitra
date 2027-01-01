@@ -2077,7 +2077,7 @@
             "description": "{ success, data: { content: '{\"items\":[{\"key\",\"tone\",\"text\"}]}', model, generatedAt }, meta: { cached } }"
           },
           "400": {
-            "description": "no_ai_key or no holdings."
+            "description": "no_ai_key (missing AI provider key) or no_holdings (portfolio is empty)."
           },
           "401": {
             "description": "Not authenticated."
