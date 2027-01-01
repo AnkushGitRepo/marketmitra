@@ -6,6 +6,7 @@ import { BRIEF_SPECS, IPO_VERDICT_KEYS, type BriefSurface } from '@/lib/ai/brief
 import { briefAge } from '@/lib/ai/briefAge';
 import { UNRESTRICTED_DISCLAIMER } from '@/lib/ai/promptMode';
 import { readStoredBrief, splitTickers, toneLabel, type BriefItem, type StructuredBrief } from '@/lib/ai/structuredBrief';
+import { BRIEF_REQUEST_TIMEOUT_MS, generationError, generationFetchError } from '@/lib/http/generationError';
 import { toneCounts } from '@/lib/dashboard/ipoBriefFacts';
 import { InlineKeySetup } from '@/components/ai/InlineKeySetup';
 import styles from './StructuredBriefCard.module.css';
@@ -153,19 +154,20 @@ export function StructuredBriefCard({ surface, title, endpoint, body, initial, g
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, force }),
+        signal: AbortSignal.timeout(BRIEF_REQUEST_TIMEOUT_MS),
       });
       const payload = (await res.json().catch(() => null)) as { data?: { content?: unknown; generatedAt?: unknown }; error?: string } | null;
       const content = payload?.data?.content;
       const parsed = typeof content === 'string' ? readStoredBrief(content, spec) : null;
       if (!res.ok || !parsed) {
-        setError(payload?.error && payload.error !== 'no_ai_key' ? payload.error : 'Could not generate the brief right now. Try again in a moment.');
+        setError(generationError(res.status, payload?.error));
         return;
       }
       setBrief(parsed);
       setGeneratedAt(typeof payload?.data?.generatedAt === 'string' ? payload.data.generatedAt : new Date().toISOString());
       setNow(new Date());
-    } catch {
-      setError('Could not reach Mitra. Check your connection and try again.');
+    } catch (err) {
+      setError(generationFetchError(err));
     } finally {
       setLoading(false);
     }
