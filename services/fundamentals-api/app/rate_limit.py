@@ -12,6 +12,7 @@ closes the one remaining path — hitting this service's public URL directly.
 
 from __future__ import annotations
 
+import hmac
 import ipaddress
 import logging
 import os
@@ -24,6 +25,7 @@ from app.config import Settings
 
 logger = logging.getLogger(__name__)
 
+APP_KEY_HEADER = "x-marketmitra-app-key"
 _WINDOW_SECONDS = 60
 # A little longer than the window so a key that's still being read against
 # can't be evicted mid-window.
@@ -36,10 +38,6 @@ class RateLimitResult:
     limit: int
     remaining: int
     retry_after: int  # seconds until the window rolls over
-
-
-def _passthrough(settings: Settings) -> RateLimitResult:
-    return RateLimitResult(True, settings.rate_limit_per_minute, settings.rate_limit_per_minute, 0)
 
 
 def is_enabled(settings: Settings) -> bool:
@@ -62,18 +60,34 @@ def _bucket(ip: str) -> str:
     return f"{prefix}::/64"
 
 
-async def check_rate_limit(ip: str, settings: Settings) -> RateLimitResult:
-    """Consume one unit of the budget for `ip` (its /64 if IPv6) for the current minute-window.
+def is_trusted_app_request(headers: httpx.Headers | dict, settings: Settings) -> bool:
+    """True when the request carries the matching shared app secret header (#995)."""
+    expected = settings.app_rate_limit_secret.strip()
+    if not expected:
+        return False
+    get = headers.get if hasattr(headers, "get") else (lambda _k: None)
+    supplied = (get(APP_KEY_HEADER) or "").strip()
+    if not supplied:
+        return False
+    return hmac.compare_digest(supplied, expected)
+
+
+async def check_rate_limit(
+    ip: str, settings: Settings, *, trusted_app: bool = False
+) -> RateLimitResult:
+    """Consume one unit of the budget for `ip` (or the app's own bucket when `trusted_app`).
 
     Fails **open**: any transport/store error returns `allowed=True` rather
     than taking the endpoint down.
     """
+    limit = settings.app_rate_limit_per_minute if trusted_app else settings.rate_limit_per_minute
     if not is_enabled(settings):
-        return _passthrough(settings)
+        return RateLimitResult(True, limit, limit, 0)
 
     now = int(time.time())
     window = now // _WINDOW_SECONDS
-    key = f"mmf:rl:{_bucket(ip)}:{window}"
+    bucket = "app" if trusted_app else _bucket(ip)
+    key = f"mmf:rl:{bucket}:{window}"
     reset_in = _WINDOW_SECONDS - (now % _WINDOW_SECONDS)
 
     try:
@@ -87,9 +101,8 @@ async def check_rate_limit(ip: str, settings: Settings) -> RateLimitResult:
         count = int(resp.json()[0]["result"])
     except Exception as exc:  # noqa: BLE001 — deliberate fail-open
         logger.warning("rate-limit check failed, allowing request: %s", exc)
-        return _passthrough(settings)
+        return RateLimitResult(True, limit, limit, 0)
 
-    limit = settings.rate_limit_per_minute
     remaining = max(0, limit - count)
     return RateLimitResult(count <= limit, limit, remaining, reset_in)
 

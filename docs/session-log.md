@@ -130,3 +130,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** `#1136`: reproduced `scrollWidth: 921` vs `innerWidth: 390` on `/markets` with Playwright. Each `IndexCard` rendered a `position: absolute` `.srOnly` span while `.card` and `.strip` were `position: static`, letting those spans escape the carousel's `overflow-x: auto` and stretch the document to 921px. Added `position: relative` to `IndexCard.module.css` (`.card`) and `IndexStrip.module.css` (`.strip` on phone), plus `min-width: 0` on `/markets` `.pageRoot`. Also updated `docs/HANDOFF.md` with Cloud Run revision `00033-hnv` (rollback `00032-8qk`).
 **Verified:** Playwright at `390x844` reports `vw: 390, sw: 390, bw: 390` on both `/markets` and `/dashboard`.
 **Not verified:** not yet re-checked on the maintainer's real phone; not deployed yet.
+
+## 2027-01-01 — Add shared-secret app rate-limit tier (#995)
+
+**What changed:** `#995` (maintainer decision: separate higher limit via shared secret header): added `APP_RATE_LIMIT_SECRET` and `APP_RATE_LIMIT_PER_MINUTE` (default `600`) to `services/fundamentals-api/app/config.py`, `is_trusted_app_request` (using `hmac.compare_digest` on `X-MarketMitra-App-Key`) and `mmf:rl:app:` bucket in `app/rate_limit.py`, and wired `dataServiceHeaders` in `src/lib/net/dataServiceHeaders.ts` into `embed.ts`, `pdfTextClient.ts`, `fundamentalsApi.ts`, and `screener.ts`.
+**Verified:** `pytest tests/test_rate_limit.py`, `dataServiceHeaders.test.ts`, `embed.test.ts`, `eslint`, `tsc --noEmit`.
+**Not verified:** `APP_RATE_LIMIT_SECRET` not yet set on Cloud Run or Vercel; not deployed yet.

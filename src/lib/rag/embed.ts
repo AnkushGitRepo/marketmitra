@@ -10,6 +10,8 @@
 // Callers already treat that as "no retrieval": `retrieve()` returns `null`,
 // the indexer collects a per-item error, `userSync` returns `false`.
 
+import { dataServiceHeaders } from '@/lib/net/dataServiceHeaders';
+
 const baseUrl = () => process.env.FUNDAMENTALS_API_URL ?? 'http://localhost:8420';
 
 /** Output dimensionality of the embedding model. Must match the Atlas
@@ -40,7 +42,7 @@ export async function embedBatch(texts: string[], opts: EmbedOptions = {}): Prom
     const slice = texts.slice(i, i + MAX_BATCH);
     const response = await fetch(`${baseUrl()}/embed`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: dataServiceHeaders({ 'content-type': 'application/json', authorization: `Bearer ${token}` }),
       body: JSON.stringify({ texts: slice }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
     });
