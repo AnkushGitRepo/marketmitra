@@ -12,6 +12,7 @@ class IndexQuoteOut(BaseModel):
     change: str
     change_pct: str
     spark: list[float]
+    as_of: str | None = None
 
 
 @router.get("", response_model=list[IndexQuoteOut])
@@ -24,6 +25,7 @@ async def get_indices() -> list[IndexQuoteOut]:
             change=str(q["change"]),
             change_pct=str(q["change_pct"]),
             spark=q["spark"],
+            as_of=q.get("as_of"),
         )
         for q in quotes
     ]

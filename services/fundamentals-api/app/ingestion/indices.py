@@ -39,8 +39,21 @@ def _safe_decimal(value: object) -> Decimal | None:
     return None if d.is_nan() else d
 
 
+def _extract_as_of(raw_index: object) -> str | None:
+    """Formats the timestamp of the latest valid close as an ISO date (YYYY-MM-DD), if present."""
+    if raw_index is None:
+        return None
+    if hasattr(raw_index, "date"):
+        try:
+            return raw_index.date().isoformat()
+        except Exception:  # noqa: BLE001
+            return None
+    text = str(raw_index).strip()
+    return text[:10] if len(text) >= 10 else None
+
+
 async def get_index_quote(name: str, yahoo_symbol: str) -> dict | None:
-    """Returns {"name", "value", "change", "change_pct", "spark": [float, ...]}
+    """Returns {"name", "value", "change", "change_pct", "spark": [float, ...], "as_of": str | None}
     from the last ~8 trading days' closes, or None if the fetch failed."""
     try:
         history = await asyncio.to_thread(lambda: yf.Ticker(yahoo_symbol).history(period="1mo"))
@@ -48,10 +61,17 @@ async def get_index_quote(name: str, yahoo_symbol: str) -> dict | None:
         logger.warning("index history(%s) failed: %s", yahoo_symbol, exc)
         return None
 
-    closes = [float(c) for c in history["Close"].tolist() if not math.isnan(c)]
-    if len(closes) < 2:
+    raw_closes = history["Close"].tolist()
+    raw_indices = list(history.index) if hasattr(history, "index") else [None] * len(raw_closes)
+    valid = [
+        (float(c), raw_indices[i] if i < len(raw_indices) else None)
+        for i, c in enumerate(raw_closes)
+        if not math.isnan(c)
+    ]
+    if len(valid) < 2:
         return None
 
+    closes = [v[0] for v in valid]
     latest = closes[-1]
     previous = closes[-2]
     change = latest - previous
@@ -63,6 +83,7 @@ async def get_index_quote(name: str, yahoo_symbol: str) -> dict | None:
         "change": _safe_decimal(change),
         "change_pct": _safe_decimal(change_pct),
         "spark": closes[-8:],
+        "as_of": _extract_as_of(valid[-1][1]),
     }
 
 
