@@ -126,13 +126,19 @@ async def stage_schemes(api: httpx.AsyncClient | None, failures: list[str]) -> N
         return
     as_of = max((r.nav_date for r in rows if r.nav_date), default=None)
     poster = Poster(api, failures)
+    before = len(failures)
     for i in range(0, len(rows), BATCH_SCHEMES):
         chunk = [_json_row(r) for r in rows[i : i + BATCH_SCHEMES]]
-        body = {"rows": chunk, "as_of": as_of.isoformat() if as_of else None}
+        body = {"rows": chunk, "as_of": as_of.isoformat() if as_of else None, "sweep": False}
         label = f"schemes {i + len(chunk)}/{len(rows)}"
         out = await poster.post("/funds/ingest/schemes", body, label)
         if out is not None:
             print(f"  {label}: {out}", flush=True)
+    # Only sweep dormant schemes once every batch succeeded (#690).
+    if as_of is not None and len(failures) == before:
+        fin = await poster.post("/funds/ingest/schemes/finalize", {"as_of": as_of.isoformat()}, "schemes finalize")
+        if fin is not None:
+            print(f"  schemes finalize: {fin}", flush=True)
 
 
 async def backfill_slice(

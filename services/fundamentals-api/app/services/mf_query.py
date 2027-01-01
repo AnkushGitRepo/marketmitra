@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from statistics import median
 
 from sqlalchemy import Select, asc, desc, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -220,29 +221,59 @@ async def _same_family_sub_categories(session: AsyncSession, me: MfSchemeORM) ->
     return sorted({sub for sub in rows if is_thematic_sub_category(sub)} | {own})
 
 
-async def get_peers(session: AsyncSession, scheme_code: int, limit: int = 8) -> list[dict]:
+async def _peer_group_items(session: AsyncSession, scheme_code: int) -> tuple[MfSchemeORM, str, list[dict]] | None:
+    """All active same-group peers (excluding `scheme_code`) without the top-8 display cap."""
     me = await session.get(MfSchemeORM, scheme_code)
     if me is None or me.sub_category is None:
-        return []
+        return None
     group = peer_group(me.name, me.sub_category)
-    # The group can be narrower than the sub-category (SEBI's sector and theme sub-categories mix a
-    # Taiwan feeder with a defence fund), so fetch the whole family and narrow it here. Each sub-category
-    # is read up to MAX_LIMIT funds, best 3-year return first, before the theme filter: the largest today
-    # holds 170 Direct-Growth funds. Past MAX_LIMIT a theme's weakest funds would drop out and bias the peers.
-    candidates: list[dict] = []
-    for sub_category in await _same_family_sub_categories(session, me):
-        f = FundFilters(
-            category=me.category, sub_category=sub_category, plan=me.plan, option=me.option,
-            sort="ret_3y", limit=MAX_LIMIT,
-        )
-        candidates += (await list_funds(session, f, with_total=False))["items"]
+    # Fetch the whole same-family pool across pages (not just MAX_LIMIT) so thematic filtering never biases medians (#690).
+    stmt = _base_query().where(
+        MfSchemeORM.category == me.category,
+        MfSchemeORM.sub_category.in_(await _same_family_sub_categories(session, me)),
+        MfSchemeORM.plan == me.plan,
+        MfSchemeORM.option == me.option,
+    )
+    rows = (await session.execute(stmt)).all()
     same_group = [
-        i for i in candidates
-        if i["scheme_code"] != scheme_code and peer_group(i["name"], i["sub_category"]) == group
+        _summary(s, m, fa)
+        for s, m, fa in rows
+        if s.scheme_code != scheme_code and peer_group(s.name, s.sub_category or "") == group
     ]
+    return me, group, same_group
+
+
+async def get_peers(session: AsyncSession, scheme_code: int, limit: int = 8) -> list[dict]:
+    found = await _peer_group_items(session, scheme_code)
+    if found is None:
+        return []
+    _, _, same_group = found
     # Best 3-year return first across the pooled sub-categories; a fund with no figure goes last.
     same_group.sort(key=lambda i: (i["ret_3y"] is None, -(i["ret_3y"] or 0.0)))
     return same_group[:limit]
+
+
+_PEER_STAT_FIELDS = (
+    "ret_1y", "ret_3y", "ret_5y", "std_dev_3y", "sharpe_3y", "sortino_3y",
+    "max_drawdown_3y", "expense_ratio", "aum_cr",
+)
+
+
+async def get_peer_stats(session: AsyncSession, scheme_code: int) -> dict | None:
+    """Median metrics across the full active peer group (never biased to top 8 performers, #690)."""
+    found = await _peer_group_items(session, scheme_code)
+    if found is None:
+        return None
+    me, group, same_group = found
+    out: dict[str, object] = {
+        "peer_group": group,
+        "sub_category": me.sub_category,
+        "count": len(same_group),
+    }
+    for field in _PEER_STAT_FIELDS:
+        vals = [float(i[field]) for i in same_group if i.get(field) is not None]
+        out[field] = round(median(vals), 4) if vals else None
+    return out
 
 
 async def get_facets(session: AsyncSession) -> dict:

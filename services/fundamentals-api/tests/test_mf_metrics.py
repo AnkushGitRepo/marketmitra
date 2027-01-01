@@ -119,6 +119,23 @@ def test_a_three_for_two_split_is_not_a_crash(day_move):
     assert compute_metrics(split)["ret_3y"] == pytest.approx(compute_metrics(base)["ret_3y"], rel=0.05)
 
 
+@pytest.mark.parametrize("day_move", [-0.02, 0.0, 0.02])
+def test_a_two_for_three_consolidation_is_not_a_rally(day_move):
+    """Symmetric 2:3 reverse split (NAV x 1.5) is treated as a unit change too (#690)."""
+    base = _series(1500)
+    consol = [(d, nav if i < 750 else nav * 1.5 * (1 + day_move)) for i, (d, nav) in enumerate(base)]
+    assert compute_metrics(consol)["max_drawdown_3y"] == pytest.approx(0.0, abs=1e-6)
+    assert compute_metrics(consol)["ret_3y"] == pytest.approx(compute_metrics(base)["ret_3y"], rel=0.05)
+
+
+def test_compensating_single_day_spike_is_smoothed():
+    """A bad feed print that jumps +30% and immediately reverses back is ignored (#690)."""
+    base = _series(1500)
+    spiked = [(d, nav * 1.30 if i == 750 else nav) for i, (d, nav) in enumerate(base)]
+    assert compute_metrics(spiked)["max_drawdown_3y"] == pytest.approx(0.0, abs=1e-6)
+    assert compute_metrics(spiked)["ret_3y"] == pytest.approx(compute_metrics(base)["ret_3y"], rel=0.05)
+
+
 @pytest.mark.parametrize("ratio", [0.62, 0.72, 0.75])
 def test_a_large_fall_that_is_not_a_split_ratio_still_counts(ratio):
     base = _series(1500)
