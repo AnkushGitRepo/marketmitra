@@ -148,10 +148,10 @@ export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, note
                   {TAG_LABEL[row.tag]}{row.tag === 'wait' && row.waitFor ? `: ${row.waitFor}` : ''}
                 </span>
                 <span className={styles.actions}>
-                  <button type="button" className={styles.edit} aria-expanded={editing === entryKey(row)} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
+                  <button type="button" className={styles.edit} aria-label={`${editing === entryKey(row) ? 'Close' : 'Edit'} ${row.name ?? row.symbol}`} aria-expanded={editing === entryKey(row)} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
                     {editing === entryKey(row) ? 'Close' : 'Edit'}
                   </button>
-                  <button type="button" className={styles.danger} disabled={working} onClick={() => remove(row)}>Remove</button>
+                  <button type="button" className={styles.danger} aria-label={`Remove ${row.name ?? row.symbol}`} disabled={working} onClick={() => remove(row)}>Remove</button>
                 </span>
               </div>
               {row.kind === 'ipo' ? null : (
