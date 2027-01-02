@@ -25,7 +25,7 @@ export const COLOR_LABEL = {
   perf6m: 'Performance 6M, %',
   perfYtd: 'Performance this year, %',
   perfY: 'Performance 1Y, %',
-  relVolume: 'Relative volume',
+  relVolume: 'Relative volume so far',
   volatilityD: 'Day range, %',
 } as const;
 export type ColorKey = keyof typeof COLOR_LABEL;
@@ -46,5 +46,7 @@ export interface Heatmap {
   readonly tiles: readonly HeatmapTile[];
   /** Symbols with no live price, so a missing company is never silent. */
   readonly missing: readonly string[];
+  /** True when some companies' history or details did not load in time. */
+  readonly partial: boolean;
   readonly asOf: string;
 }
