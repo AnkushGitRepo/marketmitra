@@ -67,6 +67,16 @@
   margin-bottom: 14px;
 }
 
+.tabList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabList:empty {
+  display: none;
+}
+
 .tab,
 .newTab {
   border: 1px solid var(--app-border);
