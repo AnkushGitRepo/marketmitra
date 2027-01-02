@@ -87,3 +87,10 @@ export function buildBoard(
     )
     .map((x) => x.row);
 }
+
+/** What the confirmation says goes with an entry: removing it also deletes the alerts it created. */
+export function removalMessage(entry: Pick<ConvictionEntry, 'kind' | 'targetPrice' | 'maxPe'>): string {
+  if (entry.kind === 'ipo') return 'You will no longer get its date alerts from this board. A linked note is kept.';
+  if (entry.targetPrice === null && entry.maxPe === null) return 'A linked note is kept. This cannot be undone.';
+  return 'Your levels and the alerts it set are removed. A linked note is kept. This cannot be undone.';
+}

@@ -14,4 +14,9 @@ test('a target price creates one alert and shows on the board', async ({ page, r
 
   await page.goto('/markets');
   await expect(page.getByRole('link', { name: /INFY/ }).first()).toBeVisible();
+
+  // Removing asks first, and Cancel keeps the entry (#1191).
+  await page.getByRole('button', { name: 'Remove INFY' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Remove INFY' })).toBeVisible();
 });

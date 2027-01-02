@@ -1,11 +1,12 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { LiveStatus } from '@/components/common/LiveStatus';
 import { useState } from 'react';
 import Link from 'next/link';
 import { savingStatus } from '@/lib/ui/savingStatus';
 import { usePendingRefresh } from '@/lib/ui/usePendingRefresh';
-import { buildBoard, describeValuation, entryKey, type BoardRow, type ConvictionEntry, type TargetState, type ValuationState } from '@/lib/conviction/board';
+import { buildBoard, describeValuation, entryKey, removalMessage, type BoardRow, type ConvictionEntry, type TargetState, type ValuationState } from '@/lib/conviction/board';
 import { CONVICTION_TAGS, MAX_WAIT_FOR, type ConvictionTag, type TargetDirection } from '@/lib/conviction/schema';
 import { formatInr } from '@/lib/dashboard/format';
 import styles from './ConvictionBoard.module.css';
@@ -78,6 +79,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, note
   const rows = buildBoard(entries, prices);
   const [symbol, setSymbol] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<BoardRow | null>(null);
   const [busy, setBusy] = useState(false);
   const { working, label: savingLabel } = savingStatus(busy, refreshing);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +153,7 @@ export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, note
                   <button type="button" className={styles.edit} aria-label={`${editing === entryKey(row) ? 'Close' : 'Edit'} ${row.name ?? row.symbol}`} aria-expanded={editing === entryKey(row)} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
                     {editing === entryKey(row) ? 'Close' : 'Edit'}
                   </button>
-                  <button type="button" className={styles.danger} aria-label={`Remove ${row.name ?? row.symbol}`} disabled={working} onClick={() => remove(row)}>Remove</button>
+                  <button type="button" className={styles.danger} aria-label={`Remove ${row.name ?? row.symbol}`} disabled={working} onClick={() => setRemoving(row)}>Remove</button>
                 </span>
               </div>
               {row.kind === 'ipo' ? null : (
@@ -174,6 +176,19 @@ export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, note
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remove ${removing?.name ?? removing?.symbol ?? ''}?`}
+        message={removing ? removalMessage(removing) : ''}
+        confirmLabel="Remove"
+        busyLabel="Removing…"
+        busy={busy}
+        onConfirm={() => {
+          if (removing) void remove(removing).then(() => setRemoving(null));
+        }}
+        onCancel={() => setRemoving(null)}
+      />
     </section>
   );
 }
