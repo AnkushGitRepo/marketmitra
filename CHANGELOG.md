@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Nifty 50 list (heatmap, market breadth) had 49 companies: Tata Motors Passenger Vehicles was missing, and BSE now replaces Wipro as in the September 2026 index review. (#1206)
+
 ## [0.8.0] - 2027-01-02
 
 ### Added
