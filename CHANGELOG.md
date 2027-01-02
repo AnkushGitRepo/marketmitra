@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-02
+
 ### Added
 
 - The heatmap can also show the 100 largest companies, or up to 25 of the largest banks, IT software, pharma or automobile companies by market value (these are not the Nifty indices).
@@ -752,7 +754,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A security hardening pass: CodeQL, secret scanning with push protection, Dependabot, an SSRF-safe downloader, log-injection-safe logging, least-privilege workflow permissions and branch protection, with the CodeQL findings resolved.
 
-[Unreleased]: https://github.com/AnkushGitRepo/marketmitra/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/AnkushGitRepo/marketmitra/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/AnkushGitRepo/marketmitra/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/AnkushGitRepo/marketmitra/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/AnkushGitRepo/marketmitra/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AnkushGitRepo/marketmitra/compare/v0.4.0...v0.5.0
