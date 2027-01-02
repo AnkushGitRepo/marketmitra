@@ -6944,6 +6944,16 @@
               ],
               "default": "nifty50"
             }
+          },
+          {
+            "name": "intraday",
+            "in": "query",
+            "required": false,
+            "description": "`true` also works out change1h and change4h (in trading time, from 15-minute candles); otherwise they are null.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {

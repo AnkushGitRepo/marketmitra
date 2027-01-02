@@ -143,3 +143,12 @@ export async function getCandles(
   );
   return bars.slice(-last);
 }
+
+const RECENT_TTL_MS = 60_000;
+const recentCache = createTtlCache<Bar[]>(RECENT_TTL_MS);
+
+/** A few days of candles, for callers that need recent moves and not a chart's whole window. */
+export async function getRecentCandles(symbol: string, timeframe: Timeframe, days: number): Promise<Bar[]> {
+  const key = symbol.trim().toUpperCase();
+  return recentCache.get(`${key}:${timeframe}:${days}`, () => fetchBars(key, timeframe, new Date(Date.now() - days * DAY_MS)));
+}
