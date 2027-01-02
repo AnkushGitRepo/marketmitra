@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MAP_BOX, layoutHeatmap } from '@/lib/heatmap/layout';
 import { formatMetric, legendFor, toneFor } from '@/lib/heatmap/scale';
-import { COLOR_LABEL, SIZE_LABEL, UNIVERSES, UNIVERSE_LABEL, isIntradayColor, type ColorKey, type Heatmap as HeatmapData, type SizeKey, type Universe } from '@/lib/heatmap/types';
+import { COLOR_LABEL, GROUP_IDS, SIZE_LABEL, UNIVERSES, UNIVERSE_LABEL, isIntradayColor, type ColorKey, type Heatmap as HeatmapData, type SizeKey, type Universe } from '@/lib/heatmap/types';
 import { HeatmapTable } from './HeatmapTable';
 import styles from './Heatmap.module.css';
 
@@ -167,6 +167,7 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
           </ul>
           <p className={styles.note}>
             {intraday ? '1h and 4h count trading time: outside market hours they show the end of the last session. ' : ''}
+            {(GROUP_IDS as readonly string[]).includes(universe) ? 'Our own group: the largest companies by market value, not a Nifty index. ' : ''}
             {size === 'marketCap' ? 'Tile size is market value, not the official index weight. ' : ''}
             {leftOut.length > 0 ? `Not shown, no data: ${leftOut.join(', ')}. ` : ''}
             {data.partial ? 'Some history did not load, so some figures are missing. ' : ''}

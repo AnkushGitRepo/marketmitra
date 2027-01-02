@@ -6924,7 +6924,7 @@
           "Market data"
         ],
         "summary": "Heatmap figures for Nifty 50 or your holdings",
-        "description": "One row per company with price, sector and the size and colour figures of the Markets heatmap. A figure the sources cannot support is null. `universe=holdings` needs a signed-in session (not an access token); `nifty50` is public. Live Yahoo Finance quotes with the data service's daily history.",
+        "description": "One row per company with price, sector and the size and colour figures of the Markets heatmap. A figure the sources cannot support is null. `universe=holdings` needs a signed-in session (not an access token); the others are public. `top100`, `banks`, `it`, `pharma` and `auto` are the largest companies by market value from the screener, not NSE indices. Live Yahoo Finance quotes with the data service's daily history.",
         "security": [
           {
             "cookieAuth": []
@@ -6940,7 +6940,12 @@
               "type": "string",
               "enum": [
                 "holdings",
-                "nifty50"
+                "nifty50",
+                "top100",
+                "banks",
+                "it",
+                "pharma",
+                "auto"
               ],
               "default": "nifty50"
             }
