@@ -39,6 +39,16 @@ export function withHoldingsList(lists: readonly ViewList[], holdings: ReadonlyA
   return [{ id: HOLDINGS_LIST_ID, name: HOLDINGS_LIST_NAME, symbols, managed: true }, ...lists];
 }
 
+/** Rows a collapsed watchlist shows. */
+export const ROW_LIMIT = 8;
+/** Hiding only a row or two saves no space, so a list is capped only past this length. */
+const CAP_ABOVE = ROW_LIMIT + 2;
+
+export function capRows(symbols: readonly string[], expanded: boolean): { shown: string[]; canExpand: boolean } {
+  const canExpand = symbols.length > CAP_ABOVE;
+  return { shown: canExpand && !expanded ? symbols.slice(0, ROW_LIMIT) : [...symbols], canExpand };
+}
+
 export function isReservedName(name: string): boolean {
   return name.trim().toLowerCase() === HOLDINGS_LIST_NAME.toLowerCase();
 }

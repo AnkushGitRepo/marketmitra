@@ -11,7 +11,7 @@ import type { SearchResultOut } from '@/lib/dashboard/fundamentalsApi';
 import type { Quote } from '@/lib/dashboard/quotes';
 import type { UserWishlist } from '@/lib/wishlists/userWishlists';
 import { addToList, deleteList, removeFromList, type ListActionResult } from '@/lib/wishlists/actions';
-import { sortSymbols, withHoldingsList, type SortMode } from '@/lib/wishlists/view';
+import { capRows, sortSymbols, withHoldingsList, type SortMode } from '@/lib/wishlists/view';
 import { WatchlistRow } from './WatchlistRow';
 import styles from './WatchlistPanel.module.css';
 
@@ -46,6 +46,8 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [sort, setSort] = useState<SortMode>('default');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** The list shown in full; switching lists collapses again. */
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ message: string; retry?: () => void } | null>(null);
   const [query, setQuery] = useState('');
@@ -87,7 +89,8 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
   // The server-component prop is the source of truth (refreshed after every mutation); fall back to the first list if the active one is gone.
   const active = lists.find((l) => l.id === activeId) ?? lists[0] ?? null;
   const userLists = lists.filter((l) => !l.managed);
-  const shownSymbols = active ? sortSymbols(active.symbols, quotes, sort) : [];
+  const expanded = active !== null && expandedId === active.id;
+  const { shown: shownSymbols, canExpand } = capRows(active ? sortSymbols(active.symbols, quotes, sort) : [], expanded);
 
   const submitDialog = async (name: string) => {
     if (!dialog) return;
@@ -161,7 +164,11 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
     const target = { id: active.id, name: active.name };
     setQuery('');
     setResults([]);
-    await runAction(() => addToList(target, result.symbol));
+    // A new symbol goes to the end, which a collapsed list would hide.
+    await runAction(
+      () => addToList(target, result.symbol),
+      () => setExpandedId(target.id)
+    );
   };
 
   const removeSymbol = async (symbol: string) => {
@@ -196,7 +203,10 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
             aria-selected={w.id === active?.id}
             tabIndex={w.id === active?.id ? 0 : -1}
             className={`${styles.tab} ${w.id === active?.id ? styles.tabActive : ''}`}
-            onClick={() => setActiveId(w.id)}
+            onClick={() => {
+              setActiveId(w.id);
+              if (w.id !== active?.id) setExpandedId(null);
+            }}
             onDoubleClick={w.managed ? undefined : () => openDialog({ mode: 'rename', target: { id: w.id, name: w.name } })}
             title={w.managed ? 'Follows your portfolio' : 'Double-click to rename'}
           >
@@ -255,7 +265,7 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
           </div>
           )}
 
-          <div className={styles.rows}>
+          <div className={styles.rows} id="wl-rows">
             {active.symbols.length === 0 && <p className={styles.emptyRows}>Nothing here yet. Add a symbol above.</p>}
             {shownSymbols.map((symbol) => (
               <WatchlistRow
@@ -268,6 +278,17 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
               />
             ))}
           </div>
+          {canExpand && (
+            <button
+              type="button"
+              className={styles.showAll}
+              aria-expanded={expanded}
+              aria-controls="wl-rows"
+              onClick={() => setExpandedId(expanded ? null : active.id)}
+            >
+              {expanded ? 'Show less' : `Show all ${active.symbols.length}`}
+            </button>
+          )}
           {active.symbols.length > 0 && <p className={styles.note}>Trend lines show the last month.</p>}
         </>
       ) : (

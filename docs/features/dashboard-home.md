@@ -68,7 +68,7 @@ Non-goals (as implemented today):
 
 **Generate the AI Daily Brief.** If the user has a stored brief the page shows it. If the user has no key, the card shows the key set-up prompt with the benefit text. "Generate brief" or "Write a fresh brief" posts to `/api/insights/portfolio`. "Regenerate" posts with `force: true`. The flow is in section 4.
 
-**Deep dive.** A footer link opens Mitra chat with a prefilled prompt (`/mitra?q=...`). It appears only when a key is saved (`StructuredBriefCard.tsx:237`).
+**Deep dive.** An "Open in Mitra" button under the brief opens Mitra chat with a prefilled prompt (`/mitra?q=...`). It appears only when a key is saved (`StructuredBriefCard.tsx:237`).
 
 **Open IPOs.** The IPO card lists up to five open issues with a GMP figure and a closing date, and links to `/ipos`. With none open, it shows one line and a link to upcoming IPOs.
 

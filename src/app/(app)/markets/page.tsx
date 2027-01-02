@@ -154,7 +154,7 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
           <BreadthCard breadth={overview.breadth} />
         </div>
 
-        <div className={styles.watch}>
+        <div className={styles.column}>
           {userId ? (
             <WatchlistPanel watchlists={watchlists} quotes={quotes} sparks={sparks} holdings={holdings} />
           ) : (
@@ -162,11 +162,7 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
           )}
         </div>
 
-        <div className={styles.sectors}>
-          <SectorPerformanceCard sectors={overview.sectors} />
-        </div>
-
-        <div className={styles.pulse}>
+        <div className={styles.column}>
           <StructuredBriefCard
             surface="market"
             title="Mitra Market Pulse"
@@ -179,22 +175,22 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
             noKeyText="to get a three-point read on how the market is trading. MarketMitra charges nothing for it."
             chatPrompt="How is the market trading today? Cover breadth, the strongest and weakest sectors and what the headlines say."
           />
+
+          {userId ? (
+            <ConvictionBoard
+              entries={convictionEntries}
+              prices={convictionPrices}
+              pes={convictionPes}
+              navDates={navDates}
+              ipoLines={ipoLines}
+              notes={userNotes.map((n) => ({ id: n.id, title: n.title }))}
+              suggestions={allSymbols}
+            />
+          ) : null}
+
+          <SectorPerformanceCard sectors={overview.sectors} />
         </div>
       </div>
-
-      {userId ? (
-        <div className={styles.conviction}>
-          <ConvictionBoard
-            entries={convictionEntries}
-            prices={convictionPrices}
-            pes={convictionPes}
-            navDates={navDates}
-            ipoLines={ipoLines}
-            notes={userNotes.map((n) => ({ id: n.id, title: n.title }))}
-            suggestions={allSymbols}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

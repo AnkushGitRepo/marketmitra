@@ -147,20 +147,20 @@ export function ConvictionBoard({ entries, prices, pes, navDates, ipoLines, note
                 <span className={styles.tag} data-tag={row.tag}>
                   {TAG_LABEL[row.tag]}{row.tag === 'wait' && row.waitFor ? `: ${row.waitFor}` : ''}
                 </span>
-                {row.kind === 'ipo' ? null : (
-                  <>
-                    <span className={styles.price}>{row.price === null ? '—' : formatInr(row.price)}</span>
-                    <span className={styles.target}>{targetText(row)}</span>
-                    <span className={styles.state} data-state={row.state}>{STATE_LABEL[row.state]} · {distanceText(row)}</span>
-                  </>
-                )}
                 <span className={styles.actions}>
-                  <button type="button" className={styles.link} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
+                  <button type="button" className={styles.edit} aria-label={`${editing === entryKey(row) ? 'Close' : 'Edit'} ${row.name ?? row.symbol}`} aria-expanded={editing === entryKey(row)} onClick={() => setEditing(editing === entryKey(row) ? null : entryKey(row))}>
                     {editing === entryKey(row) ? 'Close' : 'Edit'}
                   </button>
-                  <button type="button" className={styles.danger} disabled={working} onClick={() => remove(row)}>Remove</button>
+                  <button type="button" className={styles.danger} aria-label={`Remove ${row.name ?? row.symbol}`} disabled={working} onClick={() => remove(row)}>Remove</button>
                 </span>
               </div>
+              {row.kind === 'ipo' ? null : (
+                <div className={styles.figures}>
+                  <span className={styles.price}>{row.price === null ? '—' : formatInr(row.price)}</span>
+                  <span className={styles.target}>{targetText(row)}</span>
+                  <span className={styles.state} data-state={row.state}>{STATE_LABEL[row.state]} · {distanceText(row)}</span>
+                </div>
+              )}
               {row.kind === 'ipo' ? <p className={styles.note}>{ipoLines[entryKey(row)] ?? 'IPO'}</p> : null}
               {row.kind === 'fund' ? <p className={styles.note}>Mutual fund · {navDates[entryKey(row)] ? `NAV dated ${navDates[entryKey(row)]}` : 'NAV not available'}</p> : null}
               {row.maxPe !== null ? <p className={styles.note}>{valuationText(row, pes[row.symbol])}</p> : null}

@@ -7,6 +7,7 @@ import {
   sortSymbols,
   validateWatchlistName,
   withHoldingsList,
+  capRows,
   type ViewList,
 } from './view';
 
@@ -73,5 +74,18 @@ describe('sortSymbols with an unknown day change (#715)', () => {
   it('puts it last in both directions', () => {
     expect(sortSymbols(['AAA', 'BBB', 'CCC'], quotes, 'gain')).toEqual(['CCC', 'BBB', 'AAA']);
     expect(sortSymbols(['AAA', 'BBB', 'CCC'], quotes, 'loss')).toEqual(['BBB', 'CCC', 'AAA']);
+  });
+});
+
+describe('capRows', () => {
+  const symbols = (n: number): string[] => Array.from({ length: n }, (_, i) => `S${i}`);
+
+  it('shows a short list whole, with nothing to expand', () => {
+    expect(capRows(symbols(10), false)).toEqual({ shown: symbols(10), canExpand: false });
+  });
+
+  it('caps a long list at the row limit until expanded', () => {
+    expect(capRows(symbols(13), false)).toEqual({ shown: symbols(8), canExpand: true });
+    expect(capRows(symbols(13), true)).toEqual({ shown: symbols(13), canExpand: true });
   });
 });
