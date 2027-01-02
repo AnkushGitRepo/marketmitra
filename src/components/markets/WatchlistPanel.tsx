@@ -194,26 +194,29 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
         )}
       </div>
 
-      <div className={styles.tabs} role="tablist" aria-label="Your watchlists" onKeyDown={onRovingKeys}>
-        {lists.map((w) => (
-          <button
-            key={w.id}
-            type="button"
-            role="tab"
-            aria-selected={w.id === active?.id}
-            tabIndex={w.id === active?.id ? 0 : -1}
-            className={`${styles.tab} ${w.id === active?.id ? styles.tabActive : ''}`}
-            onClick={() => {
-              setActiveId(w.id);
-              if (w.id !== active?.id) setExpandedId(null);
-            }}
-            onDoubleClick={w.managed ? undefined : () => openDialog({ mode: 'rename', target: { id: w.id, name: w.name } })}
-            title={w.managed ? 'Follows your portfolio' : 'Double-click to rename'}
-          >
-            {w.name}
-            <span className={styles.tabCount}>{w.symbols.length}</span>
-          </button>
-        ))}
+      <div className={styles.tabs}>
+        {/* Only tabs belong in a tablist; the create button sits beside it. */}
+        <div className={styles.tabList} role="tablist" aria-label="Your watchlists" onKeyDown={onRovingKeys}>
+          {lists.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              role="tab"
+              aria-selected={w.id === active?.id}
+              tabIndex={w.id === active?.id ? 0 : -1}
+              className={`${styles.tab} ${w.id === active?.id ? styles.tabActive : ''}`}
+              onClick={() => {
+                setActiveId(w.id);
+                if (w.id !== active?.id) setExpandedId(null);
+              }}
+              onDoubleClick={w.managed ? undefined : () => openDialog({ mode: 'rename', target: { id: w.id, name: w.name } })}
+              title={w.managed ? 'Follows your portfolio' : 'Double-click to rename'}
+            >
+              {w.name}
+              <span className={styles.tabCount}>{w.symbols.length}</span>
+            </button>
+          ))}
+        </div>
         <button type="button" className={styles.newTab} onClick={() => openDialog({ mode: 'create' })}>
           + New Watchlist
         </button>
