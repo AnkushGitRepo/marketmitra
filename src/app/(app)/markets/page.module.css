@@ -48,38 +48,67 @@
   }
 }
 
-/* Phone: indices, watchlist first, then sectors, pulse and breadth by scrolling. */
+/* One column up to desktop: indices, breadth, watchlist, Mitra pulse, conviction board, sectors. */
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'indices' 'watch' 'sectors' 'pulse' 'breadth';
   gap: 16px;
 }
 
-.indices { grid-area: indices; min-width: 0; }
-.breadth { grid-area: breadth; min-width: 0; }
-.watch { grid-area: watch; min-width: 0; }
-.sectors { grid-area: sectors; min-width: 0; }
-.pulse { grid-area: pulse; min-width: 0; }
+.indices,
+.breadth,
+.column {
+  min-width: 0;
+}
 
-/* The breadth card carries its own bottom margin for the desktop bar; the grid gap handles spacing here. */
-.breadth > * { margin-bottom: 0; }
+/* The cards carry their own bottom margin elsewhere; the grid gap handles spacing here. */
+.indices > *,
+.breadth > * {
+  margin-bottom: 0;
+}
 
-/* Desktop: breadth joins the top bar, then watchlist (65%) beside sectors and Mitra pulse (35%). */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Desktop: two independent columns, so a long card on one side leaves no hole beside it. */
 @media (min-width: 1100px) {
   .grid {
-    grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
-    grid-template-areas:
-      'indices indices'
-      'breadth breadth'
-      'watch sectors'
-      'watch pulse';
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     align-items: start;
+  }
+
+  .indices,
+  .breadth {
+    grid-column: 1 / -1;
   }
 }
 
-.conviction { margin-top: 20px; min-width: 0; }
+/* Wide desktop: breadth joins the row of index cards. */
+@media (min-width: 1440px) {
+  .grid {
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+  }
+
+  .indices {
+    grid-column: 1 / 18;
+  }
+
+  .breadth {
+    grid-column: 18 / -1;
+    align-self: end;
+  }
+
+  .column {
+    grid-column: 1 / 15;
+  }
+
+  .column + .column {
+    grid-column: 15 / -1;
+  }
+}
 
 .viewTabs { display: inline-flex; gap: 4px; margin: 0 0 20px; padding: 4px; border-radius: var(--radius-pill); background: var(--app-border-softer); }
 .viewTab { padding: 7px 16px; border-radius: var(--radius-pill); font-size: 13.5px; font-weight: 500; color: var(--app-text-subtle); text-decoration: none; }
