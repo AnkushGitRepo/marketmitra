@@ -103,6 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Screen readers no longer count "New Watchlist" as one of your watchlist tabs. (#1192)
 - Removing a stock, fund or IPO from the Conviction board now asks first and says which alerts go with it. (#1191)
 - Advisor promoter-pledge screening stays visible as `unknown` instead of blocking every stock while no pledge data source exists; `lastRebalancedOn` on `GET /api/advisor/plan` now rejects impossible calendar dates (e.g. `2026-13-45`); dip detection no longer matches `"invest in gold"` or `"invest in ... for retirement"`; and the 14-day dip cooldown is now recorded only after the chat reply succeeds. (#758)
 - Advisor fit checks now match excluded industries against both the company's sector and its finer industry, excluding matches instead of only warning. (#1114)
