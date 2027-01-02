@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoard, describeTarget, describeValuation, entryKey, normalizeSymbol, targetReached, type ConvictionEntry } from './board';
+import { buildBoard, describeTarget, describeValuation, entryKey, normalizeSymbol, removalMessage, targetReached, type ConvictionEntry } from './board';
 import { convictionInputSchema } from './schema';
 
 const entry = (over: Partial<ConvictionEntry>): ConvictionEntry => ({
@@ -82,5 +82,20 @@ describe('normalizeSymbol', () => {
     expect(normalizeSymbol(undefined, ' tcs ')).toBe('TCS');
     expect(normalizeSymbol('fund', '120503')).toBe('120503');
     expect(normalizeSymbol('ipo', 'Acme-IPO')).toBe('acme-ipo');
+  });
+});
+
+describe('removalMessage', () => {
+  it('says which alerts go with the entry', () => {
+    expect(removalMessage({ targetPrice: 100, maxPe: null })).toContain('alerts it set');
+    expect(removalMessage({ targetPrice: null, maxPe: 20 })).toContain('alerts it set');
+  });
+
+  it('does not mention alerts for an entry with no levels', () => {
+    expect(removalMessage({ targetPrice: null, maxPe: null })).not.toContain('alert');
+  });
+
+  it('warns that an IPO stops sending its date alerts', () => {
+    expect(removalMessage({ kind: 'ipo', targetPrice: null, maxPe: null })).toContain('date alerts');
   });
 });
