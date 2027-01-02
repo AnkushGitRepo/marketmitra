@@ -238,7 +238,7 @@ export function StructuredBriefCard({ surface, title, endpoint, body, initial, g
 
       {hasKey && (
         <Link href={`/mitra?q=${encodeURIComponent(chatPrompt)}`} className={styles.footer}>
-          Deep dive in Mitra chat <span aria-hidden="true">→</span>
+          Open in Mitra
         </Link>
       )}
     </section>

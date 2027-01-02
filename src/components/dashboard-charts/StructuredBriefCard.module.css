@@ -163,14 +163,17 @@
 .footer {
   display: inline-block;
   margin-top: 12px;
+  padding: 7px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-pill);
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--app-teal-strong);
+  color: var(--app-ink);
   text-decoration: none;
 }
 
 .footer:hover {
-  text-decoration: underline;
+  background: var(--app-pill-bg);
 }
 
 .skeleton {
