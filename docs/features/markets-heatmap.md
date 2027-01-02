@@ -27,6 +27,11 @@ Nothing is stored. Holdings are read from `holdings`.
 - A split shows correctly only once the data service has refetched that company's history (adjusted by `yfinance`).
 - Performance uses split- and dividend-adjusted history, so it can differ slightly from a price chart.
 
+## Tile names
+
+Every tile shows its symbol; the text shrinks with the tile (a few pixels on the smallest ones in Largest 100, where the
+hover label and the table are the readable way). Tiles of at least 150×90 px also show the company name.
+
 ## Own groups
 
 `groups.ts`: the 100 largest companies, and up to 25 of the largest banks, IT software, pharma and automobile companies by the
