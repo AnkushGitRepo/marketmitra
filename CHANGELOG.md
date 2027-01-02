@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Markets page is laid out in two columns with the Conviction board beside your watchlists, breadth sits with the index cards on wide screens, and long watchlists collapse behind "Show all".
+- The link under a Mitra brief is now an "Open in Mitra" button.
 - Advisor's quality screen now checks lenders on 5-year average ROE (≥ 10%) instead of skipping return checks, and narrows the debt/equity exemption to lenders (banks, NBFCs, housing finance) instead of all Financial Services companies. (#931)
 - Scheduled `company_master` refreshes are now add-only (absent symbols are logged as orphans instead of deleted) and skip refreshing when the live NSE CSV is unusable instead of falling back to the bundled copy. (#684)
 - Email sending (`claimEmail`) now fails closed when cost controls cannot be read or usage cannot be counted, matching operator AI spend limits, and admin actions are now logged to a 90-day TTL `adminAudit` collection. (#733)

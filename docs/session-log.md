@@ -99,3 +99,9 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 - **State:** `main` at `9bb5bb7`, **0 open issues** in `AnkushGitRepo/marketmitra`.
 **Verified:** CI (build, python, e2e, CodeQL, GitGuardian, Dependency review) green on every PR; local MongoDB `account.integration.test.ts` (7/7), full Python `pytest` (1,027 passed, 63 skipped), smoke tests on `00039-fvn` and `173fe31`.
 **Not verified:** Vercel deploy of `9bb5bb7` (`#753`, `#1114`, `#931`, `#758` are merged on `main`, awaiting maintainer go-ahead to deploy); no Python changes since `00039-fvn`.
+
+## 2027-01-02 — Markets page layout (#1189)
+
+**What changed:** From an external design critique the maintainer passed on, took the layout points only: two columns (watchlists; Mitra pulse, conviction board, sector performance), breadth beside the index cards from 1440px, watchlists longer than ten rows collapse, narrower conviction rows, and the brief card's chat link is now an "Open in Mitra" button (shared with dashboard, News, IPO). Heatmap filed as `#1190` (`needs-decision`). Left out: agent-only DOM data/Markdown mirror, new animation and shortcuts.
+**Verified:** lint, typecheck, unit tests, and a local build with made-up data checked at 1600, 1280 and 390px.
+**Not verified:** production; a real AI brief (no key in the preview, so the new button was not seen on screen).
