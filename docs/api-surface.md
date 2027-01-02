@@ -351,7 +351,8 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 
 ### `GET /api/markets/heatmap`
 
-`?universe=nifty50` (default, public, cached five minutes) or `holdings` (signed-in session only, not cached; access tokens
+`?universe=nifty50` (default), `top100`, `banks`, `it`, `pharma`, `auto` (all public, cached five minutes; the last five are
+the largest companies by market value from the screener, not NSE indices) or `holdings` (signed-in session only, not cached; access tokens
 are not accepted). Returns `{ universe, tiles, missing, partial, asOf }`; each tile has the price, sector and the size and
 colour figures, null where the sources cannot support one. `intraday=true` adds the 1h and 4h changes (trading time, from
 15-minute candles). `partial` means some history did not load.

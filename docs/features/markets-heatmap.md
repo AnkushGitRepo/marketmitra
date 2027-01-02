@@ -27,9 +27,14 @@ Nothing is stored. Holdings are read from `holdings`.
 - A split shows correctly only once the data service has refetched that company's history (adjusted by `yfinance`).
 - Performance uses split- and dividend-adjusted history, so it can differ slightly from a price chart.
 
+## Own groups
+
+`groups.ts`: the 100 largest companies, and up to 25 of the largest banks, IT software, pharma and automobile companies by the
+screener's market value. They are not the NSE indices; the card says so.
+
 ## Not offered
 
-Other indices (no constituent list in the repository).
+Other NSE indices (#1199: their lists are not used).
 
 ## Intraday
 
