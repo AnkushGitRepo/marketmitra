@@ -349,6 +349,12 @@ A signed-in account that is deactivated or pending deletion gets `423` from ever
 - **Errors:** `401` bad/missing token, `503` `CRON_SECRET` unconfigured (not a self-hosted development run), `500` if the cycle throws.
 - **Note:** the handler degrades gracefully — a symbol with no live quote is skipped (counted in `skippedNoData`), never fired or auto-resolved on stale data.
 
+### `GET /api/markets/heatmap`
+
+`?universe=nifty50` (default, public, cached five minutes) or `holdings` (signed-in session only, not cached; access tokens
+are not accepted). Returns `{ universe, tiles, missing, partial, asOf }`; each tile has the price, sector and the size and
+colour figures, null where the sources cannot support one. `partial` means some history did not load.
+
 ### `GET /api/markets/overview`
 
 - **Auth:** public. **Purpose:** NIFTY 50 breadth and NSE sectoral index moves for the Markets page.
