@@ -36,7 +36,7 @@ export function HeatmapTable({ tiles, color, size }: HeatmapTableProps) {
               </th>
               <td><span className={styles.chip} data-tone={toneFor(color, t.metrics[color])}>{formatMetric(color, t.metrics[color])}</span></td>
               <td>{t.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
-              {size === 'mono' ? null : <td>{t.metrics[size] === null ? '—' : compact.format(t.metrics[size])}</td>}
+              {size === 'mono' ? null : <td>{t.metrics[size] === null ? '—' : `${size === 'value' || size === 'marketCap' || size.startsWith('turnover') ? '₹' : ''}${compact.format(t.metrics[size])}`}</td>}
             </tr>
           ))}
         </tbody>

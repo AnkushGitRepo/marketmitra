@@ -11,7 +11,7 @@
 
 .map { position: relative; width: 100%; }
 .sector { position: absolute; display: flex; flex-direction: column; padding: 1px; box-sizing: border-box; overflow: hidden; }
-.sectorName { flex: none; font-size: 11px; font-weight: 600; line-height: 18px; color: var(--app-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sectorName { flex: none; min-height: 0; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--app-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sectorTiles { position: relative; flex: 1; min-height: 0; }
 /* The selector outranks the global 44px touch minimum: a tile's size is its data, and the table view serves touch. */
 .map a.tile { position: absolute; min-width: 0; min-height: 0; box-sizing: border-box; border: 1px solid var(--color-surface); border-radius: 6px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; text-decoration: none; line-height: 1.25; }
@@ -20,7 +20,7 @@
 .symbol { font-weight: 700; }
 /* The font shrinks with the tile so a ten-letter symbol fits; below 60px it is left to the label and the table. */
 @container (min-width: 60px) and (min-height: 18px) { .symbol { display: block; font-size: min(11px, 13cqw); } }
-@container (min-width: 52px) and (min-height: 34px) { .value { display: block; } }
+@container (min-width: 60px) and (min-height: 34px) { .value { display: block; } }
 @container (min-width: 110px) and (min-height: 70px) { .symbol { font-size: 15px; } .value { font-size: 13px; } }
 
 /* Each pair keeps at least 4.5:1 contrast. The figure is always written too, so colour is not the only signal. */

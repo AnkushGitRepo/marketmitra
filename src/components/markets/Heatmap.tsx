@@ -49,16 +49,20 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
   const key = `${universe}:${attempt}`;
   useEffect(() => {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(new Error('Loading took too long.')), TIMEOUT_MS);
+    let replaced = false;
+    const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
     load(universe, controller.signal)
-      .then((data) => setLoaded({ key, data, error: null }))
+      .then((data) => {
+        if (!replaced) setLoaded({ key, data, error: null });
+      })
       .catch((err: unknown) => {
-        // An abort without a reason is this effect being replaced, not a failure.
-        if (controller.signal.aborted && !(controller.signal.reason instanceof Error && controller.signal.reason.message)) return;
-        setLoaded({ key, data: null, error: err instanceof Error ? err.message : 'Market data could not be loaded.' });
+        if (replaced) return;
+        const error = controller.signal.aborted ? 'Loading took too long.' : err instanceof Error ? err.message : 'Market data could not be loaded.';
+        setLoaded({ key, data: null, error });
       })
       .finally(() => window.clearTimeout(timer));
     return () => {
+      replaced = true;
       window.clearTimeout(timer);
       controller.abort();
     };
@@ -105,8 +109,10 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
         </label>
       </div>
 
+      {/* Always mounted, so loading and its end are both announced. */}
+      <p className="sr-only" role="status">{current ? (current.error ? '' : `${UNIVERSE_LABEL[universe]} loaded`) : `Loading ${UNIVERSE_LABEL[universe]}`}</p>
       {!current ? (
-        <p className={styles.state} role="status">Loading {UNIVERSE_LABEL[universe]}…</p>
+        <p className={styles.state} aria-hidden="true">Loading {UNIVERSE_LABEL[universe]}…</p>
       ) : current.error ? (
         <div className={styles.state} role="alert">
           <p>{current.error}</p>
@@ -128,11 +134,11 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
             <div className={styles.map} style={{ aspectRatio: `${MAP_BOX.width} / ${MAP_BOX.height}` }}>
               {map.sectors.map((s) => (
                 <div key={s.item} className={styles.sector} style={{ left: pct(s.x, MAP_BOX.width), top: pct(s.y, MAP_BOX.height), width: pct(s.width, MAP_BOX.width), height: pct(s.height, MAP_BOX.height) }}>
-                  <span className={styles.sectorName} title={s.item}>{s.item}</span>
+                  <span className={styles.sectorName} style={{ height: pct(s.head, s.height) }} title={s.item}>{s.item}</span>
                   <div className={styles.sectorTiles}>
                     {s.tiles.map(({ item, x, y, width, height }) => {
                       const value = formatMetric(color, item.metrics[color]);
-                      const label = `${item.name} (${item.symbol}), ${COLOR_LABEL[color]} ${value}, price ₹${item.price.toLocaleString('en-IN')}`;
+                      const label = `${item.name} (${item.symbol}), ${item.sector}, ${COLOR_LABEL[color]} ${value}, price ₹${item.price.toLocaleString('en-IN')}`;
                       const inner = { width: s.width, height: s.tiles.reduce((max, t) => Math.max(max, t.y + t.height), 0) };
                       return (
                         <Link
@@ -161,7 +167,8 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
           <p className={styles.note}>
             {size === 'marketCap' ? 'Tile size is market value, not the official index weight. ' : ''}
             {leftOut.length > 0 ? `Not shown, no data: ${leftOut.join(', ')}. ` : ''}
-            Yahoo Finance data, may be delayed. “—” means the figure is not available.
+            {data.partial ? 'Some history did not load, so some figures are missing. ' : ''}
+            Yahoo Finance data as of {new Date(data.asOf).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}, may be delayed. “—” means the figure is not available.
           </p>
         </>
       ) : null}
