@@ -4,6 +4,7 @@ import { BullionView } from '@/components/markets/BullionView';
 import { getCommodities } from '@/lib/commodities/getCommodities';
 import { StructuredBriefCard } from '@/components/dashboard-charts/StructuredBriefCard';
 import { IndexStrip } from '@/components/dashboard-charts/IndexStrip';
+import { Heatmap } from '@/components/markets/Heatmap';
 import { BreadthCard } from '@/components/markets/BreadthCard';
 import { SectorPerformanceCard } from '@/components/markets/SectorPerformanceCard';
 import { ConvictionBoard } from '@/components/markets/ConvictionBoard';
@@ -152,6 +153,10 @@ export default async function MarketsPage({ searchParams }: { readonly searchPar
 
         <div className={styles.breadth}>
           <BreadthCard breadth={overview.breadth} />
+        </div>
+
+        <div className={styles.heatmap}>
+          <Heatmap hasHoldings={holdings.length > 0} />
         </div>
 
         <div className={styles.column}>
