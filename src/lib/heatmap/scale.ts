@@ -3,7 +3,7 @@ import type { ColorKey } from './types';
 export type Tone = 'neg3' | 'neg2' | 'neg1' | 'flat' | 'pos1' | 'pos2' | 'pos3' | 'heat0' | 'heat1' | 'heat2' | 'heat3' | 'none';
 
 /** The move, in percent, that earns the strongest colour: longer periods move more. */
-const STRONG: Partial<Record<ColorKey, number>> = { changeD: 2, perfW: 5, perfM: 10, perf3m: 20, perf6m: 30, perfYtd: 40, perfY: 40 };
+const STRONG: Partial<Record<ColorKey, number>> = { change1h: 1, change4h: 1.5, changeD: 2, perfW: 5, perfM: 10, perf3m: 20, perf6m: 30, perfYtd: 40, perfY: 40 };
 const HEAT: Partial<Record<ColorKey, readonly [number, number, number]>> = { relVolume: [1, 1.5, 2.5], volatilityD: [1.5, 3, 5] };
 
 export function toneFor(key: ColorKey, value: number | null): Tone {

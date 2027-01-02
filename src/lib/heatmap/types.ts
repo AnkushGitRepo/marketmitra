@@ -18,6 +18,8 @@ export const SIZE_LABEL = {
 export type SizeKey = keyof typeof SIZE_LABEL;
 
 export const COLOR_LABEL = {
+  change1h: 'Change 1h, %',
+  change4h: 'Change 4h, %',
   changeD: 'Change today, %',
   perfW: 'Performance 1W, %',
   perfM: 'Performance 1M, %',
@@ -29,6 +31,8 @@ export const COLOR_LABEL = {
   volatilityD: 'Day range, %',
 } as const;
 export type ColorKey = keyof typeof COLOR_LABEL;
+/** Colours that need candles, which are only loaded when asked for. */
+export const isIntradayColor = (key: ColorKey): boolean => key === 'change1h' || key === 'change4h';
 
 /** Null means the source did not give enough to work it out: never shown as zero. */
 export type HeatmapMetrics = Readonly<Record<Exclude<SizeKey, 'mono'> | ColorKey, number | null>>;

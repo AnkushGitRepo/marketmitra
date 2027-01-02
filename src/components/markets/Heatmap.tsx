@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MAP_BOX, layoutHeatmap } from '@/lib/heatmap/layout';
 import { formatMetric, legendFor, toneFor } from '@/lib/heatmap/scale';
-import { COLOR_LABEL, SIZE_LABEL, UNIVERSES, UNIVERSE_LABEL, type ColorKey, type Heatmap as HeatmapData, type SizeKey, type Universe } from '@/lib/heatmap/types';
+import { COLOR_LABEL, SIZE_LABEL, UNIVERSES, UNIVERSE_LABEL, isIntradayColor, type ColorKey, type Heatmap as HeatmapData, type SizeKey, type Universe } from '@/lib/heatmap/types';
 import { HeatmapTable } from './HeatmapTable';
 import styles from './Heatmap.module.css';
 
@@ -22,8 +22,8 @@ interface Loaded {
   readonly error: string | null;
 }
 
-async function load(universe: Universe, signal: AbortSignal): Promise<HeatmapData> {
-  const res = await fetch(`/api/markets/heatmap?universe=${universe}`, { signal });
+async function load(universe: Universe, intraday: boolean, signal: AbortSignal): Promise<HeatmapData> {
+  const res = await fetch(`/api/markets/heatmap?universe=${universe}${intraday ? '&intraday=true' : ''}`, { signal });
   const body = (await res.json().catch(() => null)) as { data?: HeatmapData; error?: string } | null;
   if (!res.ok || !body?.data) throw new Error(body?.error ?? 'Market data could not be loaded.');
   return body.data;
@@ -46,12 +46,13 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
     return () => media.removeEventListener('change', apply);
   }, []);
 
-  const key = `${universe}:${attempt}`;
+  const intraday = isIntradayColor(color);
+  const key = `${universe}:${intraday}:${attempt}`;
   useEffect(() => {
     const controller = new AbortController();
     let replaced = false;
     const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
-    load(universe, controller.signal)
+    load(universe, intraday, controller.signal)
       .then((data) => {
         if (!replaced) setLoaded({ key, data, error: null });
       })
@@ -66,7 +67,7 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [universe, key]);
+  }, [universe, intraday, key]);
 
   const current = loaded?.key === key ? loaded : null;
   const size: SizeKey = chosenSize && sizesFor(universe).includes(chosenSize) ? chosenSize : universe === 'holdings' ? 'value' : 'marketCap';
@@ -165,6 +166,7 @@ export function Heatmap({ hasHoldings }: { readonly hasHoldings: boolean }) {
             {legendFor(color).map((l) => <li key={l.tone}><span className={styles.swatch} data-tone={l.tone} aria-hidden="true" />{l.label}</li>)}
           </ul>
           <p className={styles.note}>
+            {intraday ? '1h and 4h count trading time: outside market hours they show the end of the last session. ' : ''}
             {size === 'marketCap' ? 'Tile size is market value, not the official index weight. ' : ''}
             {leftOut.length > 0 ? `Not shown, no data: ${leftOut.join(', ')}. ` : ''}
             {data.partial ? 'Some history did not load, so some figures are missing. ' : ''}

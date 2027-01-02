@@ -44,6 +44,18 @@ describe('computeMetrics', () => {
     expect(weekend.relVolume).toBeCloseTo(3);
   });
 
+  it('measures 1h and 4h in trading time from 15-minute closes', () => {
+    const closes = Array.from({ length: 20 }, (_, i) => 100 + i);
+    const m15 = computeMetrics(live, history, null, now, closes);
+    expect(m15.change1h).toBeCloseTo((120 / 115 - 1) * 100);
+    expect(m15.change4h).toBeCloseTo((120 / 103 - 1) * 100);
+  });
+
+  it('leaves them blank without enough candles', () => {
+    const few = computeMetrics(live, history, null, now, [100, 101]);
+    expect([few.change1h, few.change4h]).toEqual([null, null]);
+  });
+
   it('values a holding only when a quantity is given', () => {
     expect(m.value).toBeNull();
     expect(computeMetrics(live, history, 10, now).value).toBe(1200);

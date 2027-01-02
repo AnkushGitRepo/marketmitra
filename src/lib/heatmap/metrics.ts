@@ -23,6 +23,8 @@ const WEEK_SESSIONS = 5;
 const MONTH_SESSIONS = 21;
 /** Sessions that "usual volume" is averaged over. */
 const USUAL_SESSIONS = 10;
+/** 15-minute candles in an hour of trading. */
+const BARS_PER_HOUR = 4;
 /** How far a bar may sit from the date it stands for: weekends, holidays, a one-year fetch. */
 const GRACE_DAYS = 7;
 /** For a short period the allowance shrinks, so a few days of history never passes for a week. */
@@ -46,7 +48,12 @@ function total(points: readonly DayPoint[], sessions: number, of: (p: DayPoint) 
   return slice.every((p) => p.volume !== null) ? slice.reduce((sum, p) => sum + of(p), 0) : null;
 }
 
-export function computeMetrics(quote: LiveQuote, history: readonly DayPoint[], quantity: number | null, now: Date): HeatmapMetrics {
+export function computeMetrics(quote: LiveQuote, history: readonly DayPoint[], quantity: number | null, now: Date, quarterHours: readonly number[] = []): HeatmapMetrics {
+  /** Counted in bars, so outside market hours it describes the end of the last session. */
+  const hoursAgo = (hours: number): number | null => {
+    const base = quarterHours[quarterHours.length - 1 - hours * BARS_PER_HOUR];
+    return base !== undefined && base > 0 ? (quote.price / base - 1) * 100 : null;
+  };
   const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date));
   const ago = (days: number): string => isoDay(now.getTime() - days * DAY_MS);
   // A history that stopped updating would put old moves under today's labels, so it is not used at all.
@@ -67,6 +74,8 @@ export function computeMetrics(quote: LiveQuote, history: readonly DayPoint[], q
     turnover1d: volume1d === null ? null : volume1d * quote.price,
     turnover1w: total(newest, WEEK_SESSIONS, turnover),
     turnover1m: total(newest, MONTH_SESSIONS, turnover),
+    change1h: hoursAgo(1),
+    change4h: hoursAgo(4),
     changeD: quote.changePct,
     perfW: move(7),
     perfM: move(30),

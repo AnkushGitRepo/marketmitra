@@ -1,4 +1,5 @@
 import { getCompany, getPrices, getQuotes } from '@/lib/dashboard/fundamentalsApi';
+import { getRecentCandles } from '@/lib/dashboard/yahooCandles';
 import { quoteTime } from '@/lib/dashboard/quoteFreshness';
 import { fetchLiveYahooRaw } from '@/lib/dashboard/yahooQuote';
 import { createTtlCache } from '@/lib/markets/ttlCache';
@@ -15,6 +16,8 @@ interface Position {
 const NIFTY_TTL_MS = 5 * 60_000;
 /** After this, companies still waiting are shown without history, so the page never times out on a large portfolio. */
 const HISTORY_BUDGET_MS = 25_000;
+/** Enough calendar days to hold four trading hours across a long weekend. */
+const CANDLE_DAYS = 6;
 const niftyCache = createTtlCache<Heatmap>(NIFTY_TTL_MS);
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -52,7 +55,14 @@ interface Built {
   readonly complete: boolean;
 }
 
-async function tileFor({ symbol, quantity }: Position, raw: Record<string, unknown> | undefined, now: Date, deadline: AbortSignal): Promise<Built | null> {
+/** Null when Yahoo could not be asked. */
+const quarterHoursFor = (symbol: string): Promise<number[] | null> =>
+  getRecentCandles(symbol, '15m', CANDLE_DAYS).then(
+    (bars) => bars.map((b) => b.close),
+    () => null
+  );
+
+async function tileFor({ symbol, quantity }: Position, raw: Record<string, unknown> | undefined, now: Date, deadline: AbortSignal, intraday: boolean): Promise<Built | null> {
   const price = num(raw?.regularMarketPrice);
   if (!raw || price === null || price <= 0) return null;
   const quote: LiveQuote = {
@@ -64,16 +74,20 @@ async function tileFor({ symbol, quantity }: Position, raw: Record<string, unkno
     marketCap: num(raw.marketCap),
     sessionDate: quoteTime(raw)?.toISOString().slice(0, 10) ?? null,
   };
-  const [company, history] = await Promise.all([within(getCompany(symbol).catch(() => null), deadline), within(historyFor(symbol), deadline)]);
+  const [company, history, candles] = await Promise.all([
+    within(getCompany(symbol).catch(() => null), deadline),
+    within(historyFor(symbol), deadline),
+    intraday ? within(quarterHoursFor(symbol), deadline) : Promise.resolve<number[]>([]),
+  ]);
   const name = typeof raw.longName === 'string' ? raw.longName : (company?.name ?? symbol);
-  const tile = { symbol, name, sector: company?.sector ?? 'Other', price, metrics: computeMetrics(quote, history ?? [], quantity, now) };
-  return { tile, complete: history !== null };
+  const tile = { symbol, name, sector: company?.sector ?? 'Other', price, metrics: computeMetrics(quote, history ?? [], quantity, now, candles ?? []) };
+  return { tile, complete: history !== null && candles !== null };
 }
 
-async function build(universe: Universe, positions: readonly Position[], now: Date): Promise<Heatmap> {
+async function build(universe: Universe, positions: readonly Position[], now: Date, intraday: boolean): Promise<Heatmap> {
   const quotes = positions.length > 0 ? await quotesFor(positions.map((p) => p.symbol), now) : new Map<string, Record<string, unknown>>();
   const deadline = AbortSignal.timeout(HISTORY_BUDGET_MS);
-  const built = await mapWithConcurrency(positions, DATA_SERVICE_CONCURRENCY, (p) => tileFor(p, quotes.get(p.symbol.trim().toUpperCase()), now, deadline));
+  const built = await mapWithConcurrency(positions, DATA_SERVICE_CONCURRENCY, (p) => tileFor(p, quotes.get(p.symbol.trim().toUpperCase()), now, deadline, intraday));
   return {
     universe,
     tiles: built.flatMap((b) => (b ? [b.tile] : [])),
@@ -91,11 +105,11 @@ class Incomplete extends Error {
 }
 
 /** `holdings` are the signed-in user's; they are ignored for an index, which is cached and the same for everyone. */
-export async function getHeatmap(universe: Universe, holdings: readonly { symbol: string; quantity: number }[], now: Date = new Date()): Promise<Heatmap> {
-  if (universe === 'holdings') return build(universe, holdings, now);
+export async function getHeatmap(universe: Universe, holdings: readonly { symbol: string; quantity: number }[], now: Date = new Date(), intraday = false): Promise<Heatmap> {
+  if (universe === 'holdings') return build(universe, holdings, now, intraday);
   try {
-    return await niftyCache.get(universe, async () => {
-      const map = await build(universe, NIFTY50_SYMBOLS.map((symbol) => ({ symbol, quantity: null })), now);
+    return await niftyCache.get(`${universe}:${intraday}`, async () => {
+      const map = await build(universe, NIFTY50_SYMBOLS.map((symbol) => ({ symbol, quantity: null })), now, intraday);
       if (map.tiles.length === 0) throw new Error('No quotes came back');
       if (map.partial) throw new Incomplete(map);
       return map;

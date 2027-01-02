@@ -15,13 +15,15 @@ const cacheControl = (universe: string, partial: boolean): string => (universe =
 
 /** Nifty 50 is public; `universe=holdings` is the caller's own and needs a session (access tokens are not accepted). */
 export async function GET(request: Request) {
-  const parsed = universeSchema.safeParse(new URL(request.url).searchParams.get('universe') ?? 'nifty50');
+  const params = new URL(request.url).searchParams;
+  const parsed = universeSchema.safeParse(params.get('universe') ?? 'nifty50');
+  const intraday = params.get('intraday') === 'true';
   if (!parsed.success) return fail(`universe must be one of: ${UNIVERSES.join(', ')}`, 400);
   const universe = parsed.data;
   try {
     const userId = universe === 'holdings' ? await getCurrentUserId() : null;
     if (universe === 'holdings' && !userId) return fail('Not authenticated', 401);
-    const data = await getHeatmap(universe, userId ? await listHoldings(userId) : []);
+    const data = await getHeatmap(universe, userId ? await listHoldings(userId) : [], new Date(), intraday);
     return NextResponse.json({ success: true, data, error: null }, { headers: { 'Cache-Control': cacheControl(universe, data.partial) } });
   } catch (err) {
     console.error('[heatmap] failed', err);
