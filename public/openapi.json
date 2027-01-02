@@ -6917,6 +6917,54 @@
         }
       }
     },
+    "/api/markets/heatmap": {
+      "get": {
+        "operationId": "getMarketsHeatmap",
+        "tags": [
+          "Market data"
+        ],
+        "summary": "Heatmap figures for Nifty 50 or your holdings",
+        "description": "One row per company with price, sector and the size and colour figures of the Markets heatmap. A figure the sources cannot support is null. `universe=holdings` needs a signed-in session (not an access token); `nifty50` is public. Live Yahoo Finance quotes with the data service's daily history.",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "universe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "holdings",
+                "nifty50"
+              ],
+              "default": "nifty50"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ success, data: { universe, tiles, missing, asOf } }"
+          },
+          "400": {
+            "description": "Unknown universe"
+          },
+          "401": {
+            "description": "Holdings asked for without authentication"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "description": "Market data could not be loaded"
+          }
+        }
+      }
+    },
     "/api/markets/overview": {
       "get": {
         "operationId": "getMarketsOverview",
