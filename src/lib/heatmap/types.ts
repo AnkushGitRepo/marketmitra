@@ -1,8 +1,18 @@
 /** The markets heatmap (#1190). Shared by the API and the browser, so this file has no server imports. */
 
-export const UNIVERSES = ['holdings', 'nifty50'] as const;
+export const GROUP_IDS = ['top100', 'banks', 'it', 'pharma', 'auto'] as const;
+export type GroupId = (typeof GROUP_IDS)[number];
+export const UNIVERSES = ['holdings', 'nifty50', ...GROUP_IDS] as const;
 export type Universe = (typeof UNIVERSES)[number];
-export const UNIVERSE_LABEL: Record<Universe, string> = { holdings: 'My holdings', nifty50: 'Nifty 50' };
+export const UNIVERSE_LABEL: Record<Universe, string> = {
+  holdings: 'My holdings',
+  nifty50: 'Nifty 50',
+  top100: 'Largest 100',
+  banks: 'Largest banks',
+  it: 'Largest IT software',
+  pharma: 'Largest pharma',
+  auto: 'Largest automobile',
+};
 
 export const SIZE_LABEL = {
   value: 'Your holding value',

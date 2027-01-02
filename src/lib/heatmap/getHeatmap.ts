@@ -5,6 +5,7 @@ import { fetchLiveYahooRaw } from '@/lib/dashboard/yahooQuote';
 import { createTtlCache } from '@/lib/markets/ttlCache';
 import { NIFTY50_SYMBOLS } from '@/lib/markets/marketPulse';
 import { DATA_SERVICE_CONCURRENCY, mapWithConcurrency } from '@/lib/net/mapWithConcurrency';
+import { groupMembers } from './groups';
 import { computeMetrics, type DayPoint, type LiveQuote } from './metrics';
 import type { Heatmap, HeatmapTile, Universe } from './types';
 
@@ -13,12 +14,12 @@ interface Position {
   readonly quantity: number | null;
 }
 
-const NIFTY_TTL_MS = 5 * 60_000;
+const GROUP_TTL_MS = 5 * 60_000;
 /** After this, companies still waiting are shown without history, so the page never times out on a large portfolio. */
 const HISTORY_BUDGET_MS = 25_000;
 /** Enough calendar days to hold four trading hours across a long weekend. */
 const CANDLE_DAYS = 6;
-const niftyCache = createTtlCache<Heatmap>(NIFTY_TTL_MS);
+const groupCache = createTtlCache<Heatmap>(GROUP_TTL_MS);
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -104,12 +105,13 @@ class Incomplete extends Error {
   }
 }
 
-/** `holdings` are the signed-in user's; they are ignored for an index, which is cached and the same for everyone. */
+/** `holdings` are the signed-in user's; they are ignored for any other universe, which is cached and the same for everyone. */
 export async function getHeatmap(universe: Universe, holdings: readonly { symbol: string; quantity: number }[], now: Date = new Date(), intraday = false): Promise<Heatmap> {
   if (universe === 'holdings') return build(universe, holdings, now, intraday);
   try {
-    return await niftyCache.get(`${universe}:${intraday}`, async () => {
-      const map = await build(universe, NIFTY50_SYMBOLS.map((symbol) => ({ symbol, quantity: null })), now, intraday);
+    return await groupCache.get(`${universe}:${intraday}`, async () => {
+      const members = universe === 'nifty50' ? NIFTY50_SYMBOLS : await groupMembers(universe);
+      const map = await build(universe, members.map((symbol) => ({ symbol, quantity: null })), now, intraday);
       if (map.tiles.length === 0) throw new Error('No quotes came back');
       if (map.partial) throw new Incomplete(map);
       return map;

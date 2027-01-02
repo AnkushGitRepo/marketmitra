@@ -112,3 +112,11 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 15-minute candles. Other indices need constituent files (follow-up, `needs-decision`).
 **Verified:** lint, typecheck, unit tests, CI; the first version was previewed locally with made-up history.
 **Not verified:** production, real history, a screen reader, load time for a large portfolio.
+
+## 2027-01-02 — Heatmap groups and tile names (#1199, #1201)
+
+**What changed:** NSE index lists dropped (#1199, their terms bar automated collection). Added Largest 100 and the largest
+banks, IT software, pharma and automobile companies from the screener, and a symbol on every tile.
+**Verified:** lint, typecheck, unit tests, CI; local preview of Largest 100 with real members, sectors and quotes
+(no clipped names; the smallest text is about 3px).
+**Not verified:** production, real price history, names at phone width, a screen reader.

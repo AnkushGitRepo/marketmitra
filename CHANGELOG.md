@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The heatmap can also show the 100 largest companies, or up to 25 of the largest banks, IT software, pharma or automobile companies by market value (these are not the Nifty indices).
+- Every heatmap tile now shows its stock symbol, in smaller text where the tile is small, and the largest tiles add the company name.
 - A heatmap on the Markets page for your holdings or the Nifty 50: choose what sets tile size (holding value, market cap, volume, turnover) and colour (one hour to one year, relative volume, day range), as a map or a table. Also at `GET /api/markets/heatmap`. (#1190)
 - Completed account deletions now store a durable hashed-id DPDP erasure receipt (`erasureReceipts`, no raw user ID or personal data) that expires automatically after 1 year. (#1168)
 - Mutual funds now expose `GET /funds/{scheme_code}/peer-stats` with median returns, risk ratios, drawdown, expense ratio and AUM over the full active peer group (not just the top 8 funds), and `POST /funds/ingest/schemes/finalize` so batched refreshes run the dormant-scheme sweep once after all batches succeed. (#690)
