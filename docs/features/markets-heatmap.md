@@ -29,7 +29,12 @@ Nothing is stored. Holdings are read from `holdings`.
 
 ## Not offered
 
-Other indices (no constituent list in the repository) and 1-hour or 4-hour change (no intraday history).
+Other indices (no constituent list in the repository).
+
+## Intraday
+
+1h and 4h are counted in 15-minute candles of trading time, loaded only when one of those colours is chosen
+(`intraday=true`), so outside market hours they describe the end of the last session.
 
 ## Review log
 

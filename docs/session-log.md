@@ -105,3 +105,10 @@ Rolling log of work sessions. Append new entries at the **bottom** (oldest first
 **What changed:** From an external design critique the maintainer passed on, took the layout points only: two columns (watchlists; Mitra pulse, conviction board, sector performance), breadth beside the index cards from 1440px, watchlists longer than ten rows collapse, narrower conviction rows, and the brief card's chat link is now an "Open in Mitra" button (shared with dashboard, News, IPO). Heatmap filed as `#1190` (`needs-decision`). Left out: agent-only DOM data/Markdown mirror, new animation and shortcuts.
 **Verified:** lint, typecheck, unit tests, and a local build with made-up data checked at 1600, 1280 and 390px.
 **Not verified:** production; a real AI brief (no key in the preview, so the new button was not seen on screen).
+
+## 2027-01-02 — Markets heatmap (#1190, #1197)
+
+**What changed:** Heatmap on `/markets` for holdings or Nifty 50 with `GET /api/markets/heatmap`, then 1h/4h colours from
+15-minute candles. Other indices need constituent files (follow-up, `needs-decision`).
+**Verified:** lint, typecheck, unit tests, CI; the first version was previewed locally with made-up history.
+**Not verified:** production, real history, a screen reader, load time for a large portfolio.
