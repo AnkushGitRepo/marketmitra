@@ -164,7 +164,11 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
     const target = { id: active.id, name: active.name };
     setQuery('');
     setResults([]);
-    await runAction(() => addToList(target, result.symbol));
+    // A new symbol goes to the end, which a collapsed list would hide.
+    await runAction(
+      () => addToList(target, result.symbol),
+      () => setExpandedId(target.id)
+    );
   };
 
   const removeSymbol = async (symbol: string) => {
@@ -199,7 +203,10 @@ export function WatchlistPanel({ watchlists, quotes, sparks, holdings }: Watchli
             aria-selected={w.id === active?.id}
             tabIndex={w.id === active?.id ? 0 : -1}
             className={`${styles.tab} ${w.id === active?.id ? styles.tabActive : ''}`}
-            onClick={() => setActiveId(w.id)}
+            onClick={() => {
+              setActiveId(w.id);
+              if (w.id !== active?.id) setExpandedId(null);
+            }}
             onDoubleClick={w.managed ? undefined : () => openDialog({ mode: 'rename', target: { id: w.id, name: w.name } })}
             title={w.managed ? 'Follows your portfolio' : 'Double-click to rename'}
           >
