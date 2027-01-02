@@ -57,6 +57,7 @@
 
 .indices,
 .breadth,
+.heatmap,
 .column {
   min-width: 0;
 }
@@ -81,7 +82,8 @@
   }
 
   .indices,
-  .breadth {
+  .breadth,
+  .heatmap {
     grid-column: 1 / -1;
   }
 }

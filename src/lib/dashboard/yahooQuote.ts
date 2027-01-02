@@ -120,6 +120,20 @@ async function batchQuotes(symbols: string[], now: Date, deadline: AbortSignal):
   return found;
 }
 
+/** The raw live quote per requested symbol (upper case), with the freshness and SME rules of `liveQuote`. */
+export async function fetchLiveYahooRaw(symbols: readonly string[], now: Date = new Date()): Promise<Map<string, Record<string, unknown>>> {
+  // One budget for the whole lookup: with calls queued four at a time, a per-request limit alone would add up.
+  const deadline = AbortSignal.timeout(YAHOO_BATCH_DEADLINE_MS);
+  const batched = await batchQuotes([...symbols], now, deadline);
+  const settled = await Promise.allSettled(
+    symbols.map(async (original) => ({
+      key: original.trim().toUpperCase(),
+      quote: batched.get(toYahooSymbol(original)) ?? (await liveQuote(original, now, deadline)),
+    }))
+  );
+  return new Map(settled.flatMap((o) => (o.status === 'fulfilled' && o.value.quote ? [[o.value.key, o.value.quote] as const] : [])));
+}
+
 /** One quote per requested symbol, keyed by the caller's original spelling.
  * A symbol yahoo-finance2 couldn't resolve (network failure, unknown ticker,
  * no last price, or only a stale one) is simply absent from the map — callers
@@ -127,22 +141,10 @@ async function batchQuotes(symbols: string[], now: Date, deadline: AbortSignal):
  * fabricated price. */
 export async function fetchYahooQuotes(symbols: string[], now: Date = new Date()): Promise<Map<string, QuoteOut>> {
   const result = new Map<string, QuoteOut>();
-  // One budget for the whole lookup: with calls queued four at a time, a per-request limit alone would add up.
-  const deadline = AbortSignal.timeout(YAHOO_BATCH_DEADLINE_MS);
-  const batched = await batchQuotes(symbols, now, deadline);
-  const settled = await Promise.allSettled(
-    symbols.map(async (original) => ({
-      original,
-      quote: batched.get(toYahooSymbol(original)) ?? (await liveQuote(original, now, deadline)),
-    }))
-  );
-
-  for (const outcome of settled) {
-    if (outcome.status !== 'fulfilled' || !outcome.value.quote) continue;
-    const mapped = toQuoteOut(outcome.value.original, outcome.value.quote);
+  for (const [key, quote] of await fetchLiveYahooRaw(symbols, now)) {
+    const mapped = toQuoteOut(key, quote);
     if (mapped) result.set(mapped.symbol, mapped);
   }
-
   return result;
 }
 

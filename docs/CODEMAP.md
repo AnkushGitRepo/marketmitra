@@ -113,6 +113,7 @@ ADR 0010) · `currentUserId.ts` (`'local'` in self-host; Clerk or PAT when hoste
 | `mailings/` | Optional emails (ADR 0115): categories and opt-in, signed unsubscribe token, the send ledger, the `runMailing` runner, `job.ts` wiring, what's-new, digest and Mitra-summary content. |
 | `github/`, `release/`, `version.ts` | Repo stats, release/changelog view helpers (`changelogView.ts`, `loadChangelog.ts`), version. |
 | `http/`, `net/` | Shared HTTP error mapping; `retry`; `timeouts.ts` (the time budgets for data-service, live, bulk and Yahoo calls, #776); `mapWithConcurrency` (bounded parallel loops, #776). |
+| `heatmap/` | Markets heatmap: figures, treemap layout and colour scale (pure) and its loader (#1190). |
 | `markets/`, `news/`, `stock/`, `screener/` | Market overview/pulse + TTL cache; news feed/topics; stock-page helpers (ranges, key ratios, sensitivity, signals); screener columns, params, presets, CSV, bulk quotes, Mitra screener. |
 | `mcp/` | `server.ts` + `tools.ts`: read-only MCP tools wrapping `dashboard/*` clients (ADR 0019). |
 | `mic/`, `shortcuts/` | Dictation guidance; keyboard shortcuts. |

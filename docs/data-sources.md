@@ -80,6 +80,13 @@ Read from the Next app via `yahoo-finance2` (not the fundamentals service). Sect
 60s per server instance. Delayed/unofficial like all Yahoo data. **FII/DII flows have no free permitted source** (NSE blocks us)
 and are not shown.
 
+#### Markets heatmap (#1190)
+
+`GET /api/markets/heatmap` takes price, day change, volume, day range and market cap from one batched `yahoo-finance2` quote,
+and weekly to yearly moves, volumes and turnover from the fundamentals service's one-year daily history (one request per
+company, ten at a time; the Nifty 50 result is cached five minutes per server instance). The company list is the hand-kept
+`NIFTY50_SYMBOLS` or the caller's own holdings. Other indices need a constituent list that is not in the repository.
+
 #### Yahoo Finance: stock live quotes and candles (`yahoo-finance2`, ADR 0024, ADR 0069)
 
 Read directly from the Next app via `yahoo-finance2` (`src/lib/dashboard/yahooQuote.ts`, `src/app/api/stock/[ticker]/live/route.ts`). `yahoo-finance2` is an unofficial client that uses Yahoo's cookie/crumb handshake. Live quotes are cached per process for 7s hosted (2s local) with a 5s shared CDN cache header (`s-maxage=5, stale-while-revalidate=10`); symbols Yahoo misses fall back to `services/fundamentals-api` `/quote`. Unofficial, delayed, and free with no SLA.
